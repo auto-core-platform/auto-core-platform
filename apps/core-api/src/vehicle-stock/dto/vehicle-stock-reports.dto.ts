@@ -32,6 +32,15 @@ const MAX_REPORT_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / 100) + 1;
 
 export class VehicleStockAgeReportQueryDto {
   @ApiPropertyOptional({
+    format: 'date',
+    description:
+      'Report day (Europe/Vienna), not in the future. Default: today.',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  asOf?: string;
+
+  @ApiPropertyOptional({
     description:
       'Site UUID, or ALL for every authorized site. Default: active site.',
   })
@@ -340,6 +349,9 @@ export class VehicleStockAgeReportSummaryDto {
 }
 
 export class VehicleStockAgeReportResponseDto {
+  @ApiProperty({ format: 'date' })
+  as_of!: string;
+
   @ApiProperty({ type: [VehicleStockAgeReportRowDto] })
   data!: VehicleStockAgeReportRowDto[];
   @ApiProperty({ type: VehicleStockReportPaginationMetaDto })

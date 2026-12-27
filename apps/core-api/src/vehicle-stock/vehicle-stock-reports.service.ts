@@ -33,9 +33,11 @@ import {
   daysInStock,
   stockDayStartAtOffset,
   pickAskingPrice,
+  reportIsoDay,
   averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
+import { stockAgeAsOf } from './vehicle-stock-reports.as-of.js';
 import {
   loadStockSearchValues,
   stockVehicleSearchWhere,
@@ -70,6 +72,7 @@ import {
 import {
   ageTotalsByCompany,
   companyName,
+  companySiteIds,
   creditCompanyId,
   invoiceCompanyWhere,
   loadReportCompanies,
@@ -171,6 +174,30 @@ function stockDateFilter(bucket?: string): Prisma.VehicleWhereInput {
       : {}),
   };
   return { stock_received_at: dateRange };
+}
+
+/** The requested report day; today when none is given. A day that has not come yet has no stock. */
+function reportAsOf(asOf: string | undefined): { day: string; past: boolean } {
+  const today = reportIsoDay(new Date());
+  if (asOf === undefined) return { day: today, past: false };
+  const date = new Date(`${asOf}T00:00:00.000Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(asOf) ||
+    Number.isNaN(date.valueOf()) ||
+    date.toISOString().slice(0, 10) !== asOf
+  ) {
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_AS_OF_INVALID',
+      message: 'asOf must be a valid ISO date',
+    });
+  }
+  if (asOf > today) {
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_AS_OF_IN_FUTURE',
+      message: 'asOf must not be in the future',
+    });
+  }
+  return { day: asOf, past: asOf < today };
 }
 
 function validatePeriod(from: string, to: string) {
@@ -556,16 +583,57 @@ export class VehicleStockReportsService {
     );
   }
 
-  async stockAge(params: VehicleStockAgeReportParams) {
+  /** AUT-3608: the stock of a past day comes from the ledger, not from the vehicles' current state. */
+  private async pastStockAge(
+    params: VehicleStockAgeReportParams,
+    asOf: string,
+  ) {
+    const window = pageWindow(params.page, params.limit, params.offset);
     const tenantId = await this.tenantContext.getTenantId();
     const companies = await loadReportCompanies(this.prisma, tenantId);
     const reportSiteIds = await this.resolveReportSiteIds(params.siteId);
-    // Stock belongs to the company that holds its site today.
-    const siteIds = params.legalEntityId
-      ? reportSiteIds.filter(
-          (id) => companies.ofSite(id) === params.legalEntityId,
-        )
-      : reportSiteIds;
+    const { total, ...report } = await stockAgeAsOf(this.prisma, {
+      tenantId,
+      companies,
+      reportSiteIds,
+      legalEntityId: params.legalEntityId,
+      siteIds: companySiteIds(companies, reportSiteIds, params.legalEntityId),
+      authorizedSiteIds: await this.siteContext.listAuthorizedSiteIds(),
+      asOf,
+      dealerRoles: DEALER_ROLES,
+      inventory_role: params.inventory_role,
+      stock_status: params.stock_status,
+      bucket: params.bucket,
+      sort: params.sort,
+      q: params.q,
+      missing_cost: params.missing_cost,
+      window,
+    });
+    return {
+      ...report,
+      meta: paginationMeta(total, window.page, window.limit),
+    };
+  }
+
+  async stockAge(params: VehicleStockAgeReportParams) {
+    const reportDate = reportAsOf(params.asOf);
+    return reportDate.past
+      ? this.pastStockAge(params, reportDate.day)
+      : this.liveStockAge(params, reportDate.day);
+  }
+
+  private async liveStockAge(
+    params: VehicleStockAgeReportParams,
+    today: string,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const companies = await loadReportCompanies(this.prisma, tenantId);
+    const reportSiteIds = await this.resolveReportSiteIds(params.siteId);
+    const siteIds = companySiteIds(
+      companies,
+      reportSiteIds,
+      params.legalEntityId,
+    );
     const siteId = siteFilter(siteIds);
     const { page, limit, skip } = pageWindow(
       params.page,
@@ -738,6 +806,7 @@ export class VehicleStockReportsService {
     const totalCount = totalsAggregate._count.id;
     const over90Count = totalsOver90._count.id;
     return {
+      as_of: today,
       data,
       meta: paginationMeta(total, page, limit),
       summary: {

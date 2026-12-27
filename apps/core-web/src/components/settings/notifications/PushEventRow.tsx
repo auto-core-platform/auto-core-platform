@@ -6,6 +6,9 @@ import { Label } from '@/components/ui/label'
 
 type OfferedEvent = (typeof PUSH_USER_EVENT_TYPES)[number]
 
+/** Events that reach people at the source site of a stock transfer, not at an order site (AUT-3555). */
+const SOURCE_SITE_EVENTS: ReadonlySet<OfferedEvent> = new Set(['STOCK_TRANSFER_CANCELLED', 'STOCK_TRANSFER_DISCREPANCY'])
+
 interface PushEventRowProps {
   event: OfferedEvent
   checked: boolean
@@ -33,7 +36,7 @@ export function PushEventRow({ event, checked, receivable, disabled, onChange }:
       <span className="grid gap-0.5">
         <span className="text-sm font-medium leading-snug">{t(`notifications.events.${event}.label`)}</span>
         <span className="text-sm text-muted-foreground">
-          {t('notifications.events.recipientsLine', { who: t(`notifications.events.recipients.${event}`) })}
+          {t(`notifications.events.${SOURCE_SITE_EVENTS.has(event) ? 'recipientsLineSource' : 'recipientsLine'}`, { who: t(`notifications.events.recipients.${event}`) })}
         </span>
       </span>
     </Label>

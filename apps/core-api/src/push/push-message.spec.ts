@@ -1,5 +1,6 @@
 import { NotificationEventType } from '@prisma/client';
 import {
+  buildPushDigestMessage,
   buildPushMessage,
   PUSH_DATA_KEYS,
   PUSH_LINK_SITE_PARAM,
@@ -117,6 +118,71 @@ describe('push message', () => {
       buildPushMessage({ ...finding, locale: 'en', decision: 'DECLINED' })
         ?.title,
     ).toBe('Finding rejected');
+  });
+
+  it.each([
+    ['de', 'STOCK_TRANSFER_CANCELLED', 'Umlagerung storniert'],
+    ['en', 'STOCK_TRANSFER_CANCELLED', 'Transfer cancelled'],
+    ['de', 'STOCK_TRANSFER_DISCREPANCY', 'Differenz bei Umlagerung'],
+    ['en', 'STOCK_TRANSFER_DISCREPANCY', 'Transfer difference'],
+  ] as const)(
+    'names and links the transfer in %s for %s (AUT-3555)',
+    (locale, eventType, title) => {
+      const message = buildPushMessage({
+        eventType,
+        locale,
+        orderId: null,
+        orderNumber: null,
+        tenantId: 'tenant-1',
+        siteId: null,
+        decision: null,
+        transfer: { id: 't-1', number: 'TR-2026-0001', siteId: 'site-1' },
+      });
+
+      expect(message).toEqual({
+        title,
+        body: `${locale === 'de' ? 'Umlagerung' : 'Transfer'} TR-2026-0001`,
+        eventType,
+        tag: `${eventType}:t-1`,
+        url: '/stock-transfers/t-1?pushTenant=tenant-1&pushSite=site-1',
+      });
+    },
+  );
+
+  it('says that parts arrived and links the order (AUT-3555)', () => {
+    expect(
+      buildPushMessage({
+        eventType: 'STOCK_TRANSFER_RECEIVED',
+        locale: 'de',
+        orderId: 'order-1',
+        orderNumber: 'WO-1',
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        decision: null,
+        transfer: { id: 't-1', number: 'TR-2026-0001', siteId: 'site-1' },
+      }),
+    ).toMatchObject({
+      title: 'Teile eingetroffen',
+      body: 'Auftrag WO-1',
+      url: '/workshop/orders/order-1?pushTenant=tenant-1&pushSite=site-1',
+    });
+  });
+
+  it('counts the stock transfer events in the quiet-hours summary (AUT-3555)', () => {
+    expect(
+      buildPushDigestMessage({
+        locale: 'de',
+        tenantId: 'tenant-1',
+        eventTypes: [
+          'STOCK_TRANSFER_CANCELLED',
+          'STOCK_TRANSFER_DISCREPANCY',
+          'STOCK_TRANSFER_DISCREPANCY',
+          'STOCK_TRANSFER_RECEIVED',
+        ],
+      }).body,
+    ).toBe(
+      '1 Umlagerung storniert, 2 Differenzen bei Umlagerungen, Teile für 1 Auftrag eingetroffen',
+    );
   });
 
   it('has no text for an event that is not pushed', () => {

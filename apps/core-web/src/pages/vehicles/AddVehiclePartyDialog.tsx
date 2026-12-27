@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import type { Customer } from '@/api/types'
 import { useAddVehicleParty } from '@/api/vehicles'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DateField } from '@/components/ui/date-field'
@@ -79,7 +80,7 @@ export function AddVehiclePartyDialog({ vehicleId, open, onOpenChange }: AddVehi
           </div>
           <div className='space-y-2'>
             <Label id='party-customer-label'>{t('parties.dialog.customer')}</Label>
-            <CustomerSearch value={customer} onChange={setCustomer} labelledBy='party-customer-label' />
+            <CustomerSearch value={customer} onChange={setCustomer} labelledBy='party-customer-label' quickCreate={QuickCreateCustomer} />
           </div>
           <div className='space-y-2'>
             <Label htmlFor='party-valid-from'>{t('parties.dialog.validFrom')}</Label>

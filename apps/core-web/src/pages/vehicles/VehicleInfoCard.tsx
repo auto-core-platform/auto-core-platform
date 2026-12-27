@@ -1,4 +1,4 @@
-import { formatIsoDateOnly } from '@/lib/format/display'
+import { getErrorMessage } from '@/lib/error-utils'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
 import { ContactValue } from '@/components/contact/ContactValue'
+import { InlineDateEdit } from '@/components/inline-edit/InlineDateEdit'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LegacyNumbers } from '@/components/LegacyNumbers'
@@ -18,6 +19,7 @@ import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehicleGewaehrleistungSection } from '@/components/vehicles/VehicleGewaehrleistungSection'
 import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSection'
 import { VIN_LENGTH, normalizeVin, vinProblem } from '@/components/vehicles/vehicle-vin'
+import { maxVehicleYear, VEHICLE_YEAR_MIN, vehicleYearProblem } from '@/components/vehicles/vehicle-year'
 import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
 import { PickerlAnnualField } from '@/components/vehicles/PickerlAnnualField'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
@@ -109,9 +111,15 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
     const problem = vinProblem(value)
     if (problem) ctx.addIssue({ code: 'custom', message: t(problem === 'charset' ? 'dialog.vinCharset' : 'dialog.vinLength') })
   })
+  // Same bounds and text as the dialog; a refused year stays in the field.
+  const yearSchema = z.string().refine(
+    (value) => vehicleYearProblem(value) === null,
+    t('dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
+  )
   return [
     {
       field: 'year',
+      schema: yearSchema,
       onSave: (nextValue) => saveField('year', nextValue),
       label: t('detail.year'),
       value: vehicle.year > 0 ? String(vehicle.year) : '',
@@ -180,6 +188,13 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     save: (nextValue) => saveVehicleField('plate', nextValue),
   })
   const firstRegistrationDate = getFirstRegistrationDate(vehicle)
+  const describeRegulatoryError = (error: unknown) => getErrorMessage(error, t('detail.updateFailed'))
+  const saveRegulatory = (patch: Parameters<typeof saveRegulatoryField>[0]) => {
+    const saved = saveRegulatoryField(patch)
+    // The hook has shown the error; only an inline field also waits for the rejection (to stay open).
+    saved.catch(() => undefined)
+    return saved
+  }
   const editableFields = buildEditableFields({
     t,
     vehicle,
@@ -236,7 +251,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
         <CapabilityGate capability="pickerl57a">
           <PickerlAnnualField
             checked={vehicle.pickerl_annual === true}
-            onChange={(pickerl_annual) => saveRegulatoryField({ pickerl_annual })}
+            onChange={(pickerl_annual) => saveRegulatory({ pickerl_annual })}
           />
           <VehiclePickerlSection vehicleId={vehicle.id} pickerlDue={vehicle.pickerl_due} />
         </CapabilityGate>
@@ -253,17 +268,28 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
             nova_class: (vehicle.nova_class as VehicleNovaClass | null) ?? null,
             emission_class: vehicle.emission_class ?? null,
           }}
-          onChange={(patch) => void saveRegulatoryField(patch)}
+          onChange={saveRegulatory}
           renderInlineField={(field, label, value, onSave) => (
-            <div key={field}>
+            // The open date field takes the whole row, so TT.MM.JJJJ is never cut off.
+            <div key={field} className={field === 'first_registration_date' ? 'has-[input]:col-span-2' : undefined}>
               <div className='text-muted-foreground'>{label}</div>
-              <InlineEdit
-                value={value}
-                onSave={onSave}
-                ariaLabel={label}
-                emptyText={t('shared.emDash')}
-                formatDisplay={field === 'first_registration_date' ? (raw) => formatIsoDateOnly(raw) : undefined}
-              />
+              {field === 'first_registration_date' ? (
+                <InlineDateEdit
+                  value={value}
+                  onSave={onSave}
+                  ariaLabel={label}
+                  emptyText={t('shared.emDash')}
+                  describeSaveError={describeRegulatoryError}
+                />
+              ) : (
+                <InlineEdit
+                  value={value}
+                  onSave={onSave}
+                  ariaLabel={label}
+                  emptyText={t('shared.emDash')}
+                  describeSaveError={describeRegulatoryError}
+                />
+              )}
             </div>
           )}
         />

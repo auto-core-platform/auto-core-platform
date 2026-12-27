@@ -30,6 +30,10 @@ import type { CallerAccess } from './stock-transfer-access.types.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import { StockTransferCommitService } from './stock-transfer-commit.service.js';
 import { StockTransferCommandService } from './stock-transfer-command.service.js';
+import {
+  differenceNotice,
+  type StockTransferNotice,
+} from './stock-transfer.notification.js';
 import { StockTransferLedgerPostingService } from './stock-transfer-ledger-posting.service.js';
 import {
   assertDestBinsValid,
@@ -181,7 +185,7 @@ export class StockTransferMutationService {
         await attachWorkshopOrders(tx, access.tenantId, [transfer]);
         return transfer;
       },
-      'REQUESTED',
+      () => ({ kind: 'REQUESTED' }),
     );
   }
 
@@ -305,7 +309,7 @@ export class StockTransferMutationService {
 
         return this.loadTransferForResponse(tx, access, id);
       },
-      'APPROVED',
+      () => ({ kind: 'APPROVED' }),
     );
   }
 
@@ -359,7 +363,7 @@ export class StockTransferMutationService {
 
         return this.loadTransferForResponse(tx, access, id);
       },
-      'REJECTED',
+      () => ({ kind: 'REJECTED' }),
     );
   }
 
@@ -368,55 +372,64 @@ export class StockTransferMutationService {
     dto: CancelStockTransferDto,
   ): Promise<SerializedStockTransfer> {
     const access = await this.accessService.loadCallerAccess();
+    // AUT-3555: the source site may already be packing an approved request.
+    let wasApproved = false;
 
-    return this.commitService.commitTransfer(access, 'UPDATED', async (tx) => {
-      const transfer = await this.loadTransfer(tx, access, id);
-      const { fromAccess } = this.accessService.assertTransferAccess(
-        access,
-        transfer,
-        {},
-      );
-      if (
-        transfer.requested_by_user_id !== access.userId &&
-        !(fromAccess && access.isAdmin)
-      ) {
-        throw new ForbiddenException(
-          'Only the requester or a from-site OWNER/ADMIN can cancel a transfer.',
+    return this.commitService.commitTransfer(
+      access,
+      'UPDATED',
+      async (tx) => {
+        const transfer = await this.loadTransfer(tx, access, id);
+        const { fromAccess } = this.accessService.assertTransferAccess(
+          access,
+          transfer,
+          {},
         );
-      }
-      if (
-        transfer.status !== StockTransferStatus.REQUESTED &&
-        transfer.status !== StockTransferStatus.APPROVED
-      ) {
-        throw new ConflictException(
-          `Only REQUESTED or APPROVED transfers can be cancelled (current: ${transfer.status}).`,
-        );
-      }
+        if (
+          transfer.requested_by_user_id !== access.userId &&
+          !(fromAccess && access.isAdmin)
+        ) {
+          throw new ForbiddenException(
+            'Only the requester or a from-site OWNER/ADMIN can cancel a transfer.',
+          );
+        }
+        if (
+          transfer.status !== StockTransferStatus.REQUESTED &&
+          transfer.status !== StockTransferStatus.APPROVED
+        ) {
+          throw new ConflictException(
+            `Only REQUESTED or APPROVED transfers can be cancelled (current: ${transfer.status}).`,
+          );
+        }
 
-      const guarded = await tx.stockTransfer.updateMany({
-        where: {
-          id,
+        const guarded = await tx.stockTransfer.updateMany({
+          where: {
+            id,
+            tenant_id: access.tenantId,
+            status: { in: ['REQUESTED', 'APPROVED'] },
+            version: dto.expectedVersion,
+          },
+          data: {
+            status: StockTransferStatus.CANCELLED,
+            version: { increment: 1 },
+            cancel_reason: dto.reason ?? null,
+          },
+        });
+        this.assertSingleUpdate(
+          guarded,
+          'Transfer changed during cancellation. Refresh and retry.',
+        );
+
+        await releaseReservations(tx, this.atpService, {
           tenant_id: access.tenantId,
-          status: { in: ['REQUESTED', 'APPROVED'] },
-          version: dto.expectedVersion,
-        },
-        data: {
-          status: StockTransferStatus.CANCELLED,
-          version: { increment: 1 },
-          cancel_reason: dto.reason ?? null,
-        },
-      });
-      this.assertSingleUpdate(
-        guarded,
-        'Transfer changed during cancellation. Refresh and retry.',
-      );
-      await releaseReservations(tx, this.atpService, {
-        tenant_id: access.tenantId,
-        transfer_id: id,
-      });
+          transfer_id: id,
+        });
 
-      return this.loadTransferForResponse(tx, access, id);
-    });
+        wasApproved = transfer.status === StockTransferStatus.APPROVED;
+        return this.loadTransferForResponse(tx, access, id);
+      },
+      () => (wasApproved ? { kind: 'CANCELLED' } : undefined),
+    );
   }
 
   async ship(
@@ -556,7 +569,7 @@ export class StockTransferMutationService {
 
         return this.loadTransferForResponse(tx, access, id);
       },
-      'SHIPPED',
+      () => ({ kind: 'SHIPPED' }),
     );
     if (followUp) {
       await this.commitService.announce(access.tenantId, 'CREATED', followUp);
@@ -584,6 +597,8 @@ export class StockTransferMutationService {
       return replayed;
     }
 
+    let forOrder = false;
+
     try {
       return await this.commitService.commitTransfer(
         access,
@@ -605,6 +620,7 @@ export class StockTransferMutationService {
             transfer,
           );
 
+          forOrder = Boolean(transfer.workshop_order_id);
           const linesById = new Map(
             transfer.lines.map((line) => [line.id, line]),
           );
@@ -754,6 +770,7 @@ export class StockTransferMutationService {
             jobReservation,
           );
         },
+        () => (forOrder ? { kind: 'RECEIVED' } : undefined),
       );
     } catch (error) {
       return await this.commandService.replayOrRethrow(
@@ -786,6 +803,8 @@ export class StockTransferMutationService {
     if (replayed) {
       return replayed;
     }
+
+    let reported: StockTransferNotice | undefined;
 
     try {
       return await this.commitService.commitTransfer(
@@ -891,6 +910,8 @@ export class StockTransferMutationService {
               `Line ${lineId} changed during return. Refresh and retry.`,
           );
 
+          reported = differenceNotice(transfer.lines, dto);
+
           return await this.commandService.settleAndStoreCommand(
             tx,
             access.tenantId,
@@ -916,6 +937,7 @@ export class StockTransferMutationService {
                 },
           );
         },
+        () => reported,
       );
     } catch (error) {
       return await this.commandService.replayOrRethrow(

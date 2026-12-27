@@ -15,32 +15,28 @@ function setup(options: {
     pushPreference: {
       findMany: jest
         .fn()
-        .mockResolvedValueOnce(
-          [
-            ...(options.optedIn ?? []).map((user_id) => ({
-              user_id,
-              customized: true,
-            })),
-            ...(options.inherited ?? []).map((user_id) => ({
-              user_id,
-              customized: false,
-            })),
-          ],
-        )
+        .mockResolvedValueOnce([
+          ...(options.optedIn ?? []).map((user_id) => ({
+            user_id,
+            customized: true,
+          })),
+          ...(options.inherited ?? []).map((user_id) => ({
+            user_id,
+            customized: false,
+          })),
+        ])
         .mockResolvedValue(
           (options.customized ?? []).map((user_id) => ({ user_id })),
         ),
     },
     pushRoleDefault: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([
-          ...(options.roleDefaults ?? []).map((role) => ({
-            role,
-            enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
-          })),
-          ...(options.roleDefaultRows ?? []),
-        ]),
+      findMany: jest.fn().mockResolvedValue([
+        ...(options.roleDefaults ?? []).map((role) => ({
+          role,
+          enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
+        })),
+        ...(options.roleDefaultRows ?? []),
+      ]),
     },
     employee: {
       findMany: jest
@@ -235,4 +231,35 @@ describe('resolvePushRecipients', () => {
     );
     expect(tx.siteMembership.findMany).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [NotificationEventType.STOCK_TRANSFER_CANCELLED, 'PARTS_CLERK'],
+    [NotificationEventType.STOCK_TRANSFER_DISCREPANCY, 'PARTS_CLERK'],
+    [NotificationEventType.STOCK_TRANSFER_RECEIVED, 'SERVICE_ADVISOR'],
+  ])(
+    'addresses %s to the role %s at the given site',
+    async (eventType, role) => {
+      const tx = setup({
+        optedIn: ['u-1'],
+        employees: ['u-1'],
+        members: ['u-1'],
+      });
+
+      await expect(
+        resolvePushRecipients(tx as never, { ...query, eventType }),
+      ).resolves.toEqual(['u-1']);
+
+      expect(JSON.stringify(tx.employee.findMany.mock.calls[0])).toContain(
+        `{"role":{"in":["${role}"]}}`,
+      );
+      expect(tx.siteMembership.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            site_id: 'site-1',
+          }),
+        }),
+      );
+    },
+  );
 });

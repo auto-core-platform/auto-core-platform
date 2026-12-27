@@ -1079,7 +1079,10 @@
       "approved": "{{number}} approved",
       "rejected": "{{number}} rejected: {{reason}}",
       "shipped": "{{number}} shipped ({{count}} items)",
-      "rejectedNoReason": "{{number}} rejected"
+      "rejectedNoReason": "{{number}} rejected",
+      "cancelled": "{{number}} cancelled – stop packing",
+      "discrepancy": "{{number}} difference ({{reason}}): {{items}}",
+      "received": "{{number}} received for {{order}}"
     },
     "edit": {
       "title": "Edit request",

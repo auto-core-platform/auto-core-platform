@@ -109,4 +109,30 @@ describe('Vehicle purchase registration data (e2e)', () => {
     const codes = await mobileDeIssueCodes(received.vehicle_id, received.id);
     expect(codes).toContain('LISTING_VEHICLE_FIRST_REGISTRATION_REQUIRED');
   });
+
+  it('WHEN a purchase with a Pickerl month is received THEN one inspection record carries it to the vehicle record and the due month (AUT-3604)', async () => {
+    // Next year, from the same clock as the receipt: a sticker that is not expired.
+    const year = new Date().getUTCFullYear() + 1;
+    const { received } = await suite.createAndReceive({
+      vin: vin('REG-PKL'),
+      sellerType: 'VENDOR',
+      extra: { pickerl_valid_until: `${year}-05` },
+    });
+
+    const records = await suite.prisma.vehicleInspectionRecord.findMany({
+      where: { vehicle_id: received.vehicle_id },
+    });
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      tenant_id: received.tenant_id,
+      plaketten_valid_until_year: year,
+      plaketten_valid_until_month: 5,
+      notes: received.purchase_number,
+    });
+    const vehicle = await request(app.getHttpServer())
+      .get(`/api/vehicle-stock/${received.vehicle_id}`)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .expect(200);
+    expect(vehicle.body.pickerl_due.due_month).toBe(`${year}-05`);
+  });
 });

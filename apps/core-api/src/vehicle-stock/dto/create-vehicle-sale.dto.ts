@@ -25,6 +25,14 @@ export class CreateVehicleSaleDto extends VehicleSaleContractDto {
   customer_id!: string;
 
   @ApiPropertyOptional({
+    description:
+      'Create the draft although the vehicle already has an open one. Without it the request is refused.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allow_additional_draft?: boolean;
+
+  @ApiPropertyOptional({
     type: String,
     format: 'uuid',
     nullable: true,

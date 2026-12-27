@@ -73,6 +73,8 @@ export const mechanicQueueKeys = {
     [...mechanicQueueKeys.all, "task", taskId, "media", mediaIds] as const,
   taskChecklist: (taskId: string) =>
     [...mechanicQueueKeys.all, "task", taskId, "checklist"] as const,
+  vehicleFile: (taskId: string) =>
+    [...mechanicQueueKeys.all, "task", taskId, "vehicle-file"] as const,
 };
 
 type MechanicTaskStatus = MechanicQueueItem["taskStatus"];
@@ -260,6 +262,24 @@ export function mechanicTaskDetailQueryOptions(taskId: string) {
     staleTime: MECHANIC_TASK_DETAIL_STALE_MS,
     gcTime: DETAIL_PREFETCH_GC_MS,
   };
+}
+
+export type MechanicVehicleFile = components["schemas"]["MechanicVehicleFileDto"];
+
+/** AUT-3641: technical data and last visits; loaded once the mechanic opens the section. */
+export function useMechanicVehicleFile(taskId: string) {
+  return useQuery<MechanicVehicleFile>({
+    queryKey: mechanicQueueKeys.vehicleFile(taskId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/vehicle-file`,
+      );
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t("workshop:mechanic.taskDetail.vehicleFile.loadFailed"));
+      }
+      return response.json() as Promise<MechanicVehicleFile>;
+    },
+  });
 }
 
 export function useMechanicTaskDetail(taskId: string) {
