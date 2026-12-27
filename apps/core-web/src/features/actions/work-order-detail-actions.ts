@@ -14,12 +14,12 @@ import {
   ShieldQuestion,
   ShoppingCart,
   Trash2,
-  XCircle,
+  CircleStop, XCircle,
 } from 'lucide-react'
 
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { cancelBlock } from '@/features/workshop/order-status-menu'
+import { cancelBlock, isAbortOffered } from '@/features/workshop/order-status-menu'
 import {
   canInvoiceWorkshopOrder,
   canUpdateWorkshopOrder,
@@ -58,6 +58,7 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
 export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
   requestCancel?: () => void
+  requestAbort?: () => void
   createDraftInvoice?: () => void
   requestSupplementaryBilling?: () => void
   issueInvoice?: () => void
@@ -181,6 +182,23 @@ function cancelAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition
     isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
     isEnabled: canCancelWorkOrder,
     run: pageOrLink(ENTITY_ACTION_IDS.workOrderCancel, (page) => page.requestCancel),
+  }
+}
+
+/** AUT-3202: offered once work started. */
+export function canAbortWorkOrder(record: WorkOrderDetailRecord): boolean {
+  return isAbortOffered({ ...record, tasks: (record.tasks ?? []).map((task) => ({ status: task.status ?? 'NOT_STARTED' })) })
+}
+
+function abortAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderAbort,
+    kind: 'dialog',
+    label: t('statusMenu.abort.action'),
+    icon: CircleStop,
+    isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
+    isEnabled: canAbortWorkOrder,
+    run: pageOrLink(ENTITY_ACTION_IDS.workOrderAbort, (page) => page.requestAbort),
   }
 }
 
@@ -407,6 +425,7 @@ export function createWorkOrderDetailActions(
     ...checkoutActions(t),
     ...taskActions(t),
     cancelAction(t),
+    abortAction(t),
     createWorkOrderAddNoticeTaskAction(t),
     createWorkOrderCreateWarrantyClaimAction(t),
     createWorkOrderAskWarrantyApprovalAction(t),

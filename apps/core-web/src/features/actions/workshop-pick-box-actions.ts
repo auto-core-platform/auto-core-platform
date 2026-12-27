@@ -8,7 +8,7 @@ export function workshopPickBoxReturnedActionId(orderId: string): string {
   return `${ENTITY_ACTION_IDS.workshopPickBoxReturned}.${sanitizeActionIdSegment(orderId)}`
 }
 
-/** "Zurückgelegt": the box of a cancelled order is back in stock (AUT-4079), one child per waiting box. */
+/** "Zurückgelegt": the box of a cancelled or stopped order is back in stock (AUT-4079), one child per waiting box. */
 export function createWorkshopPickBoxReturnedAction(state: {
   label: string
   entries: ReadonlyArray<{ orderId: string; label: string }>

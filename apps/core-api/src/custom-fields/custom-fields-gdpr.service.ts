@@ -304,6 +304,7 @@ export class CustomFieldsGdprService {
           odometer: true,
           reported_issue: true,
           notes: true,
+          abort_reason: true,
           workshop_note: true,
           scheduled_start_at: true,
           scheduled_end_at: true,

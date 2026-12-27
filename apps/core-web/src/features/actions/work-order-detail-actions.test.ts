@@ -225,3 +225,24 @@ describe('work order cancel action (AUT-2499)', () => {
     expect(navigate).toHaveBeenCalledWith(expect.stringContaining(`action=${encodeURIComponent(cancel)}`))
   })
 })
+
+describe('work order stop-work action (AUT-3202)', () => {
+  const abort = ENTITY_ACTION_IDS.workOrderAbort
+
+  it('replaces cancel once work started, for roles that may update orders and tasks', () => {
+    expect(visibleIds('ADMIN', order())).toContain(abort)
+    expect(visibleIds('ADMIN', order({ status: 'INTAKE', tasks: [{ ...task, status: 'IN_PROGRESS' }] }))).toContain(abort)
+    expect(visibleIds('ACCOUNTING', order())).not.toContain(abort)
+    expect(visibleIds('ADMIN', order({ status: 'INTAKE', tasks: [{ ...task, status: 'NOT_STARTED' }] }))).not.toContain(abort)
+    expect(visibleIds('ADMIN', order({ status: 'INVOICED' }))).not.toContain(abort)
+    expect(visibleIds('ADMIN', order({ purpose: 'STOCK_PREP' }))).not.toContain(abort)
+  })
+
+  it('runs the page handler', () => {
+    const record = order()
+    const requestAbort = vi.fn()
+    const context = { navigate: vi.fn(), page: { requestAbort } } as unknown as WorkOrderDetailActionContext
+    findEntityActionById(definitions, abort, record, context)?.run(record, context)
+    expect(requestAbort).toHaveBeenCalledTimes(1)
+  })
+})

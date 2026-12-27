@@ -18689,6 +18689,47 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/abort": {
+      "post": {
+        "operationId": "WorkshopController_abortOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbortWorkshopOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stop started work with a reason; bill nothing or the clocked time (AUT-3202)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/create-invoice": {
       "post": {
         "operationId": "WorkshopController_createInvoiceFromOrder",
@@ -80403,6 +80444,24 @@
             "nullable": true,
             "description": "When the vehicle was handed to the customer; null = not handed over (AUT-2650)."
           },
+          "aborted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when started work was stopped (AUT-3202)."
+          },
+          "abort_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "abort_charge": {
+            "type": "string",
+            "enum": [
+              "NOTHING",
+              "TIME"
+            ],
+            "nullable": true
+          },
           "car_with_customer_since": {
             "type": "string",
             "format": "date-time",
@@ -81297,11 +81356,22 @@
                 "$ref": "#/components/schemas/CancelWorkshopOrderCustomerNoticeDto"
               }
             ]
+          },
+          "trackedMinutes": {
+            "type": "number",
+            "description": "Clocked minutes on the order, running times included."
+          },
+          "suggestedHourlyRate": {
+            "type": "number",
+            "nullable": true,
+            "description": "Rate of a labor line on the order, offered for \"bill time\"."
           }
         },
         "required": [
           "stagedParts",
-          "customerNotice"
+          "customerNotice",
+          "trackedMinutes",
+          "suggestedHourlyRate"
         ]
       },
       "CancelWorkshopOrderReturnLocationDto": {
@@ -81346,6 +81416,48 @@
             "description": "Staff message added to the cancellation email."
           }
         }
+      },
+      "AbortWorkshopOrderDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Fallback return bin ID for staged parts when no per-reservation override is given."
+          },
+          "returnLocations": {
+            "description": "Per-reservation return bin overrides for staged parts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "charge": {
+            "type": "string",
+            "enum": [
+              "NOTHING",
+              "TIME"
+            ],
+            "description": "NOTHING cancels the order; TIME completes it with the clocked time."
+          },
+          "hourlyRate": {
+            "type": "number",
+            "description": "Net hourly rate; required for TIME."
+          },
+          "timeLineLabel": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Text of the invoice line, followed by the task title; required for TIME."
+          }
+        },
+        "required": [
+          "reason",
+          "charge"
+        ]
       },
       "SupplementaryBillingResponseDto": {
         "type": "object",

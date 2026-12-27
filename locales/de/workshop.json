@@ -4407,7 +4407,8 @@
     "reason": {
       "WORK_STARTED": "Arbeit hat begonnen",
       "INVOICED": "Bereits abgerechnet",
-      "STOCK_PREP": "Lagervorbereitung"
+      "STOCK_PREP": "Lagervorbereitung",
+      "WORK_STARTED_ABORT": "Begonnen: „Arbeit abbrechen“"
     },
     "dialog": {
       "title": "Auftrag stornieren?",
@@ -4433,6 +4434,26 @@
       "cancelled": "Auftrag storniert",
       "cancelledNotified": "Auftrag storniert, Absage wird gesendet",
       "failed": "Stornieren fehlgeschlagen"
+    },
+    "abort": {
+      "action": "Arbeit abbrechen",
+      "title": "Arbeit abbrechen?",
+      "body": "Zeiten werden beendet, offene Teile storniert.",
+      "reason": "Grund",
+      "charge": "Abrechnung",
+      "nothing": "Nichts berechnen",
+      "time": "Nur Arbeitszeit berechnen ({{hours}} h)",
+      "timeUnknown": "Nur Arbeitszeit berechnen",
+      "noTime": "Keine Zeit erfasst",
+      "rate": "Stundensatz netto",
+      "timeLineLabel": "Arbeitszeit",
+      "confirm": "Abbrechen bestätigen",
+      "needReason": "Grund eingeben.",
+      "needCharge": "Abrechnung wählen.",
+      "needRate": "Stundensatz eingeben.",
+      "done": "Arbeit abgebrochen",
+      "failed": "Abbruch fehlgeschlagen",
+      "notice": "Arbeit abgebrochen"
     }
   },
   "handover": {
