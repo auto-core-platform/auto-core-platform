@@ -1,17 +1,21 @@
-import { useEffect, useState } from 'react'
-import type { DragEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { DragEvent, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, ExternalLink, FileUp, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { useUploadPurchaseInvoiceDocument, usePurchaseInvoiceDocumentBlob } from '@/api/purchase-invoice-document'
 import type { PurchaseInvoice } from '@/api/types'
+import { useAccess } from '@/access/use-access'
+import { can } from '@/access/access'
+import { formatDateTime } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { PURCHASE_DOCUMENT_ACCEPT, validatePurchaseDocumentFile } from '../document-file'
+import { PurchaseBillLateDocumentNote } from './PurchaseBillLateDocument'
 
 type Props = {
-    invoice: Pick<PurchaseInvoice, 'id' | 'document'>
+    invoice: Pick<PurchaseInvoice, 'id' | 'document' | 'status' | 'vendor_invoice_number'>
     /** True while the bill is a draft: the file can be attached or replaced. */
     editable: boolean
 }
@@ -43,7 +47,15 @@ function DocumentPreview({ url, filename, contentType }: { url: string; filename
     )
 }
 
-function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; invoiceId: string }) {
+function DocumentDropzone({
+    hasDocument,
+    invoiceId,
+    inputRef,
+}: {
+    hasDocument: boolean
+    invoiceId: string
+    inputRef: RefObject<HTMLInputElement | null>
+}) {
     const { t } = useTranslation('finance')
     const upload = useUploadPurchaseInvoiceDocument(invoiceId)
     const [dragging, setDragging] = useState(false)
@@ -97,6 +109,7 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
                           ? t('purchaseBills.document.replace')
                           : t('purchaseBills.document.choose')}
                     <input
+                        ref={inputRef}
                         type="file"
                         accept={PURCHASE_DOCUMENT_ACCEPT}
                         className="sr-only"
@@ -118,12 +131,35 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
     )
 }
 
+/** A posted or paid bill without a document takes one once (AUT-3266). */
+function useLateUpload(invoice: Props['invoice']): boolean {
+    const access = useAccess()
+    const posted = invoice.status === 'POSTED' || invoice.status === 'PAID'
+    return posted && !invoice.document && can(access, 'purchase.invoice.update')
+}
+
+/** Who handed the document in after posting, and when. */
+function LateDocumentLine({ document }: { document: PurchaseInvoice['document'] }) {
+    const { t } = useTranslation('finance')
+    if (!document?.addedAfterPosting) return null
+    const at = formatDateTime(document.uploadedAt)
+    return (
+        <p className="text-sm text-muted-foreground" data-testid="purchase-bill-document-late">
+            {document.addedBy
+                ? t('purchaseBills.document.addedLateBy', { at, name: document.addedBy })
+                : t('purchaseBills.document.addedLate', { at })}
+        </p>
+    )
+}
+
 /** Original supplier document: attach and preview on a draft, open or download once posted. */
 export function PurchaseBillDocumentPanel({ invoice, editable }: Props) {
     const { t } = useTranslation('finance')
     const document = invoice.document ?? null
     const blob = usePurchaseInvoiceDocumentBlob(invoice.id, document?.uploadedAt)
     const url = useObjectUrl(blob.data)
+    const late = useLateUpload(invoice)
+    const inputRef = useRef<HTMLInputElement>(null)
 
     return (
         <section className="bg-card rounded-lg border p-4 space-y-4" aria-label={t('purchaseBills.document.title')}>
@@ -132,9 +168,11 @@ export function PurchaseBillDocumentPanel({ invoice, editable }: Props) {
                 <InfoHint label={t('purchaseBills.document.hintLabel')}>{t('purchaseBills.document.retention')}</InfoHint>
             </div>
 
-            {editable && <DocumentDropzone hasDocument={Boolean(document)} invoiceId={invoice.id} />}
+            {(editable || late) && <DocumentDropzone hasDocument={Boolean(document)} invoiceId={invoice.id} inputRef={inputRef} />}
+            {late && <PurchaseBillLateDocumentNote invoice={invoice} inputRef={inputRef} />}
 
             {!document && !editable && <p className="text-sm text-muted-foreground">{t('purchaseBills.document.empty')}</p>}
+            <LateDocumentLine document={document} />
             {document && blob.isError && <p className="text-sm text-destructive">{t('purchaseBills.document.previewFailed')}</p>}
             {document && blob.isLoading && <p className="text-sm text-muted-foreground">{t('purchaseBills.document.previewLoading')}</p>}
             {document && url && (

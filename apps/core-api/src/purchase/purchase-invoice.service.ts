@@ -12,7 +12,10 @@ import {
 import { PurchaseInvoiceStatus, PurchaseTaxCode, Prisma } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
+import {
+  buildPurchaseInvoiceListWhere,
+  type PurchaseInvoiceDocumentFilter,
+} from './purchase-invoice-list-cursor.js';
 import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
 import { SKONTO_DEADLINE_SORT } from './purchase-invoice-skonto-sort.js';
 import {
@@ -61,6 +64,7 @@ import {
   omitDocumentStorage,
   toDetailWithDocument,
 } from './purchase-invoice-document.helpers.js';
+import { withLateDocumentActor } from './purchase-invoice-late-document.js';
 
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 
@@ -991,6 +995,7 @@ export class PurchaseInvoiceService {
     order: 'asc' | 'desc' = 'asc',
     search?: string,
     due?: PurchaseInvoiceDueFilter,
+    document?: PurchaseInvoiceDocumentFilter,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidPurchaseInvoiceDue(due);
@@ -1006,6 +1011,7 @@ export class PurchaseInvoiceService {
       status,
       search,
       due,
+      document,
     });
     const [data, total] = await fetchPurchaseInvoiceOffsetRows(this.prisma, {
       tenantId,
@@ -1097,8 +1103,12 @@ export class PurchaseInvoiceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return toDetailWithDocument(
-      withPaymentSummary(toBilledGoodsDetail(invoice), invoice.payments),
+    return withLateDocumentActor(
+      this.prisma,
+      tenantId,
+      toDetailWithDocument(
+        withPaymentSummary(toBilledGoodsDetail(invoice), invoice.payments),
+      ),
     );
   }
 }

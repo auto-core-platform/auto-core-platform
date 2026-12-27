@@ -418,6 +418,7 @@ export const ENTITY_ACTION_IDS = {
   vendorCreditNoteOffset: 'vendorCreditNote.offset',
   purchaseInvoiceCancel: 'purchaseInvoice.cancel',
   purchaseInvoicePostDraft: 'purchaseInvoice.postDraft',
+  purchaseInvoiceAttachDocument: 'purchaseInvoice.attachDocument',
   purchaseInvoiceCopyAsDraft: 'purchaseInvoice.copyAsDraft',
   purchaseInvoiceDeleteDraft: 'purchaseInvoice.deleteDraft',
   savedViewOpen: 'savedView.open',

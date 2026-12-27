@@ -16,6 +16,7 @@ import { createPurchaseInvoicePostActions } from '@/features/actions/purchase-in
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { BillDifferenceFields, useDifferenceDecision } from '@/features/purchase-bills/components/BillDifferenceFields'
 import { BillPostFooter } from '@/features/purchase-bills/components/BillPostFooter'
+import { MissingDocumentNotice } from '@/features/purchase-bills/components/MissingDocumentNotice'
 import { getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 
@@ -83,6 +84,7 @@ function PostDraftDialog({
                             ? t('purchaseBills.form.postConfirmDescription')
                             : t('purchaseBills.form.postDifferenceDescription', { difference: formatCurrency(difference) })}
                     </AlertDialogDescription>
+                    <MissingDocumentNotice invoice={invoice} />
                 </AlertDialogHeader>
                 <BillDifferenceFields differences={differences} decision={decision} />
                 <BillPostFooter

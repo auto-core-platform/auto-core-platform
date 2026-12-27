@@ -17,7 +17,7 @@ const PNG_BYTES = Buffer.from(
 
 type Stored = { filename: string; contentType: string; body: Buffer; uploadedAt: string }
 
-/** Stateful bill: upload stores the file on a draft, `/post` freezes it, upload on a posted bill answers 409. */
+/** Stateful bill: a draft replaces its file, a posted bill takes one only while it has none (AUT-3266), else 409. */
 async function mockBill(page: Page, options: { status?: 'DRAFT' | 'POSTED'; stored?: Stored; uploadStatus?: number } = {}) {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
   const state = { status: options.status ?? 'DRAFT', stored: options.stored ?? null as Stored | null, uploads: 0 }
@@ -53,7 +53,9 @@ async function mockBill(page: Page, options: { status?: 'DRAFT' | 'POSTED'; stor
     if (route.request().method() === 'POST') {
       state.uploads += 1
       if (options.uploadStatus) return route.fulfill(json({ message: 'x' }, options.uploadStatus))
-      if (state.status !== 'DRAFT') return route.fulfill(json({ message: 'locked' }, 409))
+      if (state.status !== 'DRAFT' && state.stored) {
+        return route.fulfill(json({ code: 'PURCHASE_DOCUMENT_LOCKED', message: 'locked' }, 409))
+      }
       const header = route.request().postDataBuffer()?.toString('latin1') ?? ''
       const isPng = header.includes('image/png')
       state.stored = {
@@ -167,14 +169,47 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     expect(errors.failedResponses).toEqual([])
   })
 
-  test('375px DE: posted bill without a document shows the empty state', async ({ page }, testInfo) => {
-    await mockBill(page, { status: 'POSTED' })
+  test('375px DE: posted without a document, it can be added once; a second replace is refused (AUT-3266)', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page, { allowStatuses: [409] })
+    const state = await mockBill(page)
     await openBill(page, 375)
-    await expect(panel(page).getByText(DOC.empty)).toBeVisible()
-    await expect(panel(page).getByTestId('purchase-bill-document-dropzone')).toHaveCount(0)
-    await expectNoPageScroll(page)
-    await panel(page).scrollIntoViewIfNeeded()
-    await shot(page, testInfo, 'document-posted-empty-de-375')
+
+    await test.step('the post dialog names the missing document and still posts', async () => {
+      await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByTestId('post-missing-document')).toHaveText(DOC.postWithout)
+      await dialog.getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
+      await expect(panel(page).getByText(DOC.empty)).toBeVisible()
+    })
+
+    await test.step('the posted bill offers the upload once', async () => {
+      await expect(panel(page).getByText(DOC.onceOnly)).toBeVisible()
+      await toastsGone(page)
+      const box = await panel(page).getByText(DOC.choose).boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+    })
+
+    await test.step('a document attached meanwhile cannot be replaced', async () => {
+      // Another tab handed one in; this page still shows the upload.
+      state.stored = { filename: 'erster.pdf', contentType: 'application/pdf', body: PDF_BYTES, uploadedAt: new Date().toISOString() }
+      await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'zweiter.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
+      await expect(panel(page).getByRole('alert')).toBeVisible()
+      expect(state.stored.filename).toBe('erster.pdf')
+    })
+
+    await test.step('after an upload the document is frozen', async () => {
+      state.stored = null
+      await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
+      await expect(panel(page).getByRole('link', { name: DOC.download })).toHaveAttribute('download', 'beleg.pdf')
+      await expect(panel(page).getByTestId('purchase-bill-document-dropzone')).toHaveCount(0)
+      expect(state.uploads).toBe(2)
+      await toastsGone(page)
+      await panel(page).scrollIntoViewIfNeeded()
+      await shot(page, testInfo, 'document-added-after-posting-de-375')
+      expect(errors.consoleErrors).toEqual([])
+      expect(errors.failedResponses).toEqual([])
+    })
   })
 
   test('1280px DE: a failing upload shows an error and keeps the draft usable', async ({ page }, testInfo) => {

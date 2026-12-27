@@ -12,7 +12,7 @@ import { i18n } from '@/lib/i18n'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
-import type { PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
+import type { PurchaseInvoiceDocumentFilter, PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 
@@ -67,6 +67,7 @@ export interface PurchaseInvoicesParams {
     vendorId?: string
     status?: PurchaseInvoiceStatus
     due?: PurchaseInvoiceDueFilter
+    document?: PurchaseInvoiceDocumentFilter
     search?: string
     page?: number
     pageSize?: number
@@ -87,7 +88,7 @@ export interface PurchaseInvoicesResponse {
 /** One offset page of the incoming bill list. */
 export async function fetchPurchaseInvoicesPage(params: PurchaseInvoicesParams): Promise<PurchaseInvoicesResponse> {
     const searchParams = new URLSearchParams()
-    for (const key of ['vendorId', 'status', 'due', 'search'] as const) {
+    for (const key of ['vendorId', 'status', 'due', 'document', 'search'] as const) {
         const value = params[key]
         if (value) searchParams.append(key, value)
     }

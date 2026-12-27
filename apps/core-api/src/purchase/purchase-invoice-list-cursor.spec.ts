@@ -12,6 +12,12 @@ import {
 } from './purchase-invoice-list-cursor.js';
 
 describe('purchase invoice list cursor helpers', () => {
+  it('WHEN the document filter is "missing" THEN only bills without a document of the tenant match (AUT-3266)', () => {
+    expect(
+      buildPurchaseInvoiceListWhere('t1', { document: 'missing' }),
+    ).toEqual({ tenant_id: 't1', document_storage_key: null });
+  });
+
   it.each([
     [undefined, undefined, 'due_date', 'asc'],
     ['due_date', 'desc', 'due_date', 'desc'],

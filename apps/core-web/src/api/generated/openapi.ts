@@ -1131,7 +1131,7 @@ export interface paths {
         /** Open or download the original supplier document */
         get: operations["PurchaseInvoiceController_downloadDocument"];
         put?: never;
-        /** Attach or replace the original supplier document (draft only) */
+        /** Attach the original supplier document (draft: replaceable; posted without one: once) */
         post: operations["PurchaseInvoiceController_uploadDocument"];
         delete?: never;
         options?: never;
@@ -17826,6 +17826,10 @@ export interface components {
             sizeBytes: number;
             /** @example 2026-12-09T10:00:00.000Z */
             uploadedAt: string;
+            /** @description Handed in after posting (AUT-3266). */
+            addedAfterPosting?: boolean;
+            /** @description Person who handed it in after posting. */
+            addedBy?: string | null;
         };
         PurchaseInvoiceRefDto: {
             id: string;
@@ -17897,6 +17901,8 @@ export interface components {
             cancel_reason?: string | null;
             /** @description Payment history (detail only). */
             payments?: components["schemas"]["PurchaseInvoicePaymentResponseDto"][];
+            /** @description Upload time of the original document; null means none (AUT-3266). */
+            document_uploaded_at?: string | null;
             /** @description Original supplier document (detail only). */
             document?: components["schemas"]["PurchaseInvoiceDocumentResponseDto"] | null;
             /** @description Original bill reversed by this counter-entry (AUT-2878). */
@@ -39606,6 +39612,7 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                document?: string;
                 due?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
@@ -39745,6 +39752,7 @@ export interface operations {
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                document?: string;
                 due?: string;
                 search?: string;
                 status?: components["schemas"]["PurchaseInvoiceStatus"];
