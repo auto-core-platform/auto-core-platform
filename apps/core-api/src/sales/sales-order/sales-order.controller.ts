@@ -240,18 +240,14 @@ export class SalesOrderController {
       'customer.last_name',
       'customer.company_name',
     ];
-    const searchFields = [
-      'order_number',
-      'customer.last_name',
-      'customer.company_name',
-    ];
-
     const prismaQuery = QueryBuilder.buildPrismaQuery(
       queryParams,
       whitelist,
-      searchFields,
     );
-    const result = await this.salesOrderService.findAll(prismaQuery);
+    const result = await this.salesOrderService.findAll(
+      prismaQuery,
+      queryParams.search,
+    );
 
     return {
       data: result.data,

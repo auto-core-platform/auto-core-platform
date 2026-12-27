@@ -10,6 +10,7 @@ import {
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../../common/list-cursor/index.js';
+import { salesOrderSearchConditions } from './sales-order-search-where.js';
 
 export const SALES_ORDER_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.salesOrders;
 
@@ -261,6 +262,7 @@ export function buildSalesOrderListWhere(
   tenantId: string,
   siteId: string,
   resolved: Pick<ResolvedSalesOrderCursorRequest, 'search' | 'statuses'>,
+  numberIds: readonly string[] = [],
 ): Prisma.SalesOrderWhereInput {
   const where: Prisma.SalesOrderWhereInput = {
     tenant_id: tenantId,
@@ -273,19 +275,7 @@ export function buildSalesOrderListWhere(
         : { in: resolved.statuses };
   }
   if (resolved.search) {
-    where.OR = [
-      { order_number: { contains: resolved.search, mode: 'insensitive' } },
-      {
-        customer: {
-          last_name: { contains: resolved.search, mode: 'insensitive' },
-        },
-      },
-      {
-        customer: {
-          company_name: { contains: resolved.search, mode: 'insensitive' },
-        },
-      },
-    ];
+    where.OR = salesOrderSearchConditions(tenantId, resolved.search, numberIds);
   }
   return where;
 }
