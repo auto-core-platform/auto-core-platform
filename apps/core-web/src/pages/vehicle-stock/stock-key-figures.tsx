@@ -61,7 +61,7 @@ export function Figure({ label, testId, children }: { label: string; testId: str
 
 const LINK_CLASS = 'min-h-11 inline-flex items-center underline underline-offset-2 sm:min-h-0'
 
-export function KindLabel({ role }: { role: string }) {
+function KindLabel({ role }: { role: string }) {
   const { t } = useTranslation('vehicleStock')
   switch (role) {
     case 'USED': return <>{t('stockDetail.kindValues.USED')}</>
@@ -103,6 +103,20 @@ export function KeyFiguresSection({ children }: { children: React.ReactNode }) {
   )
 }
 
+export function PlateAndKindFigures({ vehicle }: { vehicle: VehicleStockDetail }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <>
+      <Figure label={t('stockDetail.plate')} testId="stock-figure-plate">
+        {vehicle.plate || t('stockDetail.noPlate')}
+      </Figure>
+      <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
+        <KindLabel role={vehicle.inventory_role} />
+      </Figure>
+    </>
+  )
+}
+
 export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockDetail; vehicleId: string }) {
   const { t } = useTranslation('vehicleStock')
   const listingEligible = hasListingEligibility(vehicle)
@@ -141,12 +155,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
         <Figure label={t('stockDetail.location')} testId="stock-figure-location">
           {vehicle.location?.name ?? t('stockDetail.noLocation')}
         </Figure>
-        <Figure label={t('stockDetail.plate')} testId="stock-figure-plate">
-          {vehicle.plate || t('stockDetail.noPlate')}
-        </Figure>
-        <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
-          <KindLabel role={vehicle.inventory_role} />
-        </Figure>
+      <PlateAndKindFigures vehicle={vehicle} />
     </KeyFiguresSection>
   )
 }

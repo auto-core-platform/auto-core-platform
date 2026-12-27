@@ -11,7 +11,7 @@ import { formatCurrency, formatDate } from '@/lib/format'
 import { NovaStatusPanel } from './NovaStatusPanel'
 import { StockDetailHeader, type StockDetailHeaderProps } from './stock-detail-header'
 import { StockLedgerPanel } from './stock-detail-panels'
-import { Figure, KeyFiguresSection, KindLabel, StockOriginPanel } from './stock-key-figures'
+import { Figure, KeyFiguresSection, PlateAndKindFigures, StockOriginPanel } from './stock-key-figures'
 
 const VIENNA = 'Europe/Vienna'
 const LINK_CLASS = 'min-h-11 min-w-11 inline-flex items-center underline underline-offset-2'
@@ -82,12 +82,7 @@ function SoldKeyFigures({ vehicle, sale }: { vehicle: VehicleStockDetail; sale: 
             </Figure>
           </>
         )}
-        <Figure label={t('stockDetail.plate')} testId="stock-figure-plate">
-          {vehicle.plate || t('stockDetail.noPlate')}
-        </Figure>
-        <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
-          <KindLabel role={vehicle.inventory_role} />
-        </Figure>
+      <PlateAndKindFigures vehicle={vehicle} />
     </KeyFiguresSection>
   )
 }
