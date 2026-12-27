@@ -46,8 +46,10 @@ export type DifferenceLine = {
 export type DifferenceOrderItem = {
   id: string;
   quantity_received: Decimal;
-  /** Includes the bill being checked. */
-  quantity_invoiced: Decimal;
+  /** Lines of posted and paid bills (`BILLED_LINES_SELECT`); drafts are not billed. */
+  purchase_invoice_lines: NonNullable<
+    BilledOrderItem['purchase_invoice_lines']
+  >;
   unit_cost: Decimal | null;
   cost_estimated?: boolean;
   purchase_order: { status: PurchaseOrderStatus };
@@ -106,9 +108,9 @@ function differenceOf(
   lines: DifferenceLine[],
 ): BillDifference | null {
   const billed = lines.reduce((sum, line) => sum.plus(line.quantity), zero());
-  // Delivered and not billed by another bill.
+  // Delivered and not billed by another bill. The bill being checked is still a draft.
   const available = positive(
-    item.quantity_received.minus(item.quantity_invoiced.minus(billed)),
+    item.quantity_received.minus(billedQuantity(item)),
   );
   const shortage = positive(billed.minus(available));
   const priceExcess = money(
@@ -274,13 +276,16 @@ type BilledOrderItem = {
   }>;
 };
 
-/** Billed by posted bills and not delivered yet. */
-export function billedNotReceived(item: BilledOrderItem): Decimal {
-  const billed = (item.purchase_invoice_lines ?? []).reduce(
+function billedQuantity(item: BilledOrderItem): Decimal {
+  return (item.purchase_invoice_lines ?? []).reduce(
     (sum, line) => sum.plus(line.quantity).minus(line.released_quantity ?? 0),
     zero(),
   );
-  return positive(billed.minus(item.quantity_received ?? 0));
+}
+
+/** Billed by posted bills and not delivered yet. */
+export function billedNotReceived(item: BilledOrderItem): Decimal {
+  return positive(billedQuantity(item).minus(item.quantity_received ?? 0));
 }
 
 /** What of a bill line's shortage is still not delivered. */
