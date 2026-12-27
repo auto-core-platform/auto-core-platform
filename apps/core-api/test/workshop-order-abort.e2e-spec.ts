@@ -396,6 +396,56 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     await pickNext().expect(201);
   });
 
+  it('WHEN the box of a stopped order waits THEN a note leaves it stopped and new work is refused', async () => {
+    const { orderId, taskId } = await startedOrder();
+    const binId = await location('WAIT-BIN', 'bin');
+    const toteId = await location('WAIT-TOTE', 'staging_tote');
+    const { lineId, itemId } = await catalogPartLine(taskId, 'WAIT-3202');
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: itemId,
+        location_id: binId,
+        quantity_on_hand: 5,
+      },
+    });
+    await staffPost(`/api/workshop/orders/${orderId}/pick-parts`, {
+      destinationLocationId: toteId,
+      items: [{ workshopTaskLineItemId: lineId, quantity: 1 }],
+    }).expect(201);
+    await abort(orderId, { ...billTime, returnLocationId: binId }).expect(200);
+    const addTask = () =>
+      staffPost(`/api/workshop/orders/${orderId}/tasks`, { title: 'Brakes' });
+    const stopped = {
+      status: 'COMPLETED',
+      abort_charge: 'TIME',
+      staging_location_id: toteId,
+    };
+
+    await http()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set('Authorization', admin)
+      .set('x-tenant-id', tenantId)
+      .set('x-site-id', siteId)
+      .send({ mechanicNotes: 'Customer collects at noon' })
+      .expect(200);
+    expect((await stateOf(orderId)).order).toMatchObject(stopped);
+
+    const refused = await addTask().expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_ORDER_BOX_WAITING');
+    expect((await stateOf(orderId)).order).toMatchObject(stopped);
+
+    await staffPost(`/api/workshop/orders/${orderId}/pick-box-returned`).expect(
+      200,
+    );
+    await addTask().expect(201);
+    expect((await stateOf(orderId)).order).toMatchObject({
+      status: 'IN_PROGRESS',
+      aborted_at: null,
+    });
+  });
+
   it('WHEN a line is partly issued THEN stopping is refused', async () => {
     const { orderId, taskId } = await startedOrder();
     const { lineId } = await catalogPartLine(taskId, 'PARTLY-3202');

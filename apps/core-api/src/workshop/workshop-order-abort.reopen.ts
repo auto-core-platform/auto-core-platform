@@ -4,12 +4,29 @@ import {
   Prisma,
   type WorkshopOrder,
 } from '@prisma/client';
+import { ConflictException } from '@nestjs/common';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 type StoppedMarker = Pick<
   WorkshopOrder,
   'aborted_at' | 'abort_reason' | 'abort_charge'
 >;
+
+/**
+ * A stopped order's filled box is only known by its stopped marker (AUT-3202), so the order cannot take work
+ * again until the parts desk confirmed that the box went back to stock.
+ */
+export function assertNoBoxAwaitsReturn(
+  order: Pick<WorkshopOrder, 'aborted_at' | 'staging_location_id'>,
+): void {
+  if (order.aborted_at && order.staging_location_id) {
+    throw new ConflictException({
+      code: 'WORKSHOP_ORDER_BOX_WAITING',
+      message:
+        'Confirm in parts picking that the box was put back, then add the work.',
+    });
+  }
+}
 
 /** Removes "work stopped" from a reopened order; the audit log keeps who stopped it, why and how (AUT-3202). */
 export async function clearStoppedMarker(

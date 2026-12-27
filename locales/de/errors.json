@@ -1876,6 +1876,7 @@
     "WORKSHOP_OPENING_HOURS_INCOMPLETE": "Für jeden Wochentag wird genau ein Eintrag benötigt.",
     "WORKSHOP_ORDER_ALREADY_INVOICED": "Der Auftrag ist bereits abgerechnet.",
     "WORKSHOP_ORDER_AT_OTHER_SITE": "Dieser Auftrag gehört zum Standort {{siteName}}.",
+    "WORKSHOP_ORDER_BOX_WAITING": "Teilekiste noch offen. Zuerst in „Teile-Kommissionierung“ bestätigen.",
     "WORKSHOP_ORDER_CLOSED": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
     "WORKSHOP_ORDER_FIELD_STALE": "Inzwischen geändert. Beide Fassungen prüfen.",
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen oder verrechneten Auftrag übergeben werden.",

@@ -207,6 +207,7 @@ export async function runWorkshopTaskDelete(
         return outcome.applied;
       },
       siteId,
+      addsWork: false,
     });
     return outboxId;
   });

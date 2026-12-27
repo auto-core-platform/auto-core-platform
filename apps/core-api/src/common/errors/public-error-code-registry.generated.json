@@ -8185,6 +8185,10 @@
         "siteName"
       ]
     },
+    "WORKSHOP_ORDER_BOX_WAITING": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,
       "params": []

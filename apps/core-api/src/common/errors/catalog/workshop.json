@@ -1047,6 +1047,11 @@
     "de": "Die Arbeit an diesem Auftrag kann nicht abgebrochen werden.",
     "public": true
   },
+  "WORKSHOP_ORDER_BOX_WAITING": {
+    "en": "Parts box not put back yet. Confirm it under “Parts pick queue” first.",
+    "de": "Teilekiste noch offen. Zuerst in „Teile-Kommissionierung“ bestätigen.",
+    "public": true
+  },
   "WORKSHOP_ORDER_PARTS_ISSUED": {
     "en": "Parts were issued. Undo the issue first, then stop the work.",
     "de": "Teile sind ausgegeben. Zuerst die Ausgabe zurücknehmen, dann abbrechen.",
