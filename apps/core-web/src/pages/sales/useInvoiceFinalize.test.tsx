@@ -75,6 +75,22 @@ describe('useInvoiceFinalize', () => {
     mockFinalize(vi.fn())
   })
 
+  it.each([
+    ['AT_RECIPIENT_UID_REQUIRED', true],
+    ['CUSTOMER_IDENTITY_INCOMPLETE', true],
+    ['SELLER_IDENTITY_INCOMPLETE', false],
+  ])('AUT-3329: after %s the dialog offers the customer: %s', async (code, offered) => {
+    mockFinalize(vi.fn().mockRejectedValue({ response: { status: 422, data: { statusCode: 422, code, message: 'x' } } }))
+    const { result } = renderFinalize({ updateMutateAsync: vi.fn().mockResolvedValue({}) })
+
+    act(() => {
+      result.current.confirm()
+    })
+
+    await waitFor(() => expect(result.current.errorMessage).not.toBeNull())
+    expect(result.current.needsCustomerFix).toBe(offered)
+  })
+
   it('opens the dialog and closes it again when it is dismissed', () => {
     const { result } = renderFinalize()
 

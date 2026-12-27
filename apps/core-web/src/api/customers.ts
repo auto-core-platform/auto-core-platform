@@ -263,6 +263,8 @@ export function useUpdateCustomer() {
             if ('phone' in variables.data) {
                 void queryClient.invalidateQueries({ queryKey: consentPreferencesKey(variables.id) })
             }
+            // An invoice draft shows the customer's address and UID: it reads them again when reopened.
+            queryClient.removeQueries({ queryKey: ['invoices'], type: 'inactive' })
             if (isCustomerUpdateOptimisticEligible(variables)) return
             const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
             // The save waits for these too, so no view still shows the old confirmation.

@@ -17,6 +17,7 @@ import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import { normalizeApiError } from "@/api/api-error"
 import { assertFinalizedInvoice } from "@/lib/invoice-finalize"
 import { unbilledLinesFromError, type UnbilledLine } from "@/lib/invoice-unbilled-lines"
+import { isCustomerFixError } from "@/lib/invoice-customer-fix"
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from "@/lib/invoice-number-taken"
 import type { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 
@@ -70,6 +71,7 @@ export function useInvoiceFinalize({
   const [finalizeErrorMessage, setFinalizeErrorMessage] = React.useState<string | null>(null)
   const [unbilledLines, setUnbilledLines] = React.useState<UnbilledLine[] | null>(null)
   const [numberTaken, setNumberTaken] = React.useState<InvoiceNumberTakenNotice | null>(null)
+  const [needsCustomerFix, setNeedsCustomerFix] = React.useState(false)
   const [overrideEnabled, setOverrideEnabled] = React.useState(false)
   const [overrideReason, setOverrideReason] = React.useState("")
   const [isFinalizing, setIsFinalizing] = React.useState(false)
@@ -78,6 +80,7 @@ export function useInvoiceFinalize({
   const clearError = () => {
     setFinalizeErrorMessage(null)
     setNumberTaken(null)
+    setNeedsCustomerFix(false)
   }
 
   const openDialog = () => {
@@ -109,6 +112,7 @@ export function useInvoiceFinalize({
     const message = finalizeErrorText(t, finalizeError)
     setFinalizeErrorMessage(message)
     setNumberTaken(invoiceNumberTakenNotice(finalizeError))
+    setNeedsCustomerFix(isCustomerFixError(finalizeError))
     toast.error(message)
   }
 
@@ -172,6 +176,7 @@ export function useInvoiceFinalize({
     open: finalizeOpen,
     errorMessage: finalizeErrorMessage,
     errorSettingsPath: numberTaken?.settingsPath,
+    needsCustomerFix,
     unbilledLines,
     overrideEnabled,
     setOverrideEnabled,

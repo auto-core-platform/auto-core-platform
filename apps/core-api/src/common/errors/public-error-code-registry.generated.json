@@ -253,7 +253,7 @@
       ]
     },
     "AT_RECIPIENT_UID_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "AUDIO_EMPTY": {

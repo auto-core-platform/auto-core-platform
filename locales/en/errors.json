@@ -68,7 +68,7 @@
     "ATTENDANCE_SEQUENCE_INVALID": "\"$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}\" does not fit the clock-in sequence. Check the times and types.",
     "ATTENDANCE_SHIFT_INVALID": "Check the shift: clock out after clock in, breaks inside the shift.",
     "ATTENDANCE_SHIFT_TOO_LONG": "A shift can last 24 hours at most.",
-    "AT_RECIPIENT_UID_REQUIRED": "At recipient uid required.",
+    "AT_RECIPIENT_UID_REQUIRED": "Above €10,000 gross, the invoice needs the company's VAT ID.",
     "AUDIO_EMPTY": "The recording is empty.",
     "AUDIO_TOO_LARGE": "The recording exceeds 25 MiB.",
     "AUDIO_UNSUPPORTED_TYPE": "This audio format is not supported.",

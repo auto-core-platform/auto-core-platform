@@ -20175,6 +20175,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
@@ -20369,6 +20374,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
@@ -20549,6 +20559,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
