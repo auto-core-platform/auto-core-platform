@@ -104,7 +104,7 @@ export function SalesOrderBillToCard({ order, editable }: { order: SalesOrder; e
                 access={access}
                 size="sm"
                 showIcon={false}
-                className="min-h-11 sm:min-h-8"
+                className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-8"
               />
             )}
           </>

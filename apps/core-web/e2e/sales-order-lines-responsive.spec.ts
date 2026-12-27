@@ -170,11 +170,20 @@ const gapBelowHeader = (page: Page) =>
 const vinOverflow = (page: Page) =>
   page.getByText('WVWZZZ1JZXW000001').evaluate((vin) => vin.scrollWidth - vin.clientWidth)
 
+/** Pixels by which the recipient button reaches past the padding of its card. */
+const billToOverflow = (page: Page) =>
+  page.getByTestId('sales-order-bill-to').getByRole('button').evaluate((button) => {
+    const content = button.closest('[data-testid="sales-order-bill-to"]')!.lastElementChild!
+    const inner = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
+    return Math.round(button.getBoundingClientRect().right - inner)
+  })
+
 test.describe('Stored sales order as a compact table (AUT-3375)', () => {
-  test('WHEN an order with a VIN opens at 1280x800 THEN the VIN stays inside the vehicle card', async ({ page }, testInfo) => {
+  test('WHEN an order with a VIN opens at 1280x800 THEN the VIN and the recipient button stay inside their cards', async ({ page }, testInfo) => {
     const problems = trackErrors(page)
     await openEditableOrder(page, 1280, 800)
     await expect.poll(() => vinOverflow(page)).toBeLessThanOrEqual(0)
+    await expect.poll(() => billToOverflow(page)).toBeLessThanOrEqual(0)
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-vin-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -232,6 +241,7 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     await openEditableOrder(page, 768, 1024)
     await expect(page.locator('#line-0-quantity')).toBeInViewport({ ratio: 1 })
     await expect.poll(() => vinOverflow(page)).toBeLessThanOrEqual(0)
+    await expect.poll(() => billToOverflow(page)).toBeLessThanOrEqual(0)
     // The vehicle name wraps inside its narrow card.
     const vehicle = page.locator('main a[href^="/vehicles/"]')
     await expect.poll(async () => {
