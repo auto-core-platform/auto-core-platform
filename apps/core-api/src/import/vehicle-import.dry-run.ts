@@ -19,6 +19,8 @@ import {
   planVehicleDryRunRow,
   type VehicleMatchContext,
 } from './vehicle-import-plan.row.js';
+import { loadVehicleMakeNames } from '../vehicle/vehicle-make-brand.js';
+import { normalizeVehicleMakeAlias } from '../catalog/vehicle-make-alias.util.js';
 import type { CustomFieldsDryRunContext } from './customer-import.logic.js';
 import {
   extractCustomFieldMappings,
@@ -82,6 +84,7 @@ function planVehicleCsvRow(
   record: Record<string, string>,
   input: ImportDryRunInput,
   context: VehicleMatchContext,
+  makeNames: Map<string, string>,
   customFieldsContext?: CustomFieldsDryRunContext,
 ): DryRunRowResult {
   const normalized = normalizeVehicleRow(
@@ -101,9 +104,13 @@ function planVehicleCsvRow(
       normalized: null,
     };
   }
+  const { make } = normalized.row;
   return planVehicleDryRunRow(
     rowNo,
-    normalized.row,
+    {
+      ...normalized.row,
+      make: makeNames.get(normalizeVehicleMakeAlias(make)) ?? make,
+    },
     context,
     input.options,
     normalized.warnings,
@@ -133,6 +140,7 @@ export async function planVehicleDryRun(
     input.sourceSystem,
     mappedFields.length > 0,
   );
+  const makeNames = await loadVehicleMakeNames(prisma, input.tenantId);
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,
     input.mapping,
@@ -148,7 +156,14 @@ export async function planVehicleDryRun(
         rowNo,
         record[input.mapping.external_id ?? ''] ?? null,
         () =>
-          planVehicleCsvRow(rowNo, record, input, context, customFieldsContext),
+          planVehicleCsvRow(
+            rowNo,
+            record,
+            input,
+            context,
+            makeNames,
+            customFieldsContext,
+          ),
       ),
   );
 }
