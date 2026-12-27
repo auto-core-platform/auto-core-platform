@@ -10,6 +10,8 @@ import { PurchaseBillLineItemEditor } from './components/PurchaseBillLineItemEdi
 import { PurchaseBillPageHeader } from './components/PurchaseBillPageHeader'
 import { PurchaseBillReceiptPicker } from './components/PurchaseBillReceiptPicker'
 import { PurchaseBillSimilarDialog } from './components/PurchaseBillSimilar'
+import { PurchaseBillLeaveGuard } from './components/PurchaseBillLeaveGuard'
+import { usePurchaseBillAutoCreate } from './hooks/usePurchaseBillAutoCreate'
 import { useInitialBillFocus } from './hooks/useBillKeyboardFlow'
 import { usePurchaseBillForm } from './hooks/usePurchaseBillForm'
 import type { PurchaseBillFormProps } from './hooks/usePurchaseBillForm'
@@ -18,9 +20,11 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
   const form = usePurchaseBillForm(props)
   useInitialBillFocus(form.isEdit, form.vendorId)
   useEffect(() => () => setLegalEntityChoice(''), [])
+  usePurchaseBillAutoCreate(form)
 
   return (
     <div className="space-y-6">
+      {!form.isEdit && <PurchaseBillLeaveGuard form={form} />}
       {form.conflict?.kind === 'stale' && <PurchaseBillConflictNotice conflict={form.conflict} onReload={props.onReload} />}
       {/* Nothing typed into an outdated form can be saved (AUT-3259). */}
       <div className="space-y-6 inert:opacity-50" inert={Boolean(form.conflict)}>

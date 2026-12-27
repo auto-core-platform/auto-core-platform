@@ -15,12 +15,17 @@ import {
   type InvoiceBalanceWriteOff,
   type InvoicePaymentState,
 } from '../finance/receivables/invoice-balance.js';
+import {
+  summarizeInvoiceDiscount,
+  type InvoiceDiscountSummary,
+} from './invoice-discount-summary.js';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
 import { presentPassThrough } from './invoice-pass-through.js';
 import {
   computeStandardInvoiceBilledLineAmounts,
   downPaymentLineIds,
   computeStandardInvoiceTaxBreakdown,
+  lineNetBeforeGlobalDiscount,
   type InvoiceBilledLineInput,
   type InvoiceSnapshotV2TaxBucket,
   paysImmediately,
@@ -124,13 +129,43 @@ function toGlobalDiscountValue(
 }
 
 /**
+ * AUT-3334: per line id, the net before the invoice discount, only where that discount reduced the line. A draft
+ * is computed from its lines; an issued invoice only shows what its snapshot froze, so older ones stay as printed.
+ */
+function netsBeforeInvoiceDiscount(
+  invoice: InvoiceResponseWithPrivateFields,
+  lines: readonly InvoiceBilledLineInput[],
+  netById: ReadonlyMap<string, string>,
+): Map<string, string> {
+  if (invoice.status !== InvoiceStatus.DRAFT) {
+    const frozen = isInvoiceSnapshotV2(invoice.snapshot)
+      ? invoice.snapshot.items
+      : [];
+    return new Map(
+      frozen.flatMap((item) =>
+        item.net_before_invoice_discount
+          ? [[item.id, item.net_before_invoice_discount]]
+          : [],
+      ),
+    );
+  }
+  if (invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) return new Map();
+  return new Map(
+    lines.flatMap((line) => {
+      const before = lineNetBeforeGlobalDiscount(line).toFixed(2);
+      return before === netById.get(line.id) ? [] : [[line.id, before]];
+    }),
+  );
+}
+
+/**
  * AUT-2632: per-line net after line and global discount, rounded half-up, from the
  * same function the snapshot builder uses. The web shows these instead of recomputing.
  */
 function withItemNetAmounts<T extends DraftLineInput>(
   invoice: InvoiceResponseWithPrivateFields,
   items: readonly T[],
-): Array<T & { net_amount: string }> {
+): Array<T & { net_amount: string; net_before_invoice_discount?: string }> {
   const deductions = downPaymentLineIds(invoice.snapshot);
   const lines = toBilledLines(items).map((line) => ({
     ...line,
@@ -141,21 +176,41 @@ function withItemNetAmounts<T extends DraftLineInput>(
     invoice.global_discount_type ?? null,
     toGlobalDiscountValue(invoice),
   );
-  return items.map((item, index) => ({
-    ...item,
-    net_amount: (amounts.get(lines[index].id)?.net ?? new Prisma.Decimal(0))
-      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
-      .toFixed(2),
-  }));
+  const netById = new Map(
+    lines.map((line) => [
+      line.id,
+      (amounts.get(line.id)?.net ?? new Prisma.Decimal(0))
+        .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+        .toFixed(2),
+    ]),
+  );
+  const before = netsBeforeInvoiceDiscount(invoice, lines, netById);
+  return items.map((item, index) => {
+    const { id } = lines[index];
+    const beforeDiscount = before.get(id);
+    return {
+      ...item,
+      net_amount: netById.get(id)!,
+      ...(beforeDiscount
+        ? { net_before_invoice_discount: beforeDiscount }
+        : {}),
+    };
+  });
 }
 
 function itemsWithNetAmounts(
   invoice: InvoiceResponseWithPrivateFields,
   items: readonly DraftLineInput[] | undefined,
-): { items?: unknown[] } {
-  return Array.isArray(items)
-    ? { items: withItemNetAmounts(invoice, items) }
-    : {};
+): { items?: unknown[]; invoice_discount?: InvoiceDiscountSummary } {
+  if (!Array.isArray(items)) return {};
+  const withNet = withItemNetAmounts<DraftLineInput>(invoice, items);
+  const discount = summarizeInvoiceDiscount(
+    withNet.map((item) => ({ ...item, net: item.net_amount })),
+  );
+  return {
+    items: withNet,
+    ...(discount ? { invoice_discount: discount } : {}),
+  };
 }
 
 function resolveDraftTaxBreakdown(
@@ -251,8 +306,13 @@ type OmittedInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields> = Omit<
   payment_state?: InvoicePaymentState;
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   payment_terms?: PaymentTermsSummary;
+  invoice_discount?: InvoiceDiscountSummary;
 } & (T extends { items: Array<infer I> }
-    ? { items: Array<I & { net_amount: string }> }
+    ? {
+        items: Array<
+          I & { net_amount: string; net_before_invoice_discount?: string }
+        >;
+      }
     : unknown);
 
 /** The VAT table; AUT-4550: money paid for the customer stands apart from it, as on the PDF. */

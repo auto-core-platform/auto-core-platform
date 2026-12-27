@@ -8,6 +8,7 @@ import {
 import {
   toValuationBooking,
   type ReplayLedgerRow,
+  type RevaluationReplay,
 } from './inventory-valuation-replay.js';
 
 import Decimal = Prisma.Decimal;
@@ -19,8 +20,9 @@ const ZERO = new Decimal(0);
  * the earlier rows to continue a replay; they are updated in place.
  */
 export function replayPools(
-  rows: ReadonlyArray<ReplayLedgerRow & { item_id: string }>,
+  rows: ReadonlyArray<ReplayLedgerRow & { item_id: string; seq?: bigint }>,
   pools: Map<string, ValuationState> = new Map(),
+  revaluations?: RevaluationReplay,
 ): Map<string, ValuationState> {
   for (const row of rows) {
     if (isTransferTransactionType(row.type)) continue;
@@ -28,9 +30,12 @@ export function replayPools(
       averageUnitCost: null,
       valuedQuantity: ZERO,
     };
+    const before =
+      revaluations?.applyBefore(row.item_id, row.seq ?? null, current) ??
+      current;
     pools.set(
       row.item_id,
-      applyValuationStep(current, toValuationBooking(row)).state,
+      applyValuationStep(before, toValuationBooking(row)).state,
     );
   }
   return pools;
@@ -42,15 +47,23 @@ export async function replayPoolsInBatches<
 >(
   loadAfter: (seq: bigint | null) => Promise<Row[]>,
   batchSize: number,
+  revaluations?: RevaluationReplay,
 ): Promise<Map<string, ValuationState>> {
   let pools = new Map<string, ValuationState>();
   let last: bigint | null = null;
   for (;;) {
     const rows: Row[] = await loadAfter(last);
-    pools = replayPools(rows, pools);
-    if (rows.length < batchSize) return pools;
+    pools = replayPools(rows, pools, revaluations);
+    if (rows.length < batchSize) break;
     last = rows[rows.length - 1].seq;
   }
+  // Booked after the last journal row of the item.
+  for (const [itemId, state] of pools) {
+    if (revaluations) {
+      pools.set(itemId, revaluations.applyBefore(itemId, null, state));
+    }
+  }
+  return pools;
 }
 
 export interface ValueLine {

@@ -50,6 +50,16 @@ export class RecordTransferPaymentDto {
   fromFinancer?: boolean;
 }
 
+/** AUT-3327: only the manual transfer asks back about its booking date. */
+export class ConfirmableTransferPaymentDto extends RecordTransferPaymentDto {
+  @ApiPropertyOptional({
+    description: 'Book although the date raised PAYMENT_CONFIRMATION_REQUIRED.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmWarnings?: boolean;
+}
+
 export class ReverseTransferPaymentDto {
   @ApiProperty({ maxLength: 500, description: 'Trimmed, not empty.' })
   @Transform(trim)
