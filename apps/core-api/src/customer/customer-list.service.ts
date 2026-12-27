@@ -5,6 +5,8 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { mayReadCustomFields } from '../custom-fields/custom-field-read-access.js';
 import {
   cappedCustomerListCount,
   fetchKeysetListPage,
@@ -102,8 +104,20 @@ function maskCustomerCustomFieldsWithDefs<
 export class CustomerListService {
   constructor(
     private readonly scopeContext: ScopeContextSnapshotService,
+    private readonly tenantContext: TenantContextService,
     @Optional() private readonly customFields?: CustomFieldsService,
   ) {}
+
+  /** The search matches custom fields only for callers who may read them. */
+  private customSearchClauses(
+    activeDefs: Parameters<typeof buildCustomFieldSearchClauses>[0],
+    search: string | undefined,
+  ): Prisma.CustomerWhereInput[] {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    return mayReadCustomFields(role)
+      ? buildCustomFieldSearchClauses(activeDefs, search)
+      : [];
+  }
 
   async assertNoOffsetCustomFieldFilters(
     customFields?: URLSearchParams,
@@ -167,7 +181,7 @@ export class CustomerListService {
                 tenantId,
                 query,
                 legacyEntityIds,
-                buildCustomFieldSearchClauses(activeDefs, query.search),
+                this.customSearchClauses(activeDefs, query.search),
               ),
               AND: [
                 ...customFilters,
@@ -239,7 +253,7 @@ export class CustomerListService {
             tenantId,
             query,
             legacyEntityIds,
-            buildCustomFieldSearchClauses(activeDefs, query.search),
+            this.customSearchClauses(activeDefs, query.search),
           ),
           AND: [
             ...buildCustomFieldListFilters(activeDefs, customFields),

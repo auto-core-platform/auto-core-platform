@@ -59,14 +59,21 @@ describe('CustomerSearchProvider custom fields (AUT-3527)', () => {
     );
   });
 
-  it('WHEN the role is TECH THEN custom fields are neither searched nor selected', async () => {
-    const { prisma, provider } = setup();
+  it.each([
+    ['TECH', false],
+    ['ACCOUNTING', true],
+  ])(
+    'WHEN the role is %s THEN custom fields are neither searched nor selected (email and phone selected: %s)',
+    async (role, seesContact) => {
+      const { prisma, provider } = setup();
 
-    await provider.search(context('TECH'));
+      const results = await provider.search(context(role));
 
-    expect(prisma.customFieldDefinition.findMany).not.toHaveBeenCalled();
-    expect(JSON.stringify(prisma.customer.findMany.mock.calls)).not.toContain(
-      'custom_fields',
-    );
-  });
+      expect(prisma.customFieldDefinition.findMany).not.toHaveBeenCalled();
+      const calls = JSON.stringify(prisma.customer.findMany.mock.calls);
+      expect(calls).not.toContain('custom_fields');
+      expect(calls.includes('"email":true,"phone":true')).toBe(seesContact);
+      expect(results[0].subtitle).toBeNull();
+    },
+  );
 });

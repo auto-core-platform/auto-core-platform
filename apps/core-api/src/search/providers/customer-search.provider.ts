@@ -7,6 +7,7 @@ import {
   buildCustomFieldSearchClauses,
   customFieldHit,
 } from '../../custom-fields/custom-field-search.js';
+import { mayReadCustomFields } from '../../custom-fields/custom-field-read-access.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectMatches,
@@ -60,7 +61,7 @@ function toResult(
     type: 'customer',
     id: row.id,
     title: customerLabel(row),
-    // TECH rows never select email/phone or custom fields, so the subtitle stays empty for them.
+    // TECH rows never select email/phone, and only custom field readers get a field hit.
     subtitle: joinParts([fieldHit, row.email, row.phone]),
     href: `/customers/${row.id}`,
     score,
@@ -76,14 +77,13 @@ export class CustomerSearchProvider implements SearchProvider {
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
     const restricted = ctx.role === 'TECH';
-    // Custom fields can hold contact-like personal data, so TECH does not search them either.
-    const customFields = restricted
-      ? []
-      : await findSearchableCustomFields(
+    const customFields = mayReadCustomFields(ctx.role)
+      ? await findSearchableCustomFields(
           this.prisma,
           ctx,
           CustomFieldEntity.CUSTOMER,
-        );
+        )
+      : [];
     const customFieldClauses = buildCustomFieldSearchClauses(
       customFields,
       ctx.query.text,

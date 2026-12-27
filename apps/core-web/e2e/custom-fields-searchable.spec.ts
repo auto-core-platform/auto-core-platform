@@ -415,12 +415,13 @@ test.describe("Customer custom fields in search (AUT-3527)", () => {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+    // Unmocked shell requests log "Failed to load resource"; every other console error counts.
     expect(
       errors.filter(
         (error) =>
-          error.includes("/api/customers") ||
-          error.includes("/api/search") ||
-          error.startsWith("pageerror"),
+          !error.startsWith("console: Failed to load resource") &&
+          (/^(console|pageerror):/.test(error) ||
+            /\/api\/(customers|custom-fields|search)/.test(error)),
       ),
     ).toEqual([]);
   });
