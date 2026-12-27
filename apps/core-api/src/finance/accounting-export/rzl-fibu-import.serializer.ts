@@ -36,6 +36,7 @@ import {
   RZL_STEUERCODE_KEY_BY_TAX_RATE,
   RZL_UST_CODE_INPUT_TAX,
   RZL_UST_CODE_OUTPUT_TAX,
+  RZL_UID_PATTERN,
   RZL_UST_KEY_PATTERN,
   RZL_UST_LAND_AT,
   type RzlColumn,
@@ -206,7 +207,10 @@ function commonFields(row: AccountingExportBookingRow): RzlLine {
       RZL_MAX_TEXT_LINE_LENGTH,
       RZL_MAX_TEXT_LINE_LENGTH * 2,
     ),
-    'UID-Nummer': row.customerVatId ?? '',
+    // Export cases carry any stored text; one that does not fit the field stays out.
+    'UID-Nummer': RZL_UID_PATTERN.test(row.customerVatId ?? '')
+      ? row.customerVatId!
+      : '',
   };
 }
 
@@ -292,7 +296,10 @@ function splitTotalLine(
   };
 }
 
-/** Rows of one document on one account form one booking; plain bookings stay separate. */
+/**
+ * Rows of one document, date and account form one booking; plain bookings stay separate. A down payment invoice books
+ * each receipt day under the same document id (AUT-3338).
+ */
 function groupDocumentRows(
   rows: AccountingExportBookingRow[],
 ): AccountingExportBookingRow[][] {
@@ -300,7 +307,7 @@ function groupDocumentRows(
   rows.forEach((row, index) => {
     const key = isPlainBookingKind(row.documentKind)
       ? `${index}`
-      : `${row.documentKind}|${row.documentId}|${row.debtorAccount}`;
+      : `${row.documentKind}|${row.documentId}|${row.documentDate}|${row.debtorAccount}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   });
   return [...groups.values()];

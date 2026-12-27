@@ -289,14 +289,52 @@ describe('rzl-fibu-import serializer', () => {
       .map((line) => line.split(';'));
 
     // Gegenkonto, Soll, USt-Schluessel, USt-Code, Buchungsart.
-    expect(
-      lines.map((f) => [f[1], f[6], f[16], f[17], f[19]]),
-    ).toEqual([
+    expect(lines.map((f) => [f[1], f[6], f[16], f[17], f[19]])).toEqual([
       ['0', '230,00', '0', '0', '4'],
       ['2000', '0,00', '20', '2', '3'],
       ['2000', '0,00', '10', '2', '3'],
     ]);
   });
+
+  it('books two receipt days of one down payment invoice as two bookings', () => {
+    const lines = serialize([
+      row({
+        documentDate: '2026-02-10',
+        net: '416.67',
+        tax: '83.33',
+        gross: '500.00',
+      }),
+      row({
+        documentDate: '2026-03-05',
+        net: '833.33',
+        tax: '166.67',
+        gross: '1000.00',
+      }),
+    ])
+      .csvText.trimEnd()
+      .split('\r\n')
+      .map((line) => line.split(';'));
+
+    // Kontonummer, Beleg-Datum, Soll, Haben, Buchungsart: no split total.
+    expect(lines.map((f) => [f[0], f[3], f[6], f[7], f[19]])).toEqual([
+      ['2000', '10022026', '500,00', '0,00', '1'],
+      ['8400', '10022026', '0,00', '416,67', '1'],
+      ['2000', '05032026', '1000,00', '0,00', '1'],
+      ['8400', '05032026', '0,00', '833,33', '1'],
+    ]);
+  });
+
+  it.each(['CHE-123.456.789 MWST', 'ATU1;2345678'])(
+    'leaves the UID-Nummer empty when the VAT ID %s does not fit the field',
+    (customerVatId) => {
+      const [debtor] = serialize([row({ customerVatId })]).csvText.split(
+        '\r\n',
+      );
+
+      expect(debtor.split(';')).toHaveLength(41);
+      expect(debtor.split(';')[25]).toBe('');
+    },
+  );
 
   it('builds the legacy-free RZL run filename from server identifiers', () => {
     expect(

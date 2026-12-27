@@ -407,7 +407,9 @@ describe('Invoice tax case (e2e)', () => {
         '100,00',
         entry.steuercode,
       ]);
-      expect(Boolean(line?.[25])).toBe(entry.customer === 'euCompany');
+      expect(line?.[25]).toBe(
+        entry.customer === 'euCompany' ? 'DE123456789' : '',
+      );
     }
 
     const monthKey = month.invoiceDay.slice(0, 7);

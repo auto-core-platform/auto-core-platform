@@ -61,9 +61,9 @@ A booking with one row is written as two lines with `Buchungsart` 1: the debtor 
 | USt-Land | `1` (Austria) |
 | USt-Schluessel | the configured Steuercode (at most 2 digits); empty for plain bookings and money paid for customers |
 | USt-Code | `2` sales, `1` purchases; empty without a Schluessel |
+| UID-Nummer | buyer's VAT ID on tax-case sales; empty when it is not 4 to 14 letters and digits |
 | USt-Sondercode | `99` customer payment, refund and offset; `14` reverse-charge sale with Schluessel `1` |
 | Buchungstext, 2. Zeile | booking text, 40 characters each |
-| UID-Nummer | buyer's VAT ID on tax-case sales |
 
 All other fields stay empty. Zero-gross lines are not written. Rows keep the candidate order.
 
@@ -73,8 +73,8 @@ The firm number, chart and account length stay profile settings; the Euro-Versio
 
 | Code | Meaning in this profile |
 |---|---|
-| `20`, `13`, `10` | Configured per legal entity for 20%, 13% and 10% STANDARD VAT (`serializerParams.rzl.steuercodes.vat20/vat13/vat10`). Digits only, 1 to 4 characters. No value is stored by default. The UI offers "Use suggested codes 20 / 13 / 10", which only fills the form until the admin saves. |
-| `01`, `02`, `03` | **Reserved and not implemented.** ACP reads these as the exempt, reverse-charge and intra-community treatments that ADR-0023 defers. Nothing in ACP emits them. |
+| `20`, `13`, `10` | Configured per legal entity for 20%, 13% and 10% STANDARD VAT (`serializerParams.rzl.steuercodes.vat20/vat13/vat10`). Digits only. The profile accepts 1 to 4 characters, but the file takes at most 2, so a longer code blocks the affected documents. No value is stored by default. The UI offers "Use suggested codes 20 / 13 / 10", which only fills the form until the admin saves. |
+| `icSupply`, `reverseCharge`, `export`, `thirdCountryService` | Configured per legal entity for invoices with a confirmed tax case (see "Zero-rate (0%) decision"). No value is stored by default. |
 | Any other rate | Blocked with `UNSUPPORTED_EXPORT_TAX_MODE`. |
 
 The export reads Steuercodes only from the run's frozen profile snapshot (`profile_snapshot`), so a later settings change never rewrites an existing run.
@@ -87,13 +87,13 @@ In addition to the cases under "Documents left out of the file":
 |---|---|
 | Account missing or not numeric, or Steuercode longer than 2 digits | blocks (`ACCOUNTING_MAPPING_INCOMPLETE`) |
 | IG supply or reverse-charge sale without the buyer's VAT ID (the handbook requires it) | left out (`UNSUPPORTED_EXPORT_TAX_MODE`) |
-| Bill with tax and an IG, reverse-charge or third-country code | left out (`PURCHASE_TAX_RATE_UNSUPPORTED`) |
+| Bill with tax and an IG, reverse-charge or third-country code | left out (`PURCHASE_RATED_LINE_NOT_EXPORTABLE`) |
 
 ## Zero-rate (0%) decision
 
 **Decision (best-effort, recorded as AUT-350 requires; no accountant wait):** a line with VAT rate 0.00 and a non-zero gross is **left out of the file** (code `UNSUPPORTED_EXPORT_TAX_MODE`, AUT-2876) instead of blocking the run. A zero-gross zero-rate line is ignored and does not block.
 
-Reasons: ADR-0023 forbids inferring an exempt, reverse-charge or intra-community treatment from a zero tax amount or from the country. Mapping 0% to codes `01`, `02` or `03` needs an approved treatment decision for the specific case. Until one exists, ACP does not guess a code: the document is left out and reported, never posted wrongly. It is not dropped silently (see "Documents left out of the file"). AUT-368 confirms or changes this decision.
+Reasons: ADR-0023 forbids inferring an exempt, reverse-charge or intra-community treatment from a zero tax amount or from the country. Mapping 0% to a Steuercode needs an approved treatment decision for the specific case. Until one exists, ACP does not guess a code: the document is left out and reported, never posted wrongly. It is not dropped silently (see "Documents left out of the file"). AUT-368 confirms or changes this decision.
 
 **Confirmed tax case (AUT-3330):** a 0 % line of an invoice with a Steuerfall (`IC_SUPPLY`, `REVERSE_CHARGE`, `EXPORT`, `THIRD_COUNTRY_SERVICE`) is booked, not left out. It uses the revenue account mapped for `tax_case:<CASE>` and the Steuercode configured for that case (`serializerParams.rzl.steuercodes.icSupply/reverseCharge/export/thirdCountryService`, BMD likewise). No value is stored by default; without it the document is blocked with `ACCOUNTING_MAPPING_INCOMPLETE`. Which codes to use is the accountant's decision.
 

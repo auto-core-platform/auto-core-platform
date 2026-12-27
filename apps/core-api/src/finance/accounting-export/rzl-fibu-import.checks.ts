@@ -66,7 +66,7 @@ function purchaseIssue(row: AccountingExportBookingRow): RowIssue | null {
   return !row.taxCode || row.taxCode === 'DOMESTIC' || Number(row.taxRate) === 0
     ? null
     : {
-        code: 'PURCHASE_TAX_RATE_UNSUPPORTED',
+        code: 'PURCHASE_RATED_LINE_NOT_EXPORTABLE',
         message:
           'IG, reverse-charge and third-country bills have no RZL posting. Enter the bill by hand.',
       };

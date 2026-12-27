@@ -65,7 +65,13 @@ function creditLine(
 }
 
 export const rzlGoldenMixedRows: AccountingExportBookingRow[] = [
-  invoiceLine({ lineId: 'l-20', taxRate: '20.00', gross: '120.00' }),
+  invoiceLine({
+    lineId: 'l-20',
+    taxRate: '20.00',
+    gross: '120.00',
+    net: '100.00',
+    tax: '20.00',
+  }),
   invoiceLine({
     lineId: 'l-13',
     taxRate: '13.00',

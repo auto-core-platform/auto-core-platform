@@ -74,9 +74,9 @@ describe('RZL file checks', () => {
     (taxCase) => {
       const without = { taxCase, tax: '0.00', taxRate: '0.00' };
 
-      expect(
-        codes(withRzlFileIssues(candidate(without), steuercodes)),
-      ).toEqual(['UNSUPPORTED_EXPORT_TAX_MODE']);
+      expect(codes(withRzlFileIssues(candidate(without), steuercodes))).toEqual(
+        ['UNSUPPORTED_EXPORT_TAX_MODE'],
+      );
       expect(
         codes(
           withRzlFileIssues(
@@ -98,7 +98,7 @@ describe('RZL file checks', () => {
       steuercodes,
     );
 
-    expect(codes(result)).toEqual(['PURCHASE_TAX_RATE_UNSUPPORTED']);
+    expect(codes(result)).toEqual(['PURCHASE_RATED_LINE_NOT_EXPORTABLE']);
   });
 
   it('is part of the RZL rules only', () => {
