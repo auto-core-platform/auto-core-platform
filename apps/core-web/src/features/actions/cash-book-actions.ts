@@ -13,6 +13,7 @@ export type CashBookActionKey =
   | 'oldPayout'
   | 'safeDeposit'
   | 'safeCount'
+  | 'zeroReceipt'
   | 'closing'
   | 'report'
 
@@ -31,6 +32,7 @@ const PAGE_ACTIONS: Record<CashBookActionKey, { id: string; permission: Permissi
   oldPayout: { id: ENTITY_ACTION_IDS.cashBookOldPayout, permission: 'cash_register.credit.pay_out' },
   safeDeposit: { id: ENTITY_ACTION_IDS.cashBookSafeDeposit, permission: 'cash_register.transfer.record' },
   safeCount: { id: ENTITY_ACTION_IDS.cashBookSafeCount, permission: 'cash_register.transfer.record' },
+  zeroReceipt: { id: ENTITY_ACTION_IDS.cashBookZeroReceipt, permission: 'cash_register.payment.take' },
   closing: { id: ENTITY_ACTION_IDS.cashBookClosing, permission: 'cash_register.closing.create' },
   report: { id: ENTITY_ACTION_IDS.cashBookReport, permission: 'cash_register.closing.create' },
 }

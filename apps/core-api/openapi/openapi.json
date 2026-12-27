@@ -3121,6 +3121,14 @@
             }
           },
           {
+            "name": "document",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "due",
             "required": false,
             "in": "query",
@@ -3442,6 +3450,14 @@
         "operationId": "PurchaseInvoiceController_cappedCount",
         "parameters": [
           {
+            "name": "document",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "due",
             "required": false,
             "in": "query",
@@ -3713,7 +3729,7 @@
             }
           }
         },
-        "summary": "Attach or replace the original supplier document (draft only)",
+        "summary": "Attach the original supplier document (draft: replaceable; posted without one: once)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -28983,6 +28999,47 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/undo": {
+      "post": {
+        "operationId": "MechanicController_undoTaskAction",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoTaskActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Undo the last start or completion of a task",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/pause": {
       "post": {
         "operationId": "MechanicController_pauseTask",
@@ -38323,6 +38380,28 @@
         ]
       }
     },
+    "/api/tenant-setup/status": {
+      "get": {
+        "operationId": "TenantSetupController_getStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSetupStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Setup progress of the active tenant (OWNER/ADMIN)",
+        "tags": [
+          "tenant-setup"
+        ]
+      }
+    },
     "/api/me/permissions": {
       "get": {
         "operationId": "MePermissionsController_getPermissions",
@@ -44569,6 +44648,55 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/{registerId}/outage-report": {
+      "post": {
+        "operationId": "CashRegisterController_reportRegisterOutage",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterOutageReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterOutageReportResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: report an outage of the signing provider or its end (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/sites/{siteId}/cash-registers": {
       "get": {
         "operationId": "CashRegisterController_listCashRegisters",
@@ -45676,6 +45804,55 @@
           }
         },
         "summary": "Start a payment (TSE recording starts)",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/registers/{registerId}/zero-receipt": {
+      "post": {
+        "operationId": "RegisterPaymentController_zeroReceipt",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZeroReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: sign a receipt with 0.00",
         "tags": [
           "register-payments"
         ]
@@ -55500,6 +55677,15 @@
           "uploadedAt": {
             "type": "string",
             "example": "2026-12-09T10:00:00.000Z"
+          },
+          "addedAfterPosting": {
+            "type": "boolean",
+            "description": "Handed in after posting (AUT-3266)."
+          },
+          "addedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Person who handed it in after posting."
           }
         },
         "required": [
@@ -55660,6 +55846,30 @@
               "$ref": "#/components/schemas/PurchaseInvoiceLineResponseDto"
             }
           },
+          "created_by_user": {
+            "nullable": true,
+            "description": "Who entered the bill (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "posted_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "posted_by_user": {
+            "nullable": true,
+            "description": "Who posted the bill (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
           "cancelled_at": {
             "type": "string",
             "nullable": true
@@ -55683,6 +55893,11 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePaymentResponseDto"
             }
+          },
+          "document_uploaded_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Upload time of the original document; null means none (AUT-3266)."
           },
           "document": {
             "nullable": true,
@@ -93559,6 +93774,22 @@
           "previousPauseReason"
         ]
       },
+      "UndoTaskActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "START",
+              "COMPLETE"
+            ],
+            "description": "The action to take back: START covers a switch, COMPLETE a completion."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
       "PauseTaskDto": {
         "type": "object",
         "properties": {
@@ -105685,6 +105916,101 @@
           "chargeBasis"
         ]
       },
+      "TenantSetupStepsDto": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "boolean"
+          },
+          "site": {
+            "type": "boolean"
+          },
+          "team": {
+            "type": "boolean"
+          },
+          "workstations": {
+            "type": "boolean"
+          },
+          "accounting": {
+            "type": "boolean"
+          },
+          "firstOrder": {
+            "type": "boolean"
+          },
+          "firstInvoice": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "company",
+          "site",
+          "team",
+          "workstations",
+          "accounting",
+          "firstOrder",
+          "firstInvoice"
+        ]
+      },
+      "TenantSetupStatusDto": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "$ref": "#/components/schemas/TenantSetupStepsDto"
+          },
+          "doneCount": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "nextStep": {
+            "type": "string",
+            "enum": [
+              "company",
+              "site",
+              "team",
+              "workstations",
+              "accounting",
+              "firstOrder",
+              "firstInvoice"
+            ],
+            "nullable": true,
+            "description": "First open setup step, null when setup is complete"
+          },
+          "incompleteLegalEntityIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmappedLegalEntityIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmappedTaxRates": {
+            "description": "Tax rates without an account",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sitesWithoutMembers": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "steps",
+          "doneCount",
+          "totalCount",
+          "nextStep",
+          "incompleteLegalEntityIds",
+          "unmappedLegalEntityIds",
+          "unmappedTaxRates",
+          "sitesWithoutMembers"
+        ]
+      },
       "UiProfile": {
         "type": "string",
         "enum": [
@@ -107640,38 +107966,11 @@
           "reason"
         ]
       },
-      "PlatformTenantOnboardingStepsDto": {
-        "type": "object",
-        "properties": {
-          "adminInvited": {
-            "type": "boolean"
-          },
-          "legalEntity": {
-            "type": "boolean"
-          },
-          "site": {
-            "type": "boolean"
-          },
-          "financeSettings": {
-            "type": "boolean"
-          },
-          "firstData": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "adminInvited",
-          "legalEntity",
-          "site",
-          "financeSettings",
-          "firstData"
-        ]
-      },
-      "PlatformTenantOnboardingDto": {
+      "TenantSetupProgressDto": {
         "type": "object",
         "properties": {
           "steps": {
-            "$ref": "#/components/schemas/PlatformTenantOnboardingStepsDto"
+            "$ref": "#/components/schemas/TenantSetupStepsDto"
           },
           "doneCount": {
             "type": "number"
@@ -107682,11 +107981,13 @@
           "nextStep": {
             "type": "string",
             "enum": [
-              "adminInvited",
-              "legalEntity",
+              "company",
               "site",
-              "financeSettings",
-              "firstData"
+              "team",
+              "workstations",
+              "accounting",
+              "firstOrder",
+              "firstInvoice"
             ],
             "nullable": true,
             "description": "First open setup step, null when setup is complete"
@@ -107725,7 +108026,7 @@
             "type": "number"
           },
           "onboarding": {
-            "$ref": "#/components/schemas/PlatformTenantOnboardingDto"
+            "$ref": "#/components/schemas/TenantSetupProgressDto"
           },
           "hasOwner": {
             "type": "boolean",
@@ -114060,6 +114361,10 @@
             "nullable": true,
             "description": "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only."
           },
+          "usesCashRegister": {
+            "type": "boolean",
+            "description": "Cash and card are taken in the cash register screen. Set on GET only."
+          },
           "siteTimezone": {
             "type": "string",
             "example": "Europe/Vienna"
@@ -114429,6 +114734,61 @@
           "idempotencyKey"
         ]
       },
+      "RegisterOutageReportDto": {
+        "type": "object",
+        "properties": {
+          "reportedAt": {
+            "type": "string",
+            "description": "When it was reported by hand in FinanzOnline. Without it ACP reports through the provider."
+          }
+        }
+      },
+      "RegisterOutageReportResultDto": {
+        "type": "object",
+        "properties": {
+          "reported": {
+            "type": "boolean",
+            "description": "False: the provider did not answer, report by hand."
+          }
+        },
+        "required": [
+          "reported"
+        ]
+      },
+      "RegisterOutageDto": {
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reportDue": {
+            "type": "boolean",
+            "description": "Open for 24 hours and not reported yet: it must be reported before 48 hours are over."
+          },
+          "reportedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reportedManually": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "required": [
+          "startedAt",
+          "endedAt",
+          "reportDue",
+          "reportedAt",
+          "reportedManually"
+        ]
+      },
       "AnnualReceiptDto": {
         "type": "object",
         "properties": {
@@ -114575,6 +114935,14 @@
               "ACTIVE",
               "OUTAGE",
               "DECOMMISSIONED"
+            ]
+          },
+          "outage": {
+            "description": "Austria: the outage of the signing provider still to handle.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RegisterOutageDto"
+              }
             ]
           },
           "startCheck": {
@@ -115081,13 +115449,21 @@
           "tseDown": {
             "type": "boolean",
             "description": "The last signature failed."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
           }
         },
         "required": [
           "id",
           "name",
           "testEnvironment",
-          "tseDown"
+          "tseDown",
+          "country"
         ]
       },
       "RegisterPaymentInvoiceDto": {
@@ -115185,6 +115561,7 @@
               "PENDING",
               "SIGNED",
               "UNSIGNED_TSE_FAILURE",
+              "UNSIGNED_REPLAY_PENDING",
               "CANCELLED",
               "DRAFT"
             ]
@@ -115218,6 +115595,21 @@
           "testEnvironment": {
             "type": "boolean"
           },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "signatureFailed": {
+            "type": "boolean",
+            "description": "The receipt says that the security unit failed."
+          },
+          "zeroReceipt": {
+            "type": "boolean",
+            "description": "Austria: 0.00 receipt without a payment."
+          },
           "isCorrection": {
             "type": "boolean",
             "description": "Set on a correction entry."
@@ -115247,6 +115639,9 @@
           "change",
           "qrCodeData",
           "testEnvironment",
+          "country",
+          "signatureFailed",
+          "zeroReceipt",
           "isCorrection",
           "corrected",
           "receiptOffered",
@@ -115320,6 +115715,17 @@
           "id",
           "number",
           "tseAvailable"
+        ]
+      },
+      "ZeroReceiptDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey"
         ]
       },
       "RegisterPaymentLineDto": {
@@ -115500,6 +115906,7 @@
               "OLD_PAYMENT",
               "REFUND",
               "OLD_PAYOUT",
+              "ZERO_RECEIPT",
               "TRANSIT",
               "EXPENSE",
               "PRIVATE_DEPOSIT",

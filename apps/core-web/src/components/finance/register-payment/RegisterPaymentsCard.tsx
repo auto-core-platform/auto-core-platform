@@ -121,6 +121,7 @@ function statusNotes(entry: RegisterPayment) {
     entry.isCorrection ? ('register.list.correction' as const) : null,
     entry.corrected ? ('register.list.corrected' as const) : null,
     entry.state === 'UNSIGNED_TSE_FAILURE' ? ('register.list.unsigned' as const) : null,
+    entry.state === 'UNSIGNED_REPLAY_PENDING' ? ('register.list.waiting' as const) : null,
     entry.state === 'PENDING' ? ('register.list.pending' as const) : null,
   ].filter((note) => note !== null)
 }

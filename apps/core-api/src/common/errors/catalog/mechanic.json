@@ -34,6 +34,21 @@
     "de": "Foto bereits gesendet, nicht mehr entfernbar.",
     "public": true
   },
+  "MECHANIC_UNDO_EXPIRED": {
+    "en": "Too late to undo. Ask the office.",
+    "de": "Zu spät zum Zurücknehmen. Bitte ans Büro wenden.",
+    "public": true
+  },
+  "MECHANIC_UNDO_LOCKED": {
+    "en": "Already billed or customer informed. Ask the office.",
+    "de": "Schon verrechnet oder Kunde informiert. Bitte ans Büro.",
+    "public": true
+  },
+  "MECHANIC_UNDO_NOT_POSSIBLE": {
+    "en": "This can no longer be undone. Ask the office.",
+    "de": "Nicht mehr rücknehmbar. Bitte ans Büro wenden.",
+    "public": true
+  },
   "PART_NOT_STAGED": {
     "en": "Nothing staged yet. Wait for the parts desk.",
     "de": "Noch nichts bereitgestellt. Auf den Teiledienst warten.",

@@ -88,6 +88,9 @@ function ReceiptAmounts({ payment }: { payment: RegisterPayment }) {
       {payment.state === 'UNSIGNED_TSE_FAILURE' ? (
         <p className="text-sm font-medium text-warning">{t('register.receipt.unsigned')}</p>
       ) : null}
+      {payment.country === 'AT' && payment.signatureFailed ? (
+        <p className="text-sm font-medium text-warning">{t('register.receipt.atFailed')}</p>
+      ) : null}
       {payment.testEnvironment ? <p className="text-sm font-medium text-warning">{t('register.test')}</p> : null}
     </>
   )

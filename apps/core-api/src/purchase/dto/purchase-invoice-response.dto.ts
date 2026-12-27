@@ -196,6 +196,20 @@ export class PurchaseInvoiceDocumentResponseDto {
 
   @ApiProperty({ type: String, example: '2026-12-09T10:00:00.000Z' })
   uploadedAt!: Date;
+
+  @ApiProperty({
+    required: false,
+    description: 'Handed in after posting (AUT-3266).',
+  })
+  addedAfterPosting?: boolean;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Person who handed it in after posting.',
+  })
+  addedBy?: string | null;
 }
 
 export class PurchaseInvoiceRefDto {
@@ -328,6 +342,25 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
 
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+    description: 'Who entered the bill (detail only).',
+  })
+  created_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  posted_at?: Date | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+    description: 'Who posted the bill (detail only).',
+  })
+  posted_by_user?: PurchaseInvoicePaymentUserDto | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   cancelled_at?: Date | null;
 
@@ -347,6 +380,15 @@ export class PurchaseInvoiceResponseDto {
     description: 'Payment history (detail only).',
   })
   payments?: PurchaseInvoicePaymentResponseDto[];
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Upload time of the original document; null means none (AUT-3266).',
+  })
+  document_uploaded_at?: string | null;
 
   @ApiProperty({
     type: () => PurchaseInvoiceDocumentResponseDto,

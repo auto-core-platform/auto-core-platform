@@ -1152,6 +1152,15 @@
     "locked": "Dieser Tag ist gesperrt"
   },
   "purchaseBills": {
+    "history": {
+      "title": "Verlauf",
+      "created": "Angelegt am {{date}} von {{user}}",
+      "posted": "Gebucht am {{date}} von {{user}}",
+      "paid": "Bezahlt {{amount}} am {{date}} von {{user}}",
+      "offset": "Gutschrift {{amount}} verrechnet am {{date}} von {{user}}",
+      "paymentCancelled": "Zahlung {{amount}} storniert am {{date}} von {{user}}",
+      "difference": "Abweichung zum Beleg ({{document}}) bestätigt: {{amount}}"
+    },
     "list": {
       "title": "Eingangsrechnungen",
       "subtitle": "Lieferantenrechnungen und Zahlungsstatus verwalten",
@@ -1174,7 +1183,9 @@
         "count_one": "{{count}} Rechnung",
         "count_other": "{{count}} Rechnungen",
         "loadFailed": "Summen konnten nicht geladen werden"
-      }
+      },
+      "hasDocument": "Beleg angehängt",
+      "withoutDocument": "Ohne Beleg"
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
@@ -1390,7 +1401,6 @@
       "copyAsDraft": "Als Entwurf kopieren",
       "copied": "Entwurf angelegt",
       "copyFailed": "Entwurf konnte nicht angelegt werden",
-      "history": "Verlauf",
       "cancelledBy": "Storniert am {{date}} von {{user}}",
       "paidHintLabel": "Hinweis zum Stornieren",
       "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
@@ -1405,7 +1415,7 @@
     },
     "document": {
       "title": "Originalbeleg",
-      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar; fehlt er, einmal nachreichbar. Aufbewahrung wie bei Ausgangsrechnungen.",
       "hintLabel": "Hinweis zum Originalbeleg",
       "dropTitle": "Beleg hier ablegen",
       "choose": "Datei wählen",
@@ -1423,7 +1433,12 @@
         "uploadFailed": "Beleg konnte nicht hochgeladen werden",
         "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
-      }
+      },
+      "attachLate": "Beleg nachreichen",
+      "onceOnly": "Nachreichen nur einmal möglich",
+      "addedLate": "Nachgereicht am {{at}}",
+      "addedLateBy": "Nachgereicht am {{at}} von {{name}}",
+      "postWithout": "Kein Beleg angehängt"
     },
     "due": {
       "overdue_one": "Überfällig ({{count}} Tag)",
@@ -3196,7 +3211,8 @@
       "printerReason": "Was ist mit dem Drucker?",
       "reportPrinter": "Defekt melden",
       "done": "Fertig",
-      "printFailed": "Beleg konnte nicht erstellt werden."
+      "printFailed": "Beleg konnte nicht erstellt werden.",
+      "atFailed": "Sicherheitseinrichtung ausgefallen"
     },
     "list": {
       "title": "Kassenbelege",
@@ -3204,13 +3220,15 @@
       "correction": "Storno",
       "corrected": "Storniert",
       "unsigned": "TSE ausgefallen",
-      "pending": "Wird signiert"
+      "pending": "Wird signiert",
+      "waiting": "Wird nachsigniert"
     },
     "correct": "Stornieren",
     "correctTitle": "Beleg Nr. {{number}} stornieren",
     "correctHint": "Der ganze Beleg wird gegengebucht. Die Rechnungen sind danach wieder offen.",
     "reason": "Grund",
-    "confirmCorrect": "Storno buchen"
+    "confirmCorrect": "Storno buchen",
+    "atDown": "Sicherheitseinrichtung ausgefallen. Zahlung möglich, wird nachsigniert."
   },
   "dunning": {
     "title": "Mahnwesen",
@@ -3346,6 +3364,7 @@
       "oldPayout": "Alte Rechnung auszahlen",
       "safeDeposit": "Safe zur Bank",
       "safeCount": "Safe zählen",
+      "zeroReceipt": "Nullbeleg",
       "closing": "Kasse abschließen",
       "report": "Zwischenbericht"
     },
@@ -3364,6 +3383,7 @@
       "PRIVATE_DEPOSIT": "Privateinlage",
       "PRIVATE_WITHDRAWAL": "Privatentnahme",
       "OTHER_INCOME": "Sonstige Einnahme",
+      "ZERO_RECEIPT": "Nullbeleg",
       "DIFFERENCE": "Kassendifferenz"
     },
     "movement": {
@@ -3441,7 +3461,8 @@
       "unsigned": "Ohne TSE-Signatur",
       "receipt": "Beleg drucken",
       "voucher": "Beleg ansehen",
-      "card": "(Karte)"
+      "card": "(Karte)",
+      "waiting": "Wird nachsigniert"
     },
     "approvals": {
       "title": "Wartet auf zweite Person",

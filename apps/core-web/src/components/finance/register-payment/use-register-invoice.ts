@@ -14,14 +14,20 @@ export function useRegisterInvoice(
 ) {
   const fromRegister = !can(access, 'invoice.settlement.read') && can(access, 'cash_register.payment.take')
   const register = useRegisterPayments(siteId ?? '', invoiceId, Boolean(siteId) && fromRegister).data
+  // 'REQUIRED_ACP_TSE' is what makes the invoice page offer the register dialog, for Austria too.
   if (!register?.usesRegister) {
+    const usesRegister = settlement?.usesCashRegister ?? settlement?.rksvMode === 'REQUIRED_ACP_TSE'
+    // A register that cannot take money yet keeps the manual view, which says why.
+    const atDialog = usesRegister && !settlement?.fiscalisationBlocker
     return {
-      rksvMode: settlement?.rksvMode,
+      usesRegister,
+      rksvMode: atDialog ? ('REQUIRED_ACP_TSE' as const) : settlement?.rksvMode,
       outstanding: settlement?.outstanding,
       siteTimezone: settlement?.siteTimezone,
     }
   }
   return {
+    usesRegister: true,
     rksvMode: 'REQUIRED_ACP_TSE' as const,
     outstanding: register.outstanding,
     siteTimezone: register.siteTimezone,

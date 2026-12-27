@@ -1,27 +1,16 @@
-import * as React from 'react'
-
-import {
-  useAccountingProfiles,
-  useAdminSites,
-  useLegalEntities,
-} from '@/api/site-admin'
+import { useTenantSetupStatus } from '@/api/tenant-setup'
 import type { SettingsTab } from '@/pages/settings-page-tabs'
 import { buildSetupStatus, type SetupStatus } from './settings-setup-status'
 
-/** Only queries the sources of tabs the user may open, so roles without access trigger no extra 403. */
-export function useSettingsSetupStatus(visibleTabs: readonly SettingsTab[]): SetupStatus {
-  const canSeeEntities = visibleTabs.includes('legal-entities')
-  const canSeeSites = visibleTabs.includes('sites')
-  const entitiesQuery = useLegalEntities({ enabled: canSeeEntities })
-  const sitesQuery = useAdminSites(true, { enabled: canSeeSites })
-  const entities = canSeeEntities ? entitiesQuery.data : undefined
-  const sites = canSeeSites ? sitesQuery.data : undefined
-  const activeEntityIds = React.useMemo(
-    () => (entities ?? []).filter((entity) => entity.is_active).map((entity) => entity.id),
-    [entities],
-  )
-  const profileQueries = useAccountingProfiles(canSeeEntities ? activeEntityIds : [])
-  const profileData = profileQueries.map((query) => query.data)
+export type SettingsSetup = SetupStatus & { failed: boolean; retry: () => void }
 
-  return buildSetupStatus({ entities, sites, profiles: profileData })
+/** Only members who see the admin tabs ask for the status, so other roles trigger no extra 403. */
+export function useSettingsSetupStatus(visibleTabs: readonly SettingsTab[]): SettingsSetup {
+  const enabled = visibleTabs.includes('legal-entities')
+  const query = useTenantSetupStatus({ enabled })
+  return {
+    ...buildSetupStatus(enabled ? query.data : undefined),
+    failed: enabled && query.isError && !query.data,
+    retry: () => void query.refetch(),
+  }
 }

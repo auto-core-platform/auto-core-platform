@@ -47,6 +47,13 @@ describe('resolveWidgetRequest purchase orders (AUT-1566)', () => {
     expect(request?.queryParams.filters).toEqual([])
     expect(request?.hasClientOnlyFilters).toBe(false)
   })
+
+  it('WHEN the href is sorted by supplier THEN the API gets sortField=vendor.name (AUT-3295)', () => {
+    const request = resolveWidgetRequest('/purchase-orders?sortField=vendor&sortDirection=asc')
+    const params = new URL(request?.apiUrl ?? '', 'http://localhost').searchParams
+    expect(params.get('sortField')).toBe('vendor.name')
+    expect(params.get('sortDirection')).toBe('asc')
+  })
 })
 
 describe('resolveWidgetRequest vehicles kind (AUT-1758)', () => {
@@ -158,6 +165,7 @@ const LIST_FILTERS: Array<{ source: string; path: string; field: string; value: 
   { source: 'purchase-bills', path: '/purchase-bills', field: 'status', value: 'POSTED', apiParam: 'status' },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'due', value: 'overdue', apiParam: 'due' },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'vendorId', value: 'v-1', apiParam: 'vendorId' },
+  { source: 'purchase-bills', path: '/purchase-bills', field: 'document', value: 'missing', apiParam: 'document' },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'vendor_invoice_number', value: 'R-1', client: true },
   { source: 'invoices', path: '/sales/invoices', field: 'status', value: 'OVERDUE', apiParam: 'status' },
   { source: 'purchase-orders', path: '/purchase-orders', field: 'status', value: 'DRAFT', apiParam: 'status' },

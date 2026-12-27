@@ -1,5 +1,6 @@
 import type {
   CashRegister,
+  RegisterOutage,
   GermanTseUnit,
   RegisterReceipt,
 } from '@prisma/client';
@@ -17,7 +18,28 @@ export type CashRegisterRow = CashRegister & {
     RegisterReceipt,
     'receipt_type' | 'signed_at' | 'check_result'
   >[];
+  outages?: Pick<
+    RegisterOutage,
+    'started_at' | 'ended_at' | 'reported_at' | 'reported_manually'
+  >[];
 };
+
+/** The owner is warned after this; before twice as long the outage must be reported. */
+export const OUTAGE_REPORT_DUE_MS = 24 * 60 * 60_000;
+
+function outage(register: CashRegisterRow): CashRegisterDto['outage'] {
+  const open = register.outages?.[0];
+  if (!open) return undefined;
+  const lasted =
+    (open.ended_at ?? new Date()).getTime() - open.started_at.getTime();
+  return {
+    startedAt: open.started_at.toISOString(),
+    endedAt: open.ended_at?.toISOString() ?? null,
+    reportDue: !open.reported_at && lasted >= OUTAGE_REPORT_DUE_MS,
+    reportedAt: open.reported_at?.toISOString() ?? null,
+    reportedManually: open.reported_manually,
+  };
+}
 
 function duties(register: CashRegisterRow): RegisterDutiesDto | undefined {
   const inUseFrom = register.in_use_from;
@@ -71,6 +93,7 @@ export function toCashRegisterDto(
     state: register.state,
     startCheck: start?.check_result ?? null,
     duties: duties(register),
+    outage: outage(register),
     tse: tseStatus(register, unit),
   };
 }

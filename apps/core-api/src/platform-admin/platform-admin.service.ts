@@ -34,9 +34,11 @@ import { seedVehicleEquipmentOptions } from '../vehicle/equipment/seed-vehicle-e
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { ensureSystemRoles } from '../permissions/system-roles.js';
 import {
-  buildOnboarding,
+  buildSetupProgress,
+  NEW_TENANT_SETUP_STEPS,
+} from '../tenant-setup/tenant-setup-status.js';
+import {
   loadTenantOnboarding,
-  NEW_TENANT_STEPS,
   type PlatformTenantSetup,
 } from './platform-tenant-onboarding.js';
 import {
@@ -153,9 +155,9 @@ export class PlatformAdminService {
         return createdTenant;
       });
 
-      // A tenant that was just created has no members, legal entities, sites or customers yet.
+      // A tenant that was just created has no members, legal entities, sites or orders yet.
       return this.mapTenant(tenant, {
-        onboarding: buildOnboarding(NEW_TENANT_STEPS),
+        onboarding: buildSetupProgress(NEW_TENANT_SETUP_STEPS),
         hasOwner: false,
       });
     } catch (error) {
