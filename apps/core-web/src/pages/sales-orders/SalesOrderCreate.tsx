@@ -43,6 +43,7 @@ import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
+import { SalesOrderPickedRemoveDialog } from './SalesOrderPickedRemoveDialog'
 import { useSalesOrderOnOrderRemoval } from './useSalesOrderOnOrderRemoval'
 import { useSalesOrderFinishAction, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -340,6 +341,7 @@ export function SalesOrderLinesCard({
   siteId,
   orderId,
   storedReasons,
+  keepsLineId,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -352,11 +354,18 @@ export function SalesOrderLinesCard({
   orderId?: string
   /** Price group of stored lines, by line id. */
   storedReasons?: StoredPriceReasons
+  /** Set for a stored order: removed lines can be taken back. */
+  keepsLineId?: (lineId: string) => boolean
 }) {
   const { t } = useTranslation('sales')
-  const { fields, append, remove } = lines
+  const { fields, append } = lines
   const items = form.watch('items')
-  const { removal, onOrderDialog } = useSalesOrderOnOrderRemoval(orderId, fields, items, remove)
+  const { removal, onOrderDialog, pickedDialog } = useSalesOrderOnOrderRemoval(
+    orderId,
+    form,
+    lines,
+    picks && keepsLineId ? { storedItems: picks.storedItems, keepsLineId } : undefined,
+  )
   // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
   const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
   const [kept, setKept] = useState<readonly number[]>([])
@@ -444,6 +453,7 @@ export function SalesOrderLinesCard({
         <OrderTotalsFooter summary={summary} />
       </CardContent>
       <OnOrderRemoveDialog {...onOrderDialog} />
+      <SalesOrderPickedRemoveDialog {...pickedDialog} />
     </Card>
   )
 }

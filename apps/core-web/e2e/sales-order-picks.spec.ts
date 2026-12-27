@@ -232,3 +232,22 @@ test('WHEN the quantity of a picked line is reduced THEN the picked value follow
     contentType: 'image/png',
   })
 })
+
+test('WHEN a picked line is removed THEN the page asks first that the parts go back to the bin', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  await mockOrder(page, { brake: '2', wiper: '0' })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  await page.getByRole('button', { name: /Brake pad.*entfernen/ }).click()
+
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText(deSales.orders.detail.removePickedHint.replace('{{quantity}}', '2'))
+  const confirm = dialog.getByRole('button', { name: deSales.orders.detail.removePickedConfirm })
+  expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  expect(await pageOverflow(page)).toBe(0)
+  await testInfo.attach('sales-order-remove-picked-line-dialog-de-375', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  })
+})
