@@ -7,6 +7,7 @@ type ReportQueryState = {
   bucket: string
   inventoryRole: string
   stockStatus: string
+  missingCost: string
   from: string
   to: string
   seller: string
@@ -19,7 +20,7 @@ type ReportQueryState = {
 
 /** Active age-report filters; "ALL" means no filter. */
 function buildAgeFilters(
-  { bucket, inventoryRole, stockStatus }: { bucket: string; inventoryRole: string; stockStatus: string },
+  { bucket, inventoryRole, stockStatus, missingCost }: { bucket: string; inventoryRole: string; stockStatus: string; missingCost: string },
   extra: AgeExportFilters,
 ): AgeExportFilters {
   return {
@@ -27,13 +28,14 @@ function buildAgeFilters(
     ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
     ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
     ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
+    ...(missingCost === 'true' ? { missing_cost: missingCost } : {}),
   }
 }
 
 /** Site scope plus both paged report queries; the filters double as the CSV export filters. */
-export function useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery, canViewMargin }: ReportQueryState) {
+export function useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, missingCost, from, to, seller, page, sortQuery, searchQuery, canViewMargin }: ReportQueryState) {
   const scope = useReportSiteScope()
-  const ageExportFilters = buildAgeFilters({ bucket, inventoryRole, stockStatus }, { siteId: scope.siteId, ...sortQuery, ...searchQuery })
+  const ageExportFilters = buildAgeFilters({ bucket, inventoryRole, stockStatus, missingCost }, { siteId: scope.siteId, ...sortQuery, ...searchQuery })
   const marginExportFilters = { from, to, siteId: scope.siteId, ...(seller !== 'ALL' ? { sellerEmployeeId: seller } : {}), ...sortQuery }
   const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
   const marginReport = useVehicleStockMarginReport({ page, limit: 25, ...marginExportFilters }, canViewMargin)

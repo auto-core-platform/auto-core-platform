@@ -490,6 +490,8 @@ export class VehicleStockReportsService {
         ? { inventory_role: params.inventory_role }
         : {}),
       ...(params.stock_status ? { stock_status: params.stock_status } : {}),
+      // Only an unrecorded Einstand; a recorded 0 is a value (AUT-3620).
+      ...(params.missing_cost ? { stock_cost_basis: null } : {}),
       ...stockReceivedWindow(params.stockReceivedFrom, params.stockReceivedTo),
       ...stockVehicleSearchWhere(params.q, searchValues),
     };
@@ -562,7 +564,7 @@ export class VehicleStockReportsService {
       ),
       this.prisma.vehicle.aggregate({
         where,
-        _count: { id: true },
+        _count: { id: true, stock_cost_basis: true },
         _sum: { stock_cost_basis: true },
       }),
       this.prisma.vehicle.aggregate({
@@ -607,7 +609,7 @@ export class VehicleStockReportsService {
         missing_stock_in_date: vehicle.stock_received_at === null,
         stock_in_date: vehicle.stock_received_at?.toISOString() ?? null,
         age_bucket: stockAgeBucket(age),
-        cost_basis: asDecimal(vehicle.stock_cost_basis).toFixed(2),
+        cost_basis: vehicle.stock_cost_basis?.toFixed(2) ?? null,
         asking_price: asking?.price.toFixed(2) ?? null,
         asking_price_source: asking?.source ?? null,
         calculated_profit: profit?.toFixed(2) ?? null,
@@ -630,6 +632,9 @@ export class VehicleStockReportsService {
           cost_basis: asDecimal(totalsAggregate._sum.stock_cost_basis).toFixed(
             2,
           ),
+          // `_count` of a column skips NULL, so the difference is the rows without cost.
+          missing_cost_count:
+            totalCount - totalsAggregate._count.stock_cost_basis,
           average_days_in_stock: averageDaysInStock(
             totalsDates.map((row) => row.stock_received_at),
             asOf,

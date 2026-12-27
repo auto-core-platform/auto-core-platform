@@ -26,6 +26,8 @@ export interface VehicleStockReportsUrlState {
   bucket: string
   inventoryRole: string
   stockStatus: string
+  /** `true` lists only vehicles without a cost basis, else `ALL`. */
+  missingCost: string
   page: number
   from: string
   to: string
@@ -39,7 +41,7 @@ export interface VehicleStockReportsUrlState {
 export type VehicleStockReportsUrlPatch = Partial<VehicleStockReportsUrlState>
 
 const PARAM_KEYS: Record<keyof VehicleStockReportsUrlState, string> = {
-  tab: 'tab', bucket: 'bucket', inventoryRole: 'inventory_role', stockStatus: 'stock_status', page: 'page', from: 'from', to: 'to', seller: 'seller', sort: 'sort', q: 'q',
+  tab: 'tab', bucket: 'bucket', inventoryRole: 'inventory_role', stockStatus: 'stock_status', missingCost: 'missing_cost', page: 'page', from: 'from', to: 'to', seller: 'seller', sort: 'sort', q: 'q',
 }
 
 function applyPatch(current: URLSearchParams, patch: VehicleStockReportsUrlPatch) {
@@ -64,6 +66,7 @@ export function useVehicleStockReportsUrlState() {
     bucket: oneOf(searchParams.get('bucket'), [...VEHICLE_STOCK_REPORT_AGE_BUCKETS]),
     inventoryRole: oneOf(searchParams.get('inventory_role'), ROLES),
     stockStatus: oneOf(searchParams.get('stock_status'), STATUSES),
+    missingCost: oneOf(searchParams.get('missing_cost'), ['true']),
     page: Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1,
     from: dateOr(searchParams.get('from'), defaults.from),
     to: dateOr(searchParams.get('to'), defaults.to),

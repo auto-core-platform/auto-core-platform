@@ -5789,8 +5789,15 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               ]
             },
             "cost_basis": {
-              "type": "string",
-              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "asking_price": {
               "type": "string",
@@ -16631,8 +16638,15 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               ]
             },
             "cost_basis": {
-              "type": "string",
-              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "asking_price": {
               "type": "string",

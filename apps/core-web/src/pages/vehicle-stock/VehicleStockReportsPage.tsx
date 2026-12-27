@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type VehicleStockMarginReportFilters, type VehicleStockMarginReportResponse, type VehicleStockAgeReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
+import { MissingCostHint } from './MissingCostHint'
 import { MarginSellerTotals } from './MarginSellerTotals'
 import { MarginTaxSchemeTotals } from './MarginTaxSchemeTotals'
 import { creditRowLabel, marginRowPath } from './margin-credit-row'
@@ -195,8 +196,9 @@ function over90Detail(totals: AgeTotals | undefined, t: ReportsTranslate, format
   return t('reports.ageTotals.over90Detail', { count: totals.over_90_count, cost: formatMoney(totals.over_90_cost_basis), share: shareText })
 }
 
-function AgeTotalsCard({ totals, t, formatMoney, emDash, showCost }: {
+function AgeTotalsCard({ totals, t, formatMoney, emDash, showCost, missingCost }: {
   showCost: boolean
+  missingCost: ReactNode
   totals: AgeTotals | undefined
   t: ReportsTranslate
   formatMoney: (value: string | null) => string
@@ -208,6 +210,7 @@ function AgeTotalsCard({ totals, t, formatMoney, emDash, showCost }: {
     <Card><CardContent role="group" aria-label={t('reports.ageTotals.aria')} className="flex flex-wrap gap-x-8 gap-y-2 py-4 text-sm">
       <span>{t('reports.ageTotals.vehicles')}: <strong>{totals ? totals.count : emDash}</strong></span>
       {showCost && <span>{t('reports.ageTotals.stockValue')}: <strong>{formatMoney(totals?.cost_basis ?? null)}</strong></span>}
+      {showCost && missingCost}
       <span>{t('reports.ageTotals.avgDays')}: <strong>{avg === null || avg === undefined ? emDash : t('reports.daysUnit', { count: Math.round(avg) })}</strong></span>
       <span>{t('reports.ageTotals.over90')}: <strong>{over90}</strong></span>
     </CardContent></Card>
@@ -336,7 +339,7 @@ export default function VehicleStockReportsPage() {
 
   const navigate = useNavigate()
   const { state: urlState, update } = useVehicleStockReportsUrlState()
-  const { bucket, inventoryRole, stockStatus, page, from, to, seller } = urlState
+  const { bucket, inventoryRole, stockStatus, missingCost, page, from, to, seller } = urlState
   const { canViewMargin, tab } = useReportMarginAccess(urlState.tab)
 
   const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, setSort, changeSearch } = useReportSortSearch(tab, urlState, update)
@@ -349,7 +352,7 @@ export default function VehicleStockReportsPage() {
   // Cost fields are absent (undefined) for members without the cost right.
   const formatMoney = (value: string | null | undefined) => (value == null ? emDash : formatCurrency(value))
 
-  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
+  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, missingCost, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
   const activeRows = (tab === 'age' ? ageReport : marginReport).data?.data ?? []
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
@@ -367,7 +370,7 @@ export default function VehicleStockReportsPage() {
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
     resetFilters: () => update(tab === 'age'
-      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
+      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', missingCost: 'ALL', q: '', page: 1 }
       : { ...yearToDateInputRange(), seller: 'ALL', page: 1 }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
@@ -510,7 +513,7 @@ function AgeSection({ base, ageReport, filters }: {
   return (
     <>
       <AgeFilterBar base={base} ageReport={ageReport} filters={filters} />
-      <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} showCost={showCost} />
+      <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} showCost={showCost} missingCost={<MissingCostHint totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} active={filters.urlState.missingCost === 'true'} onToggle={(missingCost) => filters.update({ missingCost, page: 1 })} />} />
       <GuardedReportTable
         query={ageReport}
         emptyState={emptyState}

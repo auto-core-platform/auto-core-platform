@@ -125,6 +125,8 @@ export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string
   bucket?: VehicleStockAgeBucket
+  /** Only vehicles without a recorded cost basis. */
+  missing_cost?: string
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
   sort?: string

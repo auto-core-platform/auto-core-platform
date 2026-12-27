@@ -29578,7 +29578,8 @@ export interface components {
             stock_in_date: string | null;
             /** @enum {string|null} */
             age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
-            cost_basis: string;
+            /** @description null when no cost is recorded. */
+            cost_basis: string | null;
             asking_price: string | null;
             /** @enum {string|null} */
             asking_price_source: "LISTING" | "SALE_DRAFT" | null;
@@ -29597,6 +29598,7 @@ export interface components {
         VehicleStockAgeReportTotalsDto: {
             count: number;
             cost_basis: string;
+            missing_cost_count: number;
             average_days_in_stock: number | null;
             over_90_count: number;
             over_90_cost_basis: string;
@@ -55445,6 +55447,8 @@ export interface operations {
                 bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
                 inventory_role?: "USED" | "NEW" | "DEMO";
                 limit?: number;
+                /** @description Only vehicles without a recorded cost basis. Ignored without vehicle_stock.cost.read. */
+                missing_cost?: "true";
                 page?: number;
                 /** @description Search in plate, VIN, make and model */
                 q?: string;

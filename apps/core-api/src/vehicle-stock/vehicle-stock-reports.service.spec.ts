@@ -105,7 +105,7 @@ describe('VehicleStockReportsService', () => {
     ]);
     prisma.vehicle.count.mockResolvedValue(0);
     prisma.vehicle.aggregate.mockResolvedValue({
-      _count: { id: 0 },
+      _count: { id: 0, stock_cost_basis: 0 },
       _sum: { stock_cost_basis: null },
     });
 
@@ -151,7 +151,7 @@ describe('VehicleStockReportsService', () => {
     prisma.vehicle.findMany.mockResolvedValue([]);
     prisma.vehicle.count.mockResolvedValue(0);
     prisma.vehicle.aggregate.mockResolvedValue({
-      _count: { id: 0 },
+      _count: { id: 0, stock_cost_basis: 0 },
       _sum: { stock_cost_basis: null },
     });
 
@@ -165,6 +165,59 @@ describe('VehicleStockReportsService', () => {
     expect(prisma.vehicle.count).toHaveBeenNthCalledWith(1, {
       where: prisma.vehicle.findMany.mock.calls[0][0].where,
     });
+  });
+
+  it('reports a missing cost basis as null, a recorded 0 as 0.00 and counts the missing ones', async () => {
+    const row = {
+      make: 'VW',
+      model: 'Golf',
+      year: 2020,
+      vin: null,
+      plate: null,
+      inventory_role: 'USED',
+      stock_status: 'IN_STOCK',
+      stock_received_at: new Date(),
+      location: null,
+      site_id: 'site-1',
+      tax_scheme: null,
+      ledger_entries: [],
+      sales: [],
+      purchases: [],
+    };
+    prisma.vehicle.findMany.mockResolvedValue([
+      { ...row, id: 'unrecorded', stock_cost_basis: null },
+      { ...row, id: 'free', stock_cost_basis: new Prisma.Decimal(0) },
+    ]);
+    prisma.vehicle.count.mockResolvedValue(2);
+    prisma.vehicle.aggregate.mockResolvedValue({
+      _count: { id: 2, stock_cost_basis: 1 },
+      _sum: { stock_cost_basis: new Prisma.Decimal(0) },
+    });
+
+    const report = await service.stockAge({});
+
+    expect(report.data.map((item) => item.cost_basis)).toEqual([null, '0.00']);
+    expect(report.summary.totals).toMatchObject({
+      cost_basis: '0.00',
+      missing_cost_count: 1,
+    });
+  });
+
+  it('filters rows and totals to vehicles without a cost basis within the tenant', async () => {
+    prisma.vehicle.findMany.mockResolvedValue([]);
+    prisma.vehicle.count.mockResolvedValue(0);
+    prisma.vehicle.aggregate.mockResolvedValue({
+      _count: { id: 0, stock_cost_basis: 0 },
+      _sum: { stock_cost_basis: null },
+    });
+
+    await service.stockAge({ missing_cost: 'true' });
+
+    const expected = { tenant_id: 'tenant-1', stock_cost_basis: null };
+    expect(prisma.vehicle.findMany.mock.calls[0][0].where).toMatchObject(
+      expected,
+    );
+    expect(prisma.vehicle.count.mock.calls[0][0].where).toMatchObject(expected);
   });
 
   it('pages stock age in Prisma and aggregates aged stock by the current cycle snapshot', async () => {
@@ -225,7 +278,7 @@ describe('VehicleStockReportsService', () => {
       .mockResolvedValueOnce(5)
       .mockResolvedValueOnce(2);
     prisma.vehicle.aggregate.mockResolvedValue({
-      _count: { id: 1 },
+      _count: { id: 1, stock_cost_basis: 1 },
       _sum: { stock_cost_basis: new Prisma.Decimal('10300') },
     });
 
@@ -253,6 +306,7 @@ describe('VehicleStockReportsService', () => {
     expect(report.summary.totals).toEqual({
       count: 1,
       cost_basis: '10300.00',
+      missing_cost_count: 0,
       average_days_in_stock: 161,
       over_90_count: 1,
       over_90_cost_basis: '10300.00',
@@ -289,7 +343,7 @@ describe('VehicleStockReportsService', () => {
     prisma.vehicle.findMany.mockResolvedValue([]);
     prisma.vehicle.count.mockResolvedValue(0);
     prisma.vehicle.aggregate.mockResolvedValue({
-      _count: { id: 0 },
+      _count: { id: 0, stock_cost_basis: 0 },
       _sum: { stock_cost_basis: null },
     });
 
@@ -298,6 +352,7 @@ describe('VehicleStockReportsService', () => {
     expect(report.summary.totals).toEqual({
       count: 0,
       cost_basis: '0.00',
+      missing_cost_count: 0,
       average_days_in_stock: null,
       over_90_count: 0,
       over_90_cost_basis: '0.00',
@@ -661,7 +716,7 @@ describe('VehicleStockReportsService', () => {
     const ageCounts = () => {
       prisma.vehicle.count.mockResolvedValue(0);
       prisma.vehicle.aggregate.mockResolvedValue({
-        _count: { id: 0 },
+        _count: { id: 0, stock_cost_basis: 0 },
         _sum: { stock_cost_basis: null },
       });
     };

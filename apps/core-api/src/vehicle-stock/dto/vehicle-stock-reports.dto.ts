@@ -81,6 +81,15 @@ export class VehicleStockAgeReportQueryDto {
   sort?: string;
 
   @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Only vehicles without a recorded cost basis. Ignored without vehicle_stock.cost.read.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  missing_cost?: 'true';
+
+  @ApiPropertyOptional({
     maxLength: 100,
     description: 'Search in plate, VIN, make and model',
   })
@@ -188,7 +197,12 @@ export class VehicleStockAgeReportRowDto {
     nullable: true,
   })
   age_bucket!: VehicleStockAgeBucket | null;
-  @ApiProperty() cost_basis!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'null when no cost is recorded.',
+  })
+  cost_basis!: string | null;
   @ApiProperty({ type: String, nullable: true }) asking_price!: string | null;
   @ApiProperty({
     type: String,
@@ -263,6 +277,7 @@ export class VehicleStockMarginSellerTotalsDto {
 export class VehicleStockAgeReportTotalsDto {
   @ApiProperty() count!: number;
   @ApiProperty() cost_basis!: string;
+  @ApiProperty() missing_cost_count!: number;
   @ApiProperty({ type: Number, nullable: true }) average_days_in_stock!:
     number | null;
   @ApiProperty() over_90_count!: number;
