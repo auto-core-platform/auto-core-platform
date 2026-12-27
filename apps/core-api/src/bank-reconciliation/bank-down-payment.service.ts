@@ -49,6 +49,7 @@ export class BankDownPaymentService {
     const [salesOrders, workshopOrders, vehicleSales] = await Promise.all([
       this.prisma.salesOrder.findMany({
         where: {
+          invoice_only: false,
           tenant_id: tenantId,
           site_id: { in: siteIds },
           // AUT-3337: the down payment invoice goes to the payer, so the order is theirs.

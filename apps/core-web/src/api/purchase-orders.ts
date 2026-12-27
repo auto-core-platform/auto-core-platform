@@ -216,11 +216,11 @@ export function useUpdatePODeliveryDate() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, "update-delivery-date"],
-    mutationFn: async ({ id, expectedDeliveryDate }: { id: string; expectedDeliveryDate: string | null }) => {
+    mutationFn: async ({ id, ...body }: { id: string; expectedDeliveryDate: string | null; confirmDeliveryDate?: boolean }) => {
       const res = await fetchWithAuth(`${PO_API}/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expectedDeliveryDate }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.updateDeliveryFailed"));

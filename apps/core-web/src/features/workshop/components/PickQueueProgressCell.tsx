@@ -12,7 +12,7 @@ interface PickQueueProgressCellProps {
   stagingLocationId: string | null
   /** AUT-4079: planned ahead, or a box that has to go back to stock. */
   stage?: 'PLANNED' | 'RETURN' | null
-  /** Set for the box of a cancelled order: there is nothing left to pick, only to confirm. */
+  /** Set for the box of a cancelled or stopped order: there is nothing left to pick, only to confirm. */
   returnButton?: ReactNode
 }
 

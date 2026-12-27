@@ -371,6 +371,8 @@ const openSalesOrderWhere = (
       OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
     },
   ],
+  // AUT-3333: the hidden order of a free invoice; its draft invoice blocks by itself.
+  invoice_only: false,
   OR: [
     {
       status: {

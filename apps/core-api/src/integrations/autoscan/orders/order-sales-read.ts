@@ -58,6 +58,7 @@ export const salesVisible = (
   site_id: target.siteId,
   status: { in: [...SALES_ELIGIBLE] },
   invoice: null,
+  invoice_only: false,
 });
 
 function oemList(value: Prisma.JsonValue | null): string[] {

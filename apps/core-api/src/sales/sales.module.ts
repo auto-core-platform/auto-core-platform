@@ -10,6 +10,8 @@ import { InvoiceBacklogService } from './invoice-backlog.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
 import { AuditModule } from '../audit/audit.module.js';
+import { FreeInvoiceController } from './free-invoice.controller.js';
+import { FreeInvoiceService } from './free-invoice.service.js';
 
 @Module({
   imports: [
@@ -19,13 +21,14 @@ import { AuditModule } from '../audit/audit.module.js';
     InvoicesModule,
     AuditModule,
   ],
-  controllers: [SalesController],
+  controllers: [SalesController, FreeInvoiceController],
   providers: [
     SalesService,
     InvoiceFinalizationService,
     InvoiceListService,
     InvoiceReadScopeService,
     InvoiceBacklogService,
+    FreeInvoiceService,
   ],
 })
 export class SalesModule {}

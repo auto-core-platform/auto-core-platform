@@ -3,14 +3,15 @@ import { useTranslation } from "react-i18next"
 
 import type { Invoice, SalesOrderStatus } from "@/api/types"
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator"
-import { invoiceFinalizeAction } from "@/features/actions/invoice-actions"
+import { invoiceFinalizeAction, invoicePreviewAction } from "@/features/actions/invoice-actions"
+import { RegistryActionButton } from "@/features/actions/RegistryActionButton"
 import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions"
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave"
 import { InvoiceDiscardDraftButton } from "./InvoiceDiscardDraftButton"
 import { InvoiceFinalizeButton } from "./InvoiceFinalizeButton"
 
 export interface InvoiceDraftActionsProps {
-  invoice: Pick<Invoice, "id" | "status" | "invoice_number" | "draft_number" | "sales_order_id">
+  invoice: Pick<Invoice, "id" | "status" | "invoice_number" | "draft_number" | "sales_order_id" | "sales_order">
   access: Access
   saveStatus: DocumentSaveStatus
   salesOrderStatus: SalesOrderStatus | undefined
@@ -20,11 +21,14 @@ export interface InvoiceDraftActionsProps {
   blockReason?: string | null
   isFinalizeBusy: boolean
   onFinalize: () => void
+  /** Saves the draft, then shows the customer document. */
+  onPreview: () => void
+  isPreviewBusy: boolean
   /** Drops the pending autosave so it cannot write to the discarded draft. */
   onBeforeDiscard: () => void
 }
 
-/** Autosave status and the discard and finalize actions of the draft page, also offered in Cmd+K. */
+/** Autosave status and the discard, preview and finalize actions of the draft page, also offered in Cmd+K. */
 export function InvoiceDraftActions({
   invoice,
   access,
@@ -35,14 +39,17 @@ export function InvoiceDraftActions({
   blockReason = null,
   isFinalizeBusy,
   onFinalize,
+  onPreview,
+  isPreviewBusy,
   onBeforeDiscard,
 }: InvoiceDraftActionsProps) {
   const { t } = useTranslation("sales")
   const action = invoiceFinalizeAction(t)
-  const runContext = { openFinalize: onFinalize }
+  const preview = invoicePreviewAction(t)
+  const runContext = { openFinalize: onFinalize, onOpenPreview: onPreview }
   const disabled = !isValid || isFinalizeBusy || salesOrderBlocksFinalize
   usePublishCurrentRecordActions(
-    "invoice", invoice, disabled ? [] : [action], runContext, access, invoice.invoice_number ?? invoice.id,
+    "invoice", invoice, disabled ? [preview] : [preview, action], runContext, access, invoice.invoice_number ?? invoice.id,
   )
 
   return (
@@ -54,6 +61,16 @@ export function InvoiceDraftActions({
         </p>
       )}
       <InvoiceDiscardDraftButton invoice={invoice} access={access} onBeforeDiscard={onBeforeDiscard} />
+      <RegistryActionButton
+        action={preview}
+        record={invoice}
+        access={access}
+        runContext={runContext}
+        variant="outline"
+        className="max-sm:min-h-11"
+        loading={isPreviewBusy}
+        aria-busy={isPreviewBusy}
+      />
       <InvoiceFinalizeButton
         action={action}
         invoice={invoice}

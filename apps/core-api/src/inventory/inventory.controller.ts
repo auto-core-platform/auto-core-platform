@@ -444,6 +444,13 @@ export class InventoryController {
     description: 'Only parts below their minimum stock at the active site.',
     schema: { type: 'boolean' },
   })
+  @ApiQuery({
+    name: 'withSuccessors',
+    required: false,
+    description:
+      'Adds `successor_item` to superseded parts; offset pagination only.',
+    schema: { type: 'boolean' },
+  })
   @ApiInventorySort()
   @ApiPaginatedResponse(InventoryItemResponseDto)
   async findAll(
@@ -463,6 +470,7 @@ export class InventoryController {
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
     @Query('includeInactive') includeInactive?: string,
     @Query('belowMin') belowMin?: string,
+    @Query('withSuccessors') withSuccessors?: string,
   ) {
     const useCursor = pagination === 'cursor' || Boolean(cursor);
     if (useCursor) {
@@ -496,6 +504,7 @@ export class InventoryController {
       notVendorId,
       includeInactive: includeInactive === 'true' || undefined,
       ...(belowMin === 'true' ? { belowMin: true } : {}),
+      ...(withSuccessors === 'true' ? { withSuccessors: true } : {}),
       sortField,
       sortDirection: parseSortDirection(sortDirection),
     });

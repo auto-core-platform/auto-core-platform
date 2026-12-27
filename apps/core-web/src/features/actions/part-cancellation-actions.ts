@@ -26,6 +26,10 @@ function cancellationAction(id: string, label: string, icon: LucideIcon, kind: '
 export const createPartCancellationRequestAction = (t: TFunction<'finance'>): CancellationAction =>
   cancellationAction(ENTITY_ACTION_IDS.partCancellationRequest, t('partCancellation.request'), Ban, 'dialog')
 
+/** AUT-3293: the same request, started from the order line. */
+export const createPartCancellationLineAction = (t: TFunction<'finance'>): CancellationAction =>
+  cancellationAction(ENTITY_ACTION_IDS.partCancellationLine, t('partCancellation.lineCancel'), Ban, 'dialog')
+
 export const createPartCancellationDropDraftAction = (t: TFunction<'finance'>): CancellationAction =>
   cancellationAction(ENTITY_ACTION_IDS.partCancellationDropDraft, t('partCancellation.dropDraft'), Ban, 'run')
 

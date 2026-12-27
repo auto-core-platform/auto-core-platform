@@ -289,3 +289,42 @@ test.describe('AUT-3124: cancel order with staged parts', () => {
     })
   })
 })
+
+test.describe('AUT-3202: stop started work', () => {
+  test('WHEN started work is stopped THEN reason and billing are sent from a dialog that fits 375px', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setupStagedOrder(page, {
+      preview: { stagedParts: [], trackedMinutes: 95, suggestedHourlyRate: 90 },
+    })
+    const started = createMockWorkshopOrder({ id: ORDER_ID, order_number: ORDER_NUMBER, status: 'IN_PROGRESS', tasks: [] })
+    const abortBodies: unknown[] = []
+    let current: typeof started = started
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill({ status: 200, json: current }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/abort`), (route) => {
+      abortBodies.push(route.request().postDataJSON())
+      current = { ...started, status: 'COMPLETED', aborted_at: '2026-01-01T10:00:00Z', abort_reason: 'Kunde holt das Auto ab' } as typeof started
+      return route.fulfill({ status: 200, json: current })
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    await page.getByTestId('order-status-trigger').click()
+    await page.getByTestId('order-status-item-workOrder.abort').click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('textbox', { name: 'Grund' }).fill('Kunde holt das Auto ab')
+    await dialog.getByRole('radio', { name: 'Nur Arbeitszeit berechnen (1:35 h)' }).check()
+    await expect(dialog.getByRole('textbox', { name: 'Stundensatz netto' })).toHaveValue('90,00')
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    expect(fits, 'dialog overflows viewport').toBe(true)
+    await testInfo.attach('aut3202-stop-work-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: 'Abbrechen bestätigen' }).click()
+    await expect(page.getByTestId('order-abort-notice')).toContainText('Kunde holt das Auto ab')
+    expect(abortBodies).toEqual([
+      { reason: 'Kunde holt das Auto ab', charge: 'TIME', returnLocations: [], hourlyRate: 90, timeLineLabel: 'Arbeitszeit' },
+    ])
+    expect(errors).toEqual([])
+  })
+})

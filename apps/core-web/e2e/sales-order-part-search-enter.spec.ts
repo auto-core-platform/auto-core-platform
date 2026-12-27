@@ -126,4 +126,27 @@ test.describe('Sales order part search takes the scanned part (AUT-3352)', () =>
     expect(server.posts[0].items).toEqual([expect.objectContaining({ catalog_item_id: 'part-other-0' })])
     expect(problems).toEqual([])
   })
+
+  test('WHEN the old number of the seeded chain is searched THEN the successor shows with stock and price, and the old part stays selectable', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    const server = await openSearch(page)
+    const successor = createMockInventoryItem({ id: 'part-new', sku: '06J-115-561-B', name: 'Oil Filter (Current)', price: 18, quantity_available: 25 })
+    const old = createMockInventoryItem({ id: 'part-old', sku: '06J-115-403-C', name: 'Oil Filter (Legacy)', price: 15, quantity_available: 2 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([{ ...old, successor_item: successor }]) }),
+    )
+
+    await page.getByPlaceholder(deSales.orders.create.searchPartsBySku).fill('06J-115-403-C')
+
+    const replaced = page.getByRole('option', { name: /Ersetzt durch 06J-115-561-B/ })
+    await expect(replaced).toContainText('verfügbar 25')
+    await expect(replaced).toContainText('18,00')
+    await expect(page.getByRole('option', { name: /Altes Teil 06J-115-403-C nehmen/ })).toContainText('verfügbar 2')
+    await testInfo.attach('sales-order-part-search-superseded-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await replaced.click()
+    await expect.poll(() => server.posts.length).toBe(1)
+    expect(server.posts[0].items[0]).toMatchObject({ catalog_item_id: 'part-new', unit_price: 18 })
+    expect(problems).toEqual([])
+  })
 })

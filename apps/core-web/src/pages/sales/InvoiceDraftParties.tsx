@@ -9,6 +9,7 @@ import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
 import type { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import { invoiceDateNote, type InvoiceDateField, type InvoiceDateNote } from "@/lib/invoice-date-plausibility"
 import { dueBeforeInvoiceDate } from "@/lib/invoice-due-date"
 import { getCustomerDisplayName } from "@/pages/customers/customer-detail-model"
 import type { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
@@ -27,8 +28,38 @@ const fromIso = (iso: string) => {
 const LABEL_CLASS = "text-muted-foreground uppercase text-xs font-bold tracking-wider"
 const FIELD_CLASS = "flex flex-col items-start gap-2 @2xl:items-end"
 
+type DateNotes = Record<InvoiceDateField, InvoiceDateNote | null>
+
+/** AUT-3328: what is refused or unusual about each typed date. */
+function draftDateNotes(editor: InvoiceEditor): DateNotes {
+  return {
+    dueDate: invoiceDateNote("dueDate", editor.dueDate),
+    supplyDate: invoiceDateNote("supplyDate", editor.supplyDate),
+    supplyDateTo: invoiceDateNote("supplyDateTo", editor.supplyDateTo),
+  }
+}
+
+/** The line under a date input: a refusal in red, an unusual but possible date as a hint. */
+function DraftDateMessage({ id, error, note }: { id: string; error?: string; note?: InvoiceDateNote | null }) {
+  const { t } = useTranslation("sales")
+  const refused = note === "outOfRange" ? t("invoices.draft.dateNotes.outOfRange") : error
+  if (refused) {
+    return (
+      <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+        {refused}
+      </p>
+    )
+  }
+  if (!note || note === "outOfRange") return null
+  return (
+    <p id={`${id}-note`} role="status" className="text-xs font-medium text-warning">
+      {t(`invoices.draft.dateNotes.${note}`)}
+    </p>
+  )
+}
+
 /** One optional date input of the draft. */
-function DraftDateField({ id, label, value, onChange, hint, error, invalid, onInvalidChange }: {
+function DraftDateField({ id, label, value, onChange, hint, error, note, invalid, onInvalidChange }: {
   id: string
   label: string
   value: Date | null
@@ -36,10 +67,12 @@ function DraftDateField({ id, label, value, onChange, hint, error, invalid, onIn
   /** Explains what an empty field means, behind the info icon. */
   hint?: { label: string; text: string }
   error?: string
+  note?: InvoiceDateNote | null
   /** The field holds a text that is no date; it shows its own reason. */
   invalid?: boolean
   onInvalidChange?: (invalid: boolean) => void
 }) {
+  const refused = note === "outOfRange"
   return (
     <div className={FIELD_CLASS}>
       <div className="flex items-center gap-1">
@@ -51,15 +84,15 @@ function DraftDateField({ id, label, value, onChange, hint, error, invalid, onIn
       <DateField
         id={id}
         className="@2xl:text-right"
+        // AUT-3328: a year like 2126 or 0026 reaches the draft, which names it as implausible.
+        anyYear
+        aria-invalid={refused || undefined}
+        aria-describedby={refused ? `${id}-error` : undefined}
         value={toIso(value)}
         onChange={(iso) => onChange(fromIso(iso))}
         onInvalidChange={onInvalidChange}
       />
-      {!invalid && error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
+      {!invalid && <DraftDateMessage id={id} error={error} note={note} />}
     </div>
   )
 }
@@ -72,6 +105,7 @@ export function InvoiceDraftParties({ editor, dates, orderedBy }: {
   orderedBy?: components["schemas"]["InvoiceOrderingCustomerDto"]
 }) {
   const { t } = useTranslation("sales")
+  const notes = draftDateNotes(editor)
 
   return (
     <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-2 @2xl:gap-12 mb-12">
@@ -106,6 +140,7 @@ export function InvoiceDraftParties({ editor, dates, orderedBy }: {
         <DraftDateField
           id="invoice-draft-due-date"
           invalid={dates?.invalid.dueDate}
+          note={notes.dueDate}
           onInvalidChange={dates?.report.dueDate}
           label={t("invoices.draft.dueDate")}
           value={editor.dueDate}
@@ -116,6 +151,7 @@ export function InvoiceDraftParties({ editor, dates, orderedBy }: {
         <DraftDateField
           id="invoice-draft-supply-date"
           invalid={dates?.invalid.supplyDate}
+          note={notes.supplyDate}
           onInvalidChange={dates?.report.supplyDate}
           label={t("invoices.draft.supplyDate")}
           value={editor.supplyDate}
@@ -124,6 +160,7 @@ export function InvoiceDraftParties({ editor, dates, orderedBy }: {
         <DraftDateField
           id="invoice-draft-supply-date-to"
           invalid={dates?.invalid.supplyDateTo}
+          note={notes.supplyDateTo}
           onInvalidChange={dates?.report.supplyDateTo}
           label={t("invoices.draft.supplyDateTo")}
           value={editor.supplyDateTo}

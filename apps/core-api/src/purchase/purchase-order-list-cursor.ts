@@ -1,4 +1,3 @@
-import { escapeLike } from '../common/utils/like-escape.util.js';
 import { PurchaseOrderStatus, type Prisma } from '@prisma/client';
 import {
   resolveListLimit,
@@ -90,7 +89,7 @@ export function purchaseOrderOverdueWhere(
   };
 }
 
-/** Exactly the filters the resolver applies; any change resets the cursor chain. */
+/** Exactly the filters of the list; any change resets the cursor chain. */
 export function purchaseOrderListFilterContext(
   query: PurchaseOrderListFilters,
 ) {
@@ -98,8 +97,9 @@ export function purchaseOrderListFilterContext(
 }
 
 /**
- * Status and search condition of the list, shared by the offset pages and the cursor blocks (AUT-3295): the sort
- * never changes what matches. `open` is the not yet completed orders. Tenant and site are added by the caller.
+ * Status condition of the list, shared by the offset pages and the cursor blocks (AUT-3295): the sort never changes
+ * what matches. `open` is the not yet completed orders. Tenant and site are added by the caller, and so is the
+ * search, which is not a column filter (AUT-3296, `purchase-order-search-list.ts`).
  */
 export function purchaseOrderFilterWhere(
   query: PurchaseOrderListFilters,
@@ -121,31 +121,6 @@ export function purchaseOrderFilterWhere(
     };
   } else if (query.status && query.status !== 'all') {
     where.status = query.status as PurchaseOrderStatus;
-  }
-  if (query.search) {
-    where.OR = [
-      {
-        order_number: {
-          contains: escapeLike(query.search),
-          mode: 'insensitive',
-        },
-      },
-      {
-        vendor: {
-          name: { contains: escapeLike(query.search), mode: 'insensitive' },
-        },
-      },
-      {
-        // Part number of a line (AUT-2575).
-        items: {
-          some: {
-            catalog_item: {
-              sku: { contains: escapeLike(query.search), mode: 'insensitive' },
-            },
-          },
-        },
-      },
-    ];
   }
   return where;
 }

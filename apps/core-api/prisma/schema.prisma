@@ -3928,6 +3928,8 @@ model PartCancellation {
   part_name              String
   status                 PartCancellationStatus   @default(OPEN)
   wish                   PartCancellationWish?
+  /// AUT-3293: why the line was cancelled from the order.
+  reason                 String?                  @db.VarChar(500)
   /// Open quantity when the cancellation was requested.
   quantity               Decimal?                 @db.Decimal(10, 3)
   channel                PartCancellationChannel?
@@ -6362,6 +6364,8 @@ model SalesOrder {
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
   down_payments InvoiceDownPayment[]
+  /// AUT-3333: carrier of an invoice without an order; hidden from order lists and documents.
+  invoice_only Boolean @default(false)
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -7192,6 +7196,11 @@ model RegistrationIntakeBytePurge {
   @@map("registration_intake_byte_purges")
 }
 
+enum WorkshopAbortCharge {
+  NOTHING
+  TIME
+}
+
 enum WorkshopOrderStatus {
   SCHEDULED
   INTAKE
@@ -7760,6 +7769,10 @@ model WorkshopOrder {
   vehicle_handed_over_at          DateTime?
   /// AUT-2650: user id of the advisor who recorded the handover.
   vehicle_handed_over_by          String?
+  /// AUT-3202: set when started work was stopped ("Arbeit abbrechen"); NOTHING cancels, TIME completes the order.
+  aborted_at   DateTime?
+  abort_reason String?              @db.VarChar(500)
+  abort_charge WorkshopAbortCharge?
   /// AUT-4621: set while the customer has taken the car although the order stays open.
   car_with_customer_since         DateTime?
   /// AUT-4621: the order has at least one ended visit; the order page only then reads them.

@@ -1,3 +1,4 @@
+import { isFreeInvoice } from './free-invoice'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
@@ -112,7 +113,7 @@ export function InvoiceOriginOrderRow({ invoice }: { invoice: Invoice }) {
       />
     )
   }
-  if (invoice.sales_order_id) {
+  if (invoice.sales_order_id && !isFreeInvoice(invoice)) {
     return (
       <SalesOriginRow
         orderId={invoice.sales_order_id}
