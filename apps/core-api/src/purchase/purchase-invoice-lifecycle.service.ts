@@ -480,7 +480,8 @@ export class PurchaseInvoiceLifecycleService {
           legal_entity_id: original.legal_entity_id,
           reverses_invoice_id: original.id,
           cancel_reason: trimmedReason,
-          // A counter-entry is created and posted in one step.
+          // A counter-entry is created and posted in one step: same time, so the history lists creation first.
+          createdAt: now,
           created_by_user_id: userId ?? null,
           ...postedStamp(userId, now),
           lines: {

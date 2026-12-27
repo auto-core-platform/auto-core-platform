@@ -50,6 +50,12 @@ describe('PurchaseBillHistorySection (AUT-3270)', () => {
         expect(items[4]).toHaveTextContent('Falscher Betrag')
     })
 
+    it('WHEN a counter-entry was created and posted at the same time THEN creation is listed first', () => {
+        const history = renderHistory({ posted_at: '2026-01-10T09:00:00.000Z', posted_by_user: user('Carla') })
+
+        expect(steps(history)).toEqual(['created', 'posted'])
+    })
+
     it('WHEN a bill was posted despite a difference to the document THEN the confirmed amount is shown', () => {
         const history = renderHistory({
             total_amount: '133.20',

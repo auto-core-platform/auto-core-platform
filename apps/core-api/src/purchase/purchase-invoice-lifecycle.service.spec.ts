@@ -796,6 +796,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
       expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
+            createdAt: new Date('2026-12-02T08:00:00.000Z'),
             created_by_user_id: 'user-1',
             posted_at: new Date('2026-12-02T08:00:00.000Z'),
             posted_by_user_id: 'user-1',
