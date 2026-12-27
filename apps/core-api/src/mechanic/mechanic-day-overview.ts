@@ -6,7 +6,10 @@ import {
 import { addWorkingDays } from '../common/calendar/working-days.js';
 import { siteDay } from '../common/i18n/vienna-date-time.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { addIsoDays } from '../workshop/workshop-planner.time.js';
+import {
+  addIsoDays,
+  formatLocalDate,
+} from '../workshop/workshop-planner.time.js';
 import type {
   MechanicDoneTaskDto,
   MechanicPlannedOrderDto,
@@ -31,6 +34,7 @@ const PLANNED_ORDER_SELECT = {
   site_id: true,
   mechanic_id: true,
   scheduled_start_at: true,
+  site: { select: { timezone: true } },
   vehicle: VEHICLE_SELECT,
   bay: { select: { id: true, name: true } },
   tasks: {
@@ -39,7 +43,6 @@ const PLANNED_ORDER_SELECT = {
       title: true,
       status: true,
       mechanic_id: true,
-      scheduled_date: true,
       bay: { select: { id: true, name: true } },
     },
     orderBy: { sequence: 'asc' },
@@ -115,94 +118,51 @@ async function loadPlannedOrders(
       status: { in: PLANNED_ORDER_STATUSES },
       car_with_customer_since: null,
       ...mechanicSiteWhere(memberSiteIds),
-      AND: [
-        {
-          OR: [
-            { mechanic_id: mechanicId },
-            { tasks: { some: { mechanic_id: mechanicId } } },
-          ],
-        },
-        {
-          OR: [
-            { scheduled_start_at: { gte: from, lt: until } },
-            {
-              tasks: {
-                some: { scheduled_date: { gte: from, lt: until } },
-              },
-            },
-          ],
-        },
+      scheduled_start_at: { gte: from, lt: until },
+      OR: [
+        { mechanic_id: mechanicId },
+        { tasks: { some: { mechanic_id: mechanicId } } },
       ],
     },
     select: PLANNED_ORDER_SELECT,
     orderBy: [{ scheduled_start_at: 'asc' }, { createdAt: 'asc' }],
   });
 
-  return orders
-    .flatMap((order) => {
-      const nextDay = nextDays.get(order.site_id!);
-      const inRange = (day: string | null) => day === today || day === nextDay;
-      const row = toPlannedOrder(order, scope, inRange);
-      return row ? [{ ...row, isToday: row.day === today }] : [];
-    })
-    .sort((a, b) => a.day.localeCompare(b.day));
+  return orders.flatMap((order) => {
+    const day = formatLocalDate(
+      order.scheduled_start_at!,
+      order.site?.timezone ?? 'Europe/Vienna',
+    );
+    if (day !== today && day !== nextDays.get(order.site_id!)) return [];
+    const row = toPlannedOrder(order, scope);
+    return row ? [{ ...row, day, isToday: day === today }] : [];
+  });
 }
 
 type PlannedOrderRecord = Prisma.WorkshopOrderGetPayload<{
   select: typeof PLANNED_ORDER_SELECT;
 }>;
 
-/** The mechanic's open tasks of the order on a planned day that are not in the queue. */
-function ownPlannedTasks(
-  order: PlannedOrderRecord,
-  { mechanicId, queueTaskIds }: MechanicDayOverviewScope,
-  inRange: (day: string | null) => boolean,
-  orderDay: string | null,
-) {
-  return order.tasks.flatMap((task) => {
-    const open =
-      (task.mechanic_id ?? order.mechanic_id) === mechanicId &&
-      task.status !== WorkshopTaskStatus.DONE &&
-      !queueTaskIds.has(task.id);
-    const day = task.scheduled_date?.toISOString().slice(0, 10) ?? orderDay;
-    return open && inRange(day) ? [{ ...task, day: day! }] : [];
-  });
-}
-
-/** Earliest planned day; an appointment without tasks yet is still the order mechanic's work. */
-function plannedDay(
-  order: PlannedOrderRecord,
-  tasks: ReadonlyArray<{ day: string }>,
-  mechanicId: string,
-  inRange: (day: string | null) => boolean,
-  orderDay: string | null,
-): string | null {
-  if (order.tasks.length > 0) {
-    return tasks.map((task) => task.day).sort()[0] ?? null;
-  }
-  return order.mechanic_id === mechanicId && inRange(orderDay)
-    ? orderDay
-    : null;
-}
-
+/** An appointment without tasks yet is still the order mechanic's work. */
 function toPlannedOrder(
   order: PlannedOrderRecord,
-  scope: MechanicDayOverviewScope,
-  inRange: (day: string | null) => boolean,
-): Omit<MechanicPlannedOrderDto, 'isToday'> | null {
-  const orderDay = order.scheduled_start_at
-    ? siteDay(order.scheduled_start_at)
-    : null;
-  const tasks = ownPlannedTasks(order, scope, inRange, orderDay);
-  const day = plannedDay(order, tasks, scope.mechanicId, inRange, orderDay);
-  if (!day) return null;
+  { mechanicId, queueTaskIds }: MechanicDayOverviewScope,
+): Omit<MechanicPlannedOrderDto, 'day' | 'isToday'> | null {
+  const tasks = order.tasks.filter(
+    (task) =>
+      (task.mechanic_id ?? order.mechanic_id) === mechanicId &&
+      task.status !== WorkshopTaskStatus.DONE &&
+      !queueTaskIds.has(task.id),
+  );
+  const bareAppointment =
+    order.tasks.length === 0 && order.mechanic_id === mechanicId;
+  if (tasks.length === 0 && !bareAppointment) return null;
   return {
     orderId: order.id,
     orderNumber: order.order_number,
     vehicle: order.vehicle,
     bay: tasks.find((task) => task.bay)?.bay ?? order.bay,
-    day,
-    startAt: orderDay === day ? order.scheduled_start_at!.toISOString() : null,
+    startAt: order.scheduled_start_at!.toISOString(),
     carArrived: order.status !== WorkshopOrderStatus.SCHEDULED,
     taskTitles: tasks.map((task) => task.title),
   };

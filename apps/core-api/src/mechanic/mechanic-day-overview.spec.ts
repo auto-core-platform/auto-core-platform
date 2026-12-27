@@ -16,7 +16,6 @@ const task = (over: Record<string, unknown> = {}) => ({
   title: 'Service',
   status: 'NOT_STARTED',
   mechanic_id: null,
-  scheduled_date: null,
   bay: null,
   ...over,
 });
@@ -26,6 +25,7 @@ const order = (over: Record<string, unknown> = {}) => ({
   order_number: 'WO-1',
   status: 'SCHEDULED',
   site_id: 'site-1',
+  site: { timezone: 'Europe/Vienna' },
   mechanic_id: 'me',
   scheduled_start_at: new Date('2026-03-09T07:00:00.000Z'),
   vehicle,

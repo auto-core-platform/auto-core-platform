@@ -28440,7 +28440,7 @@ export interface components {
             /** @description Planned calendar day (YYYY-MM-DD). */
             day: string;
             isToday: boolean;
-            /** @description Appointment start (ISO instant) when it is on that day. */
+            /** @description Appointment start (ISO instant). */
             startAt?: string | null;
             /** @description False while the order is still SCHEDULED. */
             carArrived: boolean;

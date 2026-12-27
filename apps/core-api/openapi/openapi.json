@@ -90572,7 +90572,7 @@
           "startAt": {
             "type": "string",
             "nullable": true,
-            "description": "Appointment start (ISO instant) when it is on that day."
+            "description": "Appointment start (ISO instant)."
           },
           "carArrived": {
             "type": "boolean",

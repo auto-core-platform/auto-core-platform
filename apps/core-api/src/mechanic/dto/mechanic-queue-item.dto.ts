@@ -165,7 +165,7 @@ export class MechanicPlannedOrderDto {
     type: String,
     required: false,
     nullable: true,
-    description: 'Appointment start (ISO instant) when it is on that day.',
+    description: 'Appointment start (ISO instant).',
   })
   startAt?: string | null;
 
