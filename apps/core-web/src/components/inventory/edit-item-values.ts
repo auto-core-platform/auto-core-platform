@@ -1,5 +1,6 @@
 import type { InventoryItemDetail } from '@/api/inventory'
 import type { SuccessorRef } from './item-numbers'
+import { formatQuantityInput } from '@/lib/format'
 
 /** The fields of the edit dialog, as typed. */
 export type EditItemValues = {
@@ -41,8 +42,8 @@ export function editItemValues(item: InventoryItemDetail): EditItemValues {
     exchangePart: item.is_exchange_part === true,
     coreCharge: item.core_charge_net == null ? '' : String(item.core_charge_net),
     starterBattery: item.is_starter_battery === true,
-    minStock: item.min_stock == null ? '' : String(item.min_stock),
-    refillTo: item.refill_to == null ? '' : String(item.refill_to),
+    minStock: item.min_stock == null ? '' : formatQuantityInput(item.min_stock),
+    refillTo: item.refill_to == null ? '' : formatQuantityInput(item.refill_to),
   }
 }
 

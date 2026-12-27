@@ -5,6 +5,7 @@ import type { useRevenueGroups } from '@/api/useFinance'
 import { formatCurrency } from '@/lib/format'
 import { INVENTORY_UNITS } from '@/lib/inventory-unit'
 import type { EditItemField } from './edit-item-values'
+import { formatQuantityInput } from '@/lib/format'
 
 /** Says the item was changed meanwhile and names the current value of every field the next save overwrites. */
 export function EditItemConflictNotice({
@@ -41,8 +42,8 @@ export function EditItemConflictNotice({
     exchangePart: [t('coreParts.exchange'), current.is_exchange_part ? t('coreParts.yes') : t('coreParts.no')],
     coreCharge: [t('coreParts.charge'), current.core_charge_net ? formatCurrency(Number(current.core_charge_net)) : '–'],
     starterBattery: [t('coreParts.battery'), current.is_starter_battery ? t('coreParts.yes') : t('coreParts.no')],
-    minStock: [t('stockLevel.minStock'), String(current.min_stock ?? '–')],
-    refillTo: [t('stockLevel.refillTo'), String(current.refill_to ?? '–')],
+    minStock: [t('stockLevel.minStock'), current.min_stock == null ? '–' : formatQuantityInput(current.min_stock)],
+    refillTo: [t('stockLevel.refillTo'), current.refill_to == null ? '–' : formatQuantityInput(current.refill_to)],
   }
   return (
     <div ref={ref} role="alert" className="rounded-md border border-destructive/50 p-2 text-sm text-destructive">

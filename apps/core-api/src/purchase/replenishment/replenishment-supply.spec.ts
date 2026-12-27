@@ -23,8 +23,23 @@ const line = (
   ...extra,
 });
 
+/** A shipped transfer of `quantity` pieces for a workshop order; nothing of it has arrived. */
+const jobTransfer = (quantity: number) => ({
+  catalog_item_id: 'item',
+  shipped_qty: d(quantity),
+  received_qty: d(0),
+  returned_qty: d(0),
+  returning_qty: d(0),
+  missing_qty: d(0),
+  lost_qty: d(0),
+  transfer: { id: 'tr', transfer_number: 'U-1', from_site: { name: 'S' } },
+});
+
 /** `loadOnOrder` asks for SENT/PARTIAL only, the claim query for DRAFT too. */
-function db(lines: ReturnType<typeof line>[]) {
+function db(
+  lines: ReturnType<typeof line>[],
+  transfers: ReturnType<typeof jobTransfer>[],
+) {
   const findMany = jest.fn(
     (args: { where: { purchase_order: { status: { in: string[] } } } }) =>
       Promise.resolve(
@@ -37,12 +52,15 @@ function db(lines: ReturnType<typeof line>[]) {
   );
   return {
     purchaseOrderItem: { findMany },
-    stockTransferLine: { findMany: jest.fn(() => Promise.resolve([])) },
+    stockTransferLine: { findMany: jest.fn(() => Promise.resolve(transfers)) },
   } as never;
 }
 
-const incoming = async (lines: ReturnType<typeof line>[]) =>
-  (await loadFreeIncoming(db(lines), 't1', 's1', ['item']))
+const incoming = async (
+  lines: ReturnType<typeof line>[],
+  transfers: ReturnType<typeof jobTransfer>[] = [],
+) =>
+  (await loadFreeIncoming(db(lines, transfers), 't1', 's1', ['item']))
     .get('item')
     ?.toNumber() ?? 0;
 
@@ -69,6 +87,12 @@ describe('loadFreeIncoming (AUT-3142)', () => {
           },
         }),
       ]),
+    ).toBe(3);
+  });
+
+  it('leaves out a shipped transfer for a workshop order', async () => {
+    expect(
+      await incoming([line(PurchaseOrderStatus.SENT, 3)], [jobTransfer(4)]),
     ).toBe(3);
   });
 });

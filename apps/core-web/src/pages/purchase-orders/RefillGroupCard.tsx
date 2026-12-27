@@ -14,7 +14,8 @@ import { useOtherBrandConfirm } from '@/features/vendor-brand/use-other-brand-co
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
-import { parseOrderQuantity, type RefillLine } from './refill-lines'
+import { checkQuantity } from './quantity-input'
+import type { RefillLine } from './refill-lines'
 import { suggestedCost, type VendorChoice } from './shortage-groups'
 import { ShortageVendorPicker } from './ShortageVendorPicker'
 import { useCardOrderPalette, type RegisterShortageOrder } from './use-shortage-reserve'
@@ -27,7 +28,7 @@ function RefillRow({ line, vendorId, selection }: { line: RefillLine; vendorId: 
   const label = `${line.sku} ${line.name}`
   const id = `refill-quantity-${line.catalogItemId}`
   const selected = selection.isSelected(line)
-  const invalid = selected && parseOrderQuantity(selection.quantityOf(line), line.unit) === null
+  const invalid = selected && checkQuantity(selection.quantityOf(line), line.unit).value === null
   const cost = suggestedCost(line, vendorId)
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t py-2 first:border-t-0" data-testid="refill-row">
@@ -79,7 +80,7 @@ function useRefillOrder({ lines, vendor, selection }: CardProps) {
   const selected = lines.filter(selection.isSelected)
   const supplier = useShortageVendor(selected, vendor, (picked) => selection.moveToVendor(selected.length > 0 ? selected : lines, picked))
   const vendorId = supplier.vendor?.id ?? ''
-  const parsed = selected.map((line) => ({ line, quantity: parseOrderQuantity(selection.quantityOf(line), line.unit) }))
+  const parsed = selected.map((line) => ({ line, quantity: checkQuantity(selection.quantityOf(line), line.unit).value }))
   const reason = !vendorId
     ? t('shortages.reason.vendor')
     : parsed.length === 0

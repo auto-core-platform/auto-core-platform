@@ -1,9 +1,13 @@
 import { INestApplication } from '@nestjs/common';
-import { LocationType, Prisma } from '@prisma/client';
+import { LocationType, Prisma, PurchaseOrderStatus } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  mintListScopeContext,
+  scopedListRequest,
+} from './helpers/list-scope-context.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -68,22 +72,20 @@ describe('Minimum stock and refill proposals (e2e, AUT-3142)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
-  const api = (auth = token) => ({
-    get: (url: string) =>
-      request(app.getHttpServer())
-        .get(url)
-        .set('Authorization', `Bearer ${auth}`),
-    post: (url: string, body: object) =>
-      request(app.getHttpServer())
-        .post(url)
-        .set('Authorization', `Bearer ${auth}`)
-        .send(body),
-    patch: (url: string, body: object) =>
-      request(app.getHttpServer())
-        .patch(url)
-        .set('Authorization', `Bearer ${auth}`)
-        .send(body),
-  });
+  const api = (auth = token) => {
+    const scope = { Authorization: `Bearer ${auth}` };
+    return {
+      get: (url: string) => request(app.getHttpServer()).get(url).set(scope),
+      post: (url: string, body: object) =>
+        request(app.getHttpServer()).post(url).set(scope).send(body),
+      patch: (url: string, body: object) =>
+        request(app.getHttpServer()).patch(url).set(scope).send(body),
+    };
+  };
+
+  /** Switches the user's active site, as the site switcher of the app does. */
+  const activate = (site: string) =>
+    api().patch('/api/me/active-site', { siteId: site }).expect(200);
 
   const createItem = async (sku: string, levels: object, onHand = 0) => {
     const res = await api()
@@ -196,6 +198,135 @@ describe('Minimum stock and refill proposals (e2e, AUT-3142)', () => {
     expect(await proposals()).toEqual([]);
     // The part is still physically below its minimum until the goods arrive.
     expect(await belowMinSkus()).toEqual(['RF-SHORT']);
+  });
+
+  it('keeps values and supply of another site of the same tenant apart', async () => {
+    const main = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId, id: siteId },
+    });
+    const branch = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: main.legal_entity_id,
+        code: 'BRANCH-2',
+        name: 'Branch 2',
+        is_active: true,
+      },
+    });
+    const member = await prisma.tenantMember.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: member.user_id,
+        site_id: branch.id,
+      },
+    });
+    const branchBin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: branch.id,
+        code: 'RF-B1',
+        name: 'Branch bin',
+        type: LocationType.bin,
+      },
+    });
+    const id = await createItem('RF-SITE', {}, 1);
+    const branchOnly = await createItem('RF-BRANCH-ONLY', {});
+    // The branch rows come first, so a query without the site filter meets them first.
+    await prisma.catalogItemStockLevel.createMany({
+      data: [id, branchOnly].map((catalogItemId) => ({
+        tenant_id: tenantId,
+        site_id: branch.id,
+        catalog_item_id: catalogItemId,
+        min_quantity: 20,
+        refill_to: 50,
+      })),
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: branch.id,
+        catalog_item_id: id,
+        location_id: branchBin.id,
+        quantity_on_hand: new Prisma.Decimal(2),
+      },
+    });
+    await activate(branch.id);
+    // At the branch: 3 on a sent order and 2 on a draft.
+    for (const [quantity, status] of [
+      [3, PurchaseOrderStatus.SENT],
+      [2, PurchaseOrderStatus.DRAFT],
+    ] as const) {
+      const order = await api()
+        .post('/api/purchase-orders', {
+          vendorId,
+          items: [{ catalogItemId: id, quantity }],
+        })
+        .expect(201);
+      await prisma.purchaseOrder.updateMany({
+        where: { tenant_id: tenantId, id: order.body.id as string },
+        data: { status },
+      });
+    }
+    await activate(siteId);
+    await api()
+      .patch(`/api/inventory/${id}`, {
+        sku: 'RF-SITE',
+        name: 'Part RF-SITE',
+        cost_price: 4,
+        retail_price: 10,
+        min_stock: 4,
+        refill_to: 10,
+      })
+      .expect(200);
+
+    const item = await api().get(`/api/inventory/${id}`).expect(200);
+    expect(item.body).toMatchObject({ min_stock: 4, refill_to: 10 });
+    expect(await belowMinSkus()).toEqual(['RF-SHORT', 'RF-SITE']);
+    expect(await proposals()).toEqual([
+      expect.objectContaining({
+        sku: 'RF-SITE',
+        available: 1,
+        onOrder: 0,
+        minStock: 4,
+        quantity: 9,
+      }),
+    ]);
+
+    await activate(branch.id);
+    const atBranch = await api().get('/api/parts-replenishment').expect(200);
+    expect(atBranch.body).toEqual([
+      expect.objectContaining({ sku: 'RF-BRANCH-ONLY', quantity: 50 }),
+      expect.objectContaining({
+        sku: 'RF-SITE',
+        available: 2,
+        onOrder: 5,
+        minStock: 20,
+        quantity: 43,
+      }),
+    ]);
+    await activate(siteId);
+
+    // The parts list itself pages by cursor and counts separately.
+    const context = await mintListScopeContext(app, token);
+    const page = await scopedListRequest(
+      app,
+      '/api/inventory?belowMin=true&pagination=cursor&limit=50',
+      `Bearer ${token}`,
+      context.scopeContext,
+    ).expect(200);
+    expect(
+      (page.body.data as { sku: string }[]).map((row) => row.sku).sort(),
+    ).toEqual(['RF-SHORT', 'RF-SITE']);
+    const count = await scopedListRequest(
+      app,
+      '/api/inventory/capped-count?belowMin=true',
+      `Bearer ${token}`,
+      context.scopeContext,
+    ).expect(200);
+    expect(count.body).toMatchObject({ count: 2, isCapped: false });
   });
 
   it('shows another tenant neither the values nor the proposals', async () => {

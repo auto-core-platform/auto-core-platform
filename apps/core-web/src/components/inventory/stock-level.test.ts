@@ -7,6 +7,9 @@ describe('parseStockLevel (AUT-3142)', () => {
     ['2', '6', 'pcs', 2, 6],
     ['0', '', 'pcs', 0, null],
     ['1,5', '10', 'l', 1.5, 10],
+    // Like every quantity field: the dot groups thousands.
+    ['1.000', '2.000', 'pcs', 1000, 2000],
+    ['1,125', '2.5', 'l', 1.125, 2.5],
   ])('WHEN "%s" / "%s" in %s is typed THEN it is valid', (minStock, refillTo, unit, min, refill) => {
     expect(parseStockLevel({ minStock, refillTo }, unit)).toEqual({ values: { min_stock: min, refill_to: refill }, errors: {}, valid: true })
   })
@@ -16,6 +19,8 @@ describe('parseStockLevel (AUT-3142)', () => {
     ['abc', '', 'pcs', { minStock: 'invalid' }],
     ['2000000', '', 'pcs', { minStock: 'invalid' }],
     ['1,5', '', 'pcs', { minStock: 'whole' }],
+    ['2,5', '', 'Stk', { minStock: 'whole' }],
+    ['1,2345', '', 'l', { minStock: 'invalid' }],
     ['', '6', 'pcs', { refillTo: 'needsMin' }],
     ['8', '6', 'pcs', { refillTo: 'belowMin' }],
   ])('WHEN "%s" / "%s" in %s is typed THEN it is refused', (minStock, refillTo, unit, errors) => {

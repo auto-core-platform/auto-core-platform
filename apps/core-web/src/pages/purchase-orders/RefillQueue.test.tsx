@@ -100,6 +100,35 @@ describe('RefillQueue (AUT-3142)', () => {
     expect(createOrder.mock.calls[0]?.[0]).toMatchObject({ items: [{ catalogItemId: 'cat-oil', quantity: 12 }] })
   })
 
+  it.each([
+    ['pcs', '1.000', 1000],
+    ['l', '1,125', 1.125],
+  ])('WHEN a %s quantity "%s" is typed THEN %d is ordered', (unit, typed, quantity) => {
+    setProposals({ data: [{ ...oilFilter, unit }] })
+    renderQueue()
+    fireEvent.change(screen.getByRole('textbox', { name: /OF-1/ }), { target: { value: typed } })
+    fireEvent.click(screen.getByRole('button', { name: text.order }))
+    expect(createOrder.mock.calls[0]?.[0]).toMatchObject({ items: [{ quantity }] })
+  })
+
+  it.each([
+    ['l', '1,2345'],
+    ['Stk', '2,5'],
+  ])('WHEN a %s quantity "%s" is typed THEN ordering is blocked', (unit, typed) => {
+    setProposals({ data: [{ ...oilFilter, unit }] })
+    renderQueue()
+    fireEvent.change(screen.getByRole('textbox', { name: /OF-1/ }), { target: { value: typed } })
+    expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+  })
+
+  it('WHEN 1.125 l are proposed THEN the field shows a comma and orders that amount', () => {
+    setProposals({ data: [{ ...oilFilter, unit: 'l', quantity: 1.125 }] })
+    renderQueue()
+    expect(screen.getByRole('textbox', { name: /OF-1/ })).toHaveValue('1,125')
+    fireEvent.click(screen.getByRole('button', { name: text.order }))
+    expect(createOrder.mock.calls[0]?.[0]).toMatchObject({ items: [{ quantity: 1.125 }] })
+  })
+
   it('WHEN no line is ticked THEN ordering is blocked with the reason', () => {
     setProposals({ data: [oilFilter] })
     renderQueue()

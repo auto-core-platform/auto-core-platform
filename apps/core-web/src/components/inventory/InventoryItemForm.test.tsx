@@ -414,4 +414,16 @@ describe('InventoryItemForm', () => {
     expect(screen.getByRole('button', { name: deInventory.actions.saveChanges })).toBeDisabled()
     expect(screen.getByText(deInventory.stockLevel.fixReason)).toBeInTheDocument()
   })
+
+  it('WHEN a stored minimum of 1.125 l is read back THEN it is shown with a comma and sent unchanged (AUT-3142)', async () => {
+    render(<EditInventoryItemDialog open onOpenChange={vi.fn()} item={{ ...levelled, unit: 'l', min_stock: 1.125, refill_to: 1000 }} />)
+
+    expect(screen.getByLabelText(deInventory.stockLevel.minStock)).toHaveValue('1,125')
+    expect(screen.getByLabelText(deInventory.stockLevel.refillTo)).toHaveValue('1000')
+    fireEvent.change(screen.getByLabelText(deInventory.stockLevel.refillTo), { target: { value: '1.500' } })
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ min_stock: 1.125, refill_to: 1500 })
+  })
 })

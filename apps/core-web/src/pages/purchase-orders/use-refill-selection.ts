@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatQuantityInput } from '@/lib/format'
 import type { RefillLine } from './refill-lines'
 import type { VendorChoice } from './shortage-groups'
 
@@ -14,7 +15,7 @@ export function useRefillSelection() {
     isSelected: (line: RefillLine) => !unticked[line.catalogItemId],
     toggle: (line: RefillLine) => setUnticked((previous) => ({ ...previous, [line.catalogItemId]: !previous[line.catalogItemId] })),
     /** The proposed quantity until the user types another one. */
-    quantityOf: (line: RefillLine) => quantities[line.catalogItemId] ?? String(line.quantity),
+    quantityOf: (line: RefillLine) => quantities[line.catalogItemId] ?? formatQuantityInput(line.quantity),
     setQuantity: (line: RefillLine, value: string) => setQuantities((previous) => ({ ...previous, [line.catalogItemId]: value })),
     lineVendor: (line: RefillLine): VendorChoice | undefined => lineVendors[line.catalogItemId],
     movedVendors: Object.values(lineVendors),

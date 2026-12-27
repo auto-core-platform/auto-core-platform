@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { formatQuantityInput } from '@/lib/format'
 import { EMPTY_STOCK_LEVEL, parseStockLevel, type StockLevelDraft, type StockLevelErrors } from './stock-level'
 
 /** Minimum stock and refill quantity of the create dialog. */
@@ -7,7 +8,8 @@ export function useAddStockLevel() {
   const [errors, setErrors] = useState<StockLevelErrors>({})
   /** Takes over the values of a refused create. */
   const restore = useCallback((payload: { min_stock?: number; refill_to?: number }) => {
-    setDraft({ minStock: String(payload.min_stock ?? ''), refillTo: String(payload.refill_to ?? '') })
+    const text = (value: number | undefined) => (value === undefined ? '' : formatQuantityInput(value))
+    setDraft({ minStock: text(payload.min_stock), refillTo: text(payload.refill_to) })
     setErrors({})
   }, [])
   return {
