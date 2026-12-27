@@ -28,6 +28,7 @@ export interface TransferViewer {
 const NO_ACCESS = {
   canApprove: false,
   canCancel: false,
+  canEdit: false,
   showApproveSourceBin: false,
   canShip: false,
   canReceive: false,
@@ -65,6 +66,8 @@ export function getTransferAccess(
   return {
     canApprove: canApproveOrRejectTransfer(transfer, memberSiteIds, access),
     canCancel: canCancelTransfer(transfer, memberSiteIds, access),
+    // AUT-3553: only the requester edits, and only until the request is decided.
+    canEdit: transfer.status === 'REQUESTED' && transfer.requestedByMe,
     // Bins come from the active site, so they are only valid for approval while that is the source site.
     showApproveSourceBin:
       canApproveOrRejectTransfer(transfer, memberSiteIds, access) && activeSiteId === transfer.fromSiteId,

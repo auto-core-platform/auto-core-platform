@@ -5281,6 +5281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bereitlegen (order or line) up to the ordered quantity */
+        post: operations["SalesOrderController_pick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/{id}/release-picks": {
         parameters: {
             query?: never;
@@ -12956,7 +12973,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Edit a requested transfer (requester only; 409 once approved or changed meanwhile) */
+        patch: operations["StockTransferController_update"];
         trace?: never;
     };
     "/api/stock-transfers/{id}/history": {
@@ -13053,7 +13071,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ship an approved transfer one-shot and full (from-site membership) */
+        /** Ship an approved transfer, in full or per line in part; the rest follows in a new approved transfer or is dropped (from-site membership) */
         post: operations["StockTransferController_ship"];
         delete?: never;
         options?: never;
@@ -24721,6 +24739,13 @@ export interface components {
             /** @enum {string} */
             down_payment_resolution?: "PAY_BACK" | "KEEP_AS_CREDIT";
         };
+        PickSalesOrderDto: {
+            /**
+             * Format: uuid
+             * @description Line to pick; without it every article line is picked.
+             */
+            item_id?: string;
+        };
         ReleaseSalesOrderPicksDto: {
             /**
              * Format: uuid
@@ -34573,11 +34598,18 @@ export interface components {
              * @example A01
              */
             binCode: string | null;
+            /** @description CHANGED only: the quantity before the edit. */
+            previousQuantity?: string;
+        };
+        StockTransferHistoryRelatedDto: {
+            id: string;
+            /** @example TR-2030-0002 */
+            number: string;
         };
         StockTransferHistoryEventDto: {
             id: string;
             /** @enum {string} */
-            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURN_ANNOUNCED" | "RETURN_BLOCKED" | "RETURNED" | "LOST";
+            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURN_ANNOUNCED" | "RETURN_BLOCKED" | "RETURNED" | "LOST" | "CHANGED" | "REMAINDER_LATER" | "REMAINDER_DROPPED" | "FOLLOW_UP_OF";
             /**
              * Format: date-time
              * @description null for steps from before step times were recorded
@@ -34586,6 +34618,8 @@ export interface components {
             actorName: string | null;
             reason: string | null;
             lines: components["schemas"]["StockTransferHistoryLineDto"][];
+            changedFields?: ("note" | "neededBy" | "workshopOrder")[];
+            relatedTransfer?: components["schemas"]["StockTransferHistoryRelatedDto"];
         };
         CreateStockTransferLineDto: {
             catalogItemId: string;
@@ -34606,6 +34640,25 @@ export interface components {
             neededBy?: string;
             /** @description Workshop order of the same tenant the parts are for. */
             workshopOrderId?: string;
+        };
+        UpdateStockTransferLineDto: {
+            catalogItemId: string;
+            /** @example 5 */
+            requestedQty: number;
+        };
+        UpdateStockTransferDto: {
+            expectedVersion: number;
+            /** @description All positions of the request. A part that stays keeps its source bin. */
+            lines: components["schemas"]["UpdateStockTransferLineDto"][];
+            /** @description Omitted keeps the note; null removes it. */
+            note?: string | null;
+            /**
+             * @description Omitted keeps the date; null removes it. A changed date must not be before today.
+             * @example 2030-01-15
+             */
+            neededBy?: string | null;
+            /** @description Omitted keeps the workshop order; null removes it. */
+            workshopOrderId?: string | null;
         };
         ApproveStockTransferLineDto: {
             id: string;
@@ -34634,6 +34687,13 @@ export interface components {
             sourceLocationId?: string;
             /** @description Split over several source bins; the quantities add up to the approved quantity. Not together with sourceLocationId. */
             sources?: components["schemas"]["ShipStockTransferSourceDto"][];
+            /** @description Quantity to ship now, 0 up to the approved quantity (default). 0 takes no source bin. */
+            quantity?: number;
+            /**
+             * @description What happens with the quantity not shipped now: LATER (default) opens an approved follow-up transfer, DROP strikes it.
+             * @enum {string}
+             */
+            remainder?: "LATER" | "DROP";
         };
         ShipStockTransferDto: {
             expectedVersion: number;
@@ -49168,6 +49228,29 @@ export interface operations {
             };
         };
     };
+    SalesOrderController_pick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickSalesOrderDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     SalesOrderController_releasePicks: {
         parameters: {
             query?: never;
@@ -63191,6 +63274,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
+    StockTransferController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStockTransferDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

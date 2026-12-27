@@ -153,14 +153,7 @@ export class StockTransferCommitService {
     if (pushRowIds.length > 0) {
       await this.pushNotifier.wakeUp(access.tenantId, pushRowIds);
     }
-    try {
-      await this.emitTransferUpdated(access.tenantId, action, transfer, told);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.warn(
-        `Failed to notify stock transfer ${transfer.id} in tenant ${access.tenantId} after commit: ${message}`,
-      );
-    }
+    await this.announce(access.tenantId, action, transfer, told);
     return serializeStockTransfer(transfer, {
       includeSourceBin: access.accessBySite.has(transfer.from_site_id),
       viewerUserId: access.userId,
@@ -208,6 +201,23 @@ export class StockTransferCommitService {
       },
     });
     return { siteId, pushRowIds };
+  }
+
+  /** Realtime after a commit; a failure never undoes the step. */
+  async announce(
+    tenantId: string,
+    action: 'CREATED' | 'UPDATED',
+    transfer: StockTransferWithSitesAndLines,
+    notice?: StockTransferNotice & { siteId: string },
+  ): Promise<void> {
+    try {
+      await this.emitTransferUpdated(tenantId, action, transfer, notice);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Failed to notify stock transfer ${transfer.id} in tenant ${tenantId} after commit: ${message}`,
+      );
+    }
   }
 
   async emitTransferUpdated(

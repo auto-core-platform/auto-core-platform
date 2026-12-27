@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -22,6 +21,10 @@ import type {
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import { assertNeededByNotPast } from './stock-transfer-needed-by.js';
+import {
+  assertRequestedParts,
+  assertWorkshopOrderUsable,
+} from './stock-transfer-request-validation.js';
 import { assertStockTransferQtysWithinLimit } from './stock-transfer-quantity.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
@@ -47,6 +50,7 @@ import {
   assertLineQuantityWhole,
   lineSku,
   loadLocationCodes,
+  transferChanged,
   transferError,
 } from './stock-transfer-errors.js';
 import {
@@ -57,7 +61,12 @@ import { StockTransferQueryService } from './stock-transfer-query.service.js';
 import { StockTransferSiteLockService } from './stock-transfer-site-lock.service.js';
 import { attachLineBins, attachWorkshopOrders } from './stock-transfer-bins.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
-import { SerializedStockTransfer } from './stock-transfer-serializer.js';
+import {
+  SerializedStockTransfer,
+  type StockTransferWithSitesAndLines,
+} from './stock-transfer-serializer.js';
+import { StockTransferRemainderService } from './stock-transfer-remainder.service.js';
+import { resolveShipQuantities } from './stock-transfer-ship-quantities.js';
 import { updateTransferLines } from './stock-transfer-line-updates.js';
 import { unreceivedQty } from './stock-transfer-outstanding.js';
 import {
@@ -65,8 +74,6 @@ import {
   reserveReceivedForJob,
 } from './stock-transfer-job-reservation.js';
 import type { AtpService } from '../inventory/atp.service.js';
-
-import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import Decimal = Prisma.Decimal;
 
 @Injectable()
@@ -78,6 +85,7 @@ export class StockTransferMutationService {
     private readonly ledgerPostingService: StockTransferLedgerPostingService,
     private readonly commandService: StockTransferCommandService,
     private readonly commitService: StockTransferCommitService,
+    private readonly remainderService: StockTransferRemainderService,
     private readonly atpService: AtpService,
   ) {}
 
@@ -123,37 +131,9 @@ export class StockTransferMutationService {
         assertNeededByNotPast(dto.neededBy, toSite.timezone);
 
         if (dto.workshopOrderId) {
-          const order = await tx.workshopOrder.findFirst({
-            where: {
-              tenant_id: access.tenantId,
-              id: dto.workshopOrderId,
-              OR: [
-                { site_id: null },
-                { site_id: { in: [...access.accessBySite.keys()] } },
-              ],
-            },
-            select: { id: true },
-          });
-          if (!order) {
-            throw new BadRequestException(
-              'The workshop order does not exist in this tenant.',
-            );
-          }
+          await assertWorkshopOrderUsable(tx, access, dto.workshopOrderId);
         }
-
-        const catalogItemIds = [
-          ...new Set(dto.lines.map((l) => l.catalogItemId)),
-        ];
-        const items = await tx.catalogItem.findMany({
-          where: { tenant_id: access.tenantId, id: { in: catalogItemIds } },
-          select: { id: true, unit: true },
-        });
-        if (items.length !== catalogItemIds.length) {
-          throw new BadRequestException(
-            'One or more catalog items do not exist in this tenant.',
-          );
-        }
-        assertTransferLinesWhole(dto.lines, items);
+        await assertRequestedParts(tx, access.tenantId, dto.lines);
 
         const sourceLocationIds = [
           ...new Set(
@@ -458,8 +438,9 @@ export class StockTransferMutationService {
   ): Promise<SerializedStockTransfer> {
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines.map((line) => line.id));
+    let followUp: StockTransferWithSitesAndLines | null = null;
 
-    return this.commitService.commitTransfer(
+    const shipped = await this.commitService.commitTransfer(
       access,
       'UPDATED',
       async (tx) => {
@@ -491,7 +472,14 @@ export class StockTransferMutationService {
             ...(line.sources ?? []).map((source) => source.locationId),
           ]),
         );
-        const allocationsByLine = resolveShipSources(transfer.lines, dto.lines);
+        const shipping = resolveShipQuantities(transfer.lines, dto.lines);
+        const allocationsByLine = resolveShipSources(
+          transfer.lines.map((line) => ({
+            ...line,
+            approved_qty: shipping.get(line.id)!.quantity,
+          })),
+          dto.lines,
+        );
         const movements = [...allocationsByLine].flatMap(
           ([lineId, allocations]) =>
             allocations.map((allocation) => ({ lineId, ...allocation })),
@@ -553,7 +541,7 @@ export class StockTransferMutationService {
             lineId: line.id,
             guard: { shipped_qty: line.shipped_qty },
             data: {
-              shipped_qty: line.approved_qty,
+              shipped_qty: shipping.get(line.id)!.quantity,
               ...shipSourceData(
                 line.source_location_id,
                 allocationsByLine.get(line.id),
@@ -572,11 +560,21 @@ export class StockTransferMutationService {
             movements,
           },
         );
+        followUp = await this.remainderService.settleRest(
+          tx,
+          access,
+          transfer,
+          shipping,
+        );
 
         return this.loadTransferForResponse(tx, access, id);
       },
       () => ({ kind: 'SHIPPED' }),
     );
+    if (followUp) {
+      await this.commitService.announce(access.tenantId, 'CREATED', followUp);
+    }
+    return shipped;
   }
 
   async receive(
@@ -979,7 +977,7 @@ export class StockTransferMutationService {
     expectedVersion: number,
   ): void {
     if (transfer.version !== expectedVersion) {
-      throw new ConflictException(
+      throw transferChanged(
         `Version conflict: expected ${expectedVersion}, current ${transfer.version}.`,
       );
     }
@@ -990,7 +988,7 @@ export class StockTransferMutationService {
     conflictMessage: string,
   ): void {
     if (result.count !== 1) {
-      throw new ConflictException(conflictMessage);
+      throw transferChanged(conflictMessage);
     }
   }
 }
@@ -1001,19 +999,6 @@ function wrongItemData(reason: StockTransferReturnReason, note?: string) {
   return reason === StockTransferReturnReason.WRONG_DELIVERY && text
     ? { wrong_item_note: text }
     : {};
-}
-
-function assertTransferLinesWhole(
-  lines: ReadonlyArray<{ catalogItemId: string; requestedQty: number }>,
-  items: ReadonlyArray<{ id: string; unit: string | null }>,
-): void {
-  const unitById = new Map(items.map((item) => [item.id, item.unit]));
-  for (const line of lines) {
-    assertStockQuantityValid({
-      unit: unitById.get(line.catalogItemId),
-      quantity: line.requestedQty,
-    });
-  }
 }
 
 function assertApprovalLines(

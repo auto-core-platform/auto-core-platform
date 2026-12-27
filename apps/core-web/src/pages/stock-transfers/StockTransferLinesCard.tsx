@@ -28,7 +28,8 @@ import type { TransferAccess } from './stock-transfer-detail-logic'
 import { TransferQtyInput } from './TransferQtyInput'
 import { AvailabilityCell } from './StockTransferAvailability'
 import { hasAvailability } from './stock-transfer-approval-shortfall'
-import { ShipSourceField, ShipSourceSelect, SplitSummary } from './ShipSourceField'
+import { ShipSourceSelect, SplitSummary } from './ShipSourceField'
+import { ShipLineFields } from './ShipLineFields'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import { lostQty, missingQty, outstandingQty, returningQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
@@ -298,7 +299,7 @@ function SourceBinContent({ line, ctx }: LineProps) {
       <SourceBinText line={line} ctx={ctx} />
       {actions.ship ? (
         <div className="mt-2">
-          <ShipSourceField line={line} ctx={ctx} />
+          <ShipLineFields line={line} ctx={ctx} />
         </div>
       ) : null}
       {actions.approveSource && !line.sourceLocationId ? (
@@ -394,7 +395,7 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
         ) : null}
       </dl>
       <PhoneQtyBlock line={line} ctx={ctx} />
-      {actions.ship ? <ShipSourceField line={line} ctx={ctx} /> : null}
+      {actions.ship ? <ShipLineFields line={line} ctx={ctx} /> : null}
       {actions.approveSource && !line.sourceLocationId ? (
         <ShipSourceSelect line={line} ctx={ctx} forApproval />
       ) : null}

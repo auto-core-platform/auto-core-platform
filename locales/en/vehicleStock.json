@@ -54,6 +54,14 @@
     "reservationExpiredFilter": "Reservation expired"
   },
   "stockDetail": {
+    "sold": {
+      "line": "Sold on {{date}} to {{name}}",
+      "sale": "Sale {{number}}",
+      "invoice": "Invoice {{number}}",
+      "vehicleFile": "Vehicle record",
+      "grossProfit": "Gross profit (net)",
+      "untilSale": "until sale"
+    },
     "keyFigures": "Key figures",
     "price": "Sales price",
     "setPrice": "Set price in listing",

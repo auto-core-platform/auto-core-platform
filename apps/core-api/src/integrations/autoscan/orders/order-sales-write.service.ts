@@ -2,8 +2,8 @@ import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
 import { loadSalesOrderCreditExcess } from '../../../customer/credit-limit/credit-limit-check.js';
-import { NotFoundError } from '../../../common/errors/application-errors.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { NOT_YET_ISSUED } from '../../../sales/counter-parts/counter-parts.helpers.js';
 import { SalesPickService } from '../../../sales/sales-order/sales-pick.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { orderRefusal } from './order-errors.js';
@@ -33,7 +33,7 @@ function asRefusal(
     case 'SALES_ORDER_CANCELLED':
       return orderRefusal('SALES_CANCELLED');
     case 'SALES_PICK_ORDER_CLOSED':
-      return new NotFoundError('Order not found');
+      return orderRefusal('SALES_INVOICED');
     default:
       return error;
   }
@@ -56,7 +56,7 @@ export class ScannerSalesOrderWriteService {
   /** `CONFIRMED → IN_PROGRESS`, guarded: any other status stays as it is. */
   async init(order: ResolvedOrder): Promise<void> {
     await this.prisma.salesOrder.updateMany({
-      where: { id: order.id, status: 'CONFIRMED', invoice: null },
+      where: { id: order.id, status: 'CONFIRMED', ...NOT_YET_ISSUED },
       data: { status: 'IN_PROGRESS' },
     });
   }
@@ -75,7 +75,7 @@ export class ScannerSalesOrderWriteService {
             id: order.id,
             tenant_id: tenantId,
             status: 'IN_PROGRESS',
-            invoice: null,
+            ...NOT_YET_ISSUED,
           },
           data: { status: 'COMPLETED' },
         });

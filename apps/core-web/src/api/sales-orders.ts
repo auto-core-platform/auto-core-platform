@@ -327,6 +327,31 @@ export function useReleaseSalesOrderPicks() {
     })
 }
 
+export const PICK_SALES_ORDER_MUTATION_KEY = [...salesOrderKeys.all, 'pick']
+
+/** "Bereitgelegt": one line, or every article line without `itemId`. */
+export function usePickSalesOrder() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: PICK_SALES_ORDER_MUTATION_KEY,
+        mutationFn: async ({ orderId, itemId }: { orderId: string; itemId?: string }) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/picks`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(itemId ? { item_id: itemId } : {}),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to pick')
+            return orderId
+        },
+        onSuccess: (orderId) => {
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(orderId) })
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+            refreshCounterParts(queryClient)
+        },
+    })
+}
+
 export function useCancelSalesOrder() {
     const queryClient = useQueryClient()
 

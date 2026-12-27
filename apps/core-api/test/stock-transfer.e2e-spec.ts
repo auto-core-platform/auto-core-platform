@@ -2595,4 +2595,245 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       expect(res.body[0].jobReservation).toBeNull();
     });
   });
+
+  describe('edit a request and ship part of it (AUT-3553)', () => {
+    function patchTransfer(
+      transferId: string,
+      body: Record<string, unknown>,
+      authToken: string = token(),
+    ) {
+      return request(app.getHttpServer())
+        .patch(`/api/stock-transfers/${transferId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    }
+
+    function get(path: string) {
+      return request(app.getHttpServer())
+        .get(`/api/stock-transfers/${path}`)
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+    }
+
+    async function requested(requestedQty = 5) {
+      await seedBinStock(mainSiteId, mainBinId, 10);
+      const res = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        note: 'old note',
+        lines: [{ catalogItemId, requestedQty, sourceLocationId: mainBinId }],
+      }).expect(201);
+      return res.body as { id: string; lines: Array<{ id: string }> };
+    }
+
+    async function approved() {
+      const transfer = await requested();
+      await postAction(transfer.id, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      return transfer;
+    }
+
+    function ship(
+      transfer: { id: string; lines: Array<{ id: string }> },
+      line: Record<string, unknown>,
+    ) {
+      return postAction(transfer.id, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: transfer.lines[0].id, ...line }],
+      });
+    }
+
+    it('WHEN the requester edits a requested transfer THEN quantities, parts and note change and the history names the change', async () => {
+      const transfer = await requested();
+      const [otherItemId] = await seedStockedItems(1);
+
+      const res = await patchTransfer(transfer.id, {
+        expectedVersion: 1,
+        lines: [
+          { catalogItemId, requestedQty: 4 },
+          { catalogItemId: otherItemId, requestedQty: 2 },
+        ],
+        note: null,
+      }).expect(200);
+
+      expect(res.body).toMatchObject({
+        status: 'REQUESTED',
+        version: 2,
+        note: null,
+      });
+      expect(res.body.lines).toEqual([
+        expect.objectContaining({
+          id: transfer.lines[0].id,
+          requestedQty: '4',
+          sourceLocationId: mainBinId,
+        }),
+        expect.objectContaining({
+          catalogItemId: otherItemId,
+          requestedQty: '2',
+        }),
+      ]);
+      const history = await get(`${transfer.id}/history`);
+      expect(history.body).toContainEqual(
+        expect.objectContaining({
+          kind: 'CHANGED',
+          changedFields: ['note'],
+          lines: [
+            expect.objectContaining({ quantity: '4', previousQuantity: '5' }),
+            expect.objectContaining({ quantity: '2', previousQuantity: '0' }),
+          ],
+        }),
+      );
+
+      const removed = await patchTransfer(transfer.id, {
+        expectedVersion: 2,
+        lines: [{ catalogItemId: otherItemId, requestedQty: 2 }],
+      }).expect(200);
+      expect(removed.body.lines).toHaveLength(1);
+    });
+
+    it('WHEN someone else than the requester or a mechanic edits THEN 403 and nothing changes', async () => {
+      const transfer = await requested();
+      const body = {
+        expectedVersion: 1,
+        lines: [{ catalogItemId, requestedQty: 1 }],
+      };
+
+      for (const role of ['ADMIN', 'TECH'] as const) {
+        await patchTransfer(
+          transfer.id,
+          body,
+          await memberToken(role, [mainSiteId, grzSiteId]),
+        ).expect(403);
+      }
+
+      const detail = await get(transfer.id);
+      expect(detail.body.version).toBe(1);
+    });
+
+    it('WHEN the request is approved, outdated or emptied THEN the edit is refused with a code', async () => {
+      const transfer = await requested();
+      const lines = [{ catalogItemId, requestedQty: 4 }];
+
+      await patchTransfer(transfer.id, {
+        expectedVersion: 1,
+        lines: [],
+      }).expect(400);
+      await patchTransfer(transfer.id, { expectedVersion: 1, lines }).expect(
+        200,
+      );
+      const stale = await postAction(transfer.id, 'approve', {
+        expectedVersion: 1,
+      }).expect(409);
+      expect(stale.body.code).toBe('STOCK_TRANSFER_CHANGED');
+
+      await postAction(transfer.id, 'approve', { expectedVersion: 2 }).expect(
+        201,
+      );
+      const late = await patchTransfer(transfer.id, {
+        expectedVersion: 2,
+        lines,
+      }).expect(409);
+      expect(late.body.code).toBe('STOCK_TRANSFER_NOT_EDITABLE');
+    });
+
+    it('WHEN approval and edit arrive together THEN one wins and the other gets a coded conflict', async () => {
+      const transfer = await requested();
+
+      const results = await Promise.all([
+        postAction(transfer.id, 'approve', { expectedVersion: 1 }),
+        patchTransfer(transfer.id, {
+          expectedVersion: 1,
+          lines: [{ catalogItemId, requestedQty: 3 }],
+        }),
+      ]);
+
+      const [lost] = results.filter((res) => res.status === 409);
+      expect(results.filter((res) => res.status < 300)).toHaveLength(1);
+      expect([
+        'STOCK_TRANSFER_CHANGED',
+        'STOCK_TRANSFER_NOT_EDITABLE',
+      ]).toContain(lost.body.code);
+      const detail = await get(transfer.id);
+      expect(detail.body.version).toBe(2);
+    });
+
+    it('WHEN 3 of 5 ship and the rest follows later THEN an approved follow-up transfer holds the 2', async () => {
+      const transfer = await approved();
+
+      const res = await ship(transfer, { quantity: 3 }).expect(201);
+
+      expect(res.body.lines[0]).toMatchObject({
+        approvedQty: '5',
+        shippedQty: '3',
+      });
+      expect(await onHandAt(mainBinId)).toBe(7);
+      const history = await get(`${transfer.id}/history`);
+      const event = history.body.find(
+        (entry: { kind: string }) => entry.kind === 'REMAINDER_LATER',
+      );
+      const followUp = await get(event.relatedTransfer.id);
+      expect(followUp.body).toMatchObject({
+        status: 'APPROVED',
+        version: 1,
+        note: 'old note',
+        transferNumber: event.relatedTransfer.number,
+      });
+      expect(followUp.body.lines[0]).toMatchObject({
+        requestedQty: '2',
+        approvedQty: '2',
+      });
+      const followUpHistory = await get(`${followUp.body.id}/history`);
+      expect(followUpHistory.body).toContainEqual(
+        expect.objectContaining({
+          kind: 'FOLLOW_UP_OF',
+          relatedTransfer: expect.objectContaining({ id: transfer.id }),
+        }),
+      );
+
+      await postAction(followUp.body.id, 'ship', {
+        expectedVersion: 1,
+        lines: [{ id: followUp.body.lines[0].id, sourceLocationId: mainBinId }],
+      }).expect(201);
+      expect(await onHandAt(mainBinId)).toBe(5);
+    });
+
+    it('WHEN the rest is dropped THEN no follow-up exists and receiving the shipped part completes the transfer', async () => {
+      const transfer = await approved();
+      await ship(transfer, { quantity: 3, remainder: 'DROP' }).expect(201);
+
+      const received = await postAction(transfer.id, 'receive', {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3553-drop',
+        lines: [
+          {
+            id: transfer.lines[0].id,
+            receiveQty: 3,
+            destLocationId: grzBinId,
+          },
+        ],
+      }).expect(200);
+
+      expect(received.body.status).toBe('COMPLETED');
+      expect((await get('')).body).toHaveLength(1);
+      const history = await get(`${transfer.id}/history`);
+      expect(history.body).toContainEqual(
+        expect.objectContaining({
+          kind: 'REMAINDER_DROPPED',
+          lines: [expect.objectContaining({ quantity: '2' })],
+        }),
+      );
+    });
+
+    it('WHEN the ship quantity is above the approval or zero everywhere THEN 422 with a code and nothing is booked', async () => {
+      const transfer = await approved();
+
+      const above = await ship(transfer, { quantity: 6 }).expect(422);
+      expect(above.body.code).toBe('STOCK_TRANSFER_SHIP_QTY_INVALID');
+      const nothing = await ship(transfer, { quantity: 0 }).expect(422);
+      expect(nothing.body.code).toBe('STOCK_TRANSFER_SHIP_NOTHING_SELECTED');
+
+      expect(await onHandAt(mainBinId)).toBe(10);
+    });
+  });
 });

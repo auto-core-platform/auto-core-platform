@@ -18,6 +18,7 @@ import {
   ApiCreatedResponse,
   ApiExtraModels,
   ApiHeader,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -38,6 +39,7 @@ import { SalesOrderListService } from './sales-order-list.service.js';
 import { salesOrderOffsetStatusFilter } from './sales-order-list-cursor.js';
 import { CancelSalesOrderDto } from './dto/cancel-sales-order.dto.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
+import { PickSalesOrderDto } from './dto/pick-sales-order.dto.js';
 import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
 import { CreateSalesOrderInvoiceDto } from './dto/create-sales-order-invoice.dto.js';
@@ -339,6 +341,19 @@ export class SalesOrderController {
       dto.reason,
       dto.down_payment_resolution,
     );
+  }
+
+  @Post(':id/picks')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Bereitlegen (order or line) up to the ordered quantity',
+  })
+  @ApiNoContentResponse()
+  async pick(
+    @Param('id') id: string,
+    @Body() dto: PickSalesOrderDto,
+  ): Promise<void> {
+    await this.salesOrderService.pickToOrdered(id, dto.item_id);
   }
 
   @Post(':id/release-picks')

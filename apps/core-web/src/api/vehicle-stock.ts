@@ -342,6 +342,19 @@ export type VehicleLoanerBooking = {
   customer: { id: string; first_name: string; last_name: string; company_name?: string | null }
 }
 
+export type VehicleSoldSale = {
+  id: string
+  sale_number: string
+  sold_on: string
+  buyer_name: string | null
+  sale_price: string
+  days_to_sell: number | null
+  /** Both absent without `vehicle_stock.cost.read`. */
+  cost_basis_snapshot?: string | null
+  gross_margin_eur?: string | null
+  invoice: { id: string; invoice_number: string | null }
+}
+
 export type VehicleStockDetail = VehicleStockRow & {
   loaner_bookings?: VehicleLoanerBooking[]
   /** Absent without `vehicle_stock.cost.read`. */
@@ -376,6 +389,8 @@ export type VehicleStockDetail = VehicleStockRow & {
     customer?: { id: string; first_name: string; last_name: string; company_name?: string | null } | null
   }>
   sales: Array<{ id: string; sale_number: string; status: string }>
+  /** AUT-3598: the invoiced sale of a car that left the stock; absent or null while it is stock. */
+  sold_sale?: VehicleSoldSale | null
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
 }
 

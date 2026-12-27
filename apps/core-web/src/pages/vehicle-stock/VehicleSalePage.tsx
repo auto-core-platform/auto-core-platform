@@ -74,7 +74,7 @@ function useVehicleSaleRecord() {
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const openNotices = selectOpenRecalls(notices?.data ?? [])
-  const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id)
+  const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id, existing?.status)
   const reloadSale = useCallback(async () => !(await refetch()).isError, [refetch])
   return { reloadSale, id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock }
 }
