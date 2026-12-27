@@ -1,0 +1,74 @@
+import {
+  inIdOrder,
+  matchLaborOperations,
+  pinExactCode,
+  rankByRelevance,
+} from './labor-operation-match.js';
+
+const rows = [
+  {
+    id: 'other',
+    code: 'AB-100',
+    description: 'Bremsflüssigkeit wechseln, siehe BR-900',
+  },
+  {
+    id: 'br900',
+    code: 'BR-900',
+    description: 'Bremsbeläge vorne erneuern',
+    category: { name: 'Bremsanlage' },
+  },
+  { id: 'rear', code: 'BR-910', description: 'Bremsscheiben hinten erneuern' },
+];
+
+const ids = (query: string) =>
+  rankByRelevance(matchLaborOperations(rows, query)).map((match) => match.id);
+
+describe('matchLaborOperations (AUT-3452)', () => {
+  it.each([
+    'BR-900',
+    'bremsbeläge vorne',
+    'vorne bremsbeläge',
+    'Bremsbelaege',
+    'br900',
+    'br 900',
+    'Bremsbelag',
+  ])('"%s" finds BR-900', (query) => {
+    expect(ids(query)).toContain('br900');
+  });
+
+  it('puts the exact code first', () => {
+    expect(ids('br900')).toEqual(['br900', 'other']);
+  });
+
+  it('forgives a one-letter typo when nothing matches as typed', () => {
+    expect(ids('bremsscheibem')).toEqual(['rear']);
+  });
+
+  it('requires every word', () => {
+    expect(ids('bremsbeläge hinten')).toEqual([]);
+  });
+
+  it('returns nothing for unrelated input, also wildcard characters', () => {
+    expect(ids('getriebe')).toEqual([]);
+    expect(ids('%')).toEqual([]);
+  });
+
+  it('searches the category only when the row carries it', () => {
+    expect(ids('bremsanlage')).toEqual(['br900']);
+  });
+
+  it('keeps the given order apart from the exact code', () => {
+    const matches = matchLaborOperations(rows, 'br-900');
+    expect(pinExactCode(matches).map((match) => match.id)).toEqual([
+      'br900',
+      'other',
+    ]);
+  });
+
+  it('restores the order of the ids and drops missing rows', () => {
+    expect(inIdOrder(['b', 'x', 'a'], [{ id: 'a' }, { id: 'b' }])).toEqual([
+      { id: 'b' },
+      { id: 'a' },
+    ]);
+  });
+});
