@@ -212,9 +212,7 @@ function InvoiceDetailActions({
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
       <CreditNoteGuidance show={isInvoiceCreditEligible(invoice) && !canManageCreditNote} />
       <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
-        {switchableSiteId ? (
-          <RegistryActionButton action={switchSite} record={record} runContext={context} access={access} variant="default" loading={isSwitching} />
-        ) : null}
+        <RegistryActionButton action={switchSite} record={record} runContext={context} access={access} variant="default" loading={isSwitching} />
         {showSettlement ? (
           <InvoiceSettlementActions
             invoiceId={invoice.id}
@@ -234,7 +232,7 @@ function InvoiceDetailActions({
         />
       </div>
       <InvoicePreviewDialog invoiceId={invoice.id} open={previewOpen} onClose={() => setPreviewOpen(false)} />
-      {send.offered ? <InvoiceSendDialog invoice={invoice} access={access} open={send.isOpen} onClose={send.close} /> : null}
+      <InvoiceSendDialog invoice={invoice} access={access} open={send.isOpen} onClose={send.close} />
     </div>
   )
 }

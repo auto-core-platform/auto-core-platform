@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCreateDownPayment, type DownPaymentSource } from '@/api/down-payments'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DialogFooter } from '@/components/ui/dialog'
+import { TitledDialog } from '@/components/ui/titled-dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -87,13 +88,8 @@ function DownPaymentForm({ source, heldDeposit, onDone }: DownPaymentFormProps) 
 export function DownPaymentDialog({ open, onClose, ...form }: Omit<DownPaymentFormProps, 'onDone'> & { open: boolean; onClose: () => void }) {
   const { t } = useTranslation('sales')
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{t('downPayments.request')}</DialogTitle>
-        </DialogHeader>
-        <DownPaymentForm {...form} onDone={onClose} />
-      </DialogContent>
-    </Dialog>
+    <TitledDialog open={open} onClose={onClose} title={t('downPayments.request')}>
+      <DownPaymentForm {...form} onDone={onClose} />
+    </TitledDialog>
   )
 }
