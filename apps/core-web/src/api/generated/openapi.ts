@@ -2978,6 +2978,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoiceDeliveryController_list"];
+        put?: never;
+        post: operations["InvoiceDeliveryController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legal-entities/{legalEntityId}/document-branding": {
         parameters: {
             query?: never;
@@ -21103,6 +21119,8 @@ export interface components {
             pdf_generation_error?: string | null;
             /** @description Country-specific margin-scheme legal notice for on-screen invoice display. */
             margin_scheme_legal_note?: string | null;
+            /** @description Unpaged list only: issued, neither e-mailed nor handed over (`UNSENT`). */
+            is_unsent?: boolean;
         };
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
@@ -21364,6 +21382,36 @@ export interface components {
             blockOverrideReason?: string;
             /** @description AUT-4588: owner and admin issue without the payer numbers, with this reason. */
             payerReferenceOverrideReason?: string;
+        };
+        InvoiceDeliveryDto: {
+            id: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "HANDED_OVER";
+            /** @enum {string} */
+            state: "SENDING" | "SENT" | "UNCONFIRMED";
+            recipientEmail: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: string | null;
+        };
+        InvoiceDeliveryDraftDto: {
+            recipientEmail: string | null;
+            message: string;
+            attachmentName: string;
+            /** @description The invoice has a structured e-invoice; e-mail goes through that. */
+            eInvoice: boolean;
+        };
+        InvoiceDeliveriesDto: {
+            deliveries: components["schemas"]["InvoiceDeliveryDto"][];
+            draft: components["schemas"]["InvoiceDeliveryDraftDto"] | null;
+        };
+        CreateInvoiceDeliveryDto: {
+            /** @enum {string} */
+            channel: "EMAIL" | "HANDED_OVER";
+            /** @description E-mail only; defaults to the billed customer. */
+            recipientEmail?: string;
+            /** @description E-mail only; text of the message. */
+            message?: string;
         };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
@@ -43955,7 +44003,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `invoice_number` or `date` (default). */
                 sortField?: "invoice_number" | "date";
-                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
                 status?: string;
             };
             header?: {
@@ -44094,7 +44142,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
-                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
                 status?: string;
             };
             header: {
@@ -44119,7 +44167,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
-                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
                 status?: string;
             };
             header: {
@@ -44429,6 +44477,54 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    InvoiceDeliveryController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDeliveriesDto"];
+                };
+            };
+        };
+    };
+    InvoiceDeliveryController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInvoiceDeliveryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDeliveryDto"];
                 };
             };
         };

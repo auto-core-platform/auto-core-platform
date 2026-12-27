@@ -299,6 +299,7 @@ VALUES
   ('customer_privacy_notice_receipts'),
   ('dunning_notice_positions'),
   ('invoice_brand_asset_references'),
+  ('invoice_deliveries'),
   ('invoice_down_payments'),
   ('invoice_dunning_states'),
   ('invoice_e_invoice_overrides'),
@@ -724,6 +725,8 @@ VALUES
   ('invoice_brand_asset_references', 'invoices', 'tenant_id,legal_entity_id,invoice_id', 'tenant_id,legal_entity_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_brand_asset_references', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_brand_asset_references', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('invoice_deliveries', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('invoice_deliveries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('invoice_down_payments', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_down_payments', 'invoices', 'tenant_id,settled_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_down_payments', 'sales_orders', 'tenant_id,sales_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1664,6 +1667,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoice_dunning_states"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoice_down_payments"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."invoice_deliveries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoice_brand_asset_references"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
