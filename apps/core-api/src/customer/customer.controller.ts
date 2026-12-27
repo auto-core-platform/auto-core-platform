@@ -119,6 +119,7 @@ async function findAllCustomersOffset(
     query.restricted,
     query.privacy_stale === 'true',
     query.advertising_blocked === 'true',
+    ...(query.picker === 'true' ? ([true] as const) : []),
   );
 
   return {
@@ -128,6 +129,7 @@ async function findAllCustomersOffset(
       page: Math.floor(prismaQuery.skip / pageSizeApplied) + 1,
       pageSize: pageSizeApplied,
       pageCount: Math.ceil(result.total / pageSizeApplied),
+      ...('similar' in result && result.similar ? { similar: true } : {}),
     },
   };
 }

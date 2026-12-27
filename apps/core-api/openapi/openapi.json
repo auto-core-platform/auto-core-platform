@@ -61324,6 +61324,14 @@
           "id": {
             "type": "string"
           },
+          "vehicle_plates": {
+            "readOnly": true,
+            "description": "Only in the picker list (`picker=true`).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -77898,6 +77906,14 @@
           },
           "id": {
             "type": "string"
+          },
+          "vehicle_plates": {
+            "readOnly": true,
+            "description": "Only in the picker list (`picker=true`).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "type": {
             "type": "string",

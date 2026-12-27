@@ -4,12 +4,16 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
  * Server-filtered cmdk lists mark nothing on their own, so Enter does nothing.
  * Keeps the arrow-picked id while it is still listed, else the first hit (none: '').
  * While the list is not for the typed term (`settled` false) nothing is marked and Enter is swallowed.
+ * `guessFor`: the term whose hits are only suggestions, so Enter takes one only after the arrows were used.
  */
-export function useCommandFirstHit(ids: string[], settled = true) {
+export function useCommandFirstHit(ids: string[], settled = true, guessFor?: string) {
   const [picked, setPicked] = useState('')
+  const [walkedFor, setWalkedFor] = useState<string>()
   const value = settled && ids.includes(picked) ? picked : (settled ? (ids[0] ?? '') : '')
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Enter' && !settled) event.preventDefault()
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') setWalkedFor(guessFor)
+    const unconfirmed = guessFor !== undefined && walkedFor !== guessFor
+    if (event.key === 'Enter' && (!settled || unconfirmed)) event.preventDefault()
   }
   return { value, onValueChange: setPicked, onKeyDown }
 }

@@ -75,6 +75,10 @@ import {
   type CustomerRestrictedFilter,
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
+import {
+  queryPickerCustomers,
+  type PickerSearchInput,
+} from './customer-picker-search.js';
 import { buildOffsetExtraFilters } from './customer-advertising-block-filter.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { assertCustomerNotErased } from './customer-erased.js';
@@ -139,6 +143,21 @@ async function queryTenantCustomers(
       data,
     ),
     total,
+  };
+}
+
+async function queryTenantPickerCustomers(
+  prisma: PrismaService,
+  input: PickerSearchInput,
+) {
+  const result = await queryPickerCustomers(prisma, input);
+  return {
+    ...result,
+    data: await attachLegacyIds(
+      prisma,
+      { tenantId: input.tenantId, entityType: ImportEntityType.CUSTOMER },
+      result.data,
+    ),
   };
 }
 
@@ -491,6 +510,7 @@ export class CustomerService {
     restricted?: CustomerRestrictedFilter,
     privacyStale = false,
     advertisingBlocked = false,
+    picker = false,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const searchText = typeof params === 'string' ? params : search;
@@ -527,7 +547,20 @@ export class CustomerService {
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
           take: CUSTOMER_FIND_ALL_MAX_TAKE,
         };
-    const result = await queryTenantCustomers(this.prisma, tenantId, query);
+    const result =
+      picker && searchText
+        ? await queryTenantPickerCustomers(this.prisma, {
+            tenantId,
+            search: searchText,
+            where: query.where ?? {},
+            filters: {
+              AND: [buildRestrictedWhere(restricted), ...extraFilters],
+            },
+            orderBy: withIdTieBreak(query.orderBy),
+            skip: query.skip ?? 0,
+            take: query.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
+          })
+        : await queryTenantCustomers(this.prisma, tenantId, query);
     const activeDefs = this.customFields
       ? await this.customFields.loadVisibilityDefs(CustomFieldEntity.CUSTOMER)
       : null;

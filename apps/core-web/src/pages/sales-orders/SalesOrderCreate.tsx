@@ -545,6 +545,7 @@ export default function SalesOrderCreate() {
                       <FormControl>
                         <CustomerSearch
                           labelledBy="order-create-customer-label"
+                          allowCreate
                           value={selectedCustomer}
                           onChange={(customer) => {
                             setSelectedCustomer(customer)

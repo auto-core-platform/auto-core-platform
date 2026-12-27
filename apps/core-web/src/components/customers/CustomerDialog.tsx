@@ -53,6 +53,8 @@ interface CustomerDialogProps {
     withOpen?: boolean
     /** Create mode only: values the form starts with. */
     initialValues?: Partial<Customer>
+    /** Create mode only: hands the new customer to the caller instead of offering to open it. */
+    onCreated?: (customer: Customer) => void
 }
 
 const DEFAULT_CUSTOMER: Partial<Customer> = {
@@ -84,7 +86,7 @@ function formValues(companyCountry: string, customer?: Customer, initialValues?:
     return customer ?? { ...DEFAULT_CUSTOMER, address_country: companyCountry, ...initialValues }
 }
 
-export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, withOpen, initialValues }: CustomerDialogProps) {
+export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, withOpen, initialValues, onCreated }: CustomerDialogProps) {
     const { t } = useTranslation('customers')
     useEffect(() => {
         void ensureNamespaceLoaded('customers')
@@ -101,6 +103,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const { onSubmit, onSubmitDefault, onCreateAnyway, duplicate, isPending, failure, reset } = useCustomerDialogSubmit({
         customer,
         withOpen,
+        onCreated,
         fieldNames: Object.keys(DEFAULT_CUSTOMER),
         setError: form.setError,
         finish: () => {

@@ -136,6 +136,32 @@ describe('Customer list search (cursor and offset)', () => {
     expect(ids(response.body)).toEqual([maxId]);
   });
 
+  it('picker: plates per hit, exact names first, similar names for a typo, own tenant only', async () => {
+    const base = { tenant_id: primary.tenantId, type: 'PRIVATE' as const };
+    const similar = await primary.prisma.customer.create({
+      data: { ...base, first_name: 'Anna', last_name: 'Aichmustermann' },
+    });
+
+    const ranked = await get({ search: 'Mustermann', pageSize: '10', picker: 'true' }).expect(200);
+    expect(ids(ranked.body)).toEqual([maxId, similar.id]);
+    expect(ranked.body.data[0].vehicle_plates).toEqual(['W-12345AB']);
+    expect(ranked.body.meta.total).toBe(2);
+    expect(ranked.body.meta.similar).toBeUndefined();
+
+    const firstOnly = await get({ search: 'Mustermann', pageSize: '1', picker: 'true' }).expect(200);
+    expect(ids(firstOnly.body)).toEqual([maxId]);
+    expect(firstOnly.body.meta.total).toBe(2);
+
+    const typo = await get({ search: 'Mustermanm', pageSize: '10', picker: 'true' }).expect(200);
+    expect(ids(typo.body)).toContain(maxId);
+    expect(typo.body.meta.similar).toBe(true);
+    expect(typo.body.data).toHaveLength(typo.body.meta.total);
+
+    const nobody = await get({ search: 'Zzyzxq', pageSize: '10', picker: 'true' }).expect(200);
+    expect(nobody.body.data).toEqual([]);
+    await primary.prisma.customer.delete({ where: { id: similar.id } });
+  });
+
   it('finds nothing for an unknown plate', async () => {
     const response = await get({ search: 'X-00000ZZ', pageSize: '25' }).expect(200);
     expect(response.body.data).toEqual([]);

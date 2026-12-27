@@ -89,6 +89,15 @@ export class FindAllCustomersQueryDto {
   @IsOptional()
   @IsIn(['true'])
   advertising_blocked?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Offset mode, customer picker: exact name matches first, `vehicle_plates` per hit, and similar names (`meta.similar`) when nothing matches.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  picker?: 'true';
 }
 
 export class CustomersCappedCountQueryDto {

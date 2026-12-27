@@ -61,7 +61,10 @@
   "search": {
     "selectPlaceholder": "Kunde wählen…",
     "searchPlaceholder": "Kunden suchen…",
-    "empty": "Kein Kunde gefunden."
+    "empty": "Kein Kunde gefunden.",
+    "similar": "Meinten Sie?",
+    "more": "{{shown}} von {{total}} – Suche verfeinern",
+    "create": "Kunde „{{name}}“ anlegen"
   },
   "block": {
     "label": "Sperrstatus",

@@ -19874,6 +19874,8 @@ export interface components {
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             id: string;
+            /** @description Only in the picker list (`picker=true`). */
+            readonly vehicle_plates?: string[];
             /** @enum {string} */
             type: "PRIVATE" | "COMPANY";
             company_name?: string | null;
@@ -24879,6 +24881,8 @@ export interface components {
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             id: string;
+            /** @description Only in the picker list (`picker=true`). */
+            readonly vehicle_plates?: string[];
             /** @enum {string} */
             type: "PRIVATE" | "COMPANY";
             company_name?: string | null;
