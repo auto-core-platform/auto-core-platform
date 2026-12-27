@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
-import { toast } from 'sonner'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
@@ -16,7 +15,6 @@ import { ArrowLeft, Trash2 } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { formatLineDecimal } from '@/lib/line-decimal'
 import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -38,7 +36,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import type { PartSearchHandle } from './use-part-search-opening'
 import { LineQuantityInput } from './LineQuantityInput'
-import { lineQuantityId, mergeTargetIndex } from './sales-order-counter-entry'
+import { lineQuantityId } from './sales-order-counter-entry'
+import { useCounterEntry } from './useCounterEntry'
 import { priceNoteFor, usePartLinePrices, type StoredPriceReasons } from './usePartLinePrices'
 import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
 import { LaborLineMark } from './LaborLineMark'
@@ -386,34 +385,12 @@ export function SalesOrderLinesCard({
 
   const prices = usePartLinePrices(form)
 
-  const ownSearchRef = useRef<PartSearchHandle>(null)
-  const partSearch = searchRef ?? ownSearchRef
+  const { partSearch, addPart, openNext } = useCounterEntry(form, append, searchRef)
 
-  /** Adds the part, or raises the line that already has it; returns that line. */
   const addItem = (item: InventoryItem) => {
     rememberPart(item)
     setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
-    const lines = form.getValues('items')
-    const same = mergeTargetIndex(lines, item)
-    if (same >= 0) {
-      const quantity = Number(lines[same].quantity) + 1
-      form.setValue(`items.${same}.quantity`, quantity, { shouldDirty: true })
-      toast.success(t('orders.create.quantityRaised', { name: item.name, quantity: formatLineDecimal('qty', quantity) }))
-      return same
-    }
-    append(
-      {
-        catalog_item_id: item.id,
-        description: item.name,
-        quantity: 1,
-        unit_price: Number(item.price),
-        price_source: 'COMMON_PRICE',
-        ...EMPTY_LINE_DISCOUNT,
-      },
-      // The search moves the focus to the quantity once it has closed.
-      { shouldFocus: false },
-    )
-    return lines.length
+    return addPart(item)
   }
 
   const addFreeLine = (description: string) =>
@@ -464,7 +441,7 @@ export function SalesOrderLinesCard({
                 stock={stocks.get(item.catalog_item_id ?? '')}
                 sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
                 priceNote={priceNoteFor(items[index], prices, storedReasons)}
-                onNextPart={(scanned) => partSearch.current?.open(scanned)}
+                onNextPart={openNext}
               />
             ))
           )}
