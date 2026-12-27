@@ -16,8 +16,16 @@ import { BillDocumentPicker } from './BillDocumentPicker'
 
 type Props = {
     invoice: Pick<PurchaseInvoice, 'id' | 'document'>
-    /** True while the bill is a draft: the file can be attached or replaced. */
-    editable: boolean
+    /** Set while the bill is a draft: the file can be attached or replaced. */
+    draft?: DocumentDraft
+}
+
+/** The form holds the waiting pages, so it can stop posting while they are not uploaded. */
+type DocumentDraft = {
+    pages: File[]
+    onPagesChange: (pages: File[]) => void
+    busy: boolean
+    onBusyChange: (busy: boolean) => void
 }
 
 function useObjectUrl(blob: Blob | undefined): string | null {
@@ -47,11 +55,11 @@ function DocumentPreview({ url, filename, contentType }: { url: string; filename
     )
 }
 
-function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; invoiceId: string }) {
+function DocumentDropzone({ hasDocument, invoiceId, draft }: { hasDocument: boolean; invoiceId: string; draft: DocumentDraft }) {
+    const { pages, onPagesChange: setPages } = draft
     const { t } = useTranslation('finance')
     const access = useAccess()
     const upload = useUploadPurchaseInvoiceDocument(invoiceId)
-    const [pages, setPages] = useState<File[]>([])
     const [failure, setFailure] = useState<string | null>(null)
     const { uploadPages } = useMemo(() => createPurchaseInvoiceDocumentActions(t), [t])
 
@@ -71,8 +79,8 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
         })
     }
     const record = useMemo(
-        () => ({ id: invoiceId, pageCount: upload.isPending ? 0 : pages.length }),
-        [invoiceId, pages.length, upload.isPending],
+        () => ({ id: invoiceId, pageCount: draft.busy ? 0 : pages.length }),
+        [invoiceId, pages.length, draft.busy],
     )
     const actions = useMemo(() => [uploadPages], [uploadPages])
     const run = useStableRun(() => send(pages))
@@ -89,6 +97,7 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
             hasDocument={hasDocument}
             busy={upload.isPending}
             onSingleFile={(file) => send([file])}
+            onBusyChange={draft.onBusyChange}
             error={failure}
         >
             <RegistryActionButton
@@ -98,13 +107,14 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
                 access={access}
                 variant="default"
                 className="min-h-11"
+                whenUnavailable="disable"
             />
         </BillDocumentPicker>
     )
 }
 
 /** Original supplier document: attach and preview on a draft, open or download once posted. */
-export function PurchaseBillDocumentPanel({ invoice, editable }: Props) {
+export function PurchaseBillDocumentPanel({ invoice, draft }: Props) {
     const { t } = useTranslation('finance')
     const document = invoice.document ?? null
     const blob = usePurchaseInvoiceDocumentBlob(invoice.id, document?.uploadedAt)
@@ -117,9 +127,9 @@ export function PurchaseBillDocumentPanel({ invoice, editable }: Props) {
                 <InfoHint label={t('purchaseBills.document.hintLabel')}>{t('purchaseBills.document.retention')}</InfoHint>
             </div>
 
-            {editable && <DocumentDropzone hasDocument={Boolean(document)} invoiceId={invoice.id} />}
+            {draft && <DocumentDropzone hasDocument={Boolean(document)} invoiceId={invoice.id} draft={draft} />}
 
-            {!document && !editable && <p className="text-sm text-muted-foreground">{t('purchaseBills.document.empty')}</p>}
+            {!document && !draft && <p className="text-sm text-muted-foreground">{t('purchaseBills.document.empty')}</p>}
             {document && blob.isError && <p className="text-sm text-destructive">{t('purchaseBills.document.previewFailed')}</p>}
             {document && blob.isLoading && <p className="text-sm text-muted-foreground">{t('purchaseBills.document.previewLoading')}</p>}
             {document && url && (

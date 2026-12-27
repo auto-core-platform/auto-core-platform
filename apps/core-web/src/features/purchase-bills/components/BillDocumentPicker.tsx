@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, Camera, FileUp, Loader2, X } from 'lucide-react'
@@ -21,6 +21,8 @@ type Props = {
     busy?: boolean
     /** One file chosen from the file dialog with no pages waiting: upload it right away. */
     onSingleFile?: (file: File) => void
+    /** True while photos are being shrunk or `busy` is set. */
+    onBusyChange?: (busy: boolean) => void
     /** Error from outside the picker, e.g. a failed upload. */
     error?: string | null
     /** Shown under the page list while pages are waiting. */
@@ -121,12 +123,16 @@ function PageList({ pages, onPagesChange, disabled }: { pages: File[]; onPagesCh
 }
 
 /** Chooses the original of a bill: files or camera photos, with a reorderable list of pages. */
-export function BillDocumentPicker({ pages, onPagesChange, hasDocument, busy = false, onSingleFile, error, children }: Props) {
+export function BillDocumentPicker({ pages, onPagesChange, hasDocument, busy = false, onSingleFile, onBusyChange, error, children }: Props) {
     const { t } = useTranslation('finance')
     const [preparing, setPreparing] = useState(false)
     // The reason stays on the card; a toast alone disappears before it is read.
     const [reason, setReason] = useState<string | null>(null)
     const disabled = busy || preparing
+    useEffect(() => {
+        onBusyChange?.(disabled)
+        return () => onBusyChange?.(false)
+    }, [disabled, onBusyChange])
 
     const refuse = (problem: BillPagesProblem) => {
         const text = t(`purchaseBills.document.toast.${PROBLEM_KEYS[problem]}`)

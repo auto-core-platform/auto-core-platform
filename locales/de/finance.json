@@ -1199,6 +1199,8 @@
       "postRound": "Auf Belegbetrag runden",
       "postRoundDescription": "Die Summe weicht um {{difference}} vom Beleg ab. ACP ergänzt eine Rundungszeile.",
       "dateBlocked": "Ungültiges Datum korrigieren",
+      "documentWaiting": "Zuerst den Beleg hochladen",
+      "documentBusy": "Beleg wird noch verarbeitet",
       "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",

@@ -1005,6 +1005,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
   const [documentFiles, setDocumentFiles] = useState<File[]>([])
+  // Photos being shrunk or a file being uploaded: neither creating nor posting may run past them.
+  const [documentBusy, setDocumentBusy] = useState(false)
 
   const quickEntry = usePurchaseBillQuickEntry()
   const vendorData = usePurchaseBillVendorData(
@@ -1130,6 +1132,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     setDocumentTotal,
     documentFiles,
     setDocumentFiles,
+    documentBusy,
+    setDocumentBusy,
     invalidDates,
     totalDifference,
     receiptFilter,

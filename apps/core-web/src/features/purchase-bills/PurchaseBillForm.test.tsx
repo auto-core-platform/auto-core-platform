@@ -1,11 +1,11 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, renderHook, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { toast } from 'sonner'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 registerGermanUiForTests()
-import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { useCurrentRecordActions, useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { MemoryRouter } from 'react-router-dom'
 import { PurchaseBillForm } from './PurchaseBillForm'
 import { getFreeTextCandidate, splitInventoryByBrand } from './hooks/usePurchaseBillForm'
@@ -25,6 +25,12 @@ vi.mock('@/access/use-access', async () => {
   return { useAccess: () => accessForRole('ADMIN') }
 })
 vi.mock('@/api/usePurchaseInvoices')
+const uploadDocument = vi.hoisted(() => vi.fn())
+vi.mock('@/api/purchase-invoice-document', () => ({
+  useUploadPurchaseInvoiceDocument: () => ({ mutate: uploadDocument, isPending: false }),
+  usePurchaseInvoiceDocumentBlob: () => ({ data: undefined, isError: false, isLoading: false }),
+  uploadNewPurchaseInvoiceDocument: vi.fn(),
+}))
 vi.mock('@/api/vendors')
 vi.mock('@/api/inventory')
 vi.mock('sonner', () => ({
@@ -222,6 +228,45 @@ describe('PurchaseBillForm Characterization', () => {
 
     expect(screen.getByRole('button', { name: deFinance.actions.postBill })).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3268: blocks posting, button and Cmd+K, until waiting photos are uploaded', async () => {
+    uploadDocument.mockImplementation((_files, options) => options.onSuccess())
+    renderComponent()
+    const palette = renderHook(() => useMountedPageActions())
+    const paletteOffersPost = () => palette.result.current.some((item) => item.id === 'purchaseInvoice.postDraft')
+    const postButton = screen.getByRole('button', { name: deFinance.actions.postBill })
+    expect(paletteOffersPost()).toBe(true)
+
+    const photos = ['a.jpg', 'b.jpg'].map((name) => new File(['x'], name, { type: 'image/jpeg' }))
+    fireEvent.change(screen.getByTestId('purchase-bill-document-input'), { target: { files: photos } })
+
+    await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.purchaseBills.form.documentWaiting))
+    expect(postButton).toBeDisabled()
+    expect(paletteOffersPost()).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.purchaseBills.document.upload }))
+
+    await waitFor(() => expect(postButton).toBeEnabled())
+    expect(uploadDocument).toHaveBeenCalledWith(photos, expect.anything())
+    expect(paletteOffersPost()).toBe(true)
+  })
+
+  it('AUT-3268: blocks posting while a photo is still being processed', async () => {
+    let finish = () => {}
+    vi.stubGlobal('createImageBitmap', () => new Promise((_resolve, reject) => { finish = () => reject(new Error('not decodable')) }))
+    renderComponent()
+    const postButton = screen.getByRole('button', { name: deFinance.actions.postBill })
+
+    fireEvent.change(screen.getByTestId('purchase-bill-document-input'), {
+      target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] },
+    })
+
+    await waitFor(() => expect(postButton).toBeDisabled())
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.purchaseBills.form.documentBusy)
+    finish()
+    await waitFor(() => expect(postButton).toBeEnabled())
+    vi.unstubAllGlobals()
   })
 
   it('adds no free line when Enter is pressed while the search is still debouncing', async () => {

@@ -5,10 +5,11 @@ import { BillDocumentPicker } from './BillDocumentPicker'
 type Props = {
   pages: File[]
   onChange: (pages: File[]) => void
+  onBusyChange?: (busy: boolean) => void
 }
 
 /** New-bill form: the original document is chosen now and uploaded once the draft exists. */
-export function PurchaseBillStagedDocument({ pages, onChange }: Props) {
+export function PurchaseBillStagedDocument({ pages, onChange, onBusyChange }: Props) {
   const { t } = useTranslation('finance')
 
   return (
@@ -17,7 +18,7 @@ export function PurchaseBillStagedDocument({ pages, onChange }: Props) {
         <h2 className="text-lg font-semibold">{t('purchaseBills.document.title')}</h2>
         <InfoHint label={t('purchaseBills.document.hintLabel')}>{t('purchaseBills.document.retention')}</InfoHint>
       </div>
-      <BillDocumentPicker pages={pages} onPagesChange={onChange} />
+      <BillDocumentPicker pages={pages} onPagesChange={onChange} onBusyChange={onBusyChange} />
     </section>
   )
 }

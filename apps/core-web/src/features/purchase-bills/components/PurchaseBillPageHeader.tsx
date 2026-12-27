@@ -15,11 +15,18 @@ import { PurchaseBillDifferenceTile, PurchaseBillPostDialog } from './PurchaseBi
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { PurchaseBillFormModel } from '../form-model'
 
+/** Posting locks the document, so photos still waiting on the card would be lost (AUT-3268). */
+function documentReason(form: PurchaseBillFormModel, t: TFunction<'finance'>) {
+  if (form.documentBusy) return t('purchaseBills.form.documentBusy')
+  return form.isEdit && form.documentFiles.length ? t('purchaseBills.form.documentWaiting') : null
+}
+
 /** Why posting or creating is not possible right now; an invalid date blocks both (AUT-3256). */
 function blockedReasons(form: PurchaseBillFormModel, t: TFunction<'finance'>) {
-  const createDraft = form.invalidDates.hasInvalid ? t('purchaseBills.form.dateBlocked') : null
+  const dateReason = form.invalidDates.hasInvalid ? t('purchaseBills.form.dateBlocked') : null
+  const createDraft = dateReason ?? (form.documentBusy ? t('purchaseBills.form.documentBusy') : null)
   const emptyTotal = form.totals && form.totals.grandTotal <= 0 ? t('purchaseBills.form.postDisabledTotal') : null
-  return { createDraft, post: createDraft ?? emptyTotal }
+  return { createDraft, post: dateReason ?? documentReason(form, t) ?? emptyTotal }
 }
 
 export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }) {

@@ -1199,6 +1199,8 @@
       "postRound": "Round to document total",
       "postRoundDescription": "The total differs from the document by {{difference}}. ACP adds a rounding line.",
       "dateBlocked": "Fix the invalid date first",
+      "documentWaiting": "Upload the document first",
+      "documentBusy": "Document is still processing",
       "postDisabledTotal": "Total must be greater than 0.",
       "postConfirmTitle": "Are you sure?",
       "postConfirmDescription": "Posting this bill will lock it for further editing. Are you sure?",

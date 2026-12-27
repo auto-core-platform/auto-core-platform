@@ -27,6 +27,17 @@ const pageNames = () =>
     .getAllByRole('listitem')
     .map((item) => item.textContent)
 
+function Draft() {
+  const [pages, setPages] = useState<File[]>([])
+  const [busy, setBusy] = useState(false)
+  return (
+    <PurchaseBillDocumentPanel
+      invoice={{ id: 'b1', document: null }}
+      draft={{ pages, onPagesChange: setPages, busy, onBusyChange: setBusy }}
+    />
+  )
+}
+
 function Staged({ onPages }: { onPages: (names: string[]) => void }) {
   const [pages, setPages] = useState<File[]>([])
   return (
@@ -85,7 +96,7 @@ describe('bill document pages (AUT-3268)', () => {
   })
 
   it('uploads a single chosen file of a draft right away', async () => {
-    render(<PurchaseBillDocumentPanel invoice={{ id: 'b1', document: null }} editable />)
+    render(<Draft />)
     const file = photo('a.jpg')
     choose([file])
     await waitFor(() => expect(mutate).toHaveBeenCalledWith([file], expect.anything()))
@@ -93,7 +104,7 @@ describe('bill document pages (AUT-3268)', () => {
   })
 
   it('uploads the pages of a draft in the chosen order after the upload button', async () => {
-    render(<PurchaseBillDocumentPanel invoice={{ id: 'b1', document: null }} editable />)
+    render(<Draft />)
     const [first, second] = [photo('a.jpg'), photo('b.jpg')]
     choose([first, second])
     fireEvent.click(await screen.findByRole('button', { name: DOC.pages.down.replace('{{number}}', '1') }))
@@ -104,7 +115,7 @@ describe('bill document pages (AUT-3268)', () => {
 
   it('hides the upload button from a role that may not change bills', async () => {
     role.current = 'TECH'
-    render(<PurchaseBillDocumentPanel invoice={{ id: 'b1', document: null }} editable />)
+    render(<Draft />)
     choose([photo('a.jpg'), photo('b.jpg')])
     await screen.findByRole('list', { name: DOC.pages.list })
     expect(screen.queryByRole('button', { name: DOC.upload })).not.toBeInTheDocument()

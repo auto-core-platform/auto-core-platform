@@ -38,9 +38,12 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
           </div>
           <aside className="xl:sticky xl:top-4 xl:self-start">
             {form.initialData ? (
-              <PurchaseBillDocumentPanel invoice={form.initialData} editable />
+              <PurchaseBillDocumentPanel
+                invoice={form.initialData}
+                draft={{ pages: form.documentFiles, onPagesChange: form.setDocumentFiles, busy: form.documentBusy, onBusyChange: form.setDocumentBusy }}
+              />
             ) : (
-              <PurchaseBillStagedDocument pages={form.documentFiles} onChange={form.setDocumentFiles} />
+              <PurchaseBillStagedDocument pages={form.documentFiles} onChange={form.setDocumentFiles} onBusyChange={form.setDocumentBusy} />
             )}
           </aside>
         </div>
