@@ -350,6 +350,23 @@ function linePriceProps(
   return { priceNote, priceWarning: linePriceWarning(line, checkedLines, priceNote.belowCost) }
 }
 
+/** Column headers of the table layout; the detail page adds the picked column. */
+function LinesHeader({ picked }: { picked: boolean }) {
+  const { t } = useTranslation('sales')
+  return (
+    <LineHeaderRow columns={picked ? LINE_COLUMNS_WITH_PICKS : LINE_COLUMNS} at={picked ? '@3xl' : '@xl'}>
+      <span role="columnheader" className="text-center">{t('orders.create.rowNumber')}</span>
+      <span role="columnheader">{t('orders.create.columns.description')}</span>
+      <span role="columnheader">{t('orders.create.columns.qty')}</span>
+      <span role="columnheader">{t('orders.create.columns.price')}</span>
+      {picked && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
+      <span role="columnheader">{t('orders.create.columns.tax')}</span>
+      <span role="columnheader">{t('orders.create.columns.total')}</span>
+      <span role="columnheader" aria-hidden="true" />
+    </LineHeaderRow>
+  )
+}
+
 /** Line items of the new sales order: part search, editable rows and the running total. */
 export function SalesOrderLinesCard({
   form,
@@ -430,16 +447,7 @@ export function SalesOrderLinesCard({
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>
-          <LineHeaderRow columns={picks ? LINE_COLUMNS_WITH_PICKS : LINE_COLUMNS} at={picks ? '@3xl' : '@xl'}>
-            <span role="columnheader" className="text-center">{t('orders.create.rowNumber')}</span>
-            <span role="columnheader">{t('orders.create.columns.description')}</span>
-            <span role="columnheader">{t('orders.create.columns.qty')}</span>
-            <span role="columnheader">{t('orders.create.columns.price')}</span>
-            {picks && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
-            <span role="columnheader">{t('orders.create.columns.tax')}</span>
-            <span role="columnheader">{t('orders.create.columns.total')}</span>
-            <span role="columnheader" aria-hidden="true" />
-          </LineHeaderRow>
+          <LinesHeader picked={Boolean(picks)} />
           {fields.length === 0 ? (
             <div role="row">
               <div role="cell" className="py-8 text-center text-muted-foreground">
