@@ -48,7 +48,9 @@ export function KeyboardShortcutsOverlay({
   const { t } = useTranslation('common')
   const mod = isMacPlatform() ? '⌘' : 'Ctrl'
   const singleKeyEnabled = useSingleKeyShortcutsEnabled()
-  const listEntries = useShortcutHelpEntries()
+  const entries = useShortcutHelpEntries()
+  const listEntries = entries.filter((entry) => !entry.chord)
+  const chordEntries = entries.filter((entry) => entry.chord)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -70,6 +72,13 @@ export function KeyboardShortcutsOverlay({
               keys={[mod, 'B']}
               label={t('shortcuts.entries.toggleSidebar')}
             />
+            {chordEntries.map((entry) => (
+              <ShortcutRow
+                key={entry.id}
+                keys={entry.keys.map((key) => (key === 'mod' ? mod : key))}
+                label={entry.label}
+              />
+            ))}
             {singleKeyEnabled ? (
               <ShortcutRow keys={['?']} label={t('shortcuts.entries.showHelp')} />
             ) : null}

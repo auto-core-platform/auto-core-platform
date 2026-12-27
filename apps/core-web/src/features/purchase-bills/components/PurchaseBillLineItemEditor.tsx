@@ -17,6 +17,7 @@ import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { useSuggestionKeyboard } from '../hooks/useSuggestionKeyboard'
+import { isPlainEnter } from '../hooks/useBillKeyboardFlow'
 import { formatCurrency } from '@/lib/utils'
 import { missingByLine } from '../billed-goods'
 import { formatNumber } from '@/lib/format'
@@ -104,7 +105,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
             value={form.newQty}
             onChange={(event) => form.setNewQty(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter') return
+              if (!isPlainEnter(event)) return
               event.preventDefault()
               addStaged()
             }}
