@@ -7,6 +7,7 @@ import {
 } from '../pdf-typst/typst-document.js';
 import {
   PURCHASE_ORDER_LABELS,
+  formatPurchaseOrderContact,
   formatPurchaseOrderDate,
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.data.js';
@@ -19,13 +20,14 @@ function partyBlocks(
   language: DisplayLanguage,
 ): TypstBlock[] {
   const t = PURCHASE_ORDER_LABELS[language];
-  const { buyer, vendor } = data;
+  const { buyer, vendor, delivery } = data;
   return [
     {
       type: 'columns',
       widths: [1, 1],
       columns: [
         [
+          { type: 'text', text: t.billTo },
           { type: 'text', text: buyer.name, style: 'strong' },
           {
             type: 'text',
@@ -52,20 +54,53 @@ function partyBlocks(
         ],
       ],
     },
-    { type: 'section', text: t.vendor },
+    { type: 'gap', mm: 4 },
     {
-      type: 'text',
-      text: present([
-        vendor.name,
-        vendor.street,
-        vendor.zipCity,
-        vendor.country,
-        vendor.vatId ? `${t.vatId}: ${vendor.vatId}` : null,
-        vendor.email,
-        vendor.customerNumber ? `${t.account}: ${vendor.customerNumber}` : null,
-      ]),
+      type: 'columns',
+      widths: [1, 1],
+      columns: [
+        [
+          { type: 'text', text: t.vendor },
+          {
+            type: 'text',
+            text: present([
+              vendor.name,
+              vendor.street,
+              vendor.zipCity,
+              vendor.country,
+              vendor.vatId ? `${t.vatId}: ${vendor.vatId}` : null,
+              vendor.email,
+              vendor.customerNumber
+                ? `${t.account}: ${vendor.customerNumber}`
+                : null,
+            ]),
+          },
+        ],
+        [
+          { type: 'text', text: t.shipTo },
+          { type: 'text', text: delivery.name, style: 'strong' },
+          {
+            type: 'text',
+            text: present([delivery.street, delivery.zipCity]),
+          },
+        ],
+      ],
     },
   ];
+}
+
+function closingBlocks(
+  data: PurchaseOrderDocumentData,
+  language: DisplayLanguage,
+): TypstBlock[] {
+  const t = PURCHASE_ORDER_LABELS[language];
+  const lines = present([
+    data.supplierNote ? `${t.note}: ${data.supplierNote}` : null,
+    data.contact
+      ? `${t.contact}: ${formatPurchaseOrderContact(data.contact)}`
+      : null,
+  ]);
+  return lines ? [{ type: 'text', text: lines }] : [];
 }
 
 export function buildPurchaseOrderDocument(
@@ -126,6 +161,7 @@ export function buildPurchaseOrderDocument(
               : t.deliveryAsAgreed
           }`,
         },
+        ...closingBlocks(data, language),
       ],
     },
   };

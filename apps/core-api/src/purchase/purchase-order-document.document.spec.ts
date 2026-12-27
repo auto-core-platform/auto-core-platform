@@ -27,6 +27,13 @@ const data = (
     country: 'AT',
     vatId: 'ATU11111111',
   },
+  delivery: {
+    name: 'Standort Graz',
+    street: 'Annenstraße 2',
+    zipCity: '8020 Graz',
+  },
+  supplierNote: 'bitte vor 10 Uhr',
+  contact: { name: 'Eva Teile', email: 'eva@autohaus.example' },
   lines: [
     {
       position: 1,
@@ -73,6 +80,13 @@ describe('purchase order PDF (Typst)', () => {
         'UID: ATU11111111',
         'Gesamtsumme netto',
         'Liefertermin: nach Vereinbarung',
+        'Rechnung an',
+        'Lieferung an',
+        'Standort Graz',
+        'Annenstraße 2',
+        '8020 Graz',
+        'Bemerkung: bitte vor 10 Uhr',
+        'Ansprechpartner: Eva Teile, eva@autohaus.example',
       ],
     ],
     [
@@ -83,6 +97,11 @@ describe('purchase order PDF (Typst)', () => {
         'VAT ID: ATU11111111',
         'Total net',
         'Delivery date: as agreed',
+        'Invoice to',
+        'Deliver to',
+        'Standort Graz',
+        'Remark: bitte vor 10 Uhr',
+        'Contact: Eva Teile, eva@autohaus.example',
       ],
     ],
   ] as const)(

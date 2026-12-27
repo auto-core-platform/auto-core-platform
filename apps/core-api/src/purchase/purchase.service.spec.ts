@@ -1750,6 +1750,47 @@ describe('PurchaseService', () => {
     });
   });
 
+  describe('updatePurchaseOrder (supplier remark, AUT-3299)', () => {
+    beforeEach(() => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-1',
+        site_id: 'site-1',
+        status: PurchaseOrderStatus.DRAFT,
+        items: [],
+      });
+    });
+
+    it.each([
+      ['  bitte vor 10 Uhr ', 'bitte vor 10 Uhr'],
+      ['   ', null],
+      [null, null],
+    ])('WHEN %j is saved THEN %j is stored', async (input, stored) => {
+      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
+        count: 1,
+      });
+
+      await service.updatePurchaseOrder('po-1', { supplierNote: input });
+
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'po-1',
+          tenant_id: 'tenant-1',
+          status: PurchaseOrderStatus.DRAFT,
+        },
+        data: { supplier_note: stored },
+      });
+    });
+
+    it('WHEN the order is no draft any more THEN the remark is rejected with 409', async () => {
+      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
+        count: 0,
+      });
+      await expect(
+        service.updatePurchaseOrder('po-1', { supplierNote: 'x' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
   describe('updatePurchaseOrder (retargeting)', () => {
     it('retargets purchase order when in DRAFT and caller has target site membership', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({

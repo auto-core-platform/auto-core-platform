@@ -21,6 +21,15 @@ export interface PurchaseOrderDocumentData {
     country: string | null;
     vatId: string | null;
   };
+  /** The ordering site; never falls back to the company address (AUT-3299). */
+  delivery: {
+    name: string;
+    street: string | null;
+    zipCity: string | null;
+  };
+  supplierNote: string | null;
+  /** The signed-in person; null for callers without a user record. */
+  contact: { name: string | null; email: string } | null;
   lines: {
     position: number;
     vendorArticleNo: string | null;
@@ -53,6 +62,11 @@ export const PURCHASE_ORDER_LABELS = {
     sum: 'Gesamtsumme netto',
     delivery: 'Liefertermin',
     deliveryAsAgreed: 'nach Vereinbarung',
+    billTo: 'Rechnung an',
+    shipTo: 'Lieferung an',
+    note: 'Bemerkung',
+    contact: 'Ansprechpartner',
+    address: 'Lieferadresse',
   },
   en: {
     title: 'Purchase order',
@@ -70,6 +84,11 @@ export const PURCHASE_ORDER_LABELS = {
     sum: 'Total net',
     delivery: 'Delivery date',
     deliveryAsAgreed: 'as agreed',
+    billTo: 'Invoice to',
+    shipTo: 'Deliver to',
+    note: 'Remark',
+    contact: 'Contact',
+    address: 'Delivery address',
   },
 } as const;
 
@@ -81,6 +100,32 @@ export function formatPurchaseOrderDate(
   return new Intl.DateTimeFormat(language === 'de' ? 'de-AT' : 'en-GB', {
     timeZone,
   }).format(date);
+}
+
+export function formatPurchaseOrderContact(
+  contact: NonNullable<PurchaseOrderDocumentData['contact']>,
+): string {
+  return [contact.name, contact.email].filter(Boolean).join(', ');
+}
+
+/** Delivery address, remark and contact as their own e-mail paragraph. */
+function emailDetails(
+  data: PurchaseOrderDocumentData,
+  language: DisplayLanguage,
+): string[] {
+  const t = PURCHASE_ORDER_LABELS[language];
+  const { delivery, supplierNote, contact } = data;
+  const address = [delivery.name, delivery.street, delivery.zipCity]
+    .filter(Boolean)
+    .join(', ');
+  return [
+    `${t.address}: ${address}`,
+    ...(supplierNote ? [`${t.note}: ${supplierNote}`] : []),
+    ...(contact
+      ? [`${t.contact}: ${formatPurchaseOrderContact(contact)}`]
+      : []),
+    '',
+  ];
 }
 
 export function buildPurchaseOrderEmail(
@@ -95,6 +140,7 @@ export function buildPurchaseOrderEmail(
         '',
         `please find our purchase order ${data.orderNumber} attached as PDF.`,
         '',
+        ...emailDetails(data, language),
         `Kind regards`,
         data.buyer.name,
       ].join('\n'),
@@ -107,6 +153,7 @@ export function buildPurchaseOrderEmail(
       '',
       `anbei erhalten Sie unsere Bestellung ${data.orderNumber} als PDF.`,
       '',
+      ...emailDetails(data, language),
       'Freundliche Grüße',
       data.buyer.name,
     ].join('\n'),
@@ -146,6 +193,7 @@ interface OrderInput {
   order_number: string;
   createdAt: Date;
   expected_delivery_date: Date | null;
+  supplier_note?: string | null;
   vendor: {
     name: string;
     email: string | null;
@@ -158,6 +206,9 @@ interface OrderInput {
   };
   site: {
     name: string;
+    address_street?: string | null;
+    address_zip?: string | null;
+    address_city?: string | null;
     legal_entity: {
       name: string;
       address_street: string | null;
@@ -202,9 +253,21 @@ function buildBuyer(
   };
 }
 
+function buildDelivery(
+  site: OrderInput['site'],
+): PurchaseOrderDocumentData['delivery'] {
+  return {
+    name: site?.name ?? '',
+    street: site?.address_street || null,
+    zipCity:
+      [site?.address_zip, site?.address_city].filter(Boolean).join(' ') || null,
+  };
+}
+
 export function buildPurchaseOrderDocumentData(
   order: OrderInput,
   articleNoByItem: Map<string, string>,
+  contact: PurchaseOrderDocumentData['contact'] = null,
 ): PurchaseOrderDocumentData {
   let total = new Prisma.Decimal(0);
   // AUT-4581: the document shows what was ordered; replacement lines are not part of the order.
@@ -251,6 +314,9 @@ export function buildPurchaseOrderDocumentData(
       country: order.vendor.address_country ?? null,
       vatId: order.vendor.vat_id ?? null,
     },
+    delivery: buildDelivery(order.site),
+    supplierNote: order.supplier_note || null,
+    contact,
     lines,
     total: formatMoney(total),
     deliveryDate: order.expected_delivery_date,

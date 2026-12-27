@@ -14,6 +14,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { DeliveryAddressNotice } from "./DeliveryAddressNotice";
+import { useSupplierNote } from "./use-supplier-note";
 import { MissingCostNotice } from "./MissingCostNotice";
 import { getErrorMessage } from "@/lib/error-utils";
 import { triggerBlobDownload } from "@/lib/download";
@@ -40,6 +43,7 @@ export function PurchaseOrderSendDialog({
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const send = useSendPurchaseOrder();
+  const note = useSupplierNote(po, open);
 
   useEffect(() => {
     if (open) setRecipient(po.vendor?.email ?? "");
@@ -49,6 +53,7 @@ export function PurchaseOrderSendDialog({
     setIsPreviewing(true);
     try {
       if ((await beforeSend()) === false) return;
+      await note.save();
       const blob = await fetchPurchaseOrderPdf(po.id, language);
       triggerBlobDownload(blob, `${po.order_number}.pdf`);
     } catch (error: unknown) {
@@ -65,9 +70,27 @@ export function PurchaseOrderSendDialog({
     setIsSubmitting(true);
     try {
       if ((await beforeSend()) === false) return;
+      await note.save();
       await send.mutateAsync({ id: po.id, recipientEmail: email, language });
       toast.success(t("purchaseOrders.detail.send.sent", { email }));
       onOpenChange(false);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t("purchaseOrders.detail.send.sendFailed")));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const markOnly = () => {
+    onOpenChange(false);
+    onMarkOnly();
+  };
+
+  const saveNoteAndMarkOnly = async () => {
+    setIsSubmitting(true);
+    try {
+      await note.save();
+      markOnly();
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("purchaseOrders.detail.send.sendFailed")));
     } finally {
@@ -93,6 +116,17 @@ export function PurchaseOrderSendDialog({
             onChange={(event) => setRecipient(event.target.value)}
           />
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="po-send-note">{t("purchaseOrders.detail.send.note")}</Label>
+          <Textarea
+            id="po-send-note"
+            maxLength={500}
+            rows={3}
+            value={note.value}
+            onChange={(event) => note.setValue(event.target.value)}
+          />
+        </div>
+        <DeliveryAddressNotice site={po.site} />
         <MissingCostNotice items={po.items} context="send" />
         <DialogFooter className="gap-2 max-sm:flex-col">
           <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={preview} disabled={isPreviewing}>
@@ -103,10 +137,7 @@ export function PurchaseOrderSendDialog({
             variant="outline"
             className="max-sm:min-h-11"
             disabled={isSubmitting}
-            onClick={() => {
-              onOpenChange(false);
-              onMarkOnly();
-            }}
+            onClick={() => (note.isDirty ? void saveNoteAndMarkOnly() : markOnly())}
           >
             {t("purchaseOrders.detail.send.markOnly")}
           </Button>

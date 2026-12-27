@@ -212,6 +212,26 @@ export function useUpdatePODeliveryDate() {
   });
 }
 
+/** AUT-3299: saves (or clears with `null`) the remark to the supplier on a draft order. */
+export function useUpdatePurchaseOrderNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "update-supplier-note"],
+    mutationFn: async ({ id, supplierNote }: { id: string; supplierNote: string | null }) => {
+      const res = await fetchWithAuth(`${PO_API}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ supplierNote }),
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.noteFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, { id }) => queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) }),
+  });
+}
+
 export function usePurchaseOrderReceipts(orderId: string | undefined) {
   return useQuery<PurchaseReceipt[]>({
     queryKey: purchaseOrderKeys.receipts(orderId ?? ""),

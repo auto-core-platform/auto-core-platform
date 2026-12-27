@@ -754,7 +754,29 @@ export async function executeUpdatePurchaseOrder(
     );
   }
 
+  if (dto.supplierNote !== undefined) {
+    await updateSupplierNote(prisma, tenantId, existing.id, dto.supplierNote);
+  }
+
   return executeFindOnePurchaseOrder(prisma, tenantId, authorizedSiteIds, id);
+}
+
+/** AUT-3299: the supplier reads the remark with the order, so it is fixed once the order is sent. */
+async function updateSupplierNote(
+  prisma: PrismaService,
+  tenantId: string,
+  id: string,
+  note: string | null,
+) {
+  const result = await prisma.purchaseOrder.updateMany({
+    where: { id, tenant_id: tenantId, status: PurchaseOrderStatus.DRAFT },
+    data: { supplier_note: note?.trim() || null },
+  });
+  if (result.count === 0) {
+    throw new ConflictException(
+      'The remark can only be changed on a draft purchase order.',
+    );
+  }
 }
 
 /** `YYYY-MM-DD` to a calendar day; rejects impossible dates such as 2026-02-31. */

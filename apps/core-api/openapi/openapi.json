@@ -54285,6 +54285,32 @@
           "number"
         ]
       },
+      "PurchaseOrderDeliverySiteDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "address_street",
+          "address_zip",
+          "address_city"
+        ]
+      },
       "PurchaseOrderResponseDto": {
         "type": "object",
         "properties": {
@@ -54349,6 +54375,21 @@
             "type": "string",
             "nullable": true,
             "description": "Reason given when the order was cancelled."
+          },
+          "supplier_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Remark to the supplier, printed on the PDF and e-mail."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Ordering site (delivery address). Detail only.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderDeliverySiteDto"
+              }
+            ]
           }
         },
         "required": [
@@ -54812,6 +54853,12 @@
             "example": "2026-12-24",
             "nullable": true,
             "format": "date"
+          },
+          "supplierNote": {
+            "type": "string",
+            "description": "Remark to the supplier (DRAFT only); null or blank clears it.",
+            "nullable": true,
+            "maxLength": 500
           }
         }
       },

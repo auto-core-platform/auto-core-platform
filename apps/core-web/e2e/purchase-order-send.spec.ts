@@ -15,10 +15,10 @@ const PO_ID = "po-send-1";
 const VENDOR_ID = "vendor-send-1";
 const SEND = DE_FINANCE.purchaseOrders.detail.send;
 
-type Captured = { sendBody: Record<string, string> | null; markAsSentCalls: number; sendCalls: number };
+type Captured = { noteBody: unknown; sendBody: Record<string, string> | null; markAsSentCalls: number; sendCalls: number };
 
 async function mockDraftOrder(page: Page, sendResponse: { status: number; body: unknown }): Promise<Captured> {
-  const captured: Captured = { sendBody: null, markAsSentCalls: 0, sendCalls: 0 };
+  const captured: Captured = { noteBody: null, sendBody: null, markAsSentCalls: 0, sendCalls: 0 };
   const vendor = createMockVendor({ id: VENDOR_ID, name: "Beispiel Teilehandel", email: "sales@teilehandel.example" });
   let order = createMockPurchaseOrder({
     id: PO_ID,
@@ -26,6 +26,7 @@ async function mockDraftOrder(page: Page, sendResponse: { status: number; body: 
     status: "DRAFT",
     vendor_id: VENDOR_ID,
     vendor,
+    site: { name: "Graz", address_street: null, address_zip: null, address_city: null },
     items: [
       {
         id: "item-1",
@@ -41,7 +42,11 @@ async function mockDraftOrder(page: Page, sendResponse: { status: number; body: 
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
   };
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(() => order));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), async (route) => {
+    if (route.request().method() !== "PATCH") return json(() => order)(route);
+    captured.noteBody = route.request().postDataJSON();
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(order) });
+  });
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor])));
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(() => createMockListResponse([createMockInventoryItem()])));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json(() => []));
@@ -80,7 +85,12 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
       await expect(recipient).toHaveValue("sales@teilehandel.example");
       await expect(page.getByRole("button", { name: SEND.preview })).toBeVisible();
       await expect(page.getByRole("button", { name: SEND.markOnly })).toBeVisible();
+      // AUT-3299: remark field and the warning about the site's missing address.
+      await page.getByLabel(SEND.note).fill("bitte vor 10 Uhr");
+      const addAddress = page.getByRole("link", { name: SEND.addAddress });
+      await expect(addAddress).toHaveAttribute("href", "/settings/sites");
       if (width === 375) {
+        expect((await addAddress.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         for (const name of [SEND.preview, SEND.markOnly, SEND.submit]) {
           const box = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
           expect(box.height, name).toBeGreaterThanOrEqual(44);
@@ -91,6 +101,7 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
 
       await page.getByRole("button", { name: SEND.submit, exact: true }).click();
       await expect(page.getByText(SEND.sent.replace("{{email}}", "sales@teilehandel.example"))).toBeVisible();
+      expect(captured.noteBody).toEqual({ supplierNote: "bitte vor 10 Uhr" });
       expect(captured.sendBody).toMatchObject({ recipientEmail: "sales@teilehandel.example", language: "de" });
       expect(captured.markAsSentCalls).toBe(0);
       await testInfo.attach(`purchase-order-sent-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
