@@ -51,11 +51,11 @@ export default function WorkshopPickList() {
 
   const rows = useMemo(() => (responseData?.data ?? []).map(toPickQueueRow), [responseData])
 
-  const cancelledBoxes = useMemo(
-    () => rows.filter((row) => row.cancelled).map((row) => ({ orderId: row.id, orderNo: row.orderNo })),
+  const waitingBoxes = useMemo(
+    () => rows.filter((row) => row.boxToReturn).map((row) => ({ orderId: row.id, orderNo: row.orderNo })),
     [rows],
   )
-  const boxReturn = usePickBoxReturn(cancelledBoxes)
+  const boxReturn = usePickBoxReturn(waitingBoxes)
 
   const columns: ColumnDef<WorkshopPickQueueRow>[] = [
     {
@@ -92,7 +92,7 @@ export default function WorkshopPickList() {
           stagingLocationId={row.original.stagingLocationId}
           stage={row.original.stage}
           returnButton={
-            row.original.cancelled ? (
+            row.original.boxToReturn ? (
               <PickBoxReturnButton orderId={row.original.id} boxReturn={boxReturn} access={access} />
             ) : undefined
           }

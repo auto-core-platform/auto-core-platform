@@ -5898,6 +5898,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/abort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop started work with a reason; bill nothing or the clocked time (AUT-3202) */
+        post: operations["WorkshopController_abortOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/create-invoice": {
         parameters: {
             query?: never;
@@ -25798,6 +25815,14 @@ export interface components {
             vehicle_handed_over_at?: string | null;
             /**
              * Format: date-time
+             * @description Set when started work was stopped (AUT-3202).
+             */
+            aborted_at?: string | null;
+            abort_reason?: string | null;
+            /** @enum {string|null} */
+            abort_charge?: "NOTHING" | "TIME" | null;
+            /**
+             * Format: date-time
              * @description Set while the customer has the car (AUT-4621).
              */
             car_with_customer_since?: string | null;
@@ -26065,6 +26090,10 @@ export interface components {
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
             /** @description Set when the order has a confirmed online booking and a future appointment. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
+            /** @description Clocked minutes on the order, running times included. */
+            trackedMinutes: number;
+            /** @description Rate of a labor line on the order, offered for "bill time". */
+            suggestedHourlyRate: number | null;
         };
         CancelWorkshopOrderReturnLocationDto: {
             /** Format: uuid */
@@ -26084,6 +26113,25 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
+        };
+        AbortWorkshopOrderDto: {
+            /**
+             * Format: uuid
+             * @description Fallback return bin ID for staged parts when no per-reservation override is given.
+             */
+            returnLocationId?: string;
+            /** @description Per-reservation return bin overrides for staged parts. */
+            returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+            reason: string;
+            /**
+             * @description NOTHING cancels the order; TIME completes it with the clocked time.
+             * @enum {string}
+             */
+            charge: "NOTHING" | "TIME";
+            /** @description Net hourly rate; required for TIME. */
+            hourlyRate?: number;
+            /** @description Text of the invoice line, followed by the task title; required for TIME. */
+            timeLineLabel?: string;
         };
         SupplementaryBillingResponseDto: {
             id: string;
@@ -49489,6 +49537,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CancelWorkshopOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_abortOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbortWorkshopOrderDto"];
             };
         };
         responses: {

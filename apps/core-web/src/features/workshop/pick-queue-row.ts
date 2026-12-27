@@ -16,7 +16,8 @@ export interface WorkshopPickQueueRow {
   stagingProgress: PickStagingProgress
   stagingLocationId: string | null
   stage: 'PLANNED' | 'RETURN' | null
-  cancelled: boolean
+  /** The order ended (cancelled or work stopped): its box only has to be confirmed as put back. */
+  boxToReturn: boolean
   pickProgress: { open: number; total: number }
 }
 
@@ -32,7 +33,7 @@ export function toPickQueueRow(order: PickQueueOrder): WorkshopPickQueueRow {
     stagingProgress: getPickStagingProgress(order),
     stagingLocationId: order.stagingLocationId ?? null,
     stage: order.pick_stage ?? null,
-    cancelled: order.status === 'CANCELLED',
+    boxToReturn: order.status === 'CANCELLED' || Boolean(order.aborted_at),
     pickProgress: getPickProgress(order),
   }
 }

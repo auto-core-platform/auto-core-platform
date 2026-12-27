@@ -21,6 +21,7 @@ export function useRemoveInvoiceLineWithUndo(editor: LineEditor) {
   const { items, removeItem, restoreItem } = editor
   const [pendingUndos, setPendingUndos] = useState(0)
   const toastIdsRef = useRef<Array<string | number>>([])
+  const undoEndersRef = useRef<Array<() => void>>([])
 
   // Leaving the editor ends the undo option: the toast would restore into a page that is gone.
   useEffect(
@@ -37,6 +38,7 @@ export function useRemoveInvoiceLineWithUndo(editor: LineEditor) {
       removeItem(index)
       setPendingUndos((count) => count + 1)
       let closed = false
+      let ended = false
       // sonner reports a timeout or a dismiss, but not a click on the action button.
       const close = () => {
         if (closed) return
@@ -47,6 +49,8 @@ export function useRemoveInvoiceLineWithUndo(editor: LineEditor) {
         t('invoiceEditor.lineItemsTable.lineRemoved'),
         t('invoiceEditor.lineItemsTable.undoRemoveLine'),
         () => {
+          // The toast can still be clicked while it fades out.
+          if (ended) return
           restoreItem(removed, index)
           close()
         },
@@ -54,9 +58,19 @@ export function useRemoveInvoiceLineWithUndo(editor: LineEditor) {
         close,
       )
       toastIdsRef.current.push(toastId)
+      undoEndersRef.current.push(() => {
+        ended = true
+        toast.dismiss(toastId)
+        close()
+      })
     },
     [items, removeItem, restoreItem, t],
   )
 
-  return { removeItemWithUndo, hasPendingUndo: pendingUndos > 0 }
+  /** Ends every open undo option: call before the removal is saved on purpose. */
+  const endUndos = useCallback(() => {
+    for (const end of undoEndersRef.current.splice(0)) end()
+  }, [])
+
+  return { removeItemWithUndo, endUndos, hasPendingUndo: pendingUndos > 0 }
 }

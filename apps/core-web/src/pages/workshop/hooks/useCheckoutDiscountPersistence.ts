@@ -6,6 +6,7 @@ import { useUpdateInvoiceDiscount } from '@/api/invoices'
 import { invoiceKeys } from '@/api/sales'
 import type { Invoice } from '@/api/types'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
+import { useInvoiceDraftPreview } from '@/pages/sales/useInvoiceDraftPreview'
 import { getErrorMessage } from '@/lib/error-utils'
 import { isDraftStale } from '../components/draft-stale'
 import { changedDiscounts, hasUnplacedDiscount, unsavedDiscountUpdates, type CheckoutRows } from './checkout-discount-save'
@@ -151,6 +152,8 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
   }
 
   const leaveDialogProps = useDiscountLeaveGuard(save, hasUnsaved)
+  // AUT-3336: the draft preview opens only once an entered discount is stored.
+  const preview = useInvoiceDraftPreview(latest.invoiceId, save)
 
   return {
     save,
@@ -159,5 +162,6 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
     saveToNewDrafts,
     saveAround,
     leaveDialogProps,
+    preview,
   }
 }
