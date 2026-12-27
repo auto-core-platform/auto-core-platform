@@ -1927,6 +1927,50 @@ describe('PurchaseOrderDetail behavior', () => {
     })
   })
 
+  describe('supplier not informed (AUT-3294)', () => {
+    const sentOrder = { ...draftPurchaseOrder, status: 'SENT' as const, sent_at: '2026-08-19T00:00:00.000Z' }
+    const actions = deFinance.actions
+    const outdated = deFinance.purchaseOrders.detail.supplierOutdated
+
+    beforeEach(() => {
+      asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    })
+
+    it('WHEN a sent order was changed THEN the header says so and offers to send the change', () => {
+      setPo({ ...sentOrder, supplier_change_pending: true })
+      renderPage()
+
+      expect(screen.getByTestId('po-supplier-outdated')).toHaveTextContent(outdated.changed)
+      fireEvent.click(screen.getByRole('button', { name: actions.sendChange }))
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getByRole('button', { name: deFinance.purchaseOrders.detail.send.byPhone })).toBeInTheDocument()
+    })
+
+    it('WHEN nothing changed THEN there is no hint and the order can be sent again', () => {
+      setPo(sentOrder)
+      renderPage()
+
+      expect(screen.queryByTestId('po-supplier-outdated')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: actions.resend })).toBeInTheDocument()
+    })
+
+    it('WHEN a sent order was cancelled THEN the header offers to send the cancellation', () => {
+      setPo({ ...sentOrder, status: 'CANCELLED', supplier_change_pending: true })
+      renderPage()
+
+      expect(screen.getByTestId('po-supplier-outdated')).toHaveTextContent(outdated.cancelled)
+      expect(screen.getByRole('button', { name: actions.sendCancellation })).toBeInTheDocument()
+    })
+
+    it('WHEN the role may not send THEN no send button shows', () => {
+      roleMock.role = 'DEMO'
+      setPo({ ...sentOrder, supplier_change_pending: true })
+      renderPage()
+
+      expect(screen.queryByRole('button', { name: actions.sendChange })).not.toBeInTheDocument()
+    })
+  })
+
   describe('palette ?action= handoff (Scenario 4)', () => {
     const renderAt = (entry: string) =>
       render(

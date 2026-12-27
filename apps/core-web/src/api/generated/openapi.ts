@@ -843,8 +843,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** E-mail the purchase order PDF to the vendor and mark it sent */
+        /** E-mail the order PDF to the vendor: first send, or again as change or cancellation */
         post: operations["PurchaseController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/supplier-informed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Note that the vendor was told about a change on the phone */
+        post: operations["PurchaseController_supplierInformed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17703,6 +17720,8 @@ export interface components {
             expected_delivery_date: string | null;
             /** Format: date-time */
             sent_at: string | null;
+            /** @description Changed or cancelled after sending and the vendor was not told yet. */
+            supplier_change_pending?: boolean;
             /** @description Purchase bills (not cancelled) billing lines of this order. Detail only. */
             invoices?: components["schemas"]["PurchaseOrderInvoiceRefDto"][];
             /**
@@ -17821,7 +17840,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_RESENT" | "CHANGE_SENT" | "CANCELLATION_SENT" | "SUPPLIER_INFORMED_BY_PHONE" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -39692,6 +39711,27 @@ export interface operations {
                 "application/json": components["schemas"]["SendPurchaseOrderDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_supplierInformed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

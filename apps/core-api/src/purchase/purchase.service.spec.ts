@@ -1374,7 +1374,17 @@ describe('PurchaseService', () => {
 
       await service.deleteItemFromPurchaseOrder('po-1', 'item-1');
 
-      expect(mockPrismaService.purchaseOrder.updateMany).not.toHaveBeenCalled();
+      // No status change; only the note that the supplier has an old version (AUT-3294).
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: 'po-1', tenant_id: 'tenant-1' },
+        data: {
+          supplier_change_pending: true,
+          supplier_change_since: new Date('2026-12-14T10:00:00.000Z'),
+        },
+      });
     });
   });
 
@@ -1432,6 +1442,8 @@ describe('PurchaseService', () => {
               status: PurchaseOrderStatus.CANCELLED,
               cancelled_at: expect.any(Date),
               cancel_reason: 'Lieferant liefert nicht mehr',
+              supplier_change_pending: true,
+              supplier_change_since: sentAt,
             },
           },
         );

@@ -5,12 +5,17 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ConflictException,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { assertVendorActiveForOrdering } from './purchase-order-guards.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
-import { AuditLogAction, PurchaseOrderStatus } from '@prisma/client';
+import {
+  AuditLogAction,
+  PurchaseOrderStatus,
+  type Prisma,
+} from '@prisma/client';
 import * as Sentry from '@sentry/node';
 import { AuditService } from '../audit/audit.service.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
@@ -24,13 +29,41 @@ import {
   buildPurchaseOrderEmail,
   buildPurchaseOrderDocumentData,
   type PurchaseOrderDocumentData,
+  type PurchaseOrderNotice,
 } from './purchase-order-document.data.js';
 import { loadSupplierNumbers } from './purchase-order-supplier-numbers.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
+import {
+  canInformSupplier,
+  loadSupplierChanges,
+} from './purchase-order-supplier-change.js';
 import { deliverPurchaseEmail } from './purchase-email.js';
 import { PurchaseService } from './purchase.service.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { buildPurchaseOrderDocument } from './purchase-order-document.document.js';
+
+interface SendState {
+  order_number: string;
+  status: PurchaseOrderStatus;
+  without_order: boolean;
+  supplier_change_pending: boolean;
+  updatedAt: Date;
+}
+
+const RESEND_EVENTS = {
+  order: 'PURCHASE_ORDER_RESENT',
+  change: 'PURCHASE_ORDER_CHANGE_SENT',
+  cancellation: 'PURCHASE_ORDER_CANCEL_SENT',
+} as const;
+
+const asLine = (item: { id: string }) => ({ catalog_item_id: item.id });
+
+function resendNotAllowed() {
+  return new ConflictException({
+    code: CODES.PURCHASE_ORDER_RESEND_NOT_ALLOWED,
+    message: 'This purchase order cannot be sent to the supplier again.',
+  });
+}
 
 /** Renders the purchase order PDF and sends it to the vendor (AUT-1568). Everything is tenant and site scoped. */
 @Injectable()
@@ -70,13 +103,11 @@ export class PurchaseOrderDispatchService {
   }
 
   async send(id: string, dto: SendPurchaseOrderDto) {
-    const language = dto.language ?? 'de';
-    const status = await this.currentStatus(id);
-    if (status !== PurchaseOrderStatus.DRAFT) {
-      throw new BadRequestException(
-        'Only DRAFT purchase orders can be marked as sent',
-      );
+    const order = await this.sendState(id);
+    if (order.status !== PurchaseOrderStatus.DRAFT) {
+      return this.sendAgain(id, order, dto);
     }
+    const language = dto.language ?? 'de';
     await this.assertVendorActive(id);
     const loaded = await this.loadDocumentData(id);
     if (loaded.lines.length === 0) {
@@ -85,6 +116,75 @@ export class PurchaseOrderDispatchService {
         message: 'Add at least one item before marking the order as sent.',
       });
     }
+    const { recipient, data } = await this.email(loaded, dto, language);
+
+    const updated = await this.purchaseService.markAsSent(id);
+    await this.audit.recordTenantMutation({
+      entityType: 'PurchaseOrder',
+      entityId: id,
+      action: AuditLogAction.UPDATE,
+      after: {
+        event: 'PURCHASE_ORDER_EMAILED',
+        orderNumber: data.orderNumber,
+        recipient,
+        sentAt: new Date().toISOString(),
+      },
+    });
+    return updated;
+  }
+
+  /** AUT-3294: a sent order goes out again, as a change or cancellation when the supplier's version is outdated. */
+  private async sendAgain(
+    id: string,
+    order: SendState,
+    dto: SendPurchaseOrderDto,
+  ) {
+    if (!canInformSupplier(order)) throw resendNotAllowed();
+    const loadedAt = new Date();
+    const loaded = await this.loadDocumentData(id);
+    // A deactivated vendor still hears about changes, but gets no order again (AUT-2574).
+    if (!loaded.notice) await this.assertVendorActive(id);
+    const { recipient, data } = await this.email(
+      loaded,
+      dto,
+      dto.language ?? 'de',
+    );
+    await this.markInformed(this.prisma, id, order, loadedAt);
+    await this.recordSupplierContact(this.prisma, id, {
+      event: RESEND_EVENTS[data.notice ?? 'order'],
+      orderNumber: data.orderNumber,
+      recipient,
+      sentAt: loadedAt.toISOString(),
+    });
+    return this.purchaseService.findOne(id);
+  }
+
+  /** AUT-3294: the supplier heard about the change or cancellation on the phone. */
+  async recordPhoneInformed(id: string) {
+    const order = await this.sendState(id);
+    if (!order.supplier_change_pending || !canInformSupplier(order)) {
+      throw new ConflictException({
+        code: CODES.PURCHASE_ORDER_NOTHING_TO_REPORT,
+        message: 'There is no change the supplier still has to hear about.',
+      });
+    }
+    const informedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await this.markInformed(tx, id, order, informedAt);
+      await this.recordSupplierContact(tx, id, {
+        event: 'PURCHASE_ORDER_PHONE_INFORMED',
+        orderNumber: order.order_number,
+        informedAt: informedAt.toISOString(),
+      });
+    });
+    return this.purchaseService.findOne(id);
+  }
+
+  private async email(
+    loaded: PurchaseOrderDocumentData,
+    dto: SendPurchaseOrderDto,
+    language: DisplayLanguage,
+  ) {
     const recipient = (dto.recipientEmail ?? loaded.vendor.email ?? '').trim();
     if (!isPlainEmailAddress(recipient)) {
       throw new BadRequestException({
@@ -102,30 +202,63 @@ export class PurchaseOrderDispatchService {
       attachment: { filename, content: pdf },
       idempotencyKey: `purchase-order-${data.orderNumber}-${Date.now()}`,
     });
-
-    const updated = await this.purchaseService.markAsSent(id);
-    await this.audit.recordTenantMutation({
-      entityType: 'PurchaseOrder',
-      entityId: id,
-      action: AuditLogAction.UPDATE,
-      after: {
-        event: 'PURCHASE_ORDER_EMAILED',
-        orderNumber: data.orderNumber,
-        recipient,
-        sentAt: new Date().toISOString(),
-      },
-    });
-    return updated;
+    return { recipient, data };
   }
 
-  private async currentStatus(id: string): Promise<PurchaseOrderStatus> {
+  private async markInformed(
+    client: Pick<Prisma.TransactionClient, 'purchaseOrder'>,
+    id: string,
+    order: SendState,
+    informedAt: Date,
+  ): Promise<void> {
+    const [tenantId, siteId] = await this.scope();
+    const where = { id, tenant_id: tenantId, site_id: siteId };
+    // Changed again while the message went out: that change stays pending.
+    const { count } = await client.purchaseOrder.updateMany({
+      where: { ...where, updatedAt: order.updatedAt },
+      data: {
+        supplier_change_pending: false,
+        supplier_informed_at: informedAt,
+      },
+    });
+    if (count === 0) {
+      await client.purchaseOrder.updateMany({
+        where,
+        data: { supplier_informed_at: informedAt },
+      });
+    }
+  }
+
+  private async recordSupplierContact(
+    client: Pick<PrismaService, 'auditLog'>,
+    id: string,
+    after: Record<string, string>,
+  ): Promise<void> {
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'PurchaseOrder',
+        entityId: id,
+        action: AuditLogAction.UPDATE,
+        after,
+      },
+      client,
+    );
+  }
+
+  private async sendState(id: string): Promise<SendState> {
     const [tenantId, siteId] = await this.scope();
     const order = await this.prisma.purchaseOrder.findFirst({
       where: { id, tenant_id: tenantId, site_id: siteId },
-      select: { status: true },
+      select: {
+        order_number: true,
+        status: true,
+        without_order: true,
+        supplier_change_pending: true,
+        updatedAt: true,
+      },
     });
     if (!order) throw new NotFoundException('Purchase Order not found');
-    return order.status;
+    return order;
   }
 
   private async scope(): Promise<[string, string]> {
@@ -164,10 +297,53 @@ export class PurchaseOrderDispatchService {
     });
     if (!order) throw new NotFoundException('Purchase Order not found');
 
-    return buildPurchaseOrderDocumentData(
-      order,
-      await loadSupplierNumbers(this.prisma, tenantId, order),
+    const notice = await this.loadNotice(tenantId, order);
+    const articleNumbers = await loadSupplierNumbers(this.prisma, tenantId, {
+      ...order,
+      items: [...order.items, ...(notice?.removedItems ?? []).map(asLine)],
+    });
+    return buildPurchaseOrderDocumentData(order, articleNumbers, notice);
+  }
+
+  private async loadNotice(
+    tenantId: string,
+    order: {
+      id: string;
+      status: PurchaseOrderStatus;
+      supplier_change_since: Date | null;
+      items: { id: string; quantity: unknown; unit_cost: unknown }[];
+    },
+  ): Promise<PurchaseOrderNotice | undefined> {
+    if (order.status === PurchaseOrderStatus.CANCELLED) {
+      return { kind: 'cancellation' };
+    }
+    if (!order.supplier_change_since) return undefined;
+    const changes = await loadSupplierChanges(
+      this.prisma,
+      tenantId,
+      order.id,
+      order.supplier_change_since,
+      order.items,
     );
+    // Changed back to what the supplier has: it is just the order again.
+    if (changes.marks.size === 0 && changes.removed.length === 0) {
+      return undefined;
+    }
+    const catalogItems = await this.prisma.catalogItem.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: changes.removed.map((line) => line.catalog_item_id) },
+      },
+      select: { id: true, sku: true, name: true, unit: true },
+    });
+    const byId = new Map(catalogItems.map((item) => [item.id, item]));
+    return {
+      kind: 'change',
+      changes,
+      removedItems: changes.removed.flatMap(
+        (line) => byId.get(line.catalog_item_id) ?? [],
+      ),
+    };
   }
 
   private async renderDocument(

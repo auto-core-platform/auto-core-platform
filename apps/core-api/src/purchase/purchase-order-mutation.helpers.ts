@@ -48,6 +48,7 @@ import {
   toPurchaseOrderItemNestedCreateData,
 } from './purchase-order-guards.helpers.js';
 import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
+import { markSupplierOutdated } from './purchase-order-supplier-change.js';
 import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
@@ -284,6 +285,7 @@ export async function executeAddItemsToPurchaseOrder(
       );
     }
     await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', created);
+    await markSupplierOutdated(tx, tenantId, po);
 
     return syncPurchaseOrderStatusAndFetch(
       tx,
@@ -532,6 +534,7 @@ export async function executeDeleteItemFromPurchaseOrder(
   if (deleteResult.count === 0) {
     throw new NotFoundException('Purchase order item not found');
   }
+  await markSupplierOutdated(tx, tenantId, po);
 
   const updated = await syncPurchaseOrderStatusAndFetch(
     tx,
@@ -546,6 +549,20 @@ export async function executeDeleteItemFromPurchaseOrder(
   }
 
   return updated;
+}
+
+/** A save that repeats the stored values tells the supplier nothing new. */
+function changesSupplierLine(
+  item: { quantity: Prisma.Decimal; unit_cost: Prisma.Decimal | null },
+  updates: { quantity?: number; unitCost?: number },
+): boolean {
+  const differs = (stored: Prisma.Decimal | null, next?: number) =>
+    next !== undefined &&
+    (stored === null || !new Prisma.Decimal(stored).eq(next));
+  return (
+    differs(item.quantity, updates.quantity) ||
+    differs(item.unit_cost, updates.unitCost)
+  );
 }
 
 export async function executeUpdatePurchaseOrderItem(
@@ -642,6 +659,10 @@ export async function executeUpdatePurchaseOrderItem(
       );
     }
     throw new NotFoundException('Purchase order item not found');
+  }
+
+  if (changesSupplierLine(poItem, updates)) {
+    await markSupplierOutdated(tx, tenantId, po);
   }
 
   return syncPurchaseOrderStatusAndFetch(

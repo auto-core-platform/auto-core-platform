@@ -14,6 +14,7 @@ import { recomputeLinkedRequisitions } from './purchase-order-mutation.helpers.j
 import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
 import { releaseUndeliveredReservations } from './purchase-order-cancel-reservations.js';
 import { assertPurchaseOrderIsNotCompleted } from './purchase-order-guards.helpers.js';
+import { supplierOutdatedData } from './purchase-order-supplier-change.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 
 /** Sent and partially received orders are cancelled; a draft that was sent once (legacy rows) too. */
@@ -96,7 +97,11 @@ export async function executeCancelPurchaseOrder(
     from: order.status,
     to: PurchaseOrderStatus.CANCELLED,
     extraWhere: { site_id: siteId },
-    extraData: { cancelled_at: new Date(), cancel_reason: reason },
+    extraData: {
+      cancelled_at: new Date(),
+      cancel_reason: reason,
+      ...supplierOutdatedData(order),
+    },
     conflictMessage:
       'Purchase order status changed concurrently. Please refresh and try again.',
   });

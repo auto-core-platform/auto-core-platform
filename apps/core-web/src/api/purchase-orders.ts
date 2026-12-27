@@ -138,6 +138,27 @@ export function useSendPurchaseOrder() {
   });
 }
 
+/** AUT-3294: notes that the vendor was told about a change or cancellation on the phone. */
+export function useSupplierInformedByPhone() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "supplier-informed"],
+    mutationFn: async (id: string) => {
+      const res = await fetchWithAuth(`${PO_API}/${id}/supplier-informed`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.sendFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, id) => {
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    },
+  });
+}
+
 export async function fetchPurchaseOrderPdf(id: string, language: "de" | "en"): Promise<Blob> {
   const res = await fetchWithAuth(`${PO_API}/${id}/pdf?language=${language}`, { timeoutMs: EXPORT_REQUEST_TIMEOUT_MS });
   if (!res.ok) {

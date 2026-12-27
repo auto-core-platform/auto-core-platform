@@ -616,6 +616,7 @@ export const ENTITY_ACTION_IDS = {
   purchaseOrderFilterOverdue: 'purchaseOrder.filterOverdue',
   purchaseOrderMarkAsSent: 'purchaseOrder.markAsSent',
   purchaseOrderSend: 'purchaseOrder.send',
+  purchaseOrderResend: 'purchaseOrder.resend',
   purchaseOrderViewPdf: 'purchaseOrder.viewPdf',
   purchaseOrderCancel: 'purchaseOrder.cancel',
   purchaseOrderCreateBill: 'purchaseOrder.createBill',

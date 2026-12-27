@@ -1,6 +1,5 @@
 import { describe, expect, it, jest, beforeEach } from '@jest/globals';
 import {
-  BadRequestException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -177,20 +176,13 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(none.send).not.toHaveBeenCalled();
   });
 
-  it('rejects an invalid vendor address and a non-draft order', async () => {
+  it('rejects an invalid vendor address', async () => {
     const bad = build({
       order: { ...orderRow, vendor: { ...orderRow.vendor, email: 'nope' } },
     });
     await expect(bad.service.send('po-1', {})).rejects.toMatchObject({
       response: { code: 'PURCHASE_ORDER_RECIPIENT_INVALID' },
     });
-    const sent = build({
-      order: { ...orderRow, status: PurchaseOrderStatus.SENT },
-    });
-    await expect(sent.service.send('po-1', {})).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
-    expect(sent.send).not.toHaveBeenCalled();
   });
 
   it('rejects an order without lines and sends no e-mail', async () => {
@@ -228,6 +220,31 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     });
     expect(send).not.toHaveBeenCalled();
     expect(purchase.markAsSent).not.toHaveBeenCalled();
+  });
+
+  it('AUT-3294: refuses to send a completed order with nothing to report', async () => {
+    const done = build({
+      order: { ...orderRow, status: PurchaseOrderStatus.COMPLETED },
+    });
+    await expect(done.service.send('po-1', {})).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'PURCHASE_ORDER_RESEND_NOT_ALLOWED' },
+    });
+    expect(done.send).not.toHaveBeenCalled();
+  });
+
+  it('AUT-3294: sends no unchanged order again to an inactive vendor', async () => {
+    const inactive = build({
+      order: {
+        ...orderRow,
+        status: PurchaseOrderStatus.SENT,
+        vendor: { ...orderRow.vendor, is_active: false },
+      },
+    });
+    await expect(inactive.service.send('po-1', {})).rejects.toMatchObject({
+      response: { code: 'PURCHASE_ORDER_VENDOR_INACTIVE' },
+    });
+    expect(inactive.send).not.toHaveBeenCalled();
   });
 
   it('returns 404 for an order outside the tenant scope', async () => {

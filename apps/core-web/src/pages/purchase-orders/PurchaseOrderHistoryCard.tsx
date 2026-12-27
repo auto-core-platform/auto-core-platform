@@ -16,6 +16,11 @@ import {
 const EVENT_TITLE_KEYS = {
   ORDER_CREATED: "purchaseOrders.detail.history.event.ORDER_CREATED",
   ORDER_SENT: "purchaseOrders.detail.history.event.ORDER_SENT",
+  ORDER_RESENT: "purchaseOrders.detail.history.event.ORDER_RESENT",
+  CHANGE_SENT: "purchaseOrders.detail.history.event.CHANGE_SENT",
+  CANCELLATION_SENT: "purchaseOrders.detail.history.event.CANCELLATION_SENT",
+  SUPPLIER_INFORMED_BY_PHONE:
+    "purchaseOrders.detail.history.event.SUPPLIER_INFORMED_BY_PHONE",
   ORDER_CANCELLED: "purchaseOrders.detail.history.event.ORDER_CANCELLED",
   ITEM_ADDED: "purchaseOrders.detail.history.event.ITEM_ADDED",
   ITEM_REMOVED: "purchaseOrders.detail.history.event.ITEM_REMOVED",
@@ -124,10 +129,18 @@ function EventDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
   }
 }
 
+const EVENTS_WITHOUT_DETAIL: ReadonlySet<PurchaseOrderHistoryEvent["type"]> = new Set([
+  "ORDER_CREATED",
+  "ORDER_SENT",
+  "ORDER_RESENT",
+  "CHANGE_SENT",
+  "CANCELLATION_SENT",
+  "SUPPLIER_INFORMED_BY_PHONE",
+]);
+
 function HistoryEntry({ event }: { event: PurchaseOrderHistoryEvent }) {
   const { t } = useTranslation("finance");
-  const hasDetail =
-    event.type !== "ORDER_CREATED" && event.type !== "ORDER_SENT";
+  const hasDetail = !EVENTS_WITHOUT_DETAIL.has(event.type);
   const actor = event.actor?.isSystem
     ? t("purchaseOrders.detail.history.system")
     : (event.actor?.name ?? t("purchaseOrders.detail.history.unknownActor"));

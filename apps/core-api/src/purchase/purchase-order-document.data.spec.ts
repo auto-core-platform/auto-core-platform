@@ -335,3 +335,51 @@ describe('purchase order document data (AUT-1568)', () => {
     });
   });
 });
+
+describe('purchase order change and cancellation documents (AUT-3294)', () => {
+  const marked: PurchaseOrderDocumentData = {
+    ...data,
+    lines: [
+      {
+        ...data.lines[0],
+        mark: { kind: 'changed', quantityFrom: '55', unitCostFrom: '€ 4,00' },
+      },
+      { ...data.lines[1], mark: { kind: 'removed' } },
+    ],
+  };
+
+  it('names a change in title, subject and the changed lines, in both languages', () => {
+    const change = { ...marked, notice: 'change' as const };
+
+    expect(printed(change, 'de')).toContain(
+      'Änderung zu Bestellung PO-2026-0006',
+    );
+    expect(printed(change, 'de')).toContain(
+      'Ölfilter – GEÄNDERT (Menge bisher 55, EK bisher € 4,00)',
+    );
+    expect(printed(change, 'de')).toContain('Luftfilter – ENTFÄLLT');
+    expect(printed(change, 'en')).toContain(
+      'Ölfilter – CHANGED (previous qty 55, previous unit cost € 4,00)',
+    );
+    expect(buildPurchaseOrderEmail(change, 'de').subject).toBe(
+      'Änderung zu Bestellung PO-2026-0006 von Autohaus <Muster>',
+    );
+    expect(buildPurchaseOrderEmail(change, 'en').subject).toBe(
+      'Change to purchase order PO-2026-0006 from Autohaus <Muster>',
+    );
+  });
+
+  it('names a cancellation in subject and title, in both languages', () => {
+    const cancelled = { ...data, notice: 'cancellation' as const };
+
+    expect(buildPurchaseOrderEmail(cancelled, 'de').subject).toContain(
+      'Storno zu Bestellung PO-2026-0006',
+    );
+    expect(buildPurchaseOrderEmail(cancelled, 'en').subject).toContain(
+      'Cancellation of purchase order PO-2026-0006',
+    );
+    expect(printed(cancelled, 'en')).toContain(
+      'Cancellation of purchase order PO-2026-0006',
+    );
+  });
+});

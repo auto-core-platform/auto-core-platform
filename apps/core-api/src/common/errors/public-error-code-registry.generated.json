@@ -5166,6 +5166,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_NOTHING_TO_REPORT": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_NOT_FOUND": {
       "public": true,
       "params": []
@@ -5191,6 +5195,10 @@
       ]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_RESEND_NOT_ALLOWED": {
       "public": true,
       "params": []
     },

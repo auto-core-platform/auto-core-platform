@@ -3,6 +3,10 @@ import { ApiProperty } from '@nestjs/swagger';
 export const PURCHASE_ORDER_HISTORY_EVENT_TYPES = [
   'ORDER_CREATED',
   'ORDER_SENT',
+  'ORDER_RESENT',
+  'CHANGE_SENT',
+  'CANCELLATION_SENT',
+  'SUPPLIER_INFORMED_BY_PHONE',
   'ORDER_CANCELLED',
   'ITEM_ADDED',
   'ITEM_REMOVED',
