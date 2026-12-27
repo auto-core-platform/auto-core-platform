@@ -113474,6 +113474,47 @@
           "ERROR"
         ]
       },
+      "ImportRowChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "old": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "new": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "old",
+          "new"
+        ]
+      },
       "ImportJobRowDto": {
         "type": "object",
         "properties": {
@@ -113510,6 +113551,18 @@
           "normalized": {
             "type": "object",
             "nullable": true
+          },
+          "record_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "Readable name of the record of this row"
+          },
+          "changes": {
+            "description": "Fields an update row changes, only before the job is applied",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRowChangeDto"
+            }
           }
         },
         "required": [
@@ -113519,7 +113572,9 @@
           "entity_id",
           "errors",
           "warnings",
-          "normalized"
+          "normalized",
+          "record_label",
+          "changes"
         ]
       },
       "ImportJobRowsResponseDto": {

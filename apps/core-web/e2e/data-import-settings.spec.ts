@@ -666,6 +666,9 @@ test.describe('Data import settings wizard', () => {
           external_id: '100',
           action: 'UPDATE',
           entity_id: 'customer-1',
+          record_label: 'Franz Größl',
+          changes: [{ field: 'last_name', old: 'Groessl', new: 'Größl' }],
+          normalized: { first_name: 'Franz', last_name: 'Größl' },
           errors: [],
           warnings: [
             { code: 'IMPORT_CUSTOMER_BLOCK_KEPT', field: 'block_level', message: 'Block kept' },
@@ -701,6 +704,17 @@ test.describe('Data import settings wizard', () => {
     await expect(missingReason).toContainText(deErrors.codes.IMPORT_VALUE_REQUIRED)
     await missingReason.evaluate((cell) => cell.scrollIntoView({ block: 'center' }))
     await testInfo.attach('import-dry-run-customer-issues-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await expect(page.getByRole('cell', { name: DE_SETTINGS.dataImport.dryRun.filter.update })).toBeVisible()
+    const record = page.getByRole('button', { name: 'Franz Größl' })
+    await record.click()
+    await expect(page.getByTestId('dry-run-values-1')).toContainText('Größl')
+    await expect(page.getByTestId('dry-run-values-1').getByText('Nachname')).toBeInViewport()
+    await record.evaluate((button) => button.scrollIntoView({ block: 'center', inline: 'start' }))
+    await testInfo.attach('import-dry-run-record-values-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

@@ -285,3 +285,80 @@ describe('DataImportDryRunRows supplier look-alikes (AUT-3718)', () => {
     await changeUiLanguage('de')
   })
 })
+
+describe('DataImportDryRunRows readable records (AUT-3482)', () => {
+  const update = {
+    ...row(1, { first_name: 'Anna', last_name: 'Größl', type: 'PRIVATE', customer_id: 'internal' }),
+    action: 'UPDATE',
+    record_label: 'Anna Größl',
+    changes: [{ field: 'last_name', old: 'Groessl', new: 'Größl' }],
+  } as unknown as ImportJobRow
+
+  it.each([
+    ['de', 'Aktualisieren', 'Nachname: Groessl → Größl', 'Datensatz'],
+    ['en', 'Update', 'Last name: Groessl → Größl', 'Record'],
+  ] as const)('WHEN a row is an update THEN name, action and change show in %s', async (...expected) => {
+    const [language, action, change, column] = expected
+    await changeUiLanguage(language)
+    renderRows('CUSTOMER', [update])
+
+    expect(screen.getByRole('columnheader', { name: column })).toBeInTheDocument()
+    expect(screen.getByText(action)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anna Größl' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('dry-run-changes-1').textContent).toBe(change)
+    await changeUiLanguage('de')
+  })
+
+  it.each([
+    ['CREATE', 'Neu'],
+    ['SKIP', 'Überspringen'],
+    ['ERROR', 'Fehler'],
+  ])('WHEN the action is %s THEN it reads %s', (action, label) => {
+    renderRows('CUSTOMER', [{ ...row(1, null), action } as ImportJobRow])
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.queryByText(action)).toBeNull()
+  })
+
+  it('WHEN the record is clicked THEN all read values show with column names', () => {
+    renderRows('CUSTOMER', [update])
+    fireEvent.click(screen.getByRole('button', { name: 'Anna Größl' }))
+
+    const values = screen.getByTestId('dry-run-values-1').textContent
+    expect(values).toContain('NachnameGrößl')
+    expect(values).toContain('TypPrivat')
+    expect(values).not.toContain('internal')
+    fireEvent.click(screen.getByRole('button', { name: 'Anna Größl' }))
+    expect(screen.queryByTestId('dry-run-values-1')).toBeNull()
+  })
+
+  it('WHEN a row has no name and no values THEN the row number names it', () => {
+    renderRows('CUSTOMER', [row(1, null)])
+    fireEvent.click(screen.getByRole('button', { name: 'Zeile 1' }))
+    expect(screen.getByText('Keine gelesenen Werte')).toBeInTheDocument()
+  })
+
+  it('WHEN a price list row changes a price THEN cost and retail stand in the row', () => {
+    const priceRow = {
+      ...row(1, { supplier_article_no: 'A-1', cost_price: 12.5, retail_price: 125000 }),
+      action: 'UPDATE',
+      record_label: 'Filter · A-1',
+      changes: [{ field: 'cost_price', old: 10, new: 12.5 }],
+    } as unknown as ImportJobRow
+    render(
+      <DataImportDryRunRows
+        rows={[priceRow]}
+        isLoading={false}
+        entityType="SUPPLIER_PRICE_LIST"
+        thresholdPercent={20}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+      />,
+    )
+
+    const prices = screen.getByTestId('dry-run-prices-1').textContent?.replace(/\u00a0/g, ' ')
+    expect(prices).toContain('EK € 10,00 → € 12,50')
+    expect(prices).toContain('VK € 125.000,00')
+    expect(screen.queryByTestId('dry-run-changes-1')).toBeNull()
+  })
+})
