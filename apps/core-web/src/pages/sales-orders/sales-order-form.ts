@@ -165,19 +165,3 @@ export function vehicleOptionLabel(vehicle: VehicleOption): string {
   const plate = vehicle.plate?.trim()
   return plate ? `${plate} · ${makeModel}` : makeModel
 }
-
-export function toSalesOrderPayload(data: SalesOrderForm) {
-  return {
-    customer_id: data.customer_id,
-    vehicle_id: data.vehicle_id || null,
-    notes: data.notes,
-    items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
-      ...item,
-      ...(order_item_id ? { id: order_item_id } : {}),
-      quantity: Number(item.quantity),
-      unit_price: Number(item.unit_price),
-      ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
-      ...lineDiscountPayload({ ...item, line_discount_type, line_discount_value }),
-    })),
-  }
-}

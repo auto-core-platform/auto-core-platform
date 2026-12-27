@@ -24,6 +24,7 @@ import {
   calculateOrderSubtotal,
   EMPTY_LINE_DISCOUNT,
   getLineErrors,
+  lineDiscountPayload,
   lineNetAmount,
   type SalesOrderForm,
 } from './sales-order-form'
@@ -446,6 +447,22 @@ export function SalesOrderLinesCard({
   )
 }
 
+export function toSalesOrderPayload(data: SalesOrderForm) {
+  return {
+    customer_id: data.customer_id,
+    vehicle_id: data.vehicle_id || null,
+    notes: data.notes,
+    items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
+      ...item,
+      ...(order_item_id ? { id: order_item_id } : {}),
+      quantity: Number(item.quantity),
+      unit_price: Number(item.unit_price),
+      ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
+      ...lineDiscountPayload({ ...item, line_discount_type, line_discount_value }),
+    })),
+  }
+}
+
 export default function SalesOrderCreate() {
   const { t } = useTranslation('sales')
   useEffect(() => {
@@ -466,7 +483,7 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const hold = useSalesOrderCreateHold(selectedCustomer, form)
+  const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
   const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(
     form,

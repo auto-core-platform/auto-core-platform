@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as salesOrdersApi from '@/api/sales-orders'
 import { createHttpError } from '@/lib/error-utils'
 import type { SalesOrderForm } from './sales-order-form'
-import { toSalesOrderPayload } from './sales-order-form'
+import { toSalesOrderPayload } from './SalesOrderCreate'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
