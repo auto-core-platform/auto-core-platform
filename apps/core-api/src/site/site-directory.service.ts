@@ -1,16 +1,21 @@
 import { NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import type { PermissionId } from '../permissions/permission-catalogue.js';
+import type { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   assertActiveMemberWithSiteAccess,
   assertSiteReadAccess,
   assertTenantAdmin,
 } from './site.authorization.js';
+import { siteDetailSelect } from './site-detail.select.js';
 
 export class SiteDirectoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   /**
@@ -61,29 +66,25 @@ export class SiteDirectoryService {
     }));
   }
 
-  /** getSite requires an active SiteMembership on that site OR OWNER/ADMIN. */
+  /**
+   * getSite requires an active SiteMembership on that site OR OWNER/ADMIN.
+   * Company billing data and members are only loaded with their own permission.
+   */
   async getSite(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     await assertSiteReadAccess(this.prisma, this.tenantContext, tenantId, id);
+    const holds = (permission: PermissionId) =>
+      callerHoldsPermission(
+        this.tenantContext,
+        this.permissionResolver,
+        permission,
+      );
     const site = await this.prisma.site.findFirst({
       where: { id, tenant_id: tenantId },
-      include: {
-        legal_entity: true,
-        openingHours: { orderBy: { weekday: 'asc' } },
-        memberships: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                email: true,
-                firstName: true,
-                lastName: true,
-              },
-            },
-          },
-        },
-        storageLocations: { where: { deletedAt: null } },
-      },
+      select: siteDetailSelect({
+        legalEntity: await holds('legal_entity.read'),
+        memberships: await holds('site.membership.read'),
+      }),
     });
     if (!site) {
       throw new NotFoundException('Site not found');
