@@ -27,6 +27,11 @@ export function UnitCostCell(props: UnitCostCellProps) {
   );
 }
 
+/** A price booked with a receipt stays; a missing one can still be added (AUT-3291). */
+function isCostLocked(item: PurchaseOrderItem): boolean {
+  return item.quantity_received > 0 && item.unit_cost != null;
+}
+
 function UnitCostValue({
   orderId,
   item,
@@ -52,8 +57,7 @@ function UnitCostValue({
 
   if (!editable) return <span className={labelClass}>{label}</span>;
 
-  // A price booked with a receipt stays; a missing one can still be added (AUT-3291).
-  if (item.quantity_received > 0 && !costMissing) {
+  if (isCostLocked(item)) {
     return (
       <span className="inline-flex items-center justify-end gap-1" data-testid="po-cost-locked">
         {label}
