@@ -86,6 +86,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
       db as never,
       { loadPhoneContactStateByCustomerIds: loadConsent },
       'tenant-1',
+      'site-1',
       [baseRow('v1', 'c1'), baseRow('v2', 'c2'), baseRow('v3', null)],
       NOW,
     );
@@ -136,6 +137,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
       db as never,
       { loadPhoneContactStateByCustomerIds: loadConsent },
       'tenant-1',
+      'site-1',
       [baseRow('v1', 'c1')],
       NOW,
     );
@@ -153,6 +155,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
       db as never,
       { loadPhoneContactStateByCustomerIds: loadConsent },
       'tenant-1',
+      'site-1',
       [baseRow('v1', 'c1')],
       NOW,
     );
@@ -173,6 +176,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
       db as never,
       { loadPhoneContactStateByCustomerIds: loadConsent },
       'tenant-1',
+      'site-1',
       [
         {
           ...baseRow('v1', 'c1'),
@@ -200,6 +204,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
         db as never,
         { loadPhoneContactStateByCustomerIds: loadConsent },
         'tenant-1',
+        'site-1',
         [],
       ),
     ).resolves.toEqual([]);

@@ -185,6 +185,11 @@
     "de": "Dieser Kunde kann nicht gelöscht werden, weil er als Kostenträger hinterlegt ist. Entfernen Sie ihn zuerst aus den Kostenträger-Zuordnungen.",
     "public": true
   },
+  "CUSTOMER_ERASED": {
+    "en": "This customer was erased and cannot be changed.",
+    "de": "Dieser Kunde wurde gelöscht und kann nicht geändert werden.",
+    "public": true
+  },
   "CUSTOMER_MERGE_CHANGED": {
     "en": "A customer changed in the meantime. Please try again.",
     "de": "Ein Kunde wurde inzwischen geändert. Bitte erneut versuchen.",

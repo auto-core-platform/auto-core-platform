@@ -28,6 +28,7 @@ function build(state?: PhoneContactState, customers: object[] = [customer]) {
       (
         tenant: string,
         ids: string[],
+        siteId: string | null,
       ) => Promise<Map<string, PhoneContactState>>
     >()
     .mockResolvedValue(new Map(state ? [['cust-1', state]] : []));
@@ -43,7 +44,10 @@ describe('VehicleNoticeContactService', () => {
   it('adds name, phone and e-mail, scoped to the tenant', async () => {
     const { service, findMany, loadStates } = build('GRANTED');
 
-    const [result] = await service.withContact([row(VehicleNoticeType.RECALL)]);
+    const [result] = await service.withContact(
+      [row(VehicleNoticeType.RECALL)],
+      'site-1',
+    );
 
     expect(result.customer).toEqual({
       id: 'cust-1',
@@ -55,7 +59,7 @@ describe('VehicleNoticeContactService', () => {
     expect(findMany.mock.calls[0][0]).toMatchObject({
       where: { tenant_id: tenantId, id: { in: ['cust-1'] } },
     });
-    expect(loadStates).toHaveBeenCalledWith(tenantId, ['cust-1']);
+    expect(loadStates).toHaveBeenCalledWith(tenantId, ['cust-1'], 'site-1');
   });
 
   it.each<[VehicleNoticeType, PhoneContactState | undefined, boolean]>([
@@ -64,20 +68,24 @@ describe('VehicleNoticeContactService', () => {
     [VehicleNoticeType.CAMPAIGN, 'GRANTED', true],
     [VehicleNoticeType.CAMPAIGN, 'UNKNOWN', false],
     [VehicleNoticeType.CAMPAIGN, 'BLOCKED', false],
-  ])('%s with phone state %s: call allowed %s', async (type, state, allowed) => {
-    const { service } = build(state);
+  ])(
+    '%s with phone state %s: call allowed %s',
+    async (type, state, allowed) => {
+      const { service } = build(state);
 
-    const [result] = await service.withContact([row(type)]);
+      const [result] = await service.withContact([row(type)], 'site-1');
 
-    expect(result.customer?.phone_consent_allowed).toBe(allowed);
-  });
+      expect(result.customer?.phone_consent_allowed).toBe(allowed);
+    },
+  );
 
   it('keeps rows without a customer and asks the database for nothing', async () => {
     const { service, findMany } = build();
 
-    const [result] = await service.withContact([
-      row(VehicleNoticeType.RECALL, null),
-    ]);
+    const [result] = await service.withContact(
+      [row(VehicleNoticeType.RECALL, null)],
+      'site-1',
+    );
 
     expect(result.customer).toBeNull();
     expect(findMany).not.toHaveBeenCalled();
@@ -86,7 +94,10 @@ describe('VehicleNoticeContactService', () => {
   it('gives no contact for a customer of another tenant', async () => {
     const { service } = build(undefined, []);
 
-    const [result] = await service.withContact([row(VehicleNoticeType.RECALL)]);
+    const [result] = await service.withContact(
+      [row(VehicleNoticeType.RECALL)],
+      'site-1',
+    );
 
     expect(result.customer).toBeNull();
   });

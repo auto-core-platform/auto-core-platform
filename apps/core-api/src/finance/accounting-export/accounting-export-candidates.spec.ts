@@ -21,8 +21,8 @@ import { listAccountingExportSites } from './accounting-export-scope.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 import { buildBmdNtcsBookingFields } from './bmd-ntcs-import.serializer.js';
 import { BMD_MTF_PUBLIC_FIELD_NAMES } from './bmd-format.constants.js';
-import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
-import { RZL_BOOKING_COLUMNS } from './rzl-format.constants.js';
+import { buildRzlFibuImportLines } from './rzl-fibu-import.serializer.js';
+import { RZL_FIBU_EURO_PUBLIC_FIELD_NAMES } from './rzl-format.constants.js';
 
 describe('computeSignedTotals', () => {
   const baseRow = (
@@ -443,13 +443,13 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
             if (!rounding || !serializer) return undefined;
             const fields =
               serializer === 'rzl'
-                ? buildRzlFibuImportBookingFields(rounding, configuredCodes)
+                ? buildRzlFibuImportLines([rounding], configuredCodes)[0]
                 : buildBmdNtcsBookingFields(rounding, configuredCodes);
             return fields[names.indexOf(name)];
           };
           const columns: readonly string[] =
             serializer === 'rzl'
-              ? RZL_BOOKING_COLUMNS
+              ? RZL_FIBU_EURO_PUBLIC_FIELD_NAMES
               : BMD_MTF_PUBLIC_FIELD_NAMES;
           return {
             kind,
@@ -469,12 +469,13 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
             },
             code: field(
               columns,
-              serializer === 'rzl' ? 'STEUERCODE' : 'Steuercode',
+              serializer === 'rzl' ? 'USt-Schluessel' : 'Steuercode',
             ),
-            side: field(
-              columns,
-              serializer === 'rzl' ? 'SOLL_HABEN' : 'Sollhabenkennzeichen',
-            ),
+            side:
+              serializer === 'rzl'
+                ? field(columns, 'Sollbetrag') &&
+                  (field(columns, 'Sollbetrag') === '0,00' ? 'H' : 'S')
+                : field(columns, 'Sollhabenkennzeichen'),
             polarity: rounding?.polarity,
           };
         }),

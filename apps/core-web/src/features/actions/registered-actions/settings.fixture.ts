@@ -15,6 +15,7 @@ import { createFinancePeriodUnlockAction } from '../finance-period-unlock-action
 import { createImportJobRowActions } from '../import-job-row-actions'
 import { createPlatformTenantMemberActions } from '../platform-tenant-member-actions'
 import { createWorkshopHolidayRowActions } from '../workshop-holiday-row-actions'
+import { createStorageLocationPrintLabelAction } from '../storage-location-actions'
 
 const tSettings = ((key: string) => key) as TFunction<'settings'>
 const tPlatform = ((key: string) => key) as TFunction<'platform'>
@@ -33,4 +34,5 @@ export const registeredSettingsActions = () => [
   ...createImportJobRowActions(tSettings),
   ...Object.values(createPlatformTenantMemberActions(tPlatform)),
   ...createWorkshopHolidayRowActions(tSettings),
+  createStorageLocationPrintLabelAction(tSettings),
 ]

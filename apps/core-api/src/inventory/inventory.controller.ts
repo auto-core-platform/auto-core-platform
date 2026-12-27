@@ -122,6 +122,7 @@ export class InventoryController {
     return {
       exists: existing !== null,
       itemId: existing?.id ?? null,
+      inactive: existing?.inactive ?? false,
       similar: await this.inventoryService.findSimilarBySku(sku),
     };
   }
@@ -167,6 +168,7 @@ export class InventoryController {
     summary: 'Bounded match count for parts list filters (ADR-0035 pilot)',
   })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   async cappedCount(
     @Query('search') search?: string,
@@ -174,6 +176,7 @@ export class InventoryController {
     @Query('brand') brand?: string,
     @Query('brandId') brandId?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('includeInactive') includeInactive?: string,
   ) {
     return await this.inventoryService.cappedListCount(
       {
@@ -181,6 +184,7 @@ export class InventoryController {
         location,
         brand,
         brandId: parsePositiveInt(brandId),
+        includeInactive: includeInactive === 'true' || undefined,
       },
       scopeContext,
     );
@@ -422,6 +426,7 @@ export class InventoryController {
     required: false,
     schema: { type: 'string' },
   })
+  @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
   @ApiInventorySort()
   @ApiPaginatedResponse(InventoryItemResponseDto)
   async findAll(
@@ -439,6 +444,7 @@ export class InventoryController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('includeInactive') includeInactive?: string,
   ) {
     const useCursor = pagination === 'cursor' || Boolean(cursor);
     if (useCursor) {
@@ -452,6 +458,7 @@ export class InventoryController {
           brandId: parsePositiveInt(brandId),
           vendorId,
           notVendorId,
+          includeInactive: includeInactive === 'true' || undefined,
           sortField,
           sortDirection: parseSortDirection(sortDirection),
           cursor,
@@ -468,6 +475,7 @@ export class InventoryController {
       brandId: parsePositiveInt(brandId),
       vendorId,
       notVendorId,
+      includeInactive: includeInactive === 'true' || undefined,
       sortField,
       sortDirection: parseSortDirection(sortDirection),
     });

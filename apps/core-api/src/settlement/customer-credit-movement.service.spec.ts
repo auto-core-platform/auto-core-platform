@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import { CreditPayoutWayService } from './credit-payout-way.service.js';
 import { CustomerCreditMovementService } from './customer-credit-movement.service.js';
 
 type Inv = ReturnType<typeof invoice>;
@@ -53,6 +54,7 @@ function build(
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     auditLog: { create: jest.fn() },
+    legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
     legalEntityFinanceSettings: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
@@ -78,6 +80,8 @@ function build(
     tenantContext as never,
     siteContext as never,
     settlement as never,
+    new CreditPayoutWayService(prisma as never),
+    {} as never,
   );
   return { service, tx, prisma };
 }
@@ -88,6 +92,7 @@ const payoutDto = (amount = '40.00') => ({
   bookingDate: viennaToday(),
   amount,
   reference: 'Rueckzahlung',
+  payoutWay: 'BANK_TRANSFER' as const,
 });
 const offsetDto = (amount = '40.00', targetInvoiceId = 'inv-b') => ({
   idempotencyKey: KEY,

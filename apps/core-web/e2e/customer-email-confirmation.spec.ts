@@ -26,6 +26,7 @@ async function mockApi(page: Page, options: { email?: string | null; confirmed?:
     contact_email_ok: options.confirmed ?? false,
   }
   const patches: unknown[] = []
+  await mockJson(page, new RegExp(`/api/customers/${CUSTOMER_ID}/new-address-consent`), { pending: [] })
   await mockJson(page, /\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
   await mockJson(page, new RegExp(`/api/customers/${CUSTOMER_ID}/activity`), {
     data: [],
@@ -154,3 +155,44 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('Consent for a new e-mail address (AUT-4700)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN the address changes and an earlier consent exists THEN the advisor is asked once', async ({ page }, testInfo) => {
+    await mockApi(page)
+    const answers: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/new-address-consent`)), async (route) => {
+      const post = route.request().method() === 'POST'
+      if (post) answers.push(route.request().postDataJSON())
+      await route.fulfill({
+        status: post ? 201 : 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          post ? { recorded: 1 } : { pending: [{ purpose: 'SERVICE_REMINDER', channel: 'EMAIL', company_name: 'Demo GmbH' }] },
+        ),
+      })
+    })
+    await openCustomer(page)
+
+    await page.getByRole('button', { name: editEmail }).click()
+    const input = page.getByRole('textbox', { name: deCustomers.detail.aria.email })
+    await input.fill('jane.neu@example.at')
+    await input.press('Enter')
+
+    const dialog = page.getByRole('alertdialog', { name: deCustomers.consent.newAddress.title.email })
+    await expect(dialog).toContainText('jane.neu@example.at')
+    const agree = dialog.getByRole('button', { name: deCustomers.consent.newAddress.agree })
+    await expect.poll(async () => Math.round((await agree.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await expect(async () => {
+      const box = await dialog.boundingBox()
+      expect(Math.round(box?.x ?? -1)).toBeGreaterThanOrEqual(0)
+      expect(Math.round((box?.x ?? 0) + (box?.width ?? 999))).toBeLessThanOrEqual(375)
+    }).toPass()
+    await testInfo.attach('consent-new-email-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await agree.click()
+    await expect(dialog).toBeHidden()
+    expect(answers).toEqual([{ field: 'email', address: 'jane.neu@example.at' }])
+  })
+})

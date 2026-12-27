@@ -95,6 +95,12 @@ export class CatalogPartSearchItemDto {
 
   @ApiProperty({ type: Number, nullable: true })
   retailPrice!: number | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'Deactivated stock item with stock left (AUT-3143)',
+  })
+  discontinued?: boolean;
 }
 
 export class CatalogSearchMetaDto {

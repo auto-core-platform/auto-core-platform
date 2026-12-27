@@ -2,7 +2,7 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { useEffect } from 'react'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
-import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdueToday } from './mechanic-queue-schedule'
+import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdue } from './mechanic-queue-schedule'
 import {
   cancelIntentPrefetch,
   scheduleIntentPrefetch,
@@ -14,9 +14,11 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { Card } from '@/components/ui/card'
 import { useStartTask, type MechanicQueueItem } from '@/api/mechanic'
 import { getMechanicQueuePartsReadiness } from './mechanic-queue-view'
+import { lastPauseReason } from '@/features/mechanic-task-detail/last-pause'
 
 interface MechanicQueueCardProps {
   item: MechanicQueueItem
@@ -66,6 +68,18 @@ function PartsIndicator({ item }: { item: MechanicQueueItem }) {
     )
   }
   return <span className="text-sm text-muted-foreground">{t('mechanic.queue.parts.none')}</span>
+}
+
+function PauseReasonLine({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  if (!item.lastPause || item.hasOpenLaborEntry) return null
+  const reason = lastPauseReason(item.lastPause, t)
+  if (!reason) return null
+  return (
+    <p className="truncate text-sm font-medium text-foreground" data-testid="mechanic-queue-card-pause-reason">
+      {reason}
+    </p>
+  )
 }
 
 /** AUT-2319: one-tap resume for a paused task, e.g. after "Kommen". Never triggered automatically. */
@@ -150,9 +164,11 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
               <h2 className="min-w-0 truncate font-semibold text-foreground md:max-[1024px]:line-clamp-2 md:max-[1024px]:whitespace-normal md:max-[1024px]:break-words">{item.taskTitle}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <OrderPriorityBadge priority={item.priority} />
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
             </div>
+            <PauseReasonLine item={item} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span className="whitespace-nowrap">{item.orderNumber}</span>
               <span className="whitespace-nowrap">{item.vehicle.plate ?? t('mechanic.queue.noPlate')}</span>
@@ -165,7 +181,7 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
             {item.bay ? <span>{t('mechanic.queue.bay', { name: item.bay.name })}</span> : null}
             {scheduleLabel ? <span className="font-medium text-foreground">{scheduleLabel}</span> : null}
             {readyByLabel ? (
-              <span className={isQueueReadyByOverdueToday(item) ? 'font-medium text-destructive' : undefined}>{readyByLabel}</span>
+              <span className={isQueueReadyByOverdue(item) ? 'font-medium text-destructive' : undefined}>{readyByLabel}</span>
             ) : null}
           </div>
         </div>

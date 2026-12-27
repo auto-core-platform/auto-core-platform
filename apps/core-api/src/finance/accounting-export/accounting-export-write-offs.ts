@@ -68,12 +68,18 @@ function creditShapedSnapshot(
     writeOff.invoice,
   );
   const margin = lines.find((line) => line.margin);
+  // The buyer's VAT ID of an IG or reverse-charge invoice, as a credit note keeps it.
+  const { tax_case } = (writeOff.invoice.snapshot ?? {}) as Pick<
+    CreditNoteSnapshotV2,
+    'tax_case'
+  >;
   return {
     schema_version: 2,
     document_kind: 'CREDIT_NOTE',
     date,
     tax_mode: margin ? InvoiceTaxMode.MARGIN_SCHEME : InvoiceTaxMode.STANDARD,
     ...(margin ? { margin: { margin_tax: margin.tax } } : {}),
+    ...(tax_case ? { tax_case } : {}),
     original_document: { number: writeOff.invoice.invoice_number ?? '' },
     items: lines.map((line, index) => ({
       id: `${writeOff.id}:${index}`,

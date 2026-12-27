@@ -58,7 +58,7 @@ Manual `ADJUSTMENT` rows from before AUT-1048 can have `cost_basis = null`. They
 - `InventoryTransaction`: **Forbidden**. Under no circumstances can a transaction be updated or deleted (enforced by DB trigger `inventory_transactions_immutable`; exceeds 7-year minimum in BAO § 132 / UGB § 212). Adjustments are reversed only by a counter-booking (`POST /api/inventory/transactions/:transactionId/reverse`).
 - `InventoryStock`: **No**. Derived operational cache; managed by ledger operations.
 - `InventoryValuation`: **No**. Derived per-legal-entity valuation state; managed atomically by ledger operations.
-- `CatalogItem`: **No (current API)**. Inventory ledger and historical documents depend on item identity. Use supersession/inactive approach.
+- `CatalogItem`: **Conditional**. Deactivate (`POST /api/inventory/:id/deactivate`) is the normal path: without stock the part leaves search and pickers; with stock it stays sellable as "Auslaufteil" but cannot be ordered (direct goods receipt stays possible). Hard delete only for a part that was never booked, ordered or used on a document (AUT-3143).
 - `StorageLocation`: **Conditional (soft delete)**. Allow only when no child locations and no stock exists. Soft-delete via `deletedAt` timestamp.
 
 ---

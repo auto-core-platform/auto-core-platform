@@ -8,7 +8,7 @@ describe('VehiclePickerlDueService', () => {
   let persistence: {
     findPickerlContactDueMonths: jest.Mock;
     findPickerlFollowUpDueMatches: jest.Mock;
-    findPhoneConsentCandidateIds: jest.Mock;
+    findPhoneConsentCandidateVehicles: jest.Mock;
     findPickerlDueRankedPage: jest.Mock;
     findPickerlVehiclesByIds: jest.Mock;
     findOpenPickerlOrders: jest.Mock;
@@ -21,7 +21,7 @@ describe('VehiclePickerlDueService', () => {
     loadBarrierFlagsByVehicleIds: jest.Mock;
   };
   let customerConsent: {
-    loadPhonePickerlConsentByCustomerIds: jest.Mock;
+    loadPhoneConsentBySite: jest.Mock;
     revokePhonePickerlConsents: jest.Mock;
   };
   let auditService: {
@@ -69,7 +69,7 @@ describe('VehiclePickerlDueService', () => {
     persistence = {
       findPickerlContactDueMonths: jest.fn().mockResolvedValue([]),
       findPickerlFollowUpDueMatches: jest.fn().mockResolvedValue([]),
-      findPhoneConsentCandidateIds: jest.fn().mockResolvedValue([]),
+      findPhoneConsentCandidateVehicles: jest.fn().mockResolvedValue([]),
       findPickerlDueRankedPage: jest.fn(),
       findPickerlVehiclesByIds: jest.fn().mockResolvedValue([]),
       findOpenPickerlOrders: jest.fn(),
@@ -81,9 +81,11 @@ describe('VehiclePickerlDueService', () => {
       loadBarrierFlagsByVehicleIds: jest.fn().mockResolvedValue(new Map()),
     };
     customerConsent = {
-      loadPhonePickerlConsentByCustomerIds: jest
+      loadPhoneConsentBySite: jest
         .fn()
-        .mockResolvedValue(new Map()),
+        .mockImplementation(async (_tenant, rows) =>
+          (rows as unknown[]).map(() => false),
+        ),
       revokePhonePickerlConsents: jest.fn(),
     };
     auditService = {
@@ -108,7 +110,11 @@ describe('VehiclePickerlDueService', () => {
     );
   });
 
-  const scope = { tenantId, authorizedSiteIds: [siteId] };
+  const scope = {
+    tenantId,
+    authorizedSiteIds: [siteId],
+    activeSiteId: siteId,
+  };
   const page = { offset: 0, limit: 25 };
 
   describe('listDuePage', () => {
@@ -300,17 +306,12 @@ describe('VehiclePickerlDueService', () => {
         );
       });
 
-      it('passes only customers with active phone consent to the ranking (AUT-1819)', async () => {
-        persistence.findPhoneConsentCandidateIds.mockResolvedValue([
-          'c-1',
-          'c-2',
+      it('passes only vehicles whose site may call to the ranking (AUT-1819, AUT-4700)', async () => {
+        persistence.findPhoneConsentCandidateVehicles.mockResolvedValue([
+          { id: 'v-1', customer_id: 'c-1', site_id: 'site-a' },
+          { id: 'v-2', customer_id: 'c-2', site_id: null },
         ]);
-        customerConsent.loadPhonePickerlConsentByCustomerIds.mockResolvedValue(
-          new Map([
-            ['c-1', true],
-            ['c-2', false],
-          ]),
-        );
+        customerConsent.loadPhoneConsentBySite.mockResolvedValue([true, false]);
 
         await service.listDuePage({ phoneConsent: 'yes' }, scope, today, page);
 
@@ -318,7 +319,7 @@ describe('VehiclePickerlDueService', () => {
           tenantId,
           expect.objectContaining({
             phoneConsent: 'yes',
-            phoneConsentCustomerIds: ['c-1'],
+            phoneConsentVehicleIds: ['v-1'],
           }),
           page,
         );
@@ -327,7 +328,9 @@ describe('VehiclePickerlDueService', () => {
       it('does not read consent candidates without the filter (AUT-1819)', async () => {
         await service.listDuePage({}, scope, today, page);
 
-        expect(persistence.findPhoneConsentCandidateIds).not.toHaveBeenCalled();
+        expect(
+          persistence.findPhoneConsentCandidateVehicles,
+        ).not.toHaveBeenCalled();
       });
 
       it('uses the Vienna day at the UTC midnight boundary', async () => {

@@ -10,7 +10,7 @@ import {
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
 import {
   buildTyreSetListWhere,
-  type TyreSetFeeOpenPeriod,
+  type TyreSetFeeOpenClauses,
 } from './tyre-set-list.query.js';
 
 export const TYRE_SET_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.tyreSets;
@@ -96,7 +96,7 @@ export function buildTyreSetCursorWhere(
   tenantId: string,
   siteId: string,
   query: TyreSetListFilters,
-  feeOpenPeriod?: TyreSetFeeOpenPeriod,
+  feeOpenClauses?: TyreSetFeeOpenClauses,
 ): Prisma.TyreSetWhereInput {
-  return buildTyreSetListWhere(tenantId, siteId, query, feeOpenPeriod);
+  return buildTyreSetListWhere(tenantId, siteId, query, feeOpenClauses);
 }

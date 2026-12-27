@@ -1536,7 +1536,9 @@ describe('invoice and part providers', () => {
       oem_normalized: [],
     });
     const findMany = jest.fn(async ({ where }) => {
-      if (where.AND) return [part('p-2', 'größer'), part('p-1', 'groesser')];
+      if (JSON.stringify(where).includes('search_key')) {
+        return [part('p-2', 'größer'), part('p-1', 'groesser')];
+      }
       return JSON.stringify(where).includes('"equals":"groesser"')
         ? [part('p-1', 'groesser')]
         : [];
@@ -1560,7 +1562,23 @@ describe('invoice and part providers', () => {
       expect.objectContaining({
         where: {
           tenant_id: 'tenant-a',
-          AND: [{ search_key: { contains: 'grosser' } }],
+          AND: [
+            { search_key: { contains: 'grosser' } },
+            // Deactivated parts without stock stay out of the search (AUT-3143).
+            {
+              OR: [
+                { deactivated_at: null },
+                {
+                  stocks: {
+                    some: {
+                      tenant_id: 'tenant-a',
+                      quantity_on_hand: { gt: 0 },
+                    },
+                  },
+                },
+              ],
+            },
+          ],
         },
       }),
     );

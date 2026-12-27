@@ -59,6 +59,8 @@ export type CustomerMatchContext = {
   /** Every stored customer per e-mail: an address may be shared (AUT-4311). */
   customerByEmail: Map<string, StoredEmailHolder[]>;
   customerById: Map<string, Record<string, unknown>>;
+  /** AUT-4698: erased records; a row that matches one is skipped. */
+  erasedCustomerIds?: ReadonlySet<string>;
   duplicateNameKeys: Set<string>;
   externalIdSeenInFile: Map<string, number>;
   /** Name behind each e-mail an earlier row of the file claims. */
@@ -688,7 +690,11 @@ function sharedEmailFields(
     return {};
   }
   warnings.push(emailInUseWarning());
-  const match = entityId ? null : findOtherEmailHolder(row, holders, context);
+  // An erased record is not offered as "same customer".
+  const offered = holders.filter(
+    (holder) => !context.erasedCustomerIds?.has(holder.id),
+  );
+  const match = entityId ? null : findOtherEmailHolder(row, offered, context);
   if (!match) {
     return {};
   }
@@ -746,6 +752,30 @@ function claimWrittenEmail(
   if (!(options.fill_empty_only && existing?.email)) {
     claimEmail(row, context);
   }
+}
+
+/** No values from the file and no new customer: the record was erased (AUT-4698). */
+function erasedCustomerResult(
+  rowNo: number,
+  externalId: string,
+): DryRunRowResult {
+  return {
+    row_no: rowNo,
+    external_id: externalId,
+    action: ImportRowAction.SKIP,
+    entity_id: null,
+    errors: [],
+    warnings: [
+      {
+        code: IMPORT_ERROR_CODES.CUSTOMER_ERASED,
+        message: 'Erased customer: the row was skipped.',
+      },
+    ],
+    normalized: {
+      external_id: externalId,
+      skip_reason: IMPORT_ERROR_CODES.CUSTOMER_ERASED,
+    },
+  };
 }
 
 export function planCustomerDryRunRow(
@@ -809,6 +839,9 @@ export function planCustomerDryRunRow(
       entityId = match.entityId;
       matchedBy = 'email';
     }
+  }
+  if (entityId && context.erasedCustomerIds?.has(entityId)) {
+    return erasedCustomerResult(rowNo, row.external_id);
   }
   const sharedEmail = sharedEmailFields(
     row,

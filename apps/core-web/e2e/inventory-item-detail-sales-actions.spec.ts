@@ -5,6 +5,7 @@ import { inventoryHistoryPage } from "./helpers/inventory-history-page";
 import { createMockInventoryItem } from "./utils/mock-factories";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { pageOverflow } from "./utils/phone-layout";
+import { mockInventoryPageChrome } from "./utils/inventory-chrome-mock";
 import { trackErrors } from "./utils/track-errors";
 
 /** AUT-1474: Verkauf (SALES) sees exactly the detail actions it holds rights for: Umlagern only. */
@@ -80,3 +81,57 @@ for (const width of [375, 1280] as const) {
     });
   });
 }
+
+test.describe("Article detail: deactivate at 375px (AUT-3143)", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("WHEN Stilllegen is tapped THEN the dialog names stock, reservations and open orders", async ({
+    page,
+  }, testInfo) => {
+    const errors = trackErrors(page);
+    const item = createMockInventoryItem({
+      id: ITEM_ID,
+      sku: "OF-1007-MAH",
+      name: "Ölfilter",
+    });
+    await ensureDefaultScopeContextHandshake(page);
+    await mockInventoryPageChrome(page);
+    await mockCursorList(page, { path: "/api/inventory", rows: [item] });
+    const answers: Record<string, unknown> = {
+      [`/api/inventory/${ITEM_ID}`]: item,
+      [`/api/inventory/${ITEM_ID}/history`]: inventoryHistoryPage([]),
+      [`/api/inventory/${ITEM_ID}/stock-by-location`]: [],
+      [`/api/inventory/${ITEM_ID}/stock-other-sites`]: [],
+      "/api/inventory/locations": [],
+      [`/api/inventory/${ITEM_ID}/lifecycle`]: {
+        inactive: false,
+        stock: 4,
+        reserved: 1,
+        openOrders: 2,
+        openOrderQuantity: 6,
+      },
+    };
+    for (const [path, json] of Object.entries(answers)) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ json }),
+      );
+    }
+
+    await page.goto(`/inventory/${ITEM_ID}/ledger?sku=OF-1007-MAH`);
+    const trigger = page.getByRole("button", { name: "Stilllegen", exact: true });
+    await expect
+      .poll(async () => Math.round((await trigger.boundingBox())?.height ?? 0))
+      .toBeGreaterThanOrEqual(44);
+    await trigger.click();
+
+    const dialog = page.getByRole("alertdialog", { name: "OF-1007-MAH stilllegen?" });
+    await expect(dialog.getByText("2 (6)")).toBeVisible();
+    await expect(dialog).toContainText("Restbestand4Reserviert1Offene Bestellungen2 (6)");
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach("aut-3143-deactivate-dialog-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(errors).toEqual([]);
+  });
+});

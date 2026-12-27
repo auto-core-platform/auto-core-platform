@@ -30,6 +30,8 @@ import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { formatStockAdjustmentValueSource } from '@/lib/i18n/enum-labels'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { labelCopiesFor } from '@/features/labels/label-copies'
+import type { PartLabelRequest } from '@/features/labels/PartLabelDialog'
 
 type ReceiveInventoryStockDialogProps = {
   itemId: string
@@ -38,6 +40,8 @@ type ReceiveInventoryStockDialogProps = {
   defaultQuantity?: string
   /** Books a customer return for this credit note instead of a free receipt. */
   creditNoteId?: string
+  /** Offered in the success message: label the booked parts, preset with the booked bin and quantity. */
+  onPrintLabel?: (request: PartLabelRequest) => void
 }
 
 // Mirrors the API limits of ReceiveInventoryStockDto.unitCost.
@@ -172,6 +176,24 @@ async function runAfterReceive(
   }
 }
 
+/** The success message; where labels can be printed it offers them for the booked bin and quantity. */
+function announceReceipt(
+  message: string,
+  labelText: string,
+  onPrintLabel: ((request: PartLabelRequest) => void) | undefined,
+  booked: { binId: string; quantity: number },
+) {
+  if (!onPrintLabel) {
+    toast.success(message)
+    return
+  }
+  toast.success(message, {
+    action: { label: labelText, onClick: () => onPrintLabel({ binId: booked.binId, copies: labelCopiesFor(booked.quantity) }) },
+    actionButtonStyle: { minHeight: 44 },
+    duration: 10_000,
+  })
+}
+
 /** A double click must not send the receipt twice: the button turns busy only after the next render. */
 function useSingleSubmit(open: boolean, submit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>) {
   const busy = React.useRef(false)
@@ -198,8 +220,10 @@ function useReceiveSubmit({
   idempotencyKey,
   duplicate,
   open,
+  onPrintLabel,
 }: {
   open: boolean
+  onPrintLabel?: (request: PartLabelRequest) => void
   idempotencyKey: string
   duplicate: ReturnType<typeof useBookedDeliveryNote>
   itemId: string
@@ -237,7 +261,7 @@ function useReceiveSubmit({
         ...duplicate.confirmation,
         idempotencyKey,
       })
-      toast.success(t('dialogs.receiveStock.success'))
+      announceReceipt(t('dialogs.receiveStock.success'), t('labels.print'), onPrintLabel, { binId: locationId, quantity })
       await runAfterReceive(afterReceive, {
         applied: t('retailSuggestion.receiveApplied'),
         failed: t('retailSuggestion.receiveFailed'),
@@ -375,12 +399,16 @@ function useRepeatGuard(open: boolean, label: string) {
   return { idempotencyKey, duplicate, setReferenceText, submitLabel }
 }
 
+const titleKey = (creditNoteId: string | undefined) =>
+  creditNoteId ? 'dialogs.receiveStock.returnTitle' : 'dialogs.receiveStock.title'
+
 export function ReceiveInventoryStockDialog({
   itemId,
   open,
   onOpenChange,
   defaultQuantity,
   creditNoteId,
+  onPrintLabel,
 }: ReceiveInventoryStockDialogProps) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -410,6 +438,7 @@ export function ReceiveInventoryStockDialog({
     idempotencyKey: guard.idempotencyKey,
     duplicate: guard.duplicate,
     open,
+    onPrintLabel,
   })
 
   return (
@@ -417,7 +446,7 @@ export function ReceiveInventoryStockDialog({
       <DialogContent className="sm:max-w-[425px]">
         <form onSubmit={handleSubmit.submitOnce} noValidate>
           <DialogHeader>
-            <DialogTitle>{t(creditNoteId ? 'dialogs.receiveStock.returnTitle' : 'dialogs.receiveStock.title')}</DialogTitle>
+            <DialogTitle>{t(titleKey(creditNoteId))}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <ReceiveBinField

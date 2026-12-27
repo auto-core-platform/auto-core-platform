@@ -17,6 +17,7 @@ import {
   RevenueGroupField,
   SkuField,
 } from './inventory-item-info-fields'
+import { PartStatusBadge } from './PartStatusBadge'
 
 interface InventoryItemInfoCardProps {
   item: InventoryItem
@@ -56,6 +57,7 @@ export function InventoryItemInfoCard({
         <div>
           <CardTitle className="text-base font-semibold">{t('itemInfoCard.title')}</CardTitle>
         </div>
+        <PartStatusBadge inactive={item.inactive} discontinued={item.discontinued} />
         {action && <div>{action}</div>}
       </CardHeader>
       <CardContent className={cn('space-y-4 text-sm', isExpanded && 'space-y-5', contentClassName)}>

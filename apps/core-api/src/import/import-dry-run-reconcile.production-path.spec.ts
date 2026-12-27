@@ -125,6 +125,7 @@ describe('dry-run reconcile production paths', () => {
         ),
       );
       const prisma = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
         customer: { findMany: jest.fn().mockResolvedValue([]) },
         importJobRow: {
@@ -205,6 +206,7 @@ describe('dry-run reconcile production paths', () => {
       Buffer.from(serializeCsv(Object.values(mapping), dataRows), 'utf8'),
     );
     const prisma = {
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
       externalIdMapping: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -307,6 +309,7 @@ describe('dry-run reconcile production paths', () => {
       normalized_json: {},
     }));
     const prisma = {
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findMany: jest.fn().mockResolvedValue([]) },
       importJobRow: { findMany: jest.fn().mockResolvedValue(jobRows) },

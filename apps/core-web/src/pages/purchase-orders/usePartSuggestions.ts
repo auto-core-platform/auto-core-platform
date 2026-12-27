@@ -24,7 +24,9 @@ export function usePartSuggestions(search: string, vendorId: string | undefined,
     { search, pageSize: OTHER_BRAND_PAGE_SIZE, notVendorId: vendorId },
     { enabled: enabled && restricted },
   );
-  const otherBrandSuggestions: OtherBrandSuggestion[] = ((restricted ? otherInventory?.data : undefined) ?? []).map(
+  // Deactivated parts with stock stay sellable but cannot be ordered (AUT-3143).
+  const orderable = (items: InventoryItem[]) => items.filter((item) => !item.inactive);
+  const otherBrandSuggestions: OtherBrandSuggestion[] = orderable((restricted ? otherInventory?.data : undefined) ?? []).map(
     (item: InventoryItem) => ({
       item,
       vendorNames: (item.brand_vendors ?? []).map((vendor) => vendor.name),
@@ -32,7 +34,7 @@ export function usePartSuggestions(search: string, vendorId: string | undefined,
   );
 
   return {
-    filteredInventory: (inventory?.data ?? []) as InventoryItem[],
+    filteredInventory: orderable((inventory?.data ?? []) as InventoryItem[]),
     otherBrandSuggestions,
   };
 }

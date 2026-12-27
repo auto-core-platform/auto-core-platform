@@ -974,5 +974,9 @@
   "replacedPart": {
     "replaces": "replaces {{sku}}",
     "priceKept": "Net list price {{listPrice}}, net sales price {{price}}"
+  },
+  "partStatus": {
+    "discontinued": "Discontinued",
+    "inactive": "Inactive"
   }
 }
