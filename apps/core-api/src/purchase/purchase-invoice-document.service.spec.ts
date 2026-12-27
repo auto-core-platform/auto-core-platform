@@ -20,6 +20,7 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
     getPdfStream: jest.Mock;
   };
   let service: PurchaseInvoiceDocumentService;
+  let audit: { recordTenantMutation: jest.Mock };
 
   beforeEach(() => {
     process.env.INVOICE_PDF_BUCKET = 'bucket-1';
@@ -35,10 +36,15 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
       publishImmutableObject: jest.fn().mockResolvedValue({}),
       getPdfStream: jest.fn(),
     };
+    audit = { recordTenantMutation: jest.fn() };
+    (prisma as { $transaction?: unknown }).$transaction = jest.fn(
+      (run: (tx: unknown) => unknown) => run(prisma),
+    );
     service = new PurchaseInvoiceDocumentService(
       prisma as never,
       { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
       storage as never,
+      audit as never,
     );
   });
 
@@ -79,19 +85,68 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
     ).resolves.toMatchObject({ contentType: 'application/pdf' });
   });
 
-  it('refuses a posted bill and never touches storage', async () => {
+  it.each([
+    [PurchaseInvoiceStatus.POSTED, 'k'],
+    [PurchaseInvoiceStatus.PAID, 'k'],
+    [PurchaseInvoiceStatus.CANCELLED, null],
+  ])(
+    'refuses a %s bill with document key %s and never touches storage',
+    async (status, document_storage_key) => {
+      prisma.purchaseInvoice.findFirst.mockResolvedValue({
+        status,
+        document_storage_key,
+      });
+      const rejected = service.upload('inv-1', [{ originalname: 'a.pdf', buffer: PDF }]);
+      await expect(rejected).rejects.toBeInstanceOf(ConflictException);
+      await expect(rejected).rejects.toMatchObject({
+        response: { code: 'PURCHASE_DOCUMENT_LOCKED' },
+      });
+      expect(storage.publishImmutableObject).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID])(
+    'WHEN a %s bill has no document THEN it takes one once, tenant-scoped, with a history entry',
+    async (status) => {
+      prisma.purchaseInvoice.findFirst.mockResolvedValue({
+        status,
+        document_storage_key: null,
+      });
+      await service.upload('inv-1', [{ originalname: 'a.pdf', buffer: PDF }]);
+      expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'inv-1',
+            tenant_id: 't-1',
+            status: {
+              in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
+            },
+            document_storage_key: null,
+          },
+        }),
+      );
+      expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'PurchaseInvoice',
+          entityId: 'inv-1',
+          source: 'purchase-invoice-document-late-upload',
+          after: { document_filename: 'a.pdf' },
+        }),
+        prisma,
+      );
+    },
+  );
+
+  it('refuses a second late upload that lost the race and writes no history', async () => {
     prisma.purchaseInvoice.findFirst.mockResolvedValue({
       status: PurchaseInvoiceStatus.POSTED,
+      document_storage_key: null,
     });
-    const rejected = service.upload('inv-1', [{
-      originalname: 'a.pdf',
-      buffer: PDF,
-    }]);
-    await expect(rejected).rejects.toBeInstanceOf(ConflictException);
-    await expect(rejected).rejects.toMatchObject({
-      response: { code: 'PURCHASE_DOCUMENT_LOCKED' },
-    });
-    expect(storage.publishImmutableObject).not.toHaveBeenCalled();
+    prisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      service.upload('inv-1', [{ originalname: 'a.pdf', buffer: PDF }]),
+    ).rejects.toThrow(ConflictException);
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
   });
 
   it('refuses when the bill was posted between check and write', async () => {

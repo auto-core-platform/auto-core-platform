@@ -45,7 +45,13 @@ const PURCHASE_INVOICE_CURSOR_SORTS: Record<
 type PurchaseInvoiceCursorSortField =
   keyof typeof PURCHASE_INVOICE_CURSOR_SORTS;
 
+/** AUT-3266 "Ohne Beleg": bills without an original supplier document. */
+export const PURCHASE_INVOICE_DOCUMENT_FILTERS = ['missing'] as const;
+export type PurchaseInvoiceDocumentFilter =
+  (typeof PURCHASE_INVOICE_DOCUMENT_FILTERS)[number];
+
 export type PurchaseInvoiceListFilters = {
+  document?: PurchaseInvoiceDocumentFilter;
   vendorId?: string;
   status?: PurchaseInvoiceStatus;
   search?: string;
@@ -118,6 +124,7 @@ export function purchaseInvoiceListFilterContext(
     vendorId: query.vendorId ?? '',
     status: query.status ?? '',
     due: query.due ?? '',
+    ...(query.document && { document: query.document }),
     search: normalizePurchaseInvoiceSearch(query.search) ?? '',
   };
 }
@@ -153,6 +160,7 @@ export function buildPurchaseInvoiceListWhere(
     // The posted view lists the open bills: a reversed bill and its counter-entry are settled (AUT-2878).
     ...(query.status === PurchaseInvoiceStatus.POSTED && NOT_REVERSED_WHERE),
     ...due,
+    ...(query.document === 'missing' && { document_storage_key: null }),
     // A due filter only applies to posted bills; any other status can match nothing.
     ...(query.due &&
       query.status &&

@@ -3121,6 +3121,14 @@
             }
           },
           {
+            "name": "document",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "due",
             "required": false,
             "in": "query",
@@ -3442,6 +3450,14 @@
         "operationId": "PurchaseInvoiceController_cappedCount",
         "parameters": [
           {
+            "name": "document",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "due",
             "required": false,
             "in": "query",
@@ -3717,7 +3733,7 @@
             }
           }
         },
-        "summary": "Attach or replace the original supplier document (draft only)",
+        "summary": "Attach the original supplier document (draft: replaceable; posted without one: once)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -28982,6 +28998,47 @@
           }
         },
         "summary": "Switch to a different task",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/undo": {
+      "post": {
+        "operationId": "MechanicController_undoTaskAction",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoTaskActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Undo the last start or completion of a task",
         "tags": [
           "mechanic"
         ]
@@ -55620,6 +55677,15 @@
           "uploadedAt": {
             "type": "string",
             "example": "2026-12-09T10:00:00.000Z"
+          },
+          "addedAfterPosting": {
+            "type": "boolean",
+            "description": "Handed in after posting (AUT-3266)."
+          },
+          "addedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Person who handed it in after posting."
           }
         },
         "required": [
@@ -55827,6 +55893,11 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePaymentResponseDto"
             }
+          },
+          "document_uploaded_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Upload time of the original document; null means none (AUT-3266)."
           },
           "document": {
             "nullable": true,
@@ -93701,6 +93772,22 @@
         },
         "required": [
           "previousPauseReason"
+        ]
+      },
+      "UndoTaskActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "START",
+              "COMPLETE"
+            ],
+            "description": "The action to take back: START covers a switch, COMPLETE a completion."
+          }
+        },
+        "required": [
+          "action"
         ]
       },
       "PauseTaskDto": {

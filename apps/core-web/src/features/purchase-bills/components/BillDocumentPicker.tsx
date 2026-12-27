@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, Camera, FileUp, Loader2, X, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,8 @@ type Props = {
     onBusyChange?: (busy: boolean) => void
     /** Error from outside the picker, e.g. a failed upload. */
     error?: string | null
+    /** The file input, for an action that opens the file dialog. */
+    inputRef?: Ref<HTMLInputElement>
     /** Shown under the page list while pages are waiting. */
     children?: ReactNode
 }
@@ -112,16 +114,18 @@ type PickerButtonProps = {
     capture?: 'environment'
     multiple?: boolean
     onPick: (files: File[]) => void
+    inputRef?: Ref<HTMLInputElement>
 }
 
 /** A button that opens a file input; the input is emptied so the same file can be picked again. */
-function PickerButton({ icon: Icon, iconClassName, label, className, disabled, testId, onPick, ...input }: PickerButtonProps) {
+function PickerButton({ icon: Icon, iconClassName, label, className, disabled, testId, onPick, inputRef, ...input }: PickerButtonProps) {
     return (
         <Button variant="outline" className={cn(PICKER_BUTTON, className)} asChild>
             <label aria-disabled={disabled} className={disabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'}>
                 <Icon className={cn('mr-2 h-4 w-4', iconClassName)} />
                 {label}
                 <input
+                    ref={inputRef}
                     type="file"
                     {...input}
                     className="sr-only"
@@ -139,7 +143,7 @@ function PickerButton({ icon: Icon, iconClassName, label, className, disabled, t
 }
 
 /** Chooses the original of a bill: files or camera photos, with a reorderable list of pages. */
-export function BillDocumentPicker({ pages, onPagesChange, hasDocument, busy = false, onSingleFile, onBusyChange, error, children }: Props) {
+export function BillDocumentPicker({ pages, onPagesChange, hasDocument, busy = false, onSingleFile, onBusyChange, error, inputRef, children }: Props) {
     const { t } = useTranslation('finance')
     const { add, reason, disabled } = useBillPagePicking({ pages, onPagesChange, busy, onSingleFile, onBusyChange })
     const chooseText = () => {
@@ -181,6 +185,7 @@ export function BillDocumentPicker({ pages, onPagesChange, hasDocument, busy = f
                     accept={BILL_DOCUMENT_ACCEPT}
                     multiple
                     onPick={(files) => void add(files, true)}
+                    inputRef={inputRef}
                 />
             </div>
             {pages.length > 0 && children}

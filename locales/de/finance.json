@@ -1178,7 +1178,9 @@
         "count_one": "{{count}} Rechnung",
         "count_other": "{{count}} Rechnungen",
         "loadFailed": "Summen konnten nicht geladen werden"
-      }
+      },
+      "hasDocument": "Beleg angehängt",
+      "withoutDocument": "Ohne Beleg"
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
@@ -1410,7 +1412,7 @@
     },
     "document": {
       "title": "Originalbeleg",
-      "retention": "PDF, JPG, PNG oder HEIC bis 10 MB. Mehrere Fotos ergeben ein PDF. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "retention": "PDF, JPG, PNG oder HEIC bis 10 MB. Mehrere Fotos ergeben ein PDF. Bis zum Buchen ersetzbar, danach unveränderbar; fehlt er, einmal nachreichbar. Aufbewahrung wie bei Ausgangsrechnungen.",
       "takePhoto": "Foto aufnehmen",
       "upload": "Beleg hochladen",
       "pages": {
@@ -1441,7 +1443,12 @@
         "tooMany": "Höchstens 10 Fotos",
         "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
-      }
+      },
+      "attachLate": "Beleg nachreichen",
+      "onceOnly": "Nachreichen nur einmal möglich",
+      "addedLate": "Nachgereicht am {{at}}",
+      "addedLateBy": "Nachgereicht am {{at}} von {{name}}",
+      "postWithout": "Kein Beleg angehängt"
     },
     "due": {
       "overdue_one": "Überfällig ({{count}} Tag)",

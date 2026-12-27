@@ -32,7 +32,7 @@ function Draft() {
   const [busy, setBusy] = useState(false)
   return (
     <PurchaseBillDocumentPanel
-      invoice={{ id: 'b1', document: null }}
+      invoice={{ id: 'b1', document: null, status: 'DRAFT', vendor_invoice_number: 'R-1' }}
       draft={{ pages, onPagesChange: setPages, busy, onBusyChange: setBusy }}
     />
   )
