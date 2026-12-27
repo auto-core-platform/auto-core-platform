@@ -144,6 +144,16 @@ describe('values that contain a separator', () => {
       footer: 'A · Neue Straße 5, Top 3 · 4020 Linz',
       expected: 'A · Neue Straße 5, Top 3 · 4020 Linz',
     },
+    {
+      title: 'old value is now split into street and supplement',
+      current: at({
+        address_street: 'Landstraße 12',
+        address_line2: 'Top 4',
+      }),
+      before: { address_street: 'Landstraße 12, Top 4', address_line2: null },
+      footer: 'A · Landstraße 12, Top 4 · 4020 Linz',
+      expected: 'A · Landstraße 12, Top 4 · 4020 Linz',
+    },
   ])('$title', ({ current, before, footer, expected }) => {
     const history = formerSellerValues(current, [before]);
 

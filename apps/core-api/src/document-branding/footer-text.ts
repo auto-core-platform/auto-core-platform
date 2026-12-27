@@ -158,14 +158,31 @@ type Claim = { length: number; next: string | null };
 /**
  * A value such as "Landstraße 12, Top 4" spans several segments. Longer values claim their
  * segments first and current ones win a tie, so a former value never matches inside them.
+ * A former value made up of current ones only (street split into street and supplement) is
+ * still correct on a footer and is left out.
  */
 function knownValues({ current, former }: SellerHistory): KnownValue[] {
-  return [
-    ...current.map((value) => ({ keys: segmentsOf(value), next: null })),
-    ...[...former].map(([value, next]) => ({ keys: segmentsOf(value), next })),
-  ]
+  const known = (value: string, next: string | null) => ({
+    keys: segmentsOf(value),
+    next,
+  });
+  const present = byLength(current.map((value) => known(value, null)));
+  const outdated = [...former]
+    .map(([value, next]) => known(value, next))
+    .filter(({ keys }) => !isCovered(keys, present));
+  return byLength([...present, ...outdated]);
+}
+
+/** Longest first; the sort is stable, so current values stay ahead of former ones. */
+function byLength(values: KnownValue[]): KnownValue[] {
+  return values
     .filter(({ keys }) => keys.some(Boolean))
     .sort((a, b) => b.keys.length - a.keys.length);
+}
+
+function isCovered(keys: string[], values: KnownValue[]): boolean {
+  const claimed = [...claimRuns(keys, values).values()];
+  return claimed.reduce((sum, { length }) => sum + length, 0) === keys.length;
 }
 
 /** Claimed runs of the footer's segments, by the index they start at. */
