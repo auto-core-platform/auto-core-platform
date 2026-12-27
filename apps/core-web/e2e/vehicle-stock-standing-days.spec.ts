@@ -55,9 +55,27 @@ function filterRows(all: Row[], params: URLSearchParams): Row[] {
     const customerMatch = names.length > 0 && words.every((word) => names.some((name) => name.includes(word)));
     return !search || vehicleText.includes(search) || customerMatch;
   });
-  if (params.get('sortField') !== 'stock_days') return matches;
+  const make = params.get('make')?.toLowerCase();
+  const priceMax = params.get('price_max');
+  const daysOver = params.get('standing_days_over');
+  const filtered = matches.filter(
+    (row) =>
+      (!make || row.make.toLowerCase().includes(make)) &&
+      (!priceMax || (row.listing_price_gross_eur != null && Number(row.listing_price_gross_eur) <= Number(priceMax))) &&
+      (!daysOver || Date.now() - Date.parse(row.stock_received_at) >= (Number(daysOver) + 1) * DAY_MS),
+  );
+  if (params.get('sortField') === 'listing_price') {
+    const sign = params.get('sortDirection') === 'desc' ? -1 : 1;
+    const price = (row: Row) => (row.listing_price_gross_eur == null ? null : Number(row.listing_price_gross_eur));
+    return [...filtered].sort((a, b) => {
+      const [left, right] = [price(a), price(b)];
+      if (left == null || right == null) return Number(left == null) - Number(right == null);
+      return (left - right) * sign;
+    });
+  }
+  if (params.get('sortField') !== 'stock_days') return filtered;
   const factor = params.get('sortDirection') === 'desc' ? -1 : 1;
-  return [...matches].sort((a, b) => (Date.parse(b.stock_received_at) - Date.parse(a.stock_received_at)) * factor);
+  return [...filtered].sort((a, b) => (Date.parse(b.stock_received_at) - Date.parse(a.stock_received_at)) * factor);
 }
 
 const STOCK_URL = '/vehicle-stock?filter_stock_status=IN_STOCK';
@@ -125,6 +143,40 @@ test.describe('AUT-1695: Vehicle stock list — Standtage, price, km, Art, Reser
     expect(errors, 'no console or network errors').toEqual([]);
   });
 
+  test('WHEN the list is sorted by price and filtered THEN opening a car and going back keeps sort and filters', async ({ page }, testInfo) => {
+    const requests = await mockCursorList(page, { path: '/api/vehicle-stock', rows, filterRows });
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
+    const tableRows = page.locator('[data-table-row="true"]');
+    await expect(tableRows).toHaveCount(3);
+
+    await page.getByRole('button', { name: 'Preis', exact: true }).click();
+    await expect(page.getByRole('columnheader', { name: 'Preis' })).toHaveAttribute('aria-sort', /ascending|descending/);
+    // Cars without a price stay last in either direction.
+    await expect(tableRows.last()).toContainText('BMW 320d');
+    await page.getByRole('textbox', { name: deVehicleStock.stockList.filters.priceMax }).fill('30000');
+    await page.getByRole('textbox', { name: deVehicleStock.stockList.filters.standingOver }).fill('90');
+    await page.getByRole('textbox', { name: deVehicleStock.stockList.filters.make }).fill('volvo');
+    await expect(tableRows).toHaveCount(1);
+    await expect(page).toHaveURL(/filter_brand=volvo/);
+    const last = requests.list.at(-1);
+    expect(Object.fromEntries(last?.searchParams ?? [])).toMatchObject({
+      make: 'volvo',
+      price_max: '30000',
+      standing_days_over: '90',
+      sortField: 'listing_price',
+    });
+
+    await tableRows.first().click();
+    await expect(page).toHaveURL(/\/vehicle-stock\/veh-volvo/);
+    await page.goBack();
+
+    await expect(page.getByRole('textbox', { name: deVehicleStock.stockList.filters.make })).toHaveValue('volvo');
+    await expect(page.getByRole('textbox', { name: deVehicleStock.stockList.filters.priceMax })).toHaveValue('30000');
+    await expect(page.getByRole('textbox', { name: deVehicleStock.stockList.filters.standingOver })).toHaveValue('90');
+    await expect(tableRows).toHaveCount(1);
+    await testInfo.attach('aut3603-stock-list-filters-kept-after-back-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
@@ -138,6 +190,11 @@ test.describe('AUT-1695: Vehicle stock list — Standtage, price, km, Art, Reser
       await expect(card.getByTestId('stock-standing-days')).toHaveAttribute('data-tier', 'critical');
       expect((await card.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+      for (const name of Object.values(deVehicleStock.stockList.filters)) {
+        const box = await page.getByRole('textbox', { name }).boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
 
       await testInfo.attach('aut1695-stock-list-long-stander-card-de-375', { body: await page.screenshot(), contentType: 'image/png' });
       expect(errors, 'no console or network errors').toEqual([]);

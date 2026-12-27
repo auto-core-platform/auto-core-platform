@@ -91,9 +91,18 @@ export class VehicleStockController {
     @Query('search') search?: string,
     @Query('stock_status') stockStatus?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('make') make?: string,
+    @Query('price_max') priceMax?: string,
+    @Query('standing_days_over') standingDaysOver?: string,
   ) {
     return this.stock.cappedListCount(
-      { search, stock_status: stockStatus },
+      {
+        search,
+        stock_status: stockStatus,
+        make,
+        price_max: priceMax,
+        standing_days_over: standingDaysOver,
+      },
       scopeContext,
     );
   }
@@ -130,6 +139,9 @@ export class VehicleStockController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('make') make?: string,
+    @Query('price_max') priceMax?: string,
+    @Query('standing_days_over') standingDaysOver?: string,
   ) {
     return this.costVisibility.project(
       dispatchVehicleStockList(
@@ -144,6 +156,9 @@ export class VehicleStockController {
           sortDirection,
           pagination,
           cursor,
+          make,
+          price_max: priceMax,
+          standing_days_over: standingDaysOver,
         },
         scopeContext,
       ),

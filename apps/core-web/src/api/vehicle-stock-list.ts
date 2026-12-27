@@ -2,6 +2,7 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { resolveListSearch } from './data-table-query'
 
 import { useOffsetLatchPage } from './cursor-recovery'
+import { vehicleStockFilterParams } from './vehicle-stock-filters'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import {
   isVehicleStockCursorMode,
@@ -19,6 +20,7 @@ function vehicleStockOffsetEpisodeKey(queryParams: DataTableQueryParams) {
   return JSON.stringify({
     search: filters.search ?? '',
     stock_status: filters.stock_status ?? '',
+    ...vehicleStockFilterParams(queryParams),
     sortField: queryParams.sortField ?? '',
     sortDirection: queryParams.sortDirection ?? '',
   })

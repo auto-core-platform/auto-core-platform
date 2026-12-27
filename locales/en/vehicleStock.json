@@ -17,6 +17,11 @@
     "saveViewTitle": "Vehicle Stock",
     "searchPlaceholder": "VIN, plate, vehicle, customer",
     "statusFilterAria": "Filter by status",
+    "filters": {
+      "make": "Make",
+      "priceMax": "Price up to (€)",
+      "standingOver": "Days in stock over"
+    },
     "allStatuses": "All statuses",
     "deleteDraftTitle": "Delete draft purchase",
     "deleteDraftConfirm": "Delete this draft purchase?",
