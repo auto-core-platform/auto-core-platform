@@ -132,9 +132,18 @@ describe('dashboard KPI row Gewährleistung cards (AUT-1782)', () => {
 describe('dashboard KPI row aged stock card (AUT-1776)', () => {
   const stockAgeRequests = () => mocks.fetchWithAuth.mock.calls.map(([url]) => url as string).filter((url) => url.includes('stock-age'))
 
-  it('hides the aged stock card and sends no stock-age request for ACCOUNTING', async () => {
+  it('shows the aged stock card and requests stock-age for ACCOUNTING (AUT-3609)', async () => {
     mocks.capabilities = AT_CAPABILITIES
     mocks.access = accessForRole('ACCOUNTING')
+
+    renderRow()
+
+    await waitFor(() => expect(stockAgeRequests()).not.toHaveLength(0))
+  })
+
+  it('hides the aged stock card and sends no stock-age request for TECH', async () => {
+    mocks.capabilities = AT_CAPABILITIES
+    mocks.access = accessForRole('TECH')
 
     renderRow()
 

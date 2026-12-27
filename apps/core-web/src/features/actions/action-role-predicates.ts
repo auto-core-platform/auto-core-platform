@@ -238,9 +238,9 @@ export function canViewVehicleStockReports(access: Access | null | undefined): b
   return can(access, 'vehicle_stock.report.read')
 }
 
-/** Purchase cost and margin of vehicle stock (margin report): the cost permission, held by owner and admin by default. */
+/** Einstand and Rohertrag in the vehicle stock reports (AUT-3609): held by owner, admin and accounting by default. */
 export function canViewVehicleStockMargin(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle_stock.cost.read')
+  return can(access, 'vehicle_stock.report.margin')
 }
 
 /** Vehicle stock list, detail and their actions: `vehicle_stock.read` (the server still decides per request). */

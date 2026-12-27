@@ -175,24 +175,62 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     success: 201,
   };
   const allRoutes = [...routes, moveRoute];
-  // Purchase cost and margin need vehicle_stock.cost.read (AUT-1714): ADMIN and OWNER, not SALES.
+  // Margin reports need vehicle_stock.report.margin (AUT-3609): OWNER, ADMIN and ACCOUNTING, not SALES.
   const costRoutes = routes.filter((route) =>
     ['margin report', 'margin VAT corrections'].includes(route.name),
   );
   const salesRoutes = routes.filter((route) => !costRoutes.includes(route));
+  const reportRoutes = routes.filter(
+    (route) => route.name === 'stock age report' || costRoutes.includes(route),
+  );
 
-  describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it.each(allRoutes)('refuses $name with 403 and a code', async (route) => {
-      const res = await call(
-        route.method,
-        route.url(),
-        bearers[role],
-        await route.body?.(),
-      ).expect(403);
-      expect(res.body).toMatchObject({
-        statusCode: 403,
-        code: 'FORBIDDEN_PERMISSION',
-      });
+  const expectRefused = async (role: Role, route: Route) => {
+    const res = await call(
+      route.method,
+      route.url(),
+      bearers[role],
+      await route.body?.(),
+    ).expect(403);
+    expect(res.body).toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN_PERMISSION',
+    });
+  };
+
+  describe('role TECH', () => {
+    it.each(allRoutes)('refuses $name with 403 and a code', (route) =>
+      expectRefused('TECH', route),
+    );
+  });
+
+  describe('role ACCOUNTING (AUT-3609)', () => {
+    it.each(allRoutes.filter((route) => !reportRoutes.includes(route)))(
+      'refuses $name with 403 and a code',
+      (route) => expectRefused('ACCOUNTING', route),
+    );
+
+    it.each(reportRoutes)('reads $name', async (route) => {
+      await call(route.method, route.url(), bearers.ACCOUNTING).expect(200);
+    });
+
+    it('gets Einstand in both reports, own tenant only', async () => {
+      const age = await call(
+        'get',
+        `${STOCK}/reports/stock-age?limit=100&sort=cost_basis:desc`,
+        bearers.ACCOUNTING,
+      ).expect(200);
+      expect(age.body.summary.totals).toHaveProperty('cost_basis');
+      expect(age.body.data).toContainEqual(
+        expect.objectContaining({
+          id: vehicleId,
+          cost_basis: expect.any(String),
+        }),
+      );
+      const admin = await call('get', MARGIN, bearers.ADMIN).expect(200);
+      const accounting = await call('get', MARGIN, bearers.ACCOUNTING).expect(
+        200,
+      );
+      expect(accounting.body).toEqual(admin.body);
     });
   });
 

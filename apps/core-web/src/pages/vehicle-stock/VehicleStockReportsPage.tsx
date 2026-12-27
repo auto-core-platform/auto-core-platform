@@ -1,5 +1,7 @@
-import type { Access } from '@/access/access'
+import { can, type Access } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useReportMarginAccess } from './use-report-margin-access'
+import { useVehicleLinkAccess } from './use-vehicle-link-access'
 import { useEffect, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -219,9 +221,14 @@ function roleLabel(role: string | null, t: ReportsTranslate) {
   return t(`reports.roles.${role}` as 'reports.roles.USED', { defaultValue: role })
 }
 
-function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[], showCost: boolean): ReportCell[] {
+/** The vehicle detail needs `vehicle_stock.read`; without it the name is text instead of a dead end (AUT-3609). */
+function vehicleCell(vehicleId: string, label: string, linked: boolean): ReportCell {
+  return linked ? <ReportLink key="vehicle" to={`/vehicle-stock/${vehicleId}`}>{label}</ReportLink> : label
+}
+
+function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[], showCost: boolean, linked: boolean): ReportCell[] {
   return [
-    <ReportLink key="vehicle" to={`/vehicle-stock/${row.id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+    vehicleCell(row.id, `${row.make} ${row.model} (${row.year})`, linked),
     ...siteParts, row.vin ?? emDash, row.plate ?? emDash,
     roleLabel(row.inventory_role, t), stockStatusLabel(row.stock_status, t) || emDash,
     row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
@@ -242,13 +249,13 @@ function marginDocumentCell(row: VehicleStockMarginReportRow, t: ReportsTranslat
   return <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
 }
 
-function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCell[] {
+function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[], linked: boolean): ReportCell[] {
   return [
     formatDate(row.invoice_date), ...siteParts,
     <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
     row.buyer_name,
     row.seller_name ?? emDash,
-    <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+    vehicleCell(row.vehicle_id, `${row.make} ${row.model} (${row.year})`, linked),
     marginDocumentCell(row, t, emDash),
     roleLabel(row.inventory_role, t),
     formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
@@ -338,6 +345,7 @@ export default function VehicleStockReportsPage() {
   const { state: urlState, update } = useVehicleStockReportsUrlState()
   const { bucket, inventoryRole, stockStatus, page, from, to, seller } = urlState
   const { canViewMargin, tab } = useReportMarginAccess(urlState.tab)
+  const linkVehicles = useVehicleLinkAccess()
 
   const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, setSort, changeSearch } = useReportSortSearch(tab, urlState, update)
 
@@ -379,7 +387,7 @@ export default function VehicleStockReportsPage() {
 
   const emptyState = <ReportEmptyState tab={tab} searching={searching} action={<RegistryActionButton action={reportActions.resetFilters} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />} />
 
-  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access, showCost: canViewMargin }
+  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access, showCost: canViewMargin, linkVehicles }
 
   return (
     <div className="space-y-6">
@@ -462,13 +470,14 @@ type SectionBase = {
   access: Access
   /** Cost and calculated profit columns and totals; only with `vehicle_stock.cost.read`. */
   showCost: boolean
+  linkVehicles: boolean
 }
 
 type ReportUpdate = ReturnType<typeof useVehicleStockReportsUrlState>['update']
 
-function ageTable(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteCell: (siteId: string | null) => string[], showCost: boolean) {
+function ageTable(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteCell: (siteId: string | null) => string[], showCost: boolean, linked: boolean) {
   return {
-    rows: rows.map((row) => ageRowCells(row, t, formatMoney, emDash, siteCell(row.site_id), showCost)),
+    rows: rows.map((row) => ageRowCells(row, t, formatMoney, emDash, siteCell(row.site_id), showCost, linked)),
     cards: rows.map((row) => ageCard(row, t, formatMoney, emDash, siteCell(row.site_id), showCost)),
   }
 }
@@ -504,9 +513,9 @@ function AgeSection({ base, ageReport, filters }: {
   ageReport: ReturnType<typeof useVehicleStockReportQueries>['ageReport']
   filters: AgeFilterState
 }) {
-  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, showCost } = base
+  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, showCost, linkVehicles } = base
   const ageRows = ageReport.data?.data ?? []
-  const table = ageTable(ageRows, t, formatMoney, emDash, siteCell, showCost)
+  const table = ageTable(ageRows, t, formatMoney, emDash, siteCell, showCost, linkVehicles)
   return (
     <>
       <AgeFilterBar base={base} ageReport={ageReport} filters={filters} />
@@ -521,7 +530,7 @@ function AgeSection({ base, ageReport, filters }: {
         onSetSort={onSetSort}
         rows={table.rows}
         cards={table.cards}
-        onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
+        onRowClick={linkVehicles ? (index) => navigate(`/vehicle-stock/${ageRows[index].id}`) : undefined}
       />
       {showCost && <CalcProfitLine report={ageReport} t={t} formatMoney={formatMoney} />}
     </>
@@ -536,6 +545,9 @@ function CalcProfitLine({ report, t, formatMoney }: { report: { isError: boolean
 function MarginSellerFilter({ seller, update }: { seller: string; update: ReportUpdate }) {
   const { t } = useTranslation('vehicleStock')
   const employees = useSellerEmployees()
+  const access = useAccess()
+  // Without `employee.read` there is nobody to pick from (AUT-3609); the totals still name the sellers.
+  if (!can(access, 'employee.read')) return null
   return (
     <label className="grid gap-1 text-sm">{t('seller.label')}
       <SellerSelect
@@ -580,7 +592,7 @@ function MarginSection({ t, range, seller, update, marginReport, ...results }: S
   )
 }
 
-function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport }: SectionBase & {
+function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport, linkVehicles }: SectionBase & {
   marginReport: ReturnType<typeof useVehicleStockReportQueries>['marginReport']
 }) {
   const marginRows = marginReport.data?.data ?? []
@@ -598,7 +610,7 @@ function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, 
         sort={sort}
         onSort={onSort}
         onSetSort={onSetSort}
-        rows={marginRows.map((row) => marginRowCells(row, t, formatMoney, emDash, siteCell(row.site_id)))}
+        rows={marginRows.map((row) => marginRowCells(row, t, formatMoney, emDash, siteCell(row.site_id), linkVehicles))}
         cards={marginRows.map((row) => marginCard(row, t, formatMoney, emDash, siteCell(row.site_id)))}
         onRowClick={(index) => navigate(marginRowPath(marginRows[index]))}
       />
