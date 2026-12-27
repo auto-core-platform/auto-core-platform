@@ -37,7 +37,6 @@ import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 import { InvoiceDraftTotals } from "./InvoiceDraftTotals"
 import { RecipientUidHint } from "@/components/sales/RecipientUidHint"
-import { customerFixPath } from "@/lib/invoice-customer-fix"
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard"
 import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state"
 
@@ -178,7 +177,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
   })
   const finalize = useInvoiceFinalize({
     invoiceId,
-    hasCustomer: Boolean(editor.customer),
+    customer: editor.customer,
     autosave,
     buildPayload,
     updateInvoiceMutation,
@@ -274,7 +273,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         isFinalizing={finalize.isFinalizing}
         errorMessage={finalize.errorMessage}
         errorSettingsPath={finalize.errorSettingsPath}
-        customerFixPath={finalize.needsCustomerFix ? customerFixPath(editor.customer?.id, invoiceId) : undefined}
+        customerFixPath={finalize.customerFixPath}
         onConfirm={finalize.confirm}
         unbilledLines={finalize.unbilledLines}
         customerBlockLevel={editor.customer?.block_level}
