@@ -6,12 +6,16 @@ import deFinance from '../../../../../locales/de/finance.json'
 const payoutMutate = vi.hoisted(() => vi.fn())
 const offsetMutate = vi.hoisted(() => vi.fn())
 const reverseMutate = vi.hoisted(() => vi.fn())
+const payoutOptions = vi.hoisted(() => ({
+  current: { register: 'ACP_REGISTER', registers: [{ id: 'reg-1', name: 'Theke' }], paidBy: [] as string[] },
+}))
 const candidates = vi.hoisted(() => ({
   current: { data: [] as unknown[], isLoading: false, isError: false },
 }))
 
 vi.mock('@/api/useCreditMovements', () => ({
   usePayoutCredit: () => ({ mutate: payoutMutate, isPending: false }),
+  useCreditPayoutOptions: () => ({ data: payoutOptions.current }),
   useOffsetCredit: () => ({ mutate: offsetMutate, isPending: false }),
   useReverseCreditMovement: () => ({ mutate: reverseMutate, isPending: false }),
   useCreditOffsetCandidates: () => candidates.current,
@@ -21,7 +25,14 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
   candidates.current = { data: [], isLoading: false, isError: false }
+  payoutOptions.current = { register: 'ACP_REGISTER', registers: [{ id: 'reg-1', name: 'Theke' }], paidBy: [] }
 })
+
+const chooseWay = (way: string) =>
+  fireEvent.change(screen.getByLabelText(credit.way, { exact: false }), { target: { value: way } })
+const typeReference = () =>
+  fireEvent.change(screen.getByLabelText(credit.reference), { target: { value: 'Rueckzahlung' } })
+const submitButton = () => screen.getByRole('button', { name: credit.payoutSubmit })
 
 const credit = deFinance.settlement.credit
 
@@ -33,11 +44,14 @@ describe('PayoutCreditDialog (AUT-2945)', () => {
     expect(submit).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(credit.disabled.reference)
     fireEvent.change(screen.getByLabelText(credit.reference), { target: { value: 'Rueckzahlung' } })
+    expect(submit).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(credit.disabled.way)
+    chooseWay('BANK_TRANSFER')
     expect(submit).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
     fireEvent.click(submit)
     expect(payoutMutate).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: '140.00', reference: 'Rueckzahlung' }),
+      expect.objectContaining({ amount: '140.00', reference: 'Rueckzahlung', payoutWay: 'BANK_TRANSFER' }),
       expect.anything(),
     )
   })
@@ -48,6 +62,53 @@ describe('PayoutCreditDialog (AUT-2945)', () => {
     fireEvent.change(screen.getByLabelText(credit.reference), { target: { value: 'R' } })
     expect(screen.getByRole('button', { name: credit.payoutSubmit })).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(credit.disabled.amount)
+  })
+})
+
+describe('PayoutCreditDialog: bank transfer or register (AUT-4490)', () => {
+  const show = () => render(<PayoutCreditDialog invoiceId="inv-1" credit={30} open onOpenChange={vi.fn()} />)
+
+  it('pays out of the only ACP register in cash', () => {
+    show()
+    typeReference()
+    chooseWay('CASH')
+    fireEvent.click(submitButton())
+    expect(payoutMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ payoutWay: 'CASH', registerId: 'reg-1' }),
+      expect.anything(),
+    )
+  })
+
+  it('asks for receipt number and date where the site has no ACP register', () => {
+    payoutOptions.current = { register: 'OWN_REGISTER', registers: [], paidBy: [] }
+    show()
+    typeReference()
+    chooseWay('CASH')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(credit.disabled.receipt)
+    expect(screen.getByLabelText(credit.receiptNumber, { exact: false })).toBeInTheDocument()
+    expect(screen.getByLabelText(credit.receiptDate, { exact: false })).toBeInTheDocument()
+  })
+
+  it('shows how the customer paid and needs a reason for another way', () => {
+    payoutOptions.current = { register: 'ACP_REGISTER', registers: [{ id: 'reg-1', name: 'Theke' }], paidBy: ['CARD'] }
+    show()
+    typeReference()
+    chooseWay('CASH')
+    expect(screen.getByText(credit.paidBy.replace('{{ways}}', credit.ways.CARD))).toBeInTheDocument()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(credit.disabled.otherWay)
+    fireEvent.change(screen.getByLabelText(credit.otherWayReason, { exact: false }), { target: { value: 'Karte defekt' } })
+    fireEvent.click(submitButton())
+    expect(payoutMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ payoutWay: 'CASH', reason: 'Karte defekt' }),
+      expect.anything(),
+    )
+  })
+
+  it('offers bank transfer only where the register cannot pay out', () => {
+    payoutOptions.current = { register: 'NOT_AVAILABLE', registers: [], paidBy: [] }
+    show()
+    expect(screen.queryByRole('option', { name: credit.ways.CASH })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: credit.ways.BANK_TRANSFER })).toBeInTheDocument()
   })
 })
 

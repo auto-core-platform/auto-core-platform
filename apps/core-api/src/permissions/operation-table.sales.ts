@@ -419,6 +419,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'SettlementController.creditPayoutOptions': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'SettlementController.creditOffsetCandidates': op(
     'invoice.transfer.record',
     ADMINS_ACCOUNTING,
