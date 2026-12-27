@@ -23,6 +23,7 @@ import type {
   ImportJobOptions,
   ImportRowIssue,
 } from './import.types.js';
+import { fitsUnitPrice } from '../common/utils/unit-price.js';
 
 export type PartCatalogSnapshot = {
   id: string;
@@ -112,6 +113,27 @@ function parseOptionalMoney(
     return null;
   }
   return Math.round(amount * 100) / 100;
+}
+
+/** The purchase price keeps up to 4 decimals; more is an error, not rounded (AUT-3264). */
+function parseOptionalUnitCost(
+  raw: string,
+  issues: ImportRowIssue[],
+): number | null {
+  if (!raw) return null;
+  const amount = parseImportAmount(raw);
+  if (amount === null || amount > MAX_MONEY || !fitsUnitPrice(amount)) {
+    issues.push({
+      code:
+        amount !== null && amount <= MAX_MONEY
+          ? IMPORT_ERROR_CODES.COST_PRICE_TOO_PRECISE
+          : IMPORT_ERROR_CODES.INVALID_COST_PRICE,
+      message: 'cost_price must be a non-negative net amount, 4 decimals max',
+      field: 'cost_price',
+    });
+    return null;
+  }
+  return amount;
 }
 
 function parseOptionalBoolean(
@@ -264,10 +286,8 @@ function readPartPricesAndEan(
   mapping: Record<string, string>,
   issues: ImportRowIssue[],
 ) {
-  const costPrice = parseOptionalMoney(
+  const costPrice = parseOptionalUnitCost(
     cell(record, mapping, 'cost_price'),
-    'cost_price',
-    IMPORT_ERROR_CODES.INVALID_COST_PRICE,
     issues,
   );
 

@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Scale } from 'lucide-react'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -51,6 +53,7 @@ export function PurchaseBillPostDialog({
 }) {
   const { t } = useTranslation('finance')
   const { totalDifference, isPosting } = form
+  const canCreate = can(useAccess(), 'purchase.invoice.create')
   const { data: differences = [], isFetching: checking } = useBillDifferences(form.initialData?.id, open, form.flush)
   const decision = useDifferenceDecision(differences, open)
   const copy = useBillPostCopy(totalDifference)
@@ -93,6 +96,7 @@ export function PurchaseBillPostDialog({
           pending={isPosting}
           postLabel={copy.postLabel}
           onPost={() => void form.handlePost(decision.choices())}
+          onPostAndNext={canCreate ? () => void form.handlePost(decision.choices(), 'next') : undefined}
           onReturn={(reason) => void form.handleReturn(reason)}
         />
       </AlertDialogContent>

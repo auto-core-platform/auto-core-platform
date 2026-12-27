@@ -95,6 +95,20 @@ describe('mapPurchaseOrderHistory', () => {
     ]);
   });
 
+  it('maps a delivery priced unlike the order line (AUT-3291)', () => {
+    const events = mapPurchaseOrderHistory(
+      [
+        row({
+          diff: { delivery_unit_cost: { before: 10, after: 12.5 } },
+        }),
+      ],
+      labels,
+    );
+    expect(events).toMatchObject([
+      { type: 'DELIVERY_PRICE_CHANGED', from: '10', to: '12.5' },
+    ]);
+  });
+
   it('maps a goods receipt to the received quantity and a reversal to a negative one', () => {
     const events = mapPurchaseOrderHistory(
       [

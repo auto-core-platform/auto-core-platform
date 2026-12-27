@@ -49,6 +49,7 @@ import {
   lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+import { assertInvoiceDateInRangeForSite } from './purchase-invoice-date.js';
 import { withCostTypes } from './purchase-cost-type.js';
 import { BILLED_LINES_SELECT } from './purchase-billed-goods.helpers.js';
 import { toBilledGoodsDetail } from './purchase-billed-goods.view.js';
@@ -149,6 +150,18 @@ export class PurchaseInvoiceService {
     private readonly paymentService: PurchaseInvoicePaymentService,
     private readonly siteContext: SiteContextService,
   ) {}
+
+  private async assertInvoiceDatePlausible(
+    tenantId: string,
+    invoiceDate: string,
+  ) {
+    await assertInvoiceDateInRangeForSite(
+      this.prisma,
+      tenantId,
+      await this.siteContext.getSiteId(),
+      invoiceDate,
+    );
+  }
 
   /** VAT rates of the legal entity country behind the caller's active site. */
   private async resolveTaxPolicy(tenantId: string) {
@@ -507,10 +520,17 @@ export class PurchaseInvoiceService {
     };
   }
 
-  async create(createDto: CreatePurchaseInvoiceDto) {
+  /** `keepInvoiceDate`: a copy takes over a stored date, which the draft form then asks to correct. */
+  async create(
+    createDto: CreatePurchaseInvoiceDto,
+    { keepInvoiceDate = false } = {},
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
     assertPurchaseInvoiceInput(createDto);
+    if (!keepInvoiceDate) {
+      await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
+    }
 
     const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const legalEntityId = await this.resolveLegalEntityId(
@@ -589,6 +609,7 @@ export class PurchaseInvoiceService {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, expectedRevision, ...data } = updateDto;
     assertPurchaseInvoiceInput(updateDto);
+    await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
 
     const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const requestedLegalEntityId = data.legalEntityId
@@ -868,13 +889,13 @@ export class PurchaseInvoiceService {
     const invoiceDate = counterEntryDate ?? source.invoice_date;
     const dueDate =
       source.due_date < invoiceDate ? invoiceDate : source.due_date;
-    return this.create({
+    const copy: CreatePurchaseInvoiceDto = {
       vendorId: source.vendor_id,
       ...(source.legal_entity_id
         ? { legalEntityId: source.legal_entity_id }
         : {}),
       vendorInvoiceNumber: source.vendor_invoice_number,
-      invoiceDate: invoiceDate.toISOString(),
+      invoiceDate: invoiceDate.toISOString().slice(0, 10),
       dueDate: dueDate.toISOString(),
       skontoDeadline: source.skonto_deadline?.toISOString(),
       skontoPercent: source.skonto_percent?.toNumber(),
@@ -901,7 +922,8 @@ export class PurchaseInvoiceService {
             line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
           costType: line.cost_type,
         })),
-    });
+    };
+    return this.create(copy, { keepInvoiceDate: true });
   }
 
   async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {

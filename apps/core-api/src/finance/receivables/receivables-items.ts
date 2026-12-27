@@ -68,6 +68,8 @@ type InvoiceDisplay = {
   siteId: string | null;
   siteName: string | null;
   lastPaymentDay: string | null;
+  /** AUT-4689: the money was promised back and is still on this invoice. */
+  payoutOpen: boolean;
 };
 
 export type OpenItem = OpenBalance &
@@ -362,6 +364,26 @@ async function lastPaymentDays(
   return latest;
 }
 
+async function invoicesAwaitingPayout(
+  prisma: PrismaService,
+  tenantId: string,
+  invoiceIds: readonly string[],
+): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (const ids of chunks(invoiceIds)) {
+    const rows = await prisma.invoiceDownPayment.findMany({
+      where: {
+        tenant_id: tenantId,
+        invoice_id: { in: ids },
+        payout_requested_at: { not: null },
+      },
+      select: { invoice_id: true },
+    });
+    for (const row of rows) found.add(row.invoice_id);
+  }
+  return found;
+}
+
 /** Phase 2: adds the display fields to the rows that are actually returned, in their order. */
 export async function withDisplay(
   prisma: PrismaService,
@@ -371,7 +393,10 @@ export async function withDisplay(
   const ids = balances.map((balance) => balance.id);
   const headers = new Map<
     string,
-    Omit<InvoiceDisplay, 'customerName' | 'customerType' | 'lastPaymentDay'>
+    Omit<
+      InvoiceDisplay,
+      'customerName' | 'customerType' | 'lastPaymentDay' | 'payoutOpen'
+    >
   >();
   for (const chunk of chunks(ids)) {
     const invoices = await prisma.invoice.findMany({
@@ -397,11 +422,12 @@ export async function withDisplay(
       });
     }
   }
-  const [customers, lastPayments] = await Promise.all([
+  const [customers, lastPayments, awaitingPayout] = await Promise.all([
     loadCustomerLabels(prisma, tenantId, [
       ...new Set(balances.map((balance) => balance.customerId)),
     ]),
     lastPaymentDays(prisma, tenantId, ids),
+    invoicesAwaitingPayout(prisma, tenantId, ids),
   ]);
   return balances.map((balance) => {
     const header = headers.get(balance.id)!;
@@ -412,6 +438,8 @@ export async function withDisplay(
       customerName: customer.name,
       customerType: customer.type,
       lastPaymentDay: lastPayments.get(balance.id) ?? null,
+      // A payout or offset uses the credit up, which closes it by itself.
+      payoutOpen: awaitingPayout.has(balance.id) && balance.signedBalance.lt(0),
     };
   });
 }

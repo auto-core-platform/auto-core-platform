@@ -389,6 +389,47 @@ describe('PurchaseInvoice (e2e)', () => {
     expect(Number(ok.body.total_amount)).toBe(100);
   });
 
+  it('AUT-3267: refuses a mistyped bill year on create and update with a field issue', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const thisYear = Number(today.slice(0, 4));
+    const bill = (invoiceDate: string) => ({
+      vendorId,
+      vendorInvoiceNumber: 'INV-3267',
+      invoiceDate,
+      dueDate: invoiceDate,
+      items: [{ description: 'Freight', quantity: 1, unitPrice: 10 }],
+    });
+    const expected = {
+      code: 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE',
+      field_issues: [
+        { field: 'invoiceDate', code: 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE' },
+      ],
+    };
+
+    const draft = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(bill(today))
+      .expect(201);
+
+    for (const year of [thisYear - 100, thisYear + 180]) {
+      const invoiceDate = `${year}-06-01`;
+      const created = await request(app.getHttpServer())
+        .post('/purchase-invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(bill(invoiceDate))
+        .expect(400);
+      expect(created.body).toMatchObject(expected);
+
+      const updated = await request(app.getHttpServer())
+        .patch(`/purchase-invoices/${(draft.body as { id: string }).id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(bill(invoiceDate))
+        .expect(400);
+      expect(updated.body).toMatchObject(expected);
+    }
+  });
+
   it('Post Invoice', async () => {
     // Reset for isolation
     await prisma.purchaseOrderItem.updateMany({
@@ -1107,8 +1148,8 @@ describe('PurchaseInvoice (e2e)', () => {
       expect(Number(res.body.total_amount)).toBe(107.65);
     });
 
-    it('rejects price 1.005 and quantity 1.0005 with 400 and stores nothing', async () => {
-      await create('DEC-P', [line(3, 1.005)]).expect(400);
+    it('rejects price 1.00005 and quantity 1.0005 with 400 and stores nothing', async () => {
+      await create('DEC-P', [line(3, 1.00005)]).expect(400);
       await create('DEC-Q', [line(1.0005, 10)]).expect(400);
       const count = await prisma.purchaseInvoice.count({
         where: {
@@ -1116,6 +1157,16 @@ describe('PurchaseInvoice (e2e)', () => {
         },
       });
       expect(count).toBe(0);
+    });
+
+    it('AUT-3264: stores 0.034 per piece and totals 500 pieces at 17.00 net', async () => {
+      const res = await create('PER100', [line(500, 0.034, 0)]).expect(201);
+      expect(Number(res.body.total_amount)).toBe(17);
+      const stored = await prisma.purchaseInvoiceLine.findFirstOrThrow({
+        where: { purchase_invoice_id: res.body.id },
+      });
+      expect(stored.unit_price.toString()).toBe('0.034');
+      expect(stored.line_total.toFixed(2)).toBe('17.00');
     });
 
     it('rejects sum -36 and sum 0 on create, and quantity 0', async () => {

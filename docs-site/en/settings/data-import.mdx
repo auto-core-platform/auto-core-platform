@@ -45,6 +45,9 @@ Imports create new rows. They do not merge duplicates by plate or email unless t
   <Accordion title="Loss rows in price lists and part imports">
     The dry run marks rows **Below cost** or **No markup** (sales price = cost price); the **Row filter** shows only those. The import applies only after you select **Confirm loss rows**, or **Confirm loss** per row. The dry run also warns about a cost price of 0, an unreadable recommended retail price, an unknown brand, and an EAN in Excel number notation.
   </Accordion>
+  <Accordion title="Price lists: price per 100 pieces">
+    If the list states a price per 10, 100 or 1000 pieces, map that column to **Price per**. 3.40 per 100 becomes a cost price of 0.034 per piece. If the result has more than 4 decimal places, the dry run marks the row as an error. Nothing is rounded.
+  </Accordion>
   <Accordion title="Price lists: which supplier changes a part's price">
     A part's cost and sales price are changed by the price list of the supplier whose supported brands include the part's brand. Lists of other suppliers change only their supplier article; the dry run shows **Part prices change** and **Supplier offer only**. If no active supplier carries the brand (or the part has none), every list sets the price. **Also use as the part's price** sets it deliberately. **Undo** restores the part price and the supplier article.
   </Accordion>

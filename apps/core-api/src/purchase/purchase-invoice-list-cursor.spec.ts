@@ -11,6 +11,12 @@ import {
   resolvePurchaseInvoiceCursorSort,
 } from './purchase-invoice-list-cursor.js';
 
+/** The alternatives of the first search word. */
+function searchAlternatives(where: Prisma.PurchaseInvoiceWhereInput) {
+  const conditions = [where.AND ?? []].flat();
+  return conditions.at(-1)?.OR;
+}
+
 describe('purchase invoice list cursor helpers', () => {
   it('WHEN the document filter is "missing" THEN only bills without a document of the tenant match (AUT-3266)', () => {
     expect(
@@ -76,30 +82,25 @@ describe('purchase invoice list cursor helpers', () => {
     'WHEN search is %s THEN it matches literally inside the tenant',
     (search, escaped) => {
       const literal = { contains: escaped, mode: 'insensitive' };
-      expect(buildPurchaseInvoiceListWhere('t1', { search })).toEqual({
-        tenant_id: 't1',
-        OR: [
+      const where = buildPurchaseInvoiceListWhere('t1', { search });
+      expect(where.tenant_id).toBe('t1');
+      expect(searchAlternatives(where)).toEqual(
+        expect.arrayContaining([
           { vendor_invoice_number: literal },
           { invoice_number: literal },
           { vendor: { name: literal } },
-        ],
-      });
+        ]),
+      );
     },
   );
 
-  it('WHEN a search is set THEN the where matches bill number, internal number and vendor name inside the tenant', () => {
-    const where = buildPurchaseInvoiceListWhere('t1', {
-      search: '  UIA-ER-02 ',
-    });
-    expect(where).toEqual({
-      tenant_id: 't1',
-      OR: [
-        {
-          vendor_invoice_number: { contains: 'UIA-ER-02', mode: 'insensitive' },
-        },
-        { invoice_number: { contains: 'UIA-ER-02', mode: 'insensitive' } },
-        { vendor: { name: { contains: 'UIA-ER-02', mode: 'insensitive' } } },
-      ],
+  it('WHEN the search is padded THEN it is trimmed, also for the cursor filter hash', () => {
+    expect(
+      searchAlternatives(
+        buildPurchaseInvoiceListWhere('t1', { search: '  UIA-ER-02 ' }),
+      ),
+    ).toContainEqual({
+      vendor_invoice_number: { contains: 'UIA-ER-02', mode: 'insensitive' },
     });
     expect(purchaseInvoiceListFilterContext({ search: ' x ' })).toMatchObject({
       search: 'x',
@@ -110,6 +111,8 @@ describe('purchase invoice list cursor helpers', () => {
     ['763,20', { total_amount: new Prisma.Decimal('763.20') }],
     ['763.20', { total_amount: new Prisma.Decimal('763.20') }],
     ['1.234,50', { total_amount: new Prisma.Decimal('1234.50') }],
+    ['2 326,80', { total_amount: new Prisma.Decimal('2326.80') }],
+    ['€ 763,20', { total_amount: new Prisma.Decimal('763.20') }],
     [
       '763',
       {
@@ -124,15 +127,14 @@ describe('purchase invoice list cursor helpers', () => {
     (search, amountCondition) => {
       const where = buildPurchaseInvoiceListWhere('t1', { search });
       expect(where.tenant_id).toBe('t1');
-      expect(where.OR).toHaveLength(4);
-      expect(where.OR?.[3]).toEqual(amountCondition);
+      expect(where.AND).toHaveLength(1);
+      expect(searchAlternatives(where)).toContainEqual(amountCondition);
     },
   );
 
   it('WHEN search is not an amount THEN no amount condition is added', () => {
-    expect(
-      buildPurchaseInvoiceListWhere('t1', { search: 'UIA-ER-02' }).OR,
-    ).toHaveLength(3);
+    const where = buildPurchaseInvoiceListWhere('t1', { search: 'UIA-ER-02' });
+    expect(JSON.stringify(where)).not.toContain('total_amount');
   });
 
   it('WHEN the search is blank THEN no search clause is added', () => {
@@ -235,28 +237,22 @@ describe('purchase invoice due filter (AUT-1531)', () => {
       { due: 'pay_week', search: 'ER' },
       now,
     );
-    expect(where).toMatchObject({
-      tenant_id: 't1',
-      status: 'POSTED',
-      AND: [
+    expect(where).toMatchObject({ tenant_id: 't1', status: 'POSTED' });
+    expect(where.AND).toHaveLength(2);
+    expect([where.AND ?? []].flat()[0]).toEqual({
+      OR: [
+        { due_date: { lt: new Date('2026-12-22T00:00:00.000Z') } },
         {
-          OR: [
-            { due_date: { lt: new Date('2026-12-22T00:00:00.000Z') } },
-            {
-              skonto_deadline: {
-                gte: new Date('2026-12-14T00:00:00.000Z'),
-                lt: new Date('2026-12-22T00:00:00.000Z'),
-              },
-            },
-          ],
+          skonto_deadline: {
+            gte: new Date('2026-12-14T00:00:00.000Z'),
+            lt: new Date('2026-12-22T00:00:00.000Z'),
+          },
         },
       ],
     });
-    expect(where.OR).toEqual(
-      expect.arrayContaining([
-        { vendor_invoice_number: { contains: 'ER', mode: 'insensitive' } },
-      ]),
-    );
+    expect(searchAlternatives(where)).toContainEqual({
+      vendor_invoice_number: { contains: 'ER', mode: 'insensitive' },
+    });
   });
 
   it('WHEN the due value is unknown THEN it is rejected', () => {
