@@ -1649,7 +1649,7 @@ test.describe('Customer pick on a new sales order (AUT-3367)', () => {
     await expect(page.getByRole('option', { name: /Wels · 0664 111111 · WE-111A/ })).toBeVisible()
     const second = page.getByRole('option', { name: /Linz · 0650 222222 · L-222BB/ })
     await expect(second).toBeVisible()
-    expect((await second.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await second.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     const field = await page.getByRole('combobox').first().boundingBox()
     // Polled: the popover zooms in, so its first box is a few pixels narrow.
     await expect.poll(async () => Math.round((await page.getByRole('dialog').boundingBox())?.width ?? 0)).toBe(Math.round(field?.width ?? 0))
