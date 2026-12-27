@@ -9719,6 +9719,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/vehicle-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Technical data and last visits of the task vehicle (no prices or contacts) */
+        get: operations["MechanicController_getTaskVehicleFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/checklist": {
         parameters: {
             query?: never;
@@ -30638,6 +30655,26 @@ export interface components {
             lastPause?: components["schemas"]["MechanicLastPauseDto"] | null;
             /** Format: date-time */
             updatedAt: string;
+        };
+        MechanicVehicleVisitDto: {
+            orderId: string;
+            /**
+             * Format: date-time
+             * @description Planned start, else the day the order was made.
+             */
+            date: string;
+            odometer: number | null;
+            /** @description Titles of the finished tasks and their labor lines. */
+            work: string[];
+        };
+        MechanicVehicleFileDto: {
+            engineCode: string | null;
+            /** @example 2018-03-01 */
+            firstRegistrationDate: string | null;
+            fuelType: string | null;
+            powerKw: number | null;
+            /** @description The last five finished visits at the own sites, newest first. */
+            visits: components["schemas"]["MechanicVehicleVisitDto"][];
         };
         StartTaskDto: {
             /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
@@ -57220,6 +57257,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
+    MechanicController_getTaskVehicleFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicVehicleFileDto"];
                 };
             };
         };

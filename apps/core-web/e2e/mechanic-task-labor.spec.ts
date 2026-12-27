@@ -101,3 +101,40 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+test.describe('Mechanic task vehicle file (AUT-3641, tablet 768x1024)', () => {
+  test.use({ viewport: { width: 768, height: 1024 } })
+
+  test('one tap shows technical data and last visits without overflow', async ({ page }, testInfo) => {
+    const problems = collectProblems(page)
+    await mockApis(page, [])
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/vehicle-file`), (route) =>
+      route.fulfill(
+        json({
+          engineCode: 'CHZB',
+          firstRegistrationDate: '2016-03-15',
+          fuelType: 'PETROL',
+          powerKw: 66,
+          visits: [
+            { orderId: 'o1', date: '2026-05-04T08:00:00.000Z', odometer: 61000, work: ['Zahnriemen und Wasserpumpe'] },
+            { orderId: 'o2', date: '2025-04-02T08:00:00.000Z', odometer: 47000, work: ['Ölservice', 'Bremsflüssigkeit'] },
+          ],
+        }),
+      ),
+    )
+    await new AutoCorePage(page, 'Mechanic').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    const toggle = page.getByRole('button', { name: 'Technik & Historie' })
+    expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await toggle.click()
+
+    await expect(page.getByText('CHZB', { exact: true })).toBeVisible()
+    await expect(page.getByText('Zahnriemen und Wasserpumpe')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    expect(problems, 'console, page and request errors').toEqual([])
+    await testInfo.attach('mechanic-vehicle-file-open-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
