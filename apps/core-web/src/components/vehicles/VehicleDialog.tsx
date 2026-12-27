@@ -26,6 +26,9 @@ import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { NewHolderParties } from '@/pages/vehicles/NewHolderParties'
 import { normalizeVin, validateVin } from './vehicle-vin'
 import { VehicleVinCount } from './VehicleVinCount'
+import { VehicleScanIntake } from './VehicleScanIntake'
+import { VehicleVinSuggestion } from './VehicleVinSuggestion'
+import { useVehicleScanPrefill } from './use-vehicle-scan-prefill'
 import { useVehicleDialogSubmit, type VinRefusal } from './use-vehicle-dialog-submit'
 import {
   VehicleRegulatorySection,
@@ -67,12 +70,12 @@ const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['
 
 const SAVE_REASON_ID = 'vehicle-dialog-save-reason'
 
-function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen: boolean; forceOpen: Co2Errors; children: ReactNode }) {
+function VehicleMoreDetails({ defaultOpen, forceOpen, reveal, children }: { defaultOpen: boolean; forceOpen: Co2Errors; reveal: number; children: ReactNode }) {
     const { t } = useTranslation('vehicles')
     const [open, setOpen] = useState(defaultOpen)
     useEffect(() => {
-        if (Object.keys(forceOpen).length > 0) setOpen(true)
-    }, [forceOpen])
+        if (Object.keys(forceOpen).length > 0 || reveal > 0) setOpen(true)
+    }, [forceOpen, reveal])
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="space-y-4">
             <CollapsibleTrigger asChild>
@@ -153,6 +156,8 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         if (isEdit || !suggestion || form.getFieldState('year').isDirty) return
         form.setValue('year', suggestion, { shouldValidate: form.formState.isSubmitted })
     }
+
+    const scan = useVehicleScanPrefill(form, regulatoryValues, setRegulatoryValues)
 
     const isOpen = controlledOpen ?? open
     /** AUT-3634: the vehicle the form was filled from, which a save is compared against. */
@@ -238,6 +243,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         onSubmit={guardDateTextSubmit(form.handleSubmit(guardedSubmit, onInvalid))}
                         className="space-y-4"
                     >
+                        <VehicleScanIntake hidden={isEdit} onRecognised={scan.apply} />
                         <VehicleCustomerField
                             fixedCustomer={defaultCustomer ?? vehicle?.customer ?? undefined}
                             value={selectedCustomer}
@@ -266,6 +272,8 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                 )}
                             />
                         </div>
+
+                        <VehicleVinSuggestion hidden={isEdit} form={form} />
 
                         <VehiclePlateConflictNotice
                             conflict={plateConflict.conflict}
@@ -319,7 +327,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             />
                         </div>
 
-                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={co2Errors}>
+                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={co2Errors} reveal={scan.reveal}>
                                 <FormField
                                 control={form.control}
                                 name="engine_code"

@@ -53,6 +53,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'VehicleController.create': op('vehicle.create', BACK_OFFICE_DEMO, 'tenant'),
+  'VehicleController.identityLookup': op(
+    'vehicle.identity.resolve',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehicleController.resolveIdentity': op(
     'vehicle.identity.resolve',
     BACK_OFFICE_DEMO,

@@ -151,7 +151,13 @@
       "loadMore": "Mehr laden",
       "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
       "ordersLoadFailed": "Weitere Aufträge konnten nicht geladen werden."
-    }
+    },
+    "fetchData": "Fahrzeugdaten abrufen",
+    "fetchDataTitle": "Fahrzeugdaten abrufen?",
+    "fetchDataText": "Marke, Modell, Baujahr und Motordaten werden durch die Anbieterdaten ersetzt.",
+    "fetchDataConfirm": "Abrufen",
+    "fetchDataDone": "Fahrzeugdaten abgerufen",
+    "fetchDataFailed": "Abruf fehlgeschlagen"
   },
   "pickerlDue": {
     "title": "Pickerl fällig",
@@ -784,5 +790,27 @@
     "endFailed": "Zahler konnten nicht beendet werden",
     "confirmTitle": "Zahler beenden?",
     "confirm": "Sie enden mit dem Beginn des jetzigen Halters. Offene Aufträge behalten ihren Zahler."
+  },
+  "scan": {
+    "upload": "Zulassungsschein fotografieren oder hochladen",
+    "reading": "Wird gelesen…",
+    "input": "Zulassungsschein-Dateien",
+    "sides": "Vorder- und Rückseite zusammen wählbar",
+    "sidesLabel": "Info zum Upload",
+    "failed": "Upload fehlgeschlagen",
+    "unreadable": "Nicht lesbar. Bitte von Hand eintragen.",
+    "tooManyFiles": "Höchstens 2 Dateien",
+    "resultTitle": "Erkannt, bitte prüfen",
+    "filled": "Übernommen",
+    "kept": "Ihre Eingabe bleibt",
+    "same": "Stimmt überein",
+    "unsaved": "Wird nicht gespeichert",
+    "uncertain": "Unsicher",
+    "holder": "Halter",
+    "nationalCode": "Nationalcode"
+  },
+  "vinSuggestion": {
+    "text": "Vorschlag laut FIN: {{value}}",
+    "apply": "Übernehmen"
   }
 }

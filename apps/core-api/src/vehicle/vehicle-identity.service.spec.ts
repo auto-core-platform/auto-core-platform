@@ -67,7 +67,10 @@ describe('VehicleIdentityService', () => {
         callback(prisma),
     );
     tenantContext = { getTenantId: jest.fn().mockResolvedValue(tenantId) };
-    provider = { resolve: jest.fn() };
+    provider = {
+      resolve: jest.fn(),
+      isAvailable: jest.fn().mockReturnValue(true),
+    };
     prisma.brand.findMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -854,5 +857,55 @@ describe('VehicleIdentityService', () => {
     expect(firstTransactionPrisma.brand.findFirst).toHaveBeenCalled();
     expect(secondTransactionPrisma.brand.findFirst).toHaveBeenCalled();
     expect(secondTransactionPrisma.brand.findMany).not.toHaveBeenCalled();
+  });
+
+  describe('lookupByVin', () => {
+    const vin = 'WVWZZZ1KZAW000001';
+
+    it('suggests make and year for a valid VIN and writes nothing', async () => {
+      provider.resolve.mockResolvedValue({
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2019,
+      });
+
+      await expect(service.lookupByVin(' wvwzzz1kzaw000001 ')).resolves.toEqual({
+        available: true,
+        suggestion: { make: 'Volkswagen', year: 2019 },
+      });
+
+      expect(provider.resolve).toHaveBeenCalledWith({ vin, plate: null });
+      expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, '', 'WVWZZZ1K', 'WVWZZZ1KZAW00000I'])(
+      'does not ask the provider about the VIN %s',
+      async (value) => {
+        await expect(service.lookupByVin(value)).resolves.toEqual({
+          available: true,
+          suggestion: null,
+        });
+        expect(provider.resolve).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reports unavailable without asking the provider', async () => {
+      provider.isAvailable.mockReturnValue(false);
+
+      await expect(service.lookupByVin(vin)).resolves.toEqual({
+        available: false,
+        suggestion: null,
+      });
+      expect(provider.resolve).not.toHaveBeenCalled();
+    });
+
+    it('gives no suggestion when the provider fails', async () => {
+      provider.resolve.mockRejectedValue(new Error('down'));
+
+      await expect(service.lookupByVin(vin)).resolves.toEqual({
+        available: true,
+        suggestion: null,
+      });
+    });
   });
 });

@@ -880,6 +880,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'RegistrationIntakeController.availability': op(
+    'registration_intake.read',
+    BACK_OFFICE,
+    'site',
+  ),
   'RegistrationIntakeController.get': op(
     'registration_intake.read',
     BACK_OFFICE,

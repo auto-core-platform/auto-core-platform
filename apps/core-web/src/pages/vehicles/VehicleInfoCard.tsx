@@ -30,6 +30,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { VehicleDataFetch } from './VehicleDataFetch'
 import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
@@ -232,6 +233,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           ))}
         </div>
         {plateSave.notice}
+        <VehicleDataFetch vehicle={vehicle} />
 
         <CapabilityGate capability="pickerl57a">
           <PickerlAnnualField

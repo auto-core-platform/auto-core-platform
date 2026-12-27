@@ -28973,6 +28973,32 @@
         ]
       }
     },
+    "/api/workshop/registration-intakes/availability": {
+      "get": {
+        "operationId": "RegistrationIntakeController_availability",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationIntakeAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "workshop"
+        ]
+      }
+    },
     "/api/workshop/registration-intakes/{id}": {
       "get": {
         "operationId": "RegistrationIntakeController_get",
@@ -34423,6 +34449,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      }
+    },
+    "/api/vehicles/identity-lookup": {
+      "get": {
+        "operationId": "VehicleController_identityLookup",
+        "parameters": [
+          {
+            "name": "vin",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleIdentityLookupResponseDto"
                 }
               }
             }
@@ -94890,6 +94946,17 @@
           "idempotent_replay"
         ]
       },
+      "RegistrationIntakeAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ]
+      },
       "HolderDto": {
         "type": "object",
         "properties": {
@@ -102343,6 +102410,43 @@
         "required": [
           "make",
           "model"
+        ]
+      },
+      "VehicleIdentitySuggestionDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "year"
+        ]
+      },
+      "VehicleIdentityLookupResponseDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "suggestion": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleIdentitySuggestionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "suggestion"
         ]
       },
       "VehicleValuationResponseDto": {

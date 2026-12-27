@@ -51,6 +51,7 @@ import {
   VehicleValuationErrorResponseDto,
   VehicleValuationResponseDto,
 } from './dto/vehicle-valuation.dto.js';
+import { VehicleIdentityLookupResponseDto } from './dto/vehicle-identity-lookup.dto.js';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto.js';
 import { CreateVehicleDto } from './dto/create-vehicle.dto.js';
 import {
@@ -184,6 +185,13 @@ export class VehicleController {
   @ApiCreatedResponse({ type: VehicleResponseDto })
   create(@Body() createVehicleDto: CreateVehicleDto) {
     return this.vehicleService.create(createVehicleDto);
+  }
+
+  @Get('identity-lookup')
+  @ApiQuery({ name: 'vin', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({ type: VehicleIdentityLookupResponseDto })
+  identityLookup(@Query('vin') vin?: string) {
+    return this.vehicleIdentityService.lookupByVin(vin);
   }
 
   @Post(':id/resolve-identity')
