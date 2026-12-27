@@ -732,6 +732,84 @@ describe('PurchaseReceiptService', () => {
       expect(result.status).toBe(PurchaseOrderStatus.COMPLETED);
     });
 
+    const jobItem = (id: string) =>
+      buildPoItem(
+        buildReservation({
+          workshop_task_line_item: {
+            id: `line-${id}`,
+            workshop_task_id: `task-${id}`,
+            workshop_task: {
+              id: `task-${id}`,
+              workshop_order: {
+                id: `job-${id}`,
+                site_id: 'site-1',
+                staging_location_id: `tote-${id}`,
+              },
+            },
+          },
+        }),
+      );
+
+    it.each([
+      {
+        receipt: 'a single receipt',
+        jobs: ['a'],
+        book: () =>
+          service.receiveItemsInTransaction(
+            mockPrismaService as never,
+            'order-1',
+            [{ itemId: 'poi-1', quantity: 1 }],
+          ),
+      },
+      {
+        receipt: 'a delivery over two orders',
+        jobs: ['a', 'b'],
+        book: () =>
+          service.lockReceiptsInTransaction(
+            mockPrismaService as never,
+            ['order-1', 'order-2'].map((orderId) => ({
+              orderId,
+              items: [{ itemId: 'poi-1', quantity: 1 }],
+            })),
+          ),
+      },
+    ])(
+      'claims the totes of every job of $receipt before it locks stock, as a workshop pick does (AUT-3363)',
+      async ({ jobs, book }) => {
+        // Each load of a purchase order (before and under its locks) serves the next job's line.
+        const [first, second = first] = jobs.map(jobItem);
+        mockReceiptOrder([first]);
+        const load =
+          mockPrismaService.purchaseOrder.findFirst.getMockImplementation();
+        mockPrismaService.purchaseOrder.findFirst.mockImplementation(
+          async (args: { where?: { id?: string }; include?: unknown }) => {
+            const order = await load?.(args);
+            return args.where?.id === 'order-2'
+              ? { ...order, items: [second] }
+              : order;
+          },
+        );
+        const { lockForReceipt } = mockSalesPickService;
+        // Claiming the tote a job already holds locks its workshop order row (`claimOrderTote`).
+        const { updateMany } = mockPrismaService.workshopOrder;
+        lockForReceipt.mockClear();
+        updateMany.mockClear();
+
+        await book();
+
+        const claimed = updateMany.mock.calls.map(
+          ([args]) => (args as { where: { id: string } }).where.id,
+        );
+        expect(claimed.slice(0, jobs.length)).toEqual(
+          jobs.map((id) => `job-${id}`),
+        );
+        expect(lockForReceipt).toHaveBeenCalledTimes(1);
+        expect(
+          updateMany.mock.invocationCallOrder[jobs.length - 1],
+        ).toBeLessThan(lockForReceipt.mock.invocationCallOrder[0]);
+      },
+    );
+
     it('locks all orders of a delivery, then the articles of all their lines in one step (AUT-3363)', async () => {
       mockReceiptOrder([buildPoItem(buildReservation({}))]);
       const { lockForReceipt } = mockSalesPickService;

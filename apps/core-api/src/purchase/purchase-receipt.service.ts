@@ -549,6 +549,19 @@ export class PurchaseReceiptService {
       const itemIds = new Set(items.map((item) => item.itemId));
       received.push(...po.items.filter((item) => itemIds.has(item.id)));
     }
+    // The totes of every order first: a later one would be asked for while the delivery already holds stock.
+    await this.assignMissingTotes(
+      tx,
+      tenantId,
+      siteId,
+      received.filter((item) =>
+        // Only a job that still waits for units gets a tote; the line quantity stands for the delivered one.
+        splitReservedReceipt(
+          { quantity: new Decimal(item.quantity), excess: new Decimal(0) },
+          item.parts_reservation,
+        ).reserved.gt(0),
+      ),
+    );
     await this.salesPicks.lockForReceipt(tx, { tenantId, siteId }, received);
   }
 
@@ -603,17 +616,6 @@ export class PurchaseReceiptService {
       poItemById,
     );
 
-    // AUT-3363: everything this receipt books is locked first. Complained units are booked too, as held stock.
-    const booked = [
-      ...validatedItems.map((item) => item.poItem.id),
-      ...(intake?.complaints ?? []).map((complaint) => complaint.itemId),
-    ];
-    await this.salesPicks.lockForReceipt(
-      tx,
-      { tenantId, siteId },
-      booked.flatMap((id) => poItemById.get(id) ?? []),
-    );
-
     const { generalBin } = await this.resolveWarehouseAndGeneralBin(
       tx,
       tenantId,
@@ -634,6 +636,18 @@ export class PurchaseReceiptService {
         return reserved.gt(0) ? [poItem] : [];
       }),
     );
+    // AUT-3363: everything this receipt books is locked before the first booking, complained units (booked as held
+    // stock) included. The totes come first: a workshop pick locks its tote before the stock.
+    const booked = [
+      ...validatedItems.map((item) => item.poItem.id),
+      ...(intake?.complaints ?? []).map((complaint) => complaint.itemId),
+    ];
+    await this.salesPicks.lockForReceipt(
+      tx,
+      { tenantId, siteId },
+      booked.flatMap((id) => poItemById.get(id) ?? []),
+    );
+
     const { pending, affectedTaskIds, stagedLineIds } =
       await this.applyReceiptItems(tx, {
         tenantId,
