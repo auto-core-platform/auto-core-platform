@@ -105,7 +105,11 @@
       "noActiveOrders": "Keine aktiven Aufträge",
       "noInvoices": "Keine Rechnungen",
       "noServiceOrders": "Keine Werkstattaufträge",
-      "serviceOrderNumber": "Werkstattauftrag Nr."
+      "serviceOrderNumber": "Werkstattauftrag Nr.",
+      "createdAt": "Angelegt",
+      "scheduledAt": "Termin",
+      "work": "Arbeiten",
+      "odometer": "km-Stand"
     },
     "orderTypes": {
       "sales": "Verkauf",
@@ -151,6 +155,18 @@
       "loadMore": "Mehr laden",
       "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
       "ordersLoadFailed": "Weitere Aufträge konnten nicht geladen werden."
+    },
+    "dates": {
+      "scheduled": "Termin {{date}}",
+      "created": "Angelegt {{date}}"
+    },
+    "work": {
+      "search": "Arbeiten suchen",
+      "issue": "Anliegen: {{text}}",
+      "position": "Position: {{text}}",
+      "odometer": "{{km}} km",
+      "noMatches": "Keine Treffer",
+      "noMatchesLoaded": "Keine Treffer in geladenen Aufträgen"
     }
   },
   "pickerlDue": {

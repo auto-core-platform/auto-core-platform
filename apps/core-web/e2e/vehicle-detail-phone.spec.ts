@@ -199,14 +199,21 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
           order_number: 'WO-2026-1065',
           status: 'IN_PROGRESS',
           createdAt: '2026-08-10T10:00:00.000Z',
-          tasks: [{ line_items: [{ quantity: 2, unit_price: 75 }] }],
+          scheduled_start_at: '2026-08-12T06:00:00.000Z',
+          odometer: 145000,
+          reported_issue: 'Beim Bremsen ein metallisches Schleifgeräusch vorne links, seit etwa zwei Wochen',
+          tasks: [
+            { title: 'Ölservice', line_items: [] },
+            { title: 'Bremsbeläge und Bremsscheiben vorne erneuern', line_items: [{ quantity: 2, unit_price: 75 }] },
+          ],
         },
         {
           id: 'wo-1065-2',
           order_number: 'WO-2026-1066',
           status: 'COMPLETED',
           createdAt: '2026-08-09T10:00:00.000Z',
-          tasks: [{ line_items: [{ quantity: 1, unit_price: 240 }] }],
+          odometer: 130500,
+          tasks: [{ title: 'Klimaservice', line_items: [{ quantity: 1, unit_price: 240 }] }],
         },
       ],
     }
@@ -247,6 +254,17 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
         expect(metrics.right).toBeLessThanOrEqual(metrics.parentRight + 1)
       }
     }
+
+    await expect(panel.getByText('Ölservice, Bremsbeläge und Bremsscheiben vorne erneuern')).toBeVisible()
+    await expect(panel.getByText('145.000 km')).toBeVisible()
+    const search = panel.getByRole('searchbox', { name: deVehicles.detail.work.search })
+    expect((await search.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await search.fill('Bremse')
+    await expect(panel.getByText('WO-2026-1065')).toBeVisible()
+    await expect(panel.getByText('WO-2026-1066')).toHaveCount(0)
+    await expectNoPageScroll(page)
+    await testInfo.attach('vehicle-work-orders-search-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await search.fill('')
 
     await expectNoPageScroll(page)
     await testInfo.attach('vehicle-work-orders-de-375', {

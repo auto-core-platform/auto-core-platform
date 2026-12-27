@@ -105,7 +105,11 @@
       "noActiveOrders": "No active orders",
       "noInvoices": "No invoices",
       "noServiceOrders": "No service orders",
-      "serviceOrderNumber": "Service Order #"
+      "serviceOrderNumber": "Service Order #",
+      "createdAt": "Created",
+      "scheduledAt": "Appointment",
+      "work": "Work",
+      "odometer": "Mileage"
     },
     "orderTypes": {
       "sales": "Sales",
@@ -151,6 +155,18 @@
       "loadMore": "Load more",
       "invoicesLoadFailed": "Could not load more invoices.",
       "ordersLoadFailed": "Could not load more orders."
+    },
+    "dates": {
+      "scheduled": "Appointment {{date}}",
+      "created": "Created {{date}}"
+    },
+    "work": {
+      "search": "Search work",
+      "issue": "Concern: {{text}}",
+      "position": "Item: {{text}}",
+      "odometer": "{{km}} km",
+      "noMatches": "No matches",
+      "noMatchesLoaded": "No matches in loaded orders"
     }
   },
   "pickerlDue": {

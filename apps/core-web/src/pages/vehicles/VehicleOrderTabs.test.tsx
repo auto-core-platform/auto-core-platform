@@ -36,7 +36,7 @@ const vehicle = {
 } as unknown as VehicleDetailResponse
 
 describe('VehicleOrderTabs mobile cards', () => {
-  it('shows the appointment date in the active-orders card subtitle at 375 px', () => {
+  it('names appointment and creation date in the active-orders card at 375 px', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
     render(
       <MemoryRouter>
@@ -44,7 +44,9 @@ describe('VehicleOrderTabs mobile cards', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(`${deVehicles.detail.orderTypes.service} · 01.12.2026`)).toBeInTheDocument()
+    expect(
+      screen.getByText(`${deVehicles.detail.orderTypes.service} · Termin 01.12.2026 · Angelegt 30.11.2026`),
+    ).toBeInTheDocument()
   })
 })
 
@@ -114,5 +116,90 @@ describe('VehicleOrderTabs history (AUT-3635)', () => {
     expect(screen.getByText(deVehicles.detail.tables.noInvoices)).toBeInTheDocument()
     expect(screen.queryByTestId('vehicle-invoices-count')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deVehicles.detail.history.loadMore })).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleOrderTabs work history (AUT-3637)', () => {
+  const orders = [
+    {
+      id: 'wo-1',
+      order_number: 'WO-2026-0001',
+      status: 'COMPLETED',
+      createdAt: '2026-11-30T09:00:00.000Z',
+      scheduled_start_at: '2026-12-01T07:00:00.000Z',
+      odometer: 45000,
+      reported_issue: 'Quietschen beim Anfahren',
+      tasks: [{ title: 'Ölservice' }, { title: 'Bremsbeläge vorne' }],
+    },
+    {
+      id: 'wo-2',
+      order_number: 'WO-2026-0002',
+      status: 'COMPLETED',
+      createdAt: '2026-10-01T09:00:00.000Z',
+      tasks: [{ title: 'Jahresservice', line_items: [{ description: 'Bremsflüssigkeit DOT4', quantity: '1', unit_price: '12' }] }],
+    },
+    { id: 'wo-3', order_number: 'WO-2026-0003', status: 'COMPLETED', createdAt: '2026-09-01T09:00:00.000Z', tasks: [] },
+  ]
+  const meta = { page: 1, pageSize: 20, totalCount: 3, pageCount: 1, hasMore: false }
+
+  const openService = (width: number, totalCount = 3, workshopOrders: unknown[] = orders) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+    render(
+      <MemoryRouter>
+        <VehicleOrderTabs
+          vehicle={{ ...vehicle, workshop_orders: workshopOrders, workshop_orders_meta: { ...meta, totalCount } } as unknown as VehicleDetailResponse}
+        />
+      </MemoryRouter>,
+    )
+    fireEvent.mouseDown(screen.getByRole('tab', { name: deVehicles.detail.tabs.serviceOrders }), { button: 0 })
+  }
+  const search = (value: string) =>
+    fireEvent.change(screen.getByRole('searchbox', { name: deVehicles.detail.work.search }), { target: { value } })
+  const orderLink = (n: number) => screen.queryByRole('link', { name: new RegExp(`WO-2026-000${n}`) })
+
+  it.each([375, 1280])('shows work, concern, mileage and named dates per order at %i px', (width) => {
+    openService(width)
+
+    expect(screen.getByText('Ölservice, Bremsbeläge vorne')).toBeInTheDocument()
+    expect(screen.getByText('Anliegen: Quietschen beim Anfahren')).toBeInTheDocument()
+    expect(screen.getByText('45.000 km')).toBeInTheDocument()
+    if (width === 375) {
+      expect(screen.getByText('Termin 01.12.2026 · Angelegt 30.11.2026')).toBeInTheDocument()
+      expect(screen.getByText('Angelegt 01.10.2026')).toBeInTheDocument()
+    } else {
+      expect(screen.getByRole('columnheader', { name: deVehicles.detail.tables.createdAt })).toBeInTheDocument()
+      expect(screen.getByRole('columnheader', { name: deVehicles.detail.tables.scheduledAt })).toBeInTheDocument()
+      expect(screen.getByRole('cell', { name: '01.12.2026' })).toBeInTheDocument()
+    }
+  })
+
+  it('finds "Bremse" in task titles and positions and names the matched position', () => {
+    openService(1280)
+
+    search('Bremse')
+
+    expect(orderLink(1)).toBeInTheDocument()
+    expect(orderLink(2)).toBeInTheDocument()
+    expect(orderLink(3)).not.toBeInTheDocument()
+    expect(screen.getByText('Position: Bremsflüssigkeit DOT4')).toBeInTheDocument()
+  })
+
+  it('says when nothing matches', () => {
+    openService(375)
+    search('Kupplung')
+    expect(screen.getByText(deVehicles.detail.work.noMatches)).toBeInTheDocument()
+  })
+
+  it('limits the empty result to loaded orders while older ones are missing', () => {
+    openService(375, 27)
+    search('Kupplung')
+    expect(screen.getByText(deVehicles.detail.work.noMatchesLoaded)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deVehicles.detail.history.loadMore })).toBeInTheDocument()
+  })
+
+  it('shows no search field without orders', () => {
+    openService(375, 0, [])
+    expect(screen.getByText(deVehicles.detail.tables.noServiceOrders)).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 })
