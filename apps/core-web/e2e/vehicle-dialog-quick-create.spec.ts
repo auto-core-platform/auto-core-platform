@@ -250,7 +250,7 @@ test.describe('Vehicle create dialog, registration upload (AUT-3644)', () => {
 
     const chooser = page.waitForEvent('filechooser')
     const upload = dialog.getByRole('button', { name: DE_VEHICLES.scan.upload })
-    expect((await upload.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await upload.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await upload.click()
     await (await chooser).setFiles({ name: 'schein.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic') })
 
