@@ -1175,7 +1175,8 @@
         "net": "Net",
         "tax": "VAT",
         "gross": "Gross",
-        "taxRateRow": "VAT {{rate}} % on {{net}}"
+        "taxRateRow": "VAT {{rate}} % on {{net}}",
+        "rounding": "Rounding"
       },
       "lineItems": "Line items",
       "paidAmount": "Paid",
@@ -1195,6 +1196,8 @@
       "summaryDifference": "Difference",
       "postDifferenceDescription": "The total differs from the document by {{difference}}. Post anyway?",
       "postAnyway": "Post anyway",
+      "postRound": "Round to document total",
+      "postRoundDescription": "The total differs from the document by {{difference}}. ACP adds a rounding line.",
       "dateBlocked": "Fix the invalid date first",
       "postDisabledTotal": "Total must be greater than 0.",
       "postConfirmTitle": "Are you sure?",

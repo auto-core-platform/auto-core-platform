@@ -1,4 +1,5 @@
 import { useInventory } from "@/api/inventory";
+import { usePartsWithCosts } from "@/api/purchase-part-costs";
 import type { InventoryItem } from "./usePurchaseOrderQuickAdd";
 
 const SUGGESTION_PAGE_SIZE = 20;
@@ -26,15 +27,17 @@ export function usePartSuggestions(search: string, vendorId: string | undefined,
   );
   // Deactivated parts with stock stay sellable but cannot be ordered (AUT-3143).
   const orderable = (items: InventoryItem[]) => items.filter((item) => !item.inactive);
-  const otherBrandSuggestions: OtherBrandSuggestion[] = orderable((restricted ? otherInventory?.data : undefined) ?? []).map(
-    (item: InventoryItem) => ({
-      item,
-      vendorNames: (item.brand_vendors ?? []).map((vendor) => vendor.name),
-    }),
-  );
-
+  const own = orderable((inventory?.data ?? []) as InventoryItem[]);
+  const other = orderable(((restricted ? otherInventory?.data : undefined) ?? []) as InventoryItem[]);
+  // One price request for both groups.
+  const { parts } = usePartsWithCosts("order", [...own, ...other]);
   return {
-    filteredInventory: orderable((inventory?.data ?? []) as InventoryItem[]),
-    otherBrandSuggestions,
+    filteredInventory: parts.slice(0, own.length),
+    otherBrandSuggestions: parts
+      .slice(own.length)
+      .map((item): OtherBrandSuggestion => ({
+        item,
+        vendorNames: (item.brand_vendors ?? []).map((vendor) => vendor.name),
+      })),
   };
 }

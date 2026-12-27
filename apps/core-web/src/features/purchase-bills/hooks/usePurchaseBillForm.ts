@@ -7,6 +7,7 @@ import { generateId } from '@/lib/id'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useInventory } from '@/api/inventory'
+import { usePartsWithCosts } from '@/api/purchase-part-costs'
 import type { CreatePurchaseInvoiceDto, InventoryItem, PurchaseInvoice } from '@/api/types'
 import {
   useCreatePurchaseInvoice,
@@ -40,6 +41,7 @@ import {
   toLocalDateIsoString,
 } from '../bill-utils'
 import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
+import { billPostFlags } from '../post-rounding'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
@@ -334,6 +336,8 @@ export function getFreeTextCandidate(params: {
   return text === params.debouncedSearchQuery ? text : null
 }
 
+const NO_PARTS: InventoryItem[] = []
+
 export function usePurchaseBillQuickEntry() {
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
@@ -476,6 +480,7 @@ export async function executePostPurchaseBill(params: {
   postingDate?: string | null
   documentTotal: string
   acknowledgeTotalDifference: boolean
+  roundToDocumentTotal?: boolean
   /** AUT-4594: the choice per difference of the post dialog. */
   differences?: DifferenceChoice[]
   lines: BillLine[]
@@ -486,6 +491,7 @@ export async function executePostPurchaseBill(params: {
     mutateAsync: (args: {
       id: string
       acknowledgeTotalDifference: boolean
+      roundToDocumentTotal?: boolean
       differences?: DifferenceChoice[]
     }) => Promise<PurchaseInvoice>
   }
@@ -521,6 +527,7 @@ export async function executePostPurchaseBill(params: {
     const posted = await params.postMutation.mutateAsync({
       id: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+      ...(params.roundToDocumentTotal ? { roundToDocumentTotal: true } : {}),
       ...(params.differences?.length ? { differences: params.differences } : {}),
     })
     toast.success(i18n.t('purchaseBills.form.toast.billPosted', { ns: 'finance' }))
@@ -602,9 +609,13 @@ export function usePurchaseBillVendorData(
     { enabled: shouldSearchInventory },
   )
 
+  const { parts: hits, isLoading: isCostLoading } = usePartsWithCosts(
+    'invoice',
+    (shouldSearchInventory ? inventoryResponse?.data : undefined) ?? NO_PARTS,
+  )
   const { vendorBrandItems: filteredInventory, otherItems: otherInventory } = useMemo(
-    () => splitInventoryByBrand(shouldSearchInventory ? inventoryResponse?.data ?? [] : [], vendorBrandNames),
-    [inventoryResponse?.data, shouldSearchInventory, vendorBrandNames],
+    () => splitInventoryByBrand(hits, vendorBrandNames),
+    [hits, vendorBrandNames],
   )
 
   return {
@@ -614,7 +625,7 @@ export function usePurchaseBillVendorData(
     ...receipts,
     filteredInventory,
     otherInventory,
-    isInventoryFetching: shouldSearchInventory && isInventoryFetching,
+    isInventoryFetching: shouldSearchInventory && (isInventoryFetching || isCostLoading),
   }
 }
 
@@ -892,7 +903,7 @@ type SubmitParams = {
   loadVendorTerms: LoadVendorTerms
   savedSkonto: SavedBillSkonto | undefined
   documentFile: File | null
-  acknowledgeTotalDifference: boolean
+  totalDifference: number | null
   mutations: {
     createMutation: ReturnType<typeof useCreatePurchaseInvoice>
     updateMutation: ReturnType<typeof useUpdatePurchaseInvoice>
@@ -948,7 +959,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
     return executePostPurchaseBill({
       ...params.fields,
       initialId: params.initialId,
-      acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+      ...billPostFlags(params.totalDifference),
       differences,
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
@@ -1088,7 +1099,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     loadVendorTerms: vendorData.loadVendorTerms,
     savedSkonto: initial.savedSkonto,
     documentFile,
-    acknowledgeTotalDifference: Boolean(totalDifference),
+    totalDifference,
     mutations: { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation },
     flush,
     hasConflict,
