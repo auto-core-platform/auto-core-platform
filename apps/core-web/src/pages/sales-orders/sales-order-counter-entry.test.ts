@@ -46,7 +46,7 @@ describe('quantityEnter (AUT-3383)', () => {
 
 describe('raisedQuantity (AUT-3383)', () => {
   it('keeps to three decimals', () => {
-    expect(8.04 + 1).not.toBe(9.04)
-    expect(raisedQuantity(8.04)).toBe(9.04)
+    expect(0.118 + 1).not.toBe(1.118)
+    expect(raisedQuantity(0.118)).toBe(1.118)
   })
 })
