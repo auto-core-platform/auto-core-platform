@@ -245,6 +245,9 @@ export class PurchaseReceiptReversalService {
     if (result.count !== 1) {
       throw new ConflictError('The purchase order line changed. Try again.');
     }
+    // A second receipt line of the same order line reads what this one left.
+    item.quantity_received = item.quantity_received.sub(line.quantity);
+    item.quantity = item.quantity.sub(line.quantity_over_accepted);
   }
 
   /** Gives the held quantity back to the order slice it was split from; an emptied slice is attached again. */

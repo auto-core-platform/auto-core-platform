@@ -123,6 +123,7 @@ export interface PostedReceiptRow {
   poItemId: string;
   locationId: string;
   ledgerRowId: string;
+  quantity: Decimal;
 }
 
 export interface ReceiptResult {
@@ -156,7 +157,6 @@ interface StageReservationParams {
   tenantId: string;
   reservation: ReceiptReservation;
   quantity: Decimal;
-  quantityReceived: Decimal;
   unitCost: Decimal | null;
   toteId: string;
 }
@@ -227,22 +227,39 @@ function reservationOrder(reservation: ReceiptReservation) {
   return reservation.workshop_task_line_item.workshop_task.workshop_order;
 }
 
-/** The document lines, each linked to the ledger row it posted and with its over-delivery (AUT-3287). */
+/** The document lines, one per posted ledger row, the over-delivery on the item's first one (AUT-3287). */
 function receiptDocumentLines(
   validatedItems: ValidatedAggregatedReceiptItem[],
   pending: PendingReceiptEntry[],
   ledgerRowIds: string[],
 ) {
-  const rowOfItem = new Map(
-    pending.map((p, index) => [p.poItemId, ledgerRowIds[index]]),
+  return validatedItems.flatMap((item) =>
+    pending
+      .map((p, index) => ({ ...p, ledgerRowId: ledgerRowIds[index] }))
+      .filter((p) => p.poItemId === item.poItem.id)
+      .map((p, position) => ({
+        poItemId: item.poItem.id,
+        quantity: new Decimal(p.entry.quantity),
+        ledgerTransactionId: p.ledgerRowId,
+        ...(position === 0 && {
+          overAccepted:
+            item.overDelivery === 'ACCEPT' ? item.excess : undefined,
+          rejected: item.overDelivery === 'REJECT' ? item.excess : undefined,
+        }),
+      })),
   );
-  return validatedItems.map((item) => ({
-    poItemId: item.poItem.id,
-    quantity: item.quantity,
-    ledgerTransactionId: rowOfItem.get(item.poItem.id),
-    overAccepted: item.overDelivery === 'ACCEPT' ? item.excess : undefined,
-    rejected: item.overDelivery === 'REJECT' ? item.excess : undefined,
-  }));
+}
+
+/** How much of a received quantity the job still waits for. */
+function jobShare(
+  reservation: ReceiptReservation | null,
+  received: Decimal,
+): Decimal {
+  if (!isAllocatedReservation(reservation)) return new Decimal(0);
+  const outstanding = new Decimal(reservation.quantity).sub(
+    reservation.quantity_received,
+  );
+  return Decimal.max(Decimal.min(received, outstanding), 0);
 }
 
 @Injectable()
@@ -572,6 +589,7 @@ export class PurchaseReceiptService {
       order,
       rows: pending.map((p, index) => ({
         poItemId: p.poItemId,
+        quantity: new Decimal(p.entry.quantity),
         locationId: p.entry.locationId,
         ledgerRowId: ledgerRowIds[index],
       })),
@@ -612,6 +630,10 @@ export class PurchaseReceiptService {
     for (const item of items) {
       const reservation = item?.parts_reservation;
       if (!isAllocatedReservation(reservation)) continue;
+      // Nothing left to deliver to the job: no tote is claimed for surplus.
+      if (jobShare(reservation, new Decimal(reservation.quantity)).lte(0)) {
+        continue;
+      }
       const order = reservationOrder(reservation);
       if (tried.has(order.id)) continue;
       tried.add(order.id);
@@ -680,96 +702,143 @@ export class PurchaseReceiptService {
       );
 
       const reservation = poItem.parts_reservation;
-      if (isAllocatedReservation(reservation)) {
-        const order = reservationOrder(reservation);
-        const toteId =
-          order.staging_location_id ?? params.assignedTotes.get(order.id);
-        if (!toteId) {
-          // No free tote: the goods go to the general bin as an ON_HAND reservation of the order (AUT-2759).
-          const slice = await this.splitReservationToStock(tx, {
-            tenantId: params.tenantId,
-            reservation,
-            quantity: validatedItem.quantity,
-            locationId: params.generalBinId,
-          });
-          pending.push({
-            poItemId: poItem.id,
-            entry: {
-              itemId: poItem.catalog_item_id,
-              locationId: params.generalBinId,
-              quantity: validatedItem.quantity,
-              type: TransactionType.PURCHASE_RECEIPT,
-              referenceId: params.orderNumber,
-              costBasis: poItem.unit_cost,
-              partsReservationId: slice.id,
-            },
-            reserveOnStock: {
-              catalogItemId: poItem.catalog_item_id,
-              locationId: params.generalBinId,
-            },
-          });
-          affectedTaskIds.add(
-            reservation.workshop_task_line_item.workshop_task_id,
-          );
-          return;
-        }
-        const nextStatus = await this.stageReservation(tx, {
-          tenantId: params.tenantId,
-          reservation,
-          quantity: validatedItem.quantity,
-          quantityReceived: validatedItem.quantityReceived,
-          unitCost:
-            poItem.unit_cost === null ? null : new Decimal(poItem.unit_cost),
-          toteId,
+      // A raised line brings more than the job asked for: the surplus is free stock (AUT-3293).
+      const forJob = jobShare(reservation, validatedItem.quantity);
+      if (forJob.gt(0)) {
+        const booked = await this.bookForJob(tx, params, {
+          poItem,
+          reservation: reservation!,
+          quantity: forJob,
         });
-        affectedTaskIds.add(
-          reservation.workshop_task_line_item.workshop_task_id,
-        );
-        if (nextStatus === PartsReservationStatus.STAGED) {
-          stagedLineIds.add(reservation.workshop_task_line_item.id);
-        }
-        pending.push({
-          poItemId: poItem.id,
-          entry: {
-            itemId: poItem.catalog_item_id,
-            locationId: toteId,
-            quantity: validatedItem.quantity,
-            type: TransactionType.PURCHASE_RECEIPT,
-            referenceId: params.orderNumber,
-            costBasis: poItem.unit_cost,
-            partsReservationId: reservation.id,
-          },
-        });
-        return;
+        pending.push(booked.entry);
+        affectedTaskIds.add(booked.taskId);
+        if (booked.stagedLineId) stagedLineIds.add(booked.stagedLineId);
       }
-
-      const locationId = await this.resolveFreeStockLocation(tx, {
-        tenantId: params.tenantId,
-        siteId: params.siteId,
-        received: validatedItem.received,
-        generalBinId: params.generalBinId,
-      });
-      pending.push({
-        poItemId: poItem.id,
-        salesOrderItemId:
-          poItem.sales_cancel_decision === null
-            ? (poItem.sales_order_item_id ?? undefined)
-            : undefined,
-        entry: {
-          itemId: poItem.catalog_item_id,
-          locationId,
-          quantity: validatedItem.quantity,
-          type: TransactionType.PURCHASE_RECEIPT,
-          referenceId: params.orderNumber,
-          costBasis: poItem.unit_cost,
-        },
-      });
+      const surplus = validatedItem.quantity.sub(forJob);
+      if (surplus.gt(0)) {
+        pending.push(
+          await this.bookFreeStock(tx, params, {
+            poItem,
+            validatedItem,
+            quantity: surplus,
+          }),
+        );
+      }
     });
 
     return {
       pending,
       affectedTaskIds: [...affectedTaskIds],
       stagedLineIds: [...stagedLineIds],
+    };
+  }
+
+  /** The job's part of a receipt: into its tote, or onto the bin as its ON_HAND reservation (AUT-2759). */
+  private async bookForJob(
+    tx: Prisma.TransactionClient,
+    params: ApplyReceiptItemsParams,
+    booking: {
+      poItem: ReceiptPoItem;
+      reservation: ReceiptReservation;
+      quantity: Decimal;
+    },
+  ): Promise<{
+    entry: PendingReceiptEntry;
+    taskId: string;
+    stagedLineId?: string;
+  }> {
+    const { poItem, reservation, quantity } = booking;
+    const order = reservationOrder(reservation);
+    const toteId =
+      order.staging_location_id ?? params.assignedTotes.get(order.id);
+    const taskId = reservation.workshop_task_line_item.workshop_task_id;
+    const posting = {
+      itemId: poItem.catalog_item_id,
+      quantity,
+      type: TransactionType.PURCHASE_RECEIPT,
+      referenceId: params.orderNumber,
+      costBasis: poItem.unit_cost,
+    };
+    if (!toteId) {
+      // No free tote: the goods go to the general bin as an ON_HAND reservation of the order (AUT-2759).
+      const slice = await this.splitReservationToStock(tx, {
+        tenantId: params.tenantId,
+        reservation,
+        quantity,
+        locationId: params.generalBinId,
+      });
+      return {
+        taskId,
+        entry: {
+          poItemId: poItem.id,
+          entry: {
+            ...posting,
+            locationId: params.generalBinId,
+            partsReservationId: slice.id,
+          },
+          reserveOnStock: {
+            catalogItemId: poItem.catalog_item_id,
+            locationId: params.generalBinId,
+          },
+        },
+      };
+    }
+    const nextStatus = await this.stageReservation(tx, {
+      tenantId: params.tenantId,
+      reservation,
+      quantity,
+      unitCost:
+        poItem.unit_cost === null ? null : new Decimal(poItem.unit_cost),
+      toteId,
+    });
+    return {
+      taskId,
+      stagedLineId:
+        nextStatus === PartsReservationStatus.STAGED
+          ? reservation.workshop_task_line_item.id
+          : undefined,
+      entry: {
+        poItemId: poItem.id,
+        entry: {
+          ...posting,
+          locationId: toteId,
+          partsReservationId: reservation.id,
+        },
+      },
+    };
+  }
+
+  /** What no job waits for: warehouse stock, set aside for a counter order if the line has one. */
+  private async bookFreeStock(
+    tx: Prisma.TransactionClient,
+    params: ApplyReceiptItemsParams,
+    booking: {
+      poItem: ReceiptPoItem;
+      validatedItem: ValidatedAggregatedReceiptItem;
+      quantity: Decimal;
+    },
+  ): Promise<PendingReceiptEntry> {
+    const { poItem, validatedItem, quantity } = booking;
+    const locationId = await this.resolveFreeStockLocation(tx, {
+      tenantId: params.tenantId,
+      siteId: params.siteId,
+      received: validatedItem.received,
+      generalBinId: params.generalBinId,
+    });
+    return {
+      poItemId: poItem.id,
+      salesOrderItemId:
+        poItem.sales_cancel_decision === null
+          ? (poItem.sales_order_item_id ?? undefined)
+          : undefined,
+      entry: {
+        itemId: poItem.catalog_item_id,
+        locationId,
+        quantity,
+        type: TransactionType.PURCHASE_RECEIPT,
+        referenceId: params.orderNumber,
+        costBasis: poItem.unit_cost,
+      },
     };
   }
 
@@ -906,7 +975,7 @@ export class PurchaseReceiptService {
   ): Promise<PartsReservationStatus> {
     const nextStatus = determineReceivedReservationStatus(
       params.reservation.quantity,
-      params.quantityReceived.add(params.quantity),
+      new Decimal(params.reservation.quantity_received).add(params.quantity),
     );
     const data: Prisma.PartsReservationUncheckedUpdateManyInput = {
       quantity_received: { increment: params.quantity },

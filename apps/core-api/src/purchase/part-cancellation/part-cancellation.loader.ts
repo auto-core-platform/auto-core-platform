@@ -187,6 +187,7 @@ const NOTHING_RECORDED = {
   requestedAt: null,
   costAmount: null,
   costNote: null,
+  reason: null,
 };
 
 /** What the parts department recorded about the request. */
@@ -199,6 +200,7 @@ function recordFields(row: CancellationRow | undefined) {
     requestedAt: row.requested_at,
     costAmount: row.cost_amount?.toString() ?? null,
     costNote: row.cost_note,
+    reason: row.reason,
   };
 }
 
@@ -324,6 +326,11 @@ export async function loadCancellations(
     .map(({ entry }) => entry);
 }
 
+/** What the job asked for; a raised supplier line carries more, the rest is stock (AUT-3293). */
+export function jobQuantity(item: CancellationItem) {
+  return item.parts_reservation?.quantity ?? item.quantity;
+}
+
 /** Part lines of open jobs that are short of exactly this article and quantity, as the parts demand counts it. */
 export async function findWaitingLines(
   db: Db,
@@ -378,7 +385,9 @@ export async function findWaitingLines(
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
   return lines
-    .filter((line) => lineQuantities(line).shortageQuantity.eq(item.quantity))
+    .filter((line) =>
+      lineQuantities(line).shortageQuantity.eq(jobQuantity(item)),
+    )
     .map((line) => ({
       workshopTaskLineItemId: line.id,
       orderNumber: line.workshop_task.workshop_order.order_number,

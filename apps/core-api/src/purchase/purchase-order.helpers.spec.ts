@@ -355,15 +355,52 @@ describe('purchase-order.helpers', () => {
       ).not.toThrow();
     });
 
-    it('should throw ConflictException when updating quantity on reserved item', () => {
-      const item = { quantity_received: 0, parts_reservation: { id: 'res-1' } };
+    const reserved = (patch: Record<string, unknown> = {}) => ({
+      quantity_received: 0,
+      parts_reservation: {
+        quantity: new Decimal(4),
+        quantity_staged: 0,
+        status: PartsReservationStatus.ORDERED,
+        detached_at: null,
+        workshop_task_line_item: {
+          workshop_task: { workshop_order: { order_number: 'WO-7' } },
+        },
+        ...patch,
+      },
+    });
+
+    it('allows raising the quantity of a line a job waits for (AUT-3293)', () => {
       expect(() =>
-        assertPurchaseOrderItemCanBeUpdated(item, { quantity: 5 }),
-      ).toThrow(ConflictException);
+        assertPurchaseOrderItemCanBeUpdated(reserved(), { quantity: 10 }),
+      ).not.toThrow();
+    });
+
+    it('refuses fewer than the job needs, naming the job (AUT-3293)', () => {
+      expect(() =>
+        assertPurchaseOrderItemCanBeUpdated(reserved(), { quantity: 3 }),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'PURCHASE_ORDER_ITEM_RESERVED',
+            orderNumber: 'WO-7',
+            quantity: '4',
+          }),
+        }),
+      );
+    });
+
+    it('lets a released reservation ask for nothing (AUT-3293)', () => {
+      const released = reserved({
+        status: PartsReservationStatus.CANCELLED,
+        detached_at: new Date(),
+      });
+      expect(() =>
+        assertPurchaseOrderItemCanBeUpdated(released, { quantity: 1 }),
+      ).not.toThrow();
     });
 
     it('should allow updating unitCost only on reserved item', () => {
-      const item = { quantity_received: 0, parts_reservation: { id: 'res-1' } };
+      const item = reserved();
       expect(() =>
         assertPurchaseOrderItemCanBeUpdated(item, { unitCost: 120 }),
       ).not.toThrow();

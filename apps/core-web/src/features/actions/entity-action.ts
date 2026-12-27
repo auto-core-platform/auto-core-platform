@@ -453,6 +453,7 @@ export const ENTITY_ACTION_IDS = {
   counterPartReturnToVendor: 'counterPart.returnToVendor',
   counterPartPrintLabels: 'counterPart.printLabels',
   partCancellationRequest: 'partCancellation.request',
+  partCancellationLine: 'partCancellation.line',
   partCancellationDropDraft: 'partCancellation.dropDraft',
   partCancellationKeep: 'partCancellation.keep',
   partCancellationReturn: 'partCancellation.return',

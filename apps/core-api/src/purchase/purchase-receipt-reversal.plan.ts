@@ -191,6 +191,8 @@ export function planReceiptReversal(input: {
   const items = new Map(input.order.items.map((item) => [item.id, item]));
   const taken = new Map<string, Decimal>();
   const lines: ReversalPlanLine[] = [];
+  // A raised job line has two receipt lines (job and stock): the invoice check counts them together.
+  const lowered = new Map<string, Decimal>();
   for (const line of input.receipt.lines) {
     const item = items.get(line.purchase_order_item_id);
     const row = input.ledgerRows.get(line.ledger_transaction_id ?? '');
@@ -199,7 +201,9 @@ export function planReceiptReversal(input: {
         block: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_REVERSAL_UNLINKED,
       };
     }
-    if (item.quantity_received.sub(item.quantity_invoiced).lt(line.quantity)) {
+    const ofItem = (lowered.get(item.id) ?? new Decimal(0)).add(line.quantity);
+    lowered.set(item.id, ofItem);
+    if (item.quantity_received.sub(item.quantity_invoiced).lt(ofItem)) {
       return {
         block: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_REVERSAL_INVOICED,
       };

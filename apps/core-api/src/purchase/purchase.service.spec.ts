@@ -1126,7 +1126,7 @@ describe('PurchaseService', () => {
       });
     });
 
-    it('should reject updating quantity of an item linked to a reservation', async () => {
+    it('should reject lowering an item below what its job reserved', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
         id: 'po-1',
         status: PurchaseOrderStatus.DRAFT,
@@ -1135,13 +1135,13 @@ describe('PurchaseService', () => {
             id: 'item-1',
             quantity: 4,
             quantity_received: 0,
-            parts_reservation: { id: 'res-1' },
+            parts_reservation: { id: 'res-1', quantity: 4, quantity_staged: 0 },
           },
         ],
       });
 
       await expect(
-        service.updatePurchaseOrderItem('po-1', 'item-1', { quantity: 10 }),
+        service.updatePurchaseOrderItem('po-1', 'item-1', { quantity: 3 }),
       ).rejects.toThrow(ConflictException);
     });
 

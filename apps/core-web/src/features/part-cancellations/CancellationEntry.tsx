@@ -173,6 +173,7 @@ export function CancellationEntry({ entry, showOrder = true }: { entry: PartCanc
       </div>
       <EntryStatus entry={entry} />
       <EntryCosts entry={entry} />
+      {entry.reason ? <p className="break-words text-sm text-muted-foreground">{t('partCancellation.reasonShown', { reason: entry.reason })}</p> : null}
       {Actions ? (
         <div className="flex flex-wrap items-start gap-2">
           <Actions entry={entry} open={setForm} />

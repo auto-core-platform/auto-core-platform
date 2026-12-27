@@ -57074,6 +57074,10 @@
           "costNote": {
             "type": "string",
             "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -57095,7 +57099,8 @@
           "contactName",
           "requestedAt",
           "costAmount",
-          "costNote"
+          "costNote",
+          "reason"
         ]
       },
       "OnOrderPartDto": {
@@ -57241,6 +57246,10 @@
               "PORTAL",
               "PHONE"
             ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the line is cancelled."
           },
           "contactName": {
             "type": "string",

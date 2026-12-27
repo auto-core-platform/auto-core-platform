@@ -15,6 +15,7 @@ import { lowerReceived, notYetStored } from '../storing/putaway-line.js';
 import { acceptingRefusal } from './accepting-errors.js';
 import {
   allocateReversal,
+  limitToStaged,
   reversalCap,
   type OpenReceipt,
 } from './receipt-reversal-plan.js';
@@ -66,7 +67,7 @@ export class ScannerReceiptReversalService {
     const reservation = isAllocatedReservation(line.parts_reservation)
       ? line.parts_reservation
       : null;
-    const receipts = await this.openReceipts(tx, tenantId, lineId);
+    const receipts = await this.openReceipts(tx, tenantId, siteId, lineId);
     const freeByBin = await this.freeStock(
       tx,
       tenantId,
@@ -85,7 +86,11 @@ export class ScannerReceiptReversalService {
     if (request.quantity.gt(cap)) {
       throw acceptingRefusal('REVERSAL_ABOVE_CAP');
     }
-    const parts = allocateReversal(receipts, freeByBin, request.quantity);
+    const parts = allocateReversal(
+      limitToStaged(receipts, reservation?.quantity_staged ?? null),
+      freeByBin,
+      request.quantity,
+    );
 
     const ledgerRows = await this.postLedgerRows(
       tx,
@@ -110,8 +115,11 @@ export class ScannerReceiptReversalService {
         .reduce((sum, part) => sum.add(part.quantity), new Decimal(0));
       await lowerReceived(tx, tenantId, lineId, fromBin);
     }
-    if (reservation) {
-      await undoReceiptStaging(tx, tenantId, reservation, request.quantity);
+    const fromJob = parts
+      .filter((part) => !part.receipt.free)
+      .reduce((sum, part) => sum.add(part.quantity), new Decimal(0));
+    if (reservation && fromJob.gt(0)) {
+      await undoReceiptStaging(tx, tenantId, reservation, fromJob);
     }
     await applyReversedReceiptStatus(tx, tenantId, order);
   }
@@ -158,6 +166,7 @@ export class ScannerReceiptReversalService {
   private async openReceipts(
     tx: Prisma.TransactionClient,
     tenantId: string,
+    siteId: string,
     lineId: string,
   ): Promise<OpenReceipt[]> {
     const receipts = await tx.scannerReceipt.findMany({
@@ -165,7 +174,19 @@ export class ScannerReceiptReversalService {
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: { reversals: { select: { quantity: true } } },
     });
+    const booked = await tx.inventoryTransaction.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        id: { in: receipts.map((receipt) => receipt.ledger_transaction_id) },
+      },
+      select: { id: true, parts_reservation_id: true },
+    });
+    const freeRows = new Set(
+      booked.filter((row) => !row.parts_reservation_id).map((row) => row.id),
+    );
     return receipts.map((receipt) => ({
+      free: freeRows.has(receipt.ledger_transaction_id),
       id: receipt.id,
       locationId: receipt.target_location_id,
       unitCost: receipt.unit_cost,

@@ -20,19 +20,22 @@ interface Fields {
   channel: Channel
   email: string
   contact: string
+  reason: string
 }
 
 /** What keeps "Storno angefragt" from being recorded, as a key of the short reason under the button. */
-function missingField({ channel, email, contact }: Fields) {
+function missingField({ channel, email, contact, reason }: Fields, askReason: boolean) {
+  if (askReason && !reason.trim()) return 'partCancellation.reasonMissing' as const
   if (channel === 'EMAIL' && !email.trim()) return 'partCancellation.emailMissing' as const
   if (channel === 'PHONE' && !contact.trim()) return 'partCancellation.contactMissing' as const
   return null
 }
 
-function requestBody({ channel, email, contact }: Fields, language: 'de' | 'en'): PartCancellationRequest {
+function requestBody({ channel, email, contact, reason }: Fields, language: 'de' | 'en'): PartCancellationRequest {
   return {
     channel,
     language,
+    ...(reason.trim() ? { reason: reason.trim() } : {}),
     ...(channel === 'EMAIL' ? { recipientEmail: email.trim() } : {}),
     ...(channel === 'PHONE' ? { contactName: contact.trim() } : {}),
   }
@@ -71,17 +74,28 @@ function ChannelFields({ fields, text, onChange }: { fields: Fields; text: strin
   )
 }
 
-function RequestForm({ entry, initial, text, language, onDone }: {
+function ReasonField({ value, onChange }: { value: string; onChange: (reason: string) => void }) {
+  const { t } = useCancellationTexts()
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="cancellation-reason" className={REQUIRED_LABEL_CLASS}>{t('partCancellation.reason')}</Label>
+      <Input id="cancellation-reason" aria-required="true" maxLength={500} className="min-h-11" value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  )
+}
+
+function RequestForm({ entry, initial, text, language, askReason, onDone }: {
   entry: PartCancellation
   initial: Fields
   text: string
   language: 'de' | 'en'
+  askReason: boolean
   onDone: () => void
 }) {
   const { t } = useCancellationTexts()
   const [fields, setFields] = useState(initial)
   const request = useRequestCancellation()
-  const missing = missingField(fields)
+  const missing = missingField(fields, askReason)
   const reason = missing ? t(missing) : null
   const change = (patch: Partial<Fields>) => setFields((previous) => ({ ...previous, ...patch }))
 
@@ -113,6 +127,7 @@ function RequestForm({ entry, initial, text, language, onDone }: {
           <ToggleGroupItem key={channel} value={channel} className="min-h-11">{t(`partCancellation.channel.${channel}`)}</ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {askReason ? <ReasonField value={fields.reason} onChange={(next) => change({ reason: next })} /> : null}
       <ChannelFields fields={fields} text={text} onChange={change} />
       <DialogFooter className="gap-2">
         <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onDone}>
@@ -130,7 +145,11 @@ function RequestForm({ entry, initial, text, language, onDone }: {
 }
 
 /** Step one of the cancellation: the request goes the way the brand is ordered. */
-export function RequestCancellationForm({ entry, onDone }: { entry: PartCancellation; onDone: () => void }) {
+export function RequestCancellationForm({ entry, askReason = false, onDone }: {
+  entry: PartCancellation
+  askReason?: boolean
+  onDone: () => void
+}) {
   const { t, i18n } = useCancellationTexts()
   const language = i18n.language.startsWith('en') ? 'en' : 'de'
   const draft = useCancellationDraft(entry.purchaseOrderItemId, language)
@@ -139,7 +158,8 @@ export function RequestCancellationForm({ entry, onDone }: { entry: PartCancella
   return (
     <RequestForm
       entry={entry}
-      initial={{ channel: draft.data.channel, email: draft.data.recipientEmail ?? '', contact: '' }}
+      initial={{ channel: draft.data.channel, email: draft.data.recipientEmail ?? '', contact: '', reason: '' }}
+      askReason={askReason}
       text={draft.data.text}
       language={language}
       onDone={onDone}
