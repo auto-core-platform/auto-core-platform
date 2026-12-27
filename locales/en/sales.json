@@ -392,6 +392,7 @@
       "selectCustomer": "Select customer",
       "lineItems": "Line Items",
       "addLine": "Add line",
+      "quantityRaised": "Quantity raised: {{name}} × {{quantity}}",
       "searchParts": "Search parts...",
       "noParts": "No parts found.",
       "searchingParts": "Searching parts …",

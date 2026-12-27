@@ -392,6 +392,7 @@
       "selectCustomer": "Kunde auswählen",
       "lineItems": "Positionen",
       "addLine": "Position hinzufügen",
+      "quantityRaised": "Menge erhöht: {{name}} × {{quantity}}",
       "searchParts": "Teile suchen…",
       "noParts": "Keine Teile gefunden.",
       "searchingParts": "Teile werden gesucht …",
