@@ -1,54 +1,56 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useRecordSettlement, type SettlementResponse } from '@/api/useInvoiceSettlement'
-import { todayInputValue } from '@/lib/date-utils'
 import { settlementAmount } from './settlement-amount'
 import { useSettlementToasts } from './useSettlementToasts'
+import { useExternalReceiptFields } from './useExternalReceiptFields'
+import { usePaymentWarnings } from './usePaymentWarnings'
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
+
+type RecordInput = Parameters<ReturnType<typeof useRecordSettlement>['mutate']>[0]
 
 /** Amount, method and external receipt fields of the record-settlement form, and its submit. */
 export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt: boolean, outstanding?: string) {
-  const { t, i18n } = useTranslation('finance')
+  const { i18n } = useTranslation('finance')
   const toasts = useSettlementToasts()
   const [method, setMethod] = useState<'CASH' | 'CARD'>('CASH')
-  const [externalNumber, setExternalNumber] = useState('')
-  const [externalDate, setExternalDate] = useState(() => todayInputValue())
+  const receipt = useExternalReceiptFields(needsExternalReceipt)
 
   const [typedAmount, setAmount] = useState<string | null>(null)
   const amount = settlementAmount(typedAmount, outstanding, i18n.language)
 
+  const warnings = usePaymentWarnings<RecordInput>()
+
   const onRecorded = (result: SettlementResponse) => {
-    // The next part payment starts with the new rest and needs its own receipt number.
+    // The next part payment starts with the new rest.
     // A rejected or open signing keeps the typed values for the retry.
     if (result.payment?.status.startsWith('SETTLED')) {
       setAmount(null)
-      setExternalNumber('')
+      receipt.reset()
     }
     toasts.onRecordSuccess(result)
   }
   const record = useRecordSettlement(invoiceId, onRecorded)
 
+  const send = (input: RecordInput) => {
+    record.mutate(input, {
+      onSuccess: onRecorded,
+      onError: (error) => {
+        if (!warnings.ask(error, input)) toasts.onError(error)
+      },
+    })
+  }
   const submit = (paymentMethod = method) => {
     // Enter in a field must not queue a second payment while one is on its way.
     if (amount.blocker || record.isPending) return
     if (holdsForInvalidDate()) return
-    if (needsExternalReceipt && (!externalNumber.trim() || !externalDate)) {
-      toast.error(t('settlement.toast.externalFieldsRequired'))
-      return
-    }
-    record.mutate(
-      {
-        method: paymentMethod,
-        amount: amount.apiAmount,
-        externalReceiptNumber: needsExternalReceipt ? externalNumber.trim() : undefined,
-        externalReceiptDate: needsExternalReceipt ? externalDate : undefined,
-      },
-      {
-        onSuccess: onRecorded,
-        onError: toasts.onError,
-      },
-    )
+    if (!receipt.check()) return
+    send({
+      method: paymentMethod,
+      amount: amount.apiAmount,
+      externalReceiptNumber: needsExternalReceipt ? receipt.number.trim() : undefined,
+      externalReceiptDate: needsExternalReceipt ? receipt.date : undefined,
+    })
   }
 
   return {
@@ -57,15 +59,12 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
     amountBlocker: amount.blocker,
     method,
     setMethod,
-    externalNumber,
-    setExternalNumber,
-    externalDate,
-    setExternalDate,
+    receipt,
     submit,
     isPending: record.isPending,
     phase: record.phase,
     cancelQueued: record.cancelQueued,
-    canSubmit:
-      !amount.blocker && (!needsExternalReceipt || Boolean(externalNumber.trim() && externalDate)),
+    canSubmit: !amount.blocker && receipt.complete,
+    warningDialog: warnings.dialog(send),
   }
 }

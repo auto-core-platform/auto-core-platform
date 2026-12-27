@@ -21,6 +21,13 @@ import { CashRegisterService } from './cash-register.service.js';
 import { CashClosingController } from './closing/cash-closing.controller.js';
 import { CashClosingService } from './closing/cash-closing.service.js';
 import { PaymentMethodCorrectionService } from './closing/payment-method-correction.service.js';
+import { ClosingTransferService } from './germany/export/closing-transfer.service.js';
+import { GERMAN_DSFINVK_PROVIDER } from './germany/export/dsfinvk.types.js';
+import { FiskalyDsfinvkAdapter } from './germany/export/fiskaly-dsfinvk.adapter.js';
+import { GermanArchiveService } from './germany/export/german-archive.service.js';
+import { GermanExportController } from './germany/export/german-export.controller.js';
+import { GermanExportJob } from './germany/export/german-export.job.js';
+import { GermanExportService } from './germany/export/german-export.service.js';
 import { GermanRegisterService } from './germany/german-register.service.js';
 import { GermanTaxReportService } from './germany/german-tax-report.service.js';
 import { GermanTseUnitService } from './germany/german-tse-unit.service.js';
@@ -49,6 +56,7 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     RegisterPaymentController,
     CashMovementController,
     CashClosingController,
+    GermanExportController,
   ],
   providers: [
     CashRegisterService,
@@ -63,6 +71,10 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     GermanRegisterService,
     GermanTaxReportService,
     GermanTseUnitService,
+    ClosingTransferService,
+    GermanArchiveService,
+    GermanExportService,
+    GermanExportJob,
     RegisterContextService,
     RegisterPaymentOptionsService,
     RegisterPaymentService,
@@ -85,6 +97,10 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     {
       provide: GERMAN_TSE_PROVIDER,
       useFactory: () => new FiskalySignDeAdapter(),
+    },
+    {
+      provide: GERMAN_DSFINVK_PROVIDER,
+      useFactory: () => new FiskalyDsfinvkAdapter(),
     },
   ],
   exports: [RegisterRecoveryService, RegisterPayoutService],

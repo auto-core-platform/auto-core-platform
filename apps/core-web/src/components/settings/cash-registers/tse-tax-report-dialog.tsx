@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { InfoHint } from '@/components/ui/info-hint'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
+import { viennaToday } from '@/lib/remaining-days'
+import { openDeadline, reportDeadline } from './tax-report-deadline'
 
 function Field({ label, value }: { label: string; value: string | null }) {
   return (
@@ -23,6 +25,7 @@ function Lifetime({ acquiredAt, endedAt }: { acquiredAt: string; endedAt: string
     <>
       <Field label={t('cashRegisters.taxReport.acquired')} value={formatDate(acquiredAt)} />
       {endedAt ? <Field label={t('cashRegisters.taxReport.ended')} value={formatDate(endedAt)} /> : null}
+      <Field label={t('cashRegisters.taxReport.reportBy')} value={formatDate(reportDeadline(endedAt ?? acquiredAt))} />
     </>
   )
 }
@@ -90,4 +93,13 @@ export function TseTaxReportDialog({ siteId }: { siteId: string }) {
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Reminds of the one-month period while it is running (AUT-4495). */
+export function TaxReportReminder({ siteId }: { siteId: string }) {
+  const { t } = useTranslation('settings')
+  const { data } = useTseTaxReport(siteId, true)
+  const deadline = data ? openDeadline(data, viennaToday()) : null
+  if (!deadline) return null
+  return <p role="status" className="text-sm font-medium">{t('cashRegisters.taxReport.reminder', { date: formatDate(deadline) })}</p>
 }

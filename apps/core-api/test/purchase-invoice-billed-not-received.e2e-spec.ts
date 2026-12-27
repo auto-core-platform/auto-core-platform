@@ -1,59 +1,30 @@
-import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { AuthService } from '../src/auth/auth.service.js';
-import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
 import {
-  cleanupTestTenantGraph,
-  createTenantAwarePrisma,
-  createTestAuthToken,
-  createTestTenant,
-} from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
+  createPurchaseBillE2e,
+  type PurchaseBillE2e,
+} from './helpers/purchase-bill-e2e.js';
 
 /** AUT-4594: a supplier bill for more than was delivered, or before the goods. */
 describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
-  let app: INestApplication;
-  let basePrisma: PrismaService;
-  let prisma: PrismaService;
+  let e2e: PurchaseBillE2e;
+  let prisma: PurchaseBillE2e['prisma'];
   let tenantId: string;
-  let token: string;
   let vendorId: string;
+  let receive: PurchaseBillE2e['receive'];
   let sequence = 0;
   const today = () => new Date().toISOString().slice(0, 10);
 
   beforeAll(async () => {
-    process.env.INVOICE_PDF_BUCKET ||= 'test-invoice-pdf';
-    app = await createE2eApp((builder) =>
-      builder.overrideProvider(PdfStorage).useValue({
-        publishImmutableObject: () => Promise.resolve(),
-      }),
-    );
-    basePrisma = app.get<PrismaService>(PrismaService);
-    const testTenant = await createTestTenant(basePrisma);
-    tenantId = testTenant.tenantId;
-    prisma = createTenantAwarePrisma(basePrisma, tenantId);
-    token = createTestAuthToken(app.get(AuthService), testTenant);
-    const vendor = await prisma.vendor.create({
-      data: {
-        tenant_id: tenantId,
-        name: 'Teile Beispiel GmbH',
-        email: 'teile@example.com',
-        account_number: 'K-4594',
-      },
-    });
-    vendorId = vendor.id;
+    e2e = await createPurchaseBillE2e('K-4594');
+    ({ prisma, tenantId, vendorId, receive } = e2e);
   });
 
   afterAll(async () => {
-    if (tenantId) await cleanupTestTenantGraph(basePrisma, tenantId);
-    await teardownTestApp(app, basePrisma);
+    await e2e?.close();
   });
 
-  const api = () => request(app.getHttpServer());
-  const auth = (req: request.Test) =>
-    req.set('Authorization', `Bearer ${token}`);
+  const api = () => e2e.api();
+  const auth = (req: request.Test) => e2e.auth(req);
 
   const catalogItem = () => {
     sequence += 1;
@@ -96,11 +67,6 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
       catalogItemId: item.id,
     };
   }
-
-  const receive = (orderId: string, itemId: string, quantity: number) =>
-    auth(api().post(`/api/purchase-orders/${orderId}/receive`))
-      .send({ items: [{ itemId, quantity }] })
-      .expect(201);
 
   async function draftBill(itemId: string, quantity: number, unitPrice = 10) {
     const response = await auth(api().post('/api/purchase-invoices'))

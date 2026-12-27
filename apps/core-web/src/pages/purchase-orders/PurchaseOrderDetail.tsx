@@ -33,14 +33,11 @@ import {
 } from "@/features/actions/purchasing-vendor-actions";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import {
-  allRemaining,
   hasInvalidQuantity,
   hasReceiveQuantity,
-  quantityTexts,
   readReceiveQuantities,
   type ReceiveTexts,
 } from "./receive-quantities";
-import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { MissingCostNotice } from "./MissingCostNotice";
 import { OrderFilesCard } from "./order-files/OrderFilesCard";
@@ -67,7 +64,7 @@ import {
 } from "./ReceiveDocumentFields";
 import { PickupLabels } from "@/features/counter-parts/PickupLabels";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
-import { ReceiveLines } from "./ReceiveGoodsLines";
+import { ReceiveAllButton, ReceiveLines } from "./ReceiveGoodsLines";
 import { useReceivePrices } from "./receive-prices";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import {
@@ -541,15 +538,7 @@ function ReceiveGoodsDialog({
         value={warehouseId}
         onChange={setWarehouseId}
       />
-
-      <div className="flex justify-end pt-4">
-        <ReceiveQuantityButton
-          variant="secondary"
-          onClick={() => setReceiveTexts(quantityTexts(allRemaining(po.items)))}
-        >
-          {t("purchaseOrders.detail.receiveDialog.receiveAll")}
-        </ReceiveQuantityButton>
-      </div>
+      <ReceiveAllButton items={po.items} onFill={setReceiveTexts} />
 
       <div className="py-4">
         <ReceiveLines
@@ -561,6 +550,7 @@ function ReceiveGoodsDialog({
           decisions={decisions}
           warehouseName={targetWarehouse?.name ?? null}
           needsWarehouse={needsWarehouse}
+          isRetry={receipt.isRetry}
           onQuantity={handleQuantityChange}
           onDecision={(itemId, decision) =>
             setDecisions((prev) => ({ ...prev, [itemId]: decision }))
@@ -576,6 +566,7 @@ function ReceiveGoodsDialog({
 
       <ReceiveDocumentFields
         values={receiveDocument.values}
+        orderedAt={po.createdAt}
         onChange={receiveDocument.setValues}
       />
       <BookedDeliveryNoteWarning booked={receipt.booked} />

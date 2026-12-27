@@ -13,7 +13,10 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInvoiceSettlementActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { openBankAmountHref, useCanOpenBank } from '@/lib/bank-transaction-links'
+import { getFieldIssueMessage } from '@/api/api-error'
 import { DateField } from '@/components/ui/date-field'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
+import { todayInputValue } from '@/lib/date-utils'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -33,6 +36,7 @@ import { RegisterPaymentButton } from './register-payment/RegisterPaymentButton'
 import { useRegisterInvoice } from './register-payment/use-register-invoice'
 import { useRecordSettlementForm } from './useRecordSettlementForm'
 import { useSettlementToasts } from './useSettlementToasts'
+import { PaymentWarningDialog } from './PaymentWarningDialog'
 
 type Props = {
   invoiceId: string
@@ -64,42 +68,45 @@ function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm
   )
 }
 
-function ExternalReceiptFields({
-  number,
-  date,
-  onNumberChange,
-  onDateChange,
-  onSubmit,
-}: {
-  number: string
-  date: string
-  onNumberChange: (value: string) => void
-  onDateChange: (value: string) => void
-  onSubmit: () => void
-}) {
+function ExternalReceiptFields({ form }: { form: ReturnType<typeof useRecordSettlementForm> }) {
   const { t } = useTranslation('finance')
-  const numberId = useId()
-  const dateId = useId()
+  const { receipt } = form
+  const { number: numberId, date: dateId } = receipt.ids
+  const numberError = receipt.numberIssue ? getFieldIssueMessage(receipt.numberIssue) : null
+  const dateError = receipt.dateIssue ? getFieldIssueMessage(receipt.dateIssue) : null
 
   return (
     <>
       <div className="space-y-1">
-        <Label htmlFor={numberId} className="text-xs">{t('settlement.externalReceiptNo')}</Label>
+        <Label htmlFor={numberId} className={cn(REQUIRED_LABEL_CLASS, 'text-xs')}>{t('settlement.externalReceiptNo')}</Label>
         <Input
           id={numberId}
-          className="h-9 w-36 max-sm:w-full"
+          className="h-9 w-36 max-sm:h-11 max-sm:w-full"
           maxLength={40}
-          value={number}
-          onChange={(event) => onNumberChange(event.target.value)}
+          aria-required
+          {...fieldInvalidProps(`${numberId}-error`, numberError)}
+          value={receipt.number}
+          onChange={(event) => receipt.setNumber(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') onSubmit()
+            if (event.key === 'Enter') form.submit()
           }}
         />
+        <div className="w-36 max-sm:w-full">
+          <FieldError id={`${numberId}-error`} message={numberError} />
+        </div>
       </div>
       <div className="space-y-1">
-        <Label htmlFor={dateId} className="text-xs">{t('settlement.receiptDate')}</Label>
-        <div className="w-44 max-sm:w-full">
-          <DateField id={dateId} className="h-9" value={date} onChange={onDateChange} />
+        <Label htmlFor={dateId} className={cn(REQUIRED_LABEL_CLASS, 'text-xs')}>{t('settlement.receiptDate')}</Label>
+        <div className="w-44 space-y-1 max-sm:w-full">
+          <DateField
+            id={dateId}
+            className="h-9"
+            value={receipt.date}
+            onChange={receipt.setDate}
+            maxDate={todayInputValue()}
+            {...fieldInvalidProps(`${dateId}-error`, dateError)}
+          />
+          <FieldError id={`${dateId}-error`} message={dateError} />
         </div>
       </div>
     </>
@@ -280,17 +287,9 @@ function InvoiceSettlementActionsBody({
   return (
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
       {showRecord ? (
-        <div className="flex flex-wrap items-end justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
+        <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
           <AmountField form={form} />
-          {needsExternalReceipt ? (
-            <ExternalReceiptFields
-              number={form.externalNumber}
-              date={form.externalDate}
-              onNumberChange={form.setExternalNumber}
-              onDateChange={form.setExternalDate}
-              onSubmit={() => form.submit()}
-            />
-          ) : null}
+          {needsExternalReceipt ? <ExternalReceiptFields form={form} /> : null}
         </div>
       ) : null}
       <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
@@ -322,6 +321,7 @@ function FiscalisationGate(props: InvoiceSettlementActionsBodyProps) {
   return (
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
       {blocked ? <SettlementBlockedNotice blocker={blocked} /> : null}
+      <PaymentWarningDialog {...props.form.warningDialog} />
       <InvoiceSettlementActionsBody {...props} showRecord={props.showRecord && !blocked} />
     </div>
   )

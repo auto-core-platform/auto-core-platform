@@ -173,7 +173,8 @@ export class PurchaseController {
   @Post(':id/send')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'E-mail the purchase order PDF to the vendor and mark it sent',
+    summary:
+      'E-mail the order PDF to the vendor: first send, or again as change or cancellation',
   })
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
   async send(
@@ -182,6 +183,16 @@ export class PurchaseController {
   ) {
     await this.orderFiles.assertClassicSendAllowed(id);
     return this.dispatch.send(id, dto);
+  }
+
+  @Post(':id/supplier-informed')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Note that the vendor was told about a change on the phone',
+  })
+  @ApiOkResponse({ type: PurchaseOrderResponseDto })
+  supplierInformed(@Param('id', ResourceIdPipe) id: string) {
+    return this.dispatch.recordPhoneInformed(id);
   }
 
   @Get(':id/pdf')
@@ -279,8 +290,9 @@ export class PurchaseController {
             query.sortDirection ?? 'asc',
             prismaQuery.skip ?? 0,
             prismaQuery.take ?? 50,
+            query.search,
           )
-        : await this.purchaseService.findAll(prismaQuery);
+        : await this.purchaseService.findAll(prismaQuery, query.search);
       return PurchaseOrderQueryBuilder.toPaginatedResponse(result, query);
     }
 

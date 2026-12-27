@@ -86,7 +86,8 @@ const mockInvoice = {
     last_name: 'Lovelace',
     email: 'ada@example.com',
   },
-  date: '2026-09-21T00:00:00.000Z',
+  // Today, so the default supply date never counts as unusual (AUT-3328).
+  date: new Date().toISOString(),
   due_date: '2026-10-05T00:00:00.000Z',
   total_net: '1',
   total_tax: '0.2',
@@ -1123,6 +1124,40 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(updateMutation).toHaveBeenCalledTimes(1)
     })
 
+    it('AUT-3328: blocks issuing a typed year 2126 with the year reason', async () => {
+      renderPage()
+
+      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.dueDate), {
+        target: { value: '01.12.2126' },
+      })
+
+      expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateNotes.outOfRange)
+      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deSales.invoices.draft.blockReason.dateRange)
+    })
+
+    it('AUT-3328: names an unusual due date in the issue dialog and confirms it', async () => {
+      mockUpdate(vi.fn().mockResolvedValue(mockInvoice))
+      const finalizeMutation = vi
+        .fn()
+        .mockResolvedValue({ ...mockInvoice, status: 'FINALIZED', invoice_number: 'RE-2026-0001' })
+      mockFinalize(finalizeMutation)
+      const farDay = addDays(new Date(), 200)
+
+      renderPage()
+      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.dueDate), {
+        target: { value: format(farDay, 'dd.MM.yyyy') },
+      })
+      openFinalizeDialog()
+
+      expect(screen.getByTestId('invoice-unusual-dates')).toHaveTextContent(deSales.invoices.draft.dateNotes.dueFar)
+      confirmFinalize()
+
+      await waitFor(() =>
+        expect(finalizeMutation).toHaveBeenCalledWith({ invoiceId: 'inv-1', confirmUnusualDates: true }),
+      )
+    })
+
     it('sends only a due date set by hand with the finalize payload', async () => {
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
@@ -1192,7 +1227,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       renderPage()
 
       fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.supplyDateTo), {
-        target: { value: '01.01.2020' },
+        target: { value: '20.09.2025' },
       })
 
       expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)

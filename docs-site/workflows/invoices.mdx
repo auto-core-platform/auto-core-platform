@@ -54,6 +54,8 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
 
     Vor dem Ausstellen in der Werkstatt-Abrechnung kommt eine Rückfrage. Titel und Button heißen beide **Rechnung ausstellen**, mit *Die Rechnungsnummer wird endgültig vergeben.*, **Empfänger**, **Netto**, **USt.** und **Brutto**. Im Rechnungseditor eines Kundenauftrags lautet der Titel **Rechnung ausstellen?** und der Button **Rechnung ausstellen**. Beim Fahrzeugverkauf: **Rechnung ausstellen?** und **Ausstellen bestätigen**.
 
+    **Daten im Rechnungsentwurf:** Fälligkeit und Leistungsdatum mehr als 5 Jahre zurück oder 1 Jahr voraus werden abgelehnt. Eine Leistung in der Zukunft oder älter als 12 Monate und eine Fälligkeit über 180 Tage stehen am Feld und noch einmal in der Rückfrage **Rechnung ausstellen?**.
+
     Zum Ausstellen braucht der Kunde Vor- und Nachname (bei Firmen auch den Firmennamen) und eine vollständige Adresse (Straße, PLZ, Ort, Land). Die Adresse steht unter **Weitere Angaben** am Kunden. Fehlt sie, erscheint **Die Kundenidentität ist für die Rechnungsstellung unvollständig.** In der Werkstatt-Abrechnung danach **Entwurf neu erzeugen**.
 
     Ist die Fiskalisierung aus, gibt es **Abrechnung erfassen** nicht. In der Kopfzeile stehen **Zahlung hier nicht erfassbar (Fiskalisierung aus)** und **Über Bankabgleich verbuchen**, dazu der Link **Fiskalisierung aktivieren**, wenn Sie die Einstellungen öffnen dürfen.
@@ -61,6 +63,8 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
     Auf einer ausgestellten Rechnung aus einem Kundenauftrag zeigt **Abrechnung** die **Zahlungsart** **Bar** oder **Karte**, sofern die fiskalische Abrechnung an ist. Sonst gilt der Hinweis oben. Verkauf, der ausstellen darf, aber keine Zahlung erfassen darf, sieht statt der Kasse **Zahlung durch Kassa/Admin**. Kassieren können **OWNER** und **ADMIN**, dazu **SALES** mit dem Recht [**Darf kassieren**](/settings/team): Bar und Karte an zugewiesenen Standorten, ohne Storno und ohne Überweisung.
 
     **Geteilte Zahlung:** In **Abrechnung erfassen** ist **Betrag (EUR)** mit dem offenen Rest vorbelegt. Ein kleinerer Betrag bucht eine Teilzahlung; Überweisung, **Bar** und **Karte** lassen sich kombinieren, bis nichts mehr offen ist. Jede Bar- oder Kartenzahlung braucht ihren eigenen Kassenbeleg und steht unter **Zahlungen**. Mehr als der offene Rest wird abgelehnt. Solange ein Fiskalbeleg-Storno offen ist, wird keine weitere Zahlung gebucht: zuerst **Abgleichen**.
+
+    **Datum und Belegnummer:** Ein Datum in der Zukunft und eine leere Belegnummer werden abgelehnt. Liegt das Datum vor dem Rechnungsdatum oder ist es älter als 60 Tage, fragt ACP unter **Zahlung prüfen** nach, auch bei **Überweisung erfassen**. Gibt es die Belegnummer am Standort schon bei einer anderen Rechnung, zeigt ACP den Link dorthin; mit **Trotzdem buchen** bleibt ein Sammelbeleg möglich.
 
     Falsch erfasste Bar- oder Kartenzahlung mit externem Kassenbeleg: **OWNER** und **ADMIN** wählen in der Karte **Zahlungen** **Stornieren** und geben einen **Grund** an. Die Rechnung ist wieder offen und kann neu abgerechnet werden; die stornierte Zahlung bleibt mit Grund und Person sichtbar. In der Registrierkasse ebenfalls stornieren. In einer gesperrten Periode ist das Storno nicht möglich; Zahlungen über die ACP-Registrierkasse sind davon ausgenommen.
 

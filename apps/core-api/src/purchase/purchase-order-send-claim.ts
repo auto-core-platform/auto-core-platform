@@ -9,9 +9,13 @@ export interface PurchaseOrderSendClaim {
   tenantId: string;
   siteId: string;
   startedAt: Date;
+  /** Status the order must still have; a re-send reserves a sent or cancelled order (AUT-3294). */
+  status?: PurchaseOrderStatus;
+  /** The reservation of the first send stays on the order; one from before this time is done. */
+  sentAt?: Date | null;
 }
 
-/** Reserves the dispatch of a draft in one statement; `null` when another request holds it. */
+/** Reserves the dispatch of an order in one statement; `null` when another request holds it. */
 export async function claimPurchaseOrderSend(
   prisma: PrismaService,
   order: Omit<PurchaseOrderSendClaim, 'startedAt'>,
@@ -25,8 +29,12 @@ export async function claimPurchaseOrderSend(
       id: order.id,
       tenant_id: order.tenantId,
       site_id: order.siteId,
-      status: PurchaseOrderStatus.DRAFT,
-      OR: [{ send_started_at: null }, { send_started_at: { lt: staleBefore } }],
+      status: order.status ?? PurchaseOrderStatus.DRAFT,
+      OR: [
+        { send_started_at: null },
+        { send_started_at: { lt: staleBefore } },
+        ...(order.sentAt ? [{ send_started_at: { lte: order.sentAt } }] : []),
+      ],
     },
     data: { send_started_at: startedAt },
   });

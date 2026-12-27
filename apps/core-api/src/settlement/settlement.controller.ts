@@ -13,7 +13,7 @@ import {
   RecordAdvanceOffsetDto,
   RecordCreditOffsetDto,
   RecordCreditPayoutDto,
-  RecordTransferPaymentDto,
+  ConfirmableTransferPaymentDto,
   ReverseRecordedTransferDto,
   ReverseTransferPaymentDto,
 } from './dto/transfer-payment.dto.js';
@@ -58,7 +58,7 @@ export class SettlementController {
   @ApiOkResponse({ type: SettlementResponseDto })
   recordTransferPayment(
     @Param('id') id: string,
-    @Body() dto: RecordTransferPaymentDto,
+    @Body() dto: ConfirmableTransferPaymentDto,
   ) {
     return this.transferPayments.record(id, dto);
   }

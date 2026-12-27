@@ -73,7 +73,13 @@ export function useBillVersion(initialData: PurchaseInvoice | undefined) {
       inOrder((expectedRevision) => deleteLineMutation.mutateAsync({ ...variables, expectedRevision }, ...options)),
   }
 
+  /** A draft created by this form (AUT-3262): later changes are based on its revision. */
+  const adoptRevision = (created: PurchaseInvoice) => {
+    revision.current = created.draft_revision
+  }
+
   return {
+    adoptRevision,
     conflict,
     hasConflict: () => conflictRef.current,
     updateMutation: versionedUpdate,

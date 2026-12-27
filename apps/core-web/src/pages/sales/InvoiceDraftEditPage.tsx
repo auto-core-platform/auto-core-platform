@@ -32,10 +32,12 @@ import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
 import { invoiceFinalizeBlockReason } from "./invoice-draft-finalize-block"
+import { unusualInvoiceDates } from "@/lib/invoice-date-plausibility"
 import { dueDatePayload } from "@/lib/invoice-due-date"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 import { InvoiceDraftTotals } from "./InvoiceDraftTotals"
+import { RecipientUidHint } from "@/components/sales/RecipientUidHint"
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard"
 import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state"
 
@@ -174,9 +176,11 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
     paused: hasPendingUndo,
     readOnly,
   })
+  const unusualDates = unusualInvoiceDates(editor)
   const finalize = useInvoiceFinalize({
+    confirmUnusualDates: unusualDates.length > 0,
     invoiceId,
-    hasCustomer: Boolean(editor.customer),
+    customer: editor.customer,
     autosave,
     buildPayload,
     updateInvoiceMutation,
@@ -224,6 +228,8 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
       <DraftEditorFrame readOnly={readOnly}>
         <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
 
+        <RecipientUidHint invoice={draft.invoice} customer={editor.customer} totals={editor.totals} />
+
         <TaxCaseCard
           target={{ kind: "invoice", id: draft.invoice.id }}
           version={draft.invoice.updatedAt}
@@ -270,8 +276,10 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         isFinalizing={finalize.isFinalizing}
         errorMessage={finalize.errorMessage}
         errorSettingsPath={finalize.errorSettingsPath}
+        customerFixPath={finalize.customerFixPath}
         onConfirm={finalize.confirm}
         unbilledLines={finalize.unbilledLines}
+        unusualDates={unusualDates}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}
         isOwner={isLegacyOwner(activeRole)}

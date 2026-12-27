@@ -25,7 +25,10 @@ type Fixture = {
 };
 
 const FIXTURES = JSON.parse(
-  readFileSync(join(import.meta.dirname, 'purchase-bill-totals.contract.json'), 'utf8'),
+  readFileSync(
+    join(import.meta.dirname, 'purchase-bill-totals.contract.json'),
+    'utf8',
+  ),
 ) as Fixture[];
 
 describe('purchase bill totals contract (server side)', () => {

@@ -586,6 +586,83 @@ describe('omitInvoiceSnapshot', () => {
     expect(response.tax_breakdown).toBeUndefined();
   });
 
+  describe('invoice discount row (AUT-3334)', () => {
+    const items = [
+      {
+        id: 'l1',
+        quantity: '1',
+        unit_price: '80.00',
+        tax_rate: '20',
+        line_discount_type: 'FLAT_AMOUNT',
+        line_discount_value: '5.00',
+      },
+      {
+        id: 'l2',
+        quantity: '4',
+        unit_price: '120.55',
+        tax_rate: '20',
+        line_discount_type: 'PERCENTAGE',
+        line_discount_value: '7.5',
+      },
+    ];
+    type Response = {
+      items: Array<{
+        net_amount: string;
+        net_before_invoice_discount?: string;
+      }>;
+      invoice_discount?: { subtotal: string; amount: string };
+    };
+    const respond = (extra: Record<string, unknown>) =>
+      omitInvoiceSnapshot({
+        snapshot: null,
+        items,
+        global_discount_type: 'FLAT_AMOUNT',
+        global_discount_value: '33.33',
+        ...extra,
+      } as never) as unknown as Response;
+
+    it('WHEN a draft has an invoice discount THEN lines carry their net before it and the discount is summed', () => {
+      const response = respond({ status: InvoiceStatus.DRAFT });
+
+      expect(
+        response.items.map((item) => item.net_before_invoice_discount),
+      ).toEqual(['75.00', '446.03']);
+      expect(response.invoice_discount).toMatchObject({
+        subtotal: '521.03',
+        amount: '33.33',
+      });
+    });
+
+    it('WHEN an issued invoice froze no net before the discount THEN the response stays as before', () => {
+      const response = respond({ status: InvoiceStatus.ISSUED });
+
+      expect(response).not.toHaveProperty('invoice_discount');
+      expect(response.items[0]).not.toHaveProperty(
+        'net_before_invoice_discount',
+      );
+    });
+
+    it('WHEN an issued snapshot froze the nets before the discount THEN they are returned', () => {
+      const response = respond({
+        status: InvoiceStatus.ISSUED,
+        snapshot: {
+          ...marginV2SnapshotBase,
+          seller: { name: 'Garage GmbH' },
+          tax_mode: 'STANDARD',
+          items: [
+            { id: 'l1', net_before_invoice_discount: '75.00' },
+            { id: 'l2', net_before_invoice_discount: '446.03' },
+          ],
+        },
+      });
+
+      expect(response.invoice_discount).toMatchObject({
+        subtotal: '521.03',
+        amount: '33.33',
+      });
+    });
+  });
+
   describe('item net_amount (AUT-2632)', () => {
     const draft = (
       items: Array<Record<string, unknown>>,

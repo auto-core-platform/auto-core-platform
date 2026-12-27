@@ -18,6 +18,7 @@ import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBooking
 import { NewEstimateDialog } from '@/components/workshop/NewEstimateDialog'
 import { CustomerAdvertisingBlock } from './advertising-block/CustomerAdvertisingBlock'
 import { CustomerContactCard } from './CustomerContactCard'
+import { ReturnToDraftLink } from './ReturnToDraftLink'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
 import { ReceivablesBadge } from '@/components/customers/ReceivablesBadge'
@@ -99,6 +100,8 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
 
   return (
     <div className='space-y-6'>
+      <ReturnToDraftLink />
+
       <PageHeader
         title={getCustomerDisplayName(customer)}
         leading={

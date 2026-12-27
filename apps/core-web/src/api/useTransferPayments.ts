@@ -13,7 +13,7 @@ import {
 import { vehicleStockKeys } from '@/api/vehicle-stock'
 import { generateId } from '@/lib/id'
 
-export type RecordTransferInput = { bookingDate: string; amount: string; reference: string; fromFinancer?: boolean }
+export type RecordTransferInput = { bookingDate: string; amount: string; reference: string; fromFinancer?: boolean; confirmWarnings?: boolean }
 
 export async function postTransfer(path: string, payload: unknown): Promise<SettlementResponse> {
   const response = await fetchWithAuth(path, {

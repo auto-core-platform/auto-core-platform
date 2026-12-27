@@ -129,6 +129,9 @@
       "totals": {
         "taxBreakdownTitle": "Umsatzsteuer-Aufschlüsselung",
         "taxRateRow": "{{rate}} % USt (Netto {{net}})",
+        "taxRateRowDiscounted": "{{rate}} % USt (Netto {{net}}, Rabatt {{discount}})",
+        "subtotal": "Zwischensumme",
+        "invoiceDiscount": "Rabatt auf die Rechnung",
         "passThrough": "Durchlaufende Posten (ohne USt)",
         "net": "Netto",
         "tax": "USt.",
@@ -177,6 +180,13 @@
       "dueDateHint": "Leer lassen: Das Zahlungsziel zählt ab dem Ausstellungstag.",
       "supplyDate": "Leistungsdatum",
       "supplyDateTo": "Leistungsende (optional)",
+      "supplyDateEnd": "Leistungsende",
+      "dateNotes": {
+        "outOfRange": "Jahr prüfen: max. 5 Jahre zurück, 1 voraus",
+        "dueFar": "Fällig in über 180 Tagen",
+        "supplyFuture": "Leistung in der Zukunft",
+        "supplyOld": "Älter als 12 Monate"
+      },
       "supplyRangeInvalid": "Ende vor Beginn",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Ausstellungstag",
       "subtotal": "Zwischensumme",
@@ -213,8 +223,11 @@
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
+        "dateRange": "Ein Datum ist nicht möglich – Jahr prüfen",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
-      }
+      },
+      "editCustomer": "Kunde bearbeiten",
+      "recipientUidHint": "Ab € 10.000 brutto braucht die Rechnung die UID-Nummer der Firma."
     }
   },
   "lineNumber": {
@@ -398,6 +411,8 @@
         "short_other": "verfügbar {{available}}, {{missing}} fehlen",
         "location": "Lagerplatz {{location}}"
       },
+      "supersededBy": "Ersetzt durch {{sku}},",
+      "takeOldPart": "Altes Teil {{sku}} nehmen",
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "fieldAria": "{{field}}: {{label}}",
@@ -476,6 +491,7 @@
     "finalizeDialog": {
       "title": "Rechnung ausstellen?",
       "description": "Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht. Danach ist der Entwurf nicht mehr bearbeitbar.",
+      "checkDates": "Ungewöhnliche Daten – bitte prüfen:",
       "confirm": "Rechnung ausstellen",
       "finalizing": "Rechnung wird ausgestellt…",
       "unbilled": {

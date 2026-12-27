@@ -1449,6 +1449,15 @@
             }
           },
           {
+            "name": "withSuccessors",
+            "required": false,
+            "in": "query",
+            "description": "Adds `successor_item` to superseded parts; offset pagination only.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -2402,7 +2411,38 @@
             }
           }
         },
-        "summary": "E-mail the purchase order PDF to the vendor and mark it sent",
+        "summary": "E-mail the order PDF to the vendor: first send, or again as change or cancellation",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/supplier-informed": {
+      "post": {
+        "operationId": "PurchaseController_supplierInformed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Note that the vendor was told about a change on the phone",
         "tags": [
           "Purchase"
         ]
@@ -16807,6 +16847,66 @@
         },
         "tags": [
           "counter-parts"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/part-supply": {
+      "get": {
+        "operationId": "PartSupplyController_workshopOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartSupplyDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "part-supply"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/part-supply": {
+      "get": {
+        "operationId": "PartSupplyController_salesOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartSupplyDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "part-supply"
         ]
       }
     },
@@ -44179,7 +44279,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordTransferPaymentDto"
+                "$ref": "#/components/schemas/ConfirmableTransferPaymentDto"
               }
             }
           }
@@ -47010,6 +47110,164 @@
         "summary": "Payment was booked with the wrong payment kind",
         "tags": [
           "cash-closing"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-register-exports": {
+      "get": {
+        "operationId": "GermanExportController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Last file of the page before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: export files and untransferred closings of a site (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      },
+      "post": {
+        "operationId": "GermanExportController_create",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GermanExportPeriodDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: create the DSFinV-K file and the TSE export of a period (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-register-exports/{fileId}/download": {
+      "get": {
+        "operationId": "GermanExportController_download",
+        "parameters": [
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: download an archived file (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-register-exports/closings/{closingId}/resend": {
+      "post": {
+        "operationId": "GermanExportController_resend",
+        "parameters": [
+          {
+            "name": "closingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: send a refused closing to the DSFinV-K service again (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
         ]
       }
     },
@@ -52491,6 +52749,167 @@
           "sku"
         ]
       },
+      "InventoryItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "inactive": {
+            "type": "boolean",
+            "description": "Deactivated part"
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated part with stock left at any site: sellable, \"Auslaufteil\""
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
+          },
+          "price": {
+            "type": "number"
+          },
+          "cost_price": {
+            "type": "number",
+            "nullable": true
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryVendorCostDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_STOCK",
+              "OUT_OF_STOCK",
+              "SUPERSEDED"
+            ]
+          },
+          "quantity_available": {
+            "type": "number"
+          },
+          "availability_clamped": {
+            "type": "boolean",
+            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
+          },
+          "warehouse_location": {
+            "type": "string",
+            "nullable": true
+          },
+          "warehouse_location_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Available quantity on the shown bin (warehouse filter aware)."
+          },
+          "warehouse_location_more": {
+            "type": "number",
+            "description": "Further bins with available stock."
+          },
+          "default_location": {
+            "type": "string",
+            "nullable": true
+          },
+          "default_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
+            }
+          },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
+          },
+          "successor_item": {
+            "description": "End of the supersession chain as a full part; only when asked for (part search of sales orders)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryItemResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "brand",
+          "price",
+          "status",
+          "quantity_available",
+          "unit",
+          "warehouse_location",
+          "revision"
+        ]
+      },
       "InventoryAvailableSuccessorDto": {
         "type": "object",
         "properties": {
@@ -52698,6 +53117,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
+          },
+          "successor_item": {
+            "description": "End of the supersession chain as a full part; only when asked for (part search of sales orders)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryItemResponseDto"
               }
             ]
           },
@@ -52988,159 +53415,6 @@
         "required": [
           "data",
           "meta"
-        ]
-      },
-      "InventoryItemResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "inactive": {
-            "type": "boolean",
-            "description": "Deactivated part"
-          },
-          "discontinued": {
-            "type": "boolean",
-            "description": "Deactivated part with stock left at any site: sellable, \"Auslaufteil\""
-          },
-          "sku": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "brand": {
-            "type": "string"
-          },
-          "brand_id": {
-            "type": "number",
-            "nullable": true
-          },
-          "revenue_group_id": {
-            "type": "number",
-            "nullable": true
-          },
-          "is_exchange_part": {
-            "type": "boolean",
-            "description": "AUT-644: set only if true."
-          },
-          "core_charge_net": {
-            "type": "string",
-            "nullable": true
-          },
-          "is_starter_battery": {
-            "type": "boolean",
-            "description": "AUT-644: set only if true."
-          },
-          "brand_vendors": {
-            "description": "Vendors supplying the brand; only set when notVendorId is used.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InventoryBrandVendorDto"
-            }
-          },
-          "price": {
-            "type": "number"
-          },
-          "cost_price": {
-            "type": "number",
-            "nullable": true
-          },
-          "vendor_costs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InventoryVendorCostDto"
-            }
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "IN_STOCK",
-              "OUT_OF_STOCK",
-              "SUPERSEDED"
-            ]
-          },
-          "quantity_available": {
-            "type": "number"
-          },
-          "availability_clamped": {
-            "type": "boolean",
-            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
-          },
-          "unit": {
-            "type": "string",
-            "description": "Unit of measure (pcs, l, m, kg, set)"
-          },
-          "warehouse_location": {
-            "type": "string",
-            "nullable": true
-          },
-          "warehouse_location_quantity": {
-            "type": "number",
-            "nullable": true,
-            "description": "Available quantity on the shown bin (warehouse filter aware)."
-          },
-          "warehouse_location_more": {
-            "type": "number",
-            "description": "Further bins with available stock."
-          },
-          "default_location": {
-            "type": "string",
-            "nullable": true
-          },
-          "default_locations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
-            }
-          },
-          "min_stock": {
-            "type": "number",
-            "nullable": true,
-            "description": "Minimum stock at the active site."
-          },
-          "refill_to": {
-            "type": "number",
-            "nullable": true,
-            "description": "Stock to refill up to at the active site."
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "quantity_on_order": {
-            "type": "number",
-            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
-          },
-          "on_order_sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
-            }
-          },
-          "superseded_by": {
-            "nullable": true,
-            "description": "Direct successor (only set for superseded items)",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/InventorySuccessorRefDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "sku",
-          "name",
-          "brand",
-          "price",
-          "status",
-          "quantity_available",
-          "unit",
-          "warehouse_location",
-          "revision"
         ]
       },
       "CreateInventoryItemDto": {
@@ -54064,6 +54338,7 @@
         "enum": [
           "PARTS",
           "FREIGHT",
+          "PACKAGING",
           "RENT",
           "ENERGY",
           "EXTERNAL_SERVICE",
@@ -54289,6 +54564,10 @@
               }
             ]
           },
+          "outstandingQuantity": {
+            "type": "number",
+            "description": "What the job still waits for; a delivery above it goes to stock."
+          },
           "workshopOrderId": {
             "type": "string",
             "format": "uuid"
@@ -54318,6 +54597,7 @@
         },
         "required": [
           "status",
+          "outstandingQuantity",
           "workshopOrderId",
           "workshopOrderNumber",
           "plate",
@@ -54488,6 +54768,10 @@
           "order_number": {
             "type": "string"
           },
+          "search_match": {
+            "type": "string",
+            "description": "List search only: why the order matches when neither number nor supplier name says so (e.g. delivery note)."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -54508,6 +54792,10 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "supplier_change_pending": {
+            "type": "boolean",
+            "description": "Changed or cancelled after sending and the vendor was not told yet."
           },
           "invoices": {
             "description": "Purchase bills (not cancelled) billing lines of this order. Detail only.",
@@ -54572,7 +54860,7 @@
               "ACCEPT",
               "REJECT"
             ],
-            "description": "Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest."
+            "description": "Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything, also on a fully received line; a job-reserved line gets its ordered units and the excess goes to free stock. REJECT books only the open rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest."
           }
         },
         "required": [
@@ -54811,6 +55099,10 @@
               "en"
             ],
             "default": "de"
+          },
+          "resend": {
+            "type": "boolean",
+            "description": "Send a sent or cancelled order again. Without it only a draft can be sent."
           }
         }
       },
@@ -54855,6 +55147,10 @@
         "enum": [
           "ORDER_CREATED",
           "ORDER_SENT",
+          "ORDER_RESENT",
+          "CHANGE_SENT",
+          "CANCELLATION_SENT",
+          "SUPPLIER_INFORMED_BY_PHONE",
           "ORDER_CANCELLED",
           "ITEM_ADDED",
           "ITEM_REMOVED",
@@ -54997,6 +55293,10 @@
             "example": "2026-12-24",
             "nullable": true,
             "format": "date"
+          },
+          "confirmDeliveryDate": {
+            "type": "boolean",
+            "description": "Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD)."
           }
         }
       },
@@ -57358,6 +57658,10 @@
           "costNote": {
             "type": "string",
             "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -57379,7 +57683,8 @@
           "contactName",
           "requestedAt",
           "costAmount",
-          "costNote"
+          "costNote",
+          "reason"
         ]
       },
       "OnOrderPartDto": {
@@ -57525,6 +57830,10 @@
               "PORTAL",
               "PHONE"
             ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the line is cancelled."
           },
           "contactName": {
             "type": "string",
@@ -58347,6 +58656,9 @@
           "at_core_value_taxation": {
             "type": "boolean"
           },
+          "freight_in_inventory_cost": {
+            "type": "boolean"
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -58400,6 +58712,7 @@
           "is_active",
           "payment_terms_days",
           "at_core_value_taxation",
+          "freight_in_inventory_cost",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -58415,6 +58728,10 @@
             "nullable": true
           },
           "FREIGHT": {
+            "type": "string",
+            "nullable": true
+          },
+          "PACKAGING": {
             "type": "string",
             "nullable": true
           },
@@ -59135,6 +59452,10 @@
           "atCoreValueTaxation": {
             "type": "boolean",
             "description": "AT only: allow the manual taxable \"Wert Altteil (Tausch)\" line. Default off."
+          },
+          "freightInInventoryCost": {
+            "type": "boolean",
+            "description": "Freight and packaging billed with goods are part of their stock value. Default on."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",
@@ -62226,6 +62547,47 @@
         ],
         "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices)."
       },
+      "InvoiceDiscountShareDto": {
+        "type": "object",
+        "properties": {
+          "rate": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "amount": {
+            "type": "string",
+            "example": "33.33"
+          }
+        },
+        "required": [
+          "rate",
+          "amount"
+        ]
+      },
+      "InvoiceDiscountSummaryDto": {
+        "type": "object",
+        "properties": {
+          "subtotal": {
+            "type": "string",
+            "example": "521.04"
+          },
+          "amount": {
+            "type": "string",
+            "example": "33.34"
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceDiscountShareDto"
+            }
+          }
+        },
+        "required": [
+          "subtotal",
+          "amount",
+          "rates"
+        ]
+      },
       "InvoiceTaxBucketDto": {
         "type": "object",
         "properties": {
@@ -62367,6 +62729,11 @@
             "example": "144.50",
             "description": "Line net after line and global discount, rounded half-up. The lines add up to total_net."
           },
+          "net_before_invoice_discount": {
+            "type": "string",
+            "example": "144.50",
+            "description": "Line net after the line discount only (AUT-3334); set where the invoice discount reduced the line."
+          },
           "revenue_group_name": {
             "type": "string",
             "nullable": true
@@ -62445,6 +62812,11 @@
             "items": {
               "type": "number"
             }
+          },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
           },
           "site_id": {
             "type": "string",
@@ -62574,6 +62946,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",
@@ -62734,6 +63114,10 @@
           "dropUnbilledQuantity": {
             "type": "boolean",
             "description": "Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED."
+          },
+          "confirmUnusualDates": {
+            "type": "boolean",
+            "description": "Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED."
           }
         }
       },
@@ -62926,6 +63310,11 @@
               "type": "number"
             }
           },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
+          },
           "site_id": {
             "type": "string",
             "nullable": true,
@@ -63054,6 +63443,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",
@@ -63433,6 +63830,11 @@
               "type": "number"
             }
           },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
+          },
           "site_id": {
             "type": "string",
             "nullable": true,
@@ -63561,6 +63963,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",
@@ -74995,6 +75405,103 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "PartSupplyOrderDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          },
+          "expectedDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Expected delivery day of the purchase order."
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "The expected delivery day has passed."
+          }
+        },
+        "required": [
+          "purchaseOrderId",
+          "orderNumber",
+          "vendorName",
+          "expectedDate",
+          "overdue"
+        ]
+      },
+      "PartSupplyTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string"
+          },
+          "transferNumber": {
+            "type": "string"
+          },
+          "fromSiteName": {
+            "type": "string"
+          },
+          "neededBy": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "neededBy"
+        ]
+      },
+      "PartSupplyLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "Work order line or sales order item."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyOrderDto"
+            }
+          },
+          "transfers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyTransferDto"
+            }
+          }
+        },
+        "required": [
+          "lineId",
+          "orders",
+          "transfers"
+        ]
+      },
+      "PartSupplyDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "Only lines with something on the way.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "PublicEstimateDecision": {
@@ -114417,11 +114924,16 @@
           },
           "externalReceiptNumber": {
             "type": "string",
-            "maxLength": 40
+            "maxLength": 40,
+            "description": "Trimmed, not blank."
           },
           "externalReceiptDate": {
             "type": "string",
             "format": "date"
+          },
+          "confirmWarnings": {
+            "type": "boolean",
+            "description": "Book although the receipt date or number raised PAYMENT_CONFIRMATION_REQUIRED."
           }
         },
         "required": [
@@ -114429,7 +114941,7 @@
           "method"
         ]
       },
-      "RecordTransferPaymentDto": {
+      "ConfirmableTransferPaymentDto": {
         "type": "object",
         "properties": {
           "idempotencyKey": {
@@ -114454,6 +114966,10 @@
           "fromFinancer": {
             "type": "boolean",
             "description": "Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part."
+          },
+          "confirmWarnings": {
+            "type": "boolean",
+            "description": "Book although the date raised PAYMENT_CONFIRMATION_REQUIRED."
           }
         },
         "required": [
@@ -116776,6 +117292,165 @@
           "idempotencyKey",
           "kind",
           "reason"
+        ]
+      },
+      "GermanClosingTransferDto": {
+        "type": "object",
+        "properties": {
+          "closingId": {
+            "type": "string"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "businessDay": {
+            "type": "string",
+            "example": "2027-01-31"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "ERROR"
+            ]
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "ERROR: the reason of the provider. Else NOT_CONFIGURED or UNAVAILABLE after a failed attempt."
+          }
+        },
+        "required": [
+          "closingId",
+          "registerName",
+          "number",
+          "businessDay",
+          "state",
+          "error"
+        ]
+      },
+      "GermanArchiveDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TSE",
+              "DSFINVK"
+            ]
+          },
+          "month": {
+            "type": "string",
+            "nullable": true,
+            "description": "\"YYYY-MM\" monthly, \"FINAL\" before the TSS ended, else null."
+          },
+          "from": {
+            "type": "string",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_CONFIGURED",
+              "UNAVAILABLE",
+              "REJECTED",
+              "EXPORT_FAILED",
+              "CLOSINGS_NOT_TRANSFERRED"
+            ]
+          },
+          "checksum": {
+            "type": "string",
+            "nullable": true,
+            "description": "SHA-256"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "month",
+          "from",
+          "to",
+          "state",
+          "failure",
+          "checksum",
+          "createdAt"
+        ]
+      },
+      "GermanExportOverviewDto": {
+        "type": "object",
+        "properties": {
+          "closings": {
+            "description": "Closings of the site that are not COMPLETED yet.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanClosingTransferDto"
+            }
+          },
+          "files": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanArchiveDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "failedFiles": {
+            "description": "Every automatic archive that failed, however old.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanArchiveDto"
+            }
+          }
+        },
+        "required": [
+          "closings",
+          "files",
+          "nextCursor",
+          "failedFiles"
+        ]
+      },
+      "GermanExportPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2027-01-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2027-01-31"
+          }
+        },
+        "required": [
+          "from",
+          "to"
         ]
       },
       "SearchResultDto": {

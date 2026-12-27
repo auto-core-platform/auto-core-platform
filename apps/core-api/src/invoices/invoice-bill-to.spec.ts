@@ -139,6 +139,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
       rksv_mode: RksvMode.OFF,
       vat_taxation: null,
       at_core_value_taxation: false,
+      freight_in_inventory_cost: true,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

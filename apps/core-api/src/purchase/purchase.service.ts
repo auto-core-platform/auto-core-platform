@@ -35,6 +35,7 @@ import {
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
 import { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
+import { resolvePurchaseOrderListSearch } from './purchase-order-search-list.js';
 import * as helpers from './purchase-order.helpers.js';
 import { executeCancelPurchaseOrder } from './purchase-order-cancel.helpers.js';
 import {
@@ -208,14 +209,23 @@ export class PurchaseService {
 
   async findAll(
     params?: Prisma.PurchaseOrderFindManyArgs | string,
+    search?: string,
   ): Promise<PaginatedPurchaseOrderResult> {
     const [tenantId, siteId] = await this.getScope();
-    return helpers.executeFindAllPurchaseOrders(
+    const found = await resolvePurchaseOrderListSearch(
+      this.prisma,
+      { tenantId, siteIds: [siteId] },
+      search,
+    );
+    const result = await helpers.executeFindAllPurchaseOrders(
       this.prisma,
       tenantId,
       siteId,
-      params,
+      typeof params === 'object'
+        ? { ...params, where: found.restrict(params.where ?? {}) }
+        : params,
     );
+    return { ...result, data: result.data.map((row) => found.annotate(row)) };
   }
 
   async findAllByTotal(
@@ -223,17 +233,24 @@ export class PurchaseService {
     direction: 'asc' | 'desc',
     skip: number,
     take: number,
+    search?: string,
   ): Promise<PaginatedPurchaseOrderResult> {
     const [tenantId, siteId] = await this.getScope();
-    return helpers.executeFindAllPurchaseOrdersByTotal(
+    const found = await resolvePurchaseOrderListSearch(
+      this.prisma,
+      { tenantId, siteIds: [siteId] },
+      search,
+    );
+    const result = await helpers.executeFindAllPurchaseOrdersByTotal(
       this.prisma,
       tenantId,
       siteId,
-      params,
+      { ...params, where: found.restrict(params.where ?? {}) },
       direction,
       skip,
       take,
     );
+    return { ...result, data: result.data.map((row) => found.annotate(row)) };
   }
 
   async findOne(id: string) {

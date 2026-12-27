@@ -338,6 +338,9 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
           route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
         );
       }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+        route.fulfill({ contentType: 'application/x-ndjson', body: '' }),
+      );
       return mockCursorList(page, { path: '/api/sales/invoices', rows: statusRows, unpaged: 'array', filterRows });
     };
     const cursorStatuses = (requests: { list: URL[] }) =>

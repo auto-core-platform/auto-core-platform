@@ -1074,6 +1074,45 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       expect(dayOf((await load(draft.id)).due_date)).toBe(manualDay);
     });
 
+    it('AUT-3328: refuses impossible years and asks to confirm unusual dates', async () => {
+      const draft = await createSalesOrderInvoice();
+      const lines = await tenantPrisma.invoiceItem.findMany({
+        where: { invoice_id: draft.id, tenant_id: tenant.tenantId },
+      });
+      const patch = (dates: Record<string, string>) =>
+        request(app.getHttpServer())
+          .patch(`/api/sales/invoices/${draft.id}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            customerId,
+            ...dates,
+            items: lines.map((line) => ({
+              catalogItemId: line.catalog_item_id,
+              description: line.description,
+              quantity: Number(line.quantity),
+              unitPrice: Number(line.unit_price),
+              taxRate: Number(line.tax_rate),
+            })),
+          });
+      const put = (body: Record<string, unknown>) =>
+        request(app.getHttpServer())
+          .put(`/api/sales/invoices/${draft.id}/finalize`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body);
+
+      const inACentury = dayOf(daysFromToday(36_525));
+      const refused = await patch({ dueDate: inACentury }).expect(400);
+      expect(refused.body.code).toBe('INVOICE_DATE_OUT_OF_RANGE');
+      // The year 26, as a mistyped two-digit year arrives.
+      const yearTwentySix = `0026${dayOf(daysFromToday(0)).slice(4)}`;
+      await patch({ supplyDateFrom: yearTwentySix }).expect(400);
+
+      await patch({ dueDate: dayOf(daysFromToday(200)) }).expect(200);
+      const unconfirmed = await put({}).expect(409);
+      expect(unconfirmed.body.code).toBe('INVOICE_DATES_UNCONFIRMED');
+      await put({ confirmUnusualDates: true }).expect(200);
+    });
+
     it('a higher invoice number never carries an earlier date', async () => {
       const older = await createSalesOrderInvoice();
       const newer = await createSalesOrderInvoice();

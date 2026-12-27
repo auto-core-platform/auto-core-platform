@@ -3148,6 +3148,17 @@
   "orderProgress": {
     "label": "Auftragsfortschritt"
   },
+  "partSupply": {
+    "orderedFrom": "Bestellt bei {{vendor}}",
+    "arrives": "kommt {{date}}",
+    "noDate": "kein Termin",
+    "overdue": "überfällig",
+    "afterPromised": "nach Zusage",
+    "inTransit": "Unterwegs aus {{site}}",
+    "neededBy": "benötigt bis {{date}}",
+    "loadFailed": "Liefertermine nicht geladen.",
+    "retry": "Erneut laden"
+  },
   "nextStep": {
     "label": "Nächster Schritt",
     "checkInOpen": "Fahrzeugannahme abschließen",

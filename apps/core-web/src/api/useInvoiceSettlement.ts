@@ -242,6 +242,8 @@ export function useRecordSettlement(
       amount?: string
       externalReceiptNumber?: string
       externalReceiptDate?: string
+      /** Book although the API asked back about date or receipt number (AUT-3327). */
+      confirmWarnings?: boolean
     }) => {
       const idempotencyKey = idempotency.next()
       return delivery.deliver<SettlementResponse>({
@@ -259,6 +261,7 @@ export function useRecordSettlement(
               amount: input.amount,
               externalReceiptNumber: input.externalReceiptNumber,
               externalReceiptDate: input.externalReceiptDate,
+              confirmWarnings: input.confirmWarnings,
             }),
           })
           const body = (await response.json().catch(() => ({}))) as SettlementResponse & {

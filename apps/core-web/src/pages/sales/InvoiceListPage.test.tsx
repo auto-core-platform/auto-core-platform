@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Invoice } from '@/api/types'
 import * as salesApi from '@/api/sales'
+import { fetchSearchGroups } from '@/api/search'
 import { fetchWithAuth } from '@/api/client'
 import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalidator'
@@ -31,6 +32,10 @@ const mockUseAuth = vi.fn((): { claims: { role?: string } | null } => ({
   claims: { role: 'ADMIN' },
 }))
 
+vi.mock('@/api/search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/search')>()),
+  fetchSearchGroups: vi.fn(),
+}))
 vi.mock('./InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
 vi.mock('@/api/invoice-backlog', () => ({ useBillableOrders: () => ({ data: undefined, isError: false }) }))
 vi.mock('@/api/sales', async (importOriginal) => {
@@ -396,24 +401,46 @@ describe('InvoiceListPage', () => {
     expect(cursorRequests().at(-1)?.searchParams.has('cursor')).toBe(false)
   })
 
-  it('filters the unpaged list by the search box across invoice number, customer and status', () => {
-    asMock(salesApi.useInvoices).mockReturnValue({
-      data: [
-        makeInvoice({ id: 'inv-ada', invoice_number: 'RE-2026-0001' }),
-        makeInvoice({
-          id: 'inv-alan',
-          invoice_number: 'RE-2026-0002',
-          customer: { ...customer, id: 'cust-2', first_name: 'Alan', last_name: 'Turing' },
-        }),
-      ],
+  it('WHEN the unpaged list is searched THEN useInvoices gets the term and the matches are listed (AUT-3331)', async () => {
+    asMock(salesApi.useInvoices).mockImplementation((options?: { search?: string }) => ({
+      data: options?.search
+        ? [makeInvoice({ id: 'inv-alan', invoice_number: 'RE-2026-0002' })]
+        : [makeInvoice(), makeInvoice({ id: 'inv-alan', invoice_number: 'RE-2026-0002' })],
       isLoading: false,
-    })
+    }))
 
     renderPage('/sales/invoices?sortField=customer&sortDirection=asc')
-    fireEvent.change(screen.getByPlaceholderText(deSales.invoices.list.searchPlaceholder), { target: { value: 'turing' } })
+    fireEvent.change(screen.getByPlaceholderText(deSales.invoices.list.searchPlaceholder), { target: { value: 'kindersitz' } })
 
+    await waitFor(() => expect(screen.queryByText('RE-2026-0001')).not.toBeInTheDocument())
     expect(screen.getByText('RE-2026-0002')).toBeInTheDocument()
-    expect(screen.queryByText('RE-2026-0001')).not.toBeInTheDocument()
+    expect(salesApi.useInvoices).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'kindersitz' }))
+  })
+
+  it('WHEN "Mosser" finds nothing THEN "Meinten Sie" offers Moser and a click searches the list for it (AUT-3331)', async () => {
+    vi.mocked(fetchSearchGroups).mockImplementation(async function* () {
+      yield { type: 'customer', results: [{ type: 'customer', id: 'c-moser', title: 'Gerhard Moser', subtitle: null, href: '/customers/c-moser', score: 0.3, fuzzy: true }] }
+    })
+    serveInvoices(() => [])
+
+    renderPage('/sales/invoices?search=Mosser')
+
+    const suggestions = await screen.findByTestId('list-suggestions')
+    expect(suggestions).toHaveTextContent(dt.didYouMean)
+    expect(vi.mocked(fetchSearchGroups).mock.calls[0].slice(0, 2)).toEqual(['Mosser', ['customer']])
+    fireEvent.click(within(suggestions).getByRole('button', { name: 'Gerhard Moser' }))
+
+    await waitFor(() => expect(cursorRequests().at(-1)?.searchParams.get('search')).toBe('Gerhard Moser'))
+  })
+
+  it('WHEN a search finds nothing and there is no similar customer THEN only the empty state shows (AUT-3331)', async () => {
+    vi.mocked(fetchSearchGroups).mockImplementation(async function* () {})
+    serveInvoices(() => [])
+
+    renderPage('/sales/invoices?search=%25')
+
+    expect(await screen.findByText(dt.noMatches.replace('{{term}}', '%'))).toBeInTheDocument()
+    expect(screen.queryByTestId('list-suggestions')).not.toBeInTheDocument()
   })
 
   it('WHEN filter_status=DRAFT,ISSUED is in the URL THEN the cursor API gets the status and the chips show both', async () => {
@@ -469,18 +496,6 @@ describe('InvoiceListPage', () => {
 
     for (const number of shown) expect(screen.getByText(number)).toBeInTheDocument()
     for (const number of hidden) expect(screen.queryByText(number)).not.toBeInTheDocument()
-  })
-
-  it('finds a draft by its product number in the unpaged list', () => {
-    asMock(salesApi.useInvoices).mockReturnValue({
-      data: [makeInvoice({ id: 'inv-draft', status: 'DRAFT', invoice_number: undefined, draft_number: 'RE-D-1042' }), makeInvoice()],
-      isLoading: false,
-    })
-    renderPage('/sales/invoices?sortField=customer&sortDirection=asc')
-    fireEvent.change(screen.getByPlaceholderText(deSales.invoices.list.searchPlaceholder), { target: { value: 'RE-D-1042' } })
-
-    expect(screen.getByText('RE-D-1042')).toBeInTheDocument()
-    expect(screen.queryByText('RE-2026-0001')).not.toBeInTheDocument()
   })
 
   it('AUT-1587: WHEN the list shows an open overdue invoice THEN it has a Fällig-am column and the overdue badge with days; WHEN sorted by due date THEN it stays on the unpaged list', () => {

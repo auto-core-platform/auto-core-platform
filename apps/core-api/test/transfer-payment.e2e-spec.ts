@@ -262,9 +262,11 @@ describe('Manual transfer payment (e2e)', () => {
 
   async function recordedOn(bookingDate: string) {
     const invoice = await createWorkshopInvoice(true);
-    const recorded = await recordTransfer(invoice.id, { bookingDate }).expect(
-      201,
-    );
+    const recorded = await recordTransfer(invoice.id, {
+      bookingDate,
+      // AUT-3327: a day before the invoice date is asked back.
+      confirmWarnings: true,
+    }).expect(201);
     const paymentId = (recorded.body.bankPayments as Array<{ id: string }>)[0]
       .id;
     const stored = () =>

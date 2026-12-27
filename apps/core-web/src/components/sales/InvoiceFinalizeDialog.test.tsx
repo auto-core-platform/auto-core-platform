@@ -38,3 +38,50 @@ describe('InvoiceFinalizeDialog (AUT-4437)', () => {
     expect(screen.queryByText(deSales.invoiceEditor.finalizeDialog.unbilled.title)).not.toBeInTheDocument()
   })
 })
+
+describe('InvoiceFinalizeDialog (AUT-3328)', () => {
+  it('names each unusual date again', async () => {
+    render(
+      <MemoryRouter>
+        <InvoiceFinalizeDialog
+          open
+          onOpenChange={vi.fn()}
+          isFinalizing={false}
+          errorMessage={null}
+          onConfirm={vi.fn()}
+          unusualDates={[{ field: 'supplyDate', date: new Date(2028, 0, 5), note: 'supplyFuture' }]}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('invoice-unusual-dates')).toHaveTextContent(
+      `${deSales.invoices.draft.supplyDate} 05.01.2028: ${deSales.invoices.draft.dateNotes.supplyFuture}`,
+    )
+  })
+})
+
+describe('InvoiceFinalizeDialog (AUT-3329)', () => {
+  it('links to the customer beside the refusal, and only when it is fixed there', async () => {
+    const dialog = (customerFixPath?: string) => (
+      <MemoryRouter>
+        <InvoiceFinalizeDialog
+          open
+          onOpenChange={vi.fn()}
+          isFinalizing={false}
+          errorMessage="Kundendaten unvollständig"
+          customerFixPath={customerFixPath}
+          onConfirm={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+    const view = render(dialog('/customers/cust-1'))
+
+    expect(await screen.findByRole('link', { name: deSales.invoices.draft.editCustomer })).toHaveAttribute(
+      'href',
+      '/customers/cust-1',
+    )
+
+    view.rerender(dialog())
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+})

@@ -29,12 +29,18 @@ function toDisplay(iso: string): string {
   return date && isValid(date) ? format(date, DISPLAY_FORMAT) : ''
 }
 
+/** A real calendar date typed as `TT.MM.JJJJ`, whatever its year. */
+function parseAnyYearDate(text: string): string | null {
+  const date = parse(text, DISPLAY_FORMAT, new Date())
+  return isValid(date) && format(date, DISPLAY_FORMAT) === text ? format(date, ISO_FORMAT) : null
+}
+
 /** Parses a typed `TT.MM.JJJJ` date to ISO; `null` while the text is not a real calendar date. */
 export function parseDisplayDate(text: string): string | null {
-  const date = parse(text, DISPLAY_FORMAT, new Date())
-  const year = date.getFullYear()
-  const isPlausible = isValid(date) && year >= MIN_YEAR && year <= MAX_YEAR
-  return isPlausible && format(date, DISPLAY_FORMAT) === text ? format(date, ISO_FORMAT) : null
+  const iso = parseAnyYearDate(text)
+  if (iso === null) return null
+  const year = Number(iso.slice(0, 4))
+  return year >= MIN_YEAR && year <= MAX_YEAR ? iso : null
 }
 
 // A one-digit day or month closed by a typed dot ("1." or "01.1."): re-grouping the digits would change the date.
@@ -68,9 +74,9 @@ function unparsedState(draft: string): DraftState {
   return isFullShape && !isValid(parse(draft, DISPLAY_FORMAT, new Date())) ? 'nonexistent' : 'invalid'
 }
 
-function draftState(draft: string, minDate?: string, maxDate?: string): DraftState {
+function draftState(draft: string, parseText: typeof parseDisplayDate, minDate?: string, maxDate?: string): DraftState {
   if (draft === '') return 'ok'
-  const parsed = parseDisplayDate(draft)
+  const parsed = parseText(draft)
   if (parsed === null) return unparsedState(draft)
   return (minDate && parsed < minDate) || (maxDate && parsed > maxDate) ? 'outOfRange' : 'ok'
 }
@@ -92,6 +98,8 @@ interface DateFieldProps {
   minDate?: string
   /** Optional maximum ISO `yyyy-MM-dd` date; later dates are disabled in the calendar and rejected on input. */
   maxDate?: string
+  /** Passes a real date of any year on, for a parent that refuses implausible years with its own reason. */
+  anyYear?: boolean
   id?: string
   className?: string
   disabled?: boolean
@@ -114,6 +122,11 @@ export function guardDateSubmit(
     event.preventDefault()
     if (!reportInvalidDateField(event.currentTarget)) handler(event)
   }
+}
+
+/** Which typed dates a field passes on. */
+function dateTextParser(anyYear: boolean | undefined): typeof parseDisplayDate {
+  return anyYear ? parseAnyYearDate : parseDisplayDate
 }
 
 /**
@@ -152,10 +165,13 @@ function DateFieldError({ id, messageKey }: { id: string; messageKey?: (typeof S
   )
 }
 
-/** Draft text after an edit: an ISO paste is shown as `TT.MM.JJJJ`, a deletion stays as typed, typing gets its dots. */
+/**
+ * Draft text after an edit: an ISO paste is shown as `TT.MM.JJJJ`, a deletion stays as typed, typing gets its dots.
+ * Text with letters stays too: dropping them would empty the field and clear the stored date (AUT-3305).
+ */
 function nextDraftText(rawText: string, draft: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(rawText)) return toDisplay(rawText)
-  return isDeletion(rawText, draft) ? rawText : autoDotDate(rawText)
+  return /\p{L}/u.test(rawText) || isDeletion(rawText, draft) ? rawText : autoDotDate(rawText)
 }
 
 interface DateFieldCalendarProps {
@@ -211,6 +227,7 @@ export function DateField({
   onChange,
   minDate,
   maxDate,
+  anyYear,
   id,
   className,
   disabled,
@@ -226,12 +243,14 @@ export function DateField({
   const [isLeft, setIsLeft] = React.useState(false)
   const errorId = React.useId()
 
+  const parseText = dateTextParser(anyYear)
+
   React.useEffect(() => {
-    setDraft((current) => (parseDisplayDate(current) === value ? current : toDisplay(value)))
-  }, [value])
+    setDraft((current) => (parseText(current) === value ? current : toDisplay(value)))
+  }, [value, parseText])
 
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const state = draftState(draft, minDate, maxDate)
+  const state = draftState(draft, parseText, minDate, maxDate)
   const isInvalid = state !== 'ok'
 
   useDateTextValidity(inputRef, state, onInvalidChange)
@@ -241,7 +260,7 @@ export function DateField({
     const text = nextDraftText(rawText, draft)
     setIsLeft(false)
     setDraft(text)
-    const iso = text === '' ? '' : parseDisplayDate(text)
+    const iso = text === '' ? '' : parseText(text)
     if (iso !== null) onChange(iso)
   }
 
@@ -251,7 +270,7 @@ export function DateField({
     const completed = completeDateText(draft)
     if (completed === draft) return
     setDraft(completed)
-    const iso = parseDisplayDate(completed)
+    const iso = parseText(completed)
     if (iso !== null) onChange(iso)
   }
 
