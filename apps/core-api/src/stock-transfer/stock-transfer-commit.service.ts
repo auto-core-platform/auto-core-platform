@@ -137,12 +137,17 @@ export class StockTransferCommitService {
     const { transfer, told, pushRowIds } = await this.prisma.$transaction(
       async (tx) => {
         const changed = await mutation(tx);
-        const told = notice?.();
+        const step = notice?.();
         // Same transaction as the state change: no step without its notice (AUT-1682).
-        const pushRowIds = told
-          ? await this.enqueueNotices(tx, access, told, changed)
-          : [];
-        return { transfer: changed, told, pushRowIds };
+        const sent = step
+          ? await this.enqueueNotices(tx, access.tenantId, step, changed)
+          : undefined;
+        return {
+          transfer: changed,
+          // The live notice names the site it is for, which is not always a site of the transfer.
+          told: step && sent ? { ...step, siteId: sent.siteId } : undefined,
+          pushRowIds: sent?.pushRowIds ?? [],
+        };
       },
     );
     if (pushRowIds.length > 0) {
@@ -165,23 +170,16 @@ export class StockTransferCommitService {
   /** The in-app record of a step and, for the AUT-3555 steps, the push rows of its recipients. */
   private async enqueueNotices(
     tx: Prisma.TransactionClient,
-    access: CallerAccess,
+    tenantId: string,
     notice: StockTransferNotice,
     transfer: StockTransferWithSitesAndLines,
-  ): Promise<string[]> {
-    const { tenantId } = access;
+  ): Promise<{ siteId: string; pushRowIds: string[] }> {
     const order =
       notice.kind === 'RECEIVED' && transfer.workshop_order_id
-        ? await tx.workshopOrder.findFirst({
-            where: {
-              tenant_id: tenantId,
-              id: transfer.workshop_order_id,
-              // Same scope as linking the order to the request: an order without a site or of one of the caller's.
-              OR: [
-                { site_id: null },
-                { site_id: { in: [...access.accessBySite.keys()] } },
-              ],
-            },
+        ? // The advisors may work at a site the receiver has no access to.
+          // site-scope-exempt: only the order the transfer already references.
+          await tx.workshopOrder.findFirst({
+            where: { tenant_id: tenantId, id: transfer.workshop_order_id },
             select: { id: true, site_id: true },
           })
         : null;
@@ -192,9 +190,9 @@ export class StockTransferCommitService {
       order?.site_id ?? undefined,
     );
     await this.notificationOutbox.enqueueInTx(tx, input);
-    if (!PUSHED_NOTICES.has(notice.kind)) return [];
     const siteId = input.recipientKey.slice('site:'.length);
-    return this.pushNotifier.enqueueInTx(tx, {
+    if (!PUSHED_NOTICES.has(notice.kind)) return { siteId, pushRowIds: [] };
+    const pushRowIds = await this.pushNotifier.enqueueInTx(tx, {
       tenantId,
       siteId,
       // The push of an order names it and opens it; without a site the order is not reachable.
@@ -209,13 +207,14 @@ export class StockTransferCommitService {
         siteId,
       },
     });
+    return { siteId, pushRowIds };
   }
 
   async emitTransferUpdated(
     tenantId: string,
     action: 'CREATED' | 'UPDATED',
     transfer: StockTransferWithSitesAndLines,
-    notice?: StockTransferNotice,
+    notice?: StockTransferNotice & { siteId: string },
   ): Promise<void> {
     const recipients = await this.resolveRecipients(
       tenantId,

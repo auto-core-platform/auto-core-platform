@@ -2639,10 +2639,7 @@ describe('StockTransferService', () => {
 
         expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: expect.objectContaining({
-              tenant_id: tenantId,
-              id: orderId,
-            }),
+            where: { tenant_id: tenantId, id: orderId },
           }),
         );
         expect(lastNotice()).toEqual(
@@ -2658,6 +2655,41 @@ describe('StockTransferService', () => {
             workshopOrderId: orderId,
           }),
         );
+      });
+
+      it('a receipt for an order of another site goes there, although the receiver has no access to it', async () => {
+        prisma.siteMembership.findMany.mockResolvedValue([
+          {
+            site_id: toSiteId,
+            tenantMember: { role: 'SALES' },
+            user: { firebaseUid: 'firebase-1' },
+          },
+        ]);
+        tx.workshopOrder.findFirst.mockResolvedValue({
+          id: orderId,
+          site_id: 'order-site',
+        });
+        loadsAs(StockTransferStatus.SHIPPED, { workshop_order_id: orderId });
+
+        await service.receive(transferId, receiveAll);
+
+        // No site filter: the receiver's memberships do not decide who is told.
+        expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith({
+          where: { tenant_id: tenantId, id: orderId },
+          select: { id: true, site_id: true },
+        });
+        expect(lastNotice().recipientKey).toBe('site:order-site');
+        expect(pushNotifier.enqueueInTx).toHaveBeenCalledWith(
+          tx,
+          expect.objectContaining({
+            siteId: 'order-site',
+            workshopOrderId: orderId,
+          }),
+        );
+        expect(
+          jest.mocked(realtimeService.emitStockTransferUpdated).mock.calls[0][1]
+            .transfer.notice,
+        ).toMatchObject({ kind: 'RECEIVED', siteId: 'order-site' });
       });
 
       it('a receipt without a workshop order stays silent', async () => {

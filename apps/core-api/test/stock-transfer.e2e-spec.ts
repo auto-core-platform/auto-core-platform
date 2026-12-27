@@ -1896,7 +1896,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       ]);
     });
 
-    async function createGrzOrder(): Promise<string> {
+    async function createOrder(siteId = grzSiteId): Promise<string> {
       const db = createTenantAwarePrisma(prisma, tenant.tenantId);
       const vehicle = await db.vehicle.create({
         data: {
@@ -1910,7 +1910,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       const order = await db.workshopOrder.create({
         data: {
           tenant_id: tenant.tenantId,
-          site_id: grzSiteId,
+          site_id: siteId,
           order_number: `WO-AUT3555-${Date.now()}`,
           vehicle_id: vehicle.id,
           status: 'INTAKE',
@@ -1920,7 +1920,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     }
 
     it('WHEN a transfer for a workshop order is received THEN the order site gets one notice', async () => {
-      const { transferId, lineId } = await shipped(await createGrzOrder());
+      const { transferId, lineId } = await shipped(await createOrder());
 
       await postAction(transferId, 'receive', {
         expectedVersion: 3,
@@ -1933,6 +1933,31 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       ).resolves.toEqual([
         expect.objectContaining({
           payload: expect.objectContaining({ targetSiteId: grzSiteId }),
+        }),
+      ]);
+    });
+
+    it('WHEN the order is at another site than the receiver can access THEN that site is told', async () => {
+      const { transferId, lineId } = await shipped(
+        await createOrder(mainSiteId),
+      );
+
+      await postAction(
+        transferId,
+        'receive',
+        {
+          expectedVersion: 3,
+          idempotencyKey: 'aut3555-receive-other-site',
+          lines: [{ id: lineId, receiveQty: 2, destLocationId: grzBinId }],
+        },
+        await memberToken('SALES', [grzSiteId]),
+      ).expect(200);
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_RECEIVED),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          payload: expect.objectContaining({ targetSiteId: mainSiteId }),
         }),
       ]);
     });

@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { formatQuantityLocalized } from '@/lib/format/display'
 import { i18n } from '@/lib/i18n'
 import { transferNoticeFor, type TransferNoticeKind } from './transfer-notice-kind'
 
@@ -10,7 +11,7 @@ function reportedItems(transfer: Record<string, unknown>): string {
   const notice = transfer.notice as
     { lines?: Array<{ sku: string | null; name: string | null; quantity: string }> } | undefined
   return (notice?.lines ?? [])
-    .map((line) => `${line.quantity}× ${[line.sku, line.name].filter(Boolean).join(' ')}`)
+    .map((line) => `${formatQuantityLocalized(line.quantity, i18n.language)}× ${[line.sku, line.name].filter(Boolean).join(' ')}`)
     .join(', ')
 }
 

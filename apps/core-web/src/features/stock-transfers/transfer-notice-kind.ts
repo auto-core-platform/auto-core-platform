@@ -7,24 +7,26 @@ interface TransferNotice {
   reason: string | null
 }
 
-/** What an update says it reports (AUT-3555), with the site it is for. */
-const REPORTED: Record<string, { kind: TransferNoticeKind; site: 'fromSiteId' | 'toSiteId' }> = {
-  CANCELLED: { kind: 'cancelled', site: 'fromSiteId' },
-  DISCREPANCY: { kind: 'discrepancy', site: 'fromSiteId' },
-  RECEIVED: { kind: 'received', site: 'toSiteId' },
+/** What an update says it reports (AUT-3555). */
+const REPORTED: Record<string, TransferNoticeKind> = {
+  CANCELLED: 'cancelled',
+  DISCREPANCY: 'discrepancy',
+  RECEIVED: 'received',
 }
 
+/**
+ * The update names the site it is for. Live updates only reach members of the two transfer sites, who may read the
+ * transfer, so an order at a third site is told by record and push alone.
+ */
 function reportedNotice(
   transfer: Record<string, unknown>,
   transferNumber: string,
   activeSiteId: string,
 ): TransferNotice | null | undefined {
-  const notice = transfer.notice as { kind?: string; reason?: string } | undefined
-  const reported = REPORTED[notice?.kind ?? '']
-  if (!reported) return undefined
-  return transfer[reported.site] === activeSiteId
-    ? { kind: reported.kind, transferNumber, reason: notice?.reason ?? null }
-    : null
+  const notice = transfer.notice as { kind?: string; reason?: string; siteId?: string } | undefined
+  const kind = REPORTED[notice?.kind ?? '']
+  if (!kind) return undefined
+  return notice?.siteId === activeSiteId ? { kind, transferNumber, reason: notice.reason ?? null } : null
 }
 
 /**
