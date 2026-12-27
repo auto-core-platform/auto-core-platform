@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -15,13 +16,25 @@ import {
   SetDunningBlockDto,
 } from './dunning-block.dto.js';
 import { DunningBlockService } from './dunning-block.service.js';
-import { DunningEnabledGuard } from './dunning.guard.js';
+import { DunningEnabledGuard } from '../finance/dunning/dunning-enabled.guard.js';
 
 @ApiTags('dunning')
 @Controller('dunning')
 @UseGuards(DunningEnabledGuard, PermissionGuard)
 export class DunningBlockController {
   constructor(private readonly blocks: DunningBlockService) {}
+
+  @Get('customers/:customerId/block')
+  @ApiOkResponse({ type: DunningBlockStateDto })
+  getCustomerBlock(@Param('customerId') customerId: string) {
+    return this.blocks.getCustomerBlock(customerId);
+  }
+
+  @Get('invoices/:invoiceId/block')
+  @ApiOkResponse({ type: DunningBlockStateDto })
+  getInvoiceBlock(@Param('invoiceId') invoiceId: string) {
+    return this.blocks.getInvoiceBlock(invoiceId);
+  }
 
   @Put('customers/:customerId/block')
   @HttpCode(HttpStatus.OK)

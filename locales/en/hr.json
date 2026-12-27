@@ -800,6 +800,18 @@
       "OTHER": "Other",
       "ABSENT": "Absent"
     },
+    "sick": {
+      "title": "Interrupt vacation",
+      "ruleHintLabel": "About the three-day rule",
+      "ruleHint": "In Austria, sickness usually interrupts vacation only when it lasts more than 3 calendar days. The preset follows this rule and can be changed.",
+      "credit": "Give vacation days back",
+      "creditDays_one": "Give {{count}} vacation day back",
+      "creditDays_other": "Give {{count}} vacation days back",
+      "notCredited": "Vacation stays fully charged.",
+      "toast": "Sick leave booked: {{name}}, {{range}}",
+      "toastCredited_one": "Sick leave booked: {{name}}, {{range}} ({{days}} vacation day given back)",
+      "toastCredited_other": "Sick leave booked: {{name}}, {{range}} ({{days}} vacation days given back)"
+    },
     "yearEnd": {
       "title": "Year end",
       "lawLabel": "About expiry",

@@ -24,6 +24,7 @@ import {
   Gauge,
   Landmark,
   Layers,
+  MailWarning,
   LayoutDashboard,
   LayoutGrid,
   ListChecks,
@@ -65,6 +66,7 @@ export type NavAccessContext = {
   access: Access
   capabilities?: EffectiveCapabilities | null
   bankReconciliationEnabled?: boolean
+  dunningEnabled?: boolean
   onlineBookingEnabled?: boolean
 }
 
@@ -462,6 +464,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: HandCoins,
         isVisible: (context) => hasPermission(context, 'finance.receivables.read'),
         isActive: prefixMatch('/finance/receivables'),
+      },
+      {
+        id: 'dunning',
+        labelKey: 'modules.dunning',
+        to: APP_ROUTE_PATHS.dunning,
+        icon: MailWarning,
+        isVisible: (context) => context.dunningEnabled === true && hasPermission(context, 'finance.dunning.run'),
+        isActive: prefixMatch('/finance/dunning'),
       },
       {
         id: 'payment-journal',

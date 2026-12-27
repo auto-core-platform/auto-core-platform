@@ -213,13 +213,14 @@ describe('Dunning notice PDF (e2e)', () => {
     expect(page.text).not.toContain('Briefkopf danach');
   });
 
-  it('allows Owner/Admin only', async () => {
+  it('lets accounting download but not generate; SALES gets 403', async () => {
     const { notice } = await approvedNotice();
 
-    for (const auth of [accounting, sales]) {
-      await generate(notice.id, auth).expect(403);
-      await download(notice.id, auth).expect(403);
-    }
+    await generate(notice.id, accounting).expect(403);
+    await generate(notice.id, sales).expect(403);
+    await download(notice.id, sales).expect(403);
+    await generate(notice.id).expect(200);
+    await download(notice.id, accounting).expect(200);
     await generate(randomUUID()).expect(404);
   });
 

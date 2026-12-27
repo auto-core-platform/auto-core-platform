@@ -10,8 +10,24 @@ import { formatCurrency } from '@/lib/utils'
 
 const amount = (value: string, currency = 'EUR') => formatCurrency(Number(value), currency)
 
-export function invoiceColumns(t: TFunction<'finance'>): ColumnDef<ReceivableRow>[] {
-  return [
+function dunningColumn(t: TFunction<'finance'>): ColumnDef<ReceivableRow> {
+  return {
+    id: 'dunning',
+    enableSorting: false,
+    meta: { mobile: 'additional' },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.dunning')} />,
+    cell: ({ row }) => (
+      <div className='flex flex-wrap items-center gap-1'>
+        {row.original.dunningLevel ? <Badge variant='secondary'>{t('dunning.level', { level: row.original.dunningLevel })}</Badge> : null}
+        {row.original.dunningBlocked ? <Badge variant='outline'>{t('dunning.block.active')}</Badge> : null}
+        {row.original.dunningLevel || row.original.dunningBlocked ? null : <span>–</span>}
+      </div>
+    ),
+  }
+}
+
+export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boolean } = {}): ColumnDef<ReceivableRow>[] {
+  const columns: ColumnDef<ReceivableRow>[] = [
     {
       id: 'invoiceNumber',
       enableSorting: false,
@@ -79,6 +95,9 @@ export function invoiceColumns(t: TFunction<'finance'>): ColumnDef<ReceivableRow
       cell: ({ row }) => <OutstandingCell row={row.original} t={t} />,
     },
   ]
+  // In front of the amount, which stays the last column.
+  if (options.dunning) columns.splice(-1, 0, dunningColumn(t))
+  return columns
 }
 
 /** A credit row shows "Guthaben x €" instead of "0,00": it is not an open item. */

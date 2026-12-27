@@ -86,6 +86,7 @@ export const ROUTE_SECTION_TITLES: Record<RoutePattern, RouteTitleKey> = {
   [APP_ROUTE_PATHS.receivables]: 'modules.receivables',
   [APP_ROUTE_PATHS.revenue]: 'modules.revenue',
   [APP_ROUTE_PATHS.grossProfit]: 'modules.grossProfit',
+  [APP_ROUTE_PATHS.dunning]: 'modules.dunning',
   [APP_ROUTE_PATHS.paymentJournal]: 'modules.paymentJournal',
   [APP_ROUTE_PATHS.cashBook]: 'modules.cashBook',
   [APP_ROUTE_PATHS.recapitulativeStatement]: 'modules.recapitulativeStatement',

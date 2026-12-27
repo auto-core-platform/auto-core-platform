@@ -39,6 +39,7 @@ export const PayablesPage = lazyWithRetry(() => import('@/pages/finance/Payables
 export const RevenuePage = lazyWithRetry(() => import('@/pages/finance/RevenuePage'))
 export const GrossProfitPage = lazyWithRetry(() => import('@/pages/finance/GrossProfitPage'))
 export const ReceivablesPage = lazyWithRetry(() => import('@/pages/finance/ReceivablesPage'))
+export const DunningPage = lazyWithRetry(() => import('@/pages/finance/DunningPage'))
 export const RecapitulativeStatementPage = lazyWithRetry(() =>
   import('@/pages/finance/finance-report-pages').then((pages) => ({ default: pages.RecapitulativeStatementPage })),
 )

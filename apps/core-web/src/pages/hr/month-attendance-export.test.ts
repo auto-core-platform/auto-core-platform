@@ -66,6 +66,16 @@ describe('daily payroll CSV (AUT-3015)', () => {
     expect(csv[0][13]).toBe('')
   })
 
+  it('AUT-3088: counts a sick day inside charged vacation once, in the daily and the totals CSV', () => {
+    // The calendar gives the hours to the vacation and none to the sick leave recorded on the same day.
+    const absences = [{ type: 'VACATION' as const, minutes: 480 }, { type: 'SICK' as const, minutes: 0 }]
+    const { csv, rows } = csvFor([], [], [calendarDay('2026-12-02', { absences })], ['2026-12-02'])
+    expect(csv[0].slice(8, 10)).toEqual(['Urlaub + Krankenstand', '8,00'])
+
+    const header = buildMonthTotalCsvRows(rows, [])[1]
+    expect(header.filter((value) => value === '8,00')).toHaveLength(1)
+  })
+
   it('marks work on a holiday and on a vacation day', () => {
     const { csv } = csvFor(
       [event('CLOCK_IN', '2026-12-08T07:00:00Z'), event('CLOCK_OUT', '2026-12-08T11:00:00Z'), event('CLOCK_IN', '2026-12-09T07:00:00Z'), event('CLOCK_OUT', '2026-12-09T11:00:00Z')],

@@ -2353,6 +2353,20 @@
       "serverConfirmedReason": "A second person confirms; the server checks that it is not the requester."
     },
     {
+      "operationId": "hr.leave.sickInterruption",
+      "owningHook": "useCreateSickInterruption",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server splits the vacation and books the sick leave in one transaction and computes the credited time; nothing is shown before it confirms."
+    },
+    {
+      "operationId": "hr.leave.sickInterruption.undo",
+      "owningHook": "useUndoSickInterruption",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows whether the bookings are unchanged and the balance still covers the restored vacation; it refuses (409) otherwise."
+    },
+    {
       "operationId": "hr.leave-year-end.carryover",
       "owningHook": "useApplyLeaveCarryover",
       "sourceFile": "api/hr-leave-year-end.ts",
@@ -2379,6 +2393,48 @@
       "sourceFile": "api/hr-leave-year-end.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server refuses a second undo and restores the minutes in the same transaction."
+    },
+    {
+      "operationId": "finance.dunning.approve",
+      "owningHook": "useApproveDunning",
+      "sourceFile": "api/dunning.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Numbers and creates the notices on the server, which drops positions that changed meanwhile; the client must not show notices before they exist."
+    },
+    {
+      "operationId": "finance.dunning.approve.undo",
+      "owningHook": "useUndoDunningApproval",
+      "sourceFile": "api/dunning.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server takes back the whole approval or refuses it once a notice was marked sent, so the result is only known after it answers."
+    },
+    {
+      "operationId": "finance.dunning.notice.send",
+      "owningHook": "useSendDunningNotice",
+      "sourceFile": "api/dunning.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Records that the letter went out, which raises the dunning level; it only counts once the server stored it."
+    },
+    {
+      "operationId": "finance.dunning.notice.cancel",
+      "owningHook": "useCancelDunningNotice",
+      "sourceFile": "api/dunning.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides the level the invoices fall back to and writes the audit entry."
+    },
+    {
+      "operationId": "finance.dunning.block.save",
+      "owningHook": "useSaveDunningBlock",
+      "sourceFile": "api/dunning.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A block stops dunning; the client must not claim it before the server stored it."
+    },
+    {
+      "operationId": "finance.dunning.settings.save",
+      "owningHook": "useSaveDunningSettings",
+      "sourceFile": "api/dunning.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the levels and fees, including the AGB confirmation, before anything applies."
     }
   ]
 }

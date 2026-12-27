@@ -59,6 +59,26 @@ export class DunningBlockService {
     private readonly audit: AuditService,
   ) {}
 
+  async getCustomerBlock(customerId: string): Promise<DunningBlockStateDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertCustomer(this.prisma, tenantId, customerId);
+    return toState(
+      await this.prisma.customerDunningBlock.findFirst({
+        where: { tenant_id: tenantId, customer_id: customerId },
+      }),
+    );
+  }
+
+  async getInvoiceBlock(invoiceId: string): Promise<DunningBlockStateDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertInvoice(this.prisma, tenantId, invoiceId);
+    return invoiceState(
+      await this.prisma.invoiceDunningState.findFirst({
+        where: { tenant_id: tenantId, invoice_id: invoiceId },
+      }),
+    );
+  }
+
   async setCustomerBlock(
     customerId: string,
     dto: SetDunningBlockDto,

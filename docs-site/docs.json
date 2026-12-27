@@ -146,6 +146,7 @@
                 "pages": [
                   "workflows/receivables",
                   "workflows/cash-book",
+                  "workflows/dunning",
                   "workflows/credit-notes",
                   "workflows/bank-reconciliation",
                   "workflows/accounting-export",
@@ -391,6 +392,7 @@
                 "pages": [
                   "en/workflows/receivables",
                   "en/workflows/cash-book",
+                  "en/workflows/dunning",
                   "en/workflows/credit-notes",
                   "en/workflows/bank-reconciliation",
                   "en/workflows/accounting-export",

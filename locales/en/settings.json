@@ -2109,6 +2109,13 @@
         "infoAria": "About taking payments",
         "saved": "Payment right saved",
         "failed": "Payment right not saved"
+      },
+      "dunning": {
+        "label": "May approve dunning notices",
+        "info": "Approve, mark as sent and cancel.",
+        "infoAria": "About dunning approval",
+        "saved": "Dunning approval right saved",
+        "failed": "Could not save the dunning approval right"
       }
     },
     "toast": {

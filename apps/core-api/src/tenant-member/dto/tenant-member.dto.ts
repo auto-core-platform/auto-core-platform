@@ -83,6 +83,14 @@ export class UpdateTenantMemberDto {
   @IsOptional()
   @IsBoolean()
   canCollectPayment?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Right to approve dunning notices; only kept for ACCOUNTING members.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  canApproveDunning?: boolean;
 }
 
 export class ListTenantMembersQueryDto {
@@ -141,6 +149,9 @@ export class TenantMemberResponseDto {
 
   @ApiProperty()
   canCollectPayment!: boolean;
+
+  @ApiProperty()
+  canApproveDunning!: boolean;
 
   @ApiProperty({
     enum: ['INVITED', 'ACCEPTED'],

@@ -121,7 +121,8 @@
     "vehicleArrival": "Arrival check",
     "transportDamages": "Transport damages",
     "vehicleOrders": "Vehicle orders",
-    "recapitulativeStatement": "EC sales list"
+    "recapitulativeStatement": "EC sales list",
+    "dunning": "Dunning"
   },
   "navReportActions": {
     "age": "Open stock age report",
