@@ -92,6 +92,7 @@ describe('Vehicle stock search (e2e, AUT-3591)', () => {
     ['0201', () => audi],
     ['E12 5', () => audi],
     ['Audi weiß 2019', () => audi],
+    ['Audi weiss', () => audi],
   ])('finds the car for "%s" in list, report and Strg+K', async (q, id) => {
     expect(await listIds(q)).toContain(id());
     expect(await reportIds(q)).toContain(id());
@@ -103,6 +104,30 @@ describe('Vehicle stock search (e2e, AUT-3591)', () => {
     expect(await reportIds(audiPurchaseNumber)).toEqual([audi]);
     expect((await stockHits(audiPurchaseNumber)).map((hit) => hit.id)).toEqual([
       audi,
+    ]);
+  });
+
+  it('ignores accents in purchase drafts without a matching stock car', async () => {
+    const draft = await request(suite.app.getHttpServer())
+      .post('/api/vehicle-purchases')
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .send({
+        seller_type: 'VENDOR',
+        vendor_id: suite.vendorId,
+        vin: vin('DRAFTCIT'),
+        make: 'Citroën',
+        model: 'C3',
+        year: 2021,
+        purchase_price: 8000,
+      })
+      .expect(201);
+
+    const res = await get(
+      '/api/vehicle-stock?stock_status=PURCHASE_DRAFT&search=Citroen',
+    );
+
+    expect((res.body.data as Array<{ id: string }>).map((r) => r.id)).toEqual([
+      draft.body.id,
     ]);
   });
 

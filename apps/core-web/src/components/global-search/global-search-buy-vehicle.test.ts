@@ -14,7 +14,8 @@ describe('Cmd+K "Fahrzeug ankaufen" (AUT-3591)', () => {
     expect(hrefs(query)).toContain(APP_ROUTE_PATHS.vehicleStockPurchaseNew)
   })
 
-  it('offers it only with access to the vehicle stock', () => {
-    expect(hrefs('Inzahlungnahme', 'TECH')).not.toContain(APP_ROUTE_PATHS.vehicleStockPurchaseNew)
+  // DEMO reads the vehicle stock but may not record a purchase.
+  it.each(['TECH', 'DEMO'] as const)('does not offer it to %s, who may not record a purchase', (role) => {
+    expect(hrefs('Inzahlungnahme', role)).not.toContain(APP_ROUTE_PATHS.vehicleStockPurchaseNew)
   })
 })

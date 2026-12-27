@@ -45,6 +45,22 @@ export async function loadStockSearchValues(
   });
 }
 
+/** Drafts keep make, model and colour on the purchase, not on a vehicle. */
+export async function loadStockDraftSearchValues(
+  db: Pick<Prisma.TransactionClient, 'vehiclePurchase'>,
+  search: string | undefined,
+  scope: Prisma.VehiclePurchaseWhereInput & { tenant_id: string },
+): Promise<StockSearchValues> {
+  if (!search?.trim()) return [];
+  return db.vehiclePurchase.findMany({
+    where: scope,
+    select: { make: true, model: true, color: true },
+    distinct: [...FOLDED_FIELDS],
+    orderBy: [{ id: 'asc' }],
+    take: STOCK_SEARCH_VALUES_LIMIT,
+  });
+}
+
 /** Strips whitespace and separators so "E12 5", "e125" and "E12-5" are one key. */
 function compactSearchKey(term: string): string {
   return term.replace(/[\s.-]+/g, '');

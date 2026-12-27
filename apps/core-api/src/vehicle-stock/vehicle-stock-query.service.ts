@@ -65,6 +65,7 @@ import {
   type ExpectedReservation,
 } from './vehicle-reservation.js';
 import {
+  loadStockDraftSearchValues,
   loadStockSearchValues,
   stockDraftSearchWhere,
   stockVehicleSearchWhere,
@@ -276,6 +277,15 @@ function buildListOrderBy(sortField?: string, sortDirection?: 'asc' | 'desc') {
   };
 }
 
+function draftScope(tenantId: string, siteId: string) {
+  return {
+    tenant_id: tenantId,
+    site_id: siteId,
+    status: VehiclePurchaseStatus.DRAFT,
+    acquisition_kind: VehicleAcquisitionKind.DIRECT,
+  };
+}
+
 export function buildVehicleListWhere(
   tenantId: string,
   siteId: string,
@@ -298,10 +308,7 @@ export function buildVehicleListWhere(
   };
   // Trade-in drafts are the customer's car, not ordered stock: keep them off the ON_ORDER rows.
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
-    tenant_id: tenantId,
-    site_id: siteId,
-    status: VehiclePurchaseStatus.DRAFT,
-    acquisition_kind: VehicleAcquisitionKind.DIRECT,
+    ...draftScope(tenantId, siteId),
     ...stockDraftSearchWhere(search, searchValues),
   };
   return { vehicleWhere, draftWhere };
@@ -516,7 +523,14 @@ export class VehicleStockQueryService {
       stockStatus,
       params.search,
       params.stock_status === RESERVATION_EXPIRED_FILTER,
-      await this.searchValues(this.prisma, params.search, tenantId, siteId),
+      // Only one of the two lists is read, so its own stored names are compared.
+      includeDrafts
+        ? await loadStockDraftSearchValues(
+            this.prisma,
+            params.search,
+            draftScope(tenantId, siteId),
+          )
+        : await this.searchValues(this.prisma, params.search, tenantId, siteId),
     );
 
     const [vehicleTotal, draftTotal] = await Promise.all([
