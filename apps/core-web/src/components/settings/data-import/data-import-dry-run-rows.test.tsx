@@ -428,6 +428,19 @@ describe('DataImportDryRunRows read values of other types (AUT-3482 review)', ()
     return screen.getByTestId('dry-run-values-1').textContent!.replace(/\u00a0/g, ' ')
   }
 
+  it('WHEN lazy namespaces are not loaded THEN codes still read as words', () => {
+    const lazy = ['inventory', 'vehicleStock', 'finance']
+    const bundles = lazy.map((ns) => i18n.getResourceBundle('de', ns) as object)
+    lazy.forEach((ns) => i18n.removeResourceBundle('de', ns))
+    try {
+      const text = readValues('TYRE_SET', { rim_type: 'ALLOY', unit: 'pcs' })
+      expect(text).toContain('Alufelge')
+      expect(text).not.toContain('ALLOY')
+    } finally {
+      lazy.forEach((ns, index) => i18n.addResourceBundle('de', ns, bundles[index], true, true))
+    }
+  })
+
   it.each([
     ['PART', { sku: 'S1', brand_id: 17, revenue_group_id: 4 }, ['17', 'Erlösgruppe']],
     ['LABOR_OPERATION', { code: 'A1', category_id: 'uuid-1', category_name: 'Bremsen' }, ['uuid-1']],
@@ -461,13 +474,21 @@ describe('DataImportDryRunRows read values of other types (AUT-3482 review)', ()
       ['Gebrauchtwagen', 'Händler, Differenzbesteuerung'],
     ],
     ['en', 'VEHICLE_STOCK_OPENING', { inventory_role: 'USED' }, ['Used']],
-    ['de', 'VEHICLE_STOCK_OPENING_COST', { cost_category: 'PAINT' }, ['Lackierer']],
-    ['de', 'LEGACY_OPEN_ITEM', { doc_type: 'CREDIT_MEMO' }, ['Gutschrift']],
+    ['de', 'VEHICLE_STOCK_OPENING_COST', { category: 'PAINT' }, ['Kostenart', 'Lackierer']],
+    ['en', 'VEHICLE_STOCK_OPENING_COST', { category: 'PAINT' }, ['Paint shop']],
+    ['de', 'LEGACY_OPEN_ITEM', { item_type: 'CREDIT_MEMO' }, ['Belegart', 'Gutschrift']],
+    ['en', 'LEGACY_OPEN_ITEM', { item_type: 'CREDIT_MEMO' }, ['Credit memo']],
+    ['de', 'PART', { unit: 'pcs' }, ['Einheit', 'Stk.']],
+    ['de', 'SUPPLIER_PRICE_LIST', { unit: 'set' }, ['Satz']],
+    ['en', 'PART', { unit: 'pcs' }, ['Unit', 'pcs']],
+    ['de', 'PART', { unit: 'Fass' }, ['Fass']],
   ] as const)('WHEN a %s row of %s carries codes THEN they read as words', async (language, type, normalized, words) => {
     await changeUiLanguage(language)
     const text = readValues(type, normalized)
     for (const word of words) expect(text).toContain(word)
-    for (const code of Object.values(normalized)) expect(text).not.toContain(code)
+    for (const code of Object.values<string>(normalized)) {
+      if (!(words as readonly string[]).includes(code)) expect(text).not.toContain(code)
+    }
     await changeUiLanguage('de')
   })
 })

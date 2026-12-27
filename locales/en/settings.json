@@ -3145,7 +3145,13 @@
         "category_id": "Category",
         "labor_price_group_code": "Labor price group",
         "bill_to_external_id": "Bill-to",
-        "contact": "Contact"
+        "contact": "Contact",
+        "vin": "VIN",
+        "sku": "SKU",
+        "net_value": "Net value",
+        "seller_type": "Seller",
+        "privacy_objection": "Privacy objection",
+        "mail_stop": "Mail stop"
       },
       "values": {
         "type": {
@@ -3174,6 +3180,35 @@
           "OPEN": "Open",
           "DONE": "Done",
           "DISMISSED": "Dismissed"
+        },
+        "rim_type": {
+          "NONE": "Tyres only",
+          "STEEL": "Steel rim",
+          "ALLOY": "Alloy rim"
+        },
+        "category": {
+          "PAINT": "Paint shop",
+          "TRANSPORT": "Transport",
+          "INSPECTION": "External inspection",
+          "REPAIR": "External repair",
+          "OTHER": "Other",
+          "DEPRECIATION": "Depreciation",
+          "BONUS": "Bonus"
+        },
+        "item_type": {
+          "INVOICE": "Invoice",
+          "CREDIT_MEMO": "Credit memo",
+          "PAYMENT": "Payment",
+          "REFUND": "Refund",
+          "REMINDER_FEE": "Reminder fee"
+        },
+        "seller_type": {
+          "VENDOR": "Supplier",
+          "CUSTOMER": "Customer"
+        },
+        "unit": {
+          "pcs": "pcs",
+          "set": "set"
         }
       }
     },

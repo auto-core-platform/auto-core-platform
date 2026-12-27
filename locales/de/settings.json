@@ -3145,7 +3145,13 @@
         "category_id": "Kategorie",
         "labor_price_group_code": "Stundensatzgruppe",
         "bill_to_external_id": "Rechnungsempfänger",
-        "contact": "Ansprechpartner"
+        "contact": "Ansprechpartner",
+        "vin": "FIN",
+        "sku": "Artikelnummer",
+        "net_value": "Nettowert",
+        "seller_type": "Verkäufer",
+        "privacy_objection": "Datenschutz-Widerspruch",
+        "mail_stop": "Postsperre"
       },
       "values": {
         "type": {
@@ -3174,6 +3180,35 @@
           "OPEN": "Offen",
           "DONE": "Erledigt",
           "DISMISSED": "Verworfen"
+        },
+        "rim_type": {
+          "NONE": "Nur Reifen",
+          "STEEL": "Stahlfelge",
+          "ALLOY": "Alufelge"
+        },
+        "category": {
+          "PAINT": "Lackierer",
+          "TRANSPORT": "Transport",
+          "INSPECTION": "Pickerl extern",
+          "REPAIR": "Reparatur extern",
+          "OTHER": "Sonstiges",
+          "DEPRECIATION": "Abschreibung",
+          "BONUS": "Bonus"
+        },
+        "item_type": {
+          "INVOICE": "Rechnung",
+          "CREDIT_MEMO": "Gutschrift",
+          "PAYMENT": "Zahlung",
+          "REFUND": "Rückzahlung",
+          "REMINDER_FEE": "Mahngebühr"
+        },
+        "seller_type": {
+          "VENDOR": "Lieferant",
+          "CUSTOMER": "Kunde"
+        },
+        "unit": {
+          "pcs": "Stk.",
+          "set": "Satz"
         }
       }
     },

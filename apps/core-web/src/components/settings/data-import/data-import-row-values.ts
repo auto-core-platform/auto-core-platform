@@ -38,25 +38,29 @@ const QUANTITY_FIELDS = new Set(["quantity", "existing_quantity", "delta"]);
 /** Internal ids: the names behind them show in the changes of an update row. */
 const ID_FIELDS = new Set(["brand_id", "revenue_group_id", "category_id"]);
 
-/** Where the label of a code value lives, per field; the first existing key wins. */
+/**
+ * Where the label of a code value lives, per field; the first existing key wins. Only `settings`
+ * and `enums`: other namespaces are not loaded on the settings routes.
+ */
 const CODE_LABEL_KEYS: Record<string, string[]> = {
-  type: [
-    "settings:dataImport.dryRun.values.type",
-    "enums:vehicleNoticeType",
-  ],
-  salutation: ["settings:dataImport.dryRun.values.salutation"],
-  block_level: ["settings:dataImport.dryRun.values.block_level"],
-  payment_mode: ["settings:dataImport.dryRun.values.payment_mode"],
+  type: ["settings:dataImport.dryRun.values.type", "enums:vehicleNoticeType"],
   status: ["settings:dataImport.dryRun.values.status", "enums:status"],
   season: ["enums:status"],
-  rim_type: ["inventory:tyreStorage.detail.rimType"],
   inventory_role: ["settings:dataImport.dryRun.vehicleStock.roles"],
   tax_basis: ["settings:dataImport.dryRun.vehicleStock.bases"],
-  cost_category: ["vehicleStock:stockDetail.cost.categories"],
-  doc_type: [
-    "finance:legacyOpenItems.docType",
-    "enums:legacyDocumentType",
-  ],
+  doc_type: ["enums:legacyDocumentType"],
+  ...Object.fromEntries(
+    [
+      "salutation",
+      "block_level",
+      "payment_mode",
+      "rim_type",
+      "category",
+      "item_type",
+      "seller_type",
+      "unit",
+    ].map((field) => [field, [`settings:dataImport.dryRun.values.${field}`]]),
+  ),
 };
 
 function codeLabel(field: string, value: string): string {
@@ -72,6 +76,8 @@ const WIZARD_LABEL_KEYS: Record<string, string> = {
   body: "notes",
   revenue_group_id: "revenue_group_code",
   brand_id: "make",
+  item_type: "doc_type",
+  category: "cost_category",
 };
 
 /**
@@ -88,7 +94,11 @@ export function importValueLabel(
   const own = `dataImport.dryRun.fields.${field}`;
   if (i18n.exists(own, { ns: "settings" }))
     return t(own as "dataImport.dryRun.fields.quantity");
-  const wizard = WIZARD_LABEL_KEYS[field] ?? field;
+  // Labor files name the make only in the fitment column.
+  const wizard =
+    field === "make" && entityType === "LABOR_OPERATION"
+      ? "fitment_make"
+      : (WIZARD_LABEL_KEYS[field] ?? field);
   const label = formatImportFieldLabel(entityType, wizard);
   return label.startsWith("importField.") ? null : label;
 }
