@@ -99,6 +99,51 @@ describe('resubmissions in cached lists (AUT-3672)', () => {
     expect(idsOf(client, activeKey)).toEqual(['sale-2'])
   })
 
+  /** A loaded block that already reaches into the waiting cases: `w1` and `w3` wait, more follow after `w3`. */
+  const intoWaiting = () => {
+    const client = new QueryClient()
+    const waiting = (id: string, ends: string) => ({ id, gewaehrleistung_ends_on: ends, follow_up: dated(14) })
+    const open = (id: string, ends: string) => ({ id, gewaehrleistung_ends_on: ends, follow_up: null })
+    client.setQueryData(activeKey, {
+      pages: [
+        { data: [open('a', '2027-01-05'), open('b', '2027-01-30'), waiting('w1', '2027-01-02')], meta: {} },
+        { data: [waiting('w3', '2027-01-20')], meta: { hasNextPage: true, nextCursor: 'later.keyset' } },
+      ],
+      pageParams: [undefined, 'cursor'],
+    })
+    return client
+  }
+
+  it('keeps a case of the first part that the next block no longer brings, at its place', () => {
+    const client = intoWaiting()
+    applyFollowUpToCachedLists(client, 'a', dated(7))
+    expect(idsOf(client, activeKey)).toEqual(['b', 'w1', 'a', 'w3'])
+  })
+
+  it('keeps a waiting case that gets a new day', () => {
+    const client = intoWaiting()
+    applyFollowUpToCachedLists(client, 'w1', dated(7))
+    expect(idsOf(client, activeKey)).toEqual(['a', 'b', 'w1', 'w3'])
+    applyFollowUpToCachedLists(client, 'w3', dated(7))
+    expect(idsOf(client, activeKey)).toEqual(['a', 'b', 'w1', 'w3'])
+  })
+
+  it('takes out a case that sorts behind the loaded waiting cases', () => {
+    const client = intoWaiting()
+    applyFollowUpToCachedLists(client, 'b', dated(7))
+    expect(idsOf(client, activeKey)).toEqual(['a', 'w1', 'w3'])
+  })
+
+  it('takes it out when the next block starts the waiting cases', () => {
+    const client = new QueryClient()
+    client.setQueryData(activeKey, {
+      pages: [{ data: rows(), meta: { hasNextPage: true, nextCursor: 'later.' } }],
+      pageParams: [undefined],
+    })
+    applyFollowUpToCachedLists(client, 'sale-1', dated(7))
+    expect(idsOf(client, activeKey)).toEqual(['sale-2'])
+  })
+
   it('keeps the place of a case that is due today', () => {
     const client = new QueryClient()
     client.setQueryData(activeKey, { pages: [{ data: rows(), meta: { hasNextPage: false } }], pageParams: [undefined] })

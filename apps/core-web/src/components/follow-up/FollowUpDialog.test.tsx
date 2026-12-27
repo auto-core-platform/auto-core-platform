@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FollowUpDialog } from './FollowUpDialog'
 import { deVehicles } from '@/test/de-vehicles'
 import { todayInputValue } from '@/lib/date-utils'
+import { followUpInDays } from '@/components/vehicles/pickerl-follow-up'
 
 const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
@@ -108,6 +109,9 @@ describe('FollowUpDialog', () => {
   })
 })
 
+/** The date field shows `TT.MM.JJJJ`. */
+const formatted = (iso: string) => iso.split('-').reverse().join('.')
+
 describe('FollowUpDialog quick picks (AUT-3672)', () => {
   it('sets tomorrow or in one week like the Pickerl dialog and clears the day', () => {
     renderDialog()
@@ -116,11 +120,9 @@ describe('FollowUpDialog quick picks (AUT-3672)', () => {
     expect(screen.queryByRole('button', { name: contact.followUpClear })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: contact.followUpTomorrow }))
-    const tomorrow = (field as HTMLInputElement).value
+    expect(field).toHaveValue(formatted(followUpInDays(1)))
     fireEvent.click(screen.getByRole('button', { name: contact.followUpWeek }))
-    const week = (field as HTMLInputElement).value
-    expect(tomorrow).not.toBe('')
-    expect(week).not.toBe(tomorrow)
+    expect(field).toHaveValue(formatted(followUpInDays(7)))
 
     fireEvent.click(screen.getByRole('button', { name: contact.followUpClear }))
     expect(field).toHaveValue('')

@@ -55,18 +55,62 @@ function sinksInList(key: QueryKey, followUpOn: string | null): boolean {
   return (followUpOn ?? '') > viennaToday()
 }
 
+/** A loaded row that waits for its day: the second segment of the cursor list. */
+function waitsForDay(row: Row): boolean {
+  return isRecord(row.follow_up) && String(row.follow_up.follow_up_on ?? '') > viennaToday()
+}
+
+/** The order inside a segment, like the API: end day, then id. */
+function servedBefore(a: Row, b: Row): boolean {
+  const [dayA, dayB] = [String(a.gewaehrleistung_ends_on), String(b.gewaehrleistung_ends_on)]
+  return dayA === dayB ? String(a.id) < String(b.id) : dayA < dayB
+}
+
 /**
- * Moves the row behind the loaded rows. With more pages to load it is only taken out: the server serves it at the end.
+ * True when a later block still brings the waiting row. The next cursor `later.<keyset>` lies inside the waiting
+ * segment: then only rows behind the last loaded waiting one follow. A cursor of the first segment, or the bare
+ * `later.`, is still in front of every waiting row.
  */
-function sinkRow(cache: unknown, id: string): unknown {
+function servedLater(row: Row, meta: unknown, waiting: Row[]): boolean {
+  if (!isRecord(meta) || !meta.hasNextPage) return false
+  const cursor = String(meta.nextCursor ?? '')
+  if (!cursor.startsWith('later.') || cursor === 'later.') return true
+  const last = waiting.at(-1)
+  return last !== undefined && servedBefore(last, row)
+}
+
+/** Puts the row in front of the first waiting row that is served after it, else behind all loaded rows. */
+function insertWaiting(pages: Row[], row: Row): Row[] {
+  const follows = (other: Row) => waitsForDay(other) && servedBefore(row, other)
+  const found = pages.findIndex((page) => (page.data as Row[]).some(follows))
+  const target = found === -1 ? pages.length - 1 : found
+  return pages.map((page, index) => {
+    if (index !== target) return page
+    const data = page.data as Row[]
+    const at = data.findIndex(follows)
+    const end = at === -1 ? data.length : at
+    return { ...page, data: [...data.slice(0, end), row, ...data.slice(end)] }
+  })
+}
+
+function loadedRows(cache: unknown): Row[] {
+  if (!isRecord(cache) || !Array.isArray(cache.pages)) return []
+  return (cache.pages as Row[]).flatMap((page) => (page.data as Row[]) ?? [])
+}
+
+/**
+ * Moves a row that now waits for its day to its place among the waiting rows. It is only taken out when a later block
+ * still brings it: the list does not refetch, so any other removal would lose the case until a reload. `before` holds
+ * the rows as loaded from the server: a row that already waited then is never behind the next cursor.
+ */
+function sinkRow(cache: unknown, before: unknown, id: string): unknown {
   if (!isRecord(cache) || !Array.isArray(cache.pages)) return cache
-  const pages = cache.pages as Row[]
-  const row = pages.flatMap((page) => (page.data as Row[]) ?? []).find((candidate) => candidate.id === id)
+  const row = loadedRows(cache).find((candidate) => candidate.id === id)
   if (!row) return cache
   const without = removeRow(cache, id) as { pages: Row[] }
-  const last = without.pages[without.pages.length - 1]
-  if ((last.meta as Row | undefined)?.hasNextPage) return without
-  return { ...without, pages: [...without.pages.slice(0, -1), { ...last, data: [...(last.data as Row[]), row] }] }
+  const meta = without.pages.at(-1)?.meta
+  if (servedLater(row, meta, loadedRows(before).filter(waitsForDay))) return without
+  return { ...without, pages: insertWaiting(without.pages, row) }
 }
 
 /**
@@ -83,6 +127,6 @@ export function applyFollowUpToCachedLists(queryClient: QueryClient, saleId: str
       continue
     }
     const patched = patchRecordInCache(cache, saleId, { follow_up: entry, stand: entry.status } satisfies Row)
-    queryClient.setQueryData(key, sinksInList(key, entry.follow_up_on) ? sinkRow(patched, saleId) : patched)
+    queryClient.setQueryData(key, sinksInList(key, entry.follow_up_on) ? sinkRow(patched, cache, saleId) : patched)
   }
 }
