@@ -198,6 +198,8 @@ async function resumePreviousTime(
           notIn: [WorkshopOrderStatus.CANCELLED, WorkshopOrderStatus.INVOICED],
         },
         car_with_customer_since: null,
+        // AUT-3202: no time runs on stopped work.
+        aborted_at: null,
       },
     },
   });

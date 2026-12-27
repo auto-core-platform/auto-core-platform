@@ -99,7 +99,9 @@ test.describe('AUT-2499: status menu in the work order header', () => {
     const { menu } = await openMenu(page)
     const cancel = menu.getByTestId('order-status-item-workOrder.cancel')
     await expect(cancel).toHaveAttribute('aria-disabled', 'true')
-    await expect(cancel.getByTestId('order-status-item-reason')).toHaveText('Arbeit hat begonnen')
+    await expect(cancel.getByTestId('order-status-item-reason')).toHaveText('Begonnen: „Arbeit abbrechen“')
+    // AUT-3202: the way out the reason names is offered in the same menu.
+    await expect(menu.getByTestId('order-status-item-workOrder.abort')).not.toHaveAttribute('aria-disabled', 'true')
     await cancel.click({ force: true })
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(cancelCalls).toEqual([])

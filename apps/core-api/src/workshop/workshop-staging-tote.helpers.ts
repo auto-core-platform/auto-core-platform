@@ -14,6 +14,17 @@ export const TOTE_OCCUPYING_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.CANCELLED,
 ];
 
+/**
+ * The orders whose tote is taken: the open ones, and a stopped one in any later status (completed, invoiced),
+ * whose box waits to go back to stock like a cancelled one's (AUT-3202).
+ */
+export const TOTE_HOLDING_ORDER_WHERE: Prisma.WorkshopOrderWhereInput = {
+  OR: [
+    { status: { in: TOTE_OCCUPYING_ORDER_STATUSES } },
+    { aborted_at: { not: null } },
+  ],
+};
+
 export const STAGING_TOTE_OCCUPIED_CODE = 'STAGING_TOTE_OCCUPIED';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -57,7 +68,7 @@ export async function loadStagingToteOptions(
         tenant_id: tenantId,
         site_id: siteId,
         staging_location_id: { not: null },
-        status: { in: TOTE_OCCUPYING_ORDER_STATUSES },
+        ...TOTE_HOLDING_ORDER_WHERE,
         ...(exceptOrderId ? { id: { not: exceptOrderId } } : {}),
       },
       orderBy: { order_number: 'asc' },
@@ -103,7 +114,7 @@ export async function assertToteNotOccupied(
       site_id: siteId,
       staging_location_id: toteId,
       id: { not: orderId },
-      status: { in: TOTE_OCCUPYING_ORDER_STATUSES },
+      ...TOTE_HOLDING_ORDER_WHERE,
     },
     select: { order_number: true },
   });
@@ -155,7 +166,7 @@ export async function assignFreeToteToOrder(
         site_id: siteId,
         staging_location_id: option.id,
         id: { not: orderId },
-        status: { in: TOTE_OCCUPYING_ORDER_STATUSES },
+        ...TOTE_HOLDING_ORDER_WHERE,
       },
       select: { id: true },
     });

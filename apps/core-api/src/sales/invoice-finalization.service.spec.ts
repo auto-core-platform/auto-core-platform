@@ -313,6 +313,33 @@ describe('InvoiceFinalizationService', () => {
     expect(tx.inventoryTransaction.createMany).not.toHaveBeenCalled();
   });
 
+  it('AUT-3328: refuses unconfirmed unusual dates before a number is allocated', async () => {
+    const inAWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    tx.invoice.findFirst.mockResolvedValueOnce({
+      id: 'inv-1',
+      status: InvoiceStatus.DRAFT,
+      items: [],
+      customer: { id: 'customer-1' },
+      vehicle: null,
+      supply_date_from: inAWeek,
+    });
+
+    await expect(
+      service.finalizeInTransaction(tx as never, 'tenant-1', {
+        id: 'inv-1',
+        sales_order_id: 'so-1',
+        workshop_order_id: null,
+        vehicle_sale_id: null,
+        status: InvoiceStatus.DRAFT,
+        items: [],
+      } as never),
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_DATES_UNCONFIRMED' },
+    });
+    expect(prepareV2Snapshot).not.toHaveBeenCalled();
+    expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+  });
+
   it('rejects source-less invoice finalization', async () => {
     await expect(
       service.finalizeInTransaction(tx as never, 'tenant-1', {

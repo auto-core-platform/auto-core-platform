@@ -59,7 +59,7 @@ describe('purchase order list cursor helpers', () => {
     expect(resolvePurchaseOrderCursorLimit('500')).toBe(100);
   });
 
-  it('WHEN filters are built THEN visibility is tenant and site, open excludes completed, search covers number and vendor', () => {
+  it('WHEN filters are built THEN visibility is tenant and site, open excludes completed, the search is no column filter', () => {
     expect(buildPurchaseOrderCursorWhere('t', 's', {})).toEqual({
       tenant_id: 't',
       site_id: 's',
@@ -84,7 +84,7 @@ describe('purchase order list cursor helpers', () => {
     });
     expect(
       buildPurchaseOrderCursorWhere('t', 's', { status: 'SENT', search: 'x' }),
-    ).toMatchObject({ status: 'SENT', OR: expect.any(Array) });
+    ).toEqual({ tenant_id: 't', site_id: 's', status: 'SENT' });
     expect(purchaseOrderListFilterContext({ search: 'x' })).toEqual({
       search: 'x',
       status: '',
@@ -121,17 +121,6 @@ describe('purchase order list cursor helpers', () => {
 });
 
 describe('buildPurchaseOrderCursorWhere (AUT-2575)', () => {
-  it('WHEN searching THEN the part number of a line matches too', () => {
-    const where = buildPurchaseOrderCursorWhere('t', 's', { search: 'OF-1' });
-    expect(where.OR).toContainEqual({
-      items: {
-        some: {
-          catalog_item: { sku: { contains: 'OF-1', mode: 'insensitive' } },
-        },
-      },
-    });
-  });
-
   it('WHEN the status filter is CANCELLED THEN only cancelled orders match, open excludes them', () => {
     expect(
       buildPurchaseOrderCursorWhere('t', 's', { status: 'CANCELLED' }).status,
@@ -145,18 +134,5 @@ describe('buildPurchaseOrderCursorWhere (AUT-2575)', () => {
         PurchaseOrderStatus.PARTIAL,
       ],
     });
-  });
-});
-
-describe('buildPurchaseOrderCursorWhere search wildcards', () => {
-  it.each([
-    ['%', '\\%'],
-    ['_', '\\_'],
-  ])('matches %s literally', (search, escaped) => {
-    const where = buildPurchaseOrderCursorWhere('t1', 's1', { search });
-    expect(where.tenant_id).toBe('t1');
-    expect(JSON.stringify(where.OR)).toContain(
-      JSON.stringify({ contains: escaped, mode: 'insensitive' }),
-    );
   });
 });

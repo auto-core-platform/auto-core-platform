@@ -311,7 +311,7 @@ export class ScannerOrderReadService {
     target: ScannerSiteTarget,
   ): Promise<void> {
     const order = await this.prisma.salesOrder.findFirst({
-      where: { ...where, site_id: target.siteId },
+      where: { ...where, site_id: target.siteId, invoice_only: false },
       select: { status: true, invoice: { select: { status: true } } },
     });
     if (!order) return;

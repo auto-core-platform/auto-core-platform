@@ -104,8 +104,11 @@ test.describe('Invoice draft date entry (AUT-3256)', () => {
     })
     const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
     const finalize = page.getByRole('button', { name: copy.invoices.draft.finalize })
-    // Next year, so the completed due date never lies before the issue day, which would block issuing on its own.
-    const year = new Date().getFullYear() + 1
+    // The 1st of next month: never before the issue day, never outside the accepted range (AUT-3328).
+    const next = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1)
+    const year = next.getFullYear()
+    const month = next.getMonth() + 1
+    const mm = String(month).padStart(2, '0')
 
     for (const field of ['dueDate', 'supplyDate', 'supplyDateTo'] as const) {
       const input = page.getByLabel(copy.invoices.draft[field], { exact: true })
@@ -132,12 +135,12 @@ test.describe('Invoice draft date entry (AUT-3256)', () => {
 
     for (const field of ['supplyDate', 'supplyDateTo', 'dueDate'] as const) {
       const input = page.getByLabel(copy.invoices.draft[field], { exact: true })
-      await input.fill(`1.12.${year % 100}`)
+      await input.fill(`1.${month}.${year % 100}`)
       await input.press('Tab')
-      await expect(input).toHaveValue(`01.12.${year}`)
+      await expect(input).toHaveValue(`01.${mm}.${year}`)
     }
     await expect(finalize).toBeEnabled()
-    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: `${year}-12-01`, supplyDateFrom: `${year}-12-01` })
+    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: `${year}-${mm}-01`, supplyDateFrom: `${year}-${mm}-01` })
     await testInfo.attach('aut3256-invoice-draft-completed-dates-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect({ pageErrors, consoleErrors, failedRequests, httpErrors }).toEqual({ pageErrors: [], consoleErrors: [], failedRequests: [], httpErrors: [] })
   })

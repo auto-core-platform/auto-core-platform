@@ -400,6 +400,20 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
   });
 
+  it('AUT-3372: the hidden order of a free invoice stays unknown', async () => {
+    const f = await fixture(1);
+    await tp().salesOrder.update({
+      where: { id: f.orderId },
+      data: { status: 'DRAFT', invoice_only: true },
+    });
+
+    const read = await call(clerk, 'GetCustomerOrder', {
+      Number: `S:${f.orderNumber}`,
+    });
+
+    expect(read['StatusCode']).toBe('A40701');
+  });
+
   it('AUT-3372: web and scanner picks mix on an order with an invoice draft, and issuing consumes them', async () => {
     const f = await fixture(3);
     await http('post', `/sales-orders/${f.orderId}/create-invoice`)

@@ -103,9 +103,12 @@ export async function loadInvoiceDocumentReferences(
       tenant_id: tenantId,
       site_id: siteScope,
     },
-    select: { order_number: true },
+    select: { order_number: true, invoice_only: true },
   });
-  return order?.order_number ? { order_number: order.order_number } : {};
+  // AUT-3333: the hidden order of an invoice without an order is not printed.
+  return order?.order_number && !order.invoice_only
+    ? { order_number: order.order_number }
+    : {};
 }
 
 type ReferenceArticle = { sku?: string | null; unit?: string | null };

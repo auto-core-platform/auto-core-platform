@@ -495,6 +495,14 @@ export async function executeDiscardDraftInvoice(
     throw invoiceNotDraft();
   }
   if (draft.sales_order_id) {
+    // AUT-3333: the hidden order of an invoice without an order goes with its draft.
+    await tx.salesOrder.deleteMany({
+      where: {
+        id: draft.sales_order_id,
+        tenant_id: tenantId,
+        invoice_only: true,
+      },
+    });
     await tx.salesOrder.updateMany({
       where: {
         id: draft.sales_order_id,

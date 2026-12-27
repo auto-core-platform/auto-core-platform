@@ -9,7 +9,7 @@ import { createWorkshopPickBoxReturnedAction } from '@/features/actions/workshop
 import { getErrorMessage } from '@/lib/error-utils'
 
 /**
- * "Zurückgelegt" for the boxes of cancelled orders in the pick queue, as row buttons and Cmd+K entries (AUT-4079).
+ * "Zurückgelegt" for the boxes of cancelled and stopped orders in the pick queue, as row buttons and Cmd+K entries (AUT-4079).
  */
 export function usePickBoxReturn(entries: ReadonlyArray<{ orderId: string; orderNo: string }>) {
   const { t } = useTranslation('workshop')

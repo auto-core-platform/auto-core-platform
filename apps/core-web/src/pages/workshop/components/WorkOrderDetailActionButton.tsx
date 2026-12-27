@@ -17,8 +17,8 @@ export type WorkOrderDetailActionBinding = {
   definitions: WorkOrderDetailActionDefinition[]
   record: WorkOrderDetailRecord
   access: Access
-  /** Regenerate and discard handlers of the draft invoice, with their pending state (AUT-2422). */
-  draft?: { page: WorkOrderDetailPageHandlers; pending: boolean }
+  /** Preview, regenerate and discard handlers of the draft invoice, with their pending states (AUT-2422). */
+  draft?: { page: WorkOrderDetailPageHandlers; pending: boolean; previewPending?: boolean }
 }
 
 type WorkOrderDetailActionButtonProps = Omit<

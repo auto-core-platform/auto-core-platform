@@ -77,6 +77,15 @@
       "workshopLink": "Open workshop orders",
       "openOrders": "Open sales orders"
     },
+    "free": {
+      "title": "Free invoice",
+      "search": "Search customer",
+      "create": "Create draft",
+      "loading": "Loading customers…",
+      "empty": "No customer found.",
+      "loadFailed": "Customers could not be loaded.",
+      "failed": "The draft could not be created."
+    },
     "detail": {
       "loading": "Loading invoice...",
       "notFound": "Invoice not found.",
@@ -166,6 +175,7 @@
       "viewInvoice": "View invoice",
       "notEditableTitle": "Invoice is not editable",
       "notEditableDescription": "Only draft invoices can be edited here.",
+      "backToListAria": "Back to invoices",
       "backToOrderAria": "Back to sales order",
       "title": "Draft {{number}}",
       "fromOrder": "from sales order {{orderNumber}}",
@@ -180,6 +190,13 @@
       "dueDateHint": "Leave empty: the payment term counts from the issue date.",
       "supplyDate": "Supply date",
       "supplyDateTo": "Supply end (optional)",
+      "supplyDateEnd": "Supply end",
+      "dateNotes": {
+        "outOfRange": "Check the year: 5 years back, 1 ahead at most",
+        "dueFar": "Due in more than 180 days",
+        "supplyFuture": "Supply date is in the future",
+        "supplyOld": "Older than 12 months"
+      },
       "supplyRangeInvalid": "End before start",
       "dueBeforeInvoiceDate": "Due date is before the issue date",
       "subtotal": "Subtotal",
@@ -203,6 +220,7 @@
         "reload": "Reload"
       },
       "noteConflict": "Conflict: {{note}}",
+      "previewUnsaved": "No preview: the draft is not saved.",
       "incompleteDraft": "Invoice draft is incomplete. Add a customer and line items before finalizing.",
       "finalizedSuccess": "Invoice finalized and number generated!",
       "finalizeFailed": "Failed to finalize invoice",
@@ -216,6 +234,7 @@
         "totalNegative": "Total below 0 – use a credit note",
         "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
+        "dateRange": "A date is not possible – check the year",
         "dueBeforeDate": "Due date before issue date"
       },
       "editCustomer": "Edit customer",
@@ -406,6 +425,8 @@
         "short_other": "{{available}} available, {{missing}} short",
         "location": "Bin {{location}}"
       },
+      "supersededBy": "Replaced by {{sku}},",
+      "takeOldPart": "Take old part {{sku}}",
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "fieldAria": "{{field}}: {{label}}",
@@ -484,6 +505,7 @@
     "finalizeDialog": {
       "title": "Finalize invoice?",
       "description": "This will lock the invoice, assign an official RE number, and deduct stock for catalog lines. You cannot edit the draft after this.",
+      "checkDates": "Unusual dates – please check:",
       "confirm": "Finalize",
       "finalizing": "Finalizing…",
       "unbilled": {
