@@ -816,6 +816,11 @@
     "de": "Der Nachfolgeartikel wurde nicht gefunden. Bitte prüfen Sie die Artikelnummer oder importieren Sie den Artikel zuerst.",
     "public": true
   },
+  "IMPORT_UNKNOWN_UNIT": {
+    "en": "Unknown unit. It is imported as written.",
+    "de": "Unbekannte Einheit. Sie wird unverändert übernommen.",
+    "public": true
+  },
   "IMPORT_UNKNOWN_VEHICLE": {
     "en": "The vehicle was not found. Check the external vehicle ID or import the vehicle first.",
     "de": "Das Fahrzeug wurde nicht gefunden. Bitte prüfen Sie die externe Fahrzeugnummer oder importieren Sie das Fahrzeug zuerst.",

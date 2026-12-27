@@ -3177,6 +3177,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_UNIT": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNKNOWN_VEHICLE": {
       "public": true,
       "params": []

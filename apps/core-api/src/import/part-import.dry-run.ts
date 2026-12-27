@@ -1,15 +1,21 @@
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import { skuKey } from '../inventory/catalog-item-sku.js';
+import {
+  CATALOG_ITEM_UNIT_LOCKED,
+  hasUnitLockingActivity,
+} from '../inventory/catalog-item-unit-lock.js';
+import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { cell } from './canonical-csv-cell.util.js';
+import { cell, errorRow } from './canonical-csv-cell.util.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 import {
   dryRunImportGroupTooLargeRow,
   oversizedRowNosFromParsedCsv,
 } from './import-dry-run-group-limit.js';
 import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
+import { isSameImportUnit } from './import-german-values.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
-import type { DryRunRowResult } from './import.types.js';
+import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
 import {
   planPartDryRunRows,
   type PartCatalogSnapshot,
@@ -147,6 +153,62 @@ async function loadPartMatchContext(
   };
 }
 
+/** True when applying the row would write another unit over the stored one. */
+function changesUnit(
+  row: DryRunRowResult,
+  context: PartMatchContext,
+  options: ImportJobOptions,
+): boolean {
+  // fill_empty_only never overwrites the stored unit.
+  if (row.action !== ImportRowAction.UPDATE || options.fill_empty_only) {
+    return false;
+  }
+  const stored = context.itemById.get(row.entity_id ?? '')?.unit;
+  const next = row.normalized?.unit;
+  return (
+    stored !== undefined &&
+    typeof next === 'string' &&
+    !isSameImportUnit(stored, next)
+  );
+}
+
+/** The unit lock of apply, so that the dry run already reports the row. */
+async function refuseLockedUnitChanges(
+  prisma: PrismaService,
+  input: ImportDryRunInput,
+  context: PartMatchContext,
+  rows: DryRunRowResult[],
+): Promise<DryRunRowResult[]> {
+  const locked = new Set<DryRunRowResult>();
+  await chunkedPromiseAll(
+    rows.filter((row) => changesUnit(row, context, input.options)),
+    async (row) => {
+      if (
+        await hasUnitLockingActivity(prisma, input.tenantId, row.entity_id!)
+      ) {
+        locked.add(row);
+      }
+    },
+    5,
+  );
+  return rows.map((row) =>
+    locked.has(row)
+      ? errorRow(
+          row.row_no,
+          row.external_id,
+          [
+            {
+              code: CATALOG_ITEM_UNIT_LOCKED,
+              message: 'unit cannot be changed',
+              field: 'unit',
+            },
+          ],
+          row.warnings,
+        )
+      : row,
+  );
+}
+
 /** Plans a parts.csv slice. Row numbers and the deadline come from the shared budget walker; duplicate SKU and supersession need the whole slice, so planning runs after the walk. */
 export async function planPartDryRun(
   prisma: PrismaService,
@@ -186,13 +248,18 @@ export async function planPartDryRun(
       normalized: null,
     };
   });
-  const planned = planPartDryRunRows(
-    records,
-    input.mapping,
-    input.sourceSystem,
-    input.options,
+  const planned = await refuseLockedUnitChanges(
+    prisma,
+    input,
     context,
-    rowNos,
+    planPartDryRunRows(
+      records,
+      input.mapping,
+      input.sourceSystem,
+      input.options,
+      context,
+      rowNos,
+    ),
   );
   if (blocked.size === 0) {
     return planned;
