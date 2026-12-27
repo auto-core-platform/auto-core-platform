@@ -20359,6 +20359,8 @@ export interface components {
             /** @enum {string} */
             state: "ELIGIBLE" | "BLOCKED" | "PENDING_BLOCKED" | "PENDING_REPLY" | "READY_FOR_ERASURE" | "ERASED";
             erased: boolean;
+            /** @description AUT-4698: erased before, but the record holds data again. */
+            dataReturned: boolean;
             erasureRequestedAt: string | null;
             erasureResponseDueAt: string | null;
             erasureResponseCompletedAt: string | null;

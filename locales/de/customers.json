@@ -671,6 +671,7 @@
     "totalCredits": "Guthaben {{amount}}",
     "blockedSummaryNoAmount": "Löschung gesperrt. Offene Vorgänge: {{count}}",
     "readyToEraseHint": "Keine offenen Vorgänge. Die personenbezogenen Daten können jetzt anonymisiert werden.",
+    "dataReturned": "Wieder Daten vorhanden. Bitte erneut löschen.",
     "readyBanner": "Löschung jetzt möglich – bitte durch Bestätigung auslösen.",
     "pendingSummary": "Löschung vorgemerkt am {{requestedAt}}. Antwortfrist: {{dueAt}}.",
     "marketingLocked": "Werbung gesperrt",

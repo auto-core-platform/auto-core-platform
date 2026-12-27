@@ -28,6 +28,7 @@ const CUSTOMER = {
 function setup(callbackPhone: string | null, permissions: string[] = []) {
   const tx = {
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-1' }) },
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
     workshopBookingRequest: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
