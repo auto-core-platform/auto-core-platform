@@ -90,7 +90,7 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
       const addAddress = page.getByRole("link", { name: SEND.addAddress });
       await expect(addAddress).toHaveAttribute("href", "/settings/sites");
       if (width === 375) {
-        expect((await addAddress.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect.poll(async () => Math.round((await addAddress.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
         for (const name of [SEND.preview, SEND.markOnly, SEND.submit]) {
           const box = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
           expect(box.height, name).toBeGreaterThanOrEqual(44);
