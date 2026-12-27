@@ -1145,9 +1145,17 @@ describe('PurchaseInvoiceService', () => {
 
       const where = {
         tenant_id: expect.any(String),
-        OR: expect.arrayContaining([
-          { vendor: { name: { contains: 'Volkswagen', mode: 'insensitive' } } },
-        ]),
+        AND: [
+          {
+            OR: expect.arrayContaining([
+              {
+                vendor: {
+                  name: { contains: 'Volkswagen', mode: 'insensitive' },
+                },
+              },
+            ]),
+          },
+        ],
       };
       expect(mockPrisma.purchaseInvoice.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where }),
