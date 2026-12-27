@@ -454,6 +454,7 @@
   },
   "invoiceEditor": {
     "discountErrors": {
+      "deduction": "No discount on deductions",
       "negative": "Not below 0",
       "percent": "At most 100 %",
       "amount": "At most {{max}}"

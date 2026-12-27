@@ -7,7 +7,7 @@ export interface DraftDiscount {
   value: number | string | null
 }
 
-type DiscountError = 'unreadable' | 'negative' | 'percent' | 'amount'
+type DiscountError = 'unreadable' | 'negative' | 'deduction' | 'percent' | 'amount'
 
 /** Why a typed discount is refused; `base` is the amount it is taken from. */
 export function discountError(
@@ -19,6 +19,8 @@ export function discountError(
   const amount = Number(value)
   if (!Number.isFinite(amount)) return 'unreadable'
   if (amount < 0) return 'negative'
+  // AUT-4378: a deduction line is below zero by itself; it takes no discount.
+  if (amount > 0 && base < 0) return 'deduction'
   if (type === 'PERCENTAGE') return amount > 100 ? 'percent' : null
   return amount > Math.max(0, roundMoney(base)) ? 'amount' : null
 }

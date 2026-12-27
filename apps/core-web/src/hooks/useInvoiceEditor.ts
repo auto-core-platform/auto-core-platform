@@ -6,7 +6,7 @@ import type { Customer } from '../api/types'
 import type { DiscountType } from '@/api/types'
 import { dueBeforeInvoiceDate } from '@/lib/invoice-due-date'
 import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
-import { discountError, type DraftDiscount } from '@/lib/invoice-discount'
+import { discountError, discountToSend, type DraftDiscount } from '@/lib/invoice-discount'
 import { centsToMoney, computeMoneyTotals, lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
 import { DEFAULT_INVOICE_TAX_RATES, invoiceLineHasError, invoiceTotalIsNegative } from '@/lib/invoice-line-validation'
 
@@ -143,11 +143,17 @@ function priceEdit(current: InvoiceEditorItem, updates: Partial<InvoiceEditorIte
     return offered ? { ...manual, ...NO_DISCOUNT, offered } : manual
 }
 
+/** As the server compares them: 10 % and 10 € differ, an empty field and no discount do not. */
+function sameDiscount(a: InvoiceEditorItem, b: InvoiceEditorItem): boolean {
+    const [first, second] = [a, b].map(i => discountToSend(i.line_discount_type, i.line_discount_value))
+    return first?.type === second?.type && first?.value === second?.value
+}
+
 /** AUT-3341: a changed discount is the user's own, so a group-priced line keeps it as a manual one. */
 function discountEdit(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): Partial<InvoiceEditorItem> {
     if (!current.price_source || updates.price_source !== undefined) return {}
-    if (invoiceEditorLineDiscount({ ...current, ...updates }) === invoiceEditorLineDiscount(current)) return {}
     if (updates.line_discount_value === undefined && updates.line_discount_type === undefined) return {}
+    if (sameDiscount(current, { ...current, ...updates })) return {}
     return { price_source: 'MANUAL', price_note: undefined, offered: undefined }
 }
 

@@ -165,6 +165,20 @@ export function takeStoredLine(
   return index === -1 ? null : pool.splice(index, 1)[0];
 }
 
+type DiscountPair = [
+  DiscountType | null | undefined,
+  Prisma.Decimal | number | string | null | undefined,
+];
+
+/** A missing type and a value of 0 both mean "no discount". */
+function sameDiscount(first: DiscountPair, second: DiscountPair): boolean {
+  const [a, b] = [first, second].map(([type, value]) => {
+    const amount = new Prisma.Decimal(value ?? 0);
+    return type && !amount.isZero() ? `${type}:${amount.toFixed(2)}` : '';
+  });
+  return a === b;
+}
+
 /** AUT-4354: a typed price or discount replaces what the price group set. */
 function editedPrice(
   item: InvoiceLineInput,
@@ -173,10 +187,12 @@ function editedPrice(
   if (!matched?.price_source) return { manual: false, dropDiscount: false };
   const priceChanged =
     !!matched.unit_price && !matched.unit_price.equals(item.unitPrice);
+  // AUT-3341: 10 % and 10 € are different discounts, so the type counts too.
   const discountChanged =
     item.lineDiscountType !== undefined &&
-    !new Prisma.Decimal(item.lineDiscountValue ?? 0).equals(
-      matched.line_discount_value ?? 0,
+    !sameDiscount(
+      [item.lineDiscountType, item.lineDiscountValue],
+      [matched.line_discount_type, matched.line_discount_value],
     );
   return {
     manual: priceChanged || discountChanged,
@@ -234,6 +250,24 @@ function sentDiscount(item: InvoiceLineInput) {
   return { lineDiscountType: type, lineDiscountValue: value };
 }
 
+/** AUT-3341/AUT-4378: a deduction line is below zero by itself; it takes no discount. */
+function assertNoDiscountOnDeduction(
+  item: InvoiceLineInput,
+  discount: ReturnType<typeof lineDiscount>,
+) {
+  if (
+    discount.lineDiscountType &&
+    !new Prisma.Decimal(discount.lineDiscountValue ?? 0).isZero() &&
+    new Prisma.Decimal(item.quantity).mul(item.unitPrice).lt(0)
+  ) {
+    throw new UnprocessableEntityException({
+      code: 'INVOICE_DISCOUNT_INVALID',
+      message: 'A deduction line takes no discount.',
+    });
+  }
+  return discount;
+}
+
 function consumeMatchingItem(
   item: InvoiceLineInput,
   pool: ExistingDraftItemDiscountSource[],
@@ -245,7 +279,10 @@ function consumeMatchingItem(
   const { manual, dropDiscount } = editedPrice(item, matched);
   return {
     matched,
-    ...lineDiscount(item, dropDiscount ? null : matched),
+    ...assertNoDiscountOnDeduction(
+      item,
+      lineDiscount(item, dropDiscount ? null : matched),
+    ),
     isShopSupplies: matched?.is_shop_supplies === true,
     taxReason: matched?.tax_reason ?? null,
     grossUnitPrice: keptGrossUnitPrice(item, matched),

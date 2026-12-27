@@ -105,6 +105,11 @@ describe('InvoiceLineItemsTable', () => {
     expect(props.onUpdateItem).toHaveBeenLastCalledWith(0, expect.objectContaining({ line_discount_type: 'FLAT_AMOUNT' }))
   })
 
+  it('refuses a discount on a deduction line at the field (AUT-3341)', () => {
+    renderTable([line(), line({ tempId: 't2', unit_price: -5, line_discount_type: 'PERCENTAGE', line_discount_value: 10 })])
+    expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoiceEditor.discountErrors.deduction)
+  })
+
   it.each([
     ['PERCENTAGE', 101, deSales.invoiceEditor.discountErrors.percent],
     ['FLAT_AMOUNT', 20.01, deSales.invoiceEditor.discountErrors.amount.replace('{{max}}', formatCurrency(20))],

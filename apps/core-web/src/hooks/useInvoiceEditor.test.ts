@@ -87,6 +87,23 @@ describe('useInvoiceEditor line discount', () => {
     expect(hook.result.current.isValid).toBe(false)
   })
 
+  it('makes a group-priced line manual when only the discount type changes', () => {
+    const hook = discounted()
+    act(() => hook.result.current.updateItem(0, { unit_price: 100, quantity: 1 }))
+    act(() => hook.result.current.updateItem(0, { price_source: 'GROUP_RULE' }))
+    act(() => hook.result.current.updateItem(0, { line_discount_type: 'FLAT_AMOUNT', line_discount_value: 10 }))
+    expect(hook.result.current.items[0].price_source).toBe('MANUAL')
+  })
+
+  it('refuses a percent discount on a deduction line', () => {
+    const hook = discounted()
+    act(() => hook.result.current.addItem())
+    act(() => hook.result.current.updateItem(1, { description: 'Abzug', unit_price: -20 }))
+    expect(hook.result.current.isValid).toBe(true)
+    act(() => hook.result.current.updateItem(1, { line_discount_type: 'PERCENTAGE', line_discount_value: 10 }))
+    expect(hook.result.current.isValid).toBe(false)
+  })
+
   it('makes a group-priced line manual once its discount is changed', () => {
     const hook = discounted()
     act(() => hook.result.current.updateItem(0, { price_source: 'GROUP_RULE' }))
