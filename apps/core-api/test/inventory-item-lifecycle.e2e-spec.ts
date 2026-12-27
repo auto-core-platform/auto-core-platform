@@ -184,6 +184,7 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
         workshop_task_id: task.id,
         type: 'PART',
         catalog_item_id: itemId,
+        part_execution_status: 'PENDING_PICK',
         item_no: 'OLD-4711',
         description: 'Filter',
         quantity,
