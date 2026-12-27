@@ -13,7 +13,7 @@ type ReportQueryState = {
   page: number
   sortQuery: { sort?: string }
   searchQuery: { q?: string }
-  /** The margin report needs `vehicle_stock.cost.read`; without it the request is never sent. */
+  /** The margin report needs `vehicle_stock.report.margin`; without it the request is never sent. */
   canViewMargin: boolean
 }
 

@@ -74,7 +74,7 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
 
   it('keeps every action for roles with vehicle_stock.report.read and hides it without (AUT-1776)', () => {
     const actions = listVehicleStockReportsActions(t)
-    // The margin tab needs vehicle_stock.cost.read (AUT-1714): SALES keeps every other action, not the margin tab.
+    // Margin tab and VAT corrections need vehicle_stock.report.margin: SALES keeps every other action.
     const salesActions = filterEntityActions(actions, accessForRole('SALES'), record({ page: 2 }))
     expect(salesActions).toHaveLength(actions.length - 2)
     expect(salesActions.map((action) => action.id)).not.toContain(ENTITY_ACTION_IDS.vehicleStockReportsShowMargin)
@@ -83,7 +83,10 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
       filterEntityActions(actions, accessForRole('ADMIN'), record({ page: 2 })).map((action) => action.id),
     ).toContain(ENTITY_ACTION_IDS.vehicleStockReportsShowMargin)
     expect(filterEntityActions(actions, accessForRole('TECH'), record({ page: 2 }))).toEqual([])
-    expect(filterEntityActions(actions, accessForRole('ACCOUNTING'), record({ page: 2 }))).toEqual([])
+    // AUT-3609: ACCOUNTING gets everything but the way into the vehicle stock it may not open.
+    expect(filterEntityActions(actions, accessForRole('ACCOUNTING'), record({ page: 2 })).map((action) => action.id)).toEqual(
+      actions.map((action) => action.id).filter((id) => id !== ENTITY_ACTION_IDS.vehicleStockReportsStock),
+    )
     expect(filterEntityActions(actions, accessForRole(null), record())).toEqual([])
     expect(mapRegistryActionsToPalette(actions, accessForRole(null), record(), makeContext(), () => '')).toEqual([])
   })

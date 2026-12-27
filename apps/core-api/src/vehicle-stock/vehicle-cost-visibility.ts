@@ -15,6 +15,15 @@ export function canReadVehicleCost(
   );
 }
 
+/**
+ * AUT-3609: the vehicle stock reports also show Einstand and Rohertrag to `vehicle_stock.report.margin`
+ * (accounting), which holds no cost right anywhere else.
+ */
+const REPORT_COST_PERMISSIONS = [
+  'vehicle_stock.cost.read',
+  'vehicle_stock.report.margin',
+] as const;
+
 /** Response projection of vehicle-stock endpoints: purchase cost and margin only for `vehicle_stock.cost.read`. */
 @Injectable()
 export class VehicleCostVisibility {
@@ -28,6 +37,19 @@ export class VehicleCostVisibility {
   /** Whether the caller may see purchase cost (Einkaufspreis, Kostenbasis) and margin. */
   canRead(): Promise<boolean> {
     return canReadVehicleCost(this.tenantContext, this.permissionResolver);
+  }
+
+  /** Whether the caller may see purchase cost inside the vehicle stock reports. */
+  async canReadReportCost(): Promise<boolean> {
+    for (const permission of REPORT_COST_PERMISSIONS) {
+      const held = await callerHoldsPermission(
+        this.tenantContext,
+        this.permissionResolver,
+        permission,
+      );
+      if (held) return true;
+    }
+    return false;
   }
 
   /** Awaits `result` and removes cost/margin keys unless the caller holds the permission. */

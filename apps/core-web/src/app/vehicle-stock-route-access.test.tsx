@@ -32,7 +32,10 @@ const ROUTES: ReadonlyArray<[string, PermissionId]> = [
 ]
 
 describe('vehicle stock routes (AUT-1776, AUT-2355)', () => {
-  it.each(ROUTES)('never requests %s for ACCOUNTING', (path, permission) => {
+  // AUT-3609: accounting opens the reports, nothing else of the vehicle stock.
+  const REPORTS = 'vehicle_stock.report.read'
+
+  it.each(ROUTES.filter(([, permission]) => permission !== REPORTS))('never requests %s for ACCOUNTING', (path, permission) => {
     mocks.request.mockClear()
     mocks.access = accessForRole('ACCOUNTING')
     render(
@@ -43,6 +46,17 @@ describe('vehicle stock routes (AUT-1776, AUT-2355)', () => {
     expect(screen.queryByText('page')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('access.none')
     expect(mocks.request).not.toHaveBeenCalled()
+  })
+
+  it.each(ROUTES.filter(([, permission]) => permission === REPORTS))('requests %s for ACCOUNTING', (path, permission) => {
+    mocks.request.mockClear()
+    mocks.access = accessForRole('ACCOUNTING')
+    render(
+      <RequirePermission anyOf={[permission]}>
+        <PageStub path={path} />
+      </RequirePermission>,
+    )
+    expect(mocks.request).toHaveBeenCalledWith(path)
   })
 
   it.each(ROUTES)('still requests %s for SALES', (path, permission) => {
