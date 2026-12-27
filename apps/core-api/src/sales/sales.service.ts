@@ -142,6 +142,18 @@ export class SalesService {
         });
       assertInvoiceTotalNotNegative(totalGross);
 
+      // AUT-3333: the hidden order of an invoice without an order follows its customer.
+      if (invoiceData.customerId && draft.sales_order_id) {
+        await tx.salesOrder.updateMany({
+          where: {
+            id: draft.sales_order_id,
+            tenant_id: tenantId,
+            invoice_only: true,
+          },
+          data: { customer_id: invoiceData.customerId },
+        });
+      }
+
       return reconcileDraftInvoiceItems(tx, {
         invoiceId: id,
         tenantId,
@@ -265,7 +277,7 @@ export class SalesService {
         write_offs,
         vehicle: true,
         site: { select: { name: true } },
-        sales_order: { select: { order_number: true } },
+        sales_order: { select: { order_number: true, invoice_only: true } },
         workshop_order: { select: { order_number: true } },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -290,7 +302,7 @@ export class SalesService {
         },
         vehicle: true,
         site: { select: { name: true } },
-        sales_order: { select: { order_number: true } },
+        sales_order: { select: { order_number: true, invoice_only: true } },
         workshop_order: { select: { order_number: true } },
         eInvoiceDocument: { select: { id: true } },
         credit_notes,

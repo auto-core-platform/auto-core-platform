@@ -108,6 +108,7 @@ function createSalesOrderAdapter(
       const rows = await prisma.salesOrder.findMany({
         where: combineWhere(
           {
+            invoice_only: false,
             tenant_id: ctx.tenantId,
             customer_id: ctx.customerId,
             site_id: { in: [...ctx.authorizedSiteIds] },

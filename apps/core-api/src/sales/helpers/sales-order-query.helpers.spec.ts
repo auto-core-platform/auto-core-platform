@@ -81,7 +81,11 @@ describe('sales-order-query.helpers', () => {
 
       expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { status: SalesOrderStatus.DRAFT, tenant_id: 'tenant-1' },
+          where: {
+            status: SalesOrderStatus.DRAFT,
+            tenant_id: 'tenant-1',
+            invoice_only: false,
+          },
         }),
       );
       expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
@@ -129,6 +133,7 @@ describe('sales-order-query.helpers', () => {
       expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
+            invoice_only: false,
             tenant_id: 'tenant-1',
             status: SalesOrderStatus.CONFIRMED,
           },
@@ -144,7 +149,7 @@ describe('sales-order-query.helpers', () => {
 
       expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { tenant_id: 'tenant-1' },
+          where: { tenant_id: 'tenant-1', invoice_only: false },
         }),
       );
     });

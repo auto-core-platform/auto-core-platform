@@ -16,6 +16,9 @@ Oben rechts: **PDF herunterladen**. Das erzeugt das PDF und startet den Download
   <Step title="Aus einem abgeschlossenen Job">
     Am Werkstattauftrag **Rechnung erzeugen** / Checkout. Entwurf dort ausstellen. Siehe [Werkstattaufträge](/workflows/workshop-orders).
   </Step>
+  <Step title="Ohne Auftrag (Freie Rechnung)">
+    Für Miete, Weiterverrechnung oder Altteile: **Neue Rechnung → Freie Rechnung**, Kunde antippen. Der leere Entwurf öffnet sich; Position hinzufügen und **Rechnung ausstellen**. Auch in der Kundenakte und über **Strg+K** (**Freie Rechnung**), dann ist der Kunde vorbelegt. Nummernkreis, Steuer und Erlöskonto sind wie bei anderen Rechnungen; es erscheint kein Kundenauftrag.
+  </Step>
   <Step title="PDF herunterladen">
     **PDF herunterladen** auf der Rechnung. Der Dateiname basiert auf der Rechnungsnummer. Abschließen lädt nichts herunter — dieser Schritt speichert die Kopie.
   </Step>
@@ -29,7 +32,7 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
 
 <AccordionGroup>
   <Accordion title="Kundenauftrag zum Fakturieren aus der Suche">
-    **Strg+K → Kundenauftrag zum Fakturieren finden** öffnet die Kundenauftragsliste. Auftrag öffnen und **Rechnung erstellen** für einen verknüpften Entwurf, dann im Entwurfs-Editor bearbeiten und abschließen. Freistehende Blanko-Rechnungen werden nicht unterstützt.
+    **Strg+K → Kundenauftrag zum Fakturieren finden** öffnet die Kundenauftragsliste. Auftrag öffnen und **Rechnung erstellen** für einen verknüpften Entwurf, dann im Entwurfs-Editor bearbeiten und abschließen.
   </Accordion>
   <Accordion title="Umsatzsteuer und Zahlungsbedingungen">
     Die Rechnungsdetailseite zeigt **Zahlungsbedingungen** und den Block **Umsatzsteuer-Aufschlüsselung**. Jede Zeile lautet z. B. **20 % USt (Netto …)** — die Steuer kommt aus der Summe der Nettobeträge dieses Satzes, nicht aus gerundeten Einzelsteuern. Fehlt das Zahlungsziel am [Rechtsträger](/settings/legal-entities), bricht das Ausstellen mit **Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.** ab.

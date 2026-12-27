@@ -7735,6 +7735,38 @@
         ]
       }
     },
+    "/api/sales/free-invoices": {
+      "post": {
+        "operationId": "FreeInvoiceController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFreeInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeInvoiceDraftResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Empty invoice draft for a customer, no order",
+        "tags": [
+          "FreeInvoice"
+        ]
+      }
+    },
     "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
       "get": {
         "operationId": "InvoicesController_getOrderCostBearers",
@@ -62520,6 +62552,10 @@
           "order_number": {
             "type": "string",
             "example": "SO-2026-1001"
+          },
+          "invoice_only": {
+            "type": "boolean",
+            "description": "Sales orders only: hidden carrier of an invoice without an order."
           }
         },
         "required": [
@@ -63553,6 +63589,31 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "CreateFreeInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "customerId"
+        ]
+      },
+      "FreeInvoiceDraftResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new invoice draft."
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "OrderCostBearerGroupDto": {

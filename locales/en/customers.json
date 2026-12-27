@@ -175,6 +175,7 @@
     "contact": "Contact",
     "address": "Address",
     "startService": "Service Order",
+    "freeInvoice": "Free invoice",
     "newSalesOrder": "Sales Order",
     "activeOrders": "Open orders",
     "orderHistory": "Order History",
