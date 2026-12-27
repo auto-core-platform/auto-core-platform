@@ -30,6 +30,17 @@ export function stockDayStartAtOffset(days: number, asOf: Date): Date {
   return zonedWallClockToUtc(STOCK_REPORT_TIME_ZONE, year, month, day, 0, 0);
 }
 
+/** Calendar day (`YYYY-MM-DD`) of an instant in the report time zone. */
+export function reportIsoDay(date: Date): string {
+  return formatLocalDate(date, STOCK_REPORT_TIME_ZONE);
+}
+
+/** First instant after the given report day: everything before it belongs to that day. */
+export function reportDayEnd(isoDay: string): Date {
+  const { year, month, day } = parseLocalDate(addIsoDays(isoDay, 1));
+  return zonedWallClockToUtc(STOCK_REPORT_TIME_ZONE, year, month, day, 0, 0);
+}
+
 export function daysInStock(
   stockInDate: Date | null,
   asOf: Date,

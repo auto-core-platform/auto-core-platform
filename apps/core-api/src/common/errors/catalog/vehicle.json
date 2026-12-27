@@ -294,6 +294,15 @@
     ],
     "note": "Names the vehicle of the same tenant that already has the VIN (AUT-1747)."
   },
+  "VEHICLE_MILEAGE_LOWER": {
+    "en": "The mileage is below the last reading ({{previousMileage}} km). Please confirm.",
+    "de": "Der Kilometerstand liegt unter dem letzten Stand ({{previousMileage}} km). Bitte bestätigen.",
+    "public": true,
+    "params": [
+      "previousMileage"
+    ],
+    "note": "AUT-3636: recording a lower reading in the vehicle file."
+  },
   "VEHICLE_VIN_INVALID": {
     "en": "The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).",
     "de": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",

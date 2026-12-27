@@ -1,4 +1,5 @@
 import {
+  plateSearchKey,
   formatPlate,
   normalizePlate,
   withPlateNormalized,
@@ -78,5 +79,21 @@ describe('formatPlate', () => {
     [null, null],
   ])('formats %p as %p', (input, expected) => {
     expect(formatPlate(input)).toBe(expected);
+  });
+});
+
+describe('dashes and umlauts (AUT-3640)', () => {
+  it.each(['B-12345', 'B–12345', 'B—12345', 'B−12345', 'B‑12345'])(
+    'normalises %s to B12345',
+    (plate) => {
+      expect(normalizePlate(plate)).toBe('B12345');
+    },
+  );
+
+  it('compares GÜ, GUE and GU plates as one', () => {
+    const keys = ['GÜ-123AB', 'gue 123ab', 'GU123AB'].map(plateSearchKey);
+    expect(new Set(keys)).toEqual(new Set(['gu123ab']));
+    expect(plateSearchKey(' - ')).toBeNull();
+    expect(plateSearchKey(null)).toBeNull();
   });
 });

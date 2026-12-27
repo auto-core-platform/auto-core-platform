@@ -40,7 +40,14 @@ describe('Vehicle stock search (e2e, AUT-3591)', () => {
     });
     audi = first.id;
     audiPurchaseNumber = first.purchaseNumber;
-    bmw = (await create('BMW', { make: 'BMW', model: '320d' })).id;
+    bmw = (
+      await create('BMW', {
+        make: 'BMW',
+        model: '320d',
+        plate: 'B–12345',
+        plate_normalized: 'B12345',
+      })
+    ).id;
     volvo = (await create('VOLVO', { make: 'Volvo', model: 'V60' })).id;
     skoda = (await create('SKODA', { make: 'Škoda', model: 'Octavia' })).id;
   });
@@ -85,6 +92,8 @@ describe('Vehicle stock search (e2e, AUT-3591)', () => {
     ['Audi A4', () => audi],
     ['A4 Audi', () => audi],
     ['BMW 320d', () => bmw],
+    // AUT-3640: the stored normalised plate has no dash, so the typed en dash must not count.
+    ['B–12345', () => bmw],
     ['Volvo V60', () => volvo],
     ['Skoda', () => skoda],
     ['skoda octavia', () => skoda],

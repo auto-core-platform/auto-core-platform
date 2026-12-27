@@ -589,7 +589,9 @@ describe('VehicleStockReportsPage', () => {
     await waitFor(async () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const lines = (await blob.text()).split('\r\n').filter((line) => line.length > 0)
-      expect(lines).toHaveLength(31)
+      // Header, 30 cars and the total of their cost basis.
+      expect(lines).toHaveLength(32)
+      expect(lines.at(-1)).toContain(';370368,00;')
     })
     expect(vehicleStockApi.fetchAllVehicleStockAgeRows).toHaveBeenCalledWith({ siteId: 'ALL' }, 2000)
     expect(toast.warning).not.toHaveBeenCalled()
@@ -628,5 +630,70 @@ describe('VehicleStockReportsPage', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('CSV-Export fehlgeschlagen. Bitte erneut versuchen.'))
     expect(triggerBlobDownload).not.toHaveBeenCalled()
+  })
+})
+
+describe('VehicleStockReportsPage Stichtag (AUT-3608)', () => {
+  const report = () => ({
+    data: {
+      data: [exportAgeRow],
+      meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+      summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {}, page_calculated_profit_total: '0.00' },
+    },
+    isLoading: false,
+  }) as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>
+  const lastQuery = () => vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mock.lastCall!
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 2, 12) })
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue(report())
+    mockMarginReport([])
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+
+  const renderAt = (url: string) => render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[url]}><VehicleStockReportsPage /></MemoryRouter>
+    </QueryClientProvider>,
+  )
+
+  it('is today by default and asks the API without a date', () => {
+    renderAt('/vehicle-stock/reports')
+    expect(screen.getByRole('textbox', { name: 'Stichtag' })).toHaveValue('02.01.2027')
+    expect(screen.getByText('Stichtag: 02.01.2027')).toBeInTheDocument()
+    expect(lastQuery()[0]).not.toHaveProperty('asOf')
+  })
+
+  it('takes the last year end and the last month end from the two buttons', () => {
+    renderAt('/vehicle-stock/reports')
+    fireEvent.click(screen.getByRole('button', { name: 'Letztes Jahresende' }))
+    expect(screen.getByText('Stichtag: 31.12.2026')).toBeInTheDocument()
+    expect(lastQuery()[0]).toMatchObject({ asOf: '2026-12-31', page: 1 })
+    expect(screen.queryByText(/Kalk. Rohertrag \(Seite\)/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Letztes Monatsende' }))
+    expect(lastQuery()[0]).toMatchObject({ asOf: '2026-12-31' })
+  })
+
+  it('names the Stichtag in the CSV file and its total row', async () => {
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [exportAgeRow], capped: false })
+    renderAt('/vehicle-stock/reports?as_of=2026-12-31')
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalled())
+    const [blob, filename] = vi.mocked(triggerBlobDownload).mock.calls[0]!
+    expect(filename).toBe('fahrzeugbestand-standzeit-2026-12-31.csv')
+    expect(await blob.text()).toContain('Summe zum 31.12.2026;')
+    expect(vehicleStockApi.fetchAllVehicleStockAgeRows).toHaveBeenCalledWith({ siteId: 'ALL', asOf: '2026-12-31' }, 2000)
+  })
+
+  it('refuses a Stichtag in the future: message, no report and no export', () => {
+    renderAt('/vehicle-stock/reports?as_of=2027-01-03')
+    expect(screen.getByRole('alert')).toHaveTextContent('Stichtag liegt in der Zukunft')
+    expect(lastQuery()[1]).toEqual({ enabled: false })
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /CSV exportieren/i })).toBeDisabled()
   })
 })

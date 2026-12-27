@@ -11,7 +11,7 @@ Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). So
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
-Ab **BESTÄTIGT** reserviert der Auftrag den freien Lagerbestand seiner Teile am Standort; ein Entwurf reserviert nichts. An anderer Stelle steht dann zum Beispiel **verfügbar 0** und **1 reserviert für** mit der Auftragsnummer. Storno, eine gelöschte Position oder eine kleinere Menge geben den Bestand frei, die Rechnung bucht ihn einmal ab. Fehlender Bestand verhindert das Bestätigen nicht; später eintreffende Ware wird nicht automatisch reserviert, außer Teile, die für diesen Auftrag bestellt wurden.
+Ab **BESTÄTIGT** reserviert der Auftrag den freien Lagerbestand seiner Teile am Standort; ein Entwurf reserviert nichts. An anderer Stelle steht dann zum Beispiel **0 verfügbar** und **1 reserviert für** mit der Auftragsnummer. Storno, eine gelöschte Position oder eine kleinere Menge geben den Bestand frei, die Rechnung bucht ihn einmal ab. Fehlender Bestand verhindert das Bestätigen nicht; später eintreffende Ware wird nicht automatisch reserviert, außer Teile, die für diesen Auftrag bestellt wurden.
 
 ## Teilerabatt
 
@@ -66,7 +66,9 @@ Eine Position zeigt **Preis unter Mindestpreis**, wenn ihr Wert nach Rabatt unte
 
 Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 
-Die Spalte **Kommissioniert** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
+Eine Position zeigt Menge mit Einheit, **Einzelpreis**, **Rabatt**, **Bereit**, **USt.** und **Summe netto**, im offenen und im verrechneten Auftrag gleich. Mit der Maus sehen die Felder eines gespeicherten Auftrags wie Text aus; der Rahmen erscheint beim Darüberfahren und beim Bearbeiten.
+
+Die Spalte **Bereit** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
 
 ## Teillieferung
 

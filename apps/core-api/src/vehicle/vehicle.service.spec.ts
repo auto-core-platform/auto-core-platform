@@ -1163,7 +1163,7 @@ describe('VehicleService', () => {
         where: expect.objectContaining({
           tenant_id: tenantId,
           OR: expect.arrayContaining([
-            { make: { contains: 'BMW', mode: 'insensitive' } },
+            { search_key: { contains: 'bmw' } },
           ]),
         }),
         include: {

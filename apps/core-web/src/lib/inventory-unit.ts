@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '@/lib/format'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 /** Units the API accepts for catalog items (AUT-1466); `pcs` is the default. */
 export const INVENTORY_UNITS = ['pcs', 'l', 'm', 'kg', 'set'] as const
@@ -16,6 +18,18 @@ export function useQuantityWithUnit() {
       qty: formatNumber(quantity),
       unit: t(`unit.short.${unit ?? DEFAULT_INVENTORY_UNIT}`, { defaultValue: unit ?? '' }),
     })
+}
+
+/** Short unit label alone ("Stk.", "l"), for pages that do not load the inventory texts; empty until they are there. */
+export function useUnitLabel() {
+  const { t } = useTranslation('inventory')
+  useEffect(() => {
+    void ensureNamespaceLoaded('inventory')
+  }, [])
+  return (unit?: string | null): string => {
+    const known = INVENTORY_UNITS.find((entry) => entry === (unit ?? DEFAULT_INVENTORY_UNIT))
+    return known ? t(`unit.short.${known}`, { defaultValue: '' }) : (unit ?? '')
+  }
 }
 
 /** Units counted in whole pieces; mirrors `isWholeNumberUnit` of the API (imports store units as free text). */

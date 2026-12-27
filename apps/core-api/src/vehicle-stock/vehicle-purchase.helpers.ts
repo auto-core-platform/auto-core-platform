@@ -247,6 +247,7 @@ export function prepareDraftUpdateData(
     mileage: dto.mileage,
     key_number: dto.key_number,
     registration_certificate_no: dto.registration_certificate_no,
+    pickerl_valid_until: dto.pickerl_valid_until,
     ...registrationDataFromDto(dto),
     purchase_price:
       dto.purchase_price !== undefined
@@ -900,6 +901,7 @@ export function buildVehiclePurchaseCreateData(
     mileage: dto.mileage,
     key_number: dto.key_number,
     registration_certificate_no: dto.registration_certificate_no,
+    pickerl_valid_until: dto.pickerl_valid_until,
     ...registrationDataFromDto(dto),
     purchase_price: new Prisma.Decimal(dto.purchase_price),
     location_id: dto.location_id,
