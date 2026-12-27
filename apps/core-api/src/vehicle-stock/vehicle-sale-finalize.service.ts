@@ -85,6 +85,7 @@ import {
   loadSalePurchaseTax,
 } from './vehicle-sale-tax.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
+import { closeOtherDrafts } from './vehicle-sale-close-others.js';
 import { claimTradeInExcess } from './trade-in-actual-value.js';
 import { findSaleLines } from './lines/vehicle-sale-line.store.js';
 import { assertNoExtraLines } from './lines/vehicle-sale-line.guards.js';
@@ -579,6 +580,16 @@ export class VehicleSaleFinalizeService {
       posted.vehicle_id,
       persistedSiteId,
     );
+
+    await closeOtherDrafts(tx, this.auditService, {
+      tenantId,
+      siteIds: await this.siteContext.listAuthorizedSiteIds(tx),
+      vehicleId: posted.vehicle_id,
+      saleId: posted.id,
+      saleNumber: posted.sale_number,
+      actorUserId: await findAuditActorId(tx, this.tenantContext, tenantId),
+      source: this.requestContext.getSource() ?? 'API',
+    });
 
     await recordSaleNova(tx, {
       tenantId,

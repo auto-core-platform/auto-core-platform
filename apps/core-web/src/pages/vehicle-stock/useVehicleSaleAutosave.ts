@@ -42,6 +42,7 @@ async function saveSaleFacts(
   createSale: CreateSale,
   updateSale: UpdateSale,
   carLineId: string | null,
+  allowAdditionalDraft: boolean,
 ): Promise<string | null> {
   if (!saleId) {
     const created = await createSale({
@@ -50,6 +51,7 @@ async function saveSaleFacts(
       // Without a chosen seller the API takes the employee of the signed-in user.
       seller_employee_id: saleFacts.seller_employee_id ?? undefined,
       sale_price: saleFacts.sale_price,
+      allow_additional_draft: allowAdditionalDraft || undefined,
       contract_concluded_at: saleFacts.contract_concluded_at ?? undefined,
       handed_over_at: saleFacts.handed_over_at ?? undefined,
       buyer_is_consumer: saleFacts.buyer_is_consumer,
@@ -157,6 +159,7 @@ function useVehicleSaleSaves(
   routeSaleId: string,
   existing: VehicleSale | undefined,
   onCreated: (saleId: string) => void,
+  allowAdditionalDraft: boolean,
 ) {
   const navigate = useNavigate()
   const { mutateAsync: createSale } = useCreateVehicleSale()
@@ -181,7 +184,7 @@ function useVehicleSaleSaves(
       if (isStored(serialized)) return
       setSaveStatus('saving')
       try {
-        const createdId = await saveSaleFacts(saleIdRef.current, saleFacts, createSale, updateSale, carLineIdRef.current)
+        const createdId = await saveSaleFacts(saleIdRef.current, saleFacts, createSale, updateSale, carLineIdRef.current, allowAdditionalDraft)
         if (createdId) {
           adoptCreated(createdId)
           onCreated(createdId)
@@ -201,7 +204,7 @@ function useVehicleSaleSaves(
     saveQueue.current = saveOperation
     track(saveOperation)
     return saveOperation
-  }, [createSale, updateSale, navigate, onCreated, isStored, markSucceeded, markFailed, track, saleIdRef, carLineIdRef, adoptCreated, markSaved])
+  }, [createSale, updateSale, navigate, onCreated, isStored, markSucceeded, markFailed, track, saleIdRef, carLineIdRef, adoptCreated, markSaved, allowAdditionalDraft])
 
   return {
     saleId,
@@ -228,6 +231,7 @@ export function useVehicleSaleAutosave({
   facts,
   enabled,
   onCreated,
+  allowAdditionalDraft = false,
 }: {
   routeSaleId: string
   existing: VehicleSale | undefined
@@ -235,6 +239,8 @@ export function useVehicleSaleAutosave({
   enabled: boolean
   /** Called with the id of the sale the first save created, before the page moves to its address. */
   onCreated: (saleId: string) => void
+  /** The user confirmed a second draft for the same car (AUT-3581). */
+  allowAdditionalDraft?: boolean
 }) {
   const { t } = useTranslation('vehicleStock')
   const {
@@ -246,7 +252,7 @@ export function useVehicleSaleAutosave({
     failure,
     persistSaleFacts,
     ...saves
-  } = useVehicleSaleSaves(routeSaleId, existing, onCreated)
+  } = useVehicleSaleSaves(routeSaleId, existing, onCreated, allowAdditionalDraft)
   const { saleId } = saves
   const latest = useRef({ facts, enabled })
   useEffect(() => {

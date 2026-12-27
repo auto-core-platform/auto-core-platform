@@ -1823,6 +1823,7 @@
     "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": "Ein durchlaufender Posten kann keinen Rabatt haben. Zuerst den Rabatt entfernen.",
     "VEHICLE_SALE_DISCOUNT_TOO_HIGH": "Der Rabatt darf nicht höher als die Position sein.",
     "VEHICLE_SALE_DRAFT_CHANGED": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
+    "VEHICLE_SALE_DRAFT_EXISTS": "Für das Fahrzeug gibt es schon den Verkaufsentwurf {{saleNumber}} für {{customerName}}.",
     "VEHICLE_SALE_EDIT_NOT_DRAFT": "Nur Verkaufsentwürfe lassen sich bearbeiten. Bitte die Seite neu laden.",
     "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": "Die Bank kann nicht mehr als den Preis zahlen.",
     "VEHICLE_SALE_FINANCING_BANK_REQUIRED": "Bank und Betrag der Bank angeben.",

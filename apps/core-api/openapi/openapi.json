@@ -27483,7 +27483,8 @@
                 "IN_PREP",
                 "SOLD",
                 "PURCHASE_DRAFT",
-                "RESERVATION_EXPIRED"
+                "RESERVATION_EXPIRED",
+                "SALE_DRAFT"
               ]
             }
           },
@@ -92329,6 +92330,10 @@
           },
           "customer_id": {
             "type": "string"
+          },
+          "allow_additional_draft": {
+            "type": "boolean",
+            "description": "Create the draft although the vehicle already has an open one. Without it the request is refused."
           },
           "seller_employee_id": {
             "type": "string",
