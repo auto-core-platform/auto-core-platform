@@ -3307,6 +3307,7 @@
     "orderIntakeSection": "Order Intake",
     "odometerPlaceholder": "Odometer (km)",
     "lastKnown": "Last: {{km}} km on {{date}} ({{source}})",
+    "lastKnownManual": "Last: {{km}} km on {{date}}",
     "lastKnownNoDate": "Last: {{km}} km",
     "odometerInvalid": "Invalid odometer",
     "odometerNegative": "Odometer must not be negative",

@@ -377,11 +377,10 @@
       "notesSaveFailed": "Failed to save order notes",
       "orderItems": "Order Items",
       "columns": {
-        "description": "Description",
         "qty": "Qty",
-        "price": "Price",
-        "picked": "Picked",
-        "total": "Net",
+        "price": "Unit price",
+        "picked": "Ready",
+        "total": "Net total",
         "tax": "VAT"
       },
       "advance": {
@@ -419,7 +418,6 @@
       "lockedTitle": "Already invoiced",
       "lockedAria": "Note on locked lines",
       "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note.",
-      "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
       "discountTotal": "Total discount",
       "retrySave": "Save again",
@@ -465,7 +463,9 @@
         "saved": "Recipient saved",
         "saveException": "Save with exception",
         "blocked": "Recipient is blocked"
-      }
+      },
+      "pickedOf": "{{picked}} of {{quantity}}",
+      "pickedComplete": "All ready"
     },
     "create": {
       "payerBlock": {
@@ -496,9 +496,9 @@
       "columns": {
         "description": "Description",
         "qty": "Qty",
-        "price": "Price",
+        "price": "Unit price",
         "tax": "VAT",
-        "total": "Net",
+        "total": "Net total",
         "discount": "Discount"
       },
       "done": "Done",
@@ -507,7 +507,7 @@
       "internalNotes": "Internal Notes",
       "addItem": "Add Item",
       "stock": {
-        "available": "{{count}} available",
+        "available": "{{available}} available",
         "none": "out of stock",
         "short_one": "{{available}} available, {{missing}} short",
         "short_other": "{{available}} available, {{missing}} short",

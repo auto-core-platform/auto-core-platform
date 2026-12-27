@@ -162,6 +162,12 @@ describe('vehicle import plate warnings (AUT-3490)', () => {
     ]);
   });
 
+  it('warns for an umlaut spelling of a stored plate, as the vehicle search compares it (AUT-3640)', async () => {
+    const { plan } = setup([{ ...golf, plate: 'GÜ-123AB' }]);
+    const [row] = await plan([['V-1', 'GUE 123AB']]);
+    expect(codes(row)).toEqual(['IMPORT_PLATE_IN_USE']);
+  });
+
   it('stays quiet for empty and unused plates', async () => {
     const { plan } = setup();
     const rows = await plan([

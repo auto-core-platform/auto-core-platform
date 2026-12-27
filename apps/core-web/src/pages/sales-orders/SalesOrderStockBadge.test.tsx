@@ -6,7 +6,7 @@ describe('SalesOrderStockBadge', () => {
   afterEach(cleanup)
 
   it.each([
-    [4, 'in-stock', 'verfügbar 4'],
+    [4, 'in-stock', '4 verfügbar'],
     [0, 'out-of-stock', 'nicht auf Lager'],
     [null, 'out-of-stock', 'nicht auf Lager'],
     [undefined, 'out-of-stock', 'nicht auf Lager'],
@@ -17,8 +17,8 @@ describe('SalesOrderStockBadge', () => {
     expect(badge).toHaveTextContent(text)
   })
   it.each([
-    [22, 100, 'verfügbar 22, 78 fehlen'],
-    [0, 1, 'verfügbar 0, 1 fehlt'],
+    [22, 100, '22 verfügbar, 78 fehlen'],
+    [0, 1, '0 verfügbar, 1 fehlt'],
   ])('renders %s of %s as short', (available, required, text) => {
     const { container } = render(<SalesOrderStockBadge available={available} required={required} />)
     const badge = container.querySelector('[data-stock-state]')
@@ -28,8 +28,8 @@ describe('SalesOrderStockBadge', () => {
   })
 
   it.each([
-    [undefined, 'verfügbar 0, 1 reserviert für SO-2026-1001'],
-    [1, 'verfügbar 0, 1 fehlt, 1 reserviert für SO-2026-1001'],
+    [undefined, '0 verfügbar, 1 reserviert für SO-2026-1001'],
+    [1, '0 verfügbar, 1 fehlt, 1 reserviert für SO-2026-1001'],
   ])('says who holds the part (required %s)', (required, text) => {
     const heldBy = [{ order_id: 'so-1', order_number: 'SO-2026-1001', quantity: 1 }]
     const { container } = render(<SalesOrderStockBadge available={0} required={required} heldBy={heldBy} />)

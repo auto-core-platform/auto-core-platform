@@ -231,6 +231,7 @@ VALUES
   ('sales_orders'),
   ('supplier_return_credits'),
   ('vehicle_media'),
+  ('vehicle_mileage_entries'),
   ('vehicle_parties'),
   ('vehicle_purchases'),
   ('vehicle_valuation_snapshots'),
@@ -1168,6 +1169,8 @@ VALUES
   ('vehicle_media', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_media', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('vehicle_media', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('vehicle_mileage_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_mileage_entries', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_notices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_notices', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_notices', 'workshop_orders', 'tenant_id,resolved_workshop_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
@@ -1820,6 +1823,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_purchases"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_parties"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_mileage_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

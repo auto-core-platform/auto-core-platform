@@ -7378,6 +7378,12 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MILEAGE_LOWER": {
+      "public": true,
+      "params": [
+        "previousMileage"
+      ]
+    },
     "VEHICLE_MODEL_REQUIRED": {
       "public": true,
       "params": []

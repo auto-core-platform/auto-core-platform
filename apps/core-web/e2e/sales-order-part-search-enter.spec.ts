@@ -75,7 +75,7 @@ test.describe('Sales order part search takes the scanned part (AUT-3352)', () =>
       await expect.poll(() => server.posts.length).toBe(1)
       expect(server.posts[0].items).toHaveLength(1)
       expect(server.posts[0].items[0]).toMatchObject({ catalog_item_id: 'part-scan-1', description: 'Ölfilter Valeo', unit_price: 12.5 })
-      await expect(page.locator('input[value="Ölfilter Valeo"]')).toBeVisible()
+      await expect(page.locator('#line-0-description')).toHaveValue('Ölfilter Valeo')
       // Tall viewport: the image shows the whole line with part number, stock and price above the bottom navigation.
       await page.setViewportSize({ width: PHONE.width, height: 1400 })
       await expect(page.locator('#line-0-price')).toHaveValue('12,50')
@@ -187,9 +187,9 @@ test.describe('Sales order part search takes the scanned part (AUT-3352)', () =>
     await page.getByPlaceholder(deSales.orders.create.searchPartsBySku).fill('06J-115-403-C')
 
     const replaced = page.getByRole('option', { name: /Ersetzt durch 06J-115-561-B/ })
-    await expect(replaced).toContainText('verfügbar 25')
+    await expect(replaced).toContainText('25 verfügbar')
     await expect(replaced).toContainText('18,00')
-    await expect(page.getByRole('option', { name: /Altes Teil 06J-115-403-C nehmen/ })).toContainText('verfügbar 2')
+    await expect(page.getByRole('option', { name: /Altes Teil 06J-115-403-C nehmen/ })).toContainText('2 verfügbar')
     await testInfo.attach('sales-order-part-search-superseded-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await replaced.click()
