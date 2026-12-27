@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { InventoryItem } from '@/api/types'
 import type { SalesOrderItemForm } from './sales-order-form'
-import { mergeTargetIndex, quantityEnter } from './sales-order-counter-entry'
+import { mergeTargetIndex, quantityEnter, raisedQuantity } from './sales-order-counter-entry'
 
 const part = { id: 'part-1', price: 10 } as InventoryItem
 const line = (over: Partial<SalesOrderItemForm> = {}): SalesOrderItemForm => ({
@@ -41,5 +41,12 @@ describe('quantityEnter (AUT-3383)', () => {
     ['4009026100261', 'scan'],
   ])('reads "%s" as %s', (text, expected) => {
     expect(quantityEnter(text)).toBe(expected)
+  })
+})
+
+describe('raisedQuantity (AUT-3383)', () => {
+  it('keeps to three decimals', () => {
+    expect(8.04 + 1).not.toBe(9.04)
+    expect(raisedQuantity(8.04)).toBe(9.04)
   })
 })

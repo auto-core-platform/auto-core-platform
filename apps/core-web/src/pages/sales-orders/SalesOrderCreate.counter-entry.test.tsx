@@ -115,6 +115,47 @@ describe('new sales order without a mouse (AUT-3383)', () => {
     expect(quantity(1)).toBeNull()
   })
 
+  const expectSelected = async (index: number) => {
+    await waitFor(() => expect(quantity(index)).toHaveFocus())
+    expect([quantity(index).selectionStart, quantity(index).selectionEnd]).toEqual([0, quantity(index).value.length])
+  }
+  const scanIntoQuantity = (index: number, code: string) => {
+    fireEvent.change(quantity(index), { target: { value: code } })
+    pressEnter(quantity(index))
+  }
+
+  it('WHEN the same code is scanned twice in a row into the quantity THEN it reaches 3 and stays focused and selected', async () => {
+    await pickFirstPart()
+
+    scanIntoQuantity(0, 'OF-1025')
+    await waitFor(() => expect(quantity()).toHaveValue('2'))
+    await expectSelected(0)
+
+    scanIntoQuantity(0, 'OF-1025')
+    await waitFor(() => expect(quantity()).toHaveValue('3'))
+    await expectSelected(0)
+    expect(quantity(1)).toBeNull()
+  })
+
+  it('WHEN an already searched part is scanned into another line THEN the focus moves to its own quantity', async () => {
+    const other = { ...part, id: 'part-2', sku: 'BP-2000', name: 'Bremsbelag' }
+    asMock(inventoryApi.useInventory).mockImplementation(({ search }: { search: string }) => ({
+      data: { data: [search.startsWith('BP') ? other : part] },
+    }))
+    await pickFirstPart()
+    pressEnter(quantity())
+    await waitFor(() => expect(searchField()).toHaveFocus())
+    fireEvent.change(searchField()!, { target: { value: 'BP-2000' } })
+    pressEnter(searchField()!)
+    await expectSelected(1)
+
+    scanIntoQuantity(1, 'OF-1025')
+
+    await waitFor(() => expect(quantity()).toHaveValue('2'))
+    await expectSelected(0)
+    expect(quantity(1)).toHaveValue('1')
+  })
+
   it('WHEN Enter is pressed on a quantity of 0 THEN the focus stays and the error shows', async () => {
     await pickFirstPart()
     fireEvent.change(quantity(), { target: { value: '0' } })

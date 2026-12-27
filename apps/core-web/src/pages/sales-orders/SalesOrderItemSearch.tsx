@@ -44,7 +44,7 @@ export function SalesOrderItemSearch({
   const [query, setQuery] = useState('')
   const { data: inventory, isError } = usePartSearch(open ? orderId : undefined, query, Boolean(orderId))
   const pick = (item: InventoryItem) => {
-    opening.pickedLine.current = onPick(item)
+    opening.picked(onPick(item))
     changeOpen(false)
     // The next search starts empty.
     setQuery('')

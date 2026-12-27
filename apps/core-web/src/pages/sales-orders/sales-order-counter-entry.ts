@@ -25,6 +25,9 @@ export function mergeTargetIndex(items: readonly SalesOrderItemForm[], part: Inv
   return -1
 }
 
+/** One piece more, within the three decimals the API takes: no floating-point remainder. */
+export const raisedQuantity = (quantity: number) => Math.round((quantity + 1) * 1000) / 1000
+
 /**
  * What Enter in a quantity field means: go on to the next part, take the text as a scan that landed there
  * (no quantity reads like a part number or an EAN), or stay because the quantity needs fixing.
@@ -36,3 +39,4 @@ export function quantityEnter(text: string): 'next' | 'scan' | 'stay' {
 }
 
 export const lineQuantityId = (index: number) => `line-${index}-quantity`
+export const isLineQuantityId = (id: string | undefined) => /^line-\d+-quantity$/.test(id ?? '')

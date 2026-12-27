@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { InventoryItem, SalesOrderItem } from '@/api/types'
 import { formatLineDecimal } from '@/lib/line-decimal'
-import { mergeTargetIndex } from './sales-order-counter-entry'
+import { mergeTargetIndex, raisedQuantity } from './sales-order-counter-entry'
 import { EMPTY_LINE_DISCOUNT, type SalesOrderForm } from './sales-order-form'
 import { useSalesOrderLineStocks } from './sales-order-stock'
 import type { PartSearchHandle } from './use-part-search-opening'
@@ -45,7 +45,7 @@ export function useCounterEntry({
     const lines = form.getValues('items')
     const same = mergeTargetIndex(lines, item)
     if (same >= 0) {
-      const quantity = Number(lines[same].quantity) + 1
+      const quantity = raisedQuantity(Number(lines[same].quantity))
       form.setValue(`items.${same}.quantity`, quantity, { shouldDirty: true })
       toast.success(t('orders.create.quantityRaised', { name: item.name, quantity: formatLineDecimal('qty', quantity) }))
       return same

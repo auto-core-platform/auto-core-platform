@@ -1,5 +1,18 @@
-import { useImperativeHandle, useRef, type KeyboardEvent, type Ref } from 'react'
-import { isTouchInput, lineQuantityId } from './sales-order-counter-entry'
+import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import { isLineQuantityId, isTouchInput, lineQuantityId } from './sales-order-counter-entry'
+
+/**
+ * Puts the focus on a line's quantity with the value selected. On touch only if a quantity already has the focus:
+ * the keyboard is open then, and the next entry must not land in another line.
+ */
+function focusLineQuantity(line: number) {
+  if (isTouchInput() && !isLineQuantityId(document.activeElement?.id)) return
+  const field = document.getElementById(lineQuantityId(line)) as HTMLInputElement | null
+  // A field that already has the focus gets no new focus event: leave it first, so it notes its present value.
+  field?.blur()
+  field?.focus()
+  field?.select()
+}
 
 export type PartSearchHandle = {
   /** After the customer is chosen: the search on a desktop, only its button on touch. */
@@ -23,6 +36,15 @@ export function usePartSearchOpening({
   const contentRef = useRef<HTMLDivElement>(null)
   /** Line whose quantity takes the focus when the popover closes after a pick. */
   const pickedLine = useRef<number | null>(null)
+  /** Set for a pick made before the popover ever mounted (a cached search): nothing closes that could move the focus. */
+  const [unmountedPick, setUnmountedPick] = useState<{ line: number } | null>(null)
+  useEffect(() => {
+    if (unmountedPick) focusLineQuantity(unmountedPick.line)
+  }, [unmountedPick])
+  const picked = (line: number) => {
+    if (contentRef.current) pickedLine.current = line
+    else setUnmountedPick({ line })
+  }
   const input = () => contentRef.current?.querySelector('input')
 
   const open = (scanned?: string) => {
@@ -36,7 +58,7 @@ export function usePartSearchOpening({
   }))
 
   return {
-    pickedLine,
+    picked,
     triggerProps: {
       ref: triggerRef,
       // The button only opens: a habitual click right after the search opened itself must not close it.
@@ -67,7 +89,7 @@ export function usePartSearchOpening({
         pickedLine.current = null
         if (line === null || isTouchInput()) return
         event.preventDefault()
-        document.getElementById(lineQuantityId(line))?.focus()
+        focusLineQuantity(line)
       },
     },
   }
