@@ -23,6 +23,7 @@ import {
   OpenRegisterPaymentDto,
   PayRegisterPaymentDto,
   PrintRegisterReceiptDto,
+  ZeroReceiptDto,
   RegisterPaymentDto,
   RegisterPaymentListDto,
   RegisterPaymentOpenedDto,
@@ -32,7 +33,7 @@ import { RegisterPaymentOptionsService } from './register-payment-options.servic
 import { RegisterPaymentService } from './register-payment.service.js';
 import { RegisterReceiptService } from './register-receipt.service.js';
 
-/** AUT-4489: payments at a German register. People only; no MCP tool exists for any of it. */
+/** AUT-4489, AUT-4499: payments at a German or Austrian register. People only; no MCP tool exists for any of it. */
 @ApiTags('register-payments')
 @UseGuards(PermissionGuard)
 @Controller('sites/:siteId/register-payments')
@@ -80,6 +81,18 @@ export class RegisterPaymentController {
     @Body() dto: OpenRegisterPaymentDto,
   ) {
     return this.payments.open(siteId, registerId, dto);
+  }
+
+  @Post('registers/:registerId/zero-receipt')
+  @ApiOperation({ summary: 'Austria: sign a receipt with 0.00' })
+  @ApiOkResponse({ type: RegisterPaymentDto })
+  @HttpCode(HttpStatus.OK)
+  zeroReceipt(
+    @Param('siteId') siteId: string,
+    @Param('registerId') registerId: string,
+    @Body() dto: ZeroReceiptDto,
+  ) {
+    return this.payments.zeroReceipt(siteId, registerId, dto.idempotencyKey);
   }
 
   @Post(':movementId/pay')

@@ -5,11 +5,9 @@ import type { PlatformTenant } from '@/api/platform-tenants'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
+import { SETUP_STEP_IDS } from '@/features/onboarding-checklist/onboarding-checklist-config'
 
 type Onboarding = PlatformTenant['onboarding']
-type StepId = keyof Onboarding['steps']
-
-const STEP_ORDER: ReadonlyArray<StepId> = ['adminInvited', 'legalEntity', 'site', 'financeSettings', 'firstData']
 
 export function isOnboardingOpen(tenant: PlatformTenant) {
   return tenant.onboarding.doneCount < tenant.onboarding.totalCount
@@ -29,7 +27,7 @@ export function OnboardingProgressCell({ onboarding }: { onboarding: Onboarding 
 }
 
 export function OnboardingChecklist({ onboarding }: { onboarding: Onboarding }) {
-  const { t } = useTranslation('platform')
+  const { t } = useTranslation(['platform', 'common'])
   return (
     <section className='space-y-2 rounded-md border border-border p-3' aria-labelledby='tenant-onboarding-heading'>
       <div className='flex items-center gap-2'>
@@ -39,7 +37,7 @@ export function OnboardingChecklist({ onboarding }: { onboarding: Onboarding }) 
         <InfoHint label={t('tenants.onboarding.hintLabel')}>{t('tenants.onboarding.hintText')}</InfoHint>
       </div>
       <ul className='space-y-1'>
-        {STEP_ORDER.map((step) => {
+        {SETUP_STEP_IDS.map((step) => {
           const done = onboarding.steps[step]
           return (
             <li key={step} className='flex min-h-8 items-center gap-2 text-sm' data-step-done={done}>
@@ -49,7 +47,7 @@ export function OnboardingChecklist({ onboarding }: { onboarding: Onboarding }) 
                 <Circle className='h-4 w-4 text-muted-foreground' aria-hidden />
               )}
               <span className={done ? 'text-muted-foreground' : step === onboarding.nextStep ? 'font-medium' : undefined}>
-                {t(`tenants.onboarding.steps.${step}`)}
+                {t(`common:onboarding.steps.${step}.title`)}
               </span>
               {step === onboarding.nextStep ? (
                 <span className='rounded bg-muted px-1.5 py-0.5 text-xs' data-testid='tenant-onboarding-next'>

@@ -1,3 +1,5 @@
+import type { AtSignBody } from '../austria/at-sign-body.js';
+
 /**
  * AUT-4489: what a register receipt says, frozen in `cash_movements.request_body` when the money is
  * taken. A reprint renders the same data again; the TSE answer is kept in `response_body`.
@@ -32,6 +34,10 @@ export type ReceiptSnapshot = {
   paper: { time: string; number: string } | null;
   /** Set on a correction: the number of the entry it cancels, and why. */
   correction: { number: number; reason: string } | null;
+  /** AUT-4499, Austria: a receipt with 0.00 and no payment. */
+  zeroReceipt?: boolean;
+  /** AUT-4499, Austria: the request to sign, sent again unchanged after an outage. */
+  sign?: AtSignBody;
 };
 
 /** The TSE answer as stored: dates as ISO strings. */

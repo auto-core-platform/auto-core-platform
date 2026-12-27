@@ -589,8 +589,11 @@
           "estimateNotApproved": "Estimate not approved yet – service advisor informed",
           "taskSwitched": "Switched to task — punch-in recorded",
           "taskSwitchFailed": "Failed to switch task",
-          "taskAlreadyInProgress": "This task is already being worked on. Please refresh."
-        }
+          "taskAlreadyInProgress": "This task is already being worked on. Please refresh.",
+          "undone": "Undone",
+          "undoFailed": "Could not undo"
+        },
+        "undo": "Undo"
       },
       "partRequest": {
         "validation": {

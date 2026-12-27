@@ -1,3 +1,8 @@
+import { BadRequestException } from '@nestjs/common';
+import {
+  buildPurchaseOrderCursorWhere,
+  purchaseOrderFilterWhere,
+} from './purchase-order-list-cursor.js';
 import { PurchaseOrderQueryBuilder } from './purchase-order-query.builder.js';
 import type { FindPurchaseOrdersQueryDto } from './dto/find-purchase-orders-query.dto.js';
 
@@ -11,13 +16,8 @@ describe('PurchaseOrderQueryBuilder', () => {
         status: 'OVERDUE',
       });
       expect(prismaQuery.where).toEqual({
-        AND: [
-          {},
-          {
-            status: { in: ['SENT', 'PARTIAL'] },
-            expected_delivery_date: { lt: expect.any(Date) },
-          },
-        ],
+        status: { in: ['SENT', 'PARTIAL'] },
+        expected_delivery_date: { lt: expect.any(Date) },
       });
     });
 
@@ -55,15 +55,9 @@ describe('PurchaseOrderQueryBuilder', () => {
         status: 'OVERDUE',
         page: 1,
       });
-      expect(JSON.stringify(prismaQuery.where)).not.toContain('"equals"');
       expect(prismaQuery.where).toEqual({
-        AND: [
-          expect.anything(),
-          {
-            status: { in: ['SENT', 'PARTIAL'] },
-            expected_delivery_date: { lt: expect.any(Date) },
-          },
-        ],
+        status: { in: ['SENT', 'PARTIAL'] },
+        expected_delivery_date: { lt: expect.any(Date) },
       });
     });
 
@@ -81,21 +75,9 @@ describe('PurchaseOrderQueryBuilder', () => {
 
       expect(prismaQuery.skip).toBe(10);
       expect(prismaQuery.take).toBe(10);
-      expect(prismaQuery.where).toEqual({
-        AND: [
-          { status: { equals: 'SENT' } },
-          {
-            OR: [
-              { order_number: { contains: 'vendor', mode: 'insensitive' } },
-              {
-                vendor: {
-                  name: { contains: 'vendor', mode: 'insensitive' },
-                },
-              },
-            ],
-          },
-        ],
-      });
+      expect(prismaQuery.where).toEqual(
+        purchaseOrderFilterWhere({ status: 'SENT', search: 'vendor' }),
+      );
       expect(prismaQuery.orderBy).toEqual([{ createdAt: 'desc' }]);
     });
   });
@@ -111,6 +93,48 @@ describe('PurchaseOrderQueryBuilder', () => {
         status: { in: ['SENT', 'PARTIAL'] },
       });
     });
+  });
+
+  describe('same matches for every sort (AUT-3295)', () => {
+    const cursorWhere = (status: string, search: string) =>
+      buildPurchaseOrderCursorWhere('t1', 's1', { status, search });
+
+    it.each([
+      ['open', 'OF-1007-MAH'],
+      ['all', '%'],
+      ['in_transit', '_'],
+      ['CANCELLED', 'OF-1'],
+    ])(
+      'WHEN status is %s and search is %s THEN the offset pages filter like the cursor blocks',
+      (status, search) => {
+        for (const sortField of ['vendor.name', 'status', 'total_amount']) {
+          const { where } = PurchaseOrderQueryBuilder.toPrismaQuery({
+            status,
+            search,
+            sortField,
+          });
+          expect({ tenant_id: 't1', site_id: 's1', ...where }).toEqual(
+            cursorWhere(status, search),
+          );
+        }
+      },
+    );
+
+    it.each(['expected_date', 'created_at'])(
+      'WHEN the sort field is %s THEN it is a 400 LIST_SORT_UNSUPPORTED',
+      (sortField) => {
+        let thrown: unknown;
+        try {
+          PurchaseOrderQueryBuilder.toPrismaQuery({ sortField });
+        } catch (error) {
+          thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(BadRequestException);
+        expect((thrown as BadRequestException).getResponse()).toMatchObject({
+          code: 'LIST_SORT_UNSUPPORTED',
+        });
+      },
+    );
   });
 
   describe('toPaginatedResponse', () => {

@@ -5,8 +5,8 @@ import { isSameInput } from '@/lib/changed-input'
 
 type Options<T extends FieldValues> = {
     isOpen: boolean
-    /** Compared with its default values when a close is asked for. */
-    form: Pick<UseFormReturn<T>, 'getValues' | 'formState'>
+    /** Compared with its default values when a close is asked for; left out by a dialog without a form. */
+    form?: Pick<UseFormReturn<T>, 'getValues' | 'formState'>
     /** Input the dialog keeps outside the form, read at the same moment: what it holds now and what it started with. */
     extras?: () => readonly [current: unknown, initial: unknown]
     onOpenChange: (open: boolean) => void
@@ -28,7 +28,7 @@ export function useDiscardConfirm<T extends FieldValues>({ isOpen, form, extras,
 
     const hasChanges = () => {
         const [current, initial] = extras?.() ?? []
-        return !isSameInput([form.getValues(), current], [form.formState.defaultValues, initial])
+        return !isSameInput([form?.getValues(), current], [form?.formState.defaultValues, initial])
     }
 
     const requestOpenChange = (next: boolean) => {

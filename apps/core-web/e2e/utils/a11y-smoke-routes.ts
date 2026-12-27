@@ -36,6 +36,7 @@ import { REVENUE_STATEMENT } from './revenue-mock';
 import { OLD_PAYER_ROW } from './old-payer-rows';
 import { mockVehicleOrders } from './vehicle-order-mocks';
 import { GROSS_PROFIT_REPORT } from './gross-profit-mock';
+import { mockSetupStatus } from './tenant-setup-mock';
 
 /**
  * AUT-482: the routes the shared a11y smoke spec scans. Each entry mocks the API calls its page
@@ -284,6 +285,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     path: A11Y_SMOKE_PATHS_BY_NAME['settings: overview'],
     mock: async (page) => {
       await mockShellApis(page);
+      await mockApi(page, '/api/tenant-setup/status', mockSetupStatus(['company', 'site', 'team']));
     },
     ready: titleReady(DE_SETTINGS.page.title),
   },

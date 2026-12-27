@@ -1,7 +1,9 @@
-export const ONBOARDING_STEP_IDS = ['adminInvited', 'legalEntity', 'site', 'financeSettings', 'firstData'] as const
-export type OnboardingStepId = (typeof ONBOARDING_STEP_IDS)[number]
+import { SETUP_STEP_IDS, type SetupStepId } from '../utils/tenant-setup-mock'
 
-/** Mock `onboarding` block of a platform tenant (AUT-1512) with the given steps done. */
+export const ONBOARDING_STEP_IDS = SETUP_STEP_IDS
+export type OnboardingStepId = SetupStepId
+
+/** Mock `onboarding` block of a platform tenant (AUT-1512, AUT-3229) with the given steps done. */
 export function mockOnboarding(done: OnboardingStepId[] = []) {
   const steps = Object.fromEntries(ONBOARDING_STEP_IDS.map((id) => [id, done.includes(id)])) as Record<
     OnboardingStepId,

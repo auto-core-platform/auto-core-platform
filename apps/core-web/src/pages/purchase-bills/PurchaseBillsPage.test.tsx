@@ -193,6 +193,40 @@ describe('PurchaseBillsPage row context Delete', () => {
     expect(badges).toEqual(['Überfällig (5 Tage)', 'Fällig in 2 Tagen'])
   })
 
+  it('WHEN a bill has a document THEN only its row shows the paperclip (AUT-3266)', () => {
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [
+        makeBill({ id: 'b-doc', vendor_invoice_number: 'VB-DOC', document_uploaded_at: '2026-12-09T10:00:00.000Z' }),
+        makeBill({ id: 'b-none', vendor_invoice_number: 'VB-NONE' }),
+      ],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+
+    renderPage()
+
+    const row = (number: string) => within(screen.getByText(number).closest('tr') as HTMLElement)
+    expect(row('VB-DOC').getByRole('img', { name: deFinance.purchaseBills.list.hasDocument })).toBeInTheDocument()
+    expect(row('VB-NONE').queryByRole('img', { name: deFinance.purchaseBills.list.hasDocument })).not.toBeInTheDocument()
+  })
+
+  it('WHEN "Ohne Beleg" is tapped THEN the list asks for bills without a document, a second tap clears (AUT-3266)', () => {
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+    renderPage()
+    const chip = screen.getByRole('button', { name: deFinance.purchaseBills.list.withoutDocument })
+    const filters = () => asMock(purchaseListApi.usePurchaseInvoiceListState).mock.lastCall?.[0].filters
+
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(filters()).toContainEqual({ field: 'document', value: 'missing' })
+
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(filters()).not.toContainEqual(expect.objectContaining({ field: 'document' }))
+  })
+
   it('deletes a draft bill after confirmation', async () => {
     mutateAsync.mockResolvedValue('bill-draft')
     asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({

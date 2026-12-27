@@ -4,6 +4,7 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { mockSetupDone } from './utils/tenant-setup-mock'
 
 // AUT-2847: a donut segment opens exactly its rows, with a visible and removable filter.
 const PARTS = [
@@ -23,6 +24,7 @@ const BRAND_DONUT = {
 }
 
 async function openDashboard(page: Page) {
+  await mockSetupDone(page)
   const errors = trackErrors(page)
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => route.fulfill(json({ data: [BRAND_DONUT] })))

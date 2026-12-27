@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { A11Y_SMOKE_ROUTES } from './utils/a11y-smoke-routes';
+import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock';
 
 /**
  * AUT-2281: the theme provider renders no inline script, so React 19 logs no
@@ -21,6 +22,7 @@ function trackConsoleErrors(page: Page): string[] {
 
 test.describe('No console errors from the theme provider (AUT-2281)', () => {
   test('WHEN the dashboard loads THEN there is no console error', async ({ page }, testInfo) => {
+    await routeSetupStatus(page, mockSetupStatus(SETUP_STEP_IDS));
     const errors = trackConsoleErrors(page);
     await new AutoCorePage(page, 'Dashboard').navigate('/dashboard');
     await expect(page.locator('main')).toBeVisible();

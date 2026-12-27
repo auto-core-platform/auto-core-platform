@@ -1302,6 +1302,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['employee_identity', 'task_assignment', 'business_state'],
   ),
+  'MechanicController.undoTaskAction': op(
+    'mechanic.task.start',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment', 'business_state'],
+  ),
   'MechanicController.saveDiagnostics': op(
     'mechanic.task.diagnostics.save',
     TECH_ONLY,

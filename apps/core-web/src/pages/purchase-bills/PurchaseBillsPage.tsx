@@ -9,6 +9,7 @@ import { useAccess } from '@/access/use-access'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import {
     PURCHASE_INVOICE_STATUS_FILTERS,
+    purchaseInvoiceDocumentFilter,
     purchaseInvoiceDueFilter,
     purchaseInvoiceStatusFilter,
     purchaseInvoiceVendorFilter,
@@ -24,6 +25,7 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { usePurchaseBillStatusLabel } from './purchase-bill-status'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { MissingGoodsMark } from './MissingGoodsMark'
+import { PurchaseBillDocumentMark, WithoutDocumentChip } from './PurchaseBillDocumentListControls'
 import { parseLocalDate } from '@/lib/date-utils'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
 import { resolveListSearch } from '@/api/data-table-query'
@@ -102,6 +104,7 @@ export default function PurchaseBillsPage() {
             cell: ({ row }) => (
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{row.original.vendor_invoice_number}</span>
+                    <PurchaseBillDocumentMark bill={row.original} />
                     <MissingGoodsMark bill={row.original} />
                 </div>
             ),
@@ -256,6 +259,10 @@ export default function PurchaseBillsPage() {
                             statuses={PURCHASE_INVOICE_STATUS_FILTERS}
                             active={purchaseInvoiceStatusFilter(queryParams)}
                             onChange={(status) => tableState.setColumnFilters((previous) => withColumnFilter(withColumnFilter(previous, 'due', undefined), 'status', status))}
+                        />
+                        <WithoutDocumentChip
+                            active={purchaseInvoiceDocumentFilter(queryParams)}
+                            onChange={(value) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'document', value))}
                         />
                         <VendorCombobox
                             value={purchaseInvoiceVendorFilter(queryParams)}
