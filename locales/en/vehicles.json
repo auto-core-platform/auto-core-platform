@@ -108,8 +108,7 @@
       "serviceOrderNumber": "Service Order #",
       "createdAt": "Created",
       "scheduledAt": "Appointment",
-      "work": "Work",
-      "odometer": "Mileage"
+      "work": "Work"
     },
     "orderTypes": {
       "sales": "Sales",

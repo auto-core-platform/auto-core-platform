@@ -281,6 +281,9 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     await expect(panel.getByText('WO-2026-1066')).toBeInViewport()
     await expect(panel.getByText('In Bearbeitung', { exact: true })).toBeInViewport()
     await expect(panel.getByText('Abgeschlossen', { exact: true })).toBeInViewport()
+    // AUT-3637: mileage, work and the total fit next to each other without scrolling the table.
+    await expect(panel.getByText('145.000 km')).toBeInViewport()
+    await expect(panel.getByRole('cell', { name: /150,00/ })).toBeInViewport({ ratio: 1 })
     await testInfo.attach('vehicle-work-orders-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',

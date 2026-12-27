@@ -108,8 +108,7 @@
       "serviceOrderNumber": "Werkstattauftrag Nr.",
       "createdAt": "Angelegt",
       "scheduledAt": "Termin",
-      "work": "Arbeiten",
-      "odometer": "km-Stand"
+      "work": "Arbeiten"
     },
     "orderTypes": {
       "sales": "Verkauf",

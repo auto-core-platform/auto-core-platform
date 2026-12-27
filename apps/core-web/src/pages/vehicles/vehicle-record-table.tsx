@@ -115,16 +115,19 @@ type NavigableRowProps = {
   to: string
   ariaLabel: string
   number: string
+  /** Second line in the first cell. */
+  note?: ReactNode
   children: ReactNode
 }
 
-export function NavigableRow({ to, ariaLabel, number, children }: NavigableRowProps) {
+export function NavigableRow({ to, ariaLabel, number, note, children }: NavigableRowProps) {
   return (
     <TableRow className='relative hover:bg-accent/50'>
       <TableCell className='font-medium'>
         <Link to={to} aria-label={ariaLabel} className={ROW_LINK_CLASS}>
           {number}
         </Link>
+        {note && <div className='font-normal tabular-nums text-muted-foreground'>{note}</div>}
       </TableCell>
       {children}
     </TableRow>

@@ -17,7 +17,7 @@ function OrderWork({ match: { order, positions } }: { match: OrderMatch }) {
 
   return (
     <>
-      <p className='break-words'>{getOrderWork(order) || t('common:placeholders.missing')}</p>
+      <p className='break-words'>{getOrderWork(order) || t('placeholders.missing', { ns: 'common' })}</p>
       {issue && (
         <p className='line-clamp-2 break-words text-muted-foreground'>{t('detail.work.issue', { text: issue })}</p>
       )}
@@ -32,8 +32,7 @@ function OrderWork({ match: { order, positions } }: { match: OrderMatch }) {
 
 function useOdometerText() {
   const { t } = useTranslation('vehicles')
-  return (km: number | null | undefined) =>
-    km == null ? t('common:placeholders.missing') : t('detail.work.odometer', { km: formatNumber(km) })
+  return (km: number) => t('detail.work.odometer', { km: formatNumber(km) })
 }
 
 function ServiceOrderTableRow({ match }: { match: OrderMatch }) {
@@ -46,13 +45,13 @@ function ServiceOrderTableRow({ match }: { match: OrderMatch }) {
       to={`/workshop/orders/${order.id}`}
       ariaLabel={t('detail.aria.openServiceOrder', { number: order.order_number ?? order.id })}
       number={order.order_number ?? `#${order.id}`}
+      note={order.odometer != null && odometerText(order.odometer)}
     >
       <TableCell>{formatDate(order.createdAt)}</TableCell>
       <TableCell>{formatDate(order.scheduled_start_at)}</TableCell>
-      <TableCell className='min-w-48 whitespace-normal'>
+      <TableCell className='min-w-40 whitespace-normal'>
         <OrderWork match={match} />
       </TableCell>
-      <TableCell className='tabular-nums'>{odometerText(order.odometer)}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
       <TableCell className='text-right'>{formatCurrency(getWorkshopOrderTotal(order))}</TableCell>
     </NavigableRow>
@@ -101,7 +100,6 @@ export function VehicleServiceOrders({ history }: { history: HistoryPages<Vehicl
         t('detail.tables.createdAt'),
         t('detail.tables.scheduledAt'),
         t('detail.tables.work'),
-        t('detail.tables.odometer'),
         t('detail.tables.status'),
         t('detail.tables.total'),
       ]}
