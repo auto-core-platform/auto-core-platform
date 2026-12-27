@@ -25227,6 +25227,8 @@ export interface components {
             /** Format: uuid */
             workshop_task_id: string;
             finding_text: string;
+            /** @description Name of the mechanic who sent the finding. */
+            mechanic_name: string | null;
             media: components["schemas"]["WorkshopMechanicFindingMediaDto"][];
             summary: string | null;
             /** @description Lines the mechanic proposed with the finding. Approving the proposal does not add them to the task. */

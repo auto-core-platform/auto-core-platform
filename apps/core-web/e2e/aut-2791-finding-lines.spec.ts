@@ -48,9 +48,10 @@ test('WHEN the advisor opens the finding on the supervision card THEN both lines
   expect(errors, 'console or network errors').toEqual([])
 })
 
-type Scenario = { patchStatus?: number; adopted?: boolean; blockingPart?: boolean; viewport: { width: number; height: number } }
+type Scenario = { patchStatus?: number; adopted?: boolean; blockingPart?: boolean; open?: boolean; viewport: { width: number; height: number } }
 
-async function openOrder(page: Page, { patchStatus = 200, adopted = false, blockingPart = false }: Scenario) {
+async function openOrder(page: Page, { patchStatus = 200, adopted = false, blockingPart = false, open = false }: Scenario) {
+  let status = open ? 'PENDING' : 'APPROVED'
   const existing = {
     id: 'line-existing',
     type: 'PART',
@@ -66,24 +67,27 @@ async function openOrder(page: Page, { patchStatus = 200, adopted = false, block
   const tasks = () => [{ id: TASK_ID, title: 'Fahrwerk prüfen', done: false, status: 'IN_PROGRESS', lineItemsVersion: 3, lineItems, mechanicNotes: '' }]
   await mockWorkshopOrderDetail(page, { id: ORDER_ID, orderNumber: 'WO-2026-0071', status: 'IN_PROGRESS', tasks: tasks() })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
-    route.fulfill(json(createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0071', status: 'IN_PROGRESS', tasks: tasks() }))),
+    route.fulfill(json({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0071', status: 'IN_PROGRESS', tasks: tasks() }), callback_phone: '+43 660 1234567' })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals/p-lines/reject'), (route) => {
+    status = 'REJECTED'
+    return route.fulfill(json({ id: 'p-lines', status }))
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/mechanic-findings`), (route) =>
     route.fulfill(
       json({
-        data: [
-          {
+        data: (status === 'REJECTED' ? [] : [null]).map(() => ({
             proposal_id: 'p-lines',
             trace_id: 't1',
-            status: 'APPROVED',
+            status,
+            mechanic_name: 'Lukas Hofer',
             workshop_task_id: TASK_ID,
             finding_text: FINDING,
             summary: null,
             media: [],
             proposed_line_items: LINES.map((l) => ({ ...l, labor_operation_id: null })),
-            created_at: '2026-10-04T12:00:00.000Z',
-          },
-        ],
+            created_at: '2026-10-04T08:42:00.000Z',
+        })),
       }),
     ),
   )
@@ -162,5 +166,44 @@ test('WHEN the order page has a blocking part and an open finding THEN Cmd+K lis
   await expect(page.getByRole('option', { name: copy.adoptAction })).toBeVisible()
   await expect(page.getByRole('option', { name: new RegExp(deWorkshop.partBlockers.issue) })).toBeVisible()
   await testInfo.attach('finding-adopt-palette-both-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors, 'console or network errors').toEqual([])
+})
+
+const banner = deWorkshop.openFindings.banner
+
+test('WHEN the order has an open finding THEN mechanic, time, task and the three answers show without scrolling at 1440x900', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const errors = trackErrors(page)
+  await openOrder(page, { open: true, viewport: { width: 1440, height: 900 } })
+
+  const finding = page.getByTestId('open-finding-p-lines')
+  await expect(finding).toContainText('Lukas Hofer, 04.10.2026, 10:42, Fahrwerk prüfen')
+  await expect(finding).toContainText(FINDING)
+  await expect(finding.getByRole('button', { name: banner.accept })).toBeInViewport({ ratio: 1 })
+  await expect(finding.getByRole('link', { name: banner.call })).toBeInViewport({ ratio: 1 })
+  await expect(finding.getByRole('button', { name: banner.reject })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('mechanic-finding-p-lines')).toHaveCount(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await testInfo.attach('open-finding-banner-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors, 'console or network errors').toEqual([])
+})
+
+test('WHEN the advisor rejects the open finding on a phone THEN the dialog asks for a reason and the finding leaves the top of the order', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const errors = trackErrors(page)
+  await openOrder(page, { open: true, viewport: { width: 375, height: 812 } })
+
+  const finding = page.getByTestId('open-finding-p-lines')
+  for (const control of [finding.getByRole('button', { name: banner.accept }), finding.getByRole('link', { name: banner.call }), finding.getByRole('button', { name: banner.reject })]) {
+    expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  }
+  await expectNoPageScroll(page)
+  await finding.getByRole('button', { name: banner.reject }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel(banner.reasonLabel)).toBeVisible()
+  await testInfo.attach('open-finding-reject-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await dialog.getByRole('button', { name: banner.rejectConfirm, exact: true }).click()
+
+  await expect(page.getByTestId('open-findings-banner')).toHaveCount(0)
   expect(errors, 'console or network errors').toEqual([])
 })
