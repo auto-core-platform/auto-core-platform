@@ -7,6 +7,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { getGlobalSearchQuickActionSections } from '@/components/global-search/global-search-quick-actions-data'
 import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { todayInputValue } from '@/lib/date-utils'
+import { formatCurrency } from '@/lib/format'
 import deTasks from '../../../../../locales/de/tasks.json' with { type: 'json' }
 import { MyTasksCard } from './MyTasksCard'
 import { RecordTasksCard } from './RecordTasksCard'
@@ -285,3 +286,34 @@ describe('permissions', () => {
     expect(hrefs).toContain('/vehicles/v-1?action=task.create')
   })
 })
+
+describe('open points of closed register days (AUT-4491)', () => {
+  it('shows one linked line each for the second person and the terminal difference', async () => {
+    mocks.mine = query({
+      tasks: [],
+      follow_ups: [],
+      for_reassignment: [],
+      cash_items: [
+        { id: 'c-1', kind: 'SECOND_PERSON', register_name: 'Theke', closing_number: 3, amount: '-50.00' },
+        { id: 'c-1', kind: 'TERMINAL_DIFFERENCE', register_name: 'Theke', closing_number: 3, amount: '-20.00' },
+      ],
+    })
+    renderAt('/', <MyTasksCard />)
+
+    const list = await screen.findByRole('list', { name: deTasks.cash.title })
+    const lines = within(list).getAllByRole('link')
+    const line = (template: string, amount: number) =>
+      template
+        .replace('{{register}}', 'Theke')
+        .replace('{{number}}', '3')
+        .replace('{{amount}}', formatCurrency(amount))
+        .replace(/\s/g, ' ')
+    expect(lines.map((link) => link.textContent?.replace(/\s/g, ' '))).toEqual([
+      line(deTasks.cash.SECOND_PERSON, -50),
+      line(deTasks.cash.TERMINAL_DIFFERENCE, -20),
+    ])
+    expect(lines.map((link) => link.getAttribute('href'))).toEqual(['/finance/cash-book', '/finance/cash-book'])
+    expect(screen.queryByText(deTasks.empty)).not.toBeInTheDocument()
+  })
+})
+

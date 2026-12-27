@@ -454,6 +454,19 @@ export class WorkshopTaskResponseDto {
   })
   from_recall?: boolean;
 
+  @ApiProperty({
+    required: false,
+    description: 'AUT-3204: §57a inspection task, independent of the title.',
+  })
+  is_pickerl?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Order detail and order-edit responses: the task carries the §57a preparation checklist.',
+  })
+  has_pickerl_checklist?: boolean;
+
   @ApiProperty({ type: [WorkshopTaskLineItemResponseDto], required: false })
   line_items?: WorkshopTaskLineItemResponseDto[];
 

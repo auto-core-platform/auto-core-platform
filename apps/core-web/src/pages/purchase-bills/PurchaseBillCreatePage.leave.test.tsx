@@ -32,7 +32,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const text = deFinance.purchaseBills
-const draft = { id: 'bill-9', vendor_invoice_number: 'RE-9', status: 'DRAFT', lines: [], total_amount: '12.00' }
+const draft = { id: 'bill-9', vendor_invoice_number: 'RE-9', status: 'DRAFT', draft_revision: 3, lines: [], total_amount: '12.00' }
 
 let create: ReturnType<typeof vi.fn>
 let update: ReturnType<typeof vi.fn>
@@ -211,6 +211,23 @@ describe('new purchase bill: automatic draft (AUT-3262)', () => {
       expect.objectContaining({ id: 'bill-9', payload: expect.objectContaining({ vendorInvoiceNumber: 'RE-9a' }) }),
     )
     expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN someone else saved the new draft first THEN the conflict shows and "reload" opens the bill', async () => {
+    let finish: (value: unknown) => void = () => {}
+    create.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+    update.mockRejectedValue({ status: 409, data: { code: 'PURCHASE_INVOICE_STALE' } })
+    asMock(purchaseApi.usePurchaseInvoice).mockReturnValue({ data: undefined, refetch: vi.fn().mockResolvedValue({}) })
+    await fillBill()
+    await wait(AUTO_CREATE_DELAY_MS + 100)
+    fireEvent.change(numberField(), { target: { value: 'RE-9a' } })
+    await act(async () => finish(draft))
+    await wait(2000)
+
+    expect(update.mock.calls[0][0].payload).toMatchObject({ expectedRevision: 3 })
+    fireEvent.click(screen.getByRole('button', { name: text.conflict.reload }))
+    await wait(100)
+    expect(address()).toBe('/purchase-bills/bill-9')
   })
 
   it('WHEN the page is left while the draft is created THEN the late answer does not pull the user back', async () => {

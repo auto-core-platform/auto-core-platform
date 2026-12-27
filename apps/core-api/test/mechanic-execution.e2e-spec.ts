@@ -378,6 +378,59 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(404);
   });
 
+  it('AUT-3207: the workshop note reaches task and queue, internal notes stay in the office', async () => {
+    const officeToken = createTestAuthToken(
+      app.get<AuthService>(AuthService),
+      fixtureTenant,
+    );
+    const patchOrder = (token: string, body: object) =>
+      request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    const readAsMechanic = async () => {
+      const get = (path: string) =>
+        request(app.getHttpServer())
+          .get(`/api/mechanic/${path}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+      const detail = await get(`tasks/${taskId}`);
+      const queue = await get('queue');
+      return {
+        detail: detail.body,
+        card: queue.body.data.find(
+          (t: { taskId: string }) => t.taskId === taskId,
+        ),
+      };
+    };
+
+    const empty = await readAsMechanic();
+    expect(empty.detail.workshopNote).toBeNull();
+    expect(empty.card.hasWorkshopNote).toBe(false);
+
+    await patchOrder(authToken, { workshopNote: 'nope' }).expect(403);
+    await patchOrder(officeToken, { workshopNote: 'x'.repeat(2001) }).expect(
+      400,
+    );
+    await patchOrder(officeToken, {
+      workshopNote: 'Radschloss im Handschuhfach',
+      notes: 'Kulanz 20 Prozent',
+    }).expect(200);
+
+    const seen = await readAsMechanic();
+    expect(seen.detail.workshopNote).toBe('Radschloss im Handschuhfach');
+    expect(seen.card.hasWorkshopNote).toBe(true);
+    expect(JSON.stringify(seen)).not.toContain('Kulanz');
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { tenant_id: true, workshop_note: true },
+    });
+    expect(stored).toEqual({
+      tenant_id: tenantId,
+      workshop_note: 'Radschloss im Handschuhfach',
+    });
+  });
+
   it.each(['queue', 'task detail'])(
     'GET %s rejects non-TECH token with 403',
     async (endpoint) => {
@@ -570,6 +623,34 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(second.body.status).toBe('PENDING');
     expect(second.body.createdAt).toBe(first.body.createdAt);
     expect(await countPendingFindings(dedupTaskId)).toBe(1);
+  });
+
+  it('POST /tasks/:taskId/findings with safety_defect records one open defect (AUT-3197)', async () => {
+    const safetyTaskId = await createFindingTask(
+      'Safety defect',
+      'Ball joint on the left is worn out',
+    );
+    const send = (commandId: string) =>
+      request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${safetyTaskId}/findings`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ command_id: commandId, safety_defect: true })
+        .expect(201);
+
+    const first = await send('51500000-0000-4000-8000-0000000a3197');
+    await send('51500000-0000-4000-8000-0000000b3197');
+
+    const rows = await prisma.workshopSafetyDefect.findMany({
+      where: { tenant_id: tenantId, workshop_task_id: safetyTaskId },
+    });
+    expect(rows).toEqual([
+      expect.objectContaining({
+        proposal_id: first.body.proposalId,
+        workshop_order_id: orderId,
+        finding_text: 'Ball joint on the left is worn out',
+        customer_informed: null,
+      }),
+    ]);
   });
 
   it('POST /tasks/:taskId/findings with changed notes creates a new proposal', async () => {

@@ -22,7 +22,7 @@ describe('useWorkshopPickerlPrompt', () => {
 
   it('sends no inspection request and offers no prompt while capabilities are unavailable', () => {
     const order = { vehicle: { id: 'v1' } } as WorkshopOrder
-    const tasks = [{ id: 't1', title: '§57a Begutachtung', status: 'DONE' }] as WorkshopTask[]
+    const tasks = [{ id: 't1', title: '§57a Begutachtung', is_pickerl: true, status: 'DONE' }] as WorkshopTask[]
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const { result } = renderHook(() => useWorkshopPickerlPrompt(order, tasks), {
       wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
@@ -35,7 +35,7 @@ describe('useWorkshopPickerlPrompt', () => {
   describe('with the pickerl capability', () => {
     const order = { vehicle: { id: 'v1' } } as WorkshopOrder
     const tasks = [
-      { id: 't1', title: '§57a Begutachtung', status: 'DONE', updatedAt: '2026-12-06T10:00:00.000Z' },
+      { id: 't1', title: '§57a Begutachtung', is_pickerl: true, status: 'DONE', updatedAt: '2026-12-06T10:00:00.000Z' },
     ] as WorkshopTask[]
 
     function renderPrompt(records: Array<Record<string, unknown>>) {

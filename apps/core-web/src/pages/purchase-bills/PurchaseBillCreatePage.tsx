@@ -11,7 +11,8 @@ function useAutomaticDraft(formId: string) {
     // A reload (or back/forward) after the automatic draft opens that bill.
     const [reopenedDraftId] = useState(() => searchParams.get('draft'))
     const [created, setCreated] = useState<PurchaseInvoice>()
-    const { data: saved } = usePurchaseInvoice(created?.id ?? '')
+    const { data: saved, refetch } = usePurchaseInvoice(created?.id ?? '')
+    const navigate = useNavigate()
     const mounted = useRef(true)
     useEffect(() => {
         mounted.current = true
@@ -27,7 +28,13 @@ function useAutomaticDraft(formId: string) {
         setSearchParams({ draft: invoice.id }, { replace: true, state: { formId } })
     }
 
-    return { reopenedDraftId, draft: created && (saved ?? created), handleDraftCreated }
+    const draft = created && (saved ?? created)
+    // Also a draft that was posted or returned meanwhile belongs on its own page.
+    const redirectId = reopenedDraftId ?? (saved && saved.status !== 'DRAFT' ? saved.id : null)
+    // AUT-3259: after a save conflict the stored bill is fetched and opened on its own page.
+    const reload = () => void refetch().then(() => navigate(`/purchase-bills/${draft?.id}`, { replace: true }))
+
+    return { redirectId, draft, reload, handleDraftCreated }
 }
 
 function NewPurchaseBill({ formId }: { formId: string }) {
@@ -38,13 +45,13 @@ function NewPurchaseBill({ formId }: { formId: string }) {
     // AUT-2585: the vendor is fetched by id (not found in the first list page); an unknown or foreign id leaves the field empty.
     const { data: presetVendor, isLoading } = useVendor(vendorIdParam)
     const presetVendorId = presetVendor && presetVendor.is_active !== false ? presetVendor.id : ''
-    const { reopenedDraftId, draft, handleDraftCreated } = useAutomaticDraft(formId)
+    const { redirectId, draft, reload, handleDraftCreated } = useAutomaticDraft(formId)
 
     const handleSuccess = (invoice: PurchaseInvoice) => {
         navigate(`/purchase-bills/${invoice.id}`)
     }
 
-    if (reopenedDraftId) return <Navigate to={`/purchase-bills/${reopenedDraftId}`} replace />
+    if (redirectId) return <Navigate to={`/purchase-bills/${redirectId}`} replace />
     if (vendorIdParam && isLoading) return null
 
     return (
@@ -54,6 +61,7 @@ function NewPurchaseBill({ formId }: { formId: string }) {
             initialReceiptId={presetVendorId ? poIdParam : ''}
             onSuccess={handleSuccess}
             onDraftCreated={handleDraftCreated}
+            onReload={reload}
             onCancel={() => navigate('/purchase-bills')}
         />
     )

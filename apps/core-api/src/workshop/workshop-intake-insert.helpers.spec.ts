@@ -317,6 +317,7 @@ describe('attachPickerlTaskIfRequested', () => {
         tenant_id: 'tenant-1',
         workshop_order_id: 'wo-1',
         title: PICKERL_TASK_TITLE,
+        is_pickerl: true,
       },
     });
     expect(tx.workshopOrder.findFirstOrThrow).toHaveBeenCalledWith({

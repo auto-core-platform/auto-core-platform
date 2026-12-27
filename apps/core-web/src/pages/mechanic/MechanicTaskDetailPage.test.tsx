@@ -43,6 +43,7 @@ const baseTask: MechanicTaskDetail = {
   orderId: ORDER_ID,
   orderNumber: 'WO-2026-0001',
   reportedComplaint: 'Engine light on' as string | null,
+  workshopNote: null as string | null,
   odometer: 80000,
   vehicle: { id: 'v1', make: 'BMW', model: '320d', year: 2022, vin: 'VIN123', plate: 'W-TEST-1' },
   bay: null as { id: string; name: string } | null,
@@ -1369,7 +1370,7 @@ describe('MechanicTaskDetailPage', () => {
     })
 
     it('has no small controls on the Pickerl inspection checklist', () => {
-      setupDefaultMocks(makeTask({ taskTitle: '§57a Begutachtung', taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }))
+      setupDefaultMocks(makeTask({ hasPickerlChecklist: true, taskTitle: '§57a Begutachtung', taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }))
       asMock(mechanicApi.useMechanicTaskChecklist).mockReturnValue({
         isLoading: false,
         isError: false,
@@ -1490,6 +1491,21 @@ describe('MechanicTaskDetailPage live updates (AUT-3186)', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Oil Change')
     expect(screen.queryByText(/nicht gefunden|not found/i)).toBeNull()
+  })
+
+  it('AUT-3207: shows the workshop note above the customer complaint, and no card without one', () => {
+    setupDefaultMocks(makeTask({ workshopNote: 'Wheel lock in the glove box', reportedComplaint: 'Replace brakes' }))
+    const { rerender } = render(page())
+
+    const note = screen.getByTestId('mechanic-workshop-note')
+    expect(note.textContent).toContain('Hinweis an die Werkstatt')
+    expect(note.textContent).toContain('Wheel lock in the glove box')
+    const complaint = screen.getByText('Replace brakes')
+    expect(note.compareDocumentPosition(complaint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    setupDefaultMocks(makeTask({ workshopNote: null }))
+    rerender(page())
+    expect(screen.queryByTestId('mechanic-workshop-note')).toBeNull()
   })
 
   it('takes over a changed complaint and keeps the typed, unsaved note', () => {

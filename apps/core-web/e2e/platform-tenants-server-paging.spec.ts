@@ -21,6 +21,7 @@ const ALL = Array.from({ length: 150 }, (_, index) => {
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
     memberCount: 1,
+    hasOwner: true,
     onboarding: mockOnboarding(),
     createdAt: NOW,
     updatedAt: NOW,

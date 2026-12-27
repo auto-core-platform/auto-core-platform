@@ -7,8 +7,7 @@ import {
   isTransferTransactionType,
   type ValuationState,
 } from './inventory-valuation.math.js';
-import { isRevaluationGegenbuchung } from './revalue-unvalued-adjustments.plan.js';
-import { MANUAL_RECEIPT_REVERSAL_REFERENCE } from './manual-receipt-reversal.js';
+import { toValuationBooking } from './inventory-valuation-replay.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -581,15 +580,7 @@ export class InventoryValuationService {
           lastSeq: row.seq,
         };
 
-        const step = applyValuationStep(current.state, {
-          type: row.type,
-          quantity: row.quantity,
-          costBasis: row.cost_basis,
-          isReversal: row.reversal_of_transaction_id !== null,
-          revaluationGegenbuchung: isRevaluationGegenbuchung(row),
-          receiptReversal:
-            row.reference_id === MANUAL_RECEIPT_REVERSAL_REFERENCE,
-        });
+        const step = applyValuationStep(current.state, toValuationBooking(row));
 
         current.state = step.state;
         current.asOf = row.createdAt;

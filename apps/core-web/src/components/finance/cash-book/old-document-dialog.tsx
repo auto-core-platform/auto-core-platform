@@ -133,7 +133,7 @@ function useOldSubmit({ siteId, registerId, onClose, onBooked }: Props, paid: Re
   return { submit, pending: book.isPending, error, aml, confirmAml }
 }
 
-function AmlNotice({ confirmed, onConfirm }: { confirmed: boolean; onConfirm: (value: boolean) => void }) {
+export function AmlNotice({ confirmed, onConfirm }: { confirmed: boolean; onConfirm: (value: boolean) => void }) {
   const { t } = useTranslation('finance')
   return (
     <label className="flex min-h-11 items-center gap-2 text-sm">

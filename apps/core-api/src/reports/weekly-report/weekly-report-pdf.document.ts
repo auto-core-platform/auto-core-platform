@@ -104,10 +104,15 @@ function kpiBlocks(kpis: WeeklyReportData['workshop_kpis']): TypstBlock[] {
           label: 'Abgeschlossene Aufträge (KPI)',
           value: String(totals.closed_orders),
         },
-        {
-          label: 'Teileumschlag',
-          value: formatNumberString(kpis.parts_turnover.turnover),
-        },
+        // Absent without stock.cost.read (AUT-3137).
+        ...(kpis.parts_turnover
+          ? [
+              {
+                label: 'Teileumschlag',
+                value: formatNumberString(kpis.parts_turnover.turnover),
+              },
+            ]
+          : []),
       ],
     },
   ];
