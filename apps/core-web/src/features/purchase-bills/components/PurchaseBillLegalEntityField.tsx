@@ -9,7 +9,7 @@ import { useMySites } from '@/api/sites'
 import { useAssignPurchaseInvoiceLegalEntity } from '@/api/usePurchaseInvoices'
 import { i18n } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
-import { setLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
+import { pickLegalEntity, setLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
 
 function LegalEntitySelect({
   value,
@@ -63,7 +63,9 @@ export function PurchaseBillLegalEntityField() {
   useEffect(() => {
     if (!choice && siteEntityId) setLegalEntityChoice(siteEntityId)
   }, [choice, siteEntityId])
-  return <LegalEntitySelect value={choice} onChange={setLegalEntityChoice} referenceEntityId={siteEntityId} />
+  return (
+    <LegalEntitySelect value={choice} onChange={(next) => pickLegalEntity(next, siteEntityId)} referenceEntityId={siteEntityId} />
+  )
 }
 
 /** Legal entity of a saved bill, also after posting: saves at once (AUT-2882). */

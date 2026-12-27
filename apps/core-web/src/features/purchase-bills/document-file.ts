@@ -63,3 +63,11 @@ export function moveBillPage(pages: File[], index: number, step: -1 | 1): File[]
     ;[next[index], next[target]] = [next[target], next[index]]
     return next
 }
+
+/**
+ * What the automatic draft uploads with it: one finished file. Camera photos may still get further pages, and a
+ * later upload would replace the earlier ones, so they wait for the upload button (AUT-3268).
+ */
+export function autoUploadPages(pages: File[]): File[] {
+    return pages.length === 1 && !isCameraPhoto(pages[0]) ? pages : []
+}

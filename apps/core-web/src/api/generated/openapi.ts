@@ -15348,6 +15348,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-register-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Germany: export files and untransferred closings of a site (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["GermanExportController_list"];
+        put?: never;
+        /** Germany: create the DSFinV-K file and the TSE export of a period (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["GermanExportController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-register-exports/{fileId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Germany: download an archived file (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["GermanExportController_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-register-exports/closings/{closingId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Germany: send a refused closing to the DSFinV-K service again (OWNER/ADMIN) */
+        post: operations["GermanExportController_resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -36119,11 +36171,14 @@ export interface components {
              * @example 700.00
              */
             amount?: string;
+            /** @description Trimmed, not blank. */
             externalReceiptNumber?: string;
             /** Format: date */
             externalReceiptDate?: string;
+            /** @description Book although the receipt date or number raised PAYMENT_CONFIRMATION_REQUIRED. */
+            confirmWarnings?: boolean;
         };
-        RecordTransferPaymentDto: {
+        ConfirmableTransferPaymentDto: {
             /** Format: uuid */
             idempotencyKey: string;
             /**
@@ -36140,6 +36195,8 @@ export interface components {
             reference: string;
             /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
             fromFinancer?: boolean;
+            /** @description Book although the date raised PAYMENT_CONFIRMATION_REQUIRED. */
+            confirmWarnings?: boolean;
         };
         ReverseRecordedTransferDto: {
             /** @description Trimmed, not empty. */
@@ -36832,6 +36889,49 @@ export interface components {
             reason: string;
             /** @description Cash of EUR 10,000 or more. */
             amlConfirmed?: boolean;
+        };
+        GermanClosingTransferDto: {
+            closingId: string;
+            registerName: string;
+            number: number;
+            /** @example 2027-01-31 */
+            businessDay: string;
+            /** @enum {string} */
+            state: "PENDING" | "SENT" | "ERROR";
+            /** @description ERROR: the reason of the provider. Else NOT_CONFIGURED or UNAVAILABLE after a failed attempt. */
+            error: string | null;
+        };
+        GermanArchiveDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "TSE" | "DSFINVK";
+            /** @description "YYYY-MM" monthly, "FINAL" before the TSS ended, else null. */
+            month: string | null;
+            from: string | null;
+            to: string | null;
+            /** @enum {string} */
+            state: "REQUESTED" | "READY" | "FAILED";
+            /** @enum {string|null} */
+            failure: "NOT_CONFIGURED" | "UNAVAILABLE" | "REJECTED" | "EXPORT_FAILED" | "CLOSINGS_NOT_TRANSFERRED" | null;
+            /** @description SHA-256 */
+            checksum: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GermanExportOverviewDto: {
+            /** @description Closings of the site that are not COMPLETED yet. */
+            closings: components["schemas"]["GermanClosingTransferDto"][];
+            /** @description Newest first. */
+            files: components["schemas"]["GermanArchiveDto"][];
+            nextCursor: string | null;
+            /** @description Every automatic archive that failed, however old. */
+            failedFiles: components["schemas"]["GermanArchiveDto"][];
+        };
+        GermanExportPeriodDto: {
+            /** @example 2027-01-01 */
+            from: string;
+            /** @example 2027-01-31 */
+            to: string;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -64599,7 +64699,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordTransferPaymentDto"];
+                "application/json": components["schemas"]["ConfirmableTransferPaymentDto"];
             };
         };
         responses: {
@@ -66151,6 +66251,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashMovementResultDto"];
+                };
+            };
+        };
+    };
+    GermanExportController_list: {
+        parameters: {
+            query?: {
+                /** @description Last file of the page before. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GermanExportOverviewDto"];
+                };
+            };
+        };
+    };
+    GermanExportController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GermanExportPeriodDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GermanExportOverviewDto"];
+                };
+            };
+        };
+    };
+    GermanExportController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    GermanExportController_resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closingId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GermanExportOverviewDto"];
                 };
             };
         };

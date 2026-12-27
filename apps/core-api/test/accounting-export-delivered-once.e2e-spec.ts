@@ -214,6 +214,7 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
       bookingDate: pastDay(1, 10),
       amount: '119.00',
       reference: 'Transfer',
+      confirmWarnings: true,
     }).expect(201);
   };
 

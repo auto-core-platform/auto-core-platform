@@ -266,7 +266,7 @@ describe('German register setup (e2e)', () => {
 
     const pending = await decommission(workshopId);
     expect(pending.status).toBe(409);
-    expect(pending.body.code).toBe('CASH_REGISTER_TSE_EXPORT_PENDING');
+    expect(pending.body.code).toBe('CASH_REGISTER_CLOSINGS_NOT_TRANSFERRED');
     expect([...tse.fake.tss.values()][0].state).toBe('INITIALIZED');
     const list = await send('get', '');
     expect(list.body.registers[0]).toMatchObject({
@@ -274,6 +274,13 @@ describe('German register setup (e2e)', () => {
       tse: { endPending: true },
     });
 
+    // AUT-4495: the closing reaches the DSFinV-K service before the TSS ends.
+    tse.dsfinvk.completeClosings();
+    const exporting = await decommission(workshopId);
+    expect(exporting.body.code).toBe('CASH_REGISTER_TSE_EXPORT_PENDING');
+    tse.dsfinvk.completeExports();
+    const tsePending = await decommission(workshopId);
+    expect(tsePending.body.code).toBe('CASH_REGISTER_TSE_EXPORT_PENDING');
     const [unit] = await units();
     tse.fake.completeExport(unit.export_id!);
     const done = await decommission(workshopId);
@@ -285,6 +292,14 @@ describe('German register setup (e2e)', () => {
     expect(Buffer.from(stored.export_content!).toString()).toBe('TAR');
     expect(stored.export_sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(stored.disabled_at).not.toBeNull();
+    const archived = await suite.tenantPrisma.germanRegisterArchive.findMany({
+      where: { tenant_id: suite.tenant.tenantId, state: 'READY' },
+      orderBy: { kind: 'asc' },
+    });
+    expect(archived.map((file) => [file.kind, file.month])).toEqual([
+      ['TSE', 'FINAL'],
+      ['DSFINVK', `FINAL:${stored.provider_tss_id}`],
+    ]);
   });
 
   it('WHEN a new register follows a retired unit THEN it gets a new unit', async () => {

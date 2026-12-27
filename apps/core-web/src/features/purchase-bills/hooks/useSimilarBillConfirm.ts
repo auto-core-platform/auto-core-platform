@@ -30,10 +30,17 @@ export function useSimilarBillConfirm({ documentTotal, lines, ...bill }: Entered
     return new Promise<boolean>((resolve) => setPending({ match, resolve }))
   }
 
+  /** AUT-3262: the silent check before an automatic draft. Any match, or no answer, leaves creating to the user. */
+  const isUnique = async () => {
+    const input = { ...bill, amount: billMatchAmount(documentTotal, lines) }
+    const check = await queryClient.fetchQuery(duplicateBillCheckQuery(input)).catch(() => null)
+    return check !== null && !check.similar && !check.duplicate
+  }
+
   const answer = (createAnyway: boolean) => {
     pending?.resolve(createAnyway)
     setPending(null)
   }
 
-  return { match: pending?.match ?? null, confirm, answer }
+  return { match: pending?.match ?? null, confirm, isUnique, answer }
 }

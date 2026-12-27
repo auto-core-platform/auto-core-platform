@@ -140,6 +140,8 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
       bookingDate,
       amount,
       reference: 'Transfer',
+      // AUT-3327: a day in an earlier export period is before the invoice date.
+      confirmWarnings: true,
     });
 
   const paymentOf = (invoiceId: string) =>

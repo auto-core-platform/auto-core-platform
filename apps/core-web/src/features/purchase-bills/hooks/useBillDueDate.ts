@@ -42,6 +42,7 @@ export function useBillDueDate(params: Params) {
   return {
     dueDate,
     setDueDate,
+    isDueDateTyped: !dueFollows,
     dueSuggestion: !dueFollows && params.vendor && fromTerms !== manual ? fromTerms : null,
     queuedDueDate,
   }
