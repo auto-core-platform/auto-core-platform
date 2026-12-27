@@ -40,30 +40,57 @@ export class VendorListService {
     private readonly prisma: PrismaService,
   ) {}
 
-  /** Search restriction of the offset list and the reason shown per row. */
-  async offsetSearch(
-    search: string,
-    filters: { brandWhere?: Prisma.VendorWhereInput; includeInactive: boolean },
+  /** Adds search and brand restriction to the offset query; `match` adds the reason shown per row. */
+  async restrictOffsetQuery<Q extends { where?: object }>(
+    query: Q,
+    filters: {
+      search?: string;
+      brandWhere?: Prisma.VendorWhereInput;
+      includeInactive: boolean;
+    },
   ) {
-    const tenantId = await this.tenantContext.getTenantId();
+    const { search, brandWhere } = filters;
+    const scope: Prisma.VendorWhereInput = search
+      ? vendorVisibilityWhere(await this.tenantContext.getTenantId(), filters)
+      : {};
+    const searched = await this.searchWith(
+      this.prisma,
+      brandWhere ? { AND: [scope, brandWhere] } : scope,
+      search,
+    );
+    const restrictions = [searched.where, brandWhere].filter(
+      (where) => where !== undefined,
+    );
+    return {
+      args:
+        restrictions.length > 0
+          ? { ...query, where: { AND: [query.where ?? {}, ...restrictions] } }
+          : query,
+      match: searched.match,
+    };
+  }
+
+  /** The search restriction inside `scope` and the reason per row; without a search both change nothing. */
+  private async searchWith(
+    db: Parameters<typeof resolveVendorSearchWhere>[0],
+    scope: Prisma.VendorWhereInput,
+    text: string | undefined,
+  ) {
+    if (!text) {
+      return {
+        where: undefined,
+        match: <T extends { name: string }>(row: T) => row,
+      };
+    }
     const options = await vendorSearchOptions(
       this.tenantContext,
       this.permissions,
     );
-    const visibility = vendorVisibilityWhere(tenantId, filters);
-    const where = await resolveVendorSearchWhere(
-      this.prisma,
-      filters.brandWhere
-        ? { AND: [visibility, filters.brandWhere] }
-        : visibility,
-      search,
-      options,
-    );
     return {
-      where,
+      where: await resolveVendorSearchWhere(db, scope, text, options),
       match: <T extends { name: string }>(row: T) => ({
         ...row,
-        search_match: vendorSearchMatch(row, search, options),
+        search_match: vendorSearchMatch(row, text, options),
       }),
     };
   }
@@ -81,7 +108,11 @@ export class VendorListService {
           query.sortField,
           query.sortDirection,
         );
-        const search = await this.cursorSearch(tx, tenantId, query);
+        const search = await this.searchWith(
+          tx,
+          vendorVisibilityWhere(tenantId, query),
+          query.search,
+        );
         return fetchKeysetListPage(
           {
             endpoint: VENDOR_CURSOR_ENDPOINT,
@@ -130,42 +161,16 @@ export class VendorListService {
       { id: 'VendorController.cappedCount', scope: 'tenant' },
       async ({ tx, tenantId }) => {
         assertNoVendorOffsetParams(query);
-        const search = await this.cursorSearch(tx, tenantId, query);
+        const search = await this.searchWith(
+          tx,
+          vendorVisibilityWhere(tenantId, query),
+          query.search,
+        );
         return cappedVendorListCount(
           tx,
           buildVendorCursorWhere(tenantId, query, search.where),
         );
       },
     );
-  }
-
-  private async cursorSearch(
-    tx: Parameters<typeof resolveVendorSearchWhere>[0],
-    tenantId: string,
-    query: VendorListFilters,
-  ) {
-    const text = query.search;
-    if (!text) {
-      return {
-        where: undefined,
-        match: <T extends { name: string }>(row: T) => row,
-      };
-    }
-    const options = await vendorSearchOptions(
-      this.tenantContext,
-      this.permissions,
-    );
-    return {
-      where: await resolveVendorSearchWhere(
-        tx,
-        vendorVisibilityWhere(tenantId, query),
-        text,
-        options,
-      ),
-      match: <T extends { name: string }>(row: T) => ({
-        ...row,
-        search_match: vendorSearchMatch(row, text, options),
-      }),
-    };
   }
 }

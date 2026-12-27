@@ -257,26 +257,17 @@ export class VendorController {
       ['name', 'email', 'account_number', 'createdAt'],
       [],
     );
-    const search = queryParams.search
-      ? await this.vendorList.offsetSearch(queryParams.search, {
-          brandWhere,
-          includeInactive,
-        })
-      : undefined;
-    const restrictions = [search?.where, brandWhere].filter(
-      (where) => where !== undefined,
-    );
+    const restricted = await this.vendorList.restrictOffsetQuery(prismaQuery, {
+      search: queryParams.search,
+      brandWhere,
+      includeInactive,
+    });
     const result = await this.vendorService.findAll(
-      restrictions.length > 0
-        ? {
-            ...prismaQuery,
-            where: { AND: [prismaQuery.where ?? {}, ...restrictions] },
-          }
-        : prismaQuery,
+      restricted.args,
       includeInactive,
     );
     return {
-      data: search ? result.data.map(search.match) : result.data,
+      data: result.data.map(restricted.match),
       meta: {
         total: result.total,
         page: queryParams.page ?? 1,
