@@ -279,15 +279,15 @@ function VehicleSaleView({
   )
   const expiredReservation = useExpiredReservationGate({
     vehicle,
-    buyerId: form.customer?.id,
-    driverId: existing?.financing?.driver_customer_id,
-    active: !locked,
+    buyer: form.customer,
+    sale: existing,
+    locked,
   })
   const draft = useVehicleSaleAutosave({
     routeSaleId: id,
     existing,
     facts: form.facts,
-    enabled: !locked && !expiredReservation.blocked && form.hasRequiredFacts && form.garantie.valid,
+    enabled: expiredReservation.editable && form.hasRequiredFacts && form.garantie.valid,
     onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })

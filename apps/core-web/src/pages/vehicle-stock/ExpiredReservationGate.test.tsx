@@ -34,10 +34,10 @@ const vehicle = (overrides: Record<string, unknown> = {}) => ({
 }) as unknown as VehicleStockDetail
 
 function Sale({ car, buyerId = 'cust-max', active = true }: { car: VehicleStockDetail; buyerId?: string; active?: boolean }) {
-  const gate = useExpiredReservationGate({ vehicle: car, buyerId, driverId: undefined, active })
+  const gate = useExpiredReservationGate({ vehicle: car, buyer: { id: buyerId }, sale: undefined, locked: !active })
   return (
     <>
-      <p>{gate.blocked ? 'blocked' : 'free'}</p>
+      <p>{gate.editable ? 'free' : 'blocked'}</p>
       {gate.notice}
     </>
   )
@@ -122,6 +122,6 @@ describe('useExpiredReservationGate (AUT-3596)', () => {
   it('WHEN the sale can no longer be edited THEN nothing is asked', () => {
     render(<Sale car={vehicle()} active={false} />)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(screen.getByText('free')).toBeInTheDocument()
+    expect(screen.queryByTestId('expired-reservation-notice')).not.toBeInTheDocument()
   })
 })

@@ -133,24 +133,26 @@ function ExpiredReservationNotice({
 
 /**
  * AUT-3596: selling to another customer while an expired reservation stands asks once whether to release it.
- * `blocked` holds the draft back until then.
+ * `editable` turns false until then, so the draft is not saved into the server's refusal.
  */
 export function useExpiredReservationGate({
   vehicle,
-  buyerId,
-  driverId,
-  active,
+  buyer,
+  sale,
+  locked,
 }: {
   vehicle: VehicleStockDetail | undefined
-  buyerId: string | undefined
-  driverId: string | null | undefined
-  /** False on a sale that can no longer be edited. */
-  active: boolean
+  buyer: { id: string } | null | undefined
+  sale: { financing?: { driver_customer_id: string | null } | null } | undefined
+  /** True on a sale that can no longer be edited. */
+  locked: boolean
 }) {
-  const reservation = active ? blockingExpiredReservation(vehicle, buyerId, driverId, viennaToday()) : null
+  const buyerId = buyer?.id
+  const driverId = sale?.financing?.driver_customer_id
+  const reservation = locked ? null : blockingExpiredReservation(vehicle, buyerId, driverId, viennaToday())
   // Another buyer is another question.
   const notice = reservation && vehicle ? (
     <ExpiredReservationNotice key={buyerId} vehicle={vehicle} reservation={reservation} />
   ) : null
-  return { blocked: reservation !== null, notice }
+  return { editable: !locked && reservation === null, notice }
 }
