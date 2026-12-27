@@ -243,7 +243,7 @@ test.describe('Paper invoice photographed with a phone (AUT-3268)', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/document`), async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       const body = route.request().postDataBuffer()?.toString('latin1') ?? ''
-      uploads.push([...body.matchAll(/name="file"; filename="([^"]+)"/g)].map((match) => match[1]))
+      uploads.push([...body.matchAll(new RegExp('name="file"; filename="([^"]+)"', 'g'))].map((match) => match[1]))
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
