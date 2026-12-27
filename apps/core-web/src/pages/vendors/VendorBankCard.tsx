@@ -87,6 +87,13 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
     setDraftField(field, value)
   }
 
+  /** Field errors where the API names a field, else a toast. */
+  const reportSaveError = (error: unknown) => {
+    const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
+    if (Object.keys(issues).length > 0) setErrors(issues)
+    else toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.bank.saveFailed', { ns: 'finance' })))
+  }
+
   const formRef = useRef<HTMLFormElement>(null)
   const save = async () => {
     // A half-typed date keeps the previous value: show it at the field instead of sending that.
@@ -114,9 +121,7 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
       return true
     } catch (error: unknown) {
       if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return false
-      const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
-      if (Object.keys(issues).length > 0) setErrors(issues)
-      else toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.bank.saveFailed', { ns: 'finance' })))
+      reportSaveError(error)
       return false
     }
   }
