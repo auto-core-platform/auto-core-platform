@@ -631,6 +631,15 @@
     "openHint": "Pay or cancel an open down payment before the final invoice.",
     "loadFailed": "Could not load down payments.",
     "createFailed": "Could not create the down payment.",
+    "cancel": {
+      "legend": "Down payment received: {{amount}}",
+      "choose": "Choose: pay back or keep as credit",
+      "notAllowed": "Only an owner or admin can cancel",
+      "options": {
+        "PAY_BACK": "Credit and pay back",
+        "KEEP_AS_CREDIT": "Keep as credit"
+      }
+    },
     "status": {
       "OPEN": "Open",
       "PAID": "Paid",

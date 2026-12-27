@@ -16,7 +16,9 @@ import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.g
 import {
   DOWN_PAYMENT_E_INVOICE_UNSUPPORTED,
   DOWN_PAYMENT_EXCEEDS_TOTAL,
+  DOWN_PAYMENT_MONEY_STATUSES,
   openDownPaymentWhere,
+  receivedMoney,
   type DownPaymentSource,
 } from '../invoices/down-payment-settlement.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
@@ -142,7 +144,14 @@ export class DownPaymentsService {
         invoice: { site_id: { in: siteIds } },
       },
       include: {
-        invoice: true,
+        invoice: {
+          include: {
+            payments: {
+              where: { status: { in: DOWN_PAYMENT_MONEY_STATUSES } },
+              select: { amount: true },
+            },
+          },
+        },
         settled_invoice: {
           select: { invoice_number: true, fully_credited_at: true },
         },
@@ -169,6 +178,7 @@ export class DownPaymentsService {
           ).toFixed(2),
           tax: margin ? '0.00' : row.invoice.total_tax.toFixed(2),
           gross: row.invoice.total_gross.toFixed(2),
+          received: receivedMoney(row.invoice.payments).toFixed(2),
           status: cancelled
             ? 'CANCELLED'
             : deducted

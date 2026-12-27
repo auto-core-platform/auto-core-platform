@@ -4,6 +4,7 @@ import { VehicleCostResponseInterceptor } from './vehicle-cost-response.intercep
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
+import { CreditNotesModule } from '../credit-notes/credit-notes.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { CommonModule } from '../common/index.js';
 import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-capabilities.module.js';
@@ -97,6 +98,7 @@ import {
     CustomerConsentModule,
     PushModule,
     InventoryModule,
+    CreditNotesModule,
   ],
   controllers: [
     VehiclePurchaseController,

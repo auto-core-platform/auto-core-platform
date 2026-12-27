@@ -9,6 +9,7 @@ import {
   type VehicleSale,
 } from '@/api/vehicle-stock'
 import type { VehicleSaleTradeInHandle } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
+import { DOWN_PAYMENT_STALE_CODE, useDownPaymentCancel } from '@/components/down-payments/down-payment-cancel'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -91,6 +92,11 @@ function cancelAnswers(
   }
 }
 
+/** A deposit a down payment invoice took over is asked about there, not a second time (AUT-4689). */
+function heldDeposit({ reservation_deposit: amount, reservation_deposit_held: held }: VehicleSale) {
+  return held !== false && Number(amount ?? 0) > 0 ? String(amount) : null
+}
+
 /** Mounted only while the dialog is open, so the reason starts empty each time. */
 function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: Props & { sale: VehicleSale }) {
   const { t } = useTranslation('vehicleStock')
@@ -101,9 +107,11 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
   const [internalOrder, setInternalOrder] = useState<InternalOrderResolution | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const cancel = useCancelVehicleSale()
-  const deposit = Number(sale.reservation_deposit ?? 0) > 0 ? String(sale.reservation_deposit) : null
+  const deposit = heldDeposit(sale)
   const orderNumber = openOrderNumber(sale.lines)
-  const blockedReason = cancelBlockReason(t, { reason, deposit, answer, orderNumber, internalOrder })
+  const downPayment = useDownPaymentCancel({ vehicleSaleId: sale.id })
+  const blockedReason =
+    downPayment.blockedReason ?? cancelBlockReason(t, { reason, deposit, answer, orderNumber, internalOrder })
 
   const finish = () => {
     onOpenChange(false)
@@ -118,6 +126,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
         id: sale.id,
         reason: reason.trim(),
         ...cancelAnswers(deposit, answer, internalOrder),
+        ...downPayment.answer,
       })
       toast.success(t('sale.cancel.done'))
       finish()
@@ -126,6 +135,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
       // The sale changed meanwhile (invoiced, cancelled, deposit recorded): the cached one is out of date.
       const code = getErrorCode(error)
       if (code && STALE_SALE_CODES.includes(code)) await reloadSale()
+      if (code === DOWN_PAYMENT_STALE_CODE) await downPayment.reload()
       if (code === 'VEHICLE_SALE_NOT_DRAFT') finish()
       setSubmitting(false)
     }
@@ -144,6 +154,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
           <DepositResolutionField amount={deposit} value={answer} onChange={setAnswer} />
         </div>
       ) : null}
+      {downPayment.field}
       {orderNumber ? (
         <InternalOrderChoice orderNumber={orderNumber} value={internalOrder} onChange={setInternalOrder} />
       ) : null}

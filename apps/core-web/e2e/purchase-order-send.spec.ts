@@ -15,10 +15,10 @@ const PO_ID = "po-send-1";
 const VENDOR_ID = "vendor-send-1";
 const SEND = DE_FINANCE.purchaseOrders.detail.send;
 
-type Captured = { sendBody: Record<string, string> | null; markAsSentCalls: number };
+type Captured = { sendBody: Record<string, string> | null; markAsSentCalls: number; sendCalls: number };
 
 async function mockDraftOrder(page: Page, sendResponse: { status: number; body: unknown }): Promise<Captured> {
-  const captured: Captured = { sendBody: null, markAsSentCalls: 0 };
+  const captured: Captured = { sendBody: null, markAsSentCalls: 0, sendCalls: 0 };
   const vendor = createMockVendor({ id: VENDOR_ID, name: "Beispiel Teilehandel", email: "sales@teilehandel.example" });
   let order = createMockPurchaseOrder({
     id: PO_ID,
@@ -46,6 +46,7 @@ async function mockDraftOrder(page: Page, sendResponse: { status: number; body: 
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(() => createMockListResponse([createMockInventoryItem()])));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json(() => []));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/send`), async (route) => {
+    captured.sendCalls += 1;
     captured.sendBody = route.request().postDataJSON() as Record<string, string>;
     if (sendResponse.status === 200) order = { ...order, status: "SENT" };
     await route.fulfill({ status: sendResponse.status, contentType: "application/json", body: JSON.stringify(sendResponse.body) });
@@ -109,6 +110,24 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
     await expect(page.getByText(deErrors.codes.PURCHASE_ORDER_EMAIL_NOT_DELIVERED)).toBeVisible();
     await expect(page.getByRole("dialog")).toBeVisible();
     await testInfo.attach("purchase-order-send-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+  });
+
+  test("WHEN 'send' is double clicked THEN one request leaves and the dialog can send again", async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page, { allowStatuses: [422] });
+    const captured = await mockDraftOrder(page, {
+      status: 422,
+      body: { statusCode: 422, code: "PURCHASE_ORDER_EMAIL_NOT_DELIVERED", message: "not delivered" },
+    });
+    await openSendDialog(page);
+    const submit = page.getByRole("button", { name: SEND.submit, exact: true });
+    // The delay lets the failed answer arrive before the second click, as in the reported case.
+    await submit.dblclick({ delay: 300 });
+    await expect(page.getByText(deErrors.codes.PURCHASE_ORDER_EMAIL_NOT_DELIVERED)).toBeVisible();
+    await expect(submit).toBeEnabled();
+    expect(captured.sendCalls).toBe(1);
+    await testInfo.attach("purchase-order-send-double-click-de-1280", { body: await page.screenshot(), contentType: "image/png" });
     expect(flowErrors.consoleErrors).toEqual([]);
     expect(flowErrors.failedResponses).toEqual([]);
   });
