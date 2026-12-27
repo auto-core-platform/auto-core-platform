@@ -108,20 +108,44 @@ describe('releasing a sales order reservation (AUT-3363)', () => {
     ]);
   });
 
-  it('locks nothing for a receipt without customer orders', async () => {
-    const calls: string[] = [];
+  it.each([
+    {
+      receipt: 'without customer orders',
+      items: ['part-b', 'part-a'],
+      calls: ['valuation', 'read stock', 'lock'],
+    },
+    { receipt: 'that books no article', items: [], calls: [] },
+  ])(
+    'locks all received articles before booking a receipt $receipt',
+    async ({ items, calls: expected }) => {
+      const calls: string[] = [];
+      const lockForCostDecision = jest.fn(async () => {
+        calls.push('valuation');
+      });
+      const tx = recordingTx(calls);
 
-    await lockOrdersForReceipt(
-      recordingTx(calls),
-      {
-        tenantId: 'tenant-1',
-        siteId: 'site-1',
-        salesOrderItemIds: [],
-        receivedItemIds: ['part'],
-      },
-      { lockForCostDecision: jest.fn(async () => undefined) },
-    );
+      await lockOrdersForReceipt(
+        tx,
+        {
+          tenantId: 'tenant-1',
+          siteId: 'site-1',
+          salesOrderItemIds: [],
+          receivedItemIds: items,
+        },
+        { lockForCostDecision },
+      );
 
-    expect(calls).toEqual([]);
-  });
+      expect(calls).toEqual(expected);
+      if (items.length > 0) {
+        expect(tx.inventoryStock.findMany).toHaveBeenCalledWith({
+          where: {
+            tenant_id: 'tenant-1',
+            site_id: { in: ['site-1'] },
+            catalog_item_id: { in: items },
+          },
+          select: { id: true },
+        });
+      }
+    },
+  );
 });

@@ -381,6 +381,60 @@ describe('Confirmed sales orders reserve their stock (AUT-3363, e2e)', () => {
     await reconcile();
   });
 
+  it('books a delivery over two purchase orders while an order with both articles is being confirmed', async () => {
+    const other = await stockedPart();
+    const vendor = await tenantPrisma().vendor.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Delivery Vendor',
+        email: 'delivery@vendor.test',
+        account_number: `V-${other.slice(0, 8)}`,
+      },
+    });
+    const orders: { orderId: string; itemId: string }[] = [];
+    for (const catalogItemId of [itemId, other]) {
+      const po = await http('post', '/purchase-orders')
+        .send({
+          vendorId: vendor.id,
+          items: [{ catalogItemId, quantity: 2, unitCost: 4 }],
+        })
+        .expect(201);
+      await http('post', `/purchase-orders/${po.body.id}/mark-as-sent`).expect(
+        200,
+      );
+      orders.push({ orderId: po.body.id, itemId: po.body.items[0].id });
+    }
+    const created = await http('post', '/sales-orders')
+      .send({
+        customer_id: customerId,
+        items: [
+          { ...line('', 3), id: undefined },
+          { ...line('', 3), id: undefined, catalog_item_id: other },
+        ],
+      })
+      .expect(201);
+    const [first, second] = (created.body.items as { id: string }[]).map(
+      (item) => item.id,
+    );
+
+    await Promise.all([
+      http('post', '/purchase-deliveries')
+        .send({
+          vendorId: vendor.id,
+          orders: orders.map((order) => ({
+            orderId: order.orderId,
+            items: [{ itemId: order.itemId, quantity: 2 }],
+          })),
+        })
+        .expect(201),
+      setStatus(created.body.id as string, 'CONFIRMED').expect(200),
+    ]);
+
+    expect(await held(first)).toBe(3);
+    expect(await held(second)).toBe(3);
+    await reconcile();
+  });
+
   it('lets a pick run alongside another order confirming an article that lies in two bins', async () => {
     const second = await createPickBin(
       tenantPrisma(),

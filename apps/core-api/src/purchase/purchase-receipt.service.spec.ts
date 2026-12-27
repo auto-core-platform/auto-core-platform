@@ -732,7 +732,7 @@ describe('PurchaseReceiptService', () => {
       expect(result.status).toBe(PurchaseOrderStatus.COMPLETED);
     });
 
-    it('locks all orders of a delivery, then their customer orders in one step (AUT-3363)', async () => {
+    it('locks all orders of a delivery, then the articles of all their lines in one step (AUT-3363)', async () => {
       mockReceiptOrder([buildPoItem(buildReservation({}))]);
       const { lockForReceipt } = mockSalesPickService;
       lockForReceipt.mockClear();

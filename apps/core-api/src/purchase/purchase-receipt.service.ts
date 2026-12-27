@@ -534,10 +534,6 @@ export class PurchaseReceiptService {
   }
 
   /**
-   * `receiveItems` inside a transaction the caller owns (the scanner holds an advisory lock and stores its own
-   * rows in the same transaction). Returns the receipt's ledger rows with the PO line each belongs to.
-   */
-  /**
    * AUT-3363: a delivery over several orders takes all row locks before its first booking, so it never waits
    * for a further customer order while it already holds stock. `orders` come in the order they are booked.
    */
@@ -578,6 +574,10 @@ export class PurchaseReceiptService {
     return po;
   }
 
+  /**
+   * `receiveItems` inside a transaction the caller owns (the scanner holds an advisory lock and stores its own
+   * rows in the same transaction). Returns the receipt's ledger rows with the PO line each belongs to.
+   */
   async receiveItemsInTransaction(
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -603,11 +603,15 @@ export class PurchaseReceiptService {
       poItemById,
     );
 
-    // AUT-3363: customer orders served by this receipt are locked before anything is booked.
+    // AUT-3363: everything this receipt books is locked first. Complained units are booked too, as held stock.
+    const booked = [
+      ...validatedItems.map((item) => item.poItem.id),
+      ...(intake?.complaints ?? []).map((complaint) => complaint.itemId),
+    ];
     await this.salesPicks.lockForReceipt(
       tx,
       { tenantId, siteId },
-      validatedItems.flatMap((item) => poItemById.get(item.poItem.id) ?? []),
+      booked.flatMap((id) => poItemById.get(id) ?? []),
     );
 
     const { generalBin } = await this.resolveWarehouseAndGeneralBin(

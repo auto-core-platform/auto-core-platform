@@ -143,7 +143,7 @@ describe('Sales order documents (AUT-3371, e2e)', () => {
       ledger: app.get(LedgerService),
       inSession: (fn) => runInTestSession(tenant, siteId, fn),
       binId,
-      skuPrefix: 'AUT3363-B-07',
+      skuPrefix: 'AUT3363-RESERVED',
     });
     const created = await request(app.getHttpServer())
       .post('/api/sales-orders')

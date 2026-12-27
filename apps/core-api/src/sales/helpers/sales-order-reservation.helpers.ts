@@ -40,14 +40,21 @@ async function lockOrderStockRows(
   tenantId: string,
   orderIds: readonly string[],
   extraItemIds: readonly string[],
+  extraSiteId?: string,
 ): Promise<void> {
-  const lines = await tx.salesOrderItem.findMany({
-    where: { tenant_id: tenantId, sales_order_id: { in: [...orderIds] } },
-    select: {
-      catalog_item_id: true,
-      sales_order: { select: { site_id: true } },
-    },
-  });
+  const lines =
+    orderIds.length === 0
+      ? []
+      : await tx.salesOrderItem.findMany({
+          where: {
+            tenant_id: tenantId,
+            sales_order_id: { in: [...orderIds] },
+          },
+          select: {
+            catalog_item_id: true,
+            sales_order: { select: { site_id: true } },
+          },
+        });
   const itemIds = [
     ...new Set([
       ...lines.flatMap((line) => line.catalog_item_id ?? []),
@@ -56,7 +63,10 @@ async function lockOrderStockRows(
   ];
   // Every order has a line, a free invoice's hidden one aside, which holds no stock.
   const siteIds = [
-    ...new Set(lines.flatMap((line) => line.sales_order?.site_id ?? [])),
+    ...new Set([
+      ...lines.flatMap((line) => line.sales_order?.site_id ?? []),
+      ...(extraSiteId ? [extraSiteId] : []),
+    ]),
   ];
   if (siteIds.length === 0 || itemIds.length === 0) return;
   const stocks = await tx.inventoryStock.findMany({
@@ -100,8 +110,9 @@ export async function lockOrdersForStock(
 }
 
 /**
- * A receipt that sets goods aside for customer orders locks like every other change of them, before it books:
- * order rows, then valuation (the booking takes it before stock), then stock.
+ * A receipt locks before it books, like every other change of an order's stock: the rows of the customer orders
+ * it serves (if any), then valuation (the booking takes it before stock), then all stock rows it can touch in one
+ * sorted statement. Booking line by line, or order by order, would cross the lock of a confirmation (AUT-3363).
  */
 export async function lockOrdersForReceipt(
   tx: Prisma.TransactionClient,
@@ -113,12 +124,15 @@ export async function lockOrdersForReceipt(
   },
   valuation: Pick<InventoryValuationService, 'lockForCostDecision'>,
 ): Promise<void> {
-  const { tenantId, siteId, receivedItemIds } = receipt;
-  if (receipt.salesOrderItemIds.length === 0) return;
-  const lines = await tx.salesOrderItem.findMany({
-    where: { tenant_id: tenantId, id: { in: [...receipt.salesOrderItemIds] } },
-    select: { sales_order_id: true },
-  });
+  const { tenantId, siteId, salesOrderItemIds, receivedItemIds } = receipt;
+  if (receivedItemIds.length === 0) return;
+  const lines =
+    salesOrderItemIds.length === 0
+      ? []
+      : await tx.salesOrderItem.findMany({
+          where: { tenant_id: tenantId, id: { in: [...salesOrderItemIds] } },
+          select: { sales_order_id: true },
+        });
   const orderIds = lines.map((line) => line.sales_order_id);
   await lockOrderRows(tx, tenantId, orderIds);
   await valuation.lockForCostDecision(
@@ -126,7 +140,7 @@ export async function lockOrdersForReceipt(
     tenantId,
     receivedItemIds.map((itemId) => ({ siteId, itemId })),
   );
-  await lockOrderStockRows(tx, tenantId, orderIds, receivedItemIds);
+  await lockOrderStockRows(tx, tenantId, orderIds, receivedItemIds, siteId);
 }
 
 /**
