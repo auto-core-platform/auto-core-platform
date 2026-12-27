@@ -7,7 +7,10 @@ export class CatalogItemLifecycleDto {
   @ApiProperty({ description: 'Stock on hand across all sites' })
   stock!: number;
 
-  @ApiProperty({ description: 'Open parts reservations of workshop jobs' })
+  @ApiProperty({
+    description:
+      'Quantity still held by open workshop reservations and sales picks',
+  })
   reserved!: number;
 
   @ApiProperty({ description: 'Purchase orders not fully received' })

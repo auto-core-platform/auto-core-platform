@@ -72,7 +72,12 @@ export function InventoryDescriptionCell({
     const name = (
       <span className="inline-flex flex-wrap items-center gap-2 text-foreground">
         {item.name}
-        <PartStatusBadge inactive={item.inactive} discontinued={item.discontinued} />
+        {item.inactive ? (
+          // The export reads the displayed text; the badge is no part of the description.
+          <span data-csv-skip>
+            <PartStatusBadge inactive discontinued={item.discontinued} />
+          </span>
+        ) : null}
       </span>
     )
     if (!tablet || statusColumnShown || !item.superseded_by) return name

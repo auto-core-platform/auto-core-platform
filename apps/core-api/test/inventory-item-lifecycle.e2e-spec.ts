@@ -213,7 +213,12 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
 
     const res = await get('/api/inventory?search=OLD-4711').expect(200);
     expect(res.body.data).toMatchObject([
-      { sku: 'OLD-4711', inactive: true, quantity_available: 3 },
+      {
+        sku: 'OLD-4711',
+        inactive: true,
+        discontinued: true,
+        quantity_available: 3,
+      },
     ]);
     const refused = await order().expect(409);
     expect(refused.body.code).toBe('CATALOG_ITEM_INACTIVE');
@@ -236,12 +241,14 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
 
   it('WHEN a job reservation and a sales pick hold stock THEN both count as reserved', async () => {
     await bookStock(10);
-    const line = await createWorkshopLine(2);
+    const line = await createWorkshopLine(4);
     await tenantDb().partsReservation.create({
       data: {
         tenant_id: tenantId,
         workshop_task_line_item_id: line.id,
-        quantity: 2,
+        quantity: 4,
+        quantity_consumed: 1,
+        quantity_returned: 1,
         kind: 'ON_HAND',
       },
     });
@@ -262,7 +269,7 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
 
     const res = await get(`/api/inventory/${itemId}/lifecycle`).expect(200);
 
-    // 2 for the job, 3 still picked for the customer.
+    // 2 still held for the job (4 less 1 used, 1 returned), 3 picked for the customer.
     expect(res.body).toMatchObject({ stock: 10, reserved: 5 });
   });
 
@@ -346,10 +353,24 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
   );
 
   it.each([
-    ['sales order', async () => void (await createSalesLine(1))],
-    ['invoice', createInvoiceLine],
+    ['sales order line', async () => void (await createSalesLine(1))],
+    ['invoice line', createInvoiceLine],
+    [
+      'replaced part',
+      async () =>
+        void (await tenantDb().catalogItem.create({
+          data: {
+            tenant_id: tenantId,
+            sku: 'OLD-4710',
+            name: 'Filter alt',
+            cost_price: 1,
+            retail_price: 2,
+            superseded_by_id: itemId,
+          },
+        })),
+    ],
   ])(
-    'WHEN a %s line refers to the part THEN the database refuses a raw delete',
+    'WHEN a %s refers to the part THEN the database refuses a raw delete',
     async (_case, use) => {
       await use();
 

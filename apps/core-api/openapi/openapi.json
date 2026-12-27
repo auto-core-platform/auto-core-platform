@@ -51397,7 +51397,7 @@
           },
           "reserved": {
             "type": "number",
-            "description": "Open parts reservations of workshop jobs"
+            "description": "Quantity still held by open workshop reservations and sales picks"
           },
           "openOrders": {
             "type": "number",

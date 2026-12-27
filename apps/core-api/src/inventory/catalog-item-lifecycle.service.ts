@@ -11,6 +11,7 @@ import {
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { getRemainingCommitment } from '../parts-requisition/parts-requisition.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { openPickQuantity } from '../sales/sales-order/sales-pick.helpers.js';
 import { CATALOG_ITEM_IN_USE_CODE } from './catalog-item-lifecycle.js';
@@ -130,7 +131,11 @@ export class CatalogItemLifecycleService {
             catalog_item_id: id,
           },
         },
-        select: { quantity: true, quantity_consumed: true },
+        select: {
+          quantity: true,
+          quantity_consumed: true,
+          quantity_returned: true,
+        },
       }),
       // Sales picks hold their stock until invoiced or released; they are no parts reservations.
       this.prisma.salesOrderItemPick.findMany({
@@ -165,10 +170,7 @@ export class CatalogItemLifecycleService {
       inactive: item.deactivated_at !== null,
       stock: (stock._sum.quantity_on_hand ?? zero).toNumber(),
       reserved: reservations
-        .reduce(
-          (sum, row) => sum.plus(row.quantity).minus(row.quantity_consumed),
-          zero,
-        )
+        .reduce((sum, row) => sum.plus(getRemainingCommitment(row)), zero)
         .plus(picks.reduce((sum, row) => sum.plus(openPickQuantity(row)), zero))
         .toNumber(),
       openOrders: new Set(open.map((line) => line.purchase_order_id)).size,

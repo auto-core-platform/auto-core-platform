@@ -16711,7 +16711,7 @@ export interface components {
             inactive: boolean;
             /** @description Stock on hand across all sites */
             stock: number;
-            /** @description Open parts reservations of workshop jobs */
+            /** @description Quantity still held by open workshop reservations and sales picks */
             reserved: number;
             /** @description Purchase orders not fully received */
             openOrders: number;
