@@ -7,7 +7,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { guardDateTextSubmit } from '@/components/ui/date-guard'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -87,8 +88,10 @@ export function VehicleCostDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{t('stockDetail.cost.title')}</DialogTitle>
-          {sold ? <DialogDescription>{t('stockDetail.cost.lateHint')}</DialogDescription> : null}
+          <div className="flex items-center justify-center gap-2 sm:justify-start">
+            <DialogTitle>{t('stockDetail.cost.title')}</DialogTitle>
+            {sold ? <InfoHint label={t('stockDetail.cost.lateHintLabel')}>{t('stockDetail.cost.lateHint')}</InfoHint> : null}
+          </div>
         </DialogHeader>
         <form onSubmit={guardDateTextSubmit(submit)} className="grid gap-4" noValidate>
           <div className="grid gap-2">

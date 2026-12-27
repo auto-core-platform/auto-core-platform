@@ -161,6 +161,7 @@
         "kind": "Buchung",
         "late": "Nachträglich",
         "saleResult": "Verkaufsergebnis",
+        "lateHintLabel": "Nachträglich erfasste Kosten",
         "lateHint": "Zählt zum Verkauf. Rechnung und USt bleiben.",
         "creditBooked": "Gutschrift gebucht.",
         "kinds": { "COST": "Kosten", "CREDIT": "Gutschrift" }

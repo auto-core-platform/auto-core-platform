@@ -243,7 +243,8 @@ describe('StockLedgerPanel cost after the sale and credits (AUT-3589)', () => {
     renderPanel(sold())
     expect(screen.queryByRole('button', { name: cost.reverse })).toBeNull()
     openDialog()
-    expect(screen.getByText(cost.lateHint)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: cost.lateHintLabel }))
+    expect(screen.getAllByText(cost.lateHint).length).toBeGreaterThan(0)
     await submit('250')
     await waitFor(() => expect(createMutate).toHaveBeenCalledWith(expect.objectContaining({ amount: 250, kind: undefined })))
   })
@@ -251,7 +252,7 @@ describe('StockLedgerPanel cost after the sale and credits (AUT-3589)', () => {
   it('WHEN the car is in stock THEN the dialog shows no late hint', () => {
     renderPanel()
     openDialog()
-    expect(screen.queryByText(cost.lateHint)).toBeNull()
+    expect(screen.queryByRole('button', { name: cost.lateHintLabel })).toBeNull()
   })
 
   it('WHEN "Gutschrift" is chosen THEN a positive amount is sent as a credit and confirmed as such', async () => {
