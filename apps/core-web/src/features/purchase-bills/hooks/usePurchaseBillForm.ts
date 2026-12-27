@@ -782,7 +782,9 @@ function initialBillFields(initialData: PurchaseInvoice | undefined, initialVend
     vendorInvoiceNumber: initialData?.vendor_invoice_number ?? '',
     invoiceDate: formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
     documentTotal: formatDocumentTotalInput(initialData?.document_total),
+    // Frozen with invoice date and supplier: a refetch after a save must not turn the due date into a typed one.
     savedVendorId: initialData?.vendor_id ?? '',
+    savedDueDate: initialData?.due_date,
   }
   return { ...fields, savedSkonto: initialSavedSkonto(initialData, fields) }
 }
@@ -1048,7 +1050,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
   const { dueDate, setDueDate, dueSuggestion, queuedDueDate, skonto } = useBillPaymentTerms({
-    savedDueDate: initialData?.due_date,
+    savedDueDate: initial.savedDueDate,
     savedInvoiceDate: initial.invoiceDate,
     savedVendor: vendorData.savedVendor,
     savedSkonto: initial.savedSkonto,

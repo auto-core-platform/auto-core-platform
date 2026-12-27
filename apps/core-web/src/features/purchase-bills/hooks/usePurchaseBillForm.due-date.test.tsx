@@ -46,12 +46,21 @@ async function renderDraft(dueDate: string) {
     lines: [],
   } as unknown as PurchaseInvoice
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = renderHook(() => usePurchaseBillForm({ initialData: draft, onSuccess: vi.fn(), onCancel: vi.fn() }), {
+  const view = renderHook((initialData: PurchaseInvoice) => usePurchaseBillForm({ initialData, onSuccess: vi.fn(), onCancel: vi.fn() }), {
+    initialProps: draft,
     wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
   })
   await waitFor(() => expect(client.getQueryData(['vendor', 'a'])).toBeDefined())
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-  return view.result
+  /** The detail query refetches after a save and hands the form the stored values. */
+  const refetch = (payload: { vendorId: string; invoiceDate: string; dueDate: string }) =>
+    view.rerender({ ...draft, vendor_id: payload.vendorId, invoice_date: payload.invoiceDate, due_date: payload.dueDate })
+  return {
+    get current() {
+      return view.result.current
+    },
+    refetch,
+  }
 }
 
 type Form = Awaited<ReturnType<typeof renderDraft>>
@@ -85,6 +94,26 @@ describe('due date of a saved purchase bill draft (AUT-3260)', () => {
       dueDate: toLocalDateIsoString('2026-11-15'),
       skontoDeadline: '2026-11-08',
     })
+  })
+
+  it.each([
+    ['an invoice date change', (form: Form) => changeInvoiceDate(form, '2026-11-01'), '2026-11-24', '2027-01-03'],
+    ['a supplier change', (form: Form) => act(() => form.current.applyVendorChange('b')), '2026-11-20', '2026-12-30'],
+  ])('keeps following after %s was saved and refetched', async (_case, firstChange, next, back) => {
+    const form = await renderDraft('2027-01-03')
+    firstChange(form)
+    form.refetch(await savedPayload())
+
+    updateMock.mockClear()
+    changeInvoiceDate(form, '2026-11-10')
+    expect(form.current.dueDate).toBe(next)
+    expect(form.current.dueSuggestion).toBeNull()
+    expect(await savedPayload()).toMatchObject({ dueDate: toLocalDateIsoString(next) })
+
+    updateMock.mockClear()
+    changeInvoiceDate(form, '2026-12-20')
+    expect(form.current.dueDate).toBe(back)
+    expect(await savedPayload()).toMatchObject({ dueDate: toLocalDateIsoString(back) })
   })
 
   it('keeps a due date typed by hand and takes over the suggested one', async () => {
