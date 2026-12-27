@@ -54,22 +54,29 @@ export function createRevaluationReplay(
   for (const row of rows) {
     pending.set(keyOf(row), [...(pending.get(keyOf(row)) ?? []), row]);
   }
+  /** Applies what was booked before the journal row `seq`; with `null` everything left. */
+  const applyBefore = (
+    key: string,
+    seq: bigint | null,
+    state: ValuationState,
+  ): ValuationState => {
+    const queue = pending.get(key) ?? [];
+    let next = state;
+    while (
+      queue.length > 0 &&
+      (seq === null || (queue[0].after_booking_seq ?? 0n) < seq)
+    ) {
+      next = applyRevaluation(next, queue.shift()!.stock_amount);
+    }
+    return next;
+  };
   return {
-    /** Applies what was booked before the journal row `seq`; with `null` everything left. */
-    applyBefore(
-      key: string,
-      seq: bigint | null,
-      state: ValuationState,
-    ): ValuationState {
-      const queue = pending.get(key) ?? [];
-      let next = state;
-      while (
-        queue.length > 0 &&
-        (seq === null || (queue[0].after_booking_seq ?? 0n) < seq)
-      ) {
-        next = applyRevaluation(next, queue.shift()!.stock_amount);
+    applyBefore,
+    /** What was booked after the last journal row of each pool. */
+    applyRemaining(states: Map<string, { state: ValuationState }>): void {
+      for (const [key, entry] of states) {
+        entry.state = applyBefore(key, null, entry.state);
       }
-      return next;
     },
   };
 }

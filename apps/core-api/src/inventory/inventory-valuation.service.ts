@@ -632,9 +632,7 @@ export class InventoryValuationService {
         }
       }
 
-      for (const [key, entry] of states) {
-        entry.state = revaluations.applyBefore(key, null, entry.state);
-      }
+      revaluations.applyRemaining(states);
       const entries = [...states.values()];
       await chunkedPromiseAll(entries, (entry) =>
         tx.inventoryValuation.upsert({
