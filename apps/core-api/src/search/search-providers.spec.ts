@@ -3199,3 +3199,25 @@ describe('vehicle hits for typos and owner names (AUT-3640)', () => {
     );
   });
 });
+
+describe('stock vehicle hits spell like the vehicle list (AUT-3640)', () => {
+  it('WHEN "Škoda" is typed THEN the lot query of the active site searches the folded make', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
+        customer: { findMany: jest.fn().mockResolvedValue([]) },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'stock_vehicle',
+    ).search(ctx('Škoda'));
+    const wheres = findMany.mock.calls.map(([args]) => JSON.stringify(args));
+    const folded = wheres.filter((where) =>
+      where.includes('"search_key":{"contains":"skoda"}'),
+    );
+    expect(folded).toHaveLength(1);
+    expect(folded[0]).toContain('"tenant_id":"tenant-a"');
+    expect(folded[0]).toContain('"site_id":"site-a"');
+  });
+});
