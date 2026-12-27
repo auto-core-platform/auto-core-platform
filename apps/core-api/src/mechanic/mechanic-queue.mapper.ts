@@ -77,13 +77,11 @@ export type RawQueueTaskRecord = {
   sequence: number;
   scheduled_date: Date | null;
   updatedAt: Date;
-  workshop_order: {
+  workshop_order: AppointmentOrder & {
     id: string;
     order_number: string;
     reported_issue: string | null;
-    scheduled_start_at?: Date | null;
     scheduled_end_at?: Date | null;
-    site?: { timezone: string } | null;
     bay?: { id: string; name: string } | null;
     stagingLocation?: { code: string } | null;
     vehicle: {
@@ -118,15 +116,13 @@ export type RawTaskDetailRecord = {
   scheduled_date: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  workshop_order: {
+  workshop_order: AppointmentOrder & {
     id: string;
     order_number: string;
     reported_issue: string | null;
     odometer: number | null;
     mechanic_id: string | null;
     bay_id: string | null;
-    scheduled_start_at?: Date | null;
-    site?: { timezone: string } | null;
     bay?: { id: string; name: string } | null;
     stagingLocation?: { code: string } | null;
     vehicle: {
