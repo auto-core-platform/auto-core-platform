@@ -948,6 +948,43 @@ describe('PurchaseReceiptService', () => {
         );
       });
 
+      it('AUT-3292: holds only the ordered units for the job when a surplus arrives and no tote is free', async () => {
+        mockReceiptOrder([buildPoItem(noToteReservation())]);
+        mockPrismaService.storageLocation.findMany
+          .mockReset()
+          .mockResolvedValueOnce([warehouse])
+          .mockResolvedValueOnce([
+            { id: 'tote-2', code: 'VIE-TOTE-02', name: 'Kiste 2' },
+          ]);
+        mockPrismaService.workshopOrder.findMany.mockResolvedValue([
+          { staging_location_id: 'tote-2', order_number: 'WO-0002' },
+        ]);
+
+        await service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 5, overDelivery: 'ACCEPT' },
+        ]);
+
+        expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+          [
+            expect.objectContaining({
+              locationId: 'bin-1',
+              quantity: new Decimal(4),
+              partsReservationId: 'slice-1',
+            }),
+            expect.objectContaining({
+              locationId: 'bin-1',
+              quantity: new Decimal(1),
+            }),
+          ],
+          mockPrismaService,
+        );
+        expect(mockAtpService.reserveOnHand).toHaveBeenCalledTimes(1);
+        expect(mockAtpService.reserveOnHand).toHaveBeenCalledWith(
+          { stockId: 'stock-1', quantity: new Decimal(4) },
+          mockPrismaService,
+        );
+      });
+
       it('receives into the general bin as a reserved ON_HAND slice of the order when no tote is free', async () => {
         mockReceiptOrder([buildPoItem(noToteReservation())]);
         mockPrismaService.storageLocation.findMany
@@ -1319,7 +1356,14 @@ describe('PurchaseReceiptService', () => {
             quantity: new Decimal(4),
             partsReservationId: 'res-1',
           }),
-          expect.not.objectContaining({ partsReservationId: 'res-1' }),
+          {
+            itemId: 'cat-1',
+            locationId: 'bin-1',
+            quantity: new Decimal(1),
+            type: TransactionType.PURCHASE_RECEIPT,
+            referenceId: 'PO-2026-0001',
+            costBasis: new Decimal(10),
+          },
         ],
         mockPrismaService,
       );
@@ -1339,6 +1383,29 @@ describe('PurchaseReceiptService', () => {
           }),
         ],
       });
+    });
+
+    it('AUT-3292: a job line stays ORDERED when only surplus stock and part of the reservation arrived', async () => {
+      // 4 ordered for the job plus 2 surplus; the job's receipt was reversed, so only the surplus is received.
+      mockReceiptOrder([
+        {
+          ...buildPoItem(buildReservation()),
+          quantity: new Decimal(6),
+          quantity_received: new Decimal(2),
+        },
+      ]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 2 }]);
+
+      expect(
+        mockPrismaService.partsReservation.updateMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: PartsReservationStatus.ORDERED,
+          }),
+        }),
+      );
     });
 
     it('AUT-3292: ACCEPT books a surplus on a full line of a completed order as free stock', async () => {

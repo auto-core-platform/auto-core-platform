@@ -944,7 +944,7 @@
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
           "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung. Auf vollen Positionen ist nur Annehmen möglich. Bei Auftragsteilen geht die Mehrmenge ins freie Lager.",
-            "toStock": "Mehrmenge ins freie Lager",
+          "toStock": "Mehrmenge ins freie Lager",
           "accept": "Annehmen",
           "reject": "Zurücksenden",
           "pickDecision": "Bitte für Mehrmengen wählen",

@@ -159,7 +159,6 @@ interface StageReservationParams {
   tenantId: string;
   reservation: ReceiptReservation;
   quantity: Decimal;
-  quantityReceived: Decimal;
   unitCost: Decimal | null;
   toteId: string;
 }
@@ -688,7 +687,6 @@ export class PurchaseReceiptService {
           poItem,
           reservation,
           quantity: reserved,
-          quantityReceived: validatedItem.quantityReceived,
         });
         pending.push(posted.pending);
         affectedTaskIds.add(
@@ -722,7 +720,6 @@ export class PurchaseReceiptService {
       poItem: ReceiptPoItem;
       reservation: ReceiptReservation;
       quantity: Decimal;
-      quantityReceived: Decimal;
     },
   ): Promise<{ pending: PendingReceiptEntry; stagedLineId?: string }> {
     const { poItem, reservation, quantity } = line;
@@ -763,7 +760,6 @@ export class PurchaseReceiptService {
       tenantId: params.tenantId,
       reservation,
       quantity,
-      quantityReceived: line.quantityReceived,
       unitCost:
         poItem.unit_cost === null ? null : new Decimal(poItem.unit_cost),
       toteId,
@@ -948,9 +944,10 @@ export class PurchaseReceiptService {
     tx: Prisma.TransactionClient,
     params: StageReservationParams,
   ): Promise<PartsReservationStatus> {
+    // The reservation's own receipts: the order line also counts surplus that went to free stock (AUT-3292).
     const nextStatus = determineReceivedReservationStatus(
       params.reservation.quantity,
-      params.quantityReceived.add(params.quantity),
+      new Decimal(params.reservation.quantity_received).add(params.quantity),
     );
     const data: Prisma.PartsReservationUncheckedUpdateManyInput = {
       quantity_received: { increment: params.quantity },

@@ -529,6 +529,7 @@ function ReceiveGoodsDialog({
             decisions={decisions}
             warehouseName={targetWarehouse?.name ?? null}
             needsWarehouse={needsWarehouse}
+            isRetry={receipt.isRetry}
             onQuantity={handleQuantityChange}
             onDecision={(itemId, decision) =>
               setDecisions((prev) => ({ ...prev, [itemId]: decision }))

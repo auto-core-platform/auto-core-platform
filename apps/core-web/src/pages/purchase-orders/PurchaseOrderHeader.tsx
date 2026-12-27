@@ -165,7 +165,8 @@ export function PurchaseOrderHeader({
             record={record}
             runContext={runContext}
             access={access}
-            variant="default"
+            // On a completed order only a surplus can arrive: the exception, not the next step.
+            variant={po.status === "COMPLETED" ? "outline" : "default"}
             className="max-sm:min-h-11"
             showIcon={false}
           />

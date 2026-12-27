@@ -37,6 +37,8 @@ export interface ReceiveLinesProps {
   /** Name of the chosen target warehouse; null while none is chosen. */
   warehouseName: string | null;
   needsWarehouse: boolean;
+  /** The next confirm repeats a request whose answer was lost: there is nothing to decide. */
+  isRetry: boolean;
   onQuantity: (itemId: string, text: string) => void;
   onDecision: (itemId: string, decision: OverDeliveryDecision) => void;
 }
@@ -154,7 +156,7 @@ function ReceiveLineTable(props: ReceiveLinesProps & { showFull: boolean }) {
                 {!full && <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />}
               </TableCell>
             </TableRow>
-            {excess > 0 && (
+            {excess > 0 && !props.isRetry && (
               <TableRow>
                 <TableCell colSpan={4}>
                   <LineOverDelivery line={line} decisions={props.decisions} onDecision={props.onDecision} />
@@ -184,7 +186,7 @@ function ReceiveLineCards(props: ReceiveLinesProps & { showFull: boolean }) {
             <ReceiveLineInputs item={item} text={props.texts[item.id]} onQuantity={onQuantity} />
             {!full && <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />}
           </div>
-          {excess > 0 && (
+          {excess > 0 && !props.isRetry && (
             <LineOverDelivery line={line} decisions={props.decisions} onDecision={props.onDecision} />
           )}
         </li>

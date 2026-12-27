@@ -1619,6 +1619,22 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(receiveMutate.mock.calls[1][0]).toEqual(receiveMutate.mock.calls[0][0])
       })
 
+      it('AUT-3292: WHEN the refreshed line is already full THEN the repeat asks for no surplus decision', () => {
+        receiveMutate.mockImplementationOnce((_vars, options) => options.onError(new TypeError('Failed to fetch')))
+        const dialog = openDialog()
+        enterOne(dialog)
+        setPo({
+          ...draftPurchaseOrder,
+          status: 'COMPLETED',
+          items: [{ ...draftPurchaseOrder.items[0], quantity_received: 1 }],
+        })
+        fireEvent.click(confirmButton(dialog))
+
+        expect(dialog.queryByTestId('over-delivery-item-1')).not.toBeInTheDocument()
+        fireEvent.click(confirmButton(dialog))
+        expect(receiveMutate.mock.calls[1][0]).toEqual(receiveMutate.mock.calls[0][0])
+      })
+
       it('WHEN the dialog is opened again THEN it has a new key', () => {
         receiveMutate.mockImplementation((_vars, options) => options.onError(new TypeError('Failed to fetch')))
         const dialog = openDialog()
