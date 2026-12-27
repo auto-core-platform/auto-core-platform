@@ -13,6 +13,8 @@ import { useInventory } from '@/api/inventory'
 import type { InventoryCount, InventoryCountEntry, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { localizedQuantityText, parseQuantityText, quantityInputProps, useQuantityReason } from '@/components/inventory/quantity-field'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
@@ -92,15 +94,35 @@ function EntryTrail({ entries }: { entries: InventoryCountEntry[] }) {
   )
 }
 
+/** The typed count of one line: the number to book, or why it cannot be. No reason while the field is empty (one per row would be noise). */
+function useCountedQuantity(text: string, line: Pick<InventoryCountLine, 'id' | 'unit'>) {
+  const { i18n } = useTranslation()
+  const reasonOf = useQuantityReason()
+  const plain = localizedQuantityText(text, i18n.language)
+  const issue = reasonOf(plain, { unit: line.unit, rule: 'nonNegative' })
+  return {
+    quantity: issue ? null : parseQuantityText(plain),
+    reason: plain ? issue : null,
+    reasonId: `inventory-count-quantity-reason-${line.id}`,
+  }
+}
+
+/** Puts the cursor (back) into the field, but never pulls it out of another one the counter has moved to. */
+function focusUnlessElsewhere(field: HTMLInputElement | null) {
+  const active = document.activeElement
+  if (active === document.body || field?.form?.contains(active)) field?.focus()
+}
+
 function EntryForm({ line, actions, flow }: { line: InventoryCountLine; actions: LineActions; flow: EntryFlow }) {
   const { t } = useTranslation(['inventory', 'common'])
   const [value, setValue] = useState('')
+  const field = useCountedQuantity(value, line)
   const inputRef = useRef<HTMLInputElement>(null)
   const scan = useQuantityFieldScan(line, setValue, { ...flow, isImplausible: actions.isImplausible })
 
   const submit = async () => {
-    const quantity = Number(value)
-    if (value.trim() === '' || !Number.isFinite(quantity) || quantity < 0) {
+    const { quantity } = field
+    if (quantity === null) {
       toast.error(t('inventory:inventoryCounts.detail.invalidQuantity'))
       return
     }
@@ -114,7 +136,7 @@ function EntryForm({ line, actions, flow }: { line: InventoryCountLine; actions:
       const outcome = await actions.onEnter(line, quantity)
       if (scan.submitSaved(outcome === 'saved')) {
         toast.warning(t('inventory:inventoryCounts.detail.confirmImplausible', details))
-        inputRef.current?.focus()
+        focusUnlessElsewhere(inputRef.current)
         return
       }
       if (outcome === 'saved') toast.success(t('inventory:inventoryCounts.detail.entered', details))
@@ -129,7 +151,7 @@ function EntryForm({ line, actions, flow }: { line: InventoryCountLine; actions:
 
   return (
     <form
-      className="flex gap-2"
+      className="flex items-start gap-2"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
@@ -140,18 +162,25 @@ function EntryForm({ line, actions, flow }: { line: InventoryCountLine; actions:
         ref={inputRef}
         onKeyDown={scan.onKeyDown}
         onBlur={scan.onBlur}
-        type="number"
-        inputMode="decimal"
-        min="0"
-        step="0.001"
+        data-count-quantity
+        autoComplete="off"
+        {...quantityInputProps({ text: value, reason: field.reason, reasonId: field.reasonId })}
         className="min-h-11 w-28"
         value={value}
         onChange={(event) => setValue(event.target.value)}
         aria-label={t('inventory:inventoryCounts.detail.countedAria', { sku: line.sku, location: line.locationCode })}
       />
-      <Button type="submit" className="min-h-11" disabled={actions.isWriting}>
-        {t('inventory:inventoryCounts.detail.enter')}
-      </Button>
+      <div className="flex min-w-0 flex-col gap-1">
+        <Button
+          type="submit"
+          className="min-h-11"
+          disabled={actions.isWriting || Boolean(field.reason)}
+          aria-describedby={disabledReasonDescribedBy(field.reasonId, field.reason)}
+        >
+          {t('inventory:inventoryCounts.detail.enter')}
+        </Button>
+        <DisabledReason id={field.reasonId} reason={field.reason} />
+      </div>
     </form>
   )
 }
@@ -407,7 +436,7 @@ function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<H
   }
   /** False when the line is not on screen. */
   const focusLine = (lineId: string | undefined) => {
-    const field = listRef.current?.querySelector<HTMLInputElement>(`[data-line-id="${lineId}"] input[type="number"]`)
+    const field = listRef.current?.querySelector<HTMLInputElement>(`[data-line-id="${lineId}"] input[data-count-quantity]`)
     scannedId.current = field && lineId ? lineId : null
     field?.focus()
     return !!field

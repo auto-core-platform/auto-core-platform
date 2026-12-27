@@ -438,7 +438,7 @@ describe('TyreSetEinlagernFlow', () => {
       expect(mocks.action.mock.calls[0][0].body.billStorageFee).toBeUndefined()
     })
 
-    it('does not offer the fee without a configured fee or when the season is billed', async () => {
+    it('does not offer the fee without a configured fee or when the set owes none', async () => {
       mocks.orders = [order]
       const first = renderFlow({ existing: storedSet })
       await pickOrderAndSave()
@@ -446,7 +446,7 @@ describe('TyreSetEinlagernFlow', () => {
       first.onOpenChange.mockClear()
       cleanup()
       mocks.fee.cents = 4500
-      renderFlow({ existing: { ...storedSet, storageFeePeriod: '2026-W' } })
+      renderFlow({ existing: { ...storedSet, storageFeePeriod: '2026-W', storageFeeOpen: false } })
       await pickOrderAndSave()
       expect(screen.queryByTestId('storage-fee-option')).not.toBeInTheDocument()
     })

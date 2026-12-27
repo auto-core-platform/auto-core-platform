@@ -7,7 +7,7 @@ import {
   loadVendorCreditNoteCandidates,
   type ExportVendorCreditNote,
 } from './accounting-export-vendor-credit-notes.js';
-import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
+import { buildRzlFibuImportLines } from './rzl-fibu-import.serializer.js';
 
 const D = (value: string) => new Prisma.Decimal(value);
 const DATEV = allocationRulesForProfile(null, {
@@ -149,11 +149,15 @@ describe('supplier credit notes in the accounting export (AUT-2779)', () => {
       RZL,
     ).rows;
 
-    const fields = buildRzlFibuImportBookingFields(row, { vat20: '1' });
+    const [creditor, expense] = buildRzlFibuImportLines([row], {
+      vat20: '1',
+    });
 
-    expect(fields).toEqual(
-      expect.arrayContaining(['ER', 'S', '"GS-55"', '"LR-9"', 'M']),
+    // Belegkreis ER, the creditor is debited, the open item is the bill's (LR-9).
+    expect(creditor).toEqual(
+      expect.arrayContaining(['ER', '120,00', 'GS-55', '9']),
     );
+    expect(expense).toEqual(expect.arrayContaining(['-20,00', '100,00']));
   });
 
   it('opens its own item in RZL when no bill is referenced', () => {
@@ -163,10 +167,10 @@ describe('supplier credit notes in the accounting export (AUT-2779)', () => {
       RZL,
     ).rows;
 
-    const fields = buildRzlFibuImportBookingFields(row, { vat20: '1' });
+    const [creditor] = buildRzlFibuImportLines([row], { vat20: '1' });
 
-    expect(fields).toContain('E');
-    expect(fields).not.toContain('M');
+    // Column 3 is the OP number: the credit's own (GS-55).
+    expect(creditor[2]).toBe('55');
   });
 
   it('is blocked, not dropped, when the supplier has no creditor account', () => {

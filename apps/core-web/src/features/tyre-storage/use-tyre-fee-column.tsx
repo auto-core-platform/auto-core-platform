@@ -10,7 +10,7 @@ import { TYRE_STORAGE_FEE_OPEN } from './tyre-storage-list-constants'
 import { useBillFeeAction } from './use-bill-fee-action'
 
 function TyreFeeRowButton({ row, context, access }: { row: TyreSet; context: TyreSetBillFeeContext; access: Access }) {
-  const action = useBillFeeAction(row, access)
+  const action = useBillFeeAction()
   return <RegistryActionButton action={action} record={row} runContext={context} access={access} showIcon={false} className="min-h-11" />
 }
 

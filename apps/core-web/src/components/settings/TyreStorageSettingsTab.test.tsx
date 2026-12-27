@@ -27,6 +27,7 @@ const stored = {
   storageFeeCents: null,
   storageFeeDescription: null,
   storageFeeCurrentPeriod: null,
+  storageFeeGraceWeeks: 6,
 }
 
 const mockSession = { role: 'ADMIN' as FixtureRole }
@@ -171,6 +172,16 @@ describe('TyreStorageSettingsTab', () => {
       storageFeeDescription: 'Einlagerung Winterräder',
     })
     expect(screen.getByLabelText('Betrag netto (€)')).toHaveValue('45,50')
+  })
+
+  it('AUT-4694: shows the grace period of 6 weeks and saves a changed one', async () => {
+    renderTab()
+    const grace = await screen.findByLabelText('Nachfrist nach Wechsel (Wochen)')
+    expect(grace).toHaveValue(6)
+    fireEvent.change(grace, { target: { value: '8' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(putCall()).toBeDefined())
+    expect(JSON.parse((putCall()?.[2] as { body: string }).body)).toMatchObject({ storageFeeGraceWeeks: 8 })
   })
 
   it('removes the fee when the amount is cleared', async () => {

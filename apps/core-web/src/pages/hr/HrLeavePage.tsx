@@ -13,6 +13,7 @@ import {
   useTeamLeave,
 } from '@/api/hr'
 import { useMonthHolidays } from '@/components/hr/useMonthHolidays'
+import { LeaveLoadState } from '@/components/hr/LeaveLoadState'
 import { LeaveBookingSheet, type LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
 import { LeaveReminderAlert } from '@/components/hr/LeaveReminderAlert'
 import { LeaveYearEndDialog } from '@/components/hr/LeaveYearEndDialog'
@@ -203,25 +204,27 @@ export default function HrLeavePage() {
             access={access}
           />
         </div>
-        <DataTable
-          columns={tableColumns}
-          data={pagedBookings}
-          pageCount={pageCount}
-          isLoading={myLeaveQuery.isLoading}
-          searchColumn='startOn'
-          searchPlaceholder={t('leave.searchPlaceholder')}
-          columnFilters={columnFilters}
-          setColumnFilters={setColumnFilters}
-          sorting={sorting}
-          setSorting={setSorting}
-          pagination={pagination}
-          setPagination={setPagination}
-          rowBehaviour={{
-            onRowClick: openBookingDetail,
-            getRowContextActions: leaveCancelActions,
-            hasOwnActionsColumn: true,
-          }}
-        />
+        <LeaveLoadState area='own' queries={[myLeaveQuery]} ignoreForbidden>
+          <DataTable
+            columns={tableColumns}
+            data={pagedBookings}
+            pageCount={pageCount}
+            isLoading={myLeaveQuery.isLoading}
+            searchColumn='startOn'
+            searchPlaceholder={t('leave.searchPlaceholder')}
+            columnFilters={columnFilters}
+            setColumnFilters={setColumnFilters}
+            sorting={sorting}
+            setSorting={setSorting}
+            pagination={pagination}
+            setPagination={setPagination}
+            rowBehaviour={{
+              onRowClick: openBookingDetail,
+              getRowContextActions: leaveCancelActions,
+              hasOwnActionsColumn: true,
+            }}
+          />
+        </LeaveLoadState>
       </section>
 
       {showsTeamLeave ? (
@@ -237,17 +240,19 @@ export default function HrLeavePage() {
               access={access}
             />
           </div>
-          <TeamLeaveMonthGrid
-            month={month}
-            employees={leaveEmployees}
-            leaveRequests={teamLeaveQuery.data ?? []}
-            canBook={isManager}
-            holidays={holidays}
-            today={tenantToday}
-            focus={calendarFocus}
-            onEmptyCellClick={(employeeId, date) => openCreateSheet(employeeId, date, date)}
-            onBookedCellClick={openBookingDetail}
-          />
+          <LeaveLoadState area='team' queries={[teamLeaveQuery, employeesQuery]} withLoader>
+            <TeamLeaveMonthGrid
+              month={month}
+              employees={leaveEmployees}
+              leaveRequests={teamLeaveQuery.data ?? []}
+              canBook={isManager}
+              holidays={holidays}
+              today={tenantToday}
+              focus={calendarFocus}
+              onEmptyCellClick={(employeeId, date) => openCreateSheet(employeeId, date, date)}
+              onBookedCellClick={openBookingDetail}
+            />
+          </LeaveLoadState>
         </section>
       ) : null}
 

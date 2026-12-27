@@ -19,6 +19,7 @@ const line = (id: string, sku: string, extra: Partial<InventoryCountLine> = {}) 
     id,
     sku,
     itemName: sku,
+    unit: 'pcs',
     ean: null,
     oemNormalized: [],
     locationCode: `BIN-${id}`,
@@ -65,7 +66,7 @@ function Harness({ initialFilter = 'all' }: { initialFilter?: LineFilter }) {
   )
 }
 
-const field = (sku: string) => screen.getByRole('spinbutton', { name: new RegExp(sku) })
+const field = (sku: string) => screen.getByRole('textbox', { name: new RegExp(`Menge ${sku} in `) })
 const searchField = () => screen.getByRole('textbox', { name: /SKU, EAN/ })
 
 /** Types into the focused field and presses Enter; `gapMs` 0 is a scanner, 70 a person. */
@@ -76,8 +77,7 @@ async function typeAndEnter(text: string, gapMs = 0) {
     if (gapMs) await act(() => new Promise((resolve) => setTimeout(resolve, gapMs)))
     fireEvent.keyDown(input, { key })
     typed += key
-    // A number field reports no value once a letter is in it.
-    fireEvent.change(input, { target: { value: input.type === 'number' && Number.isNaN(Number(typed)) ? '' : typed } })
+    fireEvent.change(input, { target: { value: typed } })
   }
   // jsdom does not submit a form on Enter by itself.
   const unhandled = fireEvent.keyDown(input, { key: 'Enter' })
@@ -117,7 +117,7 @@ describe('scan into a quantity field (AUT-3158)', () => {
     expect(onEnter).not.toHaveBeenCalled()
     expect(toast.warning).toHaveBeenCalledWith('Menge für 0986494123 fehlt noch')
     expect(field('12345')).toHaveFocus()
-    expect(field('12345')).toHaveValue(null)
+    expect(field('12345')).toHaveValue('')
   })
 
   it('takes a scanned EAN with letters or digits the count does not know as a scan', async () => {
@@ -170,7 +170,32 @@ describe('scan into a quantity field (AUT-3158)', () => {
 
     await waitFor(() => expect(searchField()).toHaveFocus())
     expect(onEnter).toHaveBeenCalledTimes(2)
-    expect(screen.queryByRole('spinbutton', { name: /0986494123/ })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: /Menge 0986494123 in / })).toBeNull()
+  })
+
+  it('leaves the focus and the typed value in another line when the conspicuous answer arrives late', async () => {
+    let answer: () => void = () => undefined
+    onEnter.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)))
+    renderList()
+    act(() => field('0986494123').focus())
+    await type('25')
+    act(() => field('12345').focus())
+    fireEvent.change(field('12345'), { target: { value: '1' } })
+
+    await act(async () => answer())
+
+    expect(toast.warning).toHaveBeenCalledWith('Auffällig: Menge für 0986494123 bestätigen')
+    expect(field('12345')).toHaveFocus()
+    expect(field('12345')).toHaveValue('1')
+  })
+
+  it('saves a typed quantity with a separator although its digits equal a part number', async () => {
+    renderList()
+    await scanFirstPart()
+
+    await type('12.345')
+
+    expect(onEnter).toHaveBeenCalledWith('1', 12345)
   })
 
   it('ignores a scan while the entry is still being saved', async () => {

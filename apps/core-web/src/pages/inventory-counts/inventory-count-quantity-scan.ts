@@ -42,13 +42,10 @@ function useScanKeys(setValue: (value: string) => void, isKnownCode: (code: stri
     burstRef.current = null
     const scanned = isScanBurst(burst, event.timeStamp)
     const code = scanned ? burst.code : input.value
-    if (!scanned && !isKnownCode(code)) return
+    // A typed separator ("1.000", "12,50") makes it a quantity, although its digits may equal a part number.
+    if (!scanned && (/[.,]/.test(code) || !isKnownCode(code))) return
     event.preventDefault()
-    const before = scanned ? burst.start : ''
-    // Emptying first also clears what a number field shows but does not report (letters such as "e-").
-    input.value = ''
-    input.value = before
-    setValue(before)
+    setValue(scanned ? burst.start : '')
     onScan(code)
   }
 }
