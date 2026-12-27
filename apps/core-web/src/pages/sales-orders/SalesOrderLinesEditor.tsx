@@ -3,9 +3,7 @@ import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
-import { useAccess } from '@/access/use-access'
 import { InfoHint } from '@/components/ui/info-hint'
-import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { useRegisterOrderFlush } from './useRegisterOrderFlush'
@@ -13,7 +11,8 @@ import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
-import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
+import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
+import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 
 /** Order lines stay editable until the order is cancelled or an invoice exists for it. */
 export function isSalesOrderEditable(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
@@ -52,8 +51,7 @@ export function SalesOrderLinesEditor({
     onBlockedChange(blocked)
     return () => onBlockedChange(false)
   }, [blocked, onBlockedChange])
-  const access = useAccess()
-  const releasePicks = useSalesOrderReleasePicksHandler()
+  const lineHandlers = useSalesOrderLinePickHandlers(order)
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])
   const initialSkus = useMemo(
     () =>
@@ -64,7 +62,6 @@ export function SalesOrderLinesEditor({
       ),
     [order.items],
   )
-  const canRelease = canUpdateSalesOrder(access)
   const storedReasons = useMemo(
     () =>
       new Map(
@@ -99,11 +96,8 @@ export function SalesOrderLinesEditor({
         siteId={order.site_id}
         storedReasons={storedReasons}
         checkedLines={order.items}
-        picks={{
-          storedItems,
-          keepsLineId,
-          onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,
-        }}
+        picks={{ storedItems, keepsLineId, ...lineHandlers }}
+        headerAction={<SalesOrderPickAllButton order={order} />}
       />
     </div>
   )
