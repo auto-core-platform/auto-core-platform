@@ -8,6 +8,7 @@ import {
   CashBusinessCase,
   CashMovementState,
   CashTenderKind,
+  LegalEntityCountry,
   PaymentStatus,
   Prisma,
   type CashClosing,
@@ -80,6 +81,13 @@ export class PaymentMethodCorrectionService {
     dto: CorrectPaymentMethodDto,
   ): Promise<{ ids: string[] }> {
     const found = await this.payments.movement(siteId, movementId);
+    // AUT-4499: not offered in Austria; its movements carry no request the provider could sign.
+    if (found.country !== LegalEntityCountry.DE) {
+      throw new UnprocessableEntityException({
+        code: 'CASH_REGISTER_NOT_AVAILABLE',
+        message: 'This register cannot correct the payment kind.',
+      });
+    }
     await this.authorization.clearCorrection(
       siteId,
       found.register_id,

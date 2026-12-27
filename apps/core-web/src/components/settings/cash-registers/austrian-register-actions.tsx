@@ -11,6 +11,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { DecommissionButton } from './decommission-button'
 import { RegisterDutyWarnings } from './register-duty-warnings'
 import { RegisterExportDialog } from './register-export-dialog'
+import { RegisterOutageWarning } from './register-outage-warning'
 import { RegisterReceiptsDialog } from './register-receipts-dialog'
 
 type Props = { siteId: string; register: CashRegisterRecord; userVerified: boolean }
@@ -50,6 +51,7 @@ export function AustrianRegisterActions(props: Props) {
   const canManage = can(useAccess(), 'cash_register.manage')
   return (
     <div className="space-y-2">
+      {register.outage ? <RegisterOutageWarning siteId={siteId} register={register} canManage={canManage} /> : null}
       {register.duties ? <RegisterDutyWarnings duties={register.duties} /> : null}
       {pending && register.startCheck ? (
         <p role="status" className="text-sm text-destructive">

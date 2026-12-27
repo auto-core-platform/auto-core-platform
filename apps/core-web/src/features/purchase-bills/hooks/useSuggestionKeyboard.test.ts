@@ -15,6 +15,7 @@ function makeForm(overrides: Record<string, unknown> = {}) {
     otherInventory: [part('c')],
     stagePart: vi.fn(),
     addFreeTextLine: vi.fn(),
+    lines: [],
     ...overrides,
   }
   return form as unknown as PurchaseBillFormModel & typeof form
