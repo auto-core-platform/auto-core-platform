@@ -9431,6 +9431,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/follow-ups/vehicle-notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FollowUpController_vehicleNoticeHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follow-ups/vehicle-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FollowUpController_recordForVehicleNotices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-fees": {
         parameters: {
             query?: never;
@@ -30171,7 +30203,7 @@ export interface components {
         };
         RecordFollowUpDto: {
             /** @enum {string} */
-            subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION";
+            subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION" | "VEHICLE_NOTICE";
             /** @description Id of the subject, e.g. the vehicle sale. */
             subject_id: string;
             /** @enum {string} */
@@ -30182,6 +30214,18 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
+        };
+        RecordVehicleNoticeFollowUpDto: {
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
+            note?: string | null;
+            /**
+             * Format: date
+             * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
+             */
+            follow_up_on?: string | null;
+            /** @description Open campaigns or recalls of the same vehicle. */
+            notice_ids: string[];
         };
         OpenLoanerFeeDto: {
             booking: components["schemas"]["LoanerBookingResponseDto"];
@@ -32542,6 +32586,8 @@ export interface components {
         /** @enum {string} */
         OpenVehicleNoticeState: "OPEN" | "PLANNED" | "DONE" | "DISMISSED";
         /** @enum {string} */
+        OpenVehicleNoticeContactFilter: "NOT_CONTACTED" | "RESUBMISSION_DUE";
+        /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
         /**
          * @description Why the notice was closed without a workshop order.
@@ -32602,6 +32648,8 @@ export interface components {
             customer: components["schemas"]["OpenVehicleNoticeCustomerDto"] | null;
             /** @description Newest open workshop order of the vehicle at the active site, if any */
             open_order: components["schemas"]["OpenVehicleNoticeOrderDto"] | null;
+            /** @description Latest follow-up entry of this case; null without contact. */
+            follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
         };
         OpenVehicleNoticeActionDto: {
             external_ref: string | null;
@@ -56711,7 +56759,7 @@ export interface operations {
         parameters: {
             query: {
                 subject_id: string;
-                subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION";
+                subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION" | "VEHICLE_NOTICE";
             };
             header?: never;
             path?: never;
@@ -56748,6 +56796,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
+                };
+            };
+        };
+    };
+    FollowUpController_vehicleNoticeHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpHistoryResponseDto"];
+                };
+            };
+        };
+    };
+    FollowUpController_recordForVehicleNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVehicleNoticeFollowUpDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpHistoryResponseDto"];
                 };
             };
         };
@@ -60293,6 +60385,8 @@ export interface operations {
             query?: {
                 /** @description Exact campaign code of one action (summary row click). */
                 action_ref?: string;
+                /** @description NOT_CONTACTED = no follow-up entry yet, RESUBMISSION_DUE = latest entry in progress with a resubmission day of today or earlier (Europe/Vienna). */
+                contact?: components["schemas"]["OpenVehicleNoticeContactFilter"];
                 /** @description Campaign code, case-insensitive part. */
                 external_ref?: string;
                 limit?: number;

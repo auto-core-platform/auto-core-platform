@@ -701,6 +701,13 @@
       "USED": "Stock · Used",
       "DEMO": "Stock · Demo",
       "noCustomer": "No customer"
+    },
+    "contact": {
+      "label": "Contact",
+      "all": "All",
+      "NOT_CONTACTED": "Not contacted yet",
+      "RESUBMISSION_DUE": "Resubmission due",
+      "alsoFor": "Also applies to"
     }
   },
   "plateConflict": {

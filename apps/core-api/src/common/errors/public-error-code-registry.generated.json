@@ -7406,6 +7406,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOTICE_FOLLOW_UP_MIXED_VEHICLES": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOTICE_FOLLOW_UP_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NOTICE_NOT_EDITABLE": {
       "public": true,
       "params": []

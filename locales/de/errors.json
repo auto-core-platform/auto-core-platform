@@ -1703,6 +1703,8 @@
     "VEHICLE_MOVE_SAME_SITE": "Für Umsetzen am selben Standort bitte den Stellplatz am Fahrzeug ändern.",
     "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": "Dieser Code ist dem Fahrzeug bereits zugeordnet.",
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": "Ein verworfener Hinweis kann nicht mit einem Werkstattauftrag verknüpft werden.",
+    "VEHICLE_NOTICE_FOLLOW_UP_MIXED_VEHICLES": "Ein Nachfassen gilt nur für Aktionen eines Fahrzeugs.",
+    "VEHICLE_NOTICE_FOLLOW_UP_NOT_FOUND": "Kampagne oder Rückruf wurde nicht gefunden.",
     "VEHICLE_NOTICE_NOT_EDITABLE": "Nur offene Anmerkungen und Warnungen können bearbeitet werden.",
     "VEHICLE_NOTICE_NOT_OPEN": "Der Hinweis ist bereits abgeschlossen.",
     "VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH": "Der Werkstattauftrag gehört zu einem anderen Fahrzeug.",

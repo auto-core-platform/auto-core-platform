@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters, type OpenNoticeOwnership } from '@/api/vehicle-notices'
+import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeContact, type OpenNoticeFilters, type OpenNoticeOwnership } from '@/api/vehicle-notices'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAccess } from '@/access/use-access'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -26,6 +26,7 @@ import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
 import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { CampaignBulkDone, CampaignResolveDialog, CampaignRowActions, useOpenCampaignActions, type OpenCampaignActionState } from './OpenCampaignActions'
 import { CampaignContact, CampaignPlanAppointment } from './open-campaign-contact'
+import { CampaignContactStand, CampaignFollowUpButton, CampaignFollowUpDialog, ContactSelect } from './open-campaign-follow-up'
 import { useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
 import { OwnershipBadge, OwnershipSelect, ownershipFromSelectValue } from './open-campaign-ownership'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
@@ -139,7 +140,14 @@ function OpenOrderInfo({ row, planning, state }: { row: OpenCampaignRow; plannin
   )
 }
 
-function CampaignRow({ row, planning, state }: { row: OpenCampaignRow; planning: Planning; state: OpenCampaignActionState }) {
+type CampaignRowProps = {
+  row: OpenCampaignRow
+  planning: Planning
+  state: OpenCampaignActionState
+  onFollowUp: (row: OpenCampaignRow) => void
+}
+
+function CampaignRow({ row, planning, state, onFollowUp }: CampaignRowProps) {
   const { t } = useTranslation('vehicles')
   return (
     <li className='flex items-start gap-2 rounded-md border p-3 text-sm'>
@@ -178,9 +186,11 @@ function CampaignRow({ row, planning, state }: { row: OpenCampaignRow; planning:
           ) : null}
         </div>
         <CampaignContact row={row} />
+        <CampaignContactStand row={row} />
         <OpenOrderInfo row={row} planning={planning} state={state} />
         <div className='mt-2 flex flex-wrap gap-2 empty:hidden'>
           <CampaignPlanAppointment row={row} enabled={planning.canPlan} />
+          <CampaignFollowUpButton row={row} onFollowUp={onFollowUp} />
           {state.canResolve(row) ? <CampaignRowActions row={row} state={state} /> : null}
         </div>
       </div>
@@ -261,6 +271,7 @@ function useCampaignFilters() {
   const [actionRef, setActionRef] = useState<string | undefined>()
   const [state, setState] = useState<OpenCampaignStateFilter>()
   const [ownership, setOwnership] = useState<OpenNoticeOwnership>()
+  const [contact, setContact] = useState<OpenNoticeContact>()
   const [page, setPage] = useState(1)
   const clampPage = useCallback((pageCount: number) => setPage((current) => Math.min(current, pageCount)), [])
   const [seenCode, setSeenCode] = useState(code)
@@ -293,6 +304,7 @@ function useCampaignFilters() {
     state,
     type,
     ownership,
+    contact,
     page,
     limit: PAGE_SIZE,
   }
@@ -312,6 +324,11 @@ function useCampaignFilters() {
       setPage(1)
     },
     ownership,
+    contact,
+    onContact: (value: OpenNoticeContact | undefined) => {
+      setContact(value)
+      setPage(1)
+    },
     onAction: (ref: string | undefined) => {
       setActionRef(ref)
       setPage(1)
@@ -327,6 +344,7 @@ function useCampaignFilters() {
       setActionRef(undefined)
       setState(undefined)
       setOwnership(undefined)
+      setContact(undefined)
       // One update: two functional updates in the same tick would overwrite each other.
       setSearchParams(
         (current) => {
@@ -422,6 +440,7 @@ function CampaignFilterGrid({ f }: { f: CampaignFilterState }) {
       <MakeSelect value={f.make} onChange={f.onMake} />
       <StateSelect value={f.state} onChange={f.onState} />
       <OwnershipSelect value={f.ownership} onChange={f.onOwnership} />
+      <ContactSelect value={f.contact} onChange={f.onContact} />
     </div>
   )
 }
@@ -437,7 +456,7 @@ function CampaignsTotal({ total }: { total: number | undefined }) {
 }
 
 function isFiltered(f: CampaignFilterState) {
-  return f.state !== undefined || f.type !== undefined || f.ownership !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
+  return f.state !== undefined || f.type !== undefined || f.ownership !== undefined || f.contact !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
 }
 
 /** "Offene Aktionen": open campaigns and recalls across vehicles, filtered by campaign code and make. */
@@ -454,10 +473,12 @@ export default function OpenCampaignsList() {
   const canPlan = canOpenBackOfficeDetail(useAccess())
   const state = useOpenCampaignActions(rows, canPlan)
   const planning = useCampaignPlanning(rows, canPlan, state)
+  const [followUpRow, setFollowUpRow] = useState<OpenCampaignRow | null>(null)
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
       <CampaignResolveDialog state={state} />
+      <CampaignFollowUpDialog row={followUpRow} onClose={() => setFollowUpRow(null)} />
       <PageHeader className='mb-0' title={t('openCampaigns.title')} />
       <CampaignFilterGrid f={f} />
       <OpenCampaignsTypeFilter value={f.type} filters={f.filters} onChange={f.onType} />
@@ -478,7 +499,7 @@ export default function OpenCampaignsList() {
       <BulkPlanningBar planning={planning} state={state} />
       <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
-          <CampaignRow key={row.id} row={row} planning={planning} state={state} />
+          <CampaignRow key={row.id} row={row} planning={planning} state={state} onFollowUp={setFollowUpRow} />
         ))}
       </ul>
       {pageCount > 1 ? <CampaignsPager page={f.page} pageCount={pageCount} onPage={f.onPage} /> : null}

@@ -1703,6 +1703,8 @@
     "VEHICLE_MOVE_SAME_SITE": "For a move within one site, change the parking lot on the vehicle.",
     "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": "This code is already assigned to the vehicle.",
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": "A dismissed notice cannot be linked to a workshop order.",
+    "VEHICLE_NOTICE_FOLLOW_UP_MIXED_VEHICLES": "One follow-up covers the actions of one vehicle only.",
+    "VEHICLE_NOTICE_FOLLOW_UP_NOT_FOUND": "Campaign or recall not found.",
     "VEHICLE_NOTICE_NOT_EDITABLE": "Only open remarks and warnings can be edited.",
     "VEHICLE_NOTICE_NOT_OPEN": "This notice is already closed.",
     "VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH": "The workshop order belongs to a different vehicle.",

@@ -5759,6 +5759,7 @@ model VehicleNotice {
   resolution_note            String?
   createdAt                  DateTime                       @default(now())
   updatedAt                  DateTime                       @updatedAt
+  follow_up_entries          FollowUpEntry[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_id, status])
@@ -11154,6 +11155,7 @@ model InventoryCountEntry {
 enum FollowUpSubjectType {
   GEWAEHRLEISTUNG_SALE
   ESTIMATE_VERSION
+  VEHICLE_NOTICE
 }
 
 enum FollowUpOutcome {
@@ -11180,6 +11182,9 @@ model FollowUpEntry {
   /// AUT-1929: estimate version followed up in the "Gesendet" list of the Kostenvoranschläge.
   workshop_estimate_version_id String?
   workshop_estimate_version    WorkshopEstimateVersion? @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Cascade, map: "follow_up_entries_estimate_version_fkey")
+  /// AUT-3676: recall or campaign followed up in the "Offene Aktionen" list.
+  vehicle_notice_id            String?
+  vehicle_notice               VehicleNotice?           @relation(fields: [tenant_id, vehicle_notice_id], references: [tenant_id, id], onDelete: Cascade, map: "follow_up_entries_vehicle_notice_fkey")
   outcome                      FollowUpOutcome
   status                       FollowUpStatus
   is_current                   Boolean                  @default(true)
@@ -11194,6 +11199,8 @@ model FollowUpEntry {
   @@index([tenant_id, vehicle_sale_id, is_current])
   @@index([tenant_id, workshop_estimate_version_id, created_at], map: "follow_up_entries_estimate_version_created_idx")
   @@index([tenant_id, workshop_estimate_version_id, is_current], map: "follow_up_entries_estimate_version_current_idx")
+  @@index([tenant_id, vehicle_notice_id, created_at], map: "follow_up_entries_vehicle_notice_created_idx")
+  @@index([tenant_id, vehicle_notice_id, is_current], map: "follow_up_entries_vehicle_notice_current_idx")
   @@map("follow_up_entries")
 }
 

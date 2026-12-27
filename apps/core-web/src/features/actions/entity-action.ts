@@ -67,6 +67,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleOpenCampaignsAddToOrder: 'vehicle.openCampaignsAddToOrder',
   vehicleOpenCampaignsSelectAll: 'vehicle.openCampaignsSelectAll',
   vehicleOpenCampaignsAddSelected: 'vehicle.openCampaignsAddSelected',
+  vehicleOpenCampaignsFollowUp: 'vehicle.openCampaignsFollowUp',
   vehicleOldPayersEnd: 'vehicle.oldPayersEnd',
   vehicleEndParty: 'vehicle.endParty',
   vehicleBack: 'vehicle.back',
