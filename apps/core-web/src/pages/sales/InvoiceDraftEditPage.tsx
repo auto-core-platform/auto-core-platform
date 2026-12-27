@@ -166,7 +166,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
   const access = useAccess()
   const readOnly = !canEditInvoiceDraft(access)
   const { draftNotesRef, buildPayload } = useInvoiceDraftPayload(editor, record.invoice)
-  const { removeItemWithUndo, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
+  const { removeItemWithUndo, endUndos, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
     invoice: record.invoice,
@@ -175,6 +175,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
     buildPayload,
     draftNotesRef,
     paused: hasPendingUndo,
+    endPause: endUndos,
     readOnly,
   })
   const finalize = useInvoiceFinalize({

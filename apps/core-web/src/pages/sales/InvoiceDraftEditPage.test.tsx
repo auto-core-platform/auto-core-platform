@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, cleanup, within, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +18,7 @@ import type { Customer } from '@/api/types'
 import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/format'
+import { saveInvoiceDraftInOrder } from '@/api/invoice-draft-version'
 import { addDays, format } from 'date-fns'
 
 const mockNavigate = vi.fn()
@@ -43,6 +44,7 @@ vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
+    dismiss: vi.fn(),
   },
 }))
 
@@ -272,6 +274,60 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     expect(await screen.findByTestId('draft-preview')).toBeInTheDocument()
     expect(updateMutation).not.toHaveBeenCalled()
+  })
+
+  it('WHEN a discounted line was removed and "Vorschau" is clicked THEN undo can no longer restore it without its discount (AUT-3336)', async () => {
+    const discounted = {
+      ...mockInvoice.items[0],
+      id: 'line-2',
+      description: 'Discounted part',
+      line_discount_type: 'PERCENTAGE',
+      line_discount_value: '10',
+    }
+    invoiceRef.current = { ...mockInvoice, items: [mockInvoice.items[0], discounted] }
+    let finishSave = () => {}
+    const updateMutation = vi.fn(
+      (_variables: { payload: { items: unknown[] } }) =>
+        new Promise((resolve) => { finishSave = () => resolve(mockInvoice) }),
+    )
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: invoiceEditor.lineItemsTable.removeLineAria.replace('{{index}}', '2'),
+      }),
+    )
+    expect(updateMutation).not.toHaveBeenCalled()
+    const undoToast = vi.mocked(toast.success).mock.calls[0]![1] as unknown as { action: { onClick: () => void } }
+
+    clickPreview()
+    act(() => undoToast.action.onClick())
+
+    expect(toast.dismiss).toHaveBeenCalled()
+    expect(screen.queryByDisplayValue('Discounted part')).not.toBeInTheDocument()
+    // A save slower than the autosave delay: resuming autosave must neither repeat nor abort it.
+    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 200))
+    finishSave()
+    expect(await screen.findByTestId('draft-preview')).toBeInTheDocument()
+    expect(updateMutation).toHaveBeenCalledTimes(1)
+    expect(updateMutation.mock.calls[0]![0].payload.items).toHaveLength(1)
+  })
+
+  it('WHEN the draft has a version conflict THEN "Vorschau" does not open and the user is told (AUT-3336)', async () => {
+    const stale = { response: { status: 409, data: { code: 'INVOICE_DRAFT_VERSION_STALE' } } }
+    const updateMutation = vi.fn(({ id }: { id: string }) =>
+      saveInvoiceDraftInOrder(id, undefined, () => Promise.reject(stale)),
+    )
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+    changeDescription('Brake pads premium')
+    expect(await screen.findByTestId('invoice-draft-conflict', {}, { timeout: 2000 })).toBeInTheDocument()
+
+    clickPreview()
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSales.invoices.draft.previewUnsaved))
+    expect(screen.queryByTestId('draft-preview')).not.toBeInTheDocument()
+    expect(updateMutation).toHaveBeenCalledTimes(1)
   })
 
   it('auto-saves draft updates for a sales-order-sourced invoice', async () => {
