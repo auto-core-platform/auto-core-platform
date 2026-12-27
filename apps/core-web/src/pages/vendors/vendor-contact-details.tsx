@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Mail, Pencil, Phone, Plus, Trash2 } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Vendor } from '@/api/types'
+import { isSameInput } from '@/lib/changed-input'
 import { isVendorEmailRefused, vendorEmailSchema } from './vendor-email-field'
 import { diffVendorFields, useVendorConflict } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
+import { useVendorUnsaved } from './vendor-unsaved'
 import {
   buildContactsPayload,
   mergeContactRows,
@@ -56,7 +59,15 @@ type DialogProps = {
 
 const BLANK_ROW: VendorContact = { name: '', role: '', phone: '', email: '' }
 
-function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps & { onOpenChange: (open: boolean) => void }) {
+type ContactsInput = () => readonly [current: unknown, initial: unknown]
+
+type FormProps = DialogProps & {
+  onOpenChange: (open: boolean) => void
+  /** Lets the dialog compare the input when it is asked to close. */
+  inputRef: RefObject<ContactsInput | null>
+}
+
+function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: FormProps) {
   const { t } = useTranslation('finance')
   const [base, setBase] = useState(() => toContactsDraft(vendor))
   const [email, setEmail] = useState(base.email)
@@ -81,8 +92,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
   }
 
   const invalid = t('vendors.detail.emailInvalid')
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const save = async () => {
     const emailOk = email.trim() === '' || vendorEmailSchema(invalid).safeParse(email).success
     const rowErrors: Record<number, string> = {}
     rows.forEach((row, index) => {
@@ -90,7 +100,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
     })
     setEmailError(emailOk ? null : invalid)
     setRowEmailErrors(rowErrors)
-    if (!emailOk || Object.keys(rowErrors).length > 0) return
+    if (!emailOk || Object.keys(rowErrors).length > 0) return false
     const changes = diffVendorFields(
       buildContactsPayload(email, phone, rows),
       buildContactsPayload(base.email, base.phone, base.rows),
@@ -98,23 +108,42 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
     conflicts.clear()
     if (changes.isEmpty) {
       onOpenChange(false)
-      return
+      return true
     }
     setSaving(true)
     try {
       await onSave({ ...changes.data, expected: changes.expected })
       onOpenChange(false)
+      return true
     } catch (error: unknown) {
-      if (await conflicts.handle(error, takeOver)) return
+      if (await conflicts.handle(error, takeOver)) return false
       // The caller shows the error toast; the dialog stays open with the entries. A 400 for the vendor e-mail is named at the e-mail field.
       if (isVendorEmailRefused(error)) setEmailError(invalid)
+      return false
     } finally {
       setSaving(false)
     }
   }
 
+  const formRef = useRef<HTMLFormElement>(null)
+  const current = [email, phone, rows]
+  const initial = [base.email, base.phone, base.rows]
+  useEffect(() => {
+    inputRef.current = () => [current, initial]
+  })
+  // Browser back and reload reach the page while the dialog is open.
+  useVendorUnsaved({ title: t('vendors.detail.contacts.dialogTitle'), dirty: !isSameInput(current, initial), save, form: formRef })
+
   return (
-    <form onSubmit={submit} noValidate className='grid gap-4 py-2'>
+    <form
+      ref={formRef}
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+      noValidate
+      className='grid gap-4 py-2'
+    >
       <div className='grid gap-2'>
         <Label htmlFor='vendor-contact-email'>{t('vendors.detail.contacts.email')}</Label>
         <Input id='vendor-contact-email' type='email' aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? 'vendor-contact-email-error' : undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -156,7 +185,9 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
         />
       )}
       <DialogFooter>
-        <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>{t('actions.cancel')}</Button>
+        <DialogClose asChild>
+          <Button type='button' variant='outline'>{t('actions.cancel')}</Button>
+        </DialogClose>
         <Button type='submit' disabled={saving}>{t('actions.save')}</Button>
       </DialogFooter>
     </form>
@@ -166,20 +197,24 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
 function VendorContactsDialog({ vendor, onSave }: DialogProps) {
   const { t } = useTranslation('finance')
   const [open, setOpen] = useState(false)
+  const inputRef = useRef<ContactsInput>(null)
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <DiscardGuardDialog
+      isOpen={open}
+      onOpenChange={setOpen}
+      extras={() => inputRef.current?.() ?? [null, null]}
+      className='max-h-[90dvh] overflow-y-auto sm:max-w-[480px]'
+      trigger={
         <Button type='button' variant='ghost' size='icon' aria-label={t('vendors.detail.contacts.edit')}>
           <Pencil className='h-4 w-4' aria-hidden='true' />
         </Button>
-      </DialogTrigger>
-      <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-[480px]'>
-        <DialogHeader>
-          <DialogTitle>{t('vendors.detail.contacts.dialogTitle')}</DialogTitle>
-        </DialogHeader>
-        <VendorContactsDialogForm vendor={vendor} onSave={onSave} onOpenChange={setOpen} />
-      </DialogContent>
-    </Dialog>
+      }
+    >
+      <DialogHeader>
+        <DialogTitle>{t('vendors.detail.contacts.dialogTitle')}</DialogTitle>
+      </DialogHeader>
+      <VendorContactsDialogForm vendor={vendor} onSave={onSave} onOpenChange={setOpen} inputRef={inputRef} />
+    </DiscardGuardDialog>
   )
 }
 

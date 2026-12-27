@@ -1622,6 +1622,13 @@
       "notFound": "Vendor not found (maybe deleted).",
       "backToList": "Back to vendor list",
       "backAria": "Back to vendors",
+      "unsaved": {
+        "title": "Unsaved changes",
+        "save": "Save",
+        "discard": "Discard",
+        "back": "Back",
+        "badge": "Not saved"
+      },
       "header": {
         "account": "Account no. {{number}}",
         "noBrands": "No brands assigned (all orderable)"
