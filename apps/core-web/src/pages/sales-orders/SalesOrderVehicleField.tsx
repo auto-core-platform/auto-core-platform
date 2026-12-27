@@ -39,12 +39,12 @@ export function SalesOrderVehicleField({ form }: { form: UseFormReturn<SalesOrde
   if (!customerId || vehicles.length === 0) return null
 
   return (
-    <div className="mt-4">
+    <div>
       <FormField
         control={form.control}
         name="vehicle_id"
         render={({ field }) => (
-          <FormItem>
+          <FormItem className="flex flex-col">
             <FormLabel>{t('orders.create.vehicleLabel')}</FormLabel>
             <Select
               value={field.value || NO_VEHICLE}
