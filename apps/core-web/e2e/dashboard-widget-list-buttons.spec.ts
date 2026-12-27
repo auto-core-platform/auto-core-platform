@@ -8,6 +8,7 @@ import { heightOf } from './utils/height-of'
 import { createMockCreditNote, createMockListResponse, createMockStockTransfer } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock'
 
 /**
  * AUT-2865: the six lists that lacked „Zum Dashboard hinzufügen“ offer it, and the widget made from the filtered list
@@ -21,6 +22,8 @@ const byParam = <T extends Record<string, unknown>>(rows: T[], value: string | n
 
 /** The other cards of the dashboard page, all empty. A list mock registered later wins for its own path. */
 async function mockDashboardCards(page: Page) {
+  // The setup checklist is not under test: nothing left to do, so it stays away.
+  await routeSetupStatus(page, mockSetupStatus(SETUP_STEP_IDS))
   const empty = json(createMockListResponse([]))
   for (const path of ['/api/customers', '/api/inventory', '/api/vehicles', '/api/workshop/orders', '/api/vehicles/pickerl-due', '/api/vehicle-stock/gewaehrleistung-due']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(empty))

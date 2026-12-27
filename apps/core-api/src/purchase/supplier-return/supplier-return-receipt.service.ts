@@ -4,6 +4,7 @@ import {
   SupplierReturnReason,
   SupplierReturnSource,
 } from '@prisma/client';
+import { deliveryUnitCost } from '../purchase-receipt-cost.helpers.js';
 import { returnInvalid } from './supplier-return.errors.js';
 import {
   SupplierReturnStockService,
@@ -24,6 +25,8 @@ export interface ReceiptComplaint {
   reason: SupplierReturnReason;
   /** The units stay open on the order line for a redelivery. */
   keepOpen?: boolean;
+  /** Price of this delivery when it differs from the order line (AUT-3291). */
+  unitCost?: number;
 }
 
 export interface WrongPartDelivery {
@@ -185,6 +188,7 @@ export class SupplierReturnReceiptService {
     complaint: ReceiptComplaint,
   ): Promise<NewReturnLine> {
     const quantity = new Decimal(complaint.quantity);
+    const unitCost = deliveryUnitCost(item.unit_cost, complaint.unitCost);
     const surplus = complaint.reason === SupplierReturnReason.SURPLUS;
     const counts = !surplus && !complaint.keepOpen;
     if (!surplus) {
@@ -205,7 +209,7 @@ export class SupplierReturnReceiptService {
       {
         itemId: item.catalog_item_id,
         quantity,
-        unitCost: item.unit_cost,
+        unitCost,
       },
       context.orderNumber,
     );
@@ -216,7 +220,7 @@ export class SupplierReturnReceiptService {
       description: item.catalog_item.name,
       reason: complaint.reason,
       quantity,
-      unitCost: item.unit_cost,
+      unitCost,
       brandId: item.catalog_item.brand_id,
       stocked: true,
       sourceLocationId: context.binId,

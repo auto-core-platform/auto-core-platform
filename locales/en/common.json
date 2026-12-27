@@ -358,31 +358,41 @@
     "progress": "{{done}} of {{total}} done",
     "done": "Done",
     "title": "Get your workshop set up",
-    "description": "Four steps to your first board order.",
     "dismissAria": "Dismiss onboarding checklist",
     "dismissTitle": "Dismiss onboarding checklist",
     "steps": {
-      "customers": {
-        "title": "Create customers",
-        "description": "Add the private and company customers you bill and service.",
-        "action": "Open customers"
+      "company": {
+        "title": "Company complete",
+        "action": "Complete company"
       },
-      "vehicles": {
-        "title": "Add vehicles",
-        "description": "Register the cars you service so every job links to the right vehicle.",
-        "action": "Open vehicles"
+      "site": {
+        "title": "Site",
+        "action": "Add site"
       },
-      "inventory": {
-        "title": "Add inventory items",
-        "description": "Load the parts and supplies you keep on the shelf.",
-        "action": "Open inventory"
+      "team": {
+        "title": "Team",
+        "action": "Assign team"
       },
-      "workshop-order": {
-        "title": "Create the first workshop order",
-        "description": "Book a first job for a customer and vehicle.",
-        "action": "Open workshop orders"
+      "workstations": {
+        "title": "Workstations",
+        "action": "Add workstations"
+      },
+      "accounting": {
+        "title": "Accounting ready",
+        "action": "Map accounts"
+      },
+      "firstOrder": {
+        "title": "First order",
+        "action": "Create order"
+      },
+      "firstInvoice": {
+        "title": "First invoice",
+        "action": "Create invoice"
       }
-    }
+    },
+    "missingRates": "No account for: {{rates}}",
+    "loadFailed": "Setup status not loaded.",
+    "retry": "Try again"
   },
   "commandInput": {
     "label": "Search"
@@ -840,6 +850,7 @@
     "expired": "expired"
   },
   "inputErrors": {
+    "unitPriceDecimals": "At most 4 decimal places",
     "amount": "Invalid amount, e.g. 1.200,50",
     "integer": "Enter a whole number."
   },

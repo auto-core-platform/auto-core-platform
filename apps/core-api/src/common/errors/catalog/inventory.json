@@ -232,8 +232,8 @@
     "note": "AUT-2495 R8: inventory price decimals/range."
   },
   "PRICE_TOO_PRECISE": {
-    "en": "Enter a price with at most 2 decimal places.",
-    "de": "Preis mit höchstens 2 Nachkommastellen angeben.",
+    "en": "Too many decimals: purchase price up to 4, sales price up to 2.",
+    "de": "Zu viele Nachkommastellen: Einkaufspreis max. 4, Verkaufspreis max. 2.",
     "public": true,
     "note": "AUT-2495 R8: inventory price decimals/range."
   },

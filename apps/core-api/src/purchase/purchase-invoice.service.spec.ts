@@ -441,6 +441,11 @@ describe('PurchaseInvoiceService', () => {
       });
 
       expect(result).toEqual(createdInvoice);
+      expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ created_by_user_id: 'user-1' }),
+        }),
+      );
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
         where: { id: 'poi-1', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 5 } },
@@ -1145,9 +1150,17 @@ describe('PurchaseInvoiceService', () => {
 
       const where = {
         tenant_id: expect.any(String),
-        OR: expect.arrayContaining([
-          { vendor: { name: { contains: 'Volkswagen', mode: 'insensitive' } } },
-        ]),
+        AND: [
+          {
+            OR: expect.arrayContaining([
+              {
+                vendor: {
+                  name: { contains: 'Volkswagen', mode: 'insensitive' },
+                },
+              },
+            ]),
+          },
+        ],
       };
       expect(mockPrisma.purchaseInvoice.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where }),
@@ -1245,6 +1258,7 @@ describe('PurchaseInvoiceService', () => {
         false,
         undefined,
         false,
+        'user-1',
       );
       // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
@@ -1261,6 +1275,7 @@ describe('PurchaseInvoiceService', () => {
         true,
         undefined,
         false,
+        'user-1',
       );
     });
 

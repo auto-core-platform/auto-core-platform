@@ -2375,6 +2375,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COST_PRICE_TOO_PRECISE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_CSV_COLUMN_COUNT": {
       "public": true,
       "params": [
@@ -2561,6 +2565,10 @@
       "params": []
     },
     "IMPORT_INVALID_MAPPING": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_PRICE_PER": {
       "public": true,
       "params": []
     },
@@ -4029,6 +4037,10 @@
       "params": []
     },
     "LIST_PARAMS_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "LIST_SORT_UNSUPPORTED": {
       "public": true,
       "params": []
     },

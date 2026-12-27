@@ -382,8 +382,9 @@ export function buildPurchaseOrderItemUpdatePayload(
   const where: Prisma.PurchaseOrderItemWhereInput = {
     id: itemId,
     tenant_id: tenantId,
+    // After a receipt the price stays; a missing one can still be added (AUT-3291).
     ...(updates.unitCost !== undefined
-      ? { quantity_received: new Decimal(0) }
+      ? { OR: [{ quantity_received: new Decimal(0) }, { unit_cost: null }] }
       : {}),
   };
 

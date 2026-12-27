@@ -1125,7 +1125,7 @@ describe('PurchaseService', () => {
         where: {
           id: 'item-1',
           tenant_id: 'tenant-1',
-          quantity_received: new Decimal(0),
+          OR: [{ quantity_received: new Decimal(0) }, { unit_cost: null }],
         },
         data: { quantity: 10, unit_cost: 20 },
       });

@@ -2,12 +2,13 @@ import type { Prisma } from '@prisma/client';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { buildAuditLogCreateData } from '../prisma/prisma-audit.extension.js';
 
-export type PurchaseAuditModel = 'PurchaseOrder' | 'PurchaseOrderItem';
+export type PurchaseAuditModel =
+  'PurchaseOrder' | 'PurchaseOrderItem' | 'PurchaseInvoice';
 
 /**
  * The Prisma audit extension logs updates and deletes only, so a created order or line has no history row.
  * This writes the CREATE row (actor, request metadata) inside the caller's transaction. Writes without an
- * authenticated user (jobs) are skipped: the history then has no "created" entry for that order.
+ * authenticated user (jobs) are skipped: the history then has no "created" entry for that order or bill.
  */
 export async function recordPurchaseCreateAudit(
   tx: Pick<Prisma.TransactionClient, 'auditLog'>,
@@ -47,6 +48,24 @@ export async function recordPurchaseOrderAudit(
   orderId: string,
   change: { before: object; after: object },
 ): Promise<void> {
+  await recordUpdateAudit(tx, 'PurchaseOrder', orderId, change);
+}
+
+/** The same for a value of an order line that is no column of it, e.g. the price of one delivery. */
+export async function recordPurchaseItemAudit(
+  tx: Pick<Prisma.TransactionClient, 'auditLog'>,
+  itemId: string,
+  change: { before: object; after: object },
+): Promise<void> {
+  await recordUpdateAudit(tx, 'PurchaseOrderItem', itemId, change);
+}
+
+async function recordUpdateAudit(
+  tx: Pick<Prisma.TransactionClient, 'auditLog'>,
+  model: PurchaseAuditModel,
+  entityId: string,
+  change: { before: object; after: object },
+): Promise<void> {
   const user = TenantContextStorage.getUser();
   const tenantId = user?.tenantId;
   if (!user || !tenantId) return;
@@ -56,8 +75,8 @@ export async function recordPurchaseOrderAudit(
       user,
       requestMeta: TenantContextStorage.getRequestMeta(),
     },
-    model: 'PurchaseOrder',
-    entityId: orderId,
+    model,
+    entityId,
     action: 'UPDATE',
     ...change,
   });

@@ -1148,8 +1148,8 @@ describe('PurchaseInvoice (e2e)', () => {
       expect(Number(res.body.total_amount)).toBe(107.65);
     });
 
-    it('rejects price 1.005 and quantity 1.0005 with 400 and stores nothing', async () => {
-      await create('DEC-P', [line(3, 1.005)]).expect(400);
+    it('rejects price 1.00005 and quantity 1.0005 with 400 and stores nothing', async () => {
+      await create('DEC-P', [line(3, 1.00005)]).expect(400);
       await create('DEC-Q', [line(1.0005, 10)]).expect(400);
       const count = await prisma.purchaseInvoice.count({
         where: {
@@ -1157,6 +1157,16 @@ describe('PurchaseInvoice (e2e)', () => {
         },
       });
       expect(count).toBe(0);
+    });
+
+    it('AUT-3264: stores 0.034 per piece and totals 500 pieces at 17.00 net', async () => {
+      const res = await create('PER100', [line(500, 0.034, 0)]).expect(201);
+      expect(Number(res.body.total_amount)).toBe(17);
+      const stored = await prisma.purchaseInvoiceLine.findFirstOrThrow({
+        where: { purchase_invoice_id: res.body.id },
+      });
+      expect(stored.unit_price.toString()).toBe('0.034');
+      expect(stored.line_total.toFixed(2)).toBe('17.00');
     });
 
     it('rejects sum -36 and sum 0 on create, and quantity 0', async () => {
@@ -1201,5 +1211,45 @@ describe('PurchaseInvoice (e2e)', () => {
         .expect(400);
       expect(posted.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
     });
+  });
+
+  it('keeps who created and posted a bill and logs its creation (AUT-3270)', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const created = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vendorId,
+        vendorInvoiceNumber: `HIST-${Date.now()}`,
+        invoiceDate: today,
+        dueDate: today,
+        documentTotal: 13,
+        items: [{ description: 'History line', quantity: 1, unitPrice: 10 }],
+      })
+      .expect(201);
+    const id = created.body.id as string;
+
+    const posted = await request(app.getHttpServer())
+      .patch(`/purchase-invoices/${id}/post`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ acknowledgeTotalDifference: true })
+      .expect(200);
+
+    expect(posted.body.created_by_user).toMatchObject({
+      id: expect.any(String),
+    });
+    expect(posted.body.posted_by_user.id).toBe(posted.body.created_by_user.id);
+    expect(Date.parse(posted.body.posted_at)).not.toBeNaN();
+
+    const logged = await prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'PurchaseInvoice',
+        entity_id: id,
+        action: 'CREATE',
+      },
+    });
+    expect(logged).toHaveLength(1);
+    expect(logged[0].actor_user_id).not.toBeNull();
   });
 });

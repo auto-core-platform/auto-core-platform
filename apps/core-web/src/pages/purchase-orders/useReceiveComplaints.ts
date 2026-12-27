@@ -30,6 +30,13 @@ export function useReceiveComplaints(items: PurchaseOrderItem[], delivered: Rece
       ...(complaintItems.length > 0 ? { complaints: complaintItems } : {}),
       ...(wrongItems.length > 0 ? { wrongParts: wrongItems } : {}),
     },
+    /** The same, with the delivery price of each complained line. */
+    pricedPayload: (priceFields: (itemId: string) => { unitCost?: number }) => ({
+      ...(complaintItems.length > 0
+        ? { complaints: complaintItems.map((line) => ({ ...line, ...priceFields(line.itemId) })) }
+        : {}),
+      ...(wrongItems.length > 0 ? { wrongParts: wrongItems } : {}),
+    }),
     setComplaint: (itemId: string, draft: ComplaintDraft | undefined) =>
       setComplaints((previous) => {
         const next = { ...previous };
