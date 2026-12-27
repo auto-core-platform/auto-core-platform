@@ -568,7 +568,6 @@ export class StockTransferMutationService {
             access.tenantId,
             transfer,
           );
-          const job = await lockJobForReceive(tx, access.tenantId, transfer);
 
           const linesById = new Map(
             transfer.lines.map((line) => [line.id, line]),
@@ -633,6 +632,9 @@ export class StockTransferMutationService {
             transfer.to_site_id,
             destLocationIds,
           );
+
+          // Order and task locks come before any stock row is touched.
+          const job = await lockJobForReceive(tx, access.tenantId, transfer);
 
           const guarded = await tx.stockTransfer.updateMany({
             where: {
