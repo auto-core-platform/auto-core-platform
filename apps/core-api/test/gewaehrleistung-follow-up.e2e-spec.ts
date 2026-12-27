@@ -709,7 +709,12 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
       const scopeContext = handshake.body.scopeContext as string;
-      const all = await ids('&followUpStand=ALL');
+      const rows = (await list('&followUpStand=ALL')).body.data as Row[];
+      const all = rows.map((row) => row.id);
+      const later = rows
+        .filter((row) => (row.follow_up?.follow_up_on ?? '') > today)
+        .map((row) => row.id);
+      expect(later).toContain(waiting);
 
       for (const limit of [1, 2, 3, 100]) {
         const seen: string[] = [];
@@ -732,6 +737,7 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
           seen.push(...response.body.data.map((row) => row.id));
           cursor = response.body.meta.nextCursor;
         } while (cursor);
+        expect(seen.slice(-later.length).sort()).toEqual([...later].sort());
         expect(seen.sort()).toEqual([...all].sort());
       }
     });
