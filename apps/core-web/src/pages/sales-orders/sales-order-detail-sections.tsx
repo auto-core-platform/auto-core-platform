@@ -28,6 +28,7 @@ import {
   StickyTotals,
 } from './sales-order-line-layout'
 import { LinePartFacts, LinePickedCell } from './sales-order-line-cells'
+import { formatQuantityLocalized } from '@/lib/format/display'
 import { formatLineDecimal } from '@/lib/line-decimal'
 import { useUnitLabel } from '@/lib/inventory-unit'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
@@ -226,7 +227,7 @@ function SalesOrderItemRows({
   onReleaseLine?: LineCallback
   onPickLine?: LineCallback
 }) {
-  const { t } = useTranslation('sales')
+  const { t, i18n } = useTranslation('sales')
   const unitLabel = useUnitLabel()
 
   if (items.length === 0) {
@@ -259,7 +260,7 @@ function SalesOrderItemRows({
       <div role="cell" className={LINE_NUMBER}>
         <CardLabel>{t('orders.detail.columns.qty')}</CardLabel>
         <span className="flex gap-1 line-table:justify-end line-table:gap-[9px]">
-          {formatLineDecimal('qty', Number(item.quantity))}
+          {formatQuantityLocalized(item.quantity, i18n.language)}
           <LineUnit>{item.catalog_item ? unitLabel(item.catalog_item.unit) : ''}</LineUnit>
         </span>
       </div>

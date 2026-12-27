@@ -12,12 +12,12 @@ export const LINE_ROW =
 /** Column tracks. With the picked column or fields the discount takes a second row until `line-row`; the literals are for Tailwind. */
 export const LINE_COLUMNS = {
   editable:
-    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_5.5rem_5.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_5.5rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_5rem_5.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_5rem_5.25rem_6rem_3.75rem_5.5rem_2rem]',
+    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem_2rem]',
   editablePicked:
-    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_5.5rem_5.5rem_7.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_5.5rem_5.5rem_8.5rem_7.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_5rem_5.25rem_5.75rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_5rem_5.25rem_6rem_7rem_3.75rem_5.5rem_2rem]',
-  locked: 'line-table:grid-cols-[1.25rem_minmax(0,1fr)_5rem_5.25rem_6rem_3.75rem_5.5rem]',
+    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_7.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_7.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_5.75rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7rem_3.75rem_5.5rem_2rem]',
+  locked: 'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem]',
   lockedPicked:
-    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_5rem_5.25rem_5.75rem_3.75rem_5.5rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_5rem_5.25rem_6rem_7rem_3.75rem_5.5rem]',
+    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_5.75rem_3.75rem_5.5rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7rem_3.75rem_5.5rem]',
 } as const
 
 /** Classes that numbers share: right-aligned in the table, digits of equal width. */
@@ -80,7 +80,11 @@ export function CardLabel({ htmlFor, children, className }: { htmlFor?: string; 
 
 /** Unit behind a quantity, on a fixed width so the numbers of all lines stay under each other. */
 export function LineUnit({ children }: { children: string }) {
-  return <span className="w-7 shrink-0 text-left text-muted-foreground">{children}</span>
+  return (
+    <span className="w-7 shrink-0 truncate text-left text-muted-foreground" title={children}>
+      {children}
+    </span>
+  )
 }
 
 /** Totals stay in view while the lines scroll; the phone keeps them after the last card. */

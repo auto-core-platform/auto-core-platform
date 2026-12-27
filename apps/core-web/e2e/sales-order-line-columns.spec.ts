@@ -107,7 +107,7 @@ test('WHEN an open order shows at 1440px THEN numbers end under their headers an
   await expect(headers(page)).toHaveText(['#', columns.description, columns.qty, columns.price, columns.discount, picked, columns.tax, columns.total])
 
   const row = page.getByRole('row').filter({ has: page.locator('#line-1-price') })
-  await expect(row).toContainText('l')
+  await expect(row.getByText('l', { exact: true })).toBeVisible()
   await expect(page.getByRole('row').filter({ has: page.locator('#line-0-price') })).toContainText('Stk.')
   await expect(page.getByRole('row').filter({ has: page.locator('#line-2-price') })).not.toContainText('Stk.')
   expect(Math.abs((await textEnd(page.locator('#line-1-price'))) - (await textEnd(header(page, columns.price))))).toBeLessThanOrEqual(1)
@@ -118,8 +118,14 @@ test('WHEN an open order shows at 1440px THEN numbers end under their headers an
   await expect(page.locator('[data-stock-state="in-stock"]').first()).toHaveClass(/text-muted-foreground/)
   await expect(page.locator('[data-stock-state="short"]')).toHaveClass(/text-destructive/)
   await expectNoPageScroll(page)
-  expect(problems).toEqual([])
   await testInfo.attach('sales-order-line-columns-open-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
+  // A quantity with three decimals is readable in full.
+  const quantity = page.locator('#line-3-quantity')
+  await quantity.fill('12,375')
+  await quantity.blur()
+  await expect(quantity).toHaveValue('12,375')
+  expect(await quantity.evaluate((input) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(0)
+  expect(problems).toEqual([])
 })
 
 test('WHEN the same order is invoiced THEN it keeps the columns of the open order without "Bereit"', async ({ page }, testInfo) => {

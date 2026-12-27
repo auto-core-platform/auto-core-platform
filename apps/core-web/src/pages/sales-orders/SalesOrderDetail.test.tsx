@@ -581,6 +581,8 @@ describe('SalesOrderDetail "Bereitgelegt" without a scanner (AUT-3372)', () => {
   it.each([
     ['an invoiced order', { status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' } }],
     ['an issued invoice', { invoice: { id: 'inv-1', status: 'ISSUED' } }],
+    ['a quote', { status: 'QUOTE' }],
+    ['a cancelled order', { status: 'CANCELLED' }],
   ])('drops the picked column instead of showing 0 on %s', (_name, overrides) => {
     show({ ...overrides, items: [line('line-1', '0')] })
 

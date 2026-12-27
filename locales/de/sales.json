@@ -377,7 +377,6 @@
       "notesSaveFailed": "Auftragsnotizen konnten nicht gespeichert werden",
       "orderItems": "Auftragspositionen",
       "columns": {
-        "description": "Beschreibung",
         "qty": "Menge",
         "price": "Einzelpreis",
         "picked": "Bereit",

@@ -377,7 +377,6 @@
       "notesSaveFailed": "Failed to save order notes",
       "orderItems": "Order Items",
       "columns": {
-        "description": "Description",
         "qty": "Qty",
         "price": "Unit price",
         "picked": "Ready",
