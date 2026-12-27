@@ -33,6 +33,7 @@ vi.mock('@/features/tyre-storage/TransferTyreSetsPrompt', () => ({
   TransferTyreSetsPrompt: ({ transfer }: { transfer: { fromId: string; toId: string } | null }) =>
     transfer ? <div data-testid='tyre-transfer'>{`${transfer.fromId}>${transfer.toId}`}</div> : null,
 }))
+vi.mock('./VehicleMileageSection', () => ({ VehicleMileageSection: () => null }))
 vi.mock('./VehicleNoticesSection', () => ({
   VehicleNoticesSection: ({ vehicleId }: { vehicleId: string }) => <div data-testid='notices-section'>{vehicleId}</div>,
 }))

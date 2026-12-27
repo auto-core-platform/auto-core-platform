@@ -1696,6 +1696,7 @@
     "VEHICLE_LOCATION_CHANGED": "Standort oder Status des Fahrzeugs wurde geändert. Bitte neu laden und erneut versuchen.",
     "VEHICLE_MAKE_REQUIRED": "Marke fehlt.",
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": "Eine Verringerung des Kilometerstands erfordert eine Begründung.",
+    "VEHICLE_MILEAGE_LOWER": "Der Kilometerstand liegt unter dem letzten Stand ({{previousMileage}} km). Bitte bestätigen.",
     "VEHICLE_MODEL_REQUIRED": "Modell fehlt.",
     "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": "Fahrzeuge lassen sich nur zwischen Standorten derselben Firma umsetzen.",
     "VEHICLE_MOVE_LOT_INVALID": "Bitte einen aktiven Fahrzeugstellplatz des Zielstandorts wählen.",

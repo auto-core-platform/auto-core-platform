@@ -3307,6 +3307,7 @@
     "orderIntakeSection": "Auftragsannahme",
     "odometerPlaceholder": "Kilometerstand (km)",
     "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
+    "lastKnownManual": "Zuletzt: {{km}} km am {{date}}",
     "lastKnownNoDate": "Zuletzt: {{km}} km",
     "odometerInvalid": "Ungültiger Kilometerstand",
     "odometerNegative": "Kilometerstand darf nicht negativ sein",

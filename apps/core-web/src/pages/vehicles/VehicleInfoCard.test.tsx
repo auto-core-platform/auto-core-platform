@@ -17,6 +17,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/auth-session')>()),
   useAuthSession: () => ({ data: { effectiveCapabilities: mocks.capabilities } }),
 }))
+vi.mock('./VehicleMileageSection', () => ({ VehicleMileageSection: () => null }))
 vi.mock('@/components/vehicles/VehiclePickerlSection', () => ({ VehiclePickerlSection: () => <div>Pickerl section</div> }))
 vi.mock('@/components/vehicles/NovaPreviewPanel', () => ({ NovaPreviewPanel: () => <div>NoVA preview</div> }))
 vi.mock('@/components/vehicles/VehicleRegulatorySection', () => ({

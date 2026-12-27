@@ -110,6 +110,7 @@ model Tenant {
   vehicleSaleFinancings VehicleSaleFinancing[]
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
+  vehicle_mileage_entries          VehicleMileageEntry[]
   pickerlContactLogs               PickerlContactLog[]
   followUpEntries                  FollowUpEntry[]
   pickerlHiddenVehicles            PickerlHiddenVehicle[]
@@ -4570,6 +4571,7 @@ model Vehicle {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   deposits VehicleDeposit[]
+  mileage_entries                 VehicleMileageEntry[]
   arrivalChecks                   VehicleArrivalCheck[]
 
   @@unique([tenant_id, id])
@@ -5606,6 +5608,21 @@ enum PickerlNoConsentReason {
   CUSTOMER_CALLED
   ACTIVE_ORDER
   MARKETING_CALL_WITHOUT_CONSENT
+}
+
+/// Retention class: OPERATIONAL. Belongs to the vehicle and is removed with it.
+/// AUT-3636: odometer readings typed in the vehicle file; order and loaner readings stay on their own rows.
+model VehicleMileageEntry {
+  id          String   @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant   @relation(fields: [tenant_id], references: [id])
+  vehicle_id  String
+  vehicle     Vehicle  @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  mileage     Int
+  recorded_at DateTime @default(now())
+
+  @@index([tenant_id, vehicle_id, recorded_at])
+  @@map("vehicle_mileage_entries")
 }
 
 /// Retention class: OPERATIONAL. Included in customer erasure cleanup.
@@ -7865,6 +7882,8 @@ model WorkshopOrder {
 
   /// AUT-1815: null = not captured yet (phone-booked §57a, online request); the real intake records it.
   odometer                        Int?
+  /// AUT-3636: when `odometer` was last read; set by a DB trigger on every write path, never by the app.
+  odometer_recorded_at            DateTime?
   fuel_level                      Int? // 0-100
   reported_issue                  String?
   /// AUT-1938: null = nobody set a priority (no badge).
