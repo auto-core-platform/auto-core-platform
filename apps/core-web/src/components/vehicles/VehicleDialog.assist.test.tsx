@@ -104,6 +104,8 @@ describe('VehicleDialog registration upload (AUT-3644)', () => {
     expect(input('make').value).toBe('Opel')
     expect(screen.getByTestId('vehicle-scan-row-make')).toHaveTextContent(`Synthetic${deVehicles.scan.kept}`)
     expect(screen.getByTestId('vehicle-scan-row-holder')).toHaveTextContent(`pilot customer${deVehicles.scan.unsaved}`)
+    // A filled field needs no status text.
+    expect(screen.getByTestId('vehicle-scan-row-plate').textContent).toBe(`${deVehicles.dialog.plate}W-1234`)
     // "Weitere Angaben" opens, so the first registration can be checked.
     expect(screen.getByDisplayValue('12.03.2019')).toBeInTheDocument()
     await waitFor(() => expect(calls).toContain('DELETE /api/workshop/registration-intakes/int-1'))

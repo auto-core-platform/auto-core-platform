@@ -9735,6 +9735,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/vehicle-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Technical data and last visits of the task vehicle (no prices or contacts) */
+        get: operations["MechanicController_getTaskVehicleFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/checklist": {
         parameters: {
             query?: never;
@@ -11124,6 +11141,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["VehicleController_update"];
+        trace?: never;
+    };
+    "/api/vehicles/{id}/mileage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current odometer reading and earlier readings */
+        get: operations["VehicleMileageController_read"];
+        put?: never;
+        /** Record an odometer reading on the vehicle */
+        post: operations["VehicleMileageController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/vehicles/{vehicleId}/inspection-records": {
@@ -20842,6 +20877,17 @@ export interface components {
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };
+        VehicleMileageReadingDto: {
+            mileage: number;
+            /**
+             * Format: date-time
+             * @description Null for a value with no dated source (import, master data).
+             */
+            recordedAt: string | null;
+            /** @enum {string} */
+            source: "MANUAL" | "ORDER" | "LOANER" | "VEHICLE";
+            orderNumber: string | null;
+        };
         /** @enum {string} */
         PickerlDueStatus: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
         PickerlWarningDto: {
@@ -21007,6 +21053,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25761,6 +25809,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25855,6 +25905,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25937,6 +25989,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -28786,6 +28840,8 @@ export interface components {
             registration_certificate_no?: string;
             /** Format: date */
             first_registration_date?: string;
+            /** @description AUT-3604: §57a sticker month as YYYY-MM. */
+            pickerl_valid_until?: string | null;
             fuel_type?: string;
             power_kw?: number;
             purchase_price: number;
@@ -28822,6 +28878,8 @@ export interface components {
             registration_certificate_no?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description AUT-3604: §57a sticker month as YYYY-MM. */
+            pickerl_valid_until?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             purchase_price?: number;
@@ -29341,6 +29399,8 @@ export interface components {
             oral_promises?: string | null;
             vehicle_id: string;
             customer_id: string;
+            /** @description Create the draft although the vehicle already has an open one. Without it the request is refused. */
+            allow_additional_draft?: boolean;
             /**
              * Format: uuid
              * @description Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson.
@@ -29826,6 +29886,8 @@ export interface components {
             by_company?: components["schemas"]["VehicleStockAgeCompanyTotalsDto"][];
         };
         VehicleStockAgeReportResponseDto: {
+            /** Format: date */
+            as_of: string;
             data: components["schemas"]["VehicleStockAgeReportRowDto"][];
             meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
             summary: components["schemas"]["VehicleStockAgeReportSummaryDto"];
@@ -30720,6 +30782,26 @@ export interface components {
             lastPause?: components["schemas"]["MechanicLastPauseDto"] | null;
             /** Format: date-time */
             updatedAt: string;
+        };
+        MechanicVehicleVisitDto: {
+            orderId: string;
+            /**
+             * Format: date-time
+             * @description Planned start, else the day the order was made.
+             */
+            date: string;
+            odometer: number | null;
+            /** @description Titles of the finished tasks and their labor lines. */
+            work: string[];
+        };
+        MechanicVehicleFileDto: {
+            engineCode: string | null;
+            /** @example 2018-03-01 */
+            firstRegistrationDate: string | null;
+            fuelType: string | null;
+            powerKw: number | null;
+            /** @description The last five finished visits at the own sites, newest first. */
+            visits: components["schemas"]["MechanicVehicleVisitDto"][];
         };
         StartTaskDto: {
             /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
@@ -32466,6 +32548,16 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+        };
+        VehicleMileageResponseDto: {
+            current: components["schemas"]["VehicleMileageReadingDto"] | null;
+            /** @description Dated readings, newest first (at most 50). */
+            history: components["schemas"]["VehicleMileageReadingDto"][];
+        };
+        RecordVehicleMileageDto: {
+            mileage: number;
+            /** @description Confirms a reading below the one on the vehicle. */
+            confirmLower?: boolean;
         };
         /** @enum {string} */
         VehicleInspectionType: "PICKERL_57A";
@@ -55846,7 +55938,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED";
+                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED" | "SALE_DRAFT";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -55868,6 +55960,8 @@ export interface operations {
     VehicleStockController_stockAgeReport: {
         parameters: {
             query?: {
+                /** @description Report day (Europe/Vienna), not in the future. Default: today. */
+                asOf?: string;
                 bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
                 inventory_role?: "USED" | "NEW" | "DEMO";
                 /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */
@@ -57368,6 +57462,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
+    MechanicController_getTaskVehicleFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicVehicleFileDto"];
                 };
             };
         };
@@ -60050,6 +60165,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleMileageController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMileageResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleMileageController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVehicleMileageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMileageResponseDto"];
                 };
             };
         };

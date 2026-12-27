@@ -68,6 +68,8 @@ export const vehicleKeys = {
   pickerlDue: (filters: string) => [...vehicleKeys.all, 'pickerlDue', { filters }] as const,
   pickerlDueAll: () => [...vehicleKeys.all, 'pickerlDue'] as const,
   openPickerlOrder: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'openPickerlOrder'] as const,
+  /** Under the detail key, so a detail refresh also refreshes the mileage. */
+  mileage: (vehicleId: string) => [...vehicleKeys.all, 'detail', vehicleId, 'mileage'] as const,
   parties: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'parties'] as const,
 }
 

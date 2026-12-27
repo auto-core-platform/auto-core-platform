@@ -250,6 +250,10 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
     newEstimate,
     create: dialogAction(ids.vehicleCreate, t('list.addVehicle'), () => APP_ROUTE_PATHS.vehicles, canCreateVehicle, Plus),
     edit: dialogAction(ids.vehicleEdit, t('detail.editVehicle'), vehiclePath, canEditVehicle),
+    recordMileage: {
+      ...dialogAction(ids.vehicleRecordMileage, t('detail.mileage.record'), vehiclePath, canEditVehicle),
+      searchKeywords: t('detail.mileage.keywords'),
+    },
     startService: dialogAction(ids.vehicleStartService, t('detail.serviceOrder'), vehiclePath, canOpenVehicle, Wrench),
     changeCustomer: dialogAction(ids.vehicleChangeCustomer, t('detail.changeCustomer'), vehiclePath, canEditVehicle),
     fetchData: {

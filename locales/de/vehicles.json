@@ -42,13 +42,39 @@
     "notFound": "Fahrzeug nicht gefunden."
   },
   "detail": {
+    "mileage": {
+      "title": "Kilometerstand",
+      "km": "{{km}} km",
+      "asOf": "Stand {{date}} · {{source}}",
+      "none": "Noch nicht erfasst",
+      "loading": "Wird geladen…",
+      "loadFailed": "Kilometerstand nicht ladbar",
+      "sourceOrder": "Auftrag {{number}}",
+      "sourceLoaner": "Leihfahrt",
+      "sourceManual": "In der Akte erfasst",
+      "sourceVehicle": "Fahrzeugdaten",
+      "record": "km-Stand erfassen",
+      "keywords": "Kilometerstand Tacho km",
+      "input": "Neuer Stand (km)",
+      "save": "Speichern",
+      "saveLower": "Trotzdem speichern",
+      "cancel": "Abbrechen",
+      "lower": "Niedriger als zuletzt ({{km}} km) – bitte prüfen",
+      "missing": "Kilometerstand eingeben",
+      "invalid": "Ganze Kilometer eingeben, z. B. 125.000",
+      "saved": "Kilometerstand gespeichert",
+      "saveFailed": "Kilometerstand nicht gespeichert",
+      "noHistory": "Keine früheren Stände",
+      "history": "Frühere Stände"
+    },
     "loading": "Fahrzeugdetails werden geladen…",
     "loadFailed": "Fahrzeug konnte nicht geladen werden: {{message}}",
     "notFound": "Fahrzeug nicht gefunden.",
+    "emptyEmissionFields_one": "1 leeres Feld anzeigen",
+    "emptyEmissionFields_other": "{{count}} leere Felder anzeigen",
     "updated": "Fahrzeug aktualisiert",
     "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
     "requiredText": "Wert darf nicht leer sein.",
-    "invalidYear": "Baujahr muss zwischen 1900 und 2100 liegen.",
     "customerUpdated": "Halter aktualisiert",
     "customerUpdateFailed": "Halter konnte nicht aktualisiert werden",
     "serviceOrderNeedsCustomer": "Weisen Sie diesem Fahrzeug einen Halter zu, bevor Sie einen Werkstattauftrag anlegen.",
@@ -105,7 +131,10 @@
       "noActiveOrders": "Keine aktiven Aufträge",
       "noInvoices": "Keine Rechnungen",
       "noServiceOrders": "Keine Werkstattaufträge",
-      "serviceOrderNumber": "Werkstattauftrag Nr."
+      "serviceOrderNumber": "Werkstattauftrag Nr.",
+      "createdAt": "Angelegt",
+      "scheduledAt": "Termin",
+      "work": "Arbeiten"
     },
     "orderTypes": {
       "sales": "Verkauf",
@@ -158,6 +187,18 @@
     "fetchDataConfirm": "Abrufen",
     "fetchDataDone": "Fahrzeugdaten abgerufen",
     "fetchDataFailed": "Abruf fehlgeschlagen",
+    "dates": {
+      "scheduled": "Termin {{date}}",
+      "created": "Angelegt {{date}}"
+    },
+    "work": {
+      "search": "Arbeiten suchen",
+      "issue": "Anliegen: {{text}}",
+      "position": "Position: {{text}}",
+      "odometer": "{{km}} km",
+      "noMatches": "Keine Treffer",
+      "noMatchesLoaded": "Keine Treffer in geladenen Aufträgen"
+    },
     "documentCustomer": {
       "previousOwner": "Vorbesitzer",
       "otherCustomer": "Anderer Kunde",
@@ -808,9 +849,7 @@
     "unreadable": "Nicht lesbar. Bitte von Hand eintragen.",
     "tooManyFiles": "Höchstens 2 Dateien",
     "resultTitle": "Erkannt, bitte prüfen",
-    "filled": "Übernommen",
     "kept": "Ihre Eingabe bleibt",
-    "same": "Stimmt überein",
     "unsaved": "Wird nicht gespeichert",
     "uncertain": "Unsicher",
     "holder": "Halter",

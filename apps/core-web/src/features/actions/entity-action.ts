@@ -51,6 +51,7 @@ export const ENTITY_ACTION_IDS = {
   customerGdprCompleteResponse: 'customer.gdprCompleteResponse',
   vehicleCreate: 'vehicle.create',
   vehicleEdit: 'vehicle.edit',
+  vehicleRecordMileage: 'vehicle.recordMileage',
   vehicleStartService: 'vehicle.startService',
   vehicleNewEstimate: 'vehicle.newEstimate',
   vehicleChangeCustomer: 'vehicle.changeCustomer',

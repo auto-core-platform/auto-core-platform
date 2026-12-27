@@ -62,6 +62,8 @@ import { MechanicExecutionService } from './mechanic-execution.service.js';
 import { MechanicIdentityService } from './mechanic-identity.service.js';
 import { MechanicPartHandoverService } from './mechanic-part-handover.service.js';
 import { MechanicMediaService } from './mechanic-media.service.js';
+import { MechanicVehicleFileDto } from './dto/mechanic-vehicle-file.dto.js';
+import { MechanicVehicleFileService } from './mechanic-vehicle-file.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { MechanicFindingService } from './mechanic-finding.service.js';
 import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
@@ -86,6 +88,7 @@ export class MechanicController {
     private readonly findings: MechanicFindingService,
     private readonly partHandover: MechanicPartHandoverService,
     private readonly partSuggestions: MechanicPartSuggestionService,
+    private readonly vehicleFiles: MechanicVehicleFileService,
   ) {}
 
   /**
@@ -123,6 +126,19 @@ export class MechanicController {
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.execution.getMechanicTaskDetail(mechanicId, taskId);
+  }
+
+  @Get('tasks/:taskId/vehicle-file')
+  @ApiOperation({
+    summary:
+      'Technical data and last visits of the task vehicle (no prices or contacts)',
+  })
+  @ApiOkResponse({ type: MechanicVehicleFileDto })
+  async getTaskVehicleFile(
+    @Param('taskId', ResourceIdPipe) taskId: string,
+  ): Promise<MechanicVehicleFileDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    return this.vehicleFiles.getVehicleFile(mechanicId, taskId);
   }
 
   @Get('tasks/:taskId/checklist')

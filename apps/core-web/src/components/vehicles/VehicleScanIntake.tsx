@@ -58,7 +58,9 @@ function ScanResult({ rows }: { rows: ScanRow[] }) {
             <span className="break-all font-medium">
               {row.key === 'firstRegistration' ? formatIsoDateOnly(row.value) : row.value}
             </span>
-            <span className="text-xs text-muted-foreground">{t(`scan.${row.status}`)}</span>
+            {(row.status === 'kept' || row.status === 'unsaved') && (
+              <span className="text-xs text-muted-foreground">{t(`scan.${row.status}`)}</span>
+            )}
             {row.uncertain && <span className="text-xs text-warning">{t('scan.uncertain')}</span>}
           </li>
         ))}

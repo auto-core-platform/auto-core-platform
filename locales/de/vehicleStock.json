@@ -52,6 +52,7 @@
     "draftStale": "Aufräumen",
     "draftDelete": "Entwurf löschen",
     "reservationExpiredFilter": "Reservierung abgelaufen",
+    "saleDraftFilter": "Verkauf in Arbeit",
     "tradeInPending": "Inzahlungnahme offen"
   },
   "stockDetail": {
@@ -174,6 +175,10 @@
       "lateHint": "Zählt zum Verkauf. Rechnung und USt bleiben.",
       "creditBooked": "Gutschrift gebucht.",
       "kinds": { "COST": "Kosten", "CREDIT": "Gutschrift" }
+    },
+    "saleDraft": {
+      "link": "Verkaufsentwurf {{saleNumber}} für {{customer}}",
+      "another": "Weiterer Entwurf"
     }
   },
   "purchase": {
@@ -312,7 +317,13 @@
       "priceSaved": "Einkaufspreis gespeichert",
       "priceFailed": "Der Einkaufspreis konnte nicht gespeichert werden"
     },
-    "containedNova": "Enthaltene NoVA (optional)"
+    "containedNova": "Enthaltene NoVA (optional)",
+    "pickerl": {
+      "label": "Pickerl bis (MM/JJJJ)",
+      "placeholder": "MM/JJJJ",
+      "invalid": "Monat als MM/JJJJ eingeben",
+      "onRecord": "Laut Fahrzeugakte: {{month}}"
+    }
   },
   "seller": {
     "label": "Verkäufer",
@@ -339,18 +350,20 @@
       "handoverReason": "Übergabe nach Rechnung erfasst"
     },
     "cancel": {
-      "action": "Verkauf stornieren",
-      "title": "Verkauf {{saleNumber}} stornieren",
-      "hintLabel": "Folgen der Stornierung",
+      "action": "Entwurf verwerfen",
+      "title": "Entwurf {{saleNumber}} verwerfen",
+      "hintLabel": "Was passiert",
       "effect": "Die Reservierung des Käufers endet und die Inzahlungnahme wird entfernt. Kaufvertrag und interne Aufträge bleiben. Endgültig.",
       "reasonLabel": "Grund",
-      "finalizeBlocked": "Verkauf ist storniert",
+      "finalizeBlocked": "Entwurf ist verworfen",
       "reasonRequired": "Bitte einen Grund angeben",
       "back": "Zurück",
-      "submit": "Stornieren",
-      "done": "Verkauf storniert",
-      "failed": "Stornieren fehlgeschlagen",
-      "notice": "Storniert am {{date}}: {{reason}}"
+      "submit": "Verwerfen",
+      "done": "Entwurf verworfen",
+      "failed": "Verwerfen fehlgeschlagen",
+      "notice": "Verworfen am {{date}}: {{reason}}",
+      "soldElsewhere": "Fahrzeug verkauft mit {{saleNumber}}",
+      "badge": "Verworfen"
     },
     "lines": {
       "add": "Position",
@@ -677,6 +690,12 @@
         "tariff_outside_taxable_event_date": "Tarif liegt außerhalb des steuerlichen Ereignisses.",
         "tariff_outside_registration_date": "Tarif liegt außerhalb des Erstzulassungsdatums."
       }
+    },
+    "otherDraft": {
+      "title": "Schon ein Entwurf vorhanden",
+      "existing": "{{saleNumber}} für {{customer}}",
+      "open": "Entwurf öffnen",
+      "create": "Neuen Entwurf anlegen"
     }
   },
   "reports": {
@@ -786,7 +805,14 @@
     },
     "exportCapped": "Export auf {{max}} Zeilen begrenzt – Filter eingrenzen",
     "exportFailed": "CSV-Export fehlgeschlagen. Bitte erneut versuchen.",
-    "csvAgeFilename": "fahrzeugbestand-standzeit.csv",
+    "csvAgeFilename": "fahrzeugbestand-standzeit-{{date}}.csv",
+    "asOf": "Stichtag",
+    "asOfHeading": "Stichtag: {{date}}",
+    "asOfLastMonthEnd": "Letztes Monatsende",
+    "asOfLastYearEnd": "Letztes Jahresende",
+    "asOfFuture": "Stichtag liegt in der Zukunft",
+    "asOfInvalid": "Gültiges Datum wählen",
+    "csvAgeTotal": "Summe zum {{date}}",
     "csvMarginFilename": "fahrzeugbestand-rohertrag.csv",
     "csvAge": {
       "make": "Marke",
@@ -1596,5 +1622,11 @@
       "inMarginVat": "Die Differenz-USt der Rechnung hängt an diesem Wert. Zum Ändern Rechnung gutschreiben und Verkauf zurücknehmen.",
       "notChangeable": "Der Wert kann hier nicht mehr geändert werden."
     }
+  },
+  "pickerl": {
+    "until": "Pickerl bis",
+    "expiredValue": "{{month}} – abgelaufen",
+    "unknown": "Unbekannt",
+    "saleExpired": "Pickerl abgelaufen (bis {{month}})"
   }
 }
