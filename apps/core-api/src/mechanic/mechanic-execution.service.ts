@@ -53,6 +53,7 @@ import {
   mechanicSiteWhere,
 } from './mechanic-task-access.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
+import { loadMechanicDayOverview } from './mechanic-day-overview.js';
 import {
   ACTIVE_OR_BLOCKED_STATUSES,
   QUEUE_ORDER_STATUSES,
@@ -208,6 +209,19 @@ export class MechanicExecutionService {
         ),
       })),
     );
+  }
+
+  /** AUT-3205: planned orders and today's completed tasks, shown below the queue. */
+  async getMechanicDayOverview(
+    mechanicId: string,
+    queue: ReadonlyArray<{ taskId: string }>,
+  ) {
+    return loadMechanicDayOverview(this.prisma, {
+      tenantId: await this.tenantContext.getTenantId(),
+      mechanicId,
+      memberSiteIds: await this.siteAccess.memberSiteIds(),
+      queueTaskIds: new Set(queue.map((item) => item.taskId)),
+    });
   }
 
   /**

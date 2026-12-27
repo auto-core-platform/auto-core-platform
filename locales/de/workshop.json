@@ -366,6 +366,17 @@
         "readyIn": "Bereit in {{code}}",
         "open_one": "{{count}} Teil offen",
         "open_other": "{{count}} Teile offen"
+      },
+      "emptyDescriptionPlanned": "Geplante Aufträge stehen unten.",
+      "planned": {
+        "title": "Geplant",
+        "empty": "Nichts geplant.",
+        "carMissing": "Auto noch nicht da"
+      },
+      "done": {
+        "title": "Heute erledigt",
+        "empty": "Noch nichts erledigt.",
+        "booked": "{{time}} h"
       }
     },
     "taskDetail": {

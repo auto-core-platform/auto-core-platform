@@ -366,6 +366,17 @@
         "readyIn": "Ready in {{code}}",
         "open_one": "{{count}} part open",
         "open_other": "{{count}} parts open"
+      },
+      "emptyDescriptionPlanned": "Planned orders are listed below.",
+      "planned": {
+        "title": "Planned",
+        "empty": "Nothing planned.",
+        "carMissing": "Car not here yet"
+      },
+      "done": {
+        "title": "Done today",
+        "empty": "Nothing done yet.",
+        "booked": "{{time}} h"
       }
     },
     "taskDetail": {

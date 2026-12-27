@@ -28601,8 +28601,33 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        MechanicPlannedOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            vehicle: components["schemas"]["MechanicVehicleDto"];
+            bay?: components["schemas"]["MechanicBayDto"] | null;
+            /** @description Planned calendar day (YYYY-MM-DD). */
+            day: string;
+            isToday: boolean;
+            /** @description Appointment start (ISO instant). */
+            startAt?: string | null;
+            /** @description False while the order is still SCHEDULED. */
+            carArrived: boolean;
+            taskTitles: string[];
+        };
+        MechanicDoneTaskDto: {
+            taskId: string;
+            taskTitle: string;
+            orderNumber: string;
+            vehicle: components["schemas"]["MechanicVehicleDto"];
+            /** @description Minutes the requesting mechanic booked on the task. */
+            bookedMinutes: number;
+        };
         MechanicQueueResponseDto: {
             data: components["schemas"]["MechanicQueueItemDto"][];
+            /** @description Own orders for today and the next working day that are not in the queue. */
+            planned: components["schemas"]["MechanicPlannedOrderDto"][];
+            doneToday: components["schemas"]["MechanicDoneTaskDto"][];
         };
         MechanicRunningTaskDto: {
             taskId: string;
