@@ -15,6 +15,8 @@ import { requestInvoiceDraftEditorNavigation } from './invoice-draft-editor-navi
 export type InvoiceDraftCreateRequest = {
   orderId: string
   customerName: string
+  /** AUT-3373: bill only what is in stock. */
+  partial?: boolean
 }
 
 let queuedCreate: InvoiceDraftCreateRequest | null = null
@@ -36,8 +38,8 @@ export function invoiceDraftRequestFor(order: SalesOrder): InvoiceDraftCreateReq
   return { orderId: order.id, customerName: invoiceOrderCustomerName(order) }
 }
 
-export function handOffInvoiceDraft(order: SalesOrder, navigate: NavigateFunction) {
-  queueInvoiceDraftCreate(invoiceDraftRequestFor(order))
+export function handOffInvoiceDraft(order: SalesOrder, navigate: NavigateFunction, partial?: boolean) {
+  queueInvoiceDraftCreate({ ...invoiceDraftRequestFor(order), partial })
   navigate(APP_ROUTE_PATHS.salesInvoices, { replace: true })
 }
 
@@ -83,7 +85,7 @@ export function useInvoicePendingCreate(serverRows: InvoiceListEntry[], dataUpda
   const { t } = useTranslation('sales')
   const createInvoice = useCreateInvoiceFromOrder()
   const pending = useListPendingCreate<InvoiceDraftCreateRequest, InvoiceListEntry>({
-    create: (payload) => createInvoice.mutateAsync(payload.orderId),
+    create: ({ orderId, partial }) => createInvoice.mutateAsync(partial ? { orderId, partial } : orderId),
     buildRow: buildPendingInvoice,
     serverRows,
     dataUpdatedAt,
@@ -100,7 +102,7 @@ export function useInvoicePendingCreate(serverRows: InvoiceListEntry[], dataUpda
       toast.info(getErrorMessage(error, t('invoices.list.createFailed')))
       requestInvoiceDraftEditorNavigation(invoiceId)
     },
-    takeOverFailure: (error, payload) => openCreditLimitWarning(error, { orderId: payload.orderId }),
+    takeOverFailure: (error, payload) => openCreditLimitWarning(error, { orderId: payload.orderId, partial: payload.partial }),
     onCreated: (created) => {
       toast.success(t('orders.detail.invoiceDraftCreated'))
       requestInvoiceDraftEditorNavigation(created.id)

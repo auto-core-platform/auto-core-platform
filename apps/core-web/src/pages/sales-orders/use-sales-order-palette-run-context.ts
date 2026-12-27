@@ -22,5 +22,9 @@ export function useSalesOrderPaletteRunContext(t: TFunction<'sales'>) {
     if (!(await flushOrderEdits(order.id))) return
     handOffInvoiceDraft(order, navigate)
   }
-  return { navigate, onDelete, onPick, onReleasePicks, onAdvanceStatus, onCreateInvoice, t }
+  const onCreatePartialInvoice = async (order: SalesOrder) => {
+    if (!(await flushOrderEdits(order.id))) return
+    handOffInvoiceDraft(order, navigate, true)
+  }
+  return { navigate, onDelete, onPick, onReleasePicks, onAdvanceStatus, onCreateInvoice, onCreatePartialInvoice, t }
 }

@@ -26,6 +26,11 @@ const WRITES: Route[] = [
   },
   { handler: 'pick', method: 'POST', path: '/api/sales-orders/o1/picks' },
   {
+    handler: 'createPartialInvoice',
+    method: 'POST',
+    path: '/api/sales-orders/o1/create-partial-invoice',
+  },
+  {
     handler: 'releasePicks',
     method: 'POST',
     path: '/api/sales-orders/o1/release-picks',
@@ -87,6 +92,12 @@ describe('SalesOrderController permissions (AUT-1614)', () => {
     );
     const routed = [...WRITES, PART_SEARCH, ...READS].map((r) => r.handler);
     expect([...routed].sort()).toEqual([...classified].sort());
+  });
+
+  it('gates the partial invoice exactly like create invoice (AUT-3373)', () => {
+    expect(
+      OPERATION_TABLE['SalesOrderController.createPartialInvoice'],
+    ).toEqual(OPERATION_TABLE['SalesOrderController.createInvoice']);
   });
 
   it.each(WRITES.map((r) => [r.handler, r] as const))(

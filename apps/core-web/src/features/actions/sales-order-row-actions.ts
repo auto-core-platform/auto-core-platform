@@ -31,6 +31,7 @@ export type SalesOrderRowActionContext = {
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
   onPick?: (orderId: string) => void | Promise<void>
+  onCreatePartialInvoice?: (order: SalesOrder) => void
   onAdvanceStatus?: (orderId: string, status: SalesOrder['status']) => void | Promise<void>
   /** Opens the cancel dialog; without it the detail page opens it from the link. */
   onCancel?: (order: SalesOrder) => void
@@ -103,6 +104,31 @@ export function createSalesOrderInvoiceAction(
       if (order.invoice) navigate(salesOrderInvoiceHref(order.invoice))
       else if (onCreateInvoice) onCreateInvoice(order)
       else handOffInvoiceDraft(order, navigate)
+    },
+  }
+}
+
+/** Bills what is in stock; the rest moves to a linked follow-up order (AUT-3373). */
+export function createSalesOrderPartialInvoiceAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCreatePartialInvoice'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderCreatePartialInvoice,
+    kind: 'run',
+    label: t('orders.detail.partial.action'),
+    icon: PackageCheck,
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: (order) =>
+      !isSalesOrderClosed(order) && !order.invoice && order.items.some((item) => Boolean(item.catalog_item_id)),
+    confirm: {
+      title: t('orders.detail.partial.title'),
+      description: t('orders.detail.partial.confirm'),
+      confirmLabel: t('orders.detail.createInvoice'),
+      cancelLabel: t('shared.cancel'),
+    },
+    run: (order, { onCreatePartialInvoice, navigate }) => {
+      if (onCreatePartialInvoice) onCreatePartialInvoice(order)
+      else handOffInvoiceDraft(order, navigate, true)
     },
   }
 }
@@ -237,6 +263,7 @@ export function createSalesOrderRowActions(
     createSalesOrderAdvanceStatusAction(t),
     createSalesOrderInvoiceAction(t),
     createSalesOrderPickAction(t),
+    createSalesOrderPartialInvoiceAction(t),
     createSalesOrderReleasePicksAction(t),
     createSalesOrderCancelAction(t),
     {

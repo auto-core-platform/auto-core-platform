@@ -4,6 +4,7 @@ import {
   resolveOrderPayer,
 } from '../../invoices/payer/order-payer.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { vehicleAfterUpdate } from './sales-order-update.helpers.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -50,8 +51,9 @@ export async function nextSalesOrderPayer(
   },
 ): Promise<string | null | undefined> {
   const customerId = dto.customer_id ?? order.customer_id;
-  const vehicleId =
-    dto.vehicle_id !== undefined ? dto.vehicle_id : order.vehicle_id;
+  // A new customer drops the old car, so its parties propose nothing.
+  const sentVehicle = vehicleAfterUpdate(order.customer_id, dto);
+  const vehicleId = sentVehicle !== undefined ? sentVehicle : order.vehicle_id;
   const moved = customerId !== order.customer_id;
   if (dto.billToCustomerId !== undefined) {
     // The same recipient again is no change.

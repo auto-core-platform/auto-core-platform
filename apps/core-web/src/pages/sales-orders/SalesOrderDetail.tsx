@@ -24,6 +24,7 @@ import {
   SalesOrderCancelledCard,
   SalesOrderCustomerCard,
   SalesOrderItemsCard,
+  SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
@@ -37,6 +38,7 @@ import {
   SalesOrderLockedNotice,
 } from './SalesOrderLinesEditor'
 import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
+import { SalesOrderRecipientControls } from './SalesOrderRecipientControls'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { WalkInCompanyInvoice } from './WalkInCompanyInvoice'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
@@ -45,6 +47,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderAdvanceStatusAction,
   createSalesOrderInvoiceAction,
+  createSalesOrderPartialInvoiceAction,
   isSalesOrderInvoiceBlockedByNoItems,
   createSalesOrderPickAction,
   createSalesOrderReleasePicksAction,
@@ -114,6 +117,33 @@ export function SalesOrderHeaderActions({
       </p>
     ) : null}
     </div>
+  )
+}
+
+function SalesOrderPartialInvoiceButton({
+  order,
+  pending,
+  onCreate,
+}: {
+  order: SalesOrder
+  pending: boolean
+  onCreate: (order: SalesOrder) => void
+}) {
+  const { t } = useTranslation('sales')
+  const navigate = useNavigate()
+  const access = useAccess()
+
+  return (
+    <RegistryActionButton
+      action={createSalesOrderPartialInvoiceAction(t)}
+      record={order}
+      runContext={{ navigate, onCreatePartialInvoice: onCreate }}
+      access={access}
+      variant="outline"
+      className="mt-2 max-sm:min-h-11"
+      disabled={pending}
+      aria-busy={pending}
+    />
   )
 }
 
@@ -234,8 +264,9 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
-  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
+  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
+  const invoicePending = handingOffInvoice || editorBlocked
 
   return (
     <div className="space-y-6">
@@ -266,14 +297,19 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
-              pending={handingOffInvoice || editorBlocked}
+              pending={invoicePending}
               onCreateInvoice={createInvoiceAfterSave}
             />
           </div>
         }
       />
 
-      <SalesOrderShortageAlert order={order} />
+      <SalesOrderShortageAlert
+        order={order}
+        action={
+          <SalesOrderPartialInvoiceButton order={order} pending={invoicePending} onCreate={createPartialInvoiceAfterSave} />
+        }
+      />
       <SalesOrderCounterParts orderId={order.id} />
 
       <RecordTasksCard type="sales_order" id={order.id} />
@@ -282,7 +318,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCancelledCard order={order} />
           <SalesOrderCustomerCard customer={order.customer}>
-            <WalkInCompanyInvoice order={order} />
+            {/* A walk-in order moves to a named customer with its own button (AUT-3368). */}
+            {order.customer.is_walk_in ? <WalkInCompanyInvoice order={order} /> : <SalesOrderRecipientControls order={order} />}
           </SalesOrderCustomerCard>
           <SalesOrderBillToCard
             order={order}
@@ -292,6 +329,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
           {order.invoice && <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} />}
+          <SalesOrderLinkedOrdersCard order={order} />
           <DownPaymentsCard
             source={{ salesOrderId: order.id }}
             canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}

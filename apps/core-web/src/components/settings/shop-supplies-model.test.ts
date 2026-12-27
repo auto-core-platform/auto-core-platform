@@ -34,9 +34,17 @@ describe('shop supplies form', () => {
       id: 'le-1',
       shopSuppliesPercent: 2.5,
       shopSuppliesCapNet: 40,
-      shopSuppliesRevenueGroup: null,
     })
     expect(buildShopSuppliesPayload('le-1', form({ capNet: '' }), 'de').shopSuppliesCapNet).toBeNull()
+  })
+
+  it('sends the revenue group only when it was changed', () => {
+    const build = (revenueGroup: string, stored: string | null) =>
+      buildShopSuppliesPayload('le-1', form({ revenueGroup }), 'de', stored)
+    expect(build('Kleinmatrial', 'Kleinmatrial')).not.toHaveProperty('shopSuppliesRevenueGroup')
+    expect(build('', null)).not.toHaveProperty('shopSuppliesRevenueGroup')
+    expect(build('Teile', 'Kleinmatrial').shopSuppliesRevenueGroup).toBe('Teile')
+    expect(build('', 'Teile').shopSuppliesRevenueGroup).toBeNull()
   })
 
   it.each([
