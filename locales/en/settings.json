@@ -3554,6 +3554,7 @@
       "label": "Label",
       "labelPlaceholder": "e.g. Fleet number",
       "key": "Key",
+      "interfaces": "For interfaces",
       "keyPlaceholder": "e.g. fleet_number",
       "type": "Field type",
       "options": "Select options (one per line)",

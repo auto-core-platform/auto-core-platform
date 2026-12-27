@@ -116,6 +116,26 @@ describe('CustomFieldsService', () => {
     expect(created.key).toBe('allergie_hinweis');
   });
 
+  it('numbers a derived key that an active or archived field already holds', async () => {
+    const { service, prisma } = makeMocks('ADMIN');
+    prisma.customFieldDefinition.findMany.mockResolvedValue([
+      { key: 'reifen_winter' },
+    ]);
+
+    const created = await service.createDefinition({
+      entity: CustomFieldEntity.VEHICLE,
+      label: 'Reifen (Winter)',
+      type: CustomFieldType.TEXT,
+      purpose: 'Lager',
+    });
+
+    expect(created.key).toBe('reifen_winter_2');
+    expect(prisma.customFieldDefinition.findMany).toHaveBeenCalledWith({
+      where: { tenant_id: expect.any(String), entity: 'VEHICLE' },
+      select: { key: true },
+    });
+  });
+
   it('records an audit entry when a definition is created or updated', async () => {
     const { service, prisma, auditService } = makeMocks('OWNER');
 

@@ -346,6 +346,7 @@
     "CUSTOM_FIELD_FILTER_INVALID": "Check the custom field filter.",
     "CUSTOM_FIELD_FILTER_REQUIRES_CURSOR": "Custom field filters require cursor pagination mode.",
     "CUSTOM_FIELD_KEY_CONFLICT": "Custom field key conflict.",
+    "CUSTOM_FIELD_KEY_INVALID": "Key: use only a–z, 0–9 and _, starting with a letter (max. 64 characters).",
     "CUSTOM_FIELD_KEY_RESERVED": "This field name is reserved by the system. Choose another name.",
     "CUSTOM_FIELD_LIMIT_EXCEEDED": "Custom field limit exceeded.",
     "CUSTOM_FIELD_NOT_FOUND": "Custom field not found.",

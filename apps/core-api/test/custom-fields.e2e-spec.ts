@@ -902,6 +902,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       .set(auth(adminToken))
       .send({
         entity: 'CUSTOMER',
+        key: 'notiz_1096',
         label: 'Notiz 1096',
         type: 'TEXT',
         purpose: 'Interne Notiz',
@@ -909,6 +910,41 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       .expect(409);
 
     expect(res.body.code).toBe('CUSTOM_FIELD_KEY_CONFLICT');
+  });
+
+  it('WHEN the same label is posted twice without a key THEN the second key is numbered and stays fixed', async () => {
+    await basePrisma.tenant.update({
+      where: { id: tenantAId },
+      data: { custom_fields_enabled: true },
+    });
+    const body = {
+      entity: 'CUSTOMER',
+      label: '2. Schlüssel',
+      type: 'TEXT',
+      purpose: 'Schlüsselverwaltung',
+    };
+    const post = () =>
+      request(app.getHttpServer())
+        .post('/api/custom-fields/definitions')
+        .set(auth(adminToken))
+        .send(body)
+        .expect(201);
+
+    expect((await post()).body.key).toBe('feld_2_schluessel');
+    const second = await post();
+    expect(second.body.key).toBe('feld_2_schluessel_2');
+
+    await request(app.getHttpServer())
+      .patch(`/api/custom-fields/definitions/${second.body.id}`)
+      .set(auth(adminToken))
+      .send({ key: 'anderer_schluessel' })
+      .expect(400);
+    const renamed = await request(app.getHttpServer())
+      .patch(`/api/custom-fields/definitions/${second.body.id}`)
+      .set(auth(adminToken))
+      .send({ label: 'Ersatzschlüssel' })
+      .expect(200);
+    expect(renamed.body.key).toBe('feld_2_schluessel_2');
   });
 
   it('WHEN the label is Religion THEN the code is CUSTOM_FIELD_ART9_BLOCKED', async () => {

@@ -1445,6 +1445,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_KEY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_KEY_RESERVED": {
       "public": true,
       "params": []

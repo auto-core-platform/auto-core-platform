@@ -346,6 +346,7 @@
     "CUSTOM_FIELD_FILTER_INVALID": "Prüfen Sie den Filter für eigene Felder.",
     "CUSTOM_FIELD_FILTER_REQUIRES_CURSOR": "Filter für eigene Felder erfordern die blockweise Seitennummerierung (Cursor-Modus).",
     "CUSTOM_FIELD_KEY_CONFLICT": "Ein eigenes Feld mit diesem Schlüssel existiert für diesen Bereich bereits.",
+    "CUSTOM_FIELD_KEY_INVALID": "Schlüssel: nur a–z, 0–9 und _, beginnend mit einem Buchstaben (max. 64 Zeichen).",
     "CUSTOM_FIELD_KEY_RESERVED": "Dieser Feldname ist für das System reserviert. Wählen Sie einen anderen Namen.",
     "CUSTOM_FIELD_LIMIT_EXCEEDED": "Die maximale Anzahl eigener Felder pro Bereich ist erreicht.",
     "CUSTOM_FIELD_NOT_FOUND": "Das eigene Feld wurde nicht gefunden.",

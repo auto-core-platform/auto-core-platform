@@ -29,6 +29,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { CustomFieldKeyField } from './CustomFieldKeyField'
+import { isTypedKeyError } from './custom-field-key-error'
 import { OptionRemovalQuestion } from './OptionRemovalQuestion'
 import { useDefinitionUpdate } from './use-option-removal'
 
@@ -69,6 +71,7 @@ export function CustomFieldDefinitionDialog({
   const [needsArt9Confirm, setNeedsArt9Confirm] = React.useState(false)
   const [confirmNoArt9, setConfirmNoArt9] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+  const [keyError, setKeyError] = React.useState<string | null>(null)
   const update = useDefinitionUpdate()
   const resetUpdate = update.reset
 
@@ -96,6 +99,7 @@ export function CustomFieldDefinitionDialog({
     setNeedsArt9Confirm(false)
     setConfirmNoArt9(false)
     setErrorMessage(null)
+    setKeyError(null)
     resetUpdate()
   }, [open, editing, resetUpdate])
 
@@ -114,6 +118,7 @@ export function CustomFieldDefinitionDialog({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setErrorMessage(null)
+    setKeyError(null)
 
     try {
       if (editing) {
@@ -151,7 +156,8 @@ export function CustomFieldDefinitionDialog({
       if (body?.code === 'CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED') {
         setNeedsArt9Confirm(true)
       }
-      setErrorMessage(getErrorMessage(error, t('settings:customFields.saveFailed')))
+      const showError = isTypedKeyError(body?.code, key) ? setKeyError : setErrorMessage
+      showError(getErrorMessage(error, t('settings:customFields.saveFailed')))
     }
   }
 
@@ -178,32 +184,20 @@ export function CustomFieldDefinitionDialog({
           </div>
 
           {!editing && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="cf-key">{t('settings:customFields.dialog.key')}</Label>
-                <Input
-                  id="cf-key"
-                  value={key}
-                  onChange={(e) => setKey(e.target.value)}
-                  maxLength={64}
-                  placeholder={t('settings:customFields.dialog.keyPlaceholder')}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cf-type">{t('settings:customFields.dialog.type')}</Label>
-                <Select value={type} onValueChange={(v) => setType(v as CustomFieldType)}>
-                  <SelectTrigger id="cf-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {FIELD_TYPES.map((ft) => (
-                      <SelectItem key={ft} value={ft}>
-                        {t(`settings:customFields.types.${ft}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cf-type">{t('settings:customFields.dialog.type')}</Label>
+              <Select value={type} onValueChange={(v) => setType(v as CustomFieldType)}>
+                <SelectTrigger id="cf-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FIELD_TYPES.map((ft) => (
+                    <SelectItem key={ft} value={ft}>
+                      {t(`settings:customFields.types.${ft}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 
@@ -294,6 +288,17 @@ export function CustomFieldDefinitionDialog({
               </Label>
             </div>
           </div>
+
+          {!editing && (
+            <CustomFieldKeyField
+              value={key}
+              onChange={(value) => {
+                setKey(value)
+                setKeyError(null)
+              }}
+              error={keyError}
+            />
+          )}
 
           {needsArt9Confirm && (
             <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-muted/50 p-3">
