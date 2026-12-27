@@ -1490,6 +1490,7 @@
       "none": "Keine Kostenart",
       "PARTS": "Ersatzteile",
       "FREIGHT": "Fracht",
+      "PACKAGING": "Verpackung",
       "RENT": "Miete",
       "ENERGY": "Energie",
       "EXTERNAL_SERVICE": "Fremdleistung",

@@ -64,13 +64,14 @@ describe('VendorCostTypeCard (AUT-3274)', () => {
     expect(screen.queryByRole('button', { name: texts.save })).not.toBeInTheDocument()
   })
 
-  it('offers the six cost types in DE and EN', () => {
+  it('offers the seven cost types in DE and EN', () => {
     render(<VendorCostTypeCard vendor={vendor} canEdit />)
 
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       costTypes.none,
       costTypes.PARTS,
       costTypes.FREIGHT,
+      costTypes.PACKAGING,
       costTypes.RENT,
       costTypes.ENERGY,
       costTypes.EXTERNAL_SERVICE,

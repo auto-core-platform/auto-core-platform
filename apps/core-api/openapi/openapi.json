@@ -54124,6 +54124,7 @@
         "enum": [
           "PARTS",
           "FREIGHT",
+          "PACKAGING",
           "RENT",
           "ENERGY",
           "EXTERNAL_SERVICE",
@@ -58407,6 +58408,9 @@
           "at_core_value_taxation": {
             "type": "boolean"
           },
+          "freight_in_inventory_cost": {
+            "type": "boolean"
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -58460,6 +58464,7 @@
           "is_active",
           "payment_terms_days",
           "at_core_value_taxation",
+          "freight_in_inventory_cost",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -58475,6 +58480,10 @@
             "nullable": true
           },
           "FREIGHT": {
+            "type": "string",
+            "nullable": true
+          },
+          "PACKAGING": {
             "type": "string",
             "nullable": true
           },
@@ -59195,6 +59204,10 @@
           "atCoreValueTaxation": {
             "type": "boolean",
             "description": "AT only: allow the manual taxable \"Wert Altteil (Tausch)\" line. Default off."
+          },
+          "freightInInventoryCost": {
+            "type": "boolean",
+            "description": "Freight and packaging billed with goods are part of their stock value. Default on."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",

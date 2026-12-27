@@ -17686,7 +17686,7 @@ export interface components {
             email?: string | null;
         };
         /** @enum {string} */
-        PurchaseCostType: "PARTS" | "FREIGHT" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
+        PurchaseCostType: "PARTS" | "FREIGHT" | "PACKAGING" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
         BrandResponseDto: {
             id: number;
             name: string;
@@ -19035,6 +19035,7 @@ export interface components {
             payment_terms_days: number;
             payment_terms_text?: string | null;
             at_core_value_taxation: boolean;
+            freight_in_inventory_cost: boolean;
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -19050,6 +19051,7 @@ export interface components {
         PurchaseCostTypeAccountsDto: {
             PARTS?: string | null;
             FREIGHT?: string | null;
+            PACKAGING?: string | null;
             RENT?: string | null;
             ENERGY?: string | null;
             EXTERNAL_SERVICE?: string | null;
@@ -19263,6 +19265,8 @@ export interface components {
             loanerDriverRetentionMonths?: number | null;
             /** @description AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off. */
             atCoreValueTaxation?: boolean;
+            /** @description Freight and packaging billed with goods are part of their stock value. Default on. */
+            freightInInventoryCost?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;

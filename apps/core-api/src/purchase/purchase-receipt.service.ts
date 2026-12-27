@@ -50,6 +50,10 @@ import {
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
 import {
+  revalueStockForReceipt,
+  type ReceivedGoods,
+} from './purchase-invoice-revaluation.js';
+import {
   aggregateAndValidateReceiptItems,
   determinePostReceiptStatus,
   determineReceivedReservationStatus,
@@ -250,6 +254,31 @@ function receiptDocumentLines(
     overAccepted: item.overDelivery === 'ACCEPT' ? item.excess : undefined,
     rejected: item.overDelivery === 'REJECT' ? item.excess : undefined,
   }));
+}
+
+/** Received lines a bill has billed beyond what had arrived. */
+function billedAhead(
+  validatedItems: ValidatedAggregatedReceiptItem[],
+  poItemById: ReadonlyMap<string, ReceiptPoItem>,
+  pending: readonly PendingReceiptEntry[],
+): ReceivedGoods[] {
+  // The price this delivery was booked at, which can differ from the order line's (AUT-3291).
+  const booked = new Map(
+    pending.map((row) => [row.poItemId, row.entry.costBasis]),
+  );
+  return validatedItems.flatMap(({ poItem, quantity, quantityReceived }) => {
+    const item = poItemById.get(poItem.id)!;
+    if (!item.quantity_invoiced.gt(quantityReceived)) return [];
+    const cost = booked.get(item.id);
+    return [
+      {
+        purchaseOrderItemId: item.id,
+        quantity,
+        receivedBefore: quantityReceived,
+        unitCost: cost == null ? null : new Decimal(cost),
+      },
+    ];
+  });
 }
 
 @Injectable()
@@ -550,6 +579,11 @@ export class PurchaseReceiptService {
       tx,
     );
     await recordDeliveryPrices(tx, validatedItems);
+    await revalueStockForReceipt(
+      tx,
+      tenantId,
+      billedAhead(validatedItems, poItemById, pending),
+    );
     await this.markLinesStaged(tx, tenantId, stagedLineIds);
     await this.reserveReceivedStock(tx, tenantId, siteId, pending);
     await this.reserveForCounterOrders(tx, { tenantId, siteId }, pending);
