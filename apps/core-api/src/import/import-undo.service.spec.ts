@@ -851,6 +851,20 @@ describe('ImportUndoService', () => {
         response: { code: 'IMPORT_JOB_NOT_UNDOABLE' },
       });
     });
+    it.each([
+      ImportEntityType.PART,
+      ImportEntityType.VENDOR,
+      ImportEntityType.TYRE_SET,
+    ])('refuses to undo a %s import without claiming it', async (type) => {
+      const harness = createHarness({ entityType: type });
+
+      await expect(harness.service.undoJobHttp(JOB_ID)).rejects.toMatchObject({
+        response: { code: 'IMPORT_JOB_NOT_UNDOABLE' },
+      });
+      expect(harness.db.job.status).toBe(ImportJobStatus.APPLIED);
+      expect(harness.db.txCount).toBe(0);
+    });
+
     it('refuses a dry-run job that never applied', async () => {
       const harness = createHarness({
         status: ImportJobStatus.DRY_RUN_DONE,

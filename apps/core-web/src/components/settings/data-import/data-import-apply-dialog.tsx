@@ -61,6 +61,20 @@ function ApplyDialogConfirmation(props: {
   )
 }
 
+/** Mirrors the data types the server can undo (import-undo.guard.ts). */
+const UNDO_SUPPORTED: Record<ImportEntityTypeUi, boolean> = {
+  CUSTOMER: true,
+  VEHICLE: true,
+  SUPPLIER_PRICE_LIST: true,
+  LABOR_OPERATION: true,
+  VENDOR: false,
+  PART: false,
+  TYRE_SET: false,
+  LEGACY_OPEN_ITEM: false,
+  VEHICLE_STOCK_OPENING: false,
+  VEHICLE_STOCK_OPENING_COST: false,
+}
+
 /** The one reason shown under the disabled confirm button. */
 function useConfirmReason(props: DataImportApplyDialogProps): string | null {
   const { t } = useTranslation(['settings', 'common'])
@@ -136,6 +150,9 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
                 ) : null}
                 <ApplyDialogLosses job={job} priceLosses={props.priceLosses} />
               </ul>
+              {UNDO_SUPPORTED[props.entityType] ? null : (
+                <p className="font-medium text-destructive">{t('dataImport.confirm.notUndoable')}</p>
+              )}
               {props.olderSnapshotRequired ? (
                 <ApplyDialogConfirmation
                   hint={t('dataImport.confirm.olderSnapshotHint')}
