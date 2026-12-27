@@ -429,4 +429,85 @@ describe('HrLeavePage', () => {
     )
     expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, fetchAll: true }))
   })
+
+  function renderPage() {
+    return render(
+      <MemoryRouter>
+        <HrLeavePage />
+      </MemoryRouter>,
+    )
+  }
+  const failed = (status = 500) => ({
+    data: undefined,
+    isLoading: false,
+    isError: true,
+    error: Object.assign(new Error('boom'), { status }),
+    refetch: vi.fn(),
+  })
+
+  it('AUT-3085: replaces the team calendar with an error and retry when team leave fails, rest stays usable', () => {
+    setupPage('OWNER')
+    const teamLeave = failed()
+    apiMocks.useTeamLeave.mockReturnValue(teamLeave)
+    renderPage()
+
+    const alert = screen.getByTestId('leave-load-error-team')
+    expect(alert).toHaveTextContent(deHr.leave.loadError.team)
+    expect(screen.queryByTestId('team-leave-grid')).not.toBeInTheDocument()
+    expect(screen.getByTestId('leave-table')).toBeInTheDocument()
+    fireEvent.click(within(alert).getByRole('button', { name: deHr.leave.mechanic.retry }))
+    expect(teamLeave.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-3085: shows the team error when the employee list fails, so no empty calendar without rows', () => {
+    setupPage('OWNER')
+    const employees = failed()
+    apiMocks.useEmployees.mockReturnValue(employees)
+    renderPage()
+
+    const alert = screen.getByTestId('leave-load-error-team')
+    expect(screen.queryByTestId('team-leave-grid')).not.toBeInTheDocument()
+    fireEvent.click(within(alert).getByRole('button', { name: deHr.leave.mechanic.retry }))
+    expect(employees.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-3085: shows the calendar without error only when loading succeeded, also with no absence', () => {
+    setupPage('OWNER')
+    apiMocks.useTeamLeave.mockReturnValue({ data: [], isLoading: false, isError: false })
+    renderPage()
+
+    expect(screen.getByTestId('team-leave-grid')).toBeInTheDocument()
+    expect(screen.queryByTestId('leave-load-error-team')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3085: shows no calendar while team leave is still loading', () => {
+    setupPage('OWNER')
+    apiMocks.useTeamLeave.mockReturnValue({ data: undefined, isLoading: true, isError: false })
+    renderPage()
+
+    expect(screen.queryByTestId('team-leave-grid')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3085: replaces "Mein Urlaub" with an error and retry when it fails', () => {
+    setupPage('SALES')
+    const myLeave = failed()
+    apiMocks.useMyLeave.mockReturnValue(myLeave)
+    renderPage()
+
+    const alert = screen.getByTestId('leave-load-error-own')
+    expect(alert).toHaveTextContent(deHr.leave.loadError.own)
+    expect(screen.queryByTestId('leave-table')).not.toBeInTheDocument()
+    expect(screen.getByTestId('team-leave-grid')).toBeInTheDocument()
+    fireEvent.click(within(alert).getByRole('button', { name: deHr.leave.mechanic.retry }))
+    expect(myLeave.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-3085: keeps the empty own list on 403 (no employee record), no load error', () => {
+    setupPage('OWNER')
+    apiMocks.useMyLeave.mockReturnValue(failed(403))
+    renderPage()
+
+    expect(screen.queryByTestId('leave-load-error-own')).not.toBeInTheDocument()
+    expect(screen.getByTestId('leave-table')).toBeInTheDocument()
+  })
 })
