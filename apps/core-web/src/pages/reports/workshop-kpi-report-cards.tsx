@@ -326,7 +326,7 @@ export function LaborPerformanceCard({
 
 function SlowMoverRows({ report, missing }: { report: WorkshopKpiReport | undefined; missing: string }) {
   const { t } = useTranslation(['reports', 'common'])
-  const movers = report?.parts_turnover.slow_movers ?? []
+  const movers = report?.parts_turnover?.slow_movers ?? []
 
   if (movers.length === 0) return <EmptyRow colSpan={5}>{t('workshopKpi.partsTurnover.slowMoversEmpty')}</EmptyRow>
 

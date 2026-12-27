@@ -2889,6 +2889,74 @@
         ]
       }
     },
+    "/api/purchase-order-part-costs": {
+      "get": {
+        "operationId": "PurchasePartCostController_forOrder",
+        "parameters": [
+          {
+            "name": "itemIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated catalog item ids, at most 100",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchasePartCostDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchasePartCost"
+        ]
+      }
+    },
+    "/api/purchase-invoice-part-costs": {
+      "get": {
+        "operationId": "PurchasePartCostController_forInvoice",
+        "parameters": [
+          {
+            "name": "itemIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated catalog item ids, at most 100",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchasePartCostDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchasePartCost"
+        ]
+      }
+    },
     "/api/purchase-orders/{id}/items/{itemId}/replacement-preview": {
       "get": {
         "operationId": "PurchaseReplacementController_preview",
@@ -54727,6 +54795,46 @@
           }
         }
       },
+      "PurchaseVendorCostDto": {
+        "type": "object",
+        "properties": {
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_cost": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "last_cost"
+        ]
+      },
+      "PurchasePartCostDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cost_price": {
+            "type": "number",
+            "nullable": true
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseVendorCostDto"
+            }
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "cost_price",
+          "vendor_costs"
+        ]
+      },
       "ReplacementArticleDto": {
         "type": "object",
         "properties": {
@@ -81290,7 +81398,12 @@
             "$ref": "#/components/schemas/WorkshopKpiReportRowDto"
           },
           "parts_turnover": {
-            "$ref": "#/components/schemas/WorkshopKpiPartsTurnoverDto"
+            "description": "Omitted without stock.cost.read",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopKpiPartsTurnoverDto"
+              }
+            ]
           },
           "throughput": {
             "$ref": "#/components/schemas/WorkshopKpiThroughputDto"
@@ -81315,7 +81428,6 @@
           "data",
           "meta",
           "totals",
-          "parts_turnover",
           "throughput",
           "open_labor_entries",
           "unbilled_work"

@@ -1,4 +1,10 @@
-import { UseGuards, Controller, Get, Query } from '@nestjs/common';
+import {
+  UseGuards,
+  Controller,
+  Get,
+  Query,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiBadGatewayResponse,
   ApiExtraModels,
@@ -27,11 +33,13 @@ import {
   type LaborSearchParams,
 } from '../labor/labor-search-query.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 
 @ApiTags('catalog')
 @ApiExtraModels(CatalogExternalPartsItemDto, CatalogExternalLaborItemDto)
 @Controller('catalog')
 @UseGuards(PermissionGuard)
+@UseInterceptors(PurchasePriceInterceptor)
 export class CatalogController {
   constructor(
     private readonly catalogService: CatalogService,

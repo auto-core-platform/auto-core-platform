@@ -66,6 +66,7 @@ import {
   WorkshopCoreLineResponseDto,
 } from './dto/workshop-core-line.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { LaborCostRateWriteGuard } from '../labor/labor-cost-rate-write.guard.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 
 @ApiTags('Workshop')
@@ -437,6 +438,7 @@ export class WorkshopOrderTasksController {
   @ApiOperation({
     operationId: 'WorkshopController_replaceTaskLineItems',
   })
+  @UseGuards(LaborCostRateWriteGuard)
   @DryRunSupported()
   @ApiWorkshopOrderOkResponse()
   replaceTaskLineItems(

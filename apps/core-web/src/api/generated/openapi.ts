@@ -953,6 +953,38 @@ export interface paths {
         patch: operations["PurchaseController_updateItem"];
         trace?: never;
     };
+    "/api/purchase-order-part-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchasePartCostController_forOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-invoice-part-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchasePartCostController_forInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/items/{itemId}/replacement-preview": {
         parameters: {
             query?: never;
@@ -17857,6 +17889,17 @@ export interface components {
             /** @description Opens a complaint for billed goods that a lower quantity cancels. */
             complaintForBilledGoods?: boolean;
         };
+        PurchaseVendorCostDto: {
+            /** Format: uuid */
+            vendor_id: string;
+            last_cost: number;
+        };
+        PurchasePartCostDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            cost_price: number | null;
+            vendor_costs: components["schemas"]["PurchaseVendorCostDto"][];
+        };
         ReplacementArticleDto: {
             catalogItemId: string;
             sku: string;
@@ -25932,7 +25975,8 @@ export interface components {
             data: components["schemas"]["WorkshopKpiReportRowDto"][];
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
-            parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            /** @description Omitted without stock.cost.read */
+            parts_turnover?: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
             throughput: components["schemas"]["WorkshopKpiThroughputDto"];
             /** @description Labor entries without end that started before the range end, including entries started before `from`. */
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
@@ -39912,6 +39956,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchasePartCostController_forOrder: {
+        parameters: {
+            query: {
+                /** @description Comma-separated catalog item ids, at most 100 */
+                itemIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePartCostDto"][];
+                };
+            };
+        };
+    };
+    PurchasePartCostController_forInvoice: {
+        parameters: {
+            query: {
+                /** @description Comma-separated catalog item ids, at most 100 */
+                itemIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePartCostDto"][];
                 };
             };
         };

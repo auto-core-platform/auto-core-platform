@@ -14,6 +14,7 @@ import {
   Req,
   UseGuards,
   BadRequestException,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import type { Request } from 'express';
@@ -84,6 +85,7 @@ import {
   parsePositiveListInt,
 } from '../common/list-cursor/index.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
+import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 
 @ApiExtraModels(
   GuardedInventoryPricePatchDto,
@@ -93,6 +95,7 @@ import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorato
 )
 @Controller('inventory')
 @UseGuards(PermissionGuard)
+@UseInterceptors(PurchasePriceInterceptor)
 export class InventoryController {
   constructor(
     private readonly inventoryService: InventoryService,

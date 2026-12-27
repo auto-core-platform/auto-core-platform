@@ -762,6 +762,11 @@ const DEFINITIONS = [
   ['stock.count', 'Inventur erfassen', 'Record stock count'],
   ['stock.count.read', 'Inventuren ansehen', 'View stock counts'],
   [
+    'stock.cost.read',
+    'Einkaufspreise im Lager ansehen',
+    'View purchase prices in stock',
+  ],
+  [
     'stock.count.value.read',
     'Inventurwerte ansehen',
     'View stock count values',

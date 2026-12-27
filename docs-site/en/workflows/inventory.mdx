@@ -3,7 +3,7 @@ title: "Inventory"
 description: "Create the part, see on-hand, and read the ledger instead of guessing the count."
 ---
 
-**Inventory** lists parts: status, SKU + brand, description, price. Scrolling loads more rows (up to **2,000** loaded). Search: **Search parts...** Top-right: **+ Item**. Click the row to open the **item ledger** for that SKU. A link with only the item id (`/inventory/…` without `/ledger`) also redirects to the ledger.
+**Inventory** lists parts: status, SKU + brand, description, price. Scrolling loads more rows (up to **2,000** loaded). Search: **Search parts...** Top-right: **+ Item**. Click the row to open the **item ledger** for that SKU. A link with only the item id (`/inventory/…` without `/ledger`) also redirects to the ledger. Purchase prices (**Cost** and **Value** in the stock ledger, unit values and value totals in stocktakes including the CSV) are visible only to OWNER, ADMIN, ACCOUNTING and employees with the **Parts clerk** function. ACCOUNTING reads the values in stocktakes only.
 
 Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price** (**OWNER**/**ADMIN**) or the same action from **Ctrl+K** when rows are selected. After a confirmed price change, the parts list updates without manually refreshing. The **Recent price changes** panel groups several changes of the same SKU.
 
