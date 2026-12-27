@@ -581,6 +581,61 @@ describe('VehicleDetail', () => {
       )
     })
 
+    it.each([
+      ['ends the listed payer by default', false, {}],
+      ['keeps the payer when chosen', true, { keep_party_ids: ['party-bill'] }],
+    ] as const)('%s on an owner change (AUT-4697)', async (_name, keep, extra) => {
+      const party = (id: string, role: string, last_name: string) => ({
+        id,
+        role,
+        is_active: true,
+        valid_from: null,
+        customer: { id: `cust-${id}`, type: 'PRIVATE', first_name: 'Erika', last_name, company_name: null },
+      })
+      vi.mocked(vehiclesApi.useVehicleParties).mockReturnValue({
+        data: { data: [party('party-bill', 'BILL_TO', 'Zahlt'), party('party-warranty', 'WARRANTY_PROVIDER', 'Garant')], suggested_bill_to: null },
+      } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+
+      const list = screen.getByTestId('handover-parties')
+      expect(list).toHaveTextContent('Erika Zahlt')
+      expect(list).not.toHaveTextContent('Erika Garant')
+      if (keep) fireEvent.click(within(list).getByRole('checkbox'))
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
+
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: 'veh-12345678-abcd',
+          data: { customer_id: 'cust-new', owner_valid_from: ISO_DAY, ...extra },
+        }),
+      )
+    })
+
+    it.each([
+      ['names the payer that ends although the earlier holder was removed', true],
+      ['names nothing for the first holder of a car', false],
+    ])('%s (AUT-4697)', (_name, hadHolder) => {
+      const payer = {
+        id: 'party-bill',
+        role: 'BILL_TO',
+        is_active: true,
+        valid_from: null,
+        customer: { id: 'cust-bill', type: 'PRIVATE', first_name: 'Erika', last_name: 'Zahlt', company_name: null },
+      }
+      const former = { ...payer, id: 'party-former', role: 'OWNER', is_active: false, valid_to: '2025-01-01' }
+      vi.mocked(vehiclesApi.useVehicleParties).mockReturnValue({
+        data: { data: hadHolder ? [former, payer] : [payer], suggested_bill_to: null },
+      } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
+      renderVehicle({ customer: null, inventory_role: 'CUSTOMER' })
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+
+      if (hadHolder) expect(screen.getByTestId('handover-parties')).toHaveTextContent('Erika Zahlt')
+      else expect(screen.queryByTestId('handover-parties')).not.toBeInTheDocument()
+    })
+
     it('unassigns the customer with a null customer_id', async () => {
       renderVehicle()
       fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))

@@ -26,6 +26,7 @@ type ProfileTextFields = {
   vehiclePurchaseSellerAccount: string
   vehicleWorkAccount: string
   passThroughAccount: string
+  novaAccount: string
   vehicleExternalCostAccount: string
   vehicleCostOfSaleAccount: string
   customerPaymentSource: string
@@ -166,6 +167,7 @@ const FIELDS: readonly FieldSpec[] = [
   textField('vehiclePurchaseStockAccount', { id: 'profile-vehicle-stock-account', path: 'serializerParams.vehiclePurchaseStockAccount', labelKey: 'legalEntities.profile.vehicleAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehiclePurchaseSellerAccount', { id: 'profile-vehicle-seller-account', path: 'serializerParams.vehiclePurchaseSellerAccount', labelKey: 'legalEntities.profile.vehicleAccounts.sellerLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('passThroughAccount', { id: 'profile-pass-through-account', path: 'serializerParams.passThroughAccount', labelKey: 'legalEntities.profile.rounding.passThroughLabel', rule: 'digits9' }),
+  textField('novaAccount', { id: 'profile-nova-account', path: 'serializerParams.novaAccount', labelKey: 'legalEntities.profile.rounding.novaLabel', rule: 'digits9' }),
   textField('vehicleWorkAccount', { id: 'profile-vehicle-work-account', path: 'serializerParams.vehicleWorkAccount', labelKey: 'legalEntities.profile.vehicleAccounts.workLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehicleExternalCostAccount', { id: 'profile-vehicle-external-account', path: 'serializerParams.vehicleExternalCostAccount', labelKey: 'legalEntities.profile.vehicleAccounts.externalLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehicleCostOfSaleAccount', { id: 'profile-vehicle-cost-of-sale-account', path: 'serializerParams.vehicleCostOfSaleAccount', labelKey: 'legalEntities.profile.vehicleAccounts.costOfSaleLabel', rule: 'digits9', shown: showsStockAccounts }),

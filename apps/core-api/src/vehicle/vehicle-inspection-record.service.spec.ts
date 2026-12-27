@@ -95,7 +95,7 @@ describe('VehicleInspectionRecordService create with workshop task (AUT-1808)', 
       where: {
         id: 'task-1',
         tenant_id: 'tenant-1',
-        title: '§57a Begutachtung',
+        is_pickerl: true,
         workshop_order: { vehicle_id: 'veh-1' },
       },
       select: { id: true },

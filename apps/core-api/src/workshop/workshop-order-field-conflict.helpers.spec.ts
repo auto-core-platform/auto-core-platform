@@ -16,6 +16,15 @@ describe('expectedFieldsWhere', () => {
     expect(expectedFieldsWhere({ notes: 'x' })).toEqual({});
   });
 
+  it('compares the workshop note like the other texts (AUT-3207)', () => {
+    expect(expectedFieldsWhere({ expectedWorkshopNote: 'alt' })).toEqual({
+      AND: [{ workshop_note: 'alt' }],
+    });
+    expect(expectedFieldsWhere({ expectedWorkshopNote: '' })).toEqual({
+      AND: [{ OR: [{ workshop_note: null }, { workshop_note: '' }] }],
+    });
+  });
+
   it('matches NULL and empty text alike and compares only the sent fields', () => {
     expect(
       expectedFieldsWhere({

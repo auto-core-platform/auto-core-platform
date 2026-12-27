@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AgentActionLogModule } from '../agent-action-log/agent-action-log.module.js';
 import { WorkshopModule } from '../workshop/workshop.module.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
+import { PushModule } from '../push/push.module.js';
 import { AgentPolicyModule } from '../agent-policy/agent-policy.module.js';
 import { CommonModule } from '../common/common.module.js';
 import { DryRunModule } from '../dry-run/dry-run.module.js';
@@ -29,6 +30,7 @@ import { AgentProposalSubmitPayloadNormalizer } from './agent-proposal-submit-pa
     WorkshopModule,
     InvoicesModule,
     MechanicMcpModule,
+    PushModule,
   ],
   controllers: [AgentProposalController],
   providers: [

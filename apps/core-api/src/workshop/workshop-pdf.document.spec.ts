@@ -134,24 +134,36 @@ describe('buildWorkshopOrderDocument', () => {
     expect(text).not.toContain('%');
   });
 
-  it('leaves out an absent reported issue and internal note', async () => {
+  it('leaves out an absent reported issue and workshop note', async () => {
     const text = await textOf(
-      buildWorkshopPdfFixtureOrder({ reported_issue: null, notes: null }),
+      buildWorkshopPdfFixtureOrder({
+        reported_issue: null,
+        workshop_note: null,
+      }),
       'en',
     );
 
     expect(text).not.toContain('Reported Issue / Customer Complaint');
-    expect(text).not.toContain('Internal Notes');
+    expect(text).not.toContain('Note to the workshop');
   });
 
-  it('prints mechanic notes and the internal note under their titles', async () => {
+  it('AUT-3207: prints no empty box for a whitespace-only workshop note', async () => {
+    const text = await textOf(
+      buildWorkshopPdfFixtureOrder({ workshop_note: '   ' }),
+      'en',
+    );
+
+    expect(text).not.toContain('Note to the workshop');
+  });
+
+  it('prints mechanic notes and the workshop note under their titles', async () => {
     const text = await textOf(buildWorkshopPdfFixtureOrder(), 'en');
 
     for (const expected of [
       'Mechanic Notes:',
       'Check pads',
-      'Internal Notes',
-      'Internal note',
+      'Note to the workshop',
+      'Wheel lock in the glove box',
     ]) {
       expect(text).toContain(expected);
     }

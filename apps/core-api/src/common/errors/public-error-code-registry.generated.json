@@ -3464,6 +3464,10 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_STOCK_LEVEL_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_UNIT_INVALID": {
       "public": true,
       "params": []
@@ -4300,6 +4304,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_TASK_PARTS_OPEN": {
       "public": true,
       "params": [
@@ -4439,6 +4447,10 @@
       "params": []
     },
     "NOT_QUEUED": {
+      "public": false,
+      "params": []
+    },
+    "NOVA_ACCOUNT_MISSING": {
       "public": false,
       "params": []
     },
@@ -4983,6 +4995,13 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_ALREADY_POSTED": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
+      ]
+    },
     "PURCHASE_INVOICE_ALREADY_REVERSED": {
       "public": true,
       "params": []
@@ -5057,6 +5076,13 @@
       "public": true,
       "params": [
         "lines"
+      ]
+    },
+    "PURCHASE_INVOICE_STALE": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
       ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
@@ -5412,6 +5438,42 @@
       "public": false,
       "params": []
     },
+    "REGISTER_CLOSING_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_IN_PROGRESS": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOTHING_TO_CLOSE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOT_STARTED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_OPEN_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_TERMINAL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_DAYS_NOT_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "REGISTER_PAYMENT_ALREADY_CORRECTED": {
       "public": true,
       "params": []
@@ -5425,6 +5487,10 @@
       "params": []
     },
     "REGISTER_PAYMENT_CUSTOMER_MIXED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_METHOD_UNCHANGED": {
       "public": true,
       "params": []
     },
@@ -7276,6 +7342,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DISCOUNT_ON_NOVA": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": {
       "public": true,
       "params": []
@@ -7345,6 +7415,26 @@
       "params": []
     },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_CHECK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_E_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_PAID_CONFIRM": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_STANDARD_ONLY": {
       "public": true,
       "params": []
     },
@@ -8250,6 +8340,14 @@
       "params": []
     },
     "WORKSHOP_ROLE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SAFETY_DEFECT_NAME_REQUIRED": {
       "public": true,
       "params": []
     },

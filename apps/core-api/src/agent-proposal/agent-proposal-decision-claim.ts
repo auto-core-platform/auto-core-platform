@@ -1,7 +1,11 @@
 import { Logger, NotFoundException } from '@nestjs/common';
 import { rethrowAsConflict } from '../labor/labor-shared.helpers.js';
 import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
-import { AgentProposalStatus, type AgentProposal } from '@prisma/client';
+import {
+  AgentProposalStatus,
+  type AgentProposal,
+  type Prisma,
+} from '@prisma/client';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -28,6 +32,8 @@ export type ClaimAndExecuteParams = {
   approverId: string;
   executor: PendingActionExecutor;
   deciderContacts: Map<string, TenantUserContact>;
+  /** Runs inside the approval transaction, after the payload was executed. */
+  onDecided?: (tx: Prisma.TransactionClient) => Promise<void>;
 };
 
 export async function claimAndExecuteProposal(
@@ -108,6 +114,7 @@ export async function claimAndExecuteProposal(
         data: { status: AgentProposalStatus.EXECUTED },
       });
       await deleteCommandReplays(tx, tenantId, [proposal.command_id]);
+      await params.onDecided?.(tx);
       const executedProposal = await tx.agentProposal.findFirst({
         where: { id: proposal.id, tenant_id: tenantId },
       });

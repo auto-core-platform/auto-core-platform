@@ -23,3 +23,21 @@ export function passThroughAllocation(
 export const isPassThroughAllocation = (
   allocation: ResolvedAccountingAllocation,
 ): boolean => allocation.sourceCategoryKey === PASS_THROUGH_CATEGORY_KEY;
+
+/** AUT-4555: NoVA is booked to the profile's `novaAccount`, in the same way. */
+const NOVA_CATEGORY_KEY = 'nova';
+
+export function novaAllocation(
+  debtorBase: ResolvedAccountingAllocation,
+): ResolvedAccountingAllocation {
+  return {
+    ...passThroughAllocation(debtorBase),
+    sourceCategoryKey: NOVA_CATEGORY_KEY,
+    sourceCategoryLabel: 'NoVA',
+    revenueAccount: 'NOVA',
+  };
+}
+
+export const isNovaAllocation = (
+  allocation: ResolvedAccountingAllocation,
+): boolean => allocation.sourceCategoryKey === NOVA_CATEGORY_KEY;

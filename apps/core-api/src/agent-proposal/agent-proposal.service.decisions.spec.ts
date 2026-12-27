@@ -7,9 +7,17 @@ describe('AgentProposalService decisions', () => {
   let service: AgentProposalService;
   let mockPrisma: any;
   let mockAgentActionLog: any;
+  let mockPushNotifier: any;
+  let mockSiteContext: any;
 
   beforeEach(() => {
-    ({ service, mockPrisma, mockAgentActionLog } = createAgentProposalSpecHarness());
+    ({
+      service,
+      mockPrisma,
+      mockAgentActionLog,
+      mockPushNotifier,
+      mockSiteContext,
+    } = createAgentProposalSpecHarness());
   });
 
   describe('decided-by display', () => {
@@ -184,6 +192,58 @@ describe('AgentProposalService decisions', () => {
         decided_by_email: null,
       });
     });
+  });
+
+  describe('finding decision push (AUT-3196)', () => {
+    it.each([
+      ['rejection', 'rejectProposal', 'REJECTED', 'DECLINED'],
+      ['acceptance', 'approveProposal', 'EXECUTED', 'APPROVED'],
+    ] as const)(
+      'pushes the %s of a finding to its mechanic and wakes the row',
+      async (_name, action, status, decision) => {
+        const proposal = createMockProposal({
+          action_type: 'workshop_order.mechanic_finding',
+          payload_json: {
+            workshop_order_id: '44444444-4444-4444-8444-444444444444',
+            workshop_task_id: '55555555-5555-4555-8555-555555555555',
+            mechanic_employee_id: 'mechanic-1',
+            finding: { text: 'Discs worn' },
+          },
+          preview_json: { execution_context: { site_id: 'site-1' } },
+        });
+        mockSiteContext.getSiteId.mockResolvedValue('site-1');
+        mockPrisma.agentProposal.findFirst
+          .mockResolvedValueOnce(proposal)
+          .mockResolvedValueOnce({ ...proposal, status });
+        mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
+        mockPrisma.workshopTask = {
+          findFirst: jest.fn().mockResolvedValue({
+            mechanic_id: 'mechanic-1',
+            workshop_order: { id: 'order-1', mechanic_id: null },
+          }),
+        };
+        mockPrisma.employee = {
+          findFirst: jest.fn().mockResolvedValue({ user_id: 'user-9' }),
+        };
+        mockPushNotifier.enqueueUserInTx.mockResolvedValue(['row-1']);
+
+        await service[action](proposalId);
+
+        expect(mockPushNotifier.enqueueUserInTx).toHaveBeenCalledWith(
+          mockPrisma,
+          expect.objectContaining({
+            userId: 'user-9',
+            payload: {
+              decision,
+              taskId: '55555555-5555-4555-8555-555555555555',
+            },
+          }),
+        );
+        expect(mockPushNotifier.wakeUp).toHaveBeenCalledWith(tenantId, [
+          'row-1',
+        ]);
+      },
+    );
   });
 
   describe('rejectProposal', () => {

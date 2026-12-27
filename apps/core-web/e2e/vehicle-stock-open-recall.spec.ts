@@ -51,6 +51,7 @@ async function mockApi(page: Page, notices: unknown[]) {
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) => route.fulfill({ json: { data: [], suggested_bill_to: null } }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     json(route, { data: notices, open_count: notices.length }),
   )

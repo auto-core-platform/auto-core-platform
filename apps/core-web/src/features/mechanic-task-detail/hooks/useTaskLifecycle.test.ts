@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import * as mechanicApi from '@/api/mechanic'
 import { deWorkshop } from '@/test/de-workshop'
+import errorsDe from '../../../../../../locales/de/errors.json' with { type: 'json' }
 import { useTaskLifecycle } from './useTaskLifecycle'
 
 const lifecycleToast = deWorkshop.mechanic.taskDetail.lifecycle.toast
@@ -268,6 +269,25 @@ describe('useTaskLifecycle', () => {
       expect(mockStartMutateAsync).not.toHaveBeenCalled()
       expect(toast.error).not.toHaveBeenCalledWith(lifecycleToast.taskAlreadyInProgress)
       expect(toast.error).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['the switch', false],
+      ['the retry as start', true],
+    ])('shows that the order is closed when %s is refused for it', async (_name, viaRetry) => {
+      const orderClosed = Object.assign(new Error('x'), {
+        response: { status: 409, data: { code: 'MECHANIC_ORDER_CLOSED' } },
+      })
+      mockSwitchMutateAsync
+        .mockRejectedValueOnce(attendanceRequired)
+        .mockRejectedValueOnce(viaRetry ? conflict : orderClosed)
+      if (viaRetry) mockStartMutateAsync.mockRejectedValueOnce(orderClosed)
+
+      await switchFromSheet()
+
+      expect(mockStartMutateAsync).toHaveBeenCalledTimes(viaRetry ? 1 : 0)
+      expect(toast.error).toHaveBeenCalledTimes(1)
+      expect(toast.error).toHaveBeenCalledWith(errorsDe.codes.MECHANIC_ORDER_CLOSED)
     })
 
     it('does not report "already in progress" when the retry-as-start is refused', async () => {
@@ -748,6 +768,21 @@ describe('useTaskLifecycle', () => {
       expect(result.current.justCompleted).toBe(false)
       expect(toast.error).toHaveBeenCalledWith(notesFailed)
       expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it.each(actions)('$name offline says that there is no network (AUT-3198)', async ({ mutate, open, run }) => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      mockFlushPendingNotes.mockResolvedValue(false)
+      const { result } = setupHook()
+      act(() => open(result.current))
+
+      await act(async () => {
+        await run(result.current)
+      })
+
+      expect(mutate).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith('Kein Netz. Nicht gespeichert, bitte erneut versuchen.')
+      vi.restoreAllMocks()
     })
   })
 })

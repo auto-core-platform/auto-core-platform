@@ -91,6 +91,8 @@ export type AccountingProfileSerializerParams = {
   roundingSteuercode?: string;
   /** AUT-4550: account for money paid in the customer's name. No default. */
   passThroughAccount?: string;
+  /** AUT-4555: account for NoVA. No default. */
+  novaAccount?: string;
   stockAdjustmentAccount?: string;
   stockAdjustmentStockAccount?: string;
   purchaseExpenseAccount?: string;
@@ -124,6 +126,7 @@ export type AccountingProfileSerializerParamsInput = {
   roundingAccount?: string | null;
   roundingSteuercode?: string | null;
   passThroughAccount?: string | null;
+  novaAccount?: string | null;
   stockAdjustmentAccount?: string | null;
   stockAdjustmentStockAccount?: string | null;
   purchaseExpenseAccount?: string | null;
@@ -162,6 +165,7 @@ export function parseRoundingSerializerParams(
   | 'roundingAccount'
   | 'roundingSteuercode'
   | 'passThroughAccount'
+  | 'novaAccount'
   | 'stockAdjustmentAccount'
   | 'stockAdjustmentStockAccount'
   | 'purchaseExpenseAccount'
@@ -184,6 +188,10 @@ export function parseRoundingSerializerParams(
   const passThroughAccount = parseOptionalAccountDigitParam(
     value.passThroughAccount,
     'serializerParams.passThroughAccount',
+  );
+  const novaAccount = parseOptionalAccountDigitParam(
+    value.novaAccount,
+    'serializerParams.novaAccount',
   );
   const stockAdjustmentAccount = parseOptionalAccountDigitParam(
     value.stockAdjustmentAccount,
@@ -225,6 +233,7 @@ export function parseRoundingSerializerParams(
     ...(roundingAccount ? { roundingAccount } : {}),
     ...(steuercode === null ? {} : { roundingSteuercode: steuercode }),
     ...(passThroughAccount ? { passThroughAccount } : {}),
+    ...(novaAccount ? { novaAccount } : {}),
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
     ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
@@ -734,6 +743,7 @@ function mergeAccountAndRoundingFields(
     'roundingAccount',
     'roundingSteuercode',
     'passThroughAccount',
+    'novaAccount',
     'stockAdjustmentAccount',
     'stockAdjustmentStockAccount',
     'purchaseExpenseAccount',

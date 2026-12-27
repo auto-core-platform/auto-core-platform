@@ -41,6 +41,39 @@ describe('MechanicQueueCard resume (AUT-2319)', () => {
   })
 })
 
+describe('MechanicQueueCard finding answer (AUT-3196)', () => {
+  it('shows "Befund beantwortet" only once the advisor answered', () => {
+    const { rerender } = render(<MemoryRouter><MechanicQueueCard item={item('IN_PROGRESS')} /></MemoryRouter>)
+    expect(screen.queryByText('Befund beantwortet')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <MechanicQueueCard item={{ ...item('IN_PROGRESS'), findingAnswered: true }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Befund beantwortet')).toBeInTheDocument()
+  })
+})
+
+describe('MechanicQueueCard site (AUT-3193)', () => {
+  const renderCard = (siteName: string | null) =>
+    render(
+      <MemoryRouter>
+        <MechanicQueueCard item={{ ...item('NOT_STARTED'), siteName }} />
+      </MemoryRouter>,
+    )
+
+  it('names the site of the task', () => {
+    renderCard('Graz')
+    expect(screen.getByText('Standort: Graz')).toBeInTheDocument()
+  })
+
+  it('shows no site for a mechanic with one site', () => {
+    renderCard(null)
+    expect(screen.queryByText(/Standort/)).not.toBeInTheDocument()
+  })
+})
+
 describe('MechanicQueueCard priority and pickup promise (AUT-3195)', () => {
   const card = (extra: Partial<MechanicQueueItem>) =>
     render(<MemoryRouter><MechanicQueueCard item={{ ...item('NOT_STARTED'), ...extra }} /></MemoryRouter>)
@@ -67,6 +100,21 @@ describe('MechanicQueueCard priority and pickup promise (AUT-3195)', () => {
   it('marks a pickup promise of an earlier day as overdue', () => {
     card({ pickupPromisedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() })
     expect(screen.getByText(/^Fertig bis .* – überfällig$/)).toBeTruthy()
+  })
+})
+
+describe('MechanicQueueCard workshop note (AUT-3207)', () => {
+  const card = (hasWorkshopNote: boolean) =>
+    render(<MemoryRouter><MechanicQueueCard item={{ ...item('NOT_STARTED'), hasWorkshopNote }} /></MemoryRouter>)
+
+  it('marks a card whose order has a note', () => {
+    card(true)
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Hinweis an die Werkstatt')
+  })
+
+  it('shows no mark without a note', () => {
+    card(false)
+    expect(screen.queryByRole('img', { name: 'Hinweis an die Werkstatt' })).toBeNull()
   })
 })
 

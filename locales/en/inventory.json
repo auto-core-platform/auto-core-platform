@@ -1,4 +1,41 @@
 {
+  "value": {
+    "title": "Stock value",
+    "pageHintLabel": "How it is calculated",
+    "pageHint": "Quantity × average price. Earlier dates are computed from the bookings. Per site: site stock at the legal entity's average price.",
+    "export": "CSV",
+    "fileName": "stock-value",
+    "futureDate": "The cut-off date cannot be in the future.",
+    "loadFailed": "Could not load the stock value.",
+    "empty": "No stock on this date.",
+    "total": "Total",
+    "totalWithoutLate": "Total without differences",
+    "late": "Count differences, booked later",
+    "lateQuantity": "qty {{quantity}}",
+    "totalWithLate": "Total with differences",
+    "unvalued_one": "{{count}} item without a price, not in the total.",
+    "unvalued_other": "{{count}} items without a price, not in the total.",
+    "lateUnvalued_one": "{{count}} difference without a price.",
+    "lateUnvalued_other": "{{count}} differences without a price.",
+    "noPrice": "no price",
+    "stockDiffers": "In stock: {{quantity}}",
+    "filters": {
+      "region": "Filters",
+      "date": "Cut-off date",
+      "legalEntity": "Legal entity",
+      "site": "Site",
+      "allSites": "All sites"
+    },
+    "columns": {
+      "sku": "Part number",
+      "item": "Item",
+      "unit": "Unit",
+      "quantity": "Quantity",
+      "averageUnitCost": "Avg. price",
+      "value": "Value",
+      "stockQuantity": "Stock per bookings"
+    }
+  },
   "actions": {
     "receive": "Receive",
     "adjust": "Adjust",
@@ -161,6 +198,7 @@
     "notAvailable": "N/A",
     "onOrderPurchaseOrder": "Order {{number}}",
     "onOrderTransfer": "Transfer {{number}}",
+    "belowMin": "Below minimum",
     "showInactive": "Show inactive"
   },
   "bulk": {
@@ -446,7 +484,8 @@
       "post": "Post",
       "cancel": "Void count",
       "print": "Print count sheet",
-      "export": "Export count report"
+      "export": "Protocol as CSV",
+      "protocolPdf": "Protocol as PDF"
     },
     "detail": {
       "back": "Back to stocktakes",
@@ -628,7 +667,8 @@
       "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",
-      "recountFailed": "Could not request the recount."
+      "recountFailed": "Could not request the recount.",
+      "protocolFailed": "Could not load the protocol."
     },
     "cancelConfirm": {
       "title": "Void count?",
@@ -647,17 +687,64 @@
         "location": "Bin",
         "sku": "SKU",
         "item": "Item",
+        "unit": "Unit",
         "expected": "Expected",
         "counted": "Counted",
         "difference": "Difference",
         "unitValue": "Unit value (€)",
+        "stockValue": "Stock value (€)",
         "differenceValue": "Difference value (€)",
         "source": "Value source",
+        "countKind": "Count type",
+        "recount": "Recount",
         "counter": "Counter",
-        "countedAt": "Time",
-        "plus": "Total plus",
-        "minus": "Total minus",
-        "balance": "Balance"
+        "countedAt": "Time"
+      },
+      "title": "Stocktake protocol",
+      "head": {
+        "number": "Number",
+        "description": "Name",
+        "company": "Company",
+        "site": "Site",
+        "scope": "Scope",
+        "effectiveDate": "Count date",
+        "status": "Status",
+        "opened": "Opened",
+        "completed": "Completed",
+        "posted": "Posted",
+        "counters": "Counted by",
+        "valuation": "Valuation"
+      },
+      "status": {
+        "COMPLETED": "Completed, not posted",
+        "POSTED": "Posted"
+      },
+      "valuation": {
+        "FIXED": "Fixed at posting (average cost, else last cost)",
+        "PROVISIONAL": "Provisional until posting",
+        "NOT_RECORDED": "Not fixed, difference values only",
+        "HIDDEN": "No permission to see values"
+      },
+      "countKind": {
+        "COUNTED": "Counted",
+        "ASSUMED_ZERO": "Assumed 0",
+        "NOT_COUNTED": "Not counted"
+      },
+      "recount": {
+        "DONE": "Recounted",
+        "MISSING": "Missing",
+        "NOT_BOOKED": "Not booked, recount"
+      },
+      "summary": {
+        "stockValue": "Total stock value (€)",
+        "surplus": "Total surplus (€)",
+        "shortage": "Total shortage (€)",
+        "balance": "Balance (€)",
+        "unvalued": "Lines without value",
+        "uncounted": "Not counted",
+        "assumedZero": "Assumed 0",
+        "recountMissing": "Recount missing",
+        "notBooked": "Not booked"
       }
     },
     "summary": {
@@ -1483,7 +1570,17 @@
   },
   "priceMargin": {
     "figures": "Markup {{markup}} · Margin {{margin}}",
-    "belowCost": "Retail price is below cost."
+    "belowCost": "Retail price is below cost.",
+    "onCost": "Purchase price: {{figures}}",
+    "onAverage": "Average: {{figures}}",
+    "belowAverage": "Retail price is below the average cost."
+  },
+  "costSummary": {
+    "average": "Average cost",
+    "lastPurchase": "Last purchase price",
+    "stockValue": "Stock value",
+    "marginAverage": "Margin (average)",
+    "marginCost": "Margin (purchase)"
   },
   "retailSuggestion": {
     "text": "Net price by rule “{{rule}}”: {{price}}",
@@ -1512,6 +1609,20 @@
     "no": "No",
     "infoLabel": "About core and deposit",
     "info": "Work orders propose a core charge line for exchange parts, and in Germany a EUR 7.50 gross deposit for starter batteries."
+  },
+  "stockLevel": {
+    "title": "Stock limits",
+    "infoLabel": "About stock limits",
+    "info": "They apply to the active site. The list warns below the minimum; “Refill up to” sets the order quantity.",
+    "minStock": "Minimum stock",
+    "refillTo": "Refill up to",
+    "fixReason": "Check the stock limits",
+    "errors": {
+      "invalid": "Enter a number from 0",
+      "whole": "Enter a whole number",
+      "needsMin": "Minimum stock is missing",
+      "belowMin": "Not below the minimum"
+    }
   },
   "lifecycle": {
     "deactivate": "Deactivate",

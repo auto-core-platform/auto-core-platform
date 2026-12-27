@@ -27,12 +27,13 @@ import {
 import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
 import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
 import { CheckInProtocolCard } from "@/features/workshop/check-in/CheckInProtocolCard";
-import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
+import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderOpenFindings, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderUnavailable } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
+import { WorkshopNoteCard } from "./components/WorkshopNoteCard";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
@@ -45,6 +46,7 @@ import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard";
 import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
+import { SafetyDefectWarning } from "@/features/workshop/safety-defect/SafetyDefectWarning";
 import { ApprovalOrderNotice } from "@/features/workshop/warranty-approvals/ApprovalOrderNotice";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
 import { ClaimMissingHint } from "@/features/workshop/warranty-claims/ClaimMissingHint";
@@ -187,6 +189,8 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <SafetyDefectWarning order={order} />
+              <OrderOpenFindings order={order} />
               <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
@@ -211,6 +215,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             expandedTaskId={expandedTaskId}
             onNewTaskTitleChange={taskActions.setNewTaskTitle}
             onAddTask={() => void taskActions.addTask()}
+            pickerlOption={taskActions.pickerlOption}
             onToggleTask={(taskId, checked) => void taskActions.toggleTask(taskId, checked)}
             onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
             onExpandedTaskIdChange={setExpandedTaskId}
@@ -296,6 +301,11 @@ function OrderContextColumn({
         isAssigningTech={tech.isAssigningTech}
         onAssignedTechChange={tech.onAssignedTechChange}
         schedule={schedule}
+      />
+      <WorkshopNoteCard
+        order={order}
+        isLocked={isLocked}
+        onSave={(value, knownValue) => void orderActions.saveWorkshopNote(value, knownValue)}
       />
       <InternalNotesCard
         order={order}

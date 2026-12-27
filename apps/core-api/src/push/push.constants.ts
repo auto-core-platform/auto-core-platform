@@ -22,6 +22,7 @@ export const PUSH_USER_EVENT_TYPES = [
   NotificationEventType.WORKSHOP_ORDER_READY,
   NotificationEventType.WORKSHOP_PART_REQUESTED,
   NotificationEventType.WORKSHOP_PARTS_READY,
+  NotificationEventType.WORKSHOP_FINDING_DECIDED,
 ] as const;
 
 /** The kill switch. Anything but the exact string `true` means off, so a typo fails closed. */
@@ -33,6 +34,7 @@ export function isPushEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
 export const PUSH_MECHANIC_DEFAULT_EVENTS = [
   NotificationEventType.CUSTOMER_ESTIMATE_DECIDED,
   NotificationEventType.WORKSHOP_PARTS_READY,
+  NotificationEventType.WORKSHOP_FINDING_DECIDED,
 ] as const;
 
 /** Tenant role of mechanic-mode sessions. */

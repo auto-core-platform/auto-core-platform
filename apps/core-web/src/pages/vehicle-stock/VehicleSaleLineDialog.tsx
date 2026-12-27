@@ -26,7 +26,8 @@ const ADDABLE_TYPES = ['ACCESSORY', 'FITTING', 'TRANSFER', 'REGISTRATION_FEE', '
 
 function initialTaxValues(line: VehicleSaleLine | null) {
   return {
-    taxRule: line?.tax_rule ?? 'STANDARD',
+    // The NoVA position has its own dialog.
+    taxRule: line?.tax_rule === 'PASS_THROUGH' ? ('PASS_THROUGH' as const) : ('STANDARD' as const),
     passThroughReference: line?.pass_through_reference ?? '',
     // Every change of money paid for the buyer is confirmed again.
     passThroughConfirmed: false,

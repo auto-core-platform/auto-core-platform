@@ -1,4 +1,41 @@
 {
+  "value": {
+    "title": "Lagerwert",
+    "pageHintLabel": "So wird gerechnet",
+    "pageHint": "Menge × Ø-Preis. Frühere Stichtage rechnen aus den Buchungen. Je Standort: Standortbestand zum Ø-Preis des Rechtsträgers.",
+    "export": "CSV",
+    "fileName": "lagerwert",
+    "futureDate": "Der Stichtag darf nicht in der Zukunft liegen.",
+    "loadFailed": "Lagerwert konnte nicht geladen werden.",
+    "empty": "Kein Bestand zum Stichtag.",
+    "total": "Summe",
+    "totalWithoutLate": "Summe ohne Differenzen",
+    "late": "Inventurdifferenzen, später gebucht",
+    "lateQuantity": "Menge {{quantity}}",
+    "totalWithLate": "Summe mit Differenzen",
+    "unvalued_one": "{{count}} Artikel ohne Preis, nicht in der Summe.",
+    "unvalued_other": "{{count}} Artikel ohne Preis, nicht in der Summe.",
+    "lateUnvalued_one": "{{count}} Differenz ohne Preis.",
+    "lateUnvalued_other": "{{count}} Differenzen ohne Preis.",
+    "noPrice": "ohne Preis",
+    "stockDiffers": "Bestand: {{quantity}}",
+    "filters": {
+      "region": "Filter",
+      "date": "Stichtag",
+      "legalEntity": "Rechtsträger",
+      "site": "Standort",
+      "allSites": "Alle Standorte"
+    },
+    "columns": {
+      "sku": "Artikelnummer",
+      "item": "Artikel",
+      "unit": "Einheit",
+      "quantity": "Menge",
+      "averageUnitCost": "Ø-Preis",
+      "value": "Wert",
+      "stockQuantity": "Bestand laut Buchungen"
+    }
+  },
   "actions": {
     "receive": "Einbuchen",
     "adjust": "Korrigieren",
@@ -161,6 +198,7 @@
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
     "onOrderTransfer": "Umlagerung {{number}}",
+    "belowMin": "Unter Mindestbestand",
     "showInactive": "Stillgelegte anzeigen"
   },
   "bulk": {
@@ -446,7 +484,8 @@
       "post": "Buchen",
       "cancel": "Inventur stornieren",
       "print": "Zählliste drucken",
-      "export": "Inventurprotokoll exportieren"
+      "export": "Protokoll als CSV",
+      "protocolPdf": "Protokoll als PDF"
     },
     "detail": {
       "back": "Zurück zu Inventuren",
@@ -628,7 +667,8 @@
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
-      "recountFailed": "Nachzählung fehlgeschlagen."
+      "recountFailed": "Nachzählung fehlgeschlagen.",
+      "protocolFailed": "Protokoll konnte nicht geladen werden."
     },
     "cancelConfirm": {
       "title": "Inventur stornieren?",
@@ -647,17 +687,64 @@
         "location": "Lagerplatz",
         "sku": "Artikelnr.",
         "item": "Artikel",
+        "unit": "Einheit",
         "expected": "Soll",
         "counted": "Ist",
         "difference": "Differenz",
         "unitValue": "Stückwert (€)",
+        "stockValue": "Bestandswert (€)",
         "differenceValue": "Differenzwert (€)",
         "source": "Wertquelle",
+        "countKind": "Zählart",
+        "recount": "Nachzählung",
         "counter": "Zähler",
-        "countedAt": "Zeitpunkt",
-        "plus": "Summe Plus",
-        "minus": "Summe Minus",
-        "balance": "Saldo"
+        "countedAt": "Zeitpunkt"
+      },
+      "title": "Inventurprotokoll",
+      "head": {
+        "number": "Nummer",
+        "description": "Bezeichnung",
+        "company": "Firma",
+        "site": "Standort",
+        "scope": "Umfang",
+        "effectiveDate": "Stichtag",
+        "status": "Status",
+        "opened": "Eröffnet",
+        "completed": "Abgeschlossen",
+        "posted": "Gebucht",
+        "counters": "Gezählt von",
+        "valuation": "Bewertung"
+      },
+      "status": {
+        "COMPLETED": "Abgeschlossen, nicht gebucht",
+        "POSTED": "Gebucht"
+      },
+      "valuation": {
+        "FIXED": "Beim Buchen festgeschrieben (Ø-EK, sonst letzter EK)",
+        "PROVISIONAL": "Vorläufig, bis zum Buchen",
+        "NOT_RECORDED": "Nicht festgeschrieben, nur Differenzwerte",
+        "HIDDEN": "Keine Berechtigung für Werte"
+      },
+      "countKind": {
+        "COUNTED": "Gezählt",
+        "ASSUMED_ZERO": "Als 0 angenommen",
+        "NOT_COUNTED": "Nicht gezählt"
+      },
+      "recount": {
+        "DONE": "Nachgezählt",
+        "MISSING": "Fehlt",
+        "NOT_BOOKED": "Nicht gebucht, Nachzählung"
+      },
+      "summary": {
+        "stockValue": "Gesamtinventurwert (€)",
+        "surplus": "Summe Plus (€)",
+        "shortage": "Summe Minus (€)",
+        "balance": "Saldo (€)",
+        "unvalued": "Positionen ohne Bewertung",
+        "uncounted": "Nicht gezählt",
+        "assumedZero": "Als 0 angenommen",
+        "recountMissing": "Nachzählung fehlt",
+        "notBooked": "Nicht gebucht"
       }
     },
     "summary": {
@@ -1483,7 +1570,17 @@
   },
   "priceMargin": {
     "figures": "Aufschlag {{markup}} · Marge {{margin}}",
-    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis."
+    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis.",
+    "onCost": "EK: {{figures}}",
+    "onAverage": "Ø: {{figures}}",
+    "belowAverage": "Verkaufspreis liegt unter dem Ø-Einstandspreis."
+  },
+  "costSummary": {
+    "average": "Ø-Einstandspreis",
+    "lastPurchase": "Letzter EK",
+    "stockValue": "Lagerwert",
+    "marginAverage": "Marge (Ø)",
+    "marginCost": "Marge (EK)"
   },
   "retailSuggestion": {
     "text": "VK netto laut Regel „{{rule}}“: {{price}}",
@@ -1512,6 +1609,20 @@
     "no": "Nein",
     "infoLabel": "Hinweis zu Altteil und Pfand",
     "info": "Im Werkstattauftrag wird bei Austauschteilen eine Pfandzeile vorgeschlagen; in Deutschland bei Starterbatterien ein Pfand von EUR 7,50 brutto."
+  },
+  "stockLevel": {
+    "title": "Bestandsgrenzen",
+    "infoLabel": "Info zu Bestandsgrenzen",
+    "info": "Gelten für den aktiven Standort. Unter dem Mindestbestand warnt die Liste; „Auffüllen auf“ bestimmt die Bestellmenge.",
+    "minStock": "Mindestbestand",
+    "refillTo": "Auffüllen auf",
+    "fixReason": "Bestandsgrenzen prüfen",
+    "errors": {
+      "invalid": "Zahl ab 0 eingeben",
+      "whole": "Ganze Zahl eingeben",
+      "needsMin": "Mindestbestand fehlt",
+      "belowMin": "Nicht unter Mindestbestand"
+    }
   },
   "lifecycle": {
     "deactivate": "Stilllegen",

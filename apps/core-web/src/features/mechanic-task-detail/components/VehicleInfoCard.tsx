@@ -22,7 +22,7 @@ export function VehicleInfoCard({ task }: { task: MechanicTaskDetail }) {
           </p>
         </div>
         {vehicle.plate && (
-          <div>
+          <div data-task-bar-anchor="">
             <p className="text-xs text-muted-foreground uppercase tracking-wide">{t('mechanic.taskDetail.vehicle.plate')}</p>
             <p className="font-medium">{vehicle.plate}</p>
           </div>

@@ -21,6 +21,7 @@ import { lockOrderForTaskCompletion } from '../workshop/workshop-order-completio
 import { assertPickerlChecklistComplete } from '../workshop/workshop-inspection-completion.gate.js';
 import { lockWorkshopRows } from '../workshop/workshop-task.helpers.js';
 import { assertCarNotWithCustomer } from '../workshop/workshop-car-away.guard.js';
+import { assertOrderTakesWork } from './mechanic-task-access.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
 
@@ -203,6 +204,12 @@ export async function lockOrderForWorkStart(
     tenantId,
     ids: [orderId],
   });
+  // site-scope-exempt: status probe of the order whose task the caller already resolved in this transaction
+  const order = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId },
+    select: { status: true },
+  });
+  assertOrderTakesWork(order?.status);
   await assertCarNotWithCustomer(tx, ref);
 }
 

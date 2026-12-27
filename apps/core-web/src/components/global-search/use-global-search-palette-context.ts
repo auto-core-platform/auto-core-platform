@@ -27,6 +27,7 @@ import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-
 import { createReceivablesExportAction } from '@/features/actions/receivables-actions'
 import { createDunningActions } from '@/features/actions/dunning-actions'
 import { createRecapitulativeStatementExportAction } from '@/features/actions/recapitulative-statement-actions'
+import { createInventoryValueExportAction } from '@/features/actions/inventory-value-actions'
 import { createPaymentJournalExportAction } from '@/features/actions/payment-journal-actions'
 import { createInventoryCountCreateAction } from '@/features/actions/inventory-count-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
@@ -197,6 +198,10 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   [APP_ROUTE_PATHS.paymentJournal]: (c) => {
     const action = createPaymentJournalExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.inventoryValue]: (c) => {
+    const action = createInventoryValueExportAction(c.inventoryT)
+    return mapRegistryActionsToPalette([action], c.access, { hasRows: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
   },
   [APP_ROUTE_PATHS.workshopKpiReports]: (c) => {
     const { exportWork, exportStock } = createWorkshopKpiExportActions(c.reportsT)

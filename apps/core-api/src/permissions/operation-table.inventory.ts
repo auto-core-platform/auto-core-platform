@@ -1,5 +1,6 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
   BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
@@ -45,6 +46,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  // AUT-3146: stock value at a Stichtag (purchase values), read only.
+  'InventoryValueController.report': op(
+    'stock.valuation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
   ),
   'InventoryController.checkAvailability': op(
     'stock.read',
@@ -393,6 +400,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'site',
   ),
   'InventoryCountController.detail': op(
+    'stock.count.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'InventoryCountController.protocol': op(
     'stock.count.read',
     BACK_OFFICE_ACCOUNTING,
     'site',

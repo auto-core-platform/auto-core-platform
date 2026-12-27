@@ -67,6 +67,18 @@ describe('global search navigation targets', () => {
     await changeUiLanguage('de')
   })
 
+  it.each(['Stichtag', 'Bestandswert', 'Jahresabschluss'])('finds the stock value report by the word %s (AUT-3146)', (word) => {
+    const found = filterQuickActionSections([getNavigationSection(context('ACCOUNTING'))], word).flatMap(hrefs)
+
+    expect(found).toContain('/inventory-value')
+  })
+
+  it('keeps the stocktake search word for the stocktakes page only (AUT-2132)', () => {
+    const found = filterQuickActionSections([getNavigationSection(context('ADMIN'))], 'Inventur').flatMap(hrefs)
+
+    expect(found).toEqual(['/inventory-counts'])
+  })
+
   it('deep links settings tabs and hides the admin-only ones from other roles', () => {
     const admin = hrefs(getSettingsSection(context('ADMIN'), getNavigationSection(context('ADMIN'))))
     const sales = hrefs(getSettingsSection(context('SALES'), getNavigationSection(context('SALES'))))
@@ -187,6 +199,18 @@ describe('palette create entries (shared with the phone Create button)', () => {
   ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521, AUT-3257)', (role, offered) => {
     const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
     expect(items.includes('/purchase-bills/new')).toBe(offered)
+  })
+
+  it.each([
+    ['OWNER', true],
+    ['ADMIN', true],
+    ['SALES', true],
+    ['ACCOUNTING', false],
+    ['DEMO', false],
+    ['TECH', false],
+  ] as const)('offers "Lager auffüllen" to %s: %s (AUT-3142)', (role, offered) => {
+    const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+    expect(items.includes('/purchase-orders/shortages?tab=refill')).toBe(offered)
   })
 
   it('offers the free slot search to roles that may plan appointments and not to TECH (AUT-1906)', () => {

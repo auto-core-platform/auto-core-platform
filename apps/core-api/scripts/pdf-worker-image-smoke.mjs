@@ -137,7 +137,7 @@ function buildWorkshopOrderFixture() {
     odometer: 45000,
     fuel_level: 80,
     reported_issue: 'Quietschende Bremsen',
-    notes: 'Interner Hinweis',
+    workshop_note: 'Radschloss im Handschuhfach',
     customer: {
       type: 'PRIVATE',
       first_name: 'Test',

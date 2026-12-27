@@ -56,7 +56,8 @@ export function buildScheduledDateFilter(
 
 type AppointmentOrder = {
   scheduled_start_at?: Date | null;
-  site?: { timezone: string } | null;
+  /** `name` is only loaded for a mechanic with several sites (AUT-3193). */
+  site?: { timezone: string; name?: string } | null;
 };
 
 /**
@@ -83,6 +84,7 @@ export type RawQueueTaskRecord = {
     id: string;
     order_number: string;
     reported_issue: string | null;
+    workshop_note?: string | null;
     scheduled_end_at?: Date | null;
     priority?: WorkshopOrderPriority | null;
     pickup_promised_at?: Date | null;
@@ -112,6 +114,7 @@ export type RawQueueTaskRecord = {
 export type RawTaskDetailRecord = {
   /** Ids of the task's §57a checklists (empty for every other task). */
   inspections?: Array<{ id: string }>;
+  is_pickerl?: boolean;
   id: string;
   title: string;
   status: WorkshopTaskStatus;
@@ -124,6 +127,7 @@ export type RawTaskDetailRecord = {
     id: string;
     order_number: string;
     reported_issue: string | null;
+    workshop_note?: string | null;
     odometer: number | null;
     priority?: WorkshopOrderPriority | null;
     mechanic_id: string | null;
@@ -176,7 +180,9 @@ export function mapToMechanicQueueItem(
     taskStatus: task.status,
     orderId: order.id,
     orderNumber: order.order_number,
+    siteName: order.site?.name ?? null,
     reportedComplaint: order.reported_issue ?? null,
+    hasWorkshopNote: Boolean(order.workshop_note?.trim()),
     vehicle: {
       id: vehicle.id,
       make: vehicle.make,
@@ -272,7 +278,9 @@ export function mapToMechanicTaskDetail(
     mechanicNotes: task.mechanic_notes ?? null,
     orderId: order.id,
     orderNumber: order.order_number,
+    siteName: order.site?.name ?? null,
     reportedComplaint: order.reported_issue ?? null,
+    workshopNote: order.workshop_note?.trim() || null,
     odometer: order.odometer,
     priority: order.priority ?? null,
     vehicle: {
@@ -289,6 +297,7 @@ export function mapToMechanicTaskDetail(
     scheduledDate: appointmentDay(order),
     blockedByParts: blockingLineIds.size > 0,
     hasPickerlChecklist: Boolean(task.inspections?.length),
+    isPickerlTask: Boolean(task.is_pickerl),
     lineItems: task.line_items.map((li) => ({
       id: li.id,
       type: li.type,
@@ -411,4 +420,19 @@ export function sortMechanicQueueItems(
   });
 
   return [...running, ...sortedRest];
+}
+
+/**
+ * AUT-3193: tasks of the active site's orders come before the others; running tasks stay on top.
+ * Stable, so the order from `sortMechanicQueueItems` holds inside both groups.
+ */
+export function putActiveSiteFirst(
+  items: MechanicQueueItemDto[],
+  activeOrderIds: ReadonlySet<string>,
+): MechanicQueueItemDto[] {
+  const group = (item: MechanicQueueItemDto): number => {
+    if (item.hasOpenLaborEntry) return 0;
+    return activeOrderIds.has(item.orderId) ? 1 : 2;
+  };
+  return [...items].sort((a, b) => group(a) - group(b));
 }

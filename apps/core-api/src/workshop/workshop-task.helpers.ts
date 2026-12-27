@@ -1,5 +1,6 @@
 import { loadLineTaxContext } from '../invoices/line-tax-rate.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { createPickerlInspection } from './workshop-pickerl.helpers.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
@@ -47,6 +48,8 @@ import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
 } from './workshop-estimate-approval-gate.js';
+import { requireSafetyDefectAnswer } from './workshop-safety-defect.js';
+import type { SafetyDefectAnswerDto } from './dto/safety-defect.dto.js';
 import { formatLocalDate, parseLocalDate } from './workshop-planner.time.js';
 import {
   assertTaskPartsComplete,
@@ -412,12 +415,17 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
       sequence:
         order.tasks.reduce((max, t) => Math.max(max, t.sequence), 0) + 1,
       scheduled_date: scheduledDate,
+      ...(dto.isPickerl ? { is_pickerl: true } : {}),
       ...(params.fromRecall ? await recallTaskFields(tx, tenantId) : {}),
     },
     include: {
       line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
     },
   });
+
+  if (dto.isPickerl) {
+    await createPickerlInspection(tx, { tenantId, orderId, taskId: task.id });
+  }
 
   const allTaskStatuses = [...order.tasks.map((t) => t.status), task.status];
   const nextOrderStatus = deriveOrderStatus(allTaskStatuses, order.status);
@@ -570,6 +578,17 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
         'Tasks with reservation or inventory activity cannot be hard-deleted.',
     });
   }
+
+  // AUT-3204: the checklist goes with its task. The key's SET NULL would also null tenant_id and fail, and an
+  // orphaned checklist would keep the order counting as an open §57a order.
+  await tx.workshopInspection.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      workshop_order_id: orderId,
+      workshop_order: { site_id: siteId },
+    },
+  });
 
   const deleteResult = await tx.workshopTask.deleteMany({
     where: {
@@ -933,8 +952,11 @@ export function applyDerivedOrderStatusWithStockPrep(
   });
 }
 
-/** AUT-2023: finishing the last open task completes the order, which needs an approved estimate. */
-async function assertEstimateGateWhenLastTaskDone(
+/**
+ * Finishing the last open task completes the order: that needs an approved estimate (AUT-2023) and, with open
+ * safety defects, an answer to "Kunde informiert?" (AUT-3197).
+ */
+async function assertCompletionGatesWhenLastTaskDone(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
@@ -942,6 +964,7 @@ async function assertEstimateGateWhenLastTaskDone(
     taskId: string;
     currentStatus: WorkshopTaskStatus;
     overrideReason?: string;
+    safetyDefectAnswer?: SafetyDefectAnswerDto;
     actor?: EstimateGateActor;
   },
 ): Promise<void> {
@@ -966,6 +989,25 @@ async function assertEstimateGateWhenLastTaskDone(
     overrideReason: params.overrideReason,
     actor: params.actor,
   });
+  await requireSafetyDefectAnswer(tx, {
+    tenantId,
+    orderId,
+    answer: params.safetyDefectAnswer,
+    actorUserId: () => findActorUserId(tx, tenantId, params.actor?.userId),
+  });
+}
+
+async function findActorUserId(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  firebaseUid: string | null | undefined,
+): Promise<string | null> {
+  if (!firebaseUid) return null;
+  const user = await tx.user.findFirst({
+    where: { firebaseUid, active_tenant_id: tenantId },
+    select: { id: true },
+  });
+  return user?.id ?? null;
 }
 
 export async function executeTaskUpdateTransaction(params: {
@@ -1015,12 +1057,13 @@ export async function executeTaskUpdateTransaction(params: {
       // The task lock above also holds the order row: a re-sent DONE must not wait for this lock.
       await lockOrderForTaskCompletion(tx, tenantId, orderId);
     }
-    await assertEstimateGateWhenLastTaskDone(tx, {
+    await assertCompletionGatesWhenLastTaskDone(tx, {
       tenantId,
       orderId,
       taskId,
       currentStatus: task.status,
       overrideReason: dto.estimateOverrideReason,
+      safetyDefectAnswer: dto.safetyDefectAnswer,
       actor,
     });
   }

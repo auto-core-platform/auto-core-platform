@@ -192,6 +192,8 @@ export type AccountingSerializerParams = {
   roundingSteuercode?: string | null
   /** Account of money paid in the buyer's name, 1 to 9 digits (AUT-4550). */
   passThroughAccount?: string | null
+  /** Account of NoVA, 1 to 9 digits (AUT-4555). */
+  novaAccount?: string | null
   /** 'ACP' or 'BANK_STATEMENT': where customer bank payments are booked from (AUT-4531). */
   customerPaymentSource?: string | null
   /** Bank or transit account of customer payments and refunds, 1 to 9 digits. */

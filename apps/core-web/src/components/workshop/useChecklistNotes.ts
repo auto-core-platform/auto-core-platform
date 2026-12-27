@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Item = { id: string; notes: string | null };
 
@@ -25,8 +25,13 @@ function foreignNote(local: LocalNote | undefined, server: string): string | und
  * Typed notes win over the server only until they are saved; after that the field follows the server again, or
  * leaving it would write the own old text over a newer one.
  */
-export function useChecklistNotes(save: (itemId: string, notes: string) => Promise<boolean>) {
+export function useChecklistNotes(
+  save: (itemId: string, notes: string) => Promise<boolean>,
+  onUnsavedChange?: (unsaved: boolean) => void,
+) {
   const [localNotes, setLocalNotes] = useState<Record<string, LocalNote>>({});
+  const unsaved = Object.keys(localNotes).length > 0;
+  useEffect(() => onUnsavedChange?.(unsaved), [unsaved, onUnsavedChange]);
   /** Notes of someone else that an own save replaced: they stay visible until the next edit. */
   const [replaced, setReplaced] = useState<Record<string, string>>({});
 

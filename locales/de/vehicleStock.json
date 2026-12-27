@@ -373,7 +373,8 @@
         "TRANSFER": "Überstellung",
         "REGISTRATION_FEE": "Zulassungsgebühr",
         "OTHER": "Sonstiges",
-        "DISCOUNT": "Rabatt"
+        "DISCOUNT": "Rabatt",
+        "NOVA": "NoVA"
       },
       "accessory": {
         "search": "Artikel aus dem Lager suchen",
@@ -524,6 +525,7 @@
       "missingHandover": "Warnung: Übergabedatum fehlt. Leistungsdatum ist der Rechnungstag.",
       "handoverOtherMonth": "Warnung: Übergabe und Rechnung in verschiedenen Monaten.",
       "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
+      "partyEnds": "Endet: {{party}}",
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
       "openNotice": "Warnung: {{label}} „{{title}}“ offen.",
@@ -610,6 +612,40 @@
       "paymentMethod": "Zahlungsart",
       "paymentTerms": "Abweichende Zahlungsfrist",
       "oralPromises": "Mündliche Zusagen"
+    },
+    "nova": {
+      "add": "NoVA",
+      "keep": "Betrag behalten",
+      "title": "NoVA",
+      "source": "Herkunft",
+      "fromCalculator": "Aus Rechner übernehmen",
+      "byHand": "Von Hand",
+      "netBase": "Grundlage (netto)",
+      "taxDate": "Datum der Lieferung",
+      "contractDate": "Datum des Vertrags",
+      "calculate": "Berechnen",
+      "amount": "NoVA-Betrag",
+      "sourceText": "Quelle",
+      "take": "Übernehmen",
+      "missingBase": "Grundlage oder Datum fehlt",
+      "missingAmount": "Betrag oder Quelle fehlt",
+      "missingReason": "Grund fehlt",
+      "alreadyPaid": "NoVA schon bezahlt: {{amount}} am {{date}}.",
+      "reason": "Grund für erneute NoVA",
+      "calculatedDetail": "Satz {{rate}} % · CO₂ {{co2}} g/km · Malus {{malus}} · Abzug {{deduction}}",
+      "sourceDetail": "Quelle: {{source}}",
+      "check": "NoVA prüfen: Grundlage, Datum oder CO₂ geändert",
+      "missingHint": "Neuwagen ohne NoVA-Position.",
+      "loadFailed": "NoVA konnte nicht geladen werden",
+      "warnings": {
+        "wertentwicklung_not_applied": "Wertentwicklung nicht angewendet.",
+        "eu_import_tariff_hint": "Historischer EU-Importtarif zur Erstzulassung nicht enthalten.",
+        "nedc_fractional_co2_unverified": "CO₂-Rundung (NEDC) noch nicht vom Steuerberater bestätigt.",
+        "fractional_co2_unverified": "CO₂-Rundung noch nicht vom Steuerberater bestätigt.",
+        "phev_weighted_wltp": "PHEV: gewichteter WLTP-Wert verwendet.",
+        "tariff_outside_taxable_event_date": "Tarif liegt außerhalb des steuerlichen Ereignisses.",
+        "tariff_outside_registration_date": "Tarif liegt außerhalb des Erstzulassungsdatums."
+      }
     }
   },
   "reports": {

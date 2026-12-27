@@ -37,6 +37,12 @@
       "classification": "optimistic"
     },
     {
+      "operationId": "workshop.task.checklist.update",
+      "owningHook": "useAddMechanicTaskChecklist",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The checklist rows come from the tenant template on the server."
+    },
+    {
       "operationId": "workshop.order.create",
       "owningHook": "useCreateWorkshopOrder",
       "classification": "server-confirmed",

@@ -73,6 +73,7 @@ async function mockSalePage(
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     fulfillJson(route, { data: [], open_count: 0 }),
   );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) => fulfillJson(route, { data: [], suggested_bill_to: null }));
   // The trade-in section reads the buyer's vehicles from the customer detail.
   await page.route(/\/api\/customers\/[^/?]+(\?.*)?$/, (route) =>
     fulfillJson(route, { id: 'buyer-1', type: 'PRIVATE', first_name: 'Test', last_name: 'Customer', email: null, vehicles: [], workshop_orders: [] }),

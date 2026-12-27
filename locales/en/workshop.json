@@ -320,10 +320,12 @@
       "description": "You don't have access to office tools from a mechanic account.",
       "backToQueue": "Go to mechanic queue"
     },
+    "siteName": "Site: {{name}}",
     "queue": {
       "notifications": "Notifications",
       "title": "My Queue",
       "refreshAria": "Refresh queue",
+      "workshopNote": "Note to the workshop",
       "searchPlaceholder": "Search tasks, plates, WO…",
       "searchAria": "Search mechanic queue",
       "loading": "Loading tasks…",
@@ -341,6 +343,7 @@
       "runningSince": "Running since {{time}}",
       "resume": "Resume",
       "resumeFailed": "Resume failed",
+      "findingAnswered": "Finding answered",
       "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
@@ -366,6 +369,17 @@
         "readyIn": "Ready in {{code}}",
         "open_one": "{{count}} part open",
         "open_other": "{{count}} parts open"
+      },
+      "emptyDescriptionPlanned": "Planned orders are listed below.",
+      "planned": {
+        "title": "Planned",
+        "empty": "Nothing planned.",
+        "carMissing": "Car not here yet"
+      },
+      "done": {
+        "title": "Done today",
+        "empty": "Nothing done yet.",
+        "booked": "{{time}} h"
       }
     },
     "taskDetail": {
@@ -375,6 +389,7 @@
       "backToQueue": "Back to Queue",
       "saveState": {
         "saving": "Saving…",
+        "waiting": "Waiting for connection",
         "saved": "Saved ✓",
         "error": "Error — not saved",
         "failed": "Note could not be saved.",
@@ -389,8 +404,12 @@
         "title": "Diagnostics & Notes",
         "placeholder": "Record diagnostic findings, measurements, or notes here…",
         "sending": "Sending…",
+        "safetyDefect": "Safety defect",
         "sendFinding": "Send finding to advisor",
         "sendAddition": "Send addition"
+      },
+      "workshopNote": {
+        "title": "Note to the workshop"
       },
       "complaint": {
         "title": "Customer Complaint"
@@ -406,6 +425,9 @@
         "startNext": "Start now",
         "toQueue": "To queue",
         "noMoreTasks": "No more tasks for you on this vehicle"
+      },
+      "stickyBar": {
+        "aria": "Current task"
       },
       "header": {
         "backAria": "Back to queue",
@@ -467,6 +489,8 @@
         "title": "Media",
         "photoFinding": "Photo finding",
         "uploading": "Uploading…",
+        "waiting_one": "{{count}} file waiting for connection",
+        "waiting_other": "{{count}} files waiting for connection",
         "upload": "Upload Photo / Video",
         "uploaded": "Uploaded ✓",
         "failed": "Upload failed — please retry",
@@ -540,7 +564,10 @@
       },
       "checklist": {
         "saveError": "Could not save checklist",
-        "loading": "Loading checklist…"
+        "loading": "Loading checklist…",
+        "add": "Add checklist",
+        "missing": "No §57a checklist",
+        "addError": "Could not add the checklist"
       },
       "lifecycle": {
         "toast": {
@@ -579,14 +606,16 @@
           "sendFailed": "Could not send finding"
         },
         "sentAt": "Finding sent at {{time}}",
+        "sentOn": "Finding sent on {{dateTime}}",
         "status": {
-          "PENDING": "waiting for advisor",
-          "APPROVED": "approved",
-          "REJECTED": "rejected",
-          "EXPIRED": "expired",
-          "EXECUTED": "done",
-          "FAILED": "failed"
-        }
+            "PENDING": "waiting for advisor",
+            "ACCEPTED": "Accepted by the advisor – wait for customer approval",
+            "CUSTOMER_APPROVED": "Approved – work can start",
+            "REJECTED": "rejected",
+            "REJECTED_REASON": "Rejected: {{reason}}",
+            "EXPIRED": "expired",
+            "FAILED": "failed"
+          }
       },
       "mediaToast": {
         "unsupportedType": "Unsupported file type. Use JPEG, PNG, WebP, MP4, or MOV.",
@@ -616,7 +645,7 @@
         "defectLine": "Defect: {{label}} – {{note}}",
         "sendReport": "Send finding to advisor",
         "skipReport": "Complete without report",
-        "uploading": "Photo is still uploading",
+        "uploading": "Photo not uploaded yet",
         "unsent": {
           "line": "Not sent: {{items}}",
           "files_one": "{{count}} file",
@@ -1597,6 +1626,7 @@
     "deleting": "Deleting...",
     "fieldSaveFailed": "{{record}}: {{field}} not saved, previous value restored.",
     "fieldLabels": {
+      "workshopNote": "Note to the workshop",
       "notes": "Internal notes",
       "reportedIssue": "Reported issue",
       "priority": "Priority",
@@ -1617,6 +1647,8 @@
       "notesUndoSuccess": "Internal notes restored",
       "notesUndoFailed": "Undo unavailable",
       "reportedIssueSaved": "Reported issue saved",
+      "workshopNoteSaved": "Note saved",
+      "workshopNoteSaveFailed": "Note was not saved",
       "prioritySaved": "Priority saved",
       "prioritySaveFailed": "Failed to save priority",
       "reportedIssueSaveFailed": "Failed to save reported issue",
@@ -1794,6 +1826,7 @@
       "hint": "Editable starter checklist, not a legal checklist.",
       "ok": "OK",
       "defect": "Defect",
+      "unset": "Not checked",
       "okAria": "OK: {{label}}",
       "defectAria": "Defect: {{label}}",
       "noteAria": "Note: {{label}}",
@@ -1838,7 +1871,7 @@
   },
   "mechanicFinding": {
     "title": "Mechanic findings",
-    "description": "Evidence from the bay. Map local labor and parts lines, then apply through approvals.",
+    "description": "Answered findings and photos from the workshop.",
     "openMedia": "Open {{mimeType}}",
     "lines": {
       "title": "Proposed lines",
@@ -1859,7 +1892,43 @@
     },
     "loadFailed": "Findings and photos not loaded. Reload the page."
   },
+  "safetyDefect": {
+    "badge": "Safety defect",
+    "title_one": "Safety defect",
+    "title_other": "{{count}} safety defects",
+    "question": "Customer informed?",
+    "yes": "Yes",
+    "no": "No",
+    "nameLabel": "Person informed",
+    "choiceRequired": "Choose yes or no",
+    "nameRequired": "Enter a name",
+    "notInformed": "Customer not informed",
+    "handoverTitle": "Hand over vehicle?",
+    "handoverConfirm": "Hand over"
+  },
   "openFindings": {
+    "banner": {
+      "heading": "Open findings",
+      "accept": "Add to estimate",
+      "call": "Call customer",
+      "reject": "Reject",
+      "rejectTitle": "Reject finding",
+      "rejectDescription": "The finding then counts as answered.",
+      "reasonLabel": "Reason (optional)",
+      "cancel": "Cancel",
+      "rejectConfirm": "Reject",
+      "accepted": "Finding accepted",
+      "rejected": "Finding rejected",
+      "acceptFailed": "Finding not accepted",
+      "rejectFailed": "Finding not rejected",
+      "closed": "The estimate is closed",
+      "linesFailed": "Finding accepted, lines not added",
+      "taskGone": "The task no longer exists",
+      "taskDone": "The task is already done",
+      "linesBlocked": "Lines cannot be added here",
+      "acceptChoice": "Accept finding: {{task}}",
+      "rejectChoice": "Reject finding: {{task}}"
+    },
     "heading": "Open findings",
     "loadFailed": "Findings not checked. Please reload."
   },
@@ -2798,10 +2867,16 @@
     "addTask": "Task",
     "noTasks": "No tasks yet.",
     "internalNotes": "Internal notes",
-    "internalNotesPlaceholder": "Notes visible to service advisors and mechanics...",
+    "internalNotesPlaceholder": "Notes for the office…",
     "internalNotesEmpty": "Add internal notes",
     "internalNotesNone": "No internal notes",
     "internalNotesAria": "Workshop internal notes",
+    "internalNotesVisibility": "Visible to the office only",
+    "workshopNote": "Note to the workshop",
+    "workshopNoteVisibility": "For mechanics, also on the job card",
+    "workshopNotePlaceholder": "e.g. wheel lock in the glove box",
+    "workshopNoteEmpty": "Add a note",
+    "workshopNoteNone": "No note",
     "markComplete": "Mark task \"{{title}}\" complete",
     "markIncomplete": "Mark task \"{{title}}\" incomplete",
     "fitmentSearch": "Fitment search",
@@ -2814,6 +2889,7 @@
     "costBearer": "Cost bearer",
     "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer.",
     "addTaskNeedsTitle": "Enter a task title",
+    "pickerlOption": "§57a inspection with checklist",
     "columns": {
       "task": "Task",
       "hours": "Planned time",

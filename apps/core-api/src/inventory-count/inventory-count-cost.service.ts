@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   Prisma,
+  StockAdjustmentReason,
   StockAdjustmentValueSource,
   TransactionType,
 } from '@prisma/client';
@@ -29,6 +30,42 @@ function firstPerItem<T>(
     }
   }
   return first;
+}
+
+/** What a posted count booked its differences at, by `itemId|locationId` (read from its adjustments). */
+export async function findBookedUnitCosts(
+  client: Client,
+  scope: { tenantId: string; siteId: string },
+  countNumber: string,
+): Promise<CostMap> {
+  const booked = await client.inventoryTransaction.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      reference_id: countNumber,
+      reason: StockAdjustmentReason.INVENTORY_COUNT,
+      cost_basis: { not: null },
+      value_source: { not: null },
+    },
+    select: {
+      item_id: true,
+      location_id: true,
+      cost_basis: true,
+      value_source: true,
+    },
+  });
+  return new Map(
+    booked.flatMap((row) =>
+      row.cost_basis && row.value_source
+        ? [
+            [
+              `${row.item_id}|${row.location_id}`,
+              { unitCost: row.cost_basis, valueSource: row.value_source },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
 }
 
 /**

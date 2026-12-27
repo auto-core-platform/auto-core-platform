@@ -224,6 +224,12 @@ export class RegisterSigningService {
     });
     // A reversed refund gives the credit back; the invoice stays as it is.
     for (const payment of payments.filter((row) => row.amount.gt(0))) {
+      // AUT-4491: a corrected payment kind may already have paid the invoice again.
+      const invoice = await tx.invoice.findFirstOrThrow({
+        where: { id: payment.invoice_id, tenant_id: movement.tenant_id },
+        select: invoiceBalanceSelect(movement.tenant_id),
+      });
+      if (computeInvoiceBalance(invoice).outstanding.isZero()) continue;
       await tx.invoice.updateMany({
         where: {
           id: payment.invoice_id,

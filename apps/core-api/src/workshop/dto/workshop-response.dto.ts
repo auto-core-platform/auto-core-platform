@@ -1,3 +1,4 @@
+import { WorkshopSafetyDefectDto } from './safety-defect.dto.js';
 import {
   PAYER_SOURCES,
   type PayerSource,
@@ -155,6 +156,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   warrantyApprovalExpired?: boolean;
 
+  @ApiProperty({
+    type: () => [WorkshopSafetyDefectDto],
+    required: false,
+    description:
+      'AUT-3197: safety defects the customer is not yet recorded as informed of; set on list rows and the order detail.',
+  })
+  openSafetyDefects?: WorkshopSafetyDefectDto[];
+
   @ApiProperty({ type: String, required: false, nullable: true })
   customer_id?: string | null;
 
@@ -194,6 +203,9 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   notes?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  workshop_note?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   pickup_promised_at?: string | Date | null;
