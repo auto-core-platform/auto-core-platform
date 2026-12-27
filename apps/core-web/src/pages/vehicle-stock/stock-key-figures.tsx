@@ -90,6 +90,19 @@ function PriceValue({ vehicleId, price, eligible, isError, isLoading }: {
   )
 }
 
+/** Heading and grid of the key figures, in stock and after the sale. */
+export function KeyFiguresSection({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <section aria-labelledby="stock-key-figures" className="rounded-lg border p-4 space-y-3">
+      <h2 id="stock-key-figures" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        {t('stockDetail.keyFigures')}
+      </h2>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">{children}</div>
+    </section>
+  )
+}
+
 export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockDetail; vehicleId: string }) {
   const { t } = useTranslation('vehicleStock')
   const listingEligible = hasListingEligibility(vehicle)
@@ -99,11 +112,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
   const days = stockDays(vehicle.stock_received_at)
 
   return (
-    <section aria-labelledby="stock-key-figures" className="rounded-lg border p-4 space-y-3">
-      <h2 id="stock-key-figures" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        {t('stockDetail.keyFigures')}
-      </h2>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+    <KeyFiguresSection>
         <Figure label={t('stockDetail.price')} testId="stock-figure-price">
           <PriceValue vehicleId={vehicleId} price={price} eligible={listingEligible} isError={listing.isError} isLoading={listing.isLoading} />
         </Figure>
@@ -138,8 +147,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
         <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
           <KindLabel role={vehicle.inventory_role} />
         </Figure>
-      </div>
-    </section>
+    </KeyFiguresSection>
   )
 }
 

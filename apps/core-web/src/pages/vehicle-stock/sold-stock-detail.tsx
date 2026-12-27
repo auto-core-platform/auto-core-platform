@@ -11,7 +11,7 @@ import { formatCurrency, formatDate } from '@/lib/format'
 import { NovaStatusPanel } from './NovaStatusPanel'
 import { StockDetailHeader, type StockDetailHeaderProps } from './stock-detail-header'
 import { StockLedgerPanel } from './stock-detail-panels'
-import { Figure, KindLabel, StockOriginPanel } from './stock-key-figures'
+import { Figure, KeyFiguresSection, KindLabel, StockOriginPanel } from './stock-key-figures'
 
 const VIENNA = 'Europe/Vienna'
 const LINK_CLASS = 'min-h-11 min-w-11 inline-flex items-center underline underline-offset-2'
@@ -58,11 +58,7 @@ function SoldKeyFigures({ vehicle, sale }: { vehicle: VehicleStockDetail; sale: 
   const { t } = useTranslation('vehicleStock')
   const money = (value: string | null | undefined) => (value != null ? formatCurrency(value) : '–')
   return (
-    <section aria-labelledby="stock-key-figures" className="rounded-lg border p-4 space-y-3">
-      <h2 id="stock-key-figures" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        {t('stockDetail.keyFigures')}
-      </h2>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+    <KeyFiguresSection>
         <Figure label={t('stockDetail.price')} testId="stock-figure-price">
           {money(sale.sale_price)}
         </Figure>
@@ -92,8 +88,7 @@ function SoldKeyFigures({ vehicle, sale }: { vehicle: VehicleStockDetail; sale: 
         <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
           <KindLabel role={vehicle.inventory_role} />
         </Figure>
-      </div>
-    </section>
+    </KeyFiguresSection>
   )
 }
 
