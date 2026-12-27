@@ -31,6 +31,7 @@ const LEDGER_SELECT = {
   createdAt: true,
   reversal_of_id: true,
   export_booked_at: true,
+  cost_category: true,
   vehicle_id: true,
   vehicle: { select: { vin: true, site_id: true } },
   vehicle_sale: {
@@ -182,9 +183,10 @@ export function buildVehicleCostCandidate(
   const text = isSale
     ? `FZ ${cycle.number} Verkauf ${saleNumber(entry)}`
     : `FZ ${cycle.number} Aufbereitung`;
-  // Says why the sale's cost of sale moves a second time.
-  const isBill =
+  // Says why the sale's cost of sale moves a second time: a late cost, else a supplier bill.
+  const isCorrection =
     entry.entry_type === VehicleLedgerEntryType.COST_OF_SALE_CORRECTION;
+  const correction = entry.cost_category ? 'Nachtrag' : 'Abgleich';
   return {
     ...head,
     date,
@@ -207,7 +209,7 @@ export function buildVehicleCostCandidate(
               amount: amount!,
               account: debit.account!,
               counterAccount: credit.account!,
-              text: isBill ? `${text} Abgleich` : text,
+              text: isCorrection ? `${text} ${correction}` : text,
             }),
           ],
     blockers,

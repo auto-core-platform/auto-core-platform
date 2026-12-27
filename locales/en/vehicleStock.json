@@ -153,11 +153,18 @@
       "bookFailed": "Could not book the cost.",
       "reverse": "Cancel",
       "reverseTitle": "Cancel this cost entry?",
-      "reverseDescription": "The cost basis drops by this amount again. A counter entry is added to the ledger.",
+      "reverseDescription": "The cost basis is adjusted by this entry again. A counter entry is added to the ledger.",
       "keep": "Keep",
       "reversed": "Cost cancelled.",
       "reverseFailed": "Could not cancel the cost.",
-      "reversal": "Cancellation"
+      "reversal": "Cancellation",
+      "kind": "Entry",
+      "late": "Late",
+      "saleResult": "Sale result",
+      "lateHintLabel": "Cost entered after the sale",
+      "lateHint": "Counts towards the sale. Invoice and VAT stay.",
+      "creditBooked": "Credit booked.",
+      "kinds": { "COST": "Cost", "CREDIT": "Credit" }
     }
   },
   "purchase": {
@@ -828,7 +835,8 @@
     },
     "creditNoteRow": "Credit note {{credit}} for {{invoice}}",
     "creditReversalRow": "Reversal {{credit}} for {{invoice}}",
-    "supplierBillRow": "Supplier bill for {{invoice}}"
+    "supplierBillRow": "Supplier bill for {{invoice}}",
+    "lateCostRow": "Late cost booking for {{invoice}}"
   },
   "listing": {
     "title": "Edit listing",

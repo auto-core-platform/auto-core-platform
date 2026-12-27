@@ -5,6 +5,7 @@ import type { VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 export function creditRowLabel(row: VehicleStockMarginReportRow, t: TFunction<'vehicleStock'>): string | undefined {
   const emDash = t('shared.emDash')
   if (row.supplier_bill_correction) return t('reports.supplierBillRow', { invoice: row.invoice_number ?? emDash })
+  if (row.late_cost) return t('reports.lateCostRow', { invoice: row.invoice_number ?? emDash })
   if (!row.credit_note_id) return undefined
   return t(row.credit_note_reversal ? 'reports.creditReversalRow' : 'reports.creditNoteRow', { credit: row.credit_note_number ?? emDash, invoice: row.invoice_number ?? emDash })
 }

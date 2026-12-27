@@ -93524,6 +93524,9 @@
           "supplier_bill_correction": {
             "type": "boolean"
           },
+          "late_cost": {
+            "type": "boolean"
+          },
           "sale_price": {
             "type": "string"
           },
@@ -93937,6 +93940,13 @@
           "expectedLocationId"
         ]
       },
+      "VehicleCostKind": {
+        "type": "string",
+        "enum": [
+          "COST",
+          "CREDIT"
+        ]
+      },
       "BookableVehicleCostCategory": {
         "type": "string",
         "enum": [
@@ -93950,6 +93960,13 @@
       "CreateVehicleCostDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleCostKind"
+              }
+            ]
+          },
           "amount": {
             "type": "number",
             "description": "Net amount in EUR, at most two decimals"
