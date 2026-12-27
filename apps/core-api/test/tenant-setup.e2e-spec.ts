@@ -36,25 +36,12 @@ describe('Tenant setup status (AUT-3229, e2e)', () => {
   const getStatus = (bearer: string) =>
     api().get('/api/tenant-setup/status').set('Authorization', bearer);
 
-  it('turns 7/7 only when the first invoice can really be issued, per tenant', async () => {
+  /** A tenant with workstation and complete seller data; only the normal tax rate is mapped. */
+  async function createPartlySetUpTenant() {
     const { tenantId, prisma, authToken } = await createE2eTenant(
       app,
       basePrisma,
     );
-    const other = await createE2eTenant(app, basePrisma);
-    const bearer = `Bearer ${authToken}`;
-
-    const fresh = await getStatus(bearer).expect(200);
-    expect(fresh.body.steps).toMatchObject({
-      company: false,
-      site: true,
-      team: true,
-      workstations: false,
-      accounting: false,
-      firstOrder: false,
-      firstInvoice: false,
-    });
-
     const siteId = await resolveTestMainSiteId(prisma, tenantId);
     await prisma.bay.create({
       data: { tenant_id: tenantId, site_id: siteId, name: 'Bühne 1' },
@@ -63,42 +50,38 @@ describe('Tenant setup status (AUT-3229, e2e)', () => {
       prisma,
       tenantId,
     );
-    // Only the normal rate is mapped: a 13 % line could not be issued, so accounting stays open.
-    const partly = await getStatus(bearer).expect(200);
-    expect(partly.body.steps).toMatchObject({
-      company: true,
-      accounting: false,
-    });
-    expect(partly.body.unmappedTaxRates).toContain('13.00');
+    const bearer = `Bearer ${authToken}`;
+    return { tenantId, prisma, siteId, profileId: profile.id, bearer };
+  }
 
+  type PartlySetUp = Awaited<ReturnType<typeof createPartlySetUpTenant>>;
+
+  async function mapEveryAustrianRate({ prisma, profileId }: PartlySetUp) {
+    const rule = (key: string, taxRate: string, taxMode = 'STANDARD') => ({
+      sourceCategoryKey: key,
+      sourceCategoryLabel: key,
+      revenueAccount: '4000',
+      taxMode,
+      taxRate,
+      taxTreatment: 'automatic',
+      buKey: null,
+    });
     await prisma.legalEntityAccountingProfile.update({
-      where: { id: profile.id },
+      where: { id: profileId },
       data: {
         mapping_rules: [
           ...['labor', 'manual_line'].flatMap((key) =>
-            ['20.00', '13.00', '10.00', '0.00'].map((taxRate) => ({
-              sourceCategoryKey: key,
-              sourceCategoryLabel: key,
-              revenueAccount: '4000',
-              taxMode: 'STANDARD',
-              taxRate,
-              taxTreatment: 'automatic',
-              buKey: null,
-            })),
+            ['20.00', '13.00', '10.00', '0.00'].map((rate) => rule(key, rate)),
           ),
-          {
-            sourceCategoryKey: 'vehicle_margin',
-            sourceCategoryLabel: 'Differenzbesteuerung',
-            revenueAccount: '4400',
-            taxMode: 'MARGIN_SCHEME',
-            taxRate: '0.00',
-            taxTreatment: 'automatic',
-            buKey: null,
-          },
+          rule('vehicle_margin', '0.00', 'MARGIN_SCHEME'),
         ],
       },
     });
+  }
 
+  /** A confirmed sales order with one stocked part at 13 %. */
+  async function confirmOrderAt13Percent(setup: PartlySetUp) {
+    const { tenantId, prisma, siteId, bearer } = setup;
     const customer = await seedInvoiceReadyCustomer(prisma, tenantId);
     const item = await prisma.catalogItem.create({
       data: {
@@ -148,26 +131,58 @@ describe('Tenant setup status (AUT-3229, e2e)', () => {
       .set('Authorization', bearer)
       .send({ status: 'CONFIRMED' })
       .expect(200);
+    return order.body.id as string;
+  }
 
-    const ready = await getStatus(bearer).expect(200);
+
+  it('starts a new tenant with only site and team done', async () => {
+    const { authToken } = await createE2eTenant(app, basePrisma);
+    const fresh = await getStatus(`Bearer ${authToken}`).expect(200);
+    expect(fresh.body.steps).toEqual({
+      company: false,
+      site: true,
+      team: true,
+      workstations: false,
+      accounting: false,
+      firstOrder: false,
+      firstInvoice: false,
+    });
+  });
+
+  it('keeps accounting open while a 13 % line could not be issued', async () => {
+    const { bearer } = await createPartlySetUpTenant();
+    const partly = await getStatus(bearer).expect(200);
+    expect(partly.body.steps).toMatchObject({
+      company: true,
+      accounting: false,
+    });
+    expect(partly.body.unmappedTaxRates).toEqual(['13.00', '10.00', '0.00']);
+  });
+
+  it('turns 7/7 once the first invoice really issues, and only for that tenant', async () => {
+    const setup = await createPartlySetUpTenant();
+    const other = await createE2eTenant(app, basePrisma);
+    await mapEveryAustrianRate(setup);
+    const orderId = await confirmOrderAt13Percent(setup);
+
+    const ready = await getStatus(setup.bearer).expect(200);
     expect(ready.body).toMatchObject({
       doneCount: 6,
       nextStep: 'firstInvoice',
     });
 
     const draft = await api()
-      .post(`/api/sales-orders/${order.body.id}/create-invoice`)
-      .set('Authorization', bearer)
+      .post(`/api/sales-orders/${orderId}/create-invoice`)
+      .set('Authorization', setup.bearer)
       .expect(201);
     await api()
       .put(`/api/sales/invoices/${draft.body.id}/finalize`)
-      .set('Authorization', bearer)
+      .set('Authorization', setup.bearer)
       .expect(200);
 
-    const done = await getStatus(bearer).expect(200);
+    const done = await getStatus(setup.bearer).expect(200);
     expect(done.body).toMatchObject({ doneCount: 7, totalCount: 7 });
 
-    // The other tenant saw none of it.
     const untouched = await getStatus(`Bearer ${other.authToken}`).expect(200);
     expect(untouched.body.steps).toMatchObject({
       company: false,
