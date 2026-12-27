@@ -7237,6 +7237,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MOVE_DRAFT_HAS_TRADE_IN": {
+      "public": true,
+      "params": [
+        "saleNumber"
+      ]
+    },
+    "VEHICLE_MOVE_OPEN_SALE_DRAFT": {
+      "public": true,
+      "params": [
+        "saleNumber"
+      ]
+    },
+    "VEHICLE_MOVE_OTHER_LEGAL_ENTITY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MOVE_PREP_OPEN": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": {
       "public": true,
       "params": []

@@ -8886,6 +8886,22 @@ export interface paths {
         patch: operations["VehicleStockController_patch"];
         trace?: never;
     };
+    "/api/vehicle-stock/{vehicleId}/move-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleStockController_moveTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/move-site": {
         parameters: {
             query?: never;
@@ -29726,10 +29742,24 @@ export interface components {
             key_number?: string;
             registration_certificate_no?: string;
         };
+        VehicleMoveTargetLotDto: {
+            id: string;
+            name: string;
+        };
+        VehicleMoveTargetSiteDto: {
+            id: string;
+            name: string;
+            lots: components["schemas"]["VehicleMoveTargetLotDto"][];
+        };
+        VehicleMoveTargetsDto: {
+            sites: components["schemas"]["VehicleMoveTargetSiteDto"][];
+        };
         MoveVehicleSiteDto: {
             toSiteId: string;
             toLocationId: string;
             expectedLocationId: string;
+            /** @description Confirms that open draft sales move with the vehicle. */
+            moveDraftSales?: boolean;
         };
         /** @enum {string} */
         BookableVehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
@@ -55580,6 +55610,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleStockController_moveTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMoveTargetsDto"];
+                };
             };
         };
     };

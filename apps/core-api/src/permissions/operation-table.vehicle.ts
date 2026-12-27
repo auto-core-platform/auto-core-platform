@@ -378,6 +378,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'site_membership'],
   ),
+  'VehicleStockController.moveTargets': op(
+    'vehicle_stock.move_site',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
   'VehicleStockController.moveSite': op(
     'vehicle_stock.move_site',
     BACK_OFFICE,

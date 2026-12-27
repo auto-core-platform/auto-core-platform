@@ -13,6 +13,7 @@ import {
   Plus,
   Trash2,
   Undo2,
+  Warehouse,
   Wrench,
   KeyRound,
   PencilLine,
@@ -25,6 +26,7 @@ import { canOpenVehicleStock } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export const STOCK_PREP_PARAM = 'prep'
+export const MOVE_SITE_PARAM = 'move'
 
 export type VehicleStockListActionContext = {
   navigate: NavigateFunction
@@ -41,6 +43,8 @@ export type VehicleStockDetailRecord = Pick<
   inventory_role?: VehicleStockDetail['inventory_role']
   /** The running stock-prep order, when there is one: the action then opens it instead of starting another. */
   openPrepOrderId?: string | null
+  /** The user can work at another site, so the car can be moved there. */
+  hasOtherSite?: boolean
 }
 
 export type VehicleStockDetailActionContext = {
@@ -96,6 +100,11 @@ export function isVehicleStockSellable(
   vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>,
 ): boolean {
   return vehicle.stock_status === 'IN_STOCK' || vehicle.stock_status === 'RESERVED'
+}
+
+/** A car that stands on a lot: received and not sold. */
+function isVehicleParked(vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>): boolean {
+  return vehicle.stock_status !== null && ['IN_STOCK', 'RESERVED', 'IN_PREP'].includes(vehicle.stock_status)
 }
 
 export type VehicleCostActionRecord = {
@@ -269,7 +278,20 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     },
   }
 
-  return { back, listing, stockPrep, sell }
+  const moveSite: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockMoveSite,
+    kind: 'dialog',
+    label: t('moveSite.action'),
+    searchKeywords: 'filiale stellplatz umziehen transfer move site',
+    icon: Warehouse,
+    isAllowed: (access) => can(access, 'vehicle_stock.move_site'),
+    isEnabled: (record) => Boolean(record.hasOtherSite) && isVehicleParked(record),
+    run: (record, { navigate }) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', record.id)}?${MOVE_SITE_PARAM}=1`)
+    },
+  }
+
+  return { back, listing, stockPrep, sell, moveSite }
 }
 
 export type VehicleStockReservationActionContext = {

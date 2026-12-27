@@ -868,5 +868,31 @@
     "en": "The new value must be above zero and below the current one.",
     "de": "Der neue Wert muss über null und unter dem bisherigen liegen.",
     "public": true
+  },
+  "VEHICLE_MOVE_DRAFT_HAS_TRADE_IN": {
+    "en": "Sale {{saleNumber}} has a trade-in. Remove it first.",
+    "de": "Verkauf {{saleNumber}} hat eine Inzahlungnahme. Erst entfernen.",
+    "public": true,
+    "params": [
+      "saleNumber"
+    ]
+  },
+  "VEHICLE_MOVE_OPEN_SALE_DRAFT": {
+    "en": "Sale draft {{saleNumber}} moves with the car. Please confirm.",
+    "de": "Verkaufsentwurf {{saleNumber}} zieht mit um. Bitte bestätigen.",
+    "public": true,
+    "params": [
+      "saleNumber"
+    ]
+  },
+  "VEHICLE_MOVE_OTHER_LEGAL_ENTITY": {
+    "en": "Moves only work within the same company.",
+    "de": "Wechsel nur innerhalb derselben Gesellschaft.",
+    "public": true
+  },
+  "VEHICLE_MOVE_PREP_OPEN": {
+    "en": "A preparation is running. Finish it first.",
+    "de": "Eine Aufbereitung läuft. Erst abschließen.",
+    "public": true
   }
 }

@@ -24,6 +24,7 @@ import {
   VehicleStockQueryService,
 } from './vehicle-stock-query.service.js';
 import { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
+import { VehicleMoveTargetsDto } from './dto/vehicle-move-targets.dto.js';
 import { MoveVehicleSiteDto } from './dto/move-vehicle-site.dto.js';
 import { CreateVehicleCostDto } from './dto/vehicle-cost.dto.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
@@ -261,6 +262,12 @@ export class VehicleStockController {
     @Body() dto: PatchVehicleStockDto,
   ) {
     return this.costVisibility.project(this.stock.patch(vehicleId, dto));
+  }
+
+  @Get(':vehicleId/move-targets')
+  @ApiOkResponse({ type: VehicleMoveTargetsDto })
+  moveTargets(@Param('vehicleId') vehicleId: string) {
+    return this.moves.listMoveTargets(vehicleId);
   }
 
   @Post(':vehicleId/move-site')
