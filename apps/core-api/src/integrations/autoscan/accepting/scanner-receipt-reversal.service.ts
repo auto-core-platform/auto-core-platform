@@ -16,6 +16,7 @@ import { lowerReceived, notYetStored } from '../storing/putaway-line.js';
 import { acceptingRefusal } from './accepting-errors.js';
 import {
   allocateReversal,
+  limitToStaged,
   reversalCap,
   type OpenReceipt,
 } from './receipt-reversal-plan.js';
@@ -67,7 +68,7 @@ export class ScannerReceiptReversalService {
     const reservation = isAllocatedReservation(line.parts_reservation)
       ? line.parts_reservation
       : null;
-    const receipts = await this.openReceipts(tx, tenantId, lineId);
+    const receipts = await this.openReceipts(tx, tenantId, siteId, lineId);
     const freeByBin = await this.freeStock(
       tx,
       tenantId,
@@ -76,17 +77,22 @@ export class ScannerReceiptReversalService {
       receipts,
     );
     const putaway = await notYetStored(tx, tenantId, lineId);
+    const staged = reservation?.quantity_staged ?? null;
     const cap = reversalCap({
       receipts,
       freeByBin,
       notInvoiced: line.quantity_received.sub(line.quantity_invoiced),
-      staged: reservation ? reservation.quantity_staged : null,
+      staged,
       notStored: putaway ? putaway.open : null,
     });
     if (request.quantity.gt(cap)) {
       throw acceptingRefusal('REVERSAL_ABOVE_CAP');
     }
-    const parts = allocateReversal(receipts, freeByBin, request.quantity);
+    const parts = allocateReversal(
+      limitToStaged(receipts, staged),
+      freeByBin,
+      request.quantity,
+    );
 
     const ledgerRows = await this.postLedgerRows(
       tx,
@@ -111,16 +117,32 @@ export class ScannerReceiptReversalService {
         .reduce((sum, part) => sum.add(part.quantity), new Decimal(0));
       await lowerReceived(tx, tenantId, lineId, fromBin);
     }
-    if (reservation) {
+    await this.undoJobStaging(tx, tenantId, reservation, parts);
+    await applyReversedReceiptStatus(tx, tenantId, order);
+  }
+
+  /** Only what came out of the job tote lowers the reservation; surplus stock does not (AUT-3293). */
+  private async undoJobStaging(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    reservation: Parameters<typeof undoReceiptStaging>[2] | null,
+    parts: ReturnType<typeof allocateReversal>,
+  ): Promise<void> {
+    if (!reservation) return;
+    const jobParts = parts.filter((part) => !part.receipt.free);
+    const fromJob = jobParts.reduce(
+      (sum, part) => sum.add(part.quantity),
+      new Decimal(0),
+    );
+    if (fromJob.gt(0)) {
       await undoReceiptStaging(
         tx,
         tenantId,
         reservation,
-        request.quantity,
-        partsUnitCost(parts),
+        fromJob,
+        partsUnitCost(jobParts),
       );
     }
-    await applyReversedReceiptStatus(tx, tenantId, order);
   }
 
   private async lockOrder(
@@ -165,6 +187,7 @@ export class ScannerReceiptReversalService {
   private async openReceipts(
     tx: Prisma.TransactionClient,
     tenantId: string,
+    siteId: string,
     lineId: string,
   ): Promise<OpenReceipt[]> {
     const receipts = await tx.scannerReceipt.findMany({
@@ -172,7 +195,19 @@ export class ScannerReceiptReversalService {
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: { reversals: { select: { quantity: true } } },
     });
+    const booked = await tx.inventoryTransaction.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        id: { in: receipts.map((receipt) => receipt.ledger_transaction_id) },
+      },
+      select: { id: true, parts_reservation_id: true },
+    });
+    const freeRows = new Set(
+      booked.filter((row) => !row.parts_reservation_id).map((row) => row.id),
+    );
     return receipts.map((receipt) => ({
+      free: freeRows.has(receipt.ledger_transaction_id),
       id: receipt.id,
       locationId: receipt.target_location_id,
       unitCost: receipt.unit_cost,

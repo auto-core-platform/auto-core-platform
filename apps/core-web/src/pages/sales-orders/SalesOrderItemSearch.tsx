@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import type { InventoryItem } from '@/api/types'
 import { useInventory, useSalesOrderParts } from '@/api/inventory'
-import { PartStatusBadge } from '@/components/inventory/PartStatusBadge'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -13,18 +12,12 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { formatCurrency } from '@/lib/utils'
-import { SalesOrderStockBadge } from './SalesOrderStockBadge'
+import { PartSearchHit } from './PartSearchHit'
 import { FREE_LINE, LABOR_LINE, usePartSearchSelection } from './use-part-search-selection'
-
-/** Default bin, else the bin with the most stock (only for hits that have stock). */
-function pickLocation(item: { default_location?: string | null; warehouse_location?: string | null; quantity_available: number }) {
-  return item.default_location ?? (item.quantity_available > 0 ? item.warehouse_location : null)
-}
 
 /** A stored order searches at its own site; a new order at the active site, where it is created. */
 function usePartSearch(openOrderId: string | undefined, search: string, stored: boolean) {
-  const atActiveSite = useInventory({ search, pageSize: 10 }, { enabled: !stored })
+  const atActiveSite = useInventory({ search, pageSize: 10, withSuccessors: 'true' }, { enabled: !stored })
   const atOrderSite = useSalesOrderParts(openOrderId, search)
   return stored ? atOrderSite : atActiveSite
 }
@@ -50,7 +43,13 @@ export function SalesOrderItemSearch({
     onPick(item)
     changeOpen(false)
   }
-  const selection = usePartSearchSelection({ query, found: inventory?.data, failed: isError, onPick: pick })
+  // Enter on a scanned number takes what its row takes: the successor of a superseded part (AUT-3369).
+  const selection = usePartSearchSelection({
+    query,
+    found: inventory?.data,
+    failed: isError,
+    onPick: (hit) => pick(hit.successor_item ?? hit),
+  })
   const changeOpen = (next: boolean) => {
     setOpen(next)
     if (!next) selection.reset()
@@ -86,28 +85,8 @@ export function SalesOrderItemSearch({
               </p>
             )}
             <CommandGroup>
-              {selection.hits.map((item) => (
-                <CommandItem
-                  key={item.id}
-                  value={item.id}
-                  className="min-h-11 cursor-pointer"
-                  onSelect={() => pick(item)}
-                >
-                  <div className="flex flex-col">
-                    <span className="font-medium">{item.sku}</span>
-                    <span className="text-xs text-muted-foreground">{item.name}</span>
-                    <span className="flex flex-wrap items-center gap-x-2">
-                      <SalesOrderStockBadge available={item.quantity_available} />
-                      <PartStatusBadge inactive={item.inactive} discontinued={item.discontinued} />
-                      {pickLocation(item) ? (
-                        <span className="text-xs text-muted-foreground">
-                          {t('orders.create.stock.location', { location: pickLocation(item) })}
-                        </span>
-                      ) : null}
-                    </span>
-                  </div>
-                  <div className="ml-auto font-medium">{formatCurrency(item.price)}</div>
-                </CommandItem>
+              {selection.hits.map((hit) => (
+                <PartSearchHit key={hit.id} hit={hit} onPick={pick} />
               ))}
             </CommandGroup>
             {selection.freeLineOffered ? (

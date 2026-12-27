@@ -259,6 +259,14 @@ export class InventoryItemResponseDto {
     description: 'Direct successor (only set for superseded items)',
   })
   superseded_by?: InventorySuccessorRefDto | null;
+
+  @ApiProperty({
+    type: () => InventoryItemResponseDto,
+    required: false,
+    description:
+      'End of the supersession chain as a full part; only when asked for (part search of sales orders)',
+  })
+  successor_item?: InventoryItemResponseDto;
 }
 
 /** Detail always carries `cost_price` (0 when unset); the list returns null when unset. */

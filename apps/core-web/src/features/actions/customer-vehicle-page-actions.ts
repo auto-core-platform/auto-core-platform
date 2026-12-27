@@ -3,7 +3,7 @@ import { useEndVehicleParty, type VehiclePartyResponse } from '@/api/vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowLeft, Copy, Download, FileText, Merge, Package, Plus, ShieldCheck, Wrench } from 'lucide-react'
+import { ArrowLeft, Copy, Download, FileText, Merge, Package, Plus, Receipt, ShieldCheck, Wrench } from 'lucide-react'
 import type { Vehicle } from '@/api/types'
 import type { TFunction } from 'i18next'
 import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
@@ -12,7 +12,7 @@ import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-picker
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateSalesOrder, canCreateWorkshopEntry, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent, canMergeCustomers, canLiftCustomerPrivacyObjection } from './action-role-predicates'
+import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateInvoiceDraft, canCreateSalesOrder, canCreateWorkshopEntry, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent, canMergeCustomers, canLiftCustomerPrivacyObjection } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -108,6 +108,19 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     run: (record, { navigate }) => { navigate(salesOrderHref(record)) },
   }
 
+  const freeInvoiceHref = ({ id }: RecordTarget) =>
+    buildActionDialogHref(APP_ROUTE_PATHS.salesInvoices, ids.invoiceCreateFree, new URLSearchParams({ customerId: id }).toString())
+  const freeInvoice: RecordAction & { href: typeof freeInvoiceHref } = {
+    id: ids.customerNewFreeInvoice,
+    kind: 'navigate',
+    label: t('detail.freeInvoice'),
+    icon: Receipt,
+    isAllowed: canCreateInvoiceDraft,
+    isEnabled: () => true,
+    href: freeInvoiceHref,
+    run: (record, { navigate }) => { navigate(freeInvoiceHref(record)) },
+  }
+
   const newEstimate: RecordAction = {
     id: ids.customerNewEstimate,
     kind: 'navigate',
@@ -125,6 +138,7 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     newEstimate,
     create: dialogAction(ids.customerCreate, t('list.addCustomer'), () => APP_ROUTE_PATHS.customers, canCreateCustomer, Plus),
     salesOrder,
+    freeInvoice,
     startService: dialogAction(ids.customerStartService, t('detail.startService'), customerPath, canCreateWorkshopEntry, Wrench),
     addVehicle: {
       ...dialogAction(ids.customerAddVehicle, t('detail.addVehicle'), customerPath, canCreateVehicle, Plus, 'vehicles'),

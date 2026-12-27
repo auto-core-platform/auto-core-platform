@@ -2,13 +2,15 @@ import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
+import { usePartCancellations, type PartCancellation } from "@/api/part-cancellations";
 import { usePurchaseOrderReceipts } from "@/api/purchase-orders";
-import type { PurchaseOrderItem } from "@/api/types";
+import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { can } from "@/access/access";
 import { useAccess } from "@/access/use-access";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CancelLineButton } from "@/features/part-cancellations/CancelLineButton";
 import { motionDurationMs } from "@/lib/motion-tokens";
 import { LineJobTarget } from "./JobReservationLink";
 import { ReplacementNotes } from "./ReplacementNotes";
@@ -119,6 +121,21 @@ export function DeleteItemButton({
   );
 }
 
+/** The end of a line: cancel it with the supplier (sent job line), else delete it. */
+export function LineRemoveAction({
+  cancellation,
+  sentJobLine,
+  ...deleteProps
+}: React.ComponentProps<typeof DeleteItemButton> & {
+  cancellation?: PartCancellation;
+  /** Sent for a job: deleting is refused, so no trash icon. */
+  sentJobLine: boolean;
+}) {
+  if (cancellation) return <CancelLineButton entry={cancellation} />;
+  if (sentJobLine) return null;
+  return <DeleteItemButton {...deleteProps} />;
+}
+
 /** SKU of a line: a link to the part for members with stock access, plain text otherwise. */
 export function LineSku({ item, sku, className }: { item: PurchaseOrderItem; sku: string; className?: string }) {
   const access = useAccess();
@@ -157,6 +174,21 @@ export interface LineViewProps {
   onDelete: (itemId: string) => void;
   /** A goods receipt names this line, also a reversed one. */
   hasReceipts: boolean;
+  /** The open cancellation entry of a line sent for a job. */
+  cancellation?: PartCancellation;
+  sentJobLine: boolean;
+}
+
+/** Open lines of a sent order that a job waits for, each with its cancellation entry (AUT-3293). */
+export function useCancellableLines(po: PurchaseOrder) {
+  const access = useAccess();
+  const sent = po.status !== "DRAFT";
+  const { data = [] } = usePartCancellations(po.id, sent && can(access, "parts.requisition.purchase"));
+  const open = new Map(data.filter((entry) => entry.state === "OPEN").map((entry) => [entry.purchaseOrderItemId, entry]));
+  return (item: PurchaseOrderItem) => {
+    const sentJobLine = sent && Boolean(item.job_reservation);
+    return { sentJobLine, cancellation: sentJobLine ? open.get(item.id) : undefined };
+  };
 }
 
 export function useReceiptedItemIds(orderId: string): ReadonlySet<string> {

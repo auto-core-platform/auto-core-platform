@@ -73,6 +73,7 @@ function ReceiveLineInfo({ item, full, ...props }: ReceiveLinesProps & { item: P
       <ReceiveTarget
         item={item}
         surplusOnly={full}
+        quantity={props.quantities[item.id]}
         warehouseName={props.warehouseName}
         needsWarehouse={props.needsWarehouse}
         binCode={targetBinOf(item, props.targets, props.warehouseId ?? "")?.code}

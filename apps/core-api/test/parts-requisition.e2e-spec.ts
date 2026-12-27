@@ -1376,19 +1376,19 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       ).toBe('0');
     });
 
-    it('rejects PATCH quantity on a purchase order item linked to a reservation slice', async () => {
+    it('raises a purchase order item linked to a reservation slice and keeps the job quantity (AUT-3293)', async () => {
       const { reservationId, purchaseOrder } =
         await createAllocatedPurchaseOrder(fixture);
       expect(purchaseOrder.status).toBe(201);
       const itemId = purchaseOrder.body.items[0].id;
 
-      // PATCH quantity 1 -> 5 -> 409 Conflict
+      // PATCH quantity 1 -> 5: the surplus is bought for stock
       const patchRes = await request(app.getHttpServer())
         .patch(`/api/purchase-orders/${purchaseOrder.body.id}/items/${itemId}`)
         .set('Authorization', `Bearer ${fixture.authToken}`)
         .send({ quantity: 5 });
 
-      expect(patchRes.status).toBe(409);
+      expect(patchRes.status).toBe(200);
 
       // Reservation quantity remains 1
       const reservation =

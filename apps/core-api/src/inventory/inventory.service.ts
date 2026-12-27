@@ -23,7 +23,11 @@ import {
   findSkuHolder,
   isUniqueViolation,
 } from './catalog-item-sku.js';
-import { onlyVisibleCatalogItems } from './catalog-item-lifecycle.js';
+import {
+  deactivationMarks,
+  onlyVisibleCatalogItems,
+} from './catalog-item-lifecycle.js';
+import { findChainEndIds } from './inventory-chain-ends.js';
 import { findSimilarSkuItems } from './catalog-item-similar-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
@@ -171,6 +175,8 @@ export interface InventoryQueryParams {
   includeInactive?: boolean;
   /** Only parts below their minimum stock at the active site. */
   belowMin?: boolean;
+  /** Adds the end of the supersession chain to superseded parts (AUT-3369). */
+  withSuccessors?: boolean;
   /** Resolved from `belowMin` before the filter is built. */
   belowMinIds?: string[];
   sortField?: string;
@@ -442,11 +448,14 @@ export class InventoryService {
       params.take || params.pageSize || params.limit || 10,
     );
     const pageCount = Math.ceil(total / resolvedPageSize);
+    const successors = params.withSuccessors
+      ? await this.loadChainEnds(items, context)
+      : new Map<string, CatalogItemWithStocksAndBrand>();
     const onOrder = await loadOnOrder(
       this.prisma,
       context.tenantId,
       context.siteId,
-      items.map((item) => item.id),
+      [...items, ...successors.values()].map((item) => item.id),
     );
     const scopeIds = await loadLocationScopeIds(
       this.prisma,
@@ -454,7 +463,7 @@ export class InventoryService {
       context.siteId,
       params.location,
     );
-    const transformedItems = items.map((item) =>
+    const toListItem = (item: CatalogItemWithStocksAndBrand) =>
       withOnOrder(
         transformInventoryListItem(
           item,
@@ -463,8 +472,13 @@ export class InventoryService {
           scopeIds,
         ),
         onOrder,
-      ),
-    );
+      );
+    const transformedItems = items.map((item) => {
+      const end = successors.get(item.id);
+      return end
+        ? { ...toListItem(item), successor_item: toListItem(end) }
+        : toListItem(item);
+    });
 
     return {
       data: transformedItems,
@@ -683,6 +697,45 @@ export class InventoryService {
       ),
       unit_locked: unitLocked,
     };
+  }
+
+  /**
+   * Chain end per superseded part of a result page. A part without a usable end is left out, also when the end is
+   * deactivated without stock, which search and pickers do not offer (AUT-3143).
+   */
+  private async loadChainEnds(
+    items: CatalogItemWithStocksAndBrand[],
+    context: InventoryContext,
+  ) {
+    const endIds = await findChainEndIds(
+      this.prisma,
+      context.tenantId,
+      items,
+      MAX_SUPERSESSION_HOPS,
+    );
+    if (!endIds.size) return new Map<string, CatalogItemWithStocksAndBrand>();
+    const rows: CatalogItemWithStocksAndBrand[] =
+      await this.prisma.catalogItem.findMany({
+        where: {
+          tenant_id: context.tenantId,
+          id: { in: [...new Set(endIds.values())] },
+        },
+        include: buildCatalogItemInclude(context.tenantId, context.siteId),
+      });
+    const usable = new Map(
+      rows
+        .filter((row) => {
+          const marks = deactivationMarks(row);
+          return !marks.inactive || marks.discontinued;
+        })
+        .map((row) => [row.id, row]),
+    );
+    return new Map(
+      [...endIds].flatMap(([startId, endId]) => {
+        const end = usable.get(endId);
+        return end ? [[startId, end]] : [];
+      }),
+    );
   }
 
   /** Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end. */

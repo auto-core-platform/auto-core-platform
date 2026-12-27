@@ -4,7 +4,9 @@ import { Link } from "react-router-dom"
 
 import { StatusBadge } from "@/components/status/StatusBadge"
 import { Button } from "@/components/ui/button"
+import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import { formatInvoiceNumber } from "@/lib/format/display"
+import { isFreeInvoice } from "./free-invoice"
 import { InvoiceDraftActions, type InvoiceDraftActionsProps } from "./InvoiceDraftActions"
 
 type InvoiceDraftHeaderProps = InvoiceDraftActionsProps & { salesOrderNumber?: string }
@@ -18,9 +20,15 @@ export function InvoiceDraftHeader({ salesOrderNumber, ...actions }: InvoiceDraf
     <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to={`/sales-orders/${invoice.sales_order_id}`} aria-label={t("invoices.draft.backToOrderAria")}>
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
+          {isFreeInvoice(invoice) ? (
+            <Link to={APP_ROUTE_PATHS.salesInvoices} aria-label={t("invoices.draft.backToListAria")}>
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+          ) : (
+            <Link to={`/sales-orders/${invoice.sales_order_id}`} aria-label={t("invoices.draft.backToOrderAria")}>
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+          )}
         </Button>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
@@ -29,7 +37,7 @@ export function InvoiceDraftHeader({ salesOrderNumber, ...actions }: InvoiceDraf
             </h1>
             <StatusBadge status="DRAFT" />
           </div>
-          {salesOrderNumber && (
+          {salesOrderNumber && !isFreeInvoice(invoice) && (
             <p className="text-sm text-muted-foreground">
               <Link
                 to={`/sales-orders/${invoice.sales_order_id}`}

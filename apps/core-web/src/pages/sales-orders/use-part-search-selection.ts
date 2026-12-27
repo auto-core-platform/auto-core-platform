@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import type { InventoryItem } from '@/api/types'
 import { useCommandFirstHit } from '@/components/ui/use-search-hits'
 import { compactSearchText } from '@/lib/search-normalize'
+import { partSearchValues } from './part-search-successor'
 
 export const FREE_LINE = 'free-line'
 export const LABOR_LINE = 'labor-line'
@@ -50,7 +51,7 @@ export function usePartSearchSelection({
   const hits = exactFirst(found ?? [], query)
   const freeLineOffered = Boolean(found) || failed
   const firstHit = useCommandFirstHit(
-    [...hits.map((hit) => hit.id), FREE_LINE, LABOR_LINE],
+    [...partSearchValues(hits), FREE_LINE, LABOR_LINE],
     Boolean(found) || (failed && arrowed),
   )
 

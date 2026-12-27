@@ -1449,6 +1449,15 @@
             }
           },
           {
+            "name": "withSuccessors",
+            "required": false,
+            "in": "query",
+            "description": "Adds `successor_item` to superseded parts; offset pagination only.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -7851,6 +7860,38 @@
         "summary": "Count, sums and status groups over every match of the invoice list filter (tenant and site scoped)",
         "tags": [
           "Sales"
+        ]
+      }
+    },
+    "/api/sales/free-invoices": {
+      "post": {
+        "operationId": "FreeInvoiceController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFreeInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeInvoiceDraftResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Empty invoice draft for a customer, no order",
+        "tags": [
+          "FreeInvoice"
         ]
       }
     },
@@ -52872,6 +52913,167 @@
           "sku"
         ]
       },
+      "InventoryItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "inactive": {
+            "type": "boolean",
+            "description": "Deactivated part"
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated part with stock left at any site: sellable, \"Auslaufteil\""
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
+          },
+          "price": {
+            "type": "number"
+          },
+          "cost_price": {
+            "type": "number",
+            "nullable": true
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryVendorCostDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_STOCK",
+              "OUT_OF_STOCK",
+              "SUPERSEDED"
+            ]
+          },
+          "quantity_available": {
+            "type": "number"
+          },
+          "availability_clamped": {
+            "type": "boolean",
+            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
+          },
+          "warehouse_location": {
+            "type": "string",
+            "nullable": true
+          },
+          "warehouse_location_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Available quantity on the shown bin (warehouse filter aware)."
+          },
+          "warehouse_location_more": {
+            "type": "number",
+            "description": "Further bins with available stock."
+          },
+          "default_location": {
+            "type": "string",
+            "nullable": true
+          },
+          "default_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
+            }
+          },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
+          },
+          "successor_item": {
+            "description": "End of the supersession chain as a full part; only when asked for (part search of sales orders)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryItemResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "brand",
+          "price",
+          "status",
+          "quantity_available",
+          "unit",
+          "warehouse_location",
+          "revision"
+        ]
+      },
       "InventoryAvailableSuccessorDto": {
         "type": "object",
         "properties": {
@@ -53079,6 +53281,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
+          },
+          "successor_item": {
+            "description": "End of the supersession chain as a full part; only when asked for (part search of sales orders)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryItemResponseDto"
               }
             ]
           },
@@ -53373,159 +53583,6 @@
         "required": [
           "data",
           "meta"
-        ]
-      },
-      "InventoryItemResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "inactive": {
-            "type": "boolean",
-            "description": "Deactivated part"
-          },
-          "discontinued": {
-            "type": "boolean",
-            "description": "Deactivated part with stock left at any site: sellable, \"Auslaufteil\""
-          },
-          "sku": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "brand": {
-            "type": "string"
-          },
-          "brand_id": {
-            "type": "number",
-            "nullable": true
-          },
-          "revenue_group_id": {
-            "type": "number",
-            "nullable": true
-          },
-          "is_exchange_part": {
-            "type": "boolean",
-            "description": "AUT-644: set only if true."
-          },
-          "core_charge_net": {
-            "type": "string",
-            "nullable": true
-          },
-          "is_starter_battery": {
-            "type": "boolean",
-            "description": "AUT-644: set only if true."
-          },
-          "brand_vendors": {
-            "description": "Vendors supplying the brand; only set when notVendorId is used.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InventoryBrandVendorDto"
-            }
-          },
-          "price": {
-            "type": "number"
-          },
-          "cost_price": {
-            "type": "number",
-            "nullable": true
-          },
-          "vendor_costs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InventoryVendorCostDto"
-            }
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "IN_STOCK",
-              "OUT_OF_STOCK",
-              "SUPERSEDED"
-            ]
-          },
-          "quantity_available": {
-            "type": "number"
-          },
-          "availability_clamped": {
-            "type": "boolean",
-            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
-          },
-          "unit": {
-            "type": "string",
-            "description": "Unit of measure (pcs, l, m, kg, set)"
-          },
-          "warehouse_location": {
-            "type": "string",
-            "nullable": true
-          },
-          "warehouse_location_quantity": {
-            "type": "number",
-            "nullable": true,
-            "description": "Available quantity on the shown bin (warehouse filter aware)."
-          },
-          "warehouse_location_more": {
-            "type": "number",
-            "description": "Further bins with available stock."
-          },
-          "default_location": {
-            "type": "string",
-            "nullable": true
-          },
-          "default_locations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
-            }
-          },
-          "min_stock": {
-            "type": "number",
-            "nullable": true,
-            "description": "Minimum stock at the active site."
-          },
-          "refill_to": {
-            "type": "number",
-            "nullable": true,
-            "description": "Stock to refill up to at the active site."
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "quantity_on_order": {
-            "type": "number",
-            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
-          },
-          "on_order_sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
-            }
-          },
-          "superseded_by": {
-            "nullable": true,
-            "description": "Direct successor (only set for superseded items)",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/InventorySuccessorRefDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "sku",
-          "name",
-          "brand",
-          "price",
-          "status",
-          "quantity_available",
-          "unit",
-          "warehouse_location",
-          "revision"
         ]
       },
       "CreateInventoryItemDto": {
@@ -54675,6 +54732,10 @@
               }
             ]
           },
+          "outstandingQuantity": {
+            "type": "number",
+            "description": "What the job still waits for; a delivery above it goes to stock."
+          },
           "workshopOrderId": {
             "type": "string",
             "format": "uuid"
@@ -54704,6 +54765,7 @@
         },
         "required": [
           "status",
+          "outstandingQuantity",
           "workshopOrderId",
           "workshopOrderNumber",
           "plate",
@@ -54873,6 +54935,10 @@
           },
           "order_number": {
             "type": "string"
+          },
+          "search_match": {
+            "type": "string",
+            "description": "List search only: why the order matches when neither number nor supplier name says so (e.g. delivery note)."
           },
           "items": {
             "type": "array",
@@ -57760,6 +57826,10 @@
           "costNote": {
             "type": "string",
             "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -57781,7 +57851,8 @@
           "contactName",
           "requestedAt",
           "costAmount",
-          "costNote"
+          "costNote",
+          "reason"
         ]
       },
       "OnOrderPartDto": {
@@ -57927,6 +57998,10 @@
               "PORTAL",
               "PHONE"
             ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the line is cancelled."
           },
           "contactName": {
             "type": "string",
@@ -62797,6 +62872,10 @@
           "order_number": {
             "type": "string",
             "example": "SO-2026-1001"
+          },
+          "invoice_only": {
+            "type": "boolean",
+            "description": "Sales orders only: hidden carrier of an invoice without an order."
           }
         },
         "required": [
@@ -63391,6 +63470,10 @@
           "dropUnbilledQuantity": {
             "type": "boolean",
             "description": "Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED."
+          },
+          "confirmUnusualDates": {
+            "type": "boolean",
+            "description": "Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED."
           }
         }
       },
@@ -63826,6 +63909,31 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "CreateFreeInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "customerId"
+        ]
+      },
+      "FreeInvoiceDraftResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new invoice draft."
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "OrderCostBearerGroupDto": {

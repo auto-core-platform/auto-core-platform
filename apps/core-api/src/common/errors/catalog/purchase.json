@@ -373,6 +373,25 @@
     "de": "Bestellposition nicht gefunden.",
     "public": true
   },
+  "PURCHASE_ORDER_ITEM_RESERVED": {
+    "en": "Job {{orderNumber}} needs {{quantity}} of this part. The quantity cannot be lower.",
+    "de": "Auftrag {{orderNumber}} braucht {{quantity}} davon. Weniger geht nicht.",
+    "public": true,
+    "params": [
+      "orderNumber",
+      "quantity"
+    ],
+    "note": "AUT-3293: a line reserved for a workshop order."
+  },
+  "PURCHASE_ORDER_ITEM_RESERVED_SENT": {
+    "en": "This line was sent for job {{orderNumber}}. Use \"Cancel line\".",
+    "de": "Position ist für Auftrag {{orderNumber}} bestellt. Nutzen Sie „Position stornieren“.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-3293: a sent line reserved for a workshop order is cancelled with the supplier, not deleted."
+  },
   "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
     "en": "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
     "de": "Die letzte Position einer gesendeten Bestellung kann nicht gelöscht werden. Stornieren Sie die Bestellung.",

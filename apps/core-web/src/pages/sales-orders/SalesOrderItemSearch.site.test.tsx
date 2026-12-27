@@ -59,7 +59,7 @@ describe('SalesOrderItemSearch (AUT-3362)', () => {
     openSearch()
 
     expect(await screen.findByText(deSales.orders.create.noParts)).toBeInTheDocument()
-    expect(requested()).toEqual(['/api/inventory?pageSize=10'])
+    expect(requested()).toEqual(['/api/inventory?pageSize=10&withSuccessors=true'])
   })
 
   it('says that the parts did not load instead of claiming there are none', async () => {

@@ -106,7 +106,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     const { patches } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
 
-    await page.getByLabel(deSales.invoices.draft.supplyDateTo, { exact: true }).fill('01.01.2020')
+    await page.getByLabel(deSales.invoices.draft.supplyDateTo, { exact: true }).fill('20.09.2026')
 
     await expect(page.getByRole('alert').filter({ hasText: deSales.invoices.draft.supplyRangeInvalid })).toBeVisible()
     await expect(page.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
@@ -198,8 +198,12 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
     const dueDate = page.getByLabel(deSales.invoices.draft.dueDate, { exact: true })
 
-    await dueDate.fill('31.12.2099')
-    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: '2099-12-31' })
+    // Relative to the clock: a due date over a year ahead is refused (AUT-3328).
+    const manual = new Date()
+    manual.setDate(manual.getDate() + 30)
+    const [iso] = manual.toISOString().split('T')
+    await dueDate.fill(iso.split('-').reverse().join('.'))
+    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: iso })
     await dueDate.fill('')
     await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: null })
     await expect(dueDate).toHaveValue('')
