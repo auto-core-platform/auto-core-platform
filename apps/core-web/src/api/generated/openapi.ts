@@ -29772,7 +29772,7 @@ export interface components {
             stock_in_date: string | null;
             /** @enum {string|null} */
             age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
-            /** @description null when no cost is recorded. */
+            /** @description null when no purchase price is recorded, also for an opening-balance car with later costs. */
             cost_basis: string | null;
             asking_price: string | null;
             /** @enum {string|null} */
@@ -55879,7 +55879,7 @@ export interface operations {
                 /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */
                 legalEntityId?: string;
                 limit?: number;
-                /** @description Only vehicles without a recorded cost basis. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin. */
+                /** @description Only vehicles without a recorded purchase price. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin. */
                 missing_cost?: "true";
                 page?: number;
                 /** @description Search in plate, VIN, make and model */

@@ -104,7 +104,7 @@ export class VehicleStockAgeReportQueryDto {
   @ApiPropertyOptional({
     enum: ['true'],
     description:
-      'Only vehicles without a recorded cost basis. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin.',
+      'Only vehicles without a recorded purchase price. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin.',
   })
   @IsOptional()
   @IsIn(['true'])
@@ -230,7 +230,8 @@ export class VehicleStockAgeReportRowDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'null when no cost is recorded.',
+    description:
+      'null when no purchase price is recorded, also for an opening-balance car with later costs.',
   })
   cost_basis!: string | null;
   @ApiProperty({ type: String, nullable: true }) asking_price!: string | null;

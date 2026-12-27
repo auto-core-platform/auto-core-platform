@@ -70,14 +70,8 @@ function marginTaxLabel(marginTaxed: boolean, t: ReportsTranslate) {
   return marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
 }
 
-/** Cost of all exported rows in cents, so that no float drift reaches the file; empty when cost is hidden. A missing cost adds nothing. */
-function costTotal(rows: VehicleStockAgeReportRow[]): string {
-  if (rows.some((row) => row.cost_basis === undefined)) return ''
-  const cents = rows.reduce((sum, row) => sum + Math.round(Number(row.cost_basis ?? 0) * 100), 0)
-  return csvAmount((cents / 100).toFixed(2))
-}
-
-export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, asOfDay: string): string {
+/** `costBasisTotal` is the report's own stock value: a row without a cost basis can still have costs in it. */
+export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, asOfDay: string, costBasisTotal?: string): string {
   const header = [
     t('reports.csvAge.make'),
     t('reports.csvAge.model'),
@@ -102,7 +96,7 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
   const columns = [...header, ...company.header]
   const total = columns.map(() => '')
   total[0] = t('reports.csvAgeTotal', { date: formatDate(asOfDay) })
-  total[columns.indexOf(t('reports.csvAge.costBasisEur'))] = costTotal(rows)
+  total[columns.indexOf(t('reports.csvAge.costBasisEur'))] = csvAmount(costBasisTotal ?? null)
   return serializeCsv([columns, ...body, total])
 }
 
@@ -147,8 +141,9 @@ async function exportReportCsv(
   try {
     const max = formatNumber(INFINITE_LIST_ROW_CAP)
     if (tab === 'age') {
-      const { rows, capped } = await fetchAllVehicleStockAgeRows(ageFilters, INFINITE_LIST_ROW_CAP)
-      downloadCsv(serializeStockAgeCsv(rows, t, asOfDay), t('reports.csvAgeFilename', { date: asOfDay }))
+      const { rows, capped, costBasisTotal } = await fetchAllVehicleStockAgeRows(ageFilters, INFINITE_LIST_ROW_CAP)
+      // A capped file does not list every car of the total, so it states none.
+      downloadCsv(serializeStockAgeCsv(rows, t, asOfDay, capped ? undefined : costBasisTotal), t('reports.csvAgeFilename', { date: asOfDay }))
       if (capped) toast.warning(t('reports.exportCapped', { max }))
     } else {
       const { rows, capped } = await fetchAllVehicleStockMarginRows(marginFilters, INFINITE_LIST_ROW_CAP)

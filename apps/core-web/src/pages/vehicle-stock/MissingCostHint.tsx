@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { VehicleStockAgeReportResponse } from '@/api/vehicle-stock'
 
-/** Next to the stock value: how many cars count with 0 because no cost is recorded; a click lists them (AUT-3620). */
+/** Next to the stock value: how many cars have no recorded purchase price; a click lists them (AUT-3620). */
 export function MissingCostHint({ totals, active, onToggle }: {
   totals: VehicleStockAgeReportResponse['summary']['totals'] | undefined
   active: boolean

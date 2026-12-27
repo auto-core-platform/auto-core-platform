@@ -583,14 +583,14 @@ describe('VehicleStockReportsPage', () => {
 
   it('WHEN 30 vehicles span two pages THEN the age CSV has 30 data rows and the filters are passed on', async () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ ...exportAgeRow, id: `v-${i}`, plate: `W-${i}` }))
-    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows, capped: false })
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows, capped: false, costBasisTotal: '370368.00' })
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
 
     await waitFor(async () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const lines = (await blob.text()).split('\r\n').filter((line) => line.length > 0)
-      // Header, 30 cars and the total of their cost basis.
+      // Header, 30 cars and the report's stock value.
       expect(lines).toHaveLength(32)
       expect(lines.at(-1)).toContain(';370368,00;')
     })
@@ -616,12 +616,14 @@ describe('VehicleStockReportsPage', () => {
   })
 
   it('WHEN the export is capped THEN a limit notice is shown', async () => {
-    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [exportAgeRow], capped: true })
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [exportAgeRow], capped: true, costBasisTotal: '999999.00' })
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
 
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Export auf 2.000 Zeilen begrenzt – Filter eingrenzen'))
     expect(triggerBlobDownload).toHaveBeenCalledTimes(1)
+    // The file does not list every car, so its total row states no stock value.
+    expect(await vi.mocked(triggerBlobDownload).mock.calls[0]![0].text()).not.toContain('999999,00')
   })
 
   it('WHEN loading the export fails THEN an error is shown and no file is written', async () => {
@@ -765,8 +767,20 @@ describe('VehicleStockReportsPage missing cost basis (AUT-3620)', () => {
     const lines = (await vi.mocked(triggerBlobDownload).mock.calls[0]![0].text()).split(/\r?\n/)
     expect(lines[1].split(';')[9]).toBe('')
     expect(lines[2].split(';')[9]).toBe('0,00')
-    // The total row still sums the recorded costs.
-    expect(lines[3].split(';')[9]).toBe('0,00')
+  })
+
+  it('writes the report stock value into the CSV total row, later costs of a car without a price included', async () => {
+    mockAge(1)
+    // The car without a price has 500.00 of later costs: only the report total holds them.
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({
+      rows: [unrecorded, { ...row, cost_basis: '9000.00' }], capped: false, costBasisTotal: '9500.00',
+    })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalled())
+    const lines = (await vi.mocked(triggerBlobDownload).mock.calls[0]![0].text()).split(/\r?\n/)
+    expect(lines[3].split(';')[9]).toBe('9500,00')
   })
 
   it('shows the hint with the count, filters to those cars on click and clears the filter again', async () => {

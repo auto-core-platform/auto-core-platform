@@ -27577,7 +27577,7 @@
             "name": "missing_cost",
             "required": false,
             "in": "query",
-            "description": "Only vehicles without a recorded cost basis. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin.",
+            "description": "Only vehicles without a recorded purchase price. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin.",
             "schema": {
               "type": "string",
               "enum": [
@@ -93828,7 +93828,7 @@
           "cost_basis": {
             "type": "string",
             "nullable": true,
-            "description": "null when no cost is recorded."
+            "description": "null when no purchase price is recorded, also for an opening-balance car with later costs."
           },
           "asking_price": {
             "type": "string",
