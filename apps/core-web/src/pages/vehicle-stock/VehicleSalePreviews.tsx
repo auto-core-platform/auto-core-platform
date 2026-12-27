@@ -8,7 +8,7 @@ import { formatCurrency } from '@/lib/utils'
 import { formatNumber } from '@/lib/format'
 import { NovaPreviewPanel } from '@/components/vehicles/NovaPreviewPanel'
 import type { SaleDeposit } from './sale-deposit'
-import { tradeInPurchasePath } from './trade-in-intake'
+import { tradeInSaleLink } from './trade-in-intake'
 import { previewVatRate, saleTaxScheme, type SaleTaxScheme } from './sale-tax'
 
 function PreviewValue({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -104,17 +104,12 @@ export function VehicleSaleTaxPreview({
 /** One click to the trade-in's purchase: to book it in after the invoice, or to open it once booked (AUT-3586). */
 function TradeInPurchaseLink({ sale }: { sale: VehicleSale }) {
   const { t } = useTranslation('vehicleStock')
-  const access = useAccess()
-  const tradeIn = sale.trade_in_purchase
-  const path = tradeInPurchasePath(access, tradeIn?.id)
-  const toBookIn = tradeIn?.status === 'DRAFT' && (sale.status === 'INVOICED' || sale.status === 'REVERSED')
-  if (!tradeIn || !path || !(toBookIn || tradeIn.status === 'RECEIVED')) return null
+  const link = tradeInSaleLink(useAccess(), sale)
+  if (!link) return null
   return (
-    <Button asChild variant={toBookIn ? 'default' : 'outline'} className="min-h-11 justify-self-start md:col-span-3">
-      <Link to={path}>
-        {toBookIn
-          ? t('sale.tradeIn.bookIn', { vehicle: `${tradeIn.make} ${tradeIn.model}` })
-          : t('sale.tradeIn.openPurchase')}
+    <Button asChild variant={link.toBookIn ? 'default' : 'outline'} className="min-h-11 justify-self-start md:col-span-3">
+      <Link to={link.path}>
+        {link.toBookIn ? t('sale.tradeIn.bookIn', { vehicle: link.vehicle }) : t('sale.tradeIn.openPurchase')}
       </Link>
     </Button>
   )

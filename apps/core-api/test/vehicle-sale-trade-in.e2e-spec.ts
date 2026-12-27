@@ -738,6 +738,21 @@ describe('Vehicle sale trade-in (e2e)', () => {
     ).toMatchObject({ trade_in_purchase_id: null });
   });
 
+  async function finalizeSale(saleId: string) {
+    await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${saleId}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+  }
+
+  async function receiveTradeIn(purchaseId: string) {
+    const received = await request(app.getHttpServer())
+      .post(`/api/vehicle-purchases/${purchaseId}/receive`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    return received.body.vehicle_id as string;
+  }
+
   function listPurchaseDrafts(vin: string, token = authToken) {
     return request(app.getHttpServer())
       .get('/api/vehicle-stock')
@@ -756,10 +771,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     // Before the invoice it is still the customer's car.
     expect((await listPurchaseDrafts(vin)).body.data).toEqual([]);
 
-    await request(app.getHttpServer())
-      .post(`/api/vehicle-sales/${saleId}/finalize`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(201);
+    await finalizeSale(saleId);
     const open = await listPurchaseDrafts(vin);
     expect(open.body.data).toEqual([
       expect.objectContaining({
@@ -772,10 +784,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
       [],
     );
 
-    await request(app.getHttpServer())
-      .post(`/api/vehicle-purchases/${purchaseId}/receive`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(201);
+    await receiveTradeIn(purchaseId);
     expect((await listPurchaseDrafts(vin)).body.data).toEqual([]);
   });
 
@@ -784,14 +793,10 @@ describe('Vehicle sale trade-in (e2e)', () => {
     const saleId = await createDraftSale(vehicleId, 20000);
     const set = await putTradeIn(saleId, { allowance: 5000, vin }).expect(200);
     const purchaseId = set.body.trade_in_purchase.id as string;
-    const received = await request(app.getHttpServer())
-      .post(`/api/vehicle-purchases/${purchaseId}/receive`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(201);
     return {
       saleId,
       purchaseId,
-      tradeInVehicleId: received.body.vehicle_id as string,
+      tradeInVehicleId: await receiveTradeIn(purchaseId),
     };
   }
 
@@ -842,7 +847,10 @@ describe('Vehicle sale trade-in (e2e)', () => {
     const sold = await saleWithBookedInTradeIn('3586D', 'TRDAUT35860000004');
     await prisma.vehicle.update({
       where: { id: sold.tradeInVehicleId },
-      data: { stock_status: 'RESERVED', reserved_for_customer_id: otherBuyerId },
+      data: {
+        stock_status: 'RESERVED',
+        reserved_for_customer_id: otherBuyerId,
+      },
     });
 
     const refused = await request(app.getHttpServer())
