@@ -46,18 +46,7 @@ export function useVehicleFieldSaves(vehicleId: string) {
     isShownAtField: (error, field) => field === 'vin' && isVinShownAtField(error),
   })
 
-  const saveVehicleField = async (field: EditableVehicleField, nextValue: string) => {
-    if (field === 'year') {
-      const parsedYear = Number(nextValue)
-      if (!Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2100) {
-        toast.error(t('detail.invalidYear'))
-        throw new Error('Invalid year')
-      }
-    }
-    return fieldSave.saveField(field, nextValue)
-  }
-
-  return { saveRegulatoryField: savePatch, saveVehicleField, failures: fieldSave.failures, retry: fieldSave.retry, dismiss: fieldSave.dismiss }
+  return { saveRegulatoryField: savePatch, saveVehicleField: fieldSave.saveField, failures: fieldSave.failures, retry: fieldSave.retry, dismiss: fieldSave.dismiss }
 }
 
 function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey, ownerStart: string | null): string {
