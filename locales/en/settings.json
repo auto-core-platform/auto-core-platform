@@ -2218,9 +2218,13 @@
         "email": "Email",
         "phone": "Phone",
         "registrationNumber": "Registration number",
+        "registrationNumberDe": "Commercial register no.",
+        "registrationNumberDePlaceholder": "e.g. HRB 12345",
         "registrationCourt": "Registration court",
+        "registrationCourtDe": "Register court",
         "representatives": "Representatives",
         "rksvMode": "Fiscal settlement mode (RKSV)",
+        "rksvModeDe": "Fiscal settlement mode",
         "paymentTermsDays": "Payment terms (days)",
         "paymentTermsText": "Payment terms text",
         "smallAmountLimit": "Limit without customer data (€)"

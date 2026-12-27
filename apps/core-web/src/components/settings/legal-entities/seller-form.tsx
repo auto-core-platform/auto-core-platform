@@ -29,6 +29,7 @@ import { FiscalModeFields } from './fiscal-mode-fields'
 import { SellerReadinessBox } from './readiness-boxes'
 import { SellerPaymentTermsTextField } from './seller-payment-terms-text-field'
 import { invoiceFieldMarker, taxIdentifierMarkers } from './seller-required-field'
+import { RegistrationFields } from './registration-fields'
 import {
   SERVER_NORMALIZED_FIELDS,
   type SellerFormState,
@@ -362,22 +363,12 @@ export function LegalEntitySellerForm({
           />
         </div>
 
-        <div className="grid gap-2">
-          <Label htmlFor="seller-registration-number">{t('legalEntities.seller.fields.registrationNumber')}</Label>
-          <Input
-            id="seller-registration-number"
-            value={form.registrationNumber}
-            onChange={(event) => updateField('registrationNumber', event.target.value)}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-registration-court">{t('legalEntities.seller.fields.registrationCourt')}</Label>
-          <Input
-            id="seller-registration-court"
-            value={form.registrationCourt}
-            onChange={(event) => updateField('registrationCourt', event.target.value)}
-          />
-        </div>
+        <RegistrationFields
+          country={entity.country_iso}
+          form={form}
+          onNumberChange={(value) => updateField('registrationNumber', value)}
+          onCourtChange={(value) => updateField('registrationCourt', value)}
+        />
 
         <div className="grid gap-2 md:col-span-2">
           <Label htmlFor="seller-representatives">{t('legalEntities.seller.fields.representatives')}</Label>
