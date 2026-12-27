@@ -1417,6 +1417,7 @@
     "SETTLEMENT_NOT_REVERSIBLE": "Only a cash or card payment with an external receipt can be reversed here.",
     "SETTLEMENT_RECEIPT_DATE_IN_FUTURE": "The receipt date must not be in the future.",
     "SETTLEMENT_RECEIPT_NUMBER_REQUIRED": "Enter the receipt number.",
+    "SHOP_SUPPLIES_REVENUE_GROUP_INVALID": "This revenue group does not exist or is inactive.",
     "SHORTAGE_ALREADY_ORDERED": "{{itemNo}} for {{workshopOrderNumber}} is already ordered ({{orderNumber}}). Your order was not created.",
     "SIGNATURE_CLIENT_REQUIRED": "Choose the tablet the customer signs on.",
     "SIGNATURE_CUSTOMER_ERASED": "The customer is erased. No new signature possible.",
