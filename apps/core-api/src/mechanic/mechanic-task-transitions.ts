@@ -209,7 +209,7 @@ export async function lockOrderForWorkStart(
   await assertCarNotWithCustomer(tx, ref);
 }
 
-/** A cancelled order takes no work: the start or switch rolls back with its labor entry. */
+/** A cancelled or stopped order takes no work: a start, switch or completion rolls back. */
 async function assertOrderNotCancelled(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -345,6 +345,8 @@ export async function completeLaborAndTask(
     WHERE tenant_id = ${tenantId} AND id = ${taskId}
     FOR UPDATE
   `;
+  // AUT-3202: read after the task lock, which stopping work also takes.
+  await assertOrderNotCancelled(tx, tenantId, orderId);
   await assertTaskPartsComplete(
     tx,
     tenantId,

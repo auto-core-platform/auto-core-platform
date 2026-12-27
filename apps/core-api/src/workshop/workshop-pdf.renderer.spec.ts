@@ -156,7 +156,7 @@ describe('WorkshopPdfRenderer', () => {
       'Brake inspection',
       'PAD-01',
       'Brake pad set',
-      'Internal note',
+      'Wheel lock in the glove box',
       'Seite 1 von 1',
     ]) {
       expect(text).toContain(expected);

@@ -1,4 +1,8 @@
-import { Prisma, WorkshopLineItemType } from '@prisma/client';
+import {
+  Prisma,
+  WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
 
 const MS_PER_MINUTE = 60_000;
 
@@ -55,9 +59,8 @@ export async function loadAbortTimeFacts(
   };
 }
 
-/** Lines that stay: fees and links that are owed apart from the work, and what already has an article trail. */
-const REPLACEABLE_LINES: Prisma.WorkshopTaskLineItemWhereInput = {
-  type: { in: [WorkshopLineItemType.LABOR, WorkshopLineItemType.FEE] },
+/** Lines owed apart from the work: they stay billable. */
+const NOT_OWED_APART: Prisma.WorkshopTaskLineItemWhereInput = {
   loaner_fee_bookings: { none: {} },
   storage_fee_tyre_sets: { none: {} },
   warranty_claim_lines: { none: {} },
@@ -65,7 +68,8 @@ const REPLACEABLE_LINES: Prisma.WorkshopTaskLineItemWhereInput = {
 };
 
 /**
- * Replaces the planned labor and fee lines with one line per task for its clocked hours.
+ * Replaces the planned labor and fee lines with one line per task for its clocked hours. Parts without a
+ * catalog article have no execution status, so no release reaches them: they are cancelled here.
  * Returns the number of time lines written. Times must be closed first.
  */
 export async function replaceLinesWithClockedTime(
@@ -81,10 +85,21 @@ export async function replaceLinesWithClockedTime(
   const byTask = await trackedMsByTask(tx, tenantId, orderId, new Date());
   await tx.workshopTaskLineItem.deleteMany({
     where: {
-      ...REPLACEABLE_LINES,
+      ...NOT_OWED_APART,
+      type: { in: [WorkshopLineItemType.LABOR, WorkshopLineItemType.FEE] },
       tenant_id: tenantId,
       workshop_task: { workshop_order_id: orderId },
     },
+  });
+  await tx.workshopTaskLineItem.updateMany({
+    where: {
+      ...NOT_OWED_APART,
+      type: WorkshopLineItemType.PART,
+      part_execution_status: null,
+      tenant_id: tenantId,
+      workshop_task: { workshop_order_id: orderId },
+    },
+    data: { part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED },
   });
   const tasks = await tx.workshopTask.findMany({
     where: { tenant_id: tenantId, workshop_order_id: orderId },

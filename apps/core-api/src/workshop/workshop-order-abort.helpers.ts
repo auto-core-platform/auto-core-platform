@@ -9,7 +9,7 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import { dropDetachedDraftLines } from '../purchase/part-cancellation/part-cancellation.draft-lines.js';
-import { releaseNoticesForCancelledOrder } from '../vehicle/vehicle-notice-order-completion.js';
+import { completeNoticesForOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import type { AbortWorkshopOrderDto } from './dto/abort-workshop-order.dto.js';
 import {
   appendWorkshopOrderCancelledDomainEvent,
@@ -62,7 +62,18 @@ async function assertAbortable(
     },
     select: { id: true },
   });
-  if (issued) {
+  // A partly issued line stays STAGED or PENDING_PICK; only its reservations tell.
+  const partlyIssued = await tx.partsReservation.findFirst({
+    where: {
+      tenant_id: tenantId,
+      quantity_consumed: { gt: 0 },
+      workshop_task_line_item: {
+        workshop_task: { workshop_order_id: orderId },
+      },
+    },
+    select: { id: true },
+  });
+  if (issued || partlyIssued) {
     throw refused(
       'WORKSHOP_ORDER_PARTS_ISSUED',
       'Undo the issued parts first, then stop the work.',
@@ -249,7 +260,8 @@ export async function executeAbortWorkshopOrder(
     }
     await assertAbortable(tx, tenantId, id);
     await stopWork(tx, tenantId, id);
-    await releaseNoticesForCancelledOrder(tx, tenantId, id);
+    // Campaign work that was carried out is closed; the rest can be planned again.
+    await completeNoticesForOrder(tx, tenantId, id);
     await withdrawOpenEstimatesInTx(tx, {
       tenantId,
       orderId: id,

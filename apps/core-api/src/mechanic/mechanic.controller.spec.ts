@@ -55,6 +55,7 @@ describe('MechanicController', () => {
     laborStartedAt: null,
     laborMinutesTotal: 0,
     mechanicNotes: null,
+    workshopNote: null,
     orderId: 'order-1',
     orderNumber: 'WO-2026-0001',
     reportedComplaint: null,

@@ -2,10 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { noticeTaskTitle } from '../src/vehicle/vehicle-notice-task-title.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -125,6 +127,56 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     return { orderId: order.id, taskId: task.id };
   }
 
+  const staffPost = (url: string, body: object = {}) =>
+    http()
+      .post(url)
+      .set('Authorization', admin)
+      .set('x-tenant-id', tenantId)
+      .set('x-site-id', siteId)
+      .send(body);
+
+  const location = async (code: string, type: 'bin' | 'staging_tote') =>
+    (
+      await prisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code,
+          name: code,
+          type,
+        },
+      })
+    ).id;
+
+  const catalogItem = (sku: string) =>
+    prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku,
+        name: 'Clutch kit',
+        cost_price: 100,
+        retail_price: 200,
+      },
+    });
+
+  /** Turns the order's part request into a catalog part line that waits for picking. */
+  async function catalogPartLine(taskId: string, sku: string) {
+    const item = await catalogItem(sku);
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_task_id: taskId, type: 'PART' },
+    });
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { id: line.id, tenant_id: tenantId },
+      data: {
+        part_execution_status: 'PENDING_PICK',
+        catalog_item_id: item.id,
+        item_no: item.sku,
+        unit_price: 200,
+      },
+    });
+    return { lineId: line.id, itemId: item.id };
+  }
+
   const stateOf = async (orderId: string) => ({
     order: await prisma.workshopOrder.findFirstOrThrow({
       where: { id: orderId, tenant_id: tenantId },
@@ -207,6 +259,211 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
       where: { invoice_id: (invoice.body as { id: string }).id },
     });
     expect(items.map((item) => Number(item.quantity))).toEqual([1.5]);
+  });
+
+  it('WHEN time is billed THEN a priced part without a catalog article is cancelled and not invoiced', async () => {
+    const { orderId, taskId } = await startedOrder();
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { tenant_id: tenantId, workshop_task_id: taskId, type: 'PART' },
+      data: { part_execution_status: null, unit_price: 300 },
+    });
+
+    await abort(orderId, billTime).expect(200);
+
+    const invoice = await staffPost(
+      `/api/workshop/orders/${orderId}/create-invoice`,
+    ).expect(201);
+    const items = await prisma.invoiceItem.findMany({
+      where: { invoice_id: (invoice.body as { id: string }).id },
+    });
+    expect(items.map((item) => Number(item.quantity))).toEqual([1.5]);
+    const { task } = await stateOf(orderId);
+    expect(
+      task.line_items.find((line) => line.type === 'PART')
+        ?.part_execution_status,
+    ).toBe('CANCELLED');
+  });
+
+  it('WHEN a part is staged THEN stopping books it back into the chosen bin', async () => {
+    const { orderId, taskId } = await startedOrder();
+    const binId = await location('ABORT-BIN', 'bin');
+    const toteId = await location('ABORT-TOTE', 'staging_tote');
+    const { lineId, itemId } = await catalogPartLine(taskId, 'STAGED-3202');
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: itemId,
+        location_id: binId,
+        quantity_on_hand: 5,
+      },
+    });
+    await staffPost(`/api/workshop/orders/${orderId}/pick-parts`, {
+      destinationLocationId: toteId,
+      items: [{ workshopTaskLineItemId: lineId, quantity: 1 }],
+    }).expect(201);
+
+    await abort(orderId, { ...billNothing, returnLocationId: binId }).expect(
+      200,
+    );
+
+    const stockIn = async (locationId: string) =>
+      Number(
+        (
+          await prisma.inventoryStock.findFirst({
+            where: {
+              tenant_id: tenantId,
+              catalog_item_id: itemId,
+              location_id: locationId,
+            },
+          })
+        )?.quantity_on_hand ?? 0,
+      );
+    expect(await stockIn(binId)).toBe(5);
+    expect(await stockIn(toteId)).toBe(0);
+    const reservation = await prisma.partsReservation.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_task_line_item_id: lineId },
+    });
+    expect(reservation.status).toBe('CANCELLED');
+    expect(Number(reservation.quantity_staged)).toBe(0);
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: lineId, tenant_id: tenantId },
+    });
+    expect(line.part_execution_status).toBe('CANCELLED');
+  });
+
+  it('WHEN a line is partly issued THEN stopping is refused', async () => {
+    const { orderId, taskId } = await startedOrder();
+    const { lineId } = await catalogPartLine(taskId, 'PARTLY-3202');
+    await prisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: lineId,
+        quantity: 2,
+        quantity_consumed: 1,
+        kind: 'ON_HAND',
+        status: 'OPEN',
+      },
+    });
+
+    const res = await abort(orderId, billNothing).expect(409);
+
+    expect(res.body.code).toBe('WORKSHOP_ORDER_PARTS_ISSUED');
+    expect((await stateOf(orderId)).order.status).toBe('IN_PROGRESS');
+  });
+
+  it('WHEN work was stopped THEN the mechanic cannot report the task as done', async () => {
+    const { orderId, taskId } = await startedOrder();
+    const { order } = await stateOf(orderId);
+    const user = await createSiteMemberBearer(
+      basePrisma,
+      authService,
+      tenant,
+      'TECH',
+      siteId,
+    );
+    const login = await basePrisma.user.findUniqueOrThrow({
+      where: { firebaseUid: `e2e-tech-${tenantId}` },
+      select: { id: true },
+    });
+    await prisma.employee.updateMany({
+      where: { id: order.mechanic_id!, tenant_id: tenantId },
+      data: { user_id: login.id },
+    });
+    await abort(orderId, billNothing).expect(200);
+
+    await http()
+      .post(`/api/mechanic/tasks/${taskId}/complete`)
+      .set('Authorization', user)
+      .set('x-tenant-id', tenantId)
+      .set('x-site-id', siteId)
+      .expect(409);
+
+    expect((await stateOf(orderId)).task.status).toBe('PAUSED');
+  });
+
+  it('WHEN a stopped order gets new work and is finished THEN it is no longer marked as stopped', async () => {
+    const { orderId, taskId } = await startedOrder();
+    await abort(orderId, billTime).expect(200);
+
+    await staffPost(`/api/workshop/orders/${orderId}/tasks`, {
+      title: 'Brakes',
+    }).expect(201);
+
+    expect((await stateOf(orderId)).order).toMatchObject({
+      status: 'IN_PROGRESS',
+      aborted_at: null,
+      abort_reason: null,
+      abort_charge: null,
+    });
+    const tasks = await prisma.workshopTask.findMany({
+      where: { tenant_id: tenantId, workshop_order_id: orderId },
+    });
+    expect(tasks.map((task) => task.id)).toContain(taskId);
+    for (const task of tasks) {
+      await http()
+        .patch(`/api/workshop/orders/${orderId}/tasks/${task.id}`)
+        .set('Authorization', admin)
+        .set('x-tenant-id', tenantId)
+        .set('x-site-id', siteId)
+        .send({
+          status: 'DONE',
+          estimateOverrideReason: 'Agreed with the customer',
+          endOpenLabor: true,
+        })
+        .expect(200);
+    }
+    expect((await stateOf(orderId)).order).toMatchObject({
+      status: 'COMPLETED',
+      aborted_at: null,
+    });
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'WorkshopOrder',
+        entity_id: orderId,
+        before: { path: ['abort_reason'], equals: billTime.reason },
+      },
+    });
+    expect(audit).not.toBeNull();
+  });
+
+  it('WHEN one campaign task is done THEN stopping closes its notice and reopens the other', async () => {
+    const { orderId } = await startedOrder();
+    const { order } = await stateOf(orderId);
+    const notices = [];
+    for (const title of ['Recall A', 'Recall B']) {
+      notices.push(
+        await prisma.vehicleNotice.create({
+          data: {
+            tenant_id: tenantId,
+            vehicle_id: order.vehicle_id,
+            type: 'CAMPAIGN',
+            title,
+            resolved_workshop_order_id: orderId,
+          },
+        }),
+      );
+      await prisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title: noticeTaskTitle(notices.at(-1)!),
+          status: title === 'Recall A' ? 'DONE' : 'NOT_STARTED',
+        },
+      });
+    }
+
+    await abort(orderId, billNothing).expect(200);
+
+    const after = await prisma.vehicleNotice.findMany({
+      where: { tenant_id: tenantId, id: { in: notices.map((n) => n.id) } },
+      orderBy: { title: 'asc' },
+    });
+    expect(after.map((n) => [n.status, n.resolved_workshop_order_id])).toEqual([
+      ['DONE', orderId],
+      ['OPEN', null],
+    ]);
   });
 
   it('WHEN started work is cancelled THEN the refusal names the way out', async () => {

@@ -44,6 +44,8 @@ const typeReason = (value: string) =>
 
 describe('stop work dialog (AUT-3202)', () => {
   beforeEach(() => {
+    mocks.preview.isLoading = false
+    mocks.preview.isError = false
     mocks.mutateAsync.mockReset().mockResolvedValue({})
     mocks.toastError.mockReset()
   })
@@ -88,6 +90,22 @@ describe('stop work dialog (AUT-3202)', () => {
     openDialog({ trackedMinutes: 0, suggestedHourlyRate: null })
 
     expect(screen.getByRole('radio', { name: 'statusMenu.abort.noTime' })).toBeDisabled()
+  })
+
+  it.each([
+    ['loading', { isLoading: true, isError: false }, 'statusMenu.dialog.loadingReason'],
+    ['failed', { isLoading: false, isError: true }, 'statusMenu.dialog.loadErrorReason'],
+  ])('cannot be confirmed while the preview is %s and does not claim that no time was clocked', (_name, state, reason) => {
+    Object.assign(mocks.preview, state, { data: undefined })
+    render(<Harness />)
+    fireEvent.click(screen.getByText('open'))
+    typeReason('x')
+    fireEvent.click(screen.getByRole('radio', { name: 'statusMenu.abort.nothing' }))
+
+    expect(confirmButton()).toBeDisabled()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'statusMenu.abort.noTime' })).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'statusMenu.abort.timeUnknown' })).toBeDisabled()
   })
 
   it('stays open and reports a refusal of the server', async () => {

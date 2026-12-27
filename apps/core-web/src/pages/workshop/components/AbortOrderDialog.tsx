@@ -28,10 +28,12 @@ function ChargeChoice({ abort }: { abort: AbortState }) {
   const rateId = useId()
   const minutes = abort.trackedMinutes
   const hasTime = Boolean(minutes)
+  // "No time clocked" is only true of a loaded 0, not of a preview that is missing.
+  const noTimeKey = minutes === 0 ? 'statusMenu.abort.noTime' : 'statusMenu.abort.timeUnknown'
   const hours = `${Math.floor((minutes ?? 0) / 60)}:${String((minutes ?? 0) % 60).padStart(2, '0')}`
   const options = [
     { value: 'NOTHING', label: t('statusMenu.abort.nothing'), disabled: false },
-    { value: 'TIME', label: hasTime ? t('statusMenu.abort.time', { hours }) : t('statusMenu.abort.noTime'), disabled: !hasTime },
+    { value: 'TIME', label: hasTime ? t('statusMenu.abort.time', { hours }) : t(noTimeKey), disabled: !hasTime },
   ] as const
 
   return (
@@ -60,6 +62,13 @@ function ChargeChoice({ abort }: { abort: AbortState }) {
   )
 }
 
+/** Loading and load errors block: without the preview neither the time nor the staged parts are known. */
+function blockedKey(abort: AbortState, missingBin: boolean) {
+  if (abort.returnParts.isLoadingPreview) return 'statusMenu.dialog.loadingReason' as const
+  if (abort.returnParts.previewError) return 'statusMenu.dialog.loadErrorReason' as const
+  return abort.missingReasonKey ?? (missingBin ? 'statusMenu.dialog.missingBinReason' as const : null)
+}
+
 /** "Stop work": reason, what to bill and where staged parts go (AUT-3202). The server re-checks every rule. */
 export function AbortOrderDialog({ abort }: { abort: AbortState }) {
   const { t } = useTranslation('workshop')
@@ -68,7 +77,7 @@ export function AbortOrderDialog({ abort }: { abort: AbortState }) {
   const { returnParts } = abort
   const previewReady = returnParts.hasStagedParts && !returnParts.isLoadingPreview && !returnParts.previewError
   const missingBin = hasUnchosenBin(previewReady, returnParts.stagedParts, returnParts.selectedLocations)
-  const key = abort.missingReasonKey ?? (missingBin ? 'statusMenu.dialog.missingBinReason' : null)
+  const key = blockedKey(abort, missingBin)
   const blocked = key ? t(key) : null
 
   return (

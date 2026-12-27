@@ -20,8 +20,10 @@ import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
 import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
 import { TaskTyreLink } from "./components/TaskTyreLink";
+import { WorkshopNote } from "./components/WorkshopNote";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
 import { GuardedInspectionChecklist } from "./components/GuardedInspectionChecklist";
+import { AddPickerlChecklistCard } from "./components/AddPickerlChecklistCard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
@@ -134,6 +136,8 @@ export function MechanicTaskDetailView({
 
       <VehicleNoticeBanner vehicleId={task.vehicle.id} />
 
+      <AddPickerlChecklistCard task={task} readOnly={capabilities.isDone} />
+
       <GuardedInspectionChecklist
         taskId={task.taskId}
         hasChecklist={hasChecklist}
@@ -141,6 +145,8 @@ export function MechanicTaskDetailView({
         fileCount={mediaUpload.waitingCount}
         noteState={diagnostics.saveState}
       />
+
+      <WorkshopNote note={task.workshopNote} />
 
       {task.reportedComplaint && (
         <Card>

@@ -1,5 +1,7 @@
 import { loadLineTaxContext } from '../invoices/line-tax-rate.js';
+import { clearStoppedMarker } from './workshop-order-abort.reopen.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { createPickerlInspection } from './workshop-pickerl.helpers.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
@@ -412,12 +414,17 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
       sequence:
         order.tasks.reduce((max, t) => Math.max(max, t.sequence), 0) + 1,
       scheduled_date: scheduledDate,
+      ...(dto.isPickerl ? { is_pickerl: true } : {}),
       ...(params.fromRecall ? await recallTaskFields(tx, tenantId) : {}),
     },
     include: {
       line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
     },
   });
+
+  if (dto.isPickerl) {
+    await createPickerlInspection(tx, { tenantId, orderId, taskId: task.id });
+  }
 
   const allTaskStatuses = [...order.tasks.map((t) => t.status), task.status];
   const nextOrderStatus = deriveOrderStatus(allTaskStatuses, order.status);
@@ -570,6 +577,17 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
         'Tasks with reservation or inventory activity cannot be hard-deleted.',
     });
   }
+
+  // AUT-3204: the checklist goes with its task. The key's SET NULL would also null tenant_id and fail, and an
+  // orphaned checklist would keep the order counting as an open §57a order.
+  await tx.workshopInspection.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      workshop_order_id: orderId,
+      workshop_order: { site_id: siteId },
+    },
+  });
 
   const deleteResult = await tx.workshopTask.deleteMany({
     where: {
@@ -833,7 +851,13 @@ export async function executeApplyDerivedOrderStatus(params: {
   } = params;
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    select: { status: true, car_with_customer_since: true },
+    select: {
+      status: true,
+      car_with_customer_since: true,
+      aborted_at: true,
+      abort_reason: true,
+      abort_charge: true,
+    },
   });
   if (!order) {
     throw new NotFoundException(`Workshop order ${orderId} not found`);
@@ -873,6 +897,11 @@ export async function executeApplyDerivedOrderStatus(params: {
       error,
       siteId,
     });
+  }
+
+  // AUT-3202: a stopped order that takes work again is no longer stopped.
+  if (order.aborted_at && !completes) {
+    await clearStoppedMarker(tx, { tenantId, siteId, orderId }, order);
   }
 
   await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {

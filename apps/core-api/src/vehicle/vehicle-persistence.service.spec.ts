@@ -518,7 +518,7 @@ describe('VehiclePersistenceService', () => {
         site: { select: { name: true } },
         scheduled_start_at: true,
         tasks: {
-          where: { tenant_id: tenantId, title: '§57a Begutachtung' },
+          where: { tenant_id: tenantId, is_pickerl: true },
           orderBy: { createdAt: 'asc' },
           take: 1,
           select: { id: true, status: true },

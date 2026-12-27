@@ -177,6 +177,9 @@ export const useUpdateWorkshopOrder = () => {
 type UpdateWorkshopOrderNotesVariables = {
   id: string
   notes?: string
+  /** AUT-3207: note to the workshop. */
+  workshopNote?: string
+  expectedWorkshopNote?: string
   reportedIssue?: string
   /** AUT-1938: null clears the priority. */
   priority?: WorkshopOrder['priority']
@@ -196,15 +199,17 @@ const updateWorkshopOrderNotesOptimistic = optimisticMutationOptions<WorkshopOrd
   queryKey: (variables) => workshopKeys.detail(variables.id),
   mutationKey: [...workshopKeys.all, 'order-notes'],
   entityId: (variables) => variables.id,
-  apply: (order, { notes, reportedIssue, priority }) => ({
+  apply: (order, { notes, workshopNote, reportedIssue, priority }) => ({
     ...order,
     ...(notes !== undefined && { notes }),
+    ...(workshopNote !== undefined && { workshop_note: workshopNote }),
     ...(reportedIssue !== undefined && { reportedIssue }),
     ...(priority !== undefined && { priority }),
   }),
-  revert: (order, { notes, reportedIssue, priority }, snapshot) => ({
+  revert: (order, { notes, workshopNote, reportedIssue, priority }, snapshot) => ({
     ...order,
     ...(notes !== undefined && { notes: snapshot.notes }),
+    ...(workshopNote !== undefined && { workshop_note: snapshot.workshop_note }),
     ...(reportedIssue !== undefined && { reportedIssue: snapshot.reportedIssue }),
     ...(priority !== undefined && { priority: snapshot.priority }),
   }),
