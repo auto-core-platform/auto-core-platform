@@ -131,7 +131,8 @@ export class RegisterReceiptService {
       siteId,
       movement.register_id,
     );
-    if (!hasReceipt(movement.signing_state)) {
+    // Cash movements without a customer have no receipt.
+    if (!hasReceipt(movement.signing_state) || !movement.request_body) {
       throw refuse(
         'REGISTER_RECEIPT_NOT_AVAILABLE',
         'No receipt exists for this entry yet.',

@@ -7,6 +7,7 @@ import type { MechanicTaskDetail } from '@/api/mechanic'
 import type { TaskHeaderActionHandlers, TaskHeaderActionState } from '../task-capabilities'
 import { TaskHeaderActions } from './TaskHeaderActions'
 import { TaskLaborTime } from './TaskLaborTime'
+import { TaskLastPause } from './TaskLastPause'
 
 type TaskHeaderProps = {
   task: MechanicTaskDetail
@@ -36,7 +37,7 @@ export function TaskHeader({
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-2xl font-semibold tracking-tight">{task.taskTitle}</h1>
             <StatusBadge status={task.taskStatus} />
@@ -45,6 +46,7 @@ export function TaskHeader({
           <p className="text-muted-foreground text-sm mt-0.5">
             {t('mechanic.taskDetail.header.order', { orderNumber: task.orderNumber })}
           </p>
+          <TaskLastPause task={task} />
           <div className="mt-2">
             <TaskLaborTime task={task} isDone={isDone} />
           </div>

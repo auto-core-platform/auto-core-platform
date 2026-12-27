@@ -10,6 +10,7 @@ import { createMockInventoryCount, createMockInventoryCountLine, createMockInven
 import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import type { InventoryCountPostingPreview } from '../src/api/inventory-counts'
 
 // Pages next to the counts that some tests open; a mock in the test wins.
 test.beforeEach(async ({ page }) => {
@@ -84,7 +85,7 @@ function protocolOf(count: MockCount) {
       balanceValue: sum(differences),
     },
     unvaluedCount: 0, uncountedCount: lines.filter((line) => line.countKind === 'NOT_COUNTED').length,
-    assumedZeroCount: lines.filter((line) => line.countKind === 'ASSUMED_ZERO').length, recountMissingCount: 0,
+    assumedZeroCount: lines.filter((line) => line.countKind === 'ASSUMED_ZERO').length, recountMissingCount: 0, notBookedCount: 0,
   }
 }
 
@@ -95,8 +96,9 @@ type Mock = {
   completeBodies: unknown[]
   blockPost: boolean | string
   forceUncounted: boolean
-  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[] } | 'fail'
+  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[]; blocked?: InventoryCountPostingPreview['blocked']; blockedValue?: string } | 'fail'
   recounts: string[][]
+  postBodies: unknown[]
   cancelBodies: unknown[]
 }
 
@@ -142,6 +144,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     preview: options.preview ?? { positionCount: 2, totalValue: '122', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
     recounts: [],
     cancelBodies: [],
+    postBodies: [],
   }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await ensureDefaultScopeContextHandshake(page)
@@ -167,7 +170,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
     if (key === `GET /${COUNT_ID}/protocol`) return route.fulfill(json(protocolOf(mock.count)))
     if (key === `GET /${COUNT_ID}/posting-preview`) {
-      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], alreadyBooked: [], ...mock.preview }))
+      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], alreadyBooked: [], blocked: [], blockedValue: '0', ...mock.preview }))
     }
     if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
     else if (key === `POST /${COUNT_ID}/complete`) {
@@ -195,6 +198,9 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
         return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines }, 422))
       }
       mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
+      const body = request.postDataJSON() as { recountLineIds?: string[] } | null
+      mock.postBodies.push(body)
+      if (body?.recountLineIds?.length) return route.fulfill(json({ ...mock.count, recountCount: { id: 'count-2', countNumber: 'IV-2026-0002' } }))
     } else if (key === `POST /${COUNT_ID}/cancel`) {
       const body = request.postDataJSON() as { reason?: string } | null
       mock.cancelBodies.push(body)
@@ -518,6 +524,37 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
     await expect(page.getByText(DE_STATUS.POSTED, { exact: true }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
+  })
+
+  test('AUT-3152: a line below reserved is named with its order before booking and the others are booked at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    const mock = await mockCounts(page, countIn('COMPLETED'), {
+      preview: {
+        positionCount: 1,
+        totalValue: '-5',
+        effectiveDate: '2026-12-05',
+        movementsSinceEffectiveDate: 0,
+        blockedValue: '-92',
+        blocked: [{ lineId: 'count-line-2', sku: 'BRAKE-02', locationCode: 'BIN-B2', reservedQuantity: '4', quantityAfterPosting: '2', orders: [{ kind: 'WORKSHOP', orderId: 'wo-1', orderNumber: 'WO-2026-0070', quantity: '4' }] }],
+      },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    const dialog = page.getByRole('dialog')
+    const panel = dialog.getByTestId('inventory-count-reserved-blocked')
+    await expect(panel).toContainText('BRAKE-02 @ BIN-B2')
+    await expect(panel.getByRole('link', { name: /WO-2026-0070/ })).toHaveAttribute('href', '/workshop/orders/wo-1')
+    expect(await controlsShorterThan44(panel)).toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await attach(page, testInfo, 'inventory-count-post-reserved-blocked-de-375')
+
+    await dialog.getByRole('button', { name: deInventory.inventoryCounts.post.postOthers, exact: true }).click()
+    await expect(page.getByText(/IV-2026-0002/)).toBeVisible()
+    expect(mock.postBodies).toEqual([{ recountLineIds: ['count-line-2'] }])
+    expect(errors).toEqual([])
   })
 
   test('AUT-2113: line and dialog show the same booked value with its source', async ({ page }, testInfo) => {
@@ -2674,5 +2711,71 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
     await firstLine.getByRole('button', { name: T.detail.enter, exact: true }).click()
     await expect(page.getByText('Der Zählzeitpunkt muss zwischen dem Öffnen der Inventur und jetzt liegen.')).toBeVisible()
     await attach(page, testInfo, 'inventory-count-counted-at-error-de-1280')
+  })
+})
+
+test.describe('Inventory counts: scan into the quantity field (AUT-3158)', () => {
+  // A blind count, so the screenshots also show that the confirmation names no expected quantity.
+  const lines = () => [
+    createMockInventoryCountLine({ id: 'count-line-1', sku: '0986494123', itemName: 'Brake Pad Set', locationCode: 'WH-VIE-01-A01', expectedQtySnapshot: null }),
+    createMockInventoryCountLine({ id: 'count-line-2', sku: '12345', itemName: 'Oil Filter', locationCode: 'BIN-B2', expectedQtySnapshot: null }),
+  ]
+  const quantityOf = (page: Page, sku: string, location: string) =>
+    page.getByLabel(T.detail.countedAria.replace('{{sku}}', sku).replace('{{location}}', location))
+  const message = (text: string, sku: string) => text.replace('{{sku}}', sku)
+  /** A handheld scanner: the code at 4 ms per character, then Enter. */
+  const scan = async (page: Page, code: string) => {
+    await page.keyboard.type(code, { delay: 4 })
+    await page.keyboard.press('Enter')
+  }
+
+  async function openAndScanFirst(page: Page) {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const mock = await mockCounts(page, countIn('COUNTING', { blindCount: true, lines: lines(), lineCount: 2, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByLabel(T.detail.searchPlaceholder).focus()
+    await scan(page, '0986494123')
+    await expect(quantityOf(page, '0986494123', 'WH-VIE-01-A01')).toBeFocused()
+    return mock
+  }
+
+  test('two scans in a row save no quantity and name the open position (375px)', async ({ page }, testInfo) => {
+    const flow = collectFlowErrors(page)
+    const mock = await openAndScanFirst(page)
+
+    await scan(page, '12345')
+
+    await expect(page.getByText(message(T.detail.scanQuantityMissing, '0986494123'))).toBeVisible()
+    await expect(quantityOf(page, '12345', 'BIN-B2')).toBeFocused()
+    await expect(quantityOf(page, '12345', 'BIN-B2')).toHaveValue('')
+    expect(mock.calls.filter((call) => call.startsWith('POST'))).toEqual([])
+    expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-count-second-scan-de-375')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('a conspicuous quantity keeps the focus until it is entered again (375px)', async ({ page }, testInfo) => {
+    const flow = collectFlowErrors(page)
+    const mock = await openAndScanFirst(page)
+    await scan(page, '12345')
+    const quantity = quantityOf(page, '12345', 'BIN-B2')
+    await expect(quantity).toBeFocused()
+
+    await page.keyboard.type('25', { delay: 80 })
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByText(message(T.detail.confirmImplausible, '12345'))).toBeVisible()
+    await expect(quantity).toBeFocused()
+    await scan(page, '0986494123')
+    await expect(page.getByText(message(T.detail.scanUnconfirmed, '12345'))).toBeVisible()
+    await expect(quantity).toBeFocused()
+    await expect(quantity).toHaveValue('')
+    await attach(page, testInfo, 'inventory-count-confirm-quantity-de-375')
+
+    await page.keyboard.type('25', { delay: 80 })
+    await page.keyboard.press('Enter')
+    await expect(page.getByLabel(T.detail.searchPlaceholder)).toBeFocused()
+    await expect.poll(() => mock.calls.filter((call) => call.startsWith('POST'))).toHaveLength(2)
+    expect(flow.errors).toEqual([])
   })
 })

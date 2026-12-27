@@ -27,8 +27,8 @@ export class InventoryCountProtocolLineDto {
     string | null;
   @ApiProperty({ enum: ['COUNTED', 'ASSUMED_ZERO', 'NOT_COUNTED'] })
   countKind!: 'COUNTED' | 'ASSUMED_ZERO' | 'NOT_COUNTED';
-  @ApiProperty({ enum: ['NONE', 'DONE', 'MISSING'] })
-  recount!: 'NONE' | 'DONE' | 'MISSING';
+  @ApiProperty({ enum: ['NONE', 'DONE', 'MISSING', 'NOT_BOOKED'] })
+  recount!: 'NONE' | 'DONE' | 'MISSING' | 'NOT_BOOKED';
   @ApiPropertyOptional({ type: String, nullable: true }) countedByName!:
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) countedAt!:
@@ -85,4 +85,5 @@ export class InventoryCountProtocolDto {
   @ApiProperty() uncountedCount!: number;
   @ApiProperty() assumedZeroCount!: number;
   @ApiProperty() recountMissingCount!: number;
+  @ApiProperty() notBookedCount!: number;
 }

@@ -118,6 +118,9 @@ export class InventoryCountProtocolService {
           countedAt: entry.counted_at,
         })),
         recountMissing: line.recount_missed,
+        notBooked:
+          count.status === InventoryCountStatus.POSTED &&
+          line.recount_requested,
       }));
     return {
       ...headerOf(count),

@@ -5,8 +5,11 @@ import Decimal = Prisma.Decimal;
 /** How a line's quantity came about (AUT-3164). */
 export type ProtocolCountKind = 'COUNTED' | 'ASSUMED_ZERO' | 'NOT_COUNTED';
 
-/** NONE: one count. DONE: counted again. MISSING: a requested recount was never entered. */
-export type ProtocolRecount = 'NONE' | 'DONE' | 'MISSING';
+/**
+ * NONE: one count. DONE: counted again. MISSING: a requested recount was never entered.
+ * NOT_BOOKED: posting left the line out and moved it into a follow-up recount (AUT-3152).
+ */
+export type ProtocolRecount = 'NONE' | 'DONE' | 'MISSING' | 'NOT_BOOKED';
 
 /** FIXED at posting, PROVISIONAL before it, NOT_RECORDED for counts posted before values were kept. */
 export type ProtocolValuation = 'FIXED' | 'PROVISIONAL' | 'NOT_RECORDED';
@@ -34,6 +37,7 @@ export interface ProtocolLineInput {
     countedAt: Date;
   }[];
   recountMissing: boolean;
+  notBooked: boolean;
 }
 
 export interface ProtocolLine {
@@ -71,6 +75,7 @@ function countKindOf(line: ProtocolLineInput): ProtocolCountKind {
 }
 
 function recountOf(line: ProtocolLineInput): ProtocolRecount {
+  if (line.notBooked) return 'NOT_BOOKED';
   if (line.recountMissing) return 'MISSING';
   return line.entries.length > 1 ? 'DONE' : 'NONE';
 }
@@ -166,6 +171,8 @@ export function buildProtocolLines(
     assumedZeroCount: lines.filter((line) => line.countKind === 'ASSUMED_ZERO')
       .length,
     recountMissingCount: lines.filter((line) => line.recount === 'MISSING')
+      .length,
+    notBookedCount: lines.filter((line) => line.recount === 'NOT_BOOKED')
       .length,
   };
   if (!options.valuesVisible) {

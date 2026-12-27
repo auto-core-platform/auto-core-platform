@@ -24,6 +24,7 @@ function line(overrides: Partial<ProtocolLineInput> = {}): ProtocolLineInput {
     value: { unitValue: D('4.1234'), valueSource: 'AVG' },
     entries: [entry()],
     recountMissing: false,
+    notBooked: false,
     ...overrides,
   };
 }
@@ -78,6 +79,20 @@ describe('buildProtocolLines (AUT-3164)', () => {
       recountMissingCount: 1,
       uncountedCount: 1,
     });
+  });
+
+  it('marks a line that posting left out for a follow-up recount (AUT-3152)', () => {
+    const result = buildProtocolLines(
+      [line({ notBooked: true, difference: null })],
+      visible,
+    );
+
+    expect(result.lines[0]).toMatchObject({
+      recount: 'NOT_BOOKED',
+      differenceValue: null,
+      stockValue: '81.46',
+    });
+    expect(result.notBookedCount).toBe(1);
   });
 
   it('counts lines without a valuation basis and leaves them out of the total', () => {

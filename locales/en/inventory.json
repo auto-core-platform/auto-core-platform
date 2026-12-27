@@ -160,7 +160,8 @@
     "lowStock": "Low stock",
     "notAvailable": "N/A",
     "onOrderPurchaseOrder": "Order {{number}}",
-    "onOrderTransfer": "Transfer {{number}}"
+    "onOrderTransfer": "Transfer {{number}}",
+    "showInactive": "Show inactive"
   },
   "bulk": {
     "heading": "Selection",
@@ -529,6 +530,10 @@
       "recountBadge": "Recount requested",
       "implausibleBadge": "Conspicuous: please recount",
       "implausibleConfirm": "Entering the same quantity again confirms it.",
+      "scanQuantityMissing": "Quantity for {{sku}} is missing",
+      "scanUnconfirmed": "Confirm the quantity for {{sku}} first",
+      "scanWhileSaving": "Saving {{sku}}. Scan again.",
+      "confirmImplausible": "Conspicuous: confirm quantity for {{sku}}",
       "unvalued": "No value",
       "valueSource": {
         "AVG": "Avg net cost",
@@ -550,7 +555,8 @@
       "sorts": {
         "default": "Default",
         "value": "Difference value"
-      }
+      },
+      "recountSkippedBadge": "Not posted – recount"
     },
     "post": {
       "success_one": "{{count}} correction posted.",
@@ -573,7 +579,17 @@
       "shortage_other": "Shortage ({{count}} lines)",
       "topDeviations": "Largest deviations",
       "postingAction": "Posting…",
-      "postingProgress": "Posting differences…"
+      "postingProgress": "Posting differences…",
+      "reservedBlocked_one": "{{count}} line below reserved, goes to a recount.",
+      "reservedBlocked_other": "{{count}} lines below reserved, go to a recount.",
+      "reservedDifference_one": "{{total}} differences, {{count}} blocked ({{value}}, not in balance).",
+      "reservedDifference_other": "{{total}} differences, {{count}} blocked ({{value}}, not in balance).",
+      "reservedLine": "Reserved {{reserved}}, after posting {{after}}",
+      "orderWorkshop": "Workshop order {{number}} ({{quantity}})",
+      "orderSales": "Sales order {{number}} ({{quantity}})",
+      "postOthers": "Post others",
+      "recountCreated": "Recount {{number}} created.",
+      "openRecount": "Open"
     },
     "finish": {
       "title": "Report count as done?",
@@ -678,7 +694,8 @@
       },
       "recount": {
         "DONE": "Recounted",
-        "MISSING": "Missing"
+        "MISSING": "Missing",
+        "NOT_BOOKED": "Not booked, recount"
       },
       "summary": {
         "stockValue": "Total stock value (€)",
@@ -688,7 +705,8 @@
         "unvalued": "Lines without value",
         "uncounted": "Not counted",
         "assumedZero": "Assumed 0",
-        "recountMissing": "Recount missing"
+        "recountMissing": "Recount missing",
+        "notBooked": "Not booked"
       }
     },
     "summary": {
@@ -1543,6 +1561,28 @@
     "no": "No",
     "infoLabel": "About core and deposit",
     "info": "Work orders propose a core charge line for exchange parts, and in Germany a EUR 7.50 gross deposit for starter batteries."
+  },
+  "lifecycle": {
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "deactivateTitle": "Deactivate {{sku}}?",
+    "deactivateText": "Sellable while in stock, not orderable.",
+    "reactivateTitle": "Reactivate {{sku}}?",
+    "reactivateText": "Back in search, pickers and orders.",
+    "deleteTitle": "Delete {{sku}}?",
+    "deleteText": "Only without bookings, positions or orders.",
+    "stock": "Stock left",
+    "reserved": "Reserved",
+    "openOrders": "Open orders",
+    "openOrdersValue": "{{orders}} ({{quantity}})",
+    "loadFailed": "Stock data not loaded.",
+    "failed": "Not saved.",
+    "deactivated": "Part deactivated",
+    "reactivated": "Part reactivated",
+    "deleted": "Part deleted",
+    "skuInactive": "{{sku}} is inactive.",
+    "heading": "Part"
   },
   "labels": {
     "print": "Print label",

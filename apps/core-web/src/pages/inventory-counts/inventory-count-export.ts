@@ -18,7 +18,7 @@ type ColumnKey =
   | 'location' | 'sku' | 'item' | 'unit' | 'expected' | 'counted' | 'difference' | 'unitValue'
   | 'stockValue' | 'differenceValue' | 'source' | 'countKind' | 'recount' | 'counter' | 'countedAt'
 type HeadKey = 'number' | 'description' | 'company' | 'site' | 'scope' | 'effectiveDate' | 'status' | 'opened' | 'completed' | 'posted' | 'counters' | 'valuation'
-type SummaryKey = 'stockValue' | 'surplus' | 'shortage' | 'balance' | 'unvalued' | 'uncounted' | 'assumedZero' | 'recountMissing'
+type SummaryKey = 'stockValue' | 'surplus' | 'shortage' | 'balance' | 'unvalued' | 'uncounted' | 'assumedZero' | 'recountMissing' | 'notBooked'
 
 type Column = {
   key: ColumnKey
@@ -106,6 +106,7 @@ function summaryRows(protocol: InventoryCountProtocol, t: T): [string, string][]
     [label('uncounted'), String(protocol.uncountedCount)],
     [label('assumedZero'), String(protocol.assumedZeroCount)],
     [label('recountMissing'), String(protocol.recountMissingCount)],
+    [label('notBooked'), String(protocol.notBookedCount)],
   ]
 }
 

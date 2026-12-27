@@ -27,7 +27,7 @@ function protocol(overrides: Partial<InventoryCountProtocol> = {}): InventoryCou
     postedAt: '2026-12-31T11:00:00.000Z', postedByName: 'Cleo', counterNames: ['Ana', 'Ben'], valuation: 'FIXED', valuesVisible: true,
     lines: [line()],
     totals: { stockValue: '81.46', surplusValue: '0.00', shortageValue: '-1.01', balanceValue: '-1.01' },
-    unvaluedCount: 0, uncountedCount: 0, assumedZeroCount: 0, recountMissingCount: 0,
+    unvaluedCount: 0, uncountedCount: 0, assumedZeroCount: 0, recountMissingCount: 0, notBookedCount: 0,
     ...overrides,
   }
 }
@@ -64,6 +64,13 @@ describe('inventory protocol (AUT-3164)', () => {
     expect(rows.find((row) => row.includes('OIL'))).toEqual(expect.arrayContaining(['Als 0 angenommen', 'Fehlt']))
     expect(rows.find((row) => row.includes('OIL'))).not.toContain('Ben')
     expect(flat(rows)).toMatchObject({ 'Als 0 angenommen': '1', 'Nachzählung fehlt': '1' })
+  })
+
+  it('marks a line posting left out for a recount (AUT-3152)', () => {
+    const rows = rowsOf(protocol({ lines: [line({ recount: 'NOT_BOOKED', difference: null, differenceValue: null })], notBookedCount: 1 }))
+
+    expect(rows.find((row) => row.includes('OIL'))).toContain('Nicht gebucht, Nachzählung')
+    expect(flat(rows)['Nicht gebucht']).toBe('1')
   })
 
   it('has no value columns or value sums without the right to purchase prices', () => {

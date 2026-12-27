@@ -26,7 +26,17 @@ import {
   planInventoryCountPosting,
   type CountPostingBlockedLine,
   type CountPostingLineInput,
+  type CountPostingPlan,
+  type CountPostingReservedLine,
 } from './inventory-count-posting.plan.js';
+import {
+  loadBlockingOrders,
+  type BlockingOrder,
+} from './inventory-count-blocking-orders.js';
+import {
+  createRecountCount,
+  type RecountCountRef,
+} from './inventory-count-recount-followup.js';
 import {
   loadStagedQuantitiesByLineKey,
   stagingLineKey,
@@ -79,6 +89,25 @@ function blockedBelowReserved(
     blocked,
   );
 }
+
+/** Refuses what posting must not book: doubled differences, and reserved shortages the user did not send to a recount. */
+function assertPostable(
+  countNumber: string,
+  plan: CountPostingPlan,
+  recountLineIds: readonly string[],
+): void {
+  if (plan.alreadyBooked.length > 0) {
+    throw alreadyBookedByOtherCount(countNumber, plan.alreadyBooked);
+  }
+  const acknowledged = new Set(recountLineIds);
+  if (plan.blocked.some((line) => !acknowledged.has(line.lineId))) {
+    throw blockedBelowReserved(countNumber, plan.blocked);
+  }
+}
+
+export type PreviewBlockedLine = CountPostingReservedLine & {
+  orders: BlockingOrder[];
+};
 
 /** Another stocktake already posted these bins after they were counted: posting would book the difference twice. */
 function alreadyBookedByOtherCount(
@@ -333,11 +362,16 @@ export class InventoryCountPostingService {
     access: CountAccess,
     countId: string,
     userId: string | null,
-  ): Promise<void> {
+    recountLineIds: readonly string[] = [],
+  ): Promise<RecountCountRef | null> {
     for (let attempt = 1; ; attempt += 1) {
       try {
-        await this.postInTransaction(access, countId, userId);
-        return;
+        return await this.postInTransaction(
+          access,
+          countId,
+          userId,
+          recountLineIds,
+        );
       } catch (error) {
         const retry =
           error instanceof StockRowsAppearedError ||
@@ -353,9 +387,10 @@ export class InventoryCountPostingService {
     access: CountAccess,
     countId: string,
     userId: string | null,
-  ): Promise<void> {
+    recountLineIds: readonly string[],
+  ): Promise<RecountCountRef | null> {
     const { tenantId } = access;
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await assertFourEyes(tx, access, countId, userId);
       await transitionInventoryCount(
         tx,
@@ -367,7 +402,7 @@ export class InventoryCountPostingService {
       );
       const count = await tx.inventoryCount.findFirstOrThrow({
         where: { id: countId, tenant_id: tenantId, site_id: access.siteId },
-        select: { count_number: true, site_id: true },
+        select: { count_number: true, site_id: true, blind_count: true },
       });
       const inputs = await this.loadPostingInputs(
         tx,
@@ -377,12 +412,7 @@ export class InventoryCountPostingService {
         true,
       );
       const plan = planInventoryCountPosting(inputs);
-      if (plan.alreadyBooked.length > 0) {
-        throw alreadyBookedByOtherCount(count.count_number, plan.alreadyBooked);
-      }
-      if (plan.blocked.length > 0) {
-        throw blockedBelowReserved(count.count_number, plan.blocked);
-      }
+      assertPostable(count.count_number, plan, recountLineIds);
       // Every counted line, not only the differing ones: the protocol fixes the value of the whole stock.
       const costs = await this.costs.resolve(
         tx,
@@ -420,6 +450,20 @@ export class InventoryCountPostingService {
         }),
         tx,
       );
+      const recount =
+        plan.blocked.length > 0
+          ? await createRecountCount(
+              tx,
+              access,
+              {
+                id: countId,
+                countNumber: count.count_number,
+                blindCount: count.blind_count,
+              },
+              plan.blocked,
+              userId,
+            )
+          : null;
       await this.audit.recordTenantMutation(
         {
           entityType: 'INVENTORY_COUNT',
@@ -429,10 +473,13 @@ export class InventoryCountPostingService {
           after: {
             countNumber: count.count_number,
             adjustments: plan.rows.length,
+            recountCountNumber: recount?.countNumber,
+            recountLineIds: plan.blocked.map((line) => line.lineId),
           },
         },
         tx,
       );
+      return recount;
     }, POSTING_TRANSACTION_OPTIONS);
   }
 
@@ -449,6 +496,8 @@ export class InventoryCountPostingService {
       effectiveDate: string;
       movementsSinceEffectiveDate: number;
       alreadyBooked: CountPostingBlockedLine[];
+      blocked: PreviewBlockedLine[];
+      blockedValue: Decimal;
     }
   > {
     const { tenantId, siteId } = access;
@@ -469,17 +518,16 @@ export class InventoryCountPostingService {
       siteId,
       false,
     );
-    const { rows, alreadyBooked } = planInventoryCountPosting(inputs);
+    const { rows, blocked, alreadyBooked } = planInventoryCountPosting(inputs);
     const costs = await this.costs.resolve(
       this.prisma,
       tenantId,
       siteId,
-      rows.map((row) => row.itemId),
+      [...rows, ...blocked].map((row) => row.itemId),
     );
-    const summary = summarizePostingValues(
-      rows,
-      (itemId) => costs.get(itemId)?.unitCost,
-    );
+    const unitCostOf = (itemId: string) => costs.get(itemId)?.unitCost;
+    const summary = summarizePostingValues(rows, unitCostOf);
+    const ordersOf = await loadBlockingOrders(this.prisma, access, blocked);
     const dayAfterEffective = new Date(count.effective_date);
     dayAfterEffective.setUTCDate(dayAfterEffective.getUTCDate() + 1);
     // Posting books "now" (ADR §8): movements after the Stichtag day sit between the count date and the booking.
@@ -497,6 +545,8 @@ export class InventoryCountPostingService {
       effectiveDate: count.effective_date.toISOString().slice(0, 10),
       movementsSinceEffectiveDate,
       alreadyBooked,
+      blocked: blocked.map((line) => ({ ...line, orders: ordersOf(line) })),
+      blockedValue: summarizePostingValues(blocked, unitCostOf).totalValue,
     };
   }
 
@@ -564,6 +614,7 @@ export class InventoryCountPostingService {
           catalog_item_id: true,
           location_id: true,
           counted_qty: true,
+          recount_requested: true,
         },
       }),
       this.prisma.inventoryTransaction.groupBy({
@@ -586,6 +637,8 @@ export class InventoryCountPostingService {
     );
     const states = new Map<string, CountLineState>();
     for (const line of lines) {
+      // Left out of posting and sent to a recount (AUT-3152): nothing was booked.
+      if (line.recount_requested) continue;
       const difference =
         bookedByKey.get(`${line.catalog_item_id}|${line.location_id}`) ??
         new Decimal(0);

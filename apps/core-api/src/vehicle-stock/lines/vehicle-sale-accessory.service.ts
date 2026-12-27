@@ -9,6 +9,7 @@ import { loadFreeStock } from '../../sales/counter-parts/counter-parts.loader.js
 import { priceParts } from '../../parts-pricing/parts-pricing.load.js';
 import { loadSiteVatRate } from '../vehicle-sale-vat.js';
 import type { VehicleSaleAccessoryDto } from '../dto/vehicle-sale-internal-order.dto.js';
+import { onlyVisibleCatalogItems } from '../../inventory/catalog-item-lifecycle.js';
 
 const RESULT_LIMIT = 20;
 
@@ -54,7 +55,10 @@ export class VehicleSaleAccessoryService {
       'Vehicle sale site ownership is required',
     );
     const items = await this.prisma.catalogItem.findMany({
-      where: searchWhere(tenantId, search?.trim() ?? ''),
+      where: onlyVisibleCatalogItems(
+        tenantId,
+        searchWhere(tenantId, search?.trim() ?? ''),
+      ),
       select: { id: true, sku: true, name: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: RESULT_LIMIT,

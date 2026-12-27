@@ -3,7 +3,7 @@ import * as React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
+import { getSelectionPaletteSections } from '@/features/actions/selection-palette-store'
 import { accessForRole } from '@/access/test-access'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -188,9 +188,9 @@ describe('InventoryLedgerPage', () => {
 
   it('publishes Umlagern to Cmd+K for the open article and opens the dialog', () => {
     renderPage()
-    const section = getSelectionPaletteSection()
-    expect(section?.items.map((entry) => entry.label)).toEqual([deInventory.moveStock.action, deInventory.labels.print])
-    act(() => section?.items[0].onSelect())
+    const entries = () => getSelectionPaletteSections().flatMap((section) => section.items)
+    expect(entries().map((entry) => entry.label)).toEqual(expect.arrayContaining([deInventory.moveStock.action, deInventory.labels.print]))
+    act(() => entries().find((entry) => entry.label === deInventory.moveStock.action)?.onSelect())
     expect(screen.getByRole('dialog', { name: deInventory.moveStock.title })).toBeVisible()
   })
 
@@ -208,7 +208,8 @@ describe('InventoryLedgerPage', () => {
 
   it('AUT-3144: the Strg+K entry opens the label dialog', () => {
     renderPage()
-    act(() => getSelectionPaletteSection()?.items.at(-1)?.onSelect())
+    const entries = getSelectionPaletteSections().flatMap((section) => section.items)
+    act(() => entries.find((entry) => entry.label === deInventory.labels.print)?.onSelect())
     expect(screen.getByRole('dialog', { name: deInventory.labels.title })).toBeVisible()
   })
 

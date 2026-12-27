@@ -46,7 +46,17 @@
     "openTemplateSettings": "Publish template",
     "textsNotLoaded": "Consent text not loaded yet",
     "grantNoneSelected": "Tick at least one box",
-    "goToContact": "Go to contact details"
+    "goToContact": "Go to contact details",
+    "newAddress": {
+      "title": {
+        "email": "Consent for the new e-mail address?",
+        "phone": "Consent for the new number?"
+      },
+      "question": "Does the customer agree for this one too?",
+      "agree": "Agrees",
+      "decline": "No",
+      "loadFailed": "Consent not checked"
+    }
   },
   "search": {
     "selectPlaceholder": "Select customer…",
@@ -671,6 +681,7 @@
     "totalCredits": "credits {{amount}}",
     "blockedSummaryNoAmount": "Erasure blocked. Open items: {{count}}",
     "readyToEraseHint": "No open items. Personal data can now be anonymized.",
+    "dataReturned": "Holds data again. Erase it once more.",
     "readyBanner": "Erasure now possible – confirm to execute.",
     "pendingSummary": "Erasure scheduled on {{requestedAt}}. Response due: {{dueAt}}.",
     "marketingLocked": "Marketing locked",

@@ -23,11 +23,13 @@ import type {
   AddInventoryCountLinesDto,
   CompleteInventoryCountDto,
   CreateInventoryCountDto,
+  PostInventoryCountDto,
   RequestInventoryRecountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
 import type {
   InventoryCountPostingPreviewDto,
+  InventoryCountPostResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
 import {
@@ -436,11 +438,19 @@ export class InventoryCountService {
     return this.load(this.prisma, access, id);
   }
 
-  async post(id: string): Promise<InventoryCountResponseDto> {
+  async post(
+    id: string,
+    dto: PostInventoryCountDto = {},
+  ): Promise<InventoryCountPostResponseDto> {
     const access = await this.access();
     const userId = await this.resolveUserId();
-    await this.posting.post(access, id, userId);
-    return this.load(this.prisma, access, id);
+    const recountCount = await this.posting.post(
+      access,
+      id,
+      userId,
+      dto.recountLineIds,
+    );
+    return { ...(await this.load(this.prisma, access, id)), recountCount };
   }
 
   async cancel(id: string, reason: string): Promise<InventoryCountResponseDto> {
@@ -545,6 +555,22 @@ export class InventoryCountService {
         locationCode: line.locationCode,
         bookedByCountNumber: line.bookedByCountNumber ?? '',
       })),
+      blocked: preview.blocked.map((line) => ({
+        lineId: line.lineId,
+        sku: line.sku,
+        locationCode: line.locationCode,
+        reservedQuantity: line.reservedQuantity.toString(),
+        quantityAfterPosting: line.currentOnHand
+          .add(line.difference)
+          .toString(),
+        orders: line.orders.map((order) => ({
+          kind: order.kind,
+          orderId: order.orderId,
+          orderNumber: order.orderNumber,
+          quantity: order.quantity.toString(),
+        })),
+      })),
+      blockedValue: preview.blockedValue.toString(),
       topDeviations: preview.topDeviations.map((row) => ({
         lineId: row.lineId,
         difference: row.difference.toString(),

@@ -41,6 +41,7 @@ export class VehicleNoticeContactService {
 
   async withContact<TRow extends ContactRow>(
     rows: TRow[],
+    siteId: string | null,
   ): Promise<Array<TRow & { customer: OpenVehicleNoticeCustomerDto | null }>> {
     const ids = [
       ...new Set(
@@ -66,7 +67,7 @@ export class VehicleNoticeContactService {
           email: true,
         },
       }),
-      this.consent.loadPhoneContactStateByCustomerIds(tenantId, ids),
+      this.consent.loadPhoneContactStateByCustomerIds(tenantId, ids, siteId),
     ]);
     const byId = new Map(customers.map((customer) => [customer.id, customer]));
     return rows.map((row) => {

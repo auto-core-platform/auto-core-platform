@@ -87,6 +87,7 @@ function createHarness(rows: Record<string, unknown>[] = []): Harness {
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     customer,
     agentProposal,
   } as unknown as PrismaService;

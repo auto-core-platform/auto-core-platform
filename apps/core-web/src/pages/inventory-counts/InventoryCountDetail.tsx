@@ -7,6 +7,7 @@ import { useAccess } from '@/access/use-access'
 import {
   useInventoryCount,
   useInventoryCountAction,
+  useIsCountLineImplausible,
   useReadInventoryCountStatus,
   useRequestInventoryRecount,
   type InventoryCount,
@@ -125,6 +126,7 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
   const access = useAccess()
   const canEnter = canEnterCounts(count.status, access)
   const queue = useInventoryCountEntryQueue(count.id)
+  const isImplausible = useIsCountLineImplausible(count.id)
   const recount = useRequestInventoryRecount(count.id)
   const { mutateAsync: requestRecount } = recount
   const onRequestRecount = useCallback((lineIds: string[]) => requestRecount(lineIds), [requestRecount])
@@ -160,6 +162,7 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
               canEnter,
               isWriting: recount.isPending,
               queued: queue.items,
+              isImplausible,
               onEnter: (line, quantity, sessionCountedAt) =>
                 queue.submit({ lineId: line.id, sku: line.sku, locationCode: line.locationCode, quantity, sessionCountedAt }),
             }}
@@ -254,7 +257,7 @@ export default function InventoryCountDetail() {
         onComplete={() => actionMutation.mutateAsync('complete')}
       />
       <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
-      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
+      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={(recountLineIds) => actionMutation.mutateAsync({ action: 'post', recountLineIds })} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
       <PrintSheet count={count} protocol={protocolSheet} />
     </div>
   )

@@ -22,6 +22,7 @@ import { PURCHASE_ORDER_ITEMS_ORDERED } from '../purchase/purchase-order-item-or
 import { REQUISITION_SLICE_STATUSES } from './parts-requisition-lifecycle.types.js';
 import { validateRequisitionPoItems } from './parts-requisition-lifecycle.validation.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
+import { assertCatalogItemsOrderable } from '../inventory/catalog-item-lifecycle.js';
 
 export type RequisitionPurchaseOrderInput =
   CreateRequisitionPurchaseOrderDto & {
@@ -107,6 +108,15 @@ export async function executeCreateRequisitionPurchaseOrder(
 ): Promise<PurchaseOrderWithRelations> {
   const reservationById = new Map(
     reservations.map((reservation) => [reservation.id, reservation]),
+  );
+
+  await assertCatalogItemsOrderable(
+    tx,
+    tenantId,
+    reservations.flatMap(
+      (reservation) =>
+        reservation.workshop_task_line_item.catalog_item_id ?? [],
+    ),
   );
 
   const purchaseOrder = dto.purchaseOrderId
