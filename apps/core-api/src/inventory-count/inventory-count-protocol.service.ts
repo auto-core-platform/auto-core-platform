@@ -1,9 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import {
-  InventoryCountStatus,
-  Prisma,
-  StockAdjustmentReason,
-} from '@prisma/client';
+import { InventoryCountStatus, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveActorLabel } from '../common/utils/actor-label.js';
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
@@ -11,7 +7,11 @@ import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import type { InventoryCountProtocolDto } from './dto/inventory-count-protocol.dto.js';
-import { InventoryCountCostService } from './inventory-count-cost.service.js';
+import {
+  findBookedUnitCosts,
+  InventoryCountCostService,
+  type CountUnitCost,
+} from './inventory-count-cost.service.js';
 import { compareCountLineOrder } from './inventory-count-line-order.js';
 import { InventoryCountPostingService } from './inventory-count-posting.service.js';
 import {
@@ -161,9 +161,12 @@ export class InventoryCountProtocolService {
         ),
       );
     }
+    // NOT_RECORDED: posted before lines kept their value, so only the booked differences are known.
     const byKey =
       valuation === 'NOT_RECORDED'
-        ? await this.bookedValues(access, count.count_number)
+        ? toProtocolValues(
+            await findBookedUnitCosts(this.prisma, access, count.count_number),
+          )
         : await this.currentValues(access, count.lines);
     return new Map(
       count.lines.flatMap((line) => {
@@ -185,53 +188,30 @@ export class InventoryCountProtocolService {
       access.siteId,
       lines.map((line) => line.catalog_item_id),
     );
+    const byItem = toProtocolValues(resolved);
     return new Map(
       lines.flatMap((line) => {
-        const cost = resolved.get(line.catalog_item_id);
-        return cost
+        const value = byItem.get(line.catalog_item_id);
+        return value
           ? [
               [
                 lineCostKey(line.catalog_item_id, line.location_id),
-                { unitValue: cost.unitCost, valueSource: cost.valueSource },
+                value,
               ] as const,
             ]
           : [];
       }),
     );
   }
+}
 
-  /** Values of the booked differences, for counts posted before lines kept their value. */
-  private async bookedValues(
-    access: CountAccess,
-    countNumber: string,
-  ): Promise<Values> {
-    const booked = await this.prisma.inventoryTransaction.findMany({
-      where: {
-        tenant_id: access.tenantId,
-        site_id: access.siteId,
-        reference_id: countNumber,
-        reason: StockAdjustmentReason.INVENTORY_COUNT,
-      },
-      select: {
-        item_id: true,
-        location_id: true,
-        cost_basis: true,
-        value_source: true,
-      },
-    });
-    return new Map(
-      booked.flatMap((row) =>
-        row.cost_basis && row.value_source
-          ? [
-              [
-                lineCostKey(row.item_id, row.location_id),
-                { unitValue: row.cost_basis, valueSource: row.value_source },
-              ] as const,
-            ]
-          : [],
-      ),
-    );
-  }
+function toProtocolValues(costs: ReadonlyMap<string, CountUnitCost>): Values {
+  return new Map(
+    [...costs].map(([key, cost]) => [
+      key,
+      { unitValue: cost.unitCost, valueSource: cost.valueSource },
+    ]),
+  );
 }
 
 function orderKey(line: ProtocolCountLine) {

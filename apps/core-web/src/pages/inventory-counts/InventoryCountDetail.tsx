@@ -202,6 +202,11 @@ function useDetailContext(runAction: ReturnType<typeof useInventoryCountAction>[
   )
 }
 
+/** The one sheet the print dialog gets: the protocol while it is being printed, else the count sheet. */
+function PrintSheet({ count, protocol }: { count: InventoryCount; protocol: ReturnType<typeof useInventoryCountProtocol>['sheet'] }) {
+  return protocol ? <InventoryCountProtocolSheet protocol={protocol} /> : <InventoryCountPrintSheet count={count} />
+}
+
 export default function InventoryCountDetail() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -250,7 +255,7 @@ export default function InventoryCountDetail() {
       />
       <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
       <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
-      {protocol.sheet ? <InventoryCountProtocolSheet protocol={protocol.sheet} /> : <InventoryCountPrintSheet count={count} />}
+      <PrintSheet count={count} protocol={protocol.sheet} />
     </div>
   )
 }
