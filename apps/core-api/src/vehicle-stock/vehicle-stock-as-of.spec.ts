@@ -96,6 +96,88 @@ describe('vehicle stock at a past day', () => {
     );
   });
 
+  describe('an imported car that was cancelled', () => {
+    const opening = (id: string, extra: Partial<AsOfPurchase> = {}) =>
+      purchase({ id, acquisition_kind: 'OPENING_BALANCE', ...extra });
+    const first = opening('p1', {
+      status: 'CANCELLED',
+      payable_cancelled_at: at('2025-12-10'),
+    });
+    /** Imported on `importedOn`, dated back to the receipt of 1 November. */
+    const imported = (
+      id: string,
+      entry_type: AsOfLedgerRow['entry_type'],
+      amount: number,
+      importedOn: string,
+      extra: Partial<AsOfLedgerRow> = {},
+    ) =>
+      row(entry_type, amount, '2025-11-01', {
+        createdAt: at(importedOn),
+        vehicle_purchase_id: id,
+        ...extra,
+      });
+    const firstRows = [
+      imported('p1', 'PURCHASE', 8000, '2025-12-01'),
+      imported('p1', 'ADJUSTMENT', 300, '2025-12-01'),
+    ];
+    const counterRows = (day: string) => [
+      imported('p1', 'PURCHASE', -8000, '2025-12-01', {
+        posting_date: at(day),
+        reversal_of_id: 'r1',
+      }),
+      imported('p1', 'ADJUSTMENT', -300, '2025-12-01', {
+        posting_date: at(day),
+        reversal_of_id: 'r2',
+      }),
+    ];
+
+    it('is in stock with the values of the second import', () => {
+      const purchases = [first, opening('p2')];
+      const ledger = [
+        ...firstRows,
+        ...counterRows('2025-12-10'),
+        imported('p2', 'PURCHASE', 9000, '2025-12-10'),
+      ];
+      expect(stockSince(purchases, ledger, CUTOFF)).toEqual(at('2025-11-01'));
+      expect(basis(purchases, ledger)).toBe('9000.00');
+    });
+
+    it('does not add the replaced costs when the second import has no price yet', () => {
+      const ledger = [
+        ...firstRows,
+        ...counterRows('2025-12-10'),
+        imported('p2', 'ADJUSTMENT', 450, '2025-12-10'),
+      ];
+      const purchases = [first, opening('p2')];
+      expect(basis(purchases, ledger)).toBe('450.00');
+      // Asked for a day before the cancellation, the replaced import is gone as well.
+      expect(costBasisAt(purchases, ledger, at('2025-12-05')).toFixed(2)).toBe(
+        '450.00',
+      );
+    });
+
+    it('keeps its cost on a day before the cancellation', () => {
+      const cancelledLater = opening('p1', {
+        status: 'CANCELLED',
+        payable_cancelled_at: at('2026-01-05'),
+      });
+      const ledger = [...firstRows, ...counterRows('2026-01-05')];
+      expect(stockSince([cancelledLater], ledger, CUTOFF)).not.toBeNull();
+      expect(basis([cancelledLater], ledger)).toBe('8300.00');
+    });
+  });
+
+  it('keeps the cost when the trade-in excess is merged into the price later', () => {
+    const received = { createdAt: at('2025-12-20'), vehicle_purchase_id: 'p1' };
+    const ledger = [
+      row('PURCHASE', 9000, '2025-12-20', received),
+      row('ADJUSTMENT', 1000, '2025-12-20', received),
+      row('PURCHASE', 1000, '2026-01-05', received),
+      row('ADJUSTMENT', -1000, '2026-01-05', received),
+    ];
+    expect(basis([purchase()], ledger)).toBe('10000.00');
+  });
+
   it('dates the later added price of an imported car back to its receipt', () => {
     const opening = purchase({ acquisition_kind: 'OPENING_BALANCE' });
     const price = row('PURCHASE', 8000, '2026-01-03', {

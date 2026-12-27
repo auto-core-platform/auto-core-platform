@@ -33,12 +33,37 @@ export type AsOfPurchase = {
 
 type StockEvent = { at: Date; inStock: boolean };
 
+/**
+ * The purchases that say something about the day. A cancellation ends its own purchase only: an import
+ * carries the old receipt date, so a later cancellation must not end the import that replaced it. A
+ * cancelled import that was replaced never counts, also not for a day before its cancellation.
+ */
+function validPurchases(
+  purchases: AsOfPurchase[],
+  cutoff: Date,
+): AsOfPurchase[] {
+  const reimported = purchases.some(
+    (purchase) =>
+      isOpening(purchase) &&
+      purchase.status !== VehiclePurchaseStatus.CANCELLED &&
+      purchase.received_at !== null &&
+      purchase.received_at < cutoff,
+  );
+  return purchases.filter((purchase) => {
+    if (purchase.status !== VehiclePurchaseStatus.CANCELLED) return true;
+    if (reimported && isOpening(purchase)) return false;
+    return (purchase.payable_cancelled_at ?? purchase.updatedAt) >= cutoff;
+  });
+}
+
+function isOpening(purchase: AsOfPurchase): boolean {
+  return purchase.acquisition_kind === VehicleAcquisitionKind.OPENING_BALANCE;
+}
+
 function purchaseEvents(purchase: AsOfPurchase): StockEvent[] {
-  if (!purchase.received_at) return [];
-  const received = { at: purchase.received_at, inStock: true };
-  if (purchase.status !== VehiclePurchaseStatus.CANCELLED) return [received];
-  const cancelledAt = purchase.payable_cancelled_at ?? purchase.updatedAt;
-  return [received, { at: cancelledAt, inStock: false }];
+  return purchase.received_at
+    ? [{ at: purchase.received_at, inStock: true }]
+    : [];
 }
 
 /** A sale takes the car out of stock; its take-back brings it in again. */
@@ -54,7 +79,7 @@ export function stockSince(
   cutoff: Date,
 ): Date | null {
   const events = [
-    ...purchases.flatMap(purchaseEvents),
+    ...validPurchases(purchases, cutoff).flatMap(purchaseEvents),
     ...ledger.flatMap(saleEvents),
   ]
     .filter((event) => event.at < cutoff)
@@ -82,8 +107,37 @@ function datedForReport(
   return receivedAt ? { ...row, posting_date: receivedAt } : row;
 }
 
-function earliest(rows: AsOfLedgerRow[]): number {
-  return Math.min(...rows.map((row) => row.createdAt.getTime()));
+/** Rows of a cancelled purchase that does not count on the day are left out. */
+function rowsOfValidPurchases(
+  purchases: AsOfPurchase[],
+  ledger: AsOfLedgerRow[],
+  cutoff: Date,
+): AsOfLedgerRow[] {
+  const valid = new Set(validPurchases(purchases, cutoff));
+  const dropped = new Set(
+    purchases.filter((purchase) => !valid.has(purchase)).map(({ id }) => id),
+  );
+  return ledger.filter((row) => !dropped.has(row.vehicle_purchase_id ?? ''));
+}
+
+function createdTimes(rows: AsOfLedgerRow[]): number[] {
+  return rows.map((row) => row.createdAt.getTime());
+}
+
+/**
+ * When the first cycle after the cutoff was opened. Some later bookings carry the time of the original
+ * receipt (trade-in excess, cancelled import): they belong to the cycle of the day and open none.
+ */
+function nextCycleStart(
+  rows: AsOfLedgerRow[],
+  booked: AsOfLedgerRow[],
+  cutoff: Date,
+): number {
+  const current = Math.max(...createdTimes(booked.filter(opensStockCycle)));
+  const later = rows.filter(
+    (row) => row.posting_date >= cutoff && opensStockCycle(row),
+  );
+  return Math.min(...createdTimes(later).filter((time) => time > current));
 }
 
 /** Cost basis the car had at the cutoff: its stock cycle of that day, without later bookings. */
@@ -94,32 +148,29 @@ export function costBasisAt(
 ): Prisma.Decimal {
   const openingReceipts = new Map(
     purchases.flatMap((purchase): [string, Date][] =>
-      purchase.acquisition_kind === VehicleAcquisitionKind.OPENING_BALANCE &&
-      purchase.received_at
+      isOpening(purchase) && purchase.received_at
         ? [[purchase.id, purchase.received_at]]
         : [],
     ),
   );
-  const rows = ledger.map((row) => datedForReport(row, openingReceipts));
+  const rows = rowsOfValidPurchases(purchases, ledger, cutoff).map((row) =>
+    datedForReport(row, openingReceipts),
+  );
   const booked = rows.filter((row) => row.posting_date < cutoff);
-  // Rows written since a later acquisition or take-back belong to that later cycle.
-  const nextCycle = earliest(
-    rows.filter((row) => row.posting_date >= cutoff && opensStockCycle(row)),
-  );
-  const soldBefore = booked.filter(
-    (row) =>
-      row.entry_type === VehicleLedgerEntryType.SALE &&
-      row.reversal_of_id === null,
-  );
   const lastSale = Math.max(
-    ...soldBefore.map((row) => row.createdAt.getTime()),
-  );
-  return costBasisOfCurrentCycle(
-    booked.filter(
-      (row) =>
-        row.createdAt.getTime() < nextCycle &&
-        row.createdAt.getTime() > lastSale,
+    ...createdTimes(
+      booked.filter(
+        (row) =>
+          row.entry_type === VehicleLedgerEntryType.SALE &&
+          row.reversal_of_id === null,
+      ),
     ),
+  );
+  const sinceSale = booked.filter((row) => row.createdAt.getTime() > lastSale);
+  // Rows written since a later acquisition or take-back belong to that later cycle.
+  const nextCycle = nextCycleStart(rows, sinceSale, cutoff);
+  return costBasisOfCurrentCycle(
+    sinceSale.filter((row) => row.createdAt.getTime() < nextCycle),
   );
 }
 
