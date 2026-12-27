@@ -37,6 +37,7 @@ export function useVehicleTestDriveProtocol(id: string) {
 export function useCreateVehicleTestDrive(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['vehicle-stock', 'test-drive', 'create'],
     mutationFn: async (input: CreateVehicleTestDriveInput): Promise<VehicleTestDrive> => {
       const response = await fetchWithAuth(`/api/vehicle-stock/${vehicleId}/test-drives`, {
         method: 'POST',

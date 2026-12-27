@@ -212,6 +212,7 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'VehicleParty',
   'VehicleSale',
   'VehicleSaleFinancing',
+  'VehicleTestDrive',
   'WorkshopOrder',
   'WorkshopTask',
 ] as const;

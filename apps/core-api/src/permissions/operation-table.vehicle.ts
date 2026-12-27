@@ -748,16 +748,16 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
-  // AUT-3595: test drives carry the driver's name and address; the seller's permissions, no demo access.
+  // AUT-3595: test drives carry the driver's name and address; read and written with the vehicle sale permissions.
   'VehicleTestDriveController.list': op(
     'vehicle_sale.read',
-    BACK_OFFICE,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'VehicleTestDriveController.protocol': op(
     'vehicle_sale.read',
-    BACK_OFFICE,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
     ['document_site'],
   ),

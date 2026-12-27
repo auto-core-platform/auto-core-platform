@@ -38,6 +38,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'VehiclePurchase',
   'VehicleSale',
   'VehicleSaleFinancing',
+  'VehicleTestDrive',
   'WorkshopOrder',
   'WorkshopTask',
 ] as const;
