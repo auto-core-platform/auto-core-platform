@@ -54,6 +54,8 @@ export function useCustomerChangeDiscounts(
   const turnRef = useRef(0)
   /** True from a choice that may ask until it is applied or dropped. */
   const openRef = useRef(false)
+  /** The unanswered question: Radix closes the dialog after a button click as well, so only the first answer counts. */
+  const unansweredRef = useRef<Question | null>(null)
 
   const apply = (customer: Customer | null) => {
     openRef.current = false
@@ -76,8 +78,9 @@ export function useCustomerChangeDiscounts(
       if (turn !== turnRef.current) return
       const prices = new Map(resolved.map((price) => [price.catalog_item_id, price]))
       const differs = form.getValues('items').some((item) => customerPriceChange(item, current, prices))
-      if (differs) setPending({ customer, prices, onCancel })
-      else apply(customer)
+      if (!differs) return apply(customer)
+      unansweredRef.current = { customer, prices, onCancel }
+      setPending(unansweredRef.current)
     } catch (error) {
       if (turn !== turnRef.current) return
       // Without the new prices nobody could be asked, so the customer stays as it was.
@@ -94,12 +97,24 @@ export function useCustomerChangeDiscounts(
     else apply(next)
   }
 
+  const takeQuestion = () => {
+    const question = unansweredRef.current
+    unansweredRef.current = null
+    return question
+  }
+
   const answer = (choice: 'adjust' | 'keep') => {
-    if (!pending) return
-    const items = linesAfterCustomerChange(form.getValues('items'), choice, current, pending.prices)
+    const question = takeQuestion()
+    if (!question) return
+    const items = linesAfterCustomerChange(form.getValues('items'), choice, current, question.prices)
     form.setValue('items', items, { shouldDirty: true })
-    apply(pending.customer)
+    apply(question.customer)
     setPending(null)
+  }
+
+  const dismiss = () => {
+    const question = takeQuestion()
+    if (question) drop(question.onCancel)
   }
 
   const discount = pending ? sharedDiscount(form.getValues('items'), current, pending.prices) : null
@@ -107,7 +122,7 @@ export function useCustomerChangeDiscounts(
   const isAsking = () => openRef.current
 
   const dialog = (
-    <AlertDialog open={Boolean(pending)} onOpenChange={(open) => !open && drop(pending?.onCancel)}>
+    <AlertDialog open={Boolean(pending)} onOpenChange={(open) => !open && dismiss()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('orders.discounts.changeTitle')}</AlertDialogTitle>

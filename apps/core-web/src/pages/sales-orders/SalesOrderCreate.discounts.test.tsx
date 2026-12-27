@@ -255,6 +255,22 @@ describe('SalesOrderCreate customer discount (AUT-3381)', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['adjust', D.adjust, ''],
+    ['keep', D.keep, '15,00'],
+  ])('stays a walk-in sale after "%s" on the "Laufkundschaft" question', async (_answer, button, discount) => {
+    await renderWithLine()
+    await autosaved()
+    fireEvent.click(screen.getByRole('checkbox', { name: deSales.orders.walkIn.toggle }))
+    await dialog()
+    fireEvent.click(screen.getByRole('button', { name: button }))
+
+    expect(screen.getByRole('checkbox', { name: deSales.orders.walkIn.toggle })).toBeChecked()
+    expect(screen.getByTestId('walk-in-notice')).toBeInTheDocument()
+    await waitFor(() => expect(updateOrder.mock.lastCall?.[0].data).toMatchObject({ customer_id: 'walk-in' }), AUTOSAVE)
+    expect(discountOf(1)).toBe(discount)
+  })
+
   it('unticks "Laufkundschaft" when its discount question is cancelled', async () => {
     await renderWithLine()
     fireEvent.click(screen.getByRole('checkbox', { name: deSales.orders.walkIn.toggle }))
