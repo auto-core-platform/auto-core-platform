@@ -1,4 +1,19 @@
 {
+  "TRADE_IN_ALLOWANCE_INVALID": {
+    "en": "The trade-in allowance must be greater than zero and not above the sale price.",
+    "de": "Die Anrechnung der Inzahlungnahme muss größer als 0 sein und darf den Verkaufspreis nicht übersteigen.",
+    "public": true
+  },
+  "TRADE_IN_FIRST_REGISTRATION_INVALID": {
+    "en": "The first registration of the trade-in cannot be in the future.",
+    "de": "Die Erstzulassung der Inzahlungnahme darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "TRADE_IN_VIN_IS_SOLD_VEHICLE": {
+    "en": "The trade-in cannot be the vehicle being sold.",
+    "de": "Das Fahrzeug der Inzahlungnahme darf nicht das verkaufte Fahrzeug sein.",
+    "public": true
+  },
   "GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED": {
     "en": "First registration date is required for shortening.",
     "de": "Für die Verkürzung ist das Datum der Erstzulassung erforderlich.",
@@ -323,6 +338,11 @@
     "de": "Dieses Fahrzeug ist nicht differenzbesteuert.",
     "public": true
   },
+  "VEHICLE_SALE_EDIT_NOT_DRAFT": {
+    "en": "Only draft sales can be edited. Please reload the page.",
+    "de": "Nur Verkaufsentwürfe lassen sich bearbeiten. Bitte die Seite neu laden.",
+    "public": true
+  },
   "VEHICLE_SALE_NOT_DRAFT": {
     "en": "Only a draft sale can be cancelled. An invoiced sale is taken back with a credit note.",
     "de": "Nur ein Verkaufsentwurf kann storniert werden. Einen abgerechneten Verkauf nimmt eine Gutschrift zurück.",
@@ -609,6 +629,11 @@
     "de": "Bitte zuerst einen Lieferanten wählen.",
     "public": true
   },
+  "RESERVATION_UNTIL_IN_PAST": {
+    "en": "The reservation cannot end in the past.",
+    "de": "Die Reservierung kann nicht in der Vergangenheit enden.",
+    "public": true
+  },
   "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
     "en": "The deposit cannot be received in the future.",
     "de": "Die Anzahlung kann nicht in der Zukunft eingegangen sein.",
@@ -869,6 +894,411 @@
     "de": "Der neue Wert muss über null und unter dem bisherigen liegen.",
     "public": true
   },
+  "VEHICLE_PURCHASE_COST_PERMISSION_REQUIRED": {
+    "en": "The purchase price needs the cost permission. Ask an administrator for this right.",
+    "de": "Der Einkaufspreis braucht das Recht für Kosten. Bitte beim Administrator anfragen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_NOT_FOUND": {
+    "en": "Vehicle purchase not found. Reload the page.",
+    "de": "Der Fahrzeugankauf wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_CONTRACT_NOT_FOUND": {
+    "en": "Purchase contract not found. Create the contract again.",
+    "de": "Der Ankaufvertrag wurde nicht gefunden. Bitte den Vertrag neu erstellen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_BILL_NOT_FOUND": {
+    "en": "Purchase bill not found. Reload the page.",
+    "de": "Die Ankaufrechnung wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_STOCK_SITE_NOT_FOUND": {
+    "en": "Site not found. Select another site.",
+    "de": "Der Standort wurde nicht gefunden. Bitte einen anderen Standort wählen.",
+    "public": true
+  },
+  "VEHICLE_SALE_NOT_FOUND": {
+    "en": "Vehicle sale not found. Reload the page.",
+    "de": "Der Fahrzeugverkauf wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_SALE_STATE_CHANGED": {
+    "en": "The sale or its site was changed in the meantime. Reload the page and try again.",
+    "de": "Der Verkauf oder sein Standort wurde inzwischen geändert. Bitte neu laden und erneut versuchen.",
+    "public": true
+  },
+  "VEHICLE_STOCK_SITE_ACCESS_DENIED": {
+    "en": "You have no access to this site. Switch the site or ask for access.",
+    "de": "Kein Zugriff auf diesen Standort. Bitte den Standort wechseln oder Zugriff anfragen.",
+    "public": true
+  },
+  "VEHICLE_WARRANTY_DUE_FILTER_INVALID": {
+    "en": "Choose either “ends within” or “expired within”, not both.",
+    "de": "Bitte entweder „läuft ab in“ oder „abgelaufen seit“ wählen, nicht beides.",
+    "public": true
+  },
+  "VEHICLE_KAUFVERTRAG_PDF_NOT_GENERATED": {
+    "en": "The sales contract PDF does not exist yet. Create it first.",
+    "de": "Das Kaufvertrag-PDF gibt es noch nicht. Bitte zuerst erstellen.",
+    "public": true
+  },
+  "VEHICLE_SALE_NOVA_LINE_NOT_FOUND": {
+    "en": "NoVA position not found. Reload the page.",
+    "de": "Die NoVA-Position wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_LOAN_LETTER_NOT_FOUND": {
+    "en": "No letter is stored yet. Create or upload it first.",
+    "de": "Es ist noch kein Schreiben gespeichert. Bitte zuerst erstellen oder hochladen.",
+    "public": true
+  },
+  "VEHICLE_NOT_FOUND": {
+    "en": "Vehicle not found. Reload the page.",
+    "de": "Das Fahrzeug wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_NOVA_DOCUMENT_NOT_FOUND": {
+    "en": "NoVA document not found. Upload it again.",
+    "de": "Der NoVA-Nachweis wurde nicht gefunden. Bitte erneut hochladen.",
+    "public": true
+  },
+  "VEHICLE_ORDER_SIGNED_DOCUMENT_NOT_FOUND": {
+    "en": "No signed order is stored. Upload the signed order.",
+    "de": "Es ist kein unterschriebener Auftrag gespeichert. Bitte hochladen.",
+    "public": true
+  },
+  "VEHICLE_STOCK_VENDOR_NOT_FOUND": {
+    "en": "Supplier not found. Select another supplier.",
+    "de": "Der Lieferant wurde nicht gefunden. Bitte einen anderen Lieferanten wählen.",
+    "public": true
+  },
+  "VEHICLE_ORDER_NOT_FOUND": {
+    "en": "Vehicle order not found. Reload the page.",
+    "de": "Die Fahrzeugbestellung wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_OWNER_NOT_FOUND": {
+    "en": "The purchase or order of this payment was not found. Reload the page.",
+    "de": "Der Ankauf oder die Bestellung zu dieser Zahlung wurde nicht gefunden. Bitte neu laden.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_CONTRACT_MISSING": {
+    "en": "No signed contract is stored. Upload the signed contract first.",
+    "de": "Es ist kein unterschriebener Vertrag gespeichert. Bitte zuerst hochladen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_CHANGED": {
+    "en": "The purchase was changed in the meantime. Reload and try again.",
+    "de": "Der Ankauf wurde inzwischen geändert. Bitte neu laden und erneut versuchen.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_PAYMENT_NOT_FOUND": {
+    "en": "Payment not found. Reload the page.",
+    "de": "Die Zahlung wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_NOT_FOUND": {
+    "en": "Open item not found. Reload the page.",
+    "de": "Der offene Posten wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_STOCK_PREP_FEE_LINE_NOT_FOUND": {
+    "en": "Fee line not found. Reload the order.",
+    "de": "Die Pauschalenposition wurde nicht gefunden. Bitte den Auftrag neu laden.",
+    "public": true
+  },
+  "VEHICLE_STOCK_PREP_ORDER_NOT_FOUND": {
+    "en": "Workshop order not found. Reload the page.",
+    "de": "Der Werkstattauftrag wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_FILE_NOT_FOUND": {
+    "en": "File not found. Upload it again.",
+    "de": "Die Datei wurde nicht gefunden. Bitte erneut hochladen.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_ORDER_FOREIGN": {
+    "en": "A photo in this order belongs to another vehicle. Reload the page.",
+    "de": "Ein Foto der Reihenfolge gehört zu einem anderen Fahrzeug. Bitte neu laden.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_FILE_REQUIRED": {
+    "en": "Choose a photo file to upload.",
+    "de": "Bitte eine Fotodatei zum Hochladen wählen.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_NOT_FOUND": {
+    "en": "Photo not found. Reload the page.",
+    "de": "Das Foto wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_ORDER_EMPTY": {
+    "en": "The photo order is empty. Reload the page and sort again.",
+    "de": "Die Foto-Reihenfolge ist leer. Bitte neu laden und erneut sortieren.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_ORDER_DUPLICATE": {
+    "en": "A photo appears twice in the order. Reload the page and sort again.",
+    "de": "Ein Foto steht doppelt in der Reihenfolge. Bitte neu laden und erneut sortieren.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_ORDER_INCOMPLETE": {
+    "en": "The photo order is incomplete. Reload the page and sort again.",
+    "de": "Die Foto-Reihenfolge ist unvollständig. Bitte neu laden und erneut sortieren.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_VENDOR_REQUIRED": {
+    "en": "Select a supplier for a purchase from a supplier.",
+    "de": "Bitte für einen Ankauf vom Lieferanten einen Lieferanten wählen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_CUSTOMER_REQUIRED": {
+    "en": "Select a customer for a private purchase.",
+    "de": "Bitte für einen Privatankauf einen Kunden wählen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_LOT_SITE_MISMATCH": {
+    "en": "The parking lot belongs to another site. Choose a lot of the target site.",
+    "de": "Der Stellplatz gehört zu einem anderen Standort. Bitte einen Stellplatz des Zielstandorts wählen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_SITE_LOCKED": {
+    "en": "The site can only be changed while the purchase is a draft.",
+    "de": "Der Standort lässt sich nur im Entwurf des Ankaufs ändern.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_NOT_DRAFT": {
+    "en": "Only draft purchases can be edited. Reload the page.",
+    "de": "Nur Ankauf-Entwürfe lassen sich bearbeiten. Bitte die Seite neu laden.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_DELETE_NOT_DRAFT": {
+    "en": "Only draft purchases can be deleted. Reverse the purchase instead.",
+    "de": "Nur Ankauf-Entwürfe lassen sich löschen. Bitte den Ankauf stattdessen stornieren.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_CANCEL_NOT_DRAFT": {
+    "en": "Only draft purchases can be cancelled. Reverse the purchase instead.",
+    "de": "Nur Ankauf-Entwürfe lassen sich abbrechen. Bitte den Ankauf stattdessen stornieren.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_HAS_LEDGER_ENTRIES": {
+    "en": "Costs are booked on this purchase, so it cannot be deleted.",
+    "de": "Auf diesem Ankauf sind Kosten gebucht, deshalb lässt er sich nicht löschen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_SITE_REQUIRED": {
+    "en": "Select a site for the purchase before receiving it.",
+    "de": "Bitte dem Ankauf vor dem Zugang einen Standort zuordnen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_LOT_INVALID": {
+    "en": "Choose a vehicle lot of the purchase site as location.",
+    "de": "Bitte als Lagerort einen Fahrzeugstellplatz des Ankaufstandorts wählen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_LOT_REQUIRED": {
+    "en": "Select a vehicle lot before receiving the purchase.",
+    "de": "Bitte vor dem Zugang einen Fahrzeugstellplatz wählen.",
+    "public": true
+  },
+  "VEHICLE_STOCK_LOCATION_SITE_MISMATCH": {
+    "en": "The location belongs to another site. Switch the site or choose another location.",
+    "de": "Der Lagerort gehört zu einem anderen Standort. Bitte Standort wechseln oder anderen Ort wählen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_TRADE_IN_MANAGED_BY_SALE": {
+    "en": "This is a trade-in. Change it on its vehicle sale.",
+    "de": "Das ist eine Inzahlungnahme. Bitte im zugehörigen Fahrzeugverkauf ändern.",
+    "public": true
+  },
+  "VEHICLE_DEPOSIT_CHANGED": {
+    "en": "The deposit changed in the meantime. Reload and try again.",
+    "de": "Die Anzahlung wurde inzwischen geändert. Bitte neu laden und erneut versuchen.",
+    "public": true
+  },
+  "VEHICLE_SALE_VEHICLE_NOT_SELLABLE": {
+    "en": "The vehicle can no longer be sold. Check its stock status.",
+    "de": "Das Fahrzeug ist nicht mehr verkäuflich. Bitte den Bestandsstatus prüfen.",
+    "public": true
+  },
+  "VEHICLE_SALE_TRADE_IN_RECEIVED": {
+    "en": "The trade-in is already received and can no longer be changed here.",
+    "de": "Die Inzahlungnahme ist bereits zugegangen und hier nicht mehr änderbar.",
+    "public": true
+  },
+  "VEHICLE_SALE_TRADE_IN_CHANGED": {
+    "en": "The trade-in was changed in the meantime. Reload and try again.",
+    "de": "Die Inzahlungnahme wurde inzwischen geändert. Bitte neu laden und erneut versuchen.",
+    "public": true
+  },
+  "VEHICLE_SALE_TRADE_IN_INVALID": {
+    "en": "The trade-in vehicle no longer fits this sale. Reload and check the trade-in.",
+    "de": "Die Inzahlungnahme passt nicht mehr zum Verkauf. Bitte neu laden und prüfen.",
+    "public": true
+  },
+  "VEHICLE_SALE_CORRECTION_REASON_REQUIRED": {
+    "en": "Enter a correction reason.",
+    "de": "Bitte einen Korrekturgrund angeben.",
+    "public": true
+  },
+  "VEHICLE_SALE_SITE_CHANGE_HAS_TRADE_IN": {
+    "en": "Remove the trade-in before moving the sale to another site.",
+    "de": "Bitte vor dem Standortwechsel die Inzahlungnahme entfernen.",
+    "public": true
+  },
+  "VEHICLE_SALE_VEHICLE_OTHER_SITE": {
+    "en": "The vehicle is parked at another site. Move the vehicle first.",
+    "de": "Das Fahrzeug steht an einem anderen Standort. Bitte zuerst das Fahrzeug umsetzen.",
+    "public": true
+  },
+  "VEHICLE_SALE_BUYER_CHANGE_HAS_TRADE_IN": {
+    "en": "Remove the trade-in before changing the buyer.",
+    "de": "Bitte vor dem Käuferwechsel die Inzahlungnahme entfernen.",
+    "public": true
+  },
+  "VEHICLE_SALE_INVOICE_CHANGED": {
+    "en": "The invoice was already changed. Reload the sale.",
+    "de": "Die Rechnung wurde bereits geändert. Bitte den Verkauf neu laden.",
+    "public": true
+  },
+  "VEHICLE_SALE_SELLER_INVALID": {
+    "en": "Choose an active employee as seller.",
+    "de": "Bitte einen aktiven Mitarbeiter als Verkäufer wählen.",
+    "public": true
+  },
+  "VEHICLE_SALE_STOCK_PREP_OPEN": {
+    "en": "The vehicle has an open preparation order. Finish it first.",
+    "de": "Für das Fahrzeug ist ein Aufbereitungsauftrag offen. Bitte zuerst abschließen.",
+    "public": true
+  },
+  "VEHICLE_MOVE_SAME_SITE": {
+    "en": "For a move within one site, change the parking lot on the vehicle.",
+    "de": "Für Umsetzen am selben Standort bitte den Stellplatz am Fahrzeug ändern.",
+    "public": true
+  },
+  "VEHICLE_MOVE_LOT_INVALID": {
+    "en": "Choose an active vehicle lot of the target site.",
+    "de": "Bitte einen aktiven Fahrzeugstellplatz des Zielstandorts wählen.",
+    "public": true
+  },
+  "VEHICLE_LOCATION_CHANGED": {
+    "en": "The vehicle's location or status changed. Reload and try again.",
+    "de": "Standort oder Status des Fahrzeugs wurde geändert. Bitte neu laden und erneut versuchen.",
+    "public": true
+  },
+  "VEHICLE_PARKING_LOT_MISSING": {
+    "en": "A parked stock vehicle needs a vehicle lot. Set one first.",
+    "de": "Ein geparktes Lagerfahrzeug braucht einen Stellplatz. Bitte zuerst festlegen.",
+    "public": true
+  },
+  "VEHICLE_MOVE_MEMBERSHIP_REQUIRED": {
+    "en": "You need access to both sites of this move.",
+    "de": "Für das Umsetzen braucht es Zugriff auf beide Standorte.",
+    "public": true
+  },
+  "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": {
+    "en": "Vehicles can only be moved between sites of the same company.",
+    "de": "Fahrzeuge lassen sich nur zwischen Standorten derselben Firma umsetzen.",
+    "public": true
+  },
+  "VEHICLE_NOT_DEALER_STOCK": {
+    "en": "Only stock vehicles can be moved between sites.",
+    "de": "Nur Lagerfahrzeuge lassen sich zwischen Standorten umsetzen.",
+    "public": true
+  },
+  "VEHICLE_SOLD_NOT_MOVABLE": {
+    "en": "Sold vehicles cannot be moved.",
+    "de": "Verkaufte Fahrzeuge lassen sich nicht umsetzen.",
+    "public": true
+  },
+  "VEHICLE_STOCK_STATUS_INVALID": {
+    "en": "Unknown stock status. Choose a status from the filter.",
+    "de": "Unbekannter Bestandsstatus. Bitte einen Status aus dem Filter wählen.",
+    "public": true
+  },
+  "VEHICLE_EXPECTED_LOCATION_REQUIRED": {
+    "en": "The current lot is missing. Reload the page and try again.",
+    "de": "Der bisherige Stellplatz fehlt. Bitte neu laden und erneut versuchen.",
+    "public": true
+  },
+  "VEHICLE_STOCK_LOCATION_NOT_FOUND": {
+    "en": "Location not found. Choose another location.",
+    "de": "Der Lagerort wurde nicht gefunden. Bitte einen anderen wählen.",
+    "public": true
+  },
+  "VEHICLE_REPORT_PAGE_TOO_LARGE": {
+    "en": "The page number is too high. Narrow the filter.",
+    "de": "Die Seitenzahl ist zu hoch. Bitte den Filter eingrenzen.",
+    "public": true
+  },
+  "VEHICLE_REPORT_PERIOD_INVALID": {
+    "en": "Check the period: “from” must not be after “to”.",
+    "de": "Bitte den Zeitraum prüfen: „von“ darf nicht nach „bis“ liegen.",
+    "public": true
+  },
+  "VEHICLE_REPORT_PERIOD_INCOMPLETE": {
+    "en": "Fill in both “from” and “to”.",
+    "de": "Bitte „von“ und „bis“ gemeinsam ausfüllen.",
+    "public": true
+  },
+  "VEHICLE_REPORT_SITE_NOT_FOUND": {
+    "en": "Site not found for the report. Choose another site.",
+    "de": "Standort für die Auswertung nicht gefunden. Bitte anderen wählen.",
+    "public": true
+  },
+  "GARANTIE_TERMS_REQUIRE_DURATION": {
+    "en": "Enter the guarantee duration in months for the guarantee terms.",
+    "de": "Bitte zu den Garantiebedingungen die Garantiedauer in Monaten eingeben.",
+    "public": true
+  },
+  "KAUFVERTRAG_SALE_CANCELLED": {
+    "en": "A cancelled sale cannot get a sales contract.",
+    "de": "Ein stornierter Verkauf kann keinen Kaufvertrag erhalten.",
+    "public": true
+  },
+  "KAUFVERTRAG_SITE_REQUIRED": {
+    "en": "The sale has no site with a seller. Assign a site.",
+    "de": "Der Verkauf ist keinem Standort mit Verkäufer zugeordnet. Bitte den Standort zuordnen.",
+    "public": true
+  },
+  "KAUFVERTRAG_SELLER_COUNTRY_UNSUPPORTED": {
+    "en": "The sales contract PDF exists for sellers in Austria or Germany only.",
+    "de": "Das Kaufvertrag-PDF gibt es nur für Verkäufer aus Österreich oder Deutschland.",
+    "public": true
+  },
+  "KAUFVERTRAG_VIN_REQUIRED": {
+    "en": "The VIN is missing. Enter it on the vehicle.",
+    "de": "Für den Kaufvertrag fehlt die FIN. Bitte am Fahrzeug eintragen.",
+    "public": true
+  },
+  "KAUFVERTRAG_CONTRACT_DATE_REQUIRED": {
+    "en": "The contract date is missing. Enter the contract date on the sale.",
+    "de": "Für den Kaufvertrag fehlt das Vertragsdatum. Bitte im Verkauf eintragen.",
+    "public": true
+  },
+  "KAUFVERTRAG_HANDOVER_DATE_REQUIRED": {
+    "en": "The handover date is missing. Enter the handover date on the sale.",
+    "de": "Für den Kaufvertrag fehlt das Übergabedatum. Bitte im Verkauf eintragen.",
+    "public": true
+  },
+  "KAUFVERTRAG_NOVA_LINE": {
+    "en": "The sales contract cannot print NoVA yet; this sale has a NoVA position.",
+    "de": "Der Kaufvertrag druckt die NoVA noch nicht; dieser Verkauf hat eine NoVA-Position.",
+    "public": true
+  },
+  "KAUFVERTRAG_TOTAL_DIFFERS": {
+    "en": "The sales contract prints the vehicle price only; this sale has other positions.",
+    "de": "Der Kaufvertrag druckt nur den Fahrzeugpreis; dieser Verkauf hat weitere Positionen.",
+    "public": true
+  },
+  "KAUFVERTRAG_GEWAEHRLEISTUNG_SNAPSHOT_STALE": {
+    "en": "The warranty data is outdated. Save the sale again.",
+    "de": "Die Gewährleistungsdaten sind veraltet. Bitte den Verkauf erneut speichern.",
+    "public": true
+  },
   "VEHICLE_TEST_DRIVE_LICENCE_UNCHECKED": {
     "en": "Check the driving licence first.",
     "de": "Bitte zuerst den Führerschein prüfen.",
@@ -882,6 +1312,11 @@
   "VEHICLE_TEST_DRIVE_NOT_AVAILABLE": {
     "en": "This car is not available for a test drive.",
     "de": "Dieses Fahrzeug steht für keine Probefahrt bereit.",
+    "public": true
+  },
+  "VEHICLE_TEST_DRIVE_NOT_FOUND": {
+    "en": "Test drive not found. Reload the page.",
+    "de": "Die Probefahrt wurde nicht gefunden. Bitte die Seite neu laden.",
     "public": true
   }
 }

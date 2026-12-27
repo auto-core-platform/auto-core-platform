@@ -7,6 +7,7 @@ import type { Invoice, SalesOrder } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import { saveOfUnsavedOrder } from '@/pages/sales-orders/sales-order-edit-flush'
 import { storedPriceWarning } from '@/pages/sales-orders/sales-order-price-warning'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
@@ -14,7 +15,9 @@ import {
   canDeleteSalesOrder,
   canInvoiceSalesOrder,
   canUpdateSalesOrder,
+  hasSalesOrderOpenPicks,
   hasSalesOrderPicks,
+  isSalesLinePickable,
   isSalesOrderCancellable,
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
@@ -30,6 +33,7 @@ export type SalesOrderRowActionContext = {
   t: TFunction<'sales'>
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
+  onPick?: (orderId: string) => void | Promise<void>
   onCreatePartialInvoice?: (order: SalesOrder) => void
   onAdvanceStatus?: (orderId: string, status: SalesOrder['status']) => void | Promise<void>
   /** Opens the cancel dialog; without it the detail page opens it from the link. */
@@ -70,12 +74,12 @@ export function createSalesOrderAdvanceStatusAction(
 
 /** An order without items and without an invoice draft cannot be invoiced (AUT-1630). */
 export function isSalesOrderInvoiceBlockedByNoItems(order: SalesOrderRowActionRecord): boolean {
-  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.invoice == null && order.items.length === 0
+  return !isSalesOrderClosed(order) && order.invoice == null && order.items.length === 0
 }
 
-/** Invoiced and cancelled orders take no further step. */
+/** Invoiced and cancelled orders take no further step; a quote is no order yet. */
 function isSalesOrderClosed(order: SalesOrderRowActionRecord): boolean {
-  return order.status === 'INVOICED' || order.status === 'CANCELLED'
+  return order.status === 'INVOICED' || order.status === 'CANCELLED' || isSalesQuoteStatus(order.status)
 }
 
 /** The question before an invoice; lines with a price warning are named in it (AUT-3378). */
@@ -193,6 +197,40 @@ export function createSalesOrderReleasePicksAction(
   }
 }
 
+/** "Alles bereitgelegt": every article line up to its ordered quantity, without a scanner. */
+export function createSalesOrderPickAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'onPick'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderPick,
+    kind: 'run',
+    label: t('orders.detail.pickAll'),
+    icon: PackageCheck,
+    isAllowed: canUpdateSalesOrder,
+    isEnabled: hasSalesOrderOpenPicks,
+    run: (order, { onPick }) => {
+      void onPick?.(order.id)
+    },
+  }
+}
+
+/** "Bereitgelegt" for one order line (the record is the line). */
+export function createSalesOrderLinePickAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrder['items'][number], { onPickLine: (itemId: string) => void | Promise<void> }> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderLinePick,
+    kind: 'run',
+    label: t('orders.detail.pickLine'),
+    icon: PackageCheck,
+    isAllowed: canUpdateSalesOrder,
+    isEnabled: isSalesLinePickable,
+    run: (item, { onPickLine }) => {
+      void onPickLine(item.id)
+    },
+  }
+}
+
 /** Ends an order without an invoice; the dialog asks for the reason (AUT-3360). */
 export function createSalesOrderCancelAction(
   t: TFunction<'sales'>,
@@ -266,6 +304,7 @@ export function createSalesOrderRowActions(
   return [
     createSalesOrderAdvanceStatusAction(t),
     createSalesOrderInvoiceAction(t),
+    createSalesOrderPickAction(t),
     createSalesOrderPartialInvoiceAction(t),
     createSalesOrderReleasePicksAction(t),
     createSalesOrderCancelAction(t),

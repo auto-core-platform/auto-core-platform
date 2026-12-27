@@ -571,6 +571,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.registrationDocumentIntake.deleteMany(),
   },
   {
+    table: 'stock_transfer_reservations',
+    clean: (p) => p.stockTransferReservation.deleteMany(),
+  },
+  {
     table: 'stock_transfer_commands',
     clean: (p) => p.stockTransferCommand.deleteMany(),
   },

@@ -30,6 +30,31 @@ describe('Vehicle stock reservation audit (AUT-2667 e2e)', () => {
     await disposeVehicleStockSuite(suite);
   });
 
+  it('refuses a validity before today with 422 and journals nothing (AUT-3596)', async () => {
+    const past = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const refused = await request(suite.app.getHttpServer())
+      .patch(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .send({
+        reserved_for_customer_id: suite.buyerId,
+        reserved_until: past,
+      })
+      .expect(422);
+
+    expect(refused.body.code).toBe('RESERVATION_UNTIL_IN_PAST');
+    const rows = await suite.prisma.auditLog.count({
+      where: {
+        tenant_id: suite.tenantId,
+        entity_type: 'VehicleReservation',
+        entity_id: vehicleId,
+      },
+    });
+    expect(rows).toBe(0);
+  });
+
   it('journals customer ID, deposit, until-date and note marker, never a name or the note', async () => {
     await request(suite.app.getHttpServer())
       .patch(`/api/vehicle-stock/${vehicleId}`)

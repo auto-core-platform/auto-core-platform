@@ -14,8 +14,11 @@ Parts staff, advisors, and admins create transfers. Mechanics consume stock thro
   <Step title="Create a transfer">
     Pick **from** site/location and **to** site/location. Add lines with SKU and quantity.
   </Step>
+  <Step title="Approve">
+    Approving reserves the quantity at the source site until it ships, is cancelled, or 7 days pass. If another transfer already holds the part, the approval is refused and names that transfer. The part shows the reservation under **Stock by bin** with a link to the transfer.
+  </Step>
   <Step title="Ship and receive">
-    Mark dispatched quantities when the pallet leaves. At the destination site, confirm receipt. On success the line list reflects **Stock received**; on failure ACP shows **Failed to receive stock transfer**.
+    Mark dispatched quantities when the pallet leaves. At the destination site, confirm receipt. On success the line list reflects **Stock received**; on failure ACP shows **Failed to receive stock transfer**. If the transfer belongs to a workshop order, receiving reserves the missing quantity for that order; the rest stays free. If the order is cancelled or invoiced, nothing is reserved and a notice says so. The order shows its transfers with status and **Needed by**.
   </Step>
   <Step title="Return and accept">
     Returning unreceived goods starts the way back (except for the reason **Not arrived**, see the next step): the goods count as in transit and are not available yet. For a wrong delivery you can record the part number or a note on what arrived. The source site then confirms arrival and picks, per line, back on the shelf (with a bin) or damaged and blocked. Transport damage is always blocked. Blocked goods are never free stock. If only some parts have arrived, untick the missing line; it stays in transit. **History** shows the announcement and the acceptance separately, each with name and time.

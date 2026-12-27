@@ -165,9 +165,32 @@ describe('ImportService job lifecycle — listJobRows', () => {
             errors: [],
             warnings: [],
             normalized: { external_id: 'K-1' },
+            record_label: null,
+            changes: [],
           },
         ],
         meta: { total: 3, page: 1, limit: 50 },
+      });
+    });
+
+    it('lists the changed fields of update rows of an open dry run', async () => {
+      h.prisma.importJobRow.findMany.mockResolvedValue([
+        jobRowRecord({
+          row_no: 1,
+          action: ImportRowAction.UPDATE,
+          entity_id: 'c1',
+          normalized_json: { first_name: 'Anna', last_name: 'Größl' },
+        }),
+      ]);
+      h.prisma.customer.findMany.mockResolvedValue([
+        { id: 'c1', first_name: 'Anna', last_name: 'Groessl' },
+      ]);
+
+      const result = await h.service.listJobRows(JOB_ID, {});
+
+      expect(result.data[0]).toMatchObject({
+        record_label: 'Anna Größl',
+        changes: [{ field: 'last_name', old: 'Groessl', new: 'Größl' }],
       });
     });
 

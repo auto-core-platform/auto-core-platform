@@ -310,7 +310,8 @@
         "vehicle": "Fahrzeug",
         "status": "Status",
         "total": "Netto"
-      }
+      },
+      "newQuote": "Neues Angebot"
     },
     "detail": {
       "partial": {
@@ -408,6 +409,9 @@
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
       "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",
       "releaseLinePicks": "Position zurücksetzen",
+      "pickAll": "Alles bereitgelegt",
+      "pickLine": "Bereitgelegt",
+      "picksSaved": "Als bereitgelegt gebucht",
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "tableAria": "Auftragspositionen",
@@ -562,6 +566,38 @@
       "reasonRequired": "Bitte eine Begründung eingeben.",
       "back": "Zurück",
       "submit": "Trotzdem fortfahren"
+    },
+    "quote": {
+      "pdf": "Angebot als PDF",
+      "send": "Per E-Mail senden",
+      "sendTitle": "Angebot senden?",
+      "sendConfirm": "Das PDF geht an {{email}}.",
+      "sent": "Angebot an {{email}} gesendet",
+      "sendNoEmail": "Kunde hat keine E-Mail-Adresse",
+      "sendExpired": "Angebot ist abgelaufen",
+      "convert": "In Auftrag umwandeln",
+      "convertTitle": "In Auftrag umwandeln?",
+      "convertConfirm": "Positionen, Preise und Rabatte bleiben gleich.",
+      "convertExpired": "Das Angebot ist abgelaufen. Trotzdem zu diesen Preisen in einen Auftrag umwandeln?",
+      "converted": "Angebot in Auftrag umgewandelt",
+      "reject": "Absage erfassen",
+      "rejectTitle": "Angebot als abgelehnt markieren?",
+      "rejectConfirm": "Es kann danach nicht mehr umgewandelt werden.",
+      "rejected": "Angebot als abgelehnt markiert",
+      "validUntil": "Gültig bis",
+      "validUntilOn": "Gültig bis {{date}}",
+      "validityNeeded": "„Gültig bis“: heute oder später",
+      "createTitle": "Neues Angebot"
+    },
+    "discounts": {
+      "allLabel": "Rabatt auf alle Zeilen (%)",
+      "apply": "Übernehmen",
+      "changeTitle": "Rabatte anpassen?",
+      "changeText": "Neuer Kunde: {{percent}} Rabatt.",
+      "changeTextPrices": "Für den neuen Kunden gelten andere Preise.",
+      "failed": "Preise für den Kunden nicht geladen",
+      "keep": "Behalten",
+      "adjust": "Anpassen"
     },
     "walkIn": {
       "toggle": "Laufkundschaft",

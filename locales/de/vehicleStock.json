@@ -153,11 +153,18 @@
       "bookFailed": "Kosten konnten nicht gebucht werden.",
       "reverse": "Stornieren",
       "reverseTitle": "Kostenbuchung stornieren?",
-      "reverseDescription": "Die Kostenbasis sinkt wieder um diesen Betrag. Es entsteht eine Gegenbuchung im Journal.",
+      "reverseDescription": "Die Kostenbasis wird um diese Buchung berichtigt. Es entsteht eine Gegenbuchung im Journal.",
       "keep": "Behalten",
       "reversed": "Kosten storniert.",
       "reverseFailed": "Kosten konnten nicht storniert werden.",
-      "reversal": "Storno"
+      "reversal": "Storno",
+      "kind": "Buchung",
+      "late": "Nachträglich",
+      "saleResult": "Verkaufsergebnis",
+      "lateHintLabel": "Nachträglich erfasste Kosten",
+      "lateHint": "Zählt zum Verkauf. Rechnung und USt bleiben.",
+      "creditBooked": "Gutschrift gebucht.",
+      "kinds": { "COST": "Kosten", "CREDIT": "Gutschrift" }
     }
   },
   "purchase": {
@@ -493,6 +500,17 @@
       "actualValueHintAria": "Hinweis zum tatsächlichen Wert",
       "actualValueHint": "Nur ändern, wenn der Gebrauchte weniger wert ist als die Anrechnung. Der Kunde zahlt gleich viel; die Differenz-USt rechnet mit diesem Wert.",
       "actualValueInvalid": "Tatsächlicher Wert: mehr als 0, höchstens die Anrechnung.",
+      "validation": {
+        "allowanceRequired": "Anrechnung größer als 0 eingeben.",
+        "allowanceDecimals": "Anrechnung: höchstens zwei Nachkommastellen.",
+        "allowanceAbovePrice": "Die Anrechnung darf den Verkaufspreis nicht übersteigen.",
+        "vinInvalid": "Die FIN braucht 17 Zeichen, ohne I, O oder Q.",
+        "makeModelRequired": "Marke und Modell der Inzahlungnahme eingeben.",
+        "yearInvalid": "Gültiges Baujahr eingeben.",
+        "mileageInvalid": "Kilometerstand: ganze Zahl ab 0 eingeben.",
+        "firstRegistrationFuture": "Die Erstzulassung darf nicht in der Zukunft liegen."
+      },
+      "finalizeBlocked": "Inzahlungnahme unvollständig: korrigieren oder entfernen.",
       "vin": "FIN",
       "make": "Marke",
       "model": "Modell",
@@ -817,9 +835,24 @@
     },
     "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}",
     "creditReversalRow": "Storno {{credit}} zu {{invoice}}",
-    "supplierBillRow": "Lieferantenrechnung zu {{invoice}}"
+    "supplierBillRow": "Lieferantenrechnung zu {{invoice}}",
+    "lateCostRow": "Kosten-Nachtrag zu {{invoice}}"
   },
   "listing": {
+    "price": {
+      "lastChanged": "Preis zuletzt geändert am {{date}} von {{name}}",
+      "history": "Preisverlauf",
+      "historyFailed": "Preisverlauf nicht geladen",
+      "unknownUser": "unbekannt",
+      "noPrice": "kein Preis",
+      "confirmTitle": "Preis ändern?",
+      "largeChange": "Änderung über 20 %: {{from}} → {{to}}",
+      "belowCost": "Preis unter Einstand",
+      "belowFloor": "Preis unter der Untergrenze",
+      "confirm": "Preis speichern",
+      "cancel": "Abbrechen",
+      "checkFailed": "Preis nicht geprüft und nicht gespeichert"
+    },
     "title": "Inserat bearbeiten",
     "backToStock": "Zurück zum Fahrzeugbestand",
     "loading": "Inserat wird geladen…",
@@ -1042,13 +1075,21 @@
       "resolution": "Wählen, was mit der Anzahlung passiert.",
       "bankOnly": "Nur Überweisung möglich.",
       "receipt": "Belegnummer der Kassa fehlt.",
-      "payBackMethod": "Wählen, wie zurückgezahlt wird."
+      "payBackMethod": "Wählen, wie zurückgezahlt wird.",
+      "untilPast": "Datum liegt in der Vergangenheit."
     },
     "bankOnly": "Kassa aktiv: vorerst nur Überweisung.",
     "payBackMethod": "Wie zurückgezahlt?",
     "payBackMethods": {
       "BANK_TRANSFER": "Überweisung",
       "CASH": "Kassa"
+    },
+    "expiredSale": {
+      "title": "Reservierung abgelaufen",
+      "question_one": "Reservierung für {{name}} ist seit {{count}} Tag abgelaufen. Aufheben und verkaufen?",
+      "question_other": "Reservierung für {{name}} ist seit {{count}} Tagen abgelaufen. Aufheben und verkaufen?",
+      "action": "Aufheben und verkaufen",
+      "pending": "Reservierung für {{name}} zuerst aufheben."
     }
   },
   "vehiclePhotos": {

@@ -84,7 +84,10 @@ export class VehicleTestDriveService {
       select: { stock_status: true, mileage: true },
     });
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     if (
       !vehicle.stock_status ||
@@ -106,7 +109,10 @@ export class VehicleTestDriveService {
       },
     });
     if (!customer) {
-      throw new NotFoundException(`Customer ${dto.customerId} not found`);
+      throw new NotFoundException({
+        code: 'CUSTOMER_NOT_FOUND',
+        message: `Customer ${dto.customerId} not found`,
+      });
     }
     const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
     const user = userId
@@ -170,7 +176,10 @@ export class VehicleTestDriveService {
       },
     });
     if (!row) {
-      throw new NotFoundException(`Test drive ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_TEST_DRIVE_NOT_FOUND',
+        message: `Test drive ${id} not found`,
+      });
     }
     const entity = row.site.legal_entity;
     return {

@@ -426,6 +426,7 @@ export class CustomFieldsGdprService {
         payment_terms_text: customer.payment_terms_text,
         payment_mode: customer.payment_mode,
         credit_limit: customer.credit_limit,
+        parts_discount_percent: customer.parts_discount_percent,
         default_bill_to_customer_id: customer.default_bill_to_customer_id,
         createdAt: customer.createdAt,
         updatedAt: customer.updatedAt,

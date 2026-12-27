@@ -30,6 +30,7 @@ import { buildInvoiceDueDate } from './invoice-line-items.helpers.js';
 import { ensureSalesOrderInvoiceable } from './invoice-sales-order-transition.helpers.js';
 import { syncOrderReservations } from './sales-order-reservation.helpers.js';
 import { orderIsCancelled } from './sales-order-cancel.helpers.js';
+import { assertNotSalesQuote } from './sales-quote.helpers.js';
 import { loanerFeeGrossUnitPrices } from './sales-order-loaner-fee.helpers.js';
 
 export const SALES_ORDER_INVOICED_MEANWHILE_CODE =
@@ -170,6 +171,7 @@ export async function createDraftInvoiceFromOrder(
   if (order.status === SalesOrderStatus.CANCELLED) {
     throw orderIsCancelled();
   }
+  assertNotSalesQuote(order.status);
   if (order.items.length === 0) {
     throw orderHasNoItems();
   }

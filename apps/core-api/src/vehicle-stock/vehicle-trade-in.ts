@@ -2,6 +2,11 @@ import {
   revenueGroupColumns,
   type RevenueGroupRef,
 } from '../finance/default-revenue-groups.helpers.js';
+import type { DisplayLanguage } from '../common/i18n/display-language.js';
+import {
+  vehicleInvoiceDescription,
+  type InvoicedVehicle,
+} from './vehicle-sale-invoice-texts.js';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -72,26 +77,23 @@ export function netAmountDue(
   return allowance === null ? salePrice : salePrice.sub(allowance);
 }
 
-function tradeInVehicleIdentity(vehicle: {
-  year: number;
-  make: string;
-  model: string;
-  vin: string | null;
-}): string {
-  return `${vehicle.year} ${vehicle.make} ${vehicle.model} VIN ${vehicle.vin ?? ''}`.trim();
-}
-
 /**
  * The trade-in as it is frozen on the invoice snapshot and printed below the total. The description is
  * the car only: the invoice prints it after its own localized label.
  */
 export function tradeInOffset(
-  purchase: Parameters<typeof tradeInVehicleIdentity>[0] & {
+  purchase: Pick<InvoicedVehicle, 'year' | 'make' | 'model' | 'vin'> & {
     purchase_price: Prisma.Decimal;
   },
+  language: DisplayLanguage,
 ) {
+  // The plate and mileage of the car taken in stay off the invoice.
+  const { year, make, model, vin } = purchase;
   return {
-    description: tradeInVehicleIdentity(purchase),
+    description: vehicleInvoiceDescription(
+      { year, make, model, vin },
+      language,
+    ),
     amount: purchase.purchase_price,
   };
 }

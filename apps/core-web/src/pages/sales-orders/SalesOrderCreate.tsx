@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useState, useEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,9 +15,8 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, SalesOrderItem } from '@/api/types'
-import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
+import { SalesOrderLinePickButtons } from './sales-order-detail-sections'
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   calculateOrderDiscount,
@@ -55,16 +55,20 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
+import { initialQuoteValidUntil } from './sales-quote'
+import { SalesQuoteValidityField } from './SalesQuoteValidityField'
+import { useSalesQuoteDraft } from './useSalesQuoteDraft'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { useSalesOrderRecipient } from './useSalesOrderRecipient'
 import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
+import { SalesOrderBulkDiscount } from './SalesOrderBulkDiscount'
 
 // Two table tiers: the discount takes a second row first, and joins the line from the wider one.
 const LINE_COLUMNS =
   '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem] @3xl:grid-cols-[1.5rem_minmax(0,1fr)_4.25rem_6rem_9rem_5.5rem_5.5rem_2.75rem] @3xl:gap-x-2'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
 const LINE_COLUMNS_WITH_PICKS =
-  '@3xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_7rem_5.5rem_6rem_2.75rem] @4xl:grid-cols-[1.5rem_minmax(0,1fr)_4.25rem_6rem_9rem_6.5rem_5.5rem_5.5rem_2.75rem] @4xl:gap-x-2'
+  '@3xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_8rem_5.5rem_6rem_2.75rem] @4xl:grid-cols-[1.5rem_minmax(0,1fr)_4.25rem_6rem_9rem_8rem_5.5rem_5.5rem_2.75rem] @4xl:gap-x-2'
 
 /** Table-layout classes of a line row, per container width at which the row becomes a table row. */
 const LINE_TABLE_CELLS = {
@@ -100,34 +104,20 @@ export type SalesOrderLinePicks = {
   /** See `SalesOrderLineUndo`: removed lines of a stored order can be taken back. */
   keepsLineId: (lineId: string) => boolean
   onReleaseLine?: (itemId: string) => void
+  onPickLine?: (itemId: string) => void
 }
 
 function PickedCell({ itemId, picks, at }: { itemId?: string; picks: SalesOrderLinePicks; at: LineTableAt }) {
   const { t } = useTranslation('sales')
-  const access = useAccess()
-  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
-  const { onReleaseLine } = picks
-  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
   const item = itemId ? picks.storedItems[itemId] : undefined
 
   return (
     <div role="cell" className="min-w-0">
       <CardLabel at={at}>{t('orders.detail.columns.picked')}</CardLabel>
-      <span className={cn('inline-flex min-h-11 items-center gap-1', LINE_TABLE_CELLS[at].compact)}>
+      <span className={cn('inline-flex min-h-11 flex-wrap items-center gap-1', LINE_TABLE_CELLS[at].compact)}>
         <span data-testid={itemId ? `sales-order-picked-${itemId}` : undefined}>{Number(item?.picked_quantity ?? 0)}</span>
-        {releaseContext && item && (
-          <RegistryActionButton
-            action={releaseAction}
-            record={item}
-            runContext={releaseContext}
-            access={access}
-            variant="ghost"
-            size="icon"
-            label=""
-            iconClassName="mr-0"
-            className="min-h-11 min-w-11"
-            aria-label={t('orders.detail.releaseLinePicks')}
-          />
+        {item && (
+          <SalesOrderLinePickButtons item={item} onReleaseLine={picks.onReleaseLine} onPickLine={picks.onPickLine} />
         )}
       </span>
     </div>
@@ -403,6 +393,7 @@ export function SalesOrderLinesCard({
   storedReasons,
   checkedLines,
   searchRef,
+  headerAction,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -418,6 +409,8 @@ export function SalesOrderLinesCard({
   /** The stored lines as the server last answered them, for the price warning. */
   checkedLines?: readonly CheckedLine[]
   searchRef?: RefObject<PartSearchHandle | null>
+  /** Next to "add line", e.g. an action on all lines. */
+  headerAction?: ReactNode
 }) {
   const { t } = useTranslation('sales')
   const { fields, append } = lines
@@ -461,7 +454,10 @@ export function SalesOrderLinesCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-3">
         <CardTitle className="text-base">{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
+        <div className="flex flex-wrap items-center gap-2">
+          {headerAction}
+          <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
+        </div>
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>
@@ -489,6 +485,7 @@ export function SalesOrderLinesCard({
             ))
           )}
         </div>
+        <SalesOrderBulkDiscount form={form} />
         <StickyTotals>
           <DiscountSummary items={items} />
           <OrderTotalsFooter summary={summary} />
@@ -505,6 +502,7 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
     customer_id: data.customer_id,
     vehicle_id: data.vehicle_id || null,
     notes: data.notes,
+    ...(data.quote_valid_until ? { quote_valid_until: data.quote_valid_until } : {}),
     items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
       ...item,
       ...(order_item_id ? { id: order_item_id } : {}),
@@ -514,6 +512,25 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
       ...lineDiscountPayload({ ...item, line_discount_type, line_discount_value }),
     })),
   }
+}
+
+/** After the customer comes the part search; a blocked customer and the discount question (AUT-3381) come first. */
+function startPartSearch(customer: Customer, isAskingDiscounts: () => boolean, partSearch: PartSearchHandle | null): boolean {
+  if (customer.block_level === 'ALL' || isAskingDiscounts()) return false
+  partSearch?.start()
+  return true
+}
+
+/** A plain click keeps the unsaved-entries prompt and the empty-draft cleanup; "open in new tab" stays a real link. */
+function cancelToList(event: MouseEvent, navigate: (to: string) => void | Promise<void>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  void navigate('/sales-orders')
+}
+
+/** A correction of a legacy document starts with its number in the notes. */
+function initialNotes(t: TFunction<'sales'>, legacyDocNo: string | null): string {
+  return legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : ''
 }
 
 export default function SalesOrderCreate() {
@@ -531,20 +548,22 @@ export default function SalesOrderCreate() {
     defaultValues: {
       customer_id: '',
       vehicle_id: '',
-      notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
+      notes: initialNotes(t, legacyDocNo),
       items: [],
+      quote_valid_until: initialQuoteValidUntil(searchParams),
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const partSearch = useRef<PartSearchHandle>(null)
   const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
+  const quote = useSalesQuoteDraft(form, searchParams.get('quote') === '1', hold.isHeld)
   const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft, savedLines } = useSalesOrderDraft(
     form,
     hold.toPayload,
     undefined,
     undefined,
-    hold.isHeld,
+    quote.isHeld,
     payer.onSaveError,
   )
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
@@ -554,7 +573,9 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
-  const { chooseCustomer, walkIn, doneReason } = useSalesOrderRecipient(form, hold, preselectedCustomer, setSelectedCustomer)
+  const recipient = useSalesOrderRecipient(form, hold, selectedCustomer, setSelectedCustomer, preselectedCustomer)
+  const { chooseCustomer, discountDialog, isAskingDiscounts, walkIn } = recipient
+  const doneReason = quote.doneReasonAfter(recipient.doneReason)
 
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
@@ -572,8 +593,8 @@ export default function SalesOrderCreate() {
             </button>
           </Button>
         }
-        title={t('orders.create.title')}
-        description={t('orders.create.description')}
+        title={quote.title}
+        description={quote.orderOnly(t('orders.create.description'))}
         actions={<SalesOrderSaveState status={saveStatus} canRetry={hold.savesByItself} onRetry={() => void flush()} />}
       />
 
@@ -592,13 +613,9 @@ export default function SalesOrderCreate() {
                 block={block}
                 payerBlock={payer.block}
                 customerFieldRef={customerFieldRef}
-                onCustomerSelected={(customer) => {
-                  // A blocked customer is dealt with first.
-                  if (customer.block_level === 'ALL') return false
-                  partSearch.current?.start()
-                  return true
-                }}
+                onCustomerSelected={(customer) => startPartSearch(customer, isAskingDiscounts, partSearch.current)}
               />
+              <SalesQuoteValidityField form={form} quote={quote} />
               <div>
                 <FormField
                   control={form.control}
@@ -618,17 +635,13 @@ export default function SalesOrderCreate() {
           </Card>
 
           <SalesOrderLinesCard form={form} lines={lines} checkedLines={savedLines} searchRef={partSearch} />
+          {discountDialog}
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>
               <Link
                 to="/sales-orders"
-                onClick={(event) => {
-                  // A plain click keeps the unsaved-entries prompt and the empty-draft cleanup; "open in new tab" stays a real link.
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                  event.preventDefault()
-                  void navigate('/sales-orders')
-                }}
+                onClick={(event) => cancelToList(event, navigate)}
               >
                 {t('shared.cancel')}
               </Link>

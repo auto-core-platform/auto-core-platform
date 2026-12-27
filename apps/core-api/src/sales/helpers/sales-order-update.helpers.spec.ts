@@ -69,7 +69,13 @@ describe('sales-order-update.helpers', () => {
     ])('AUT-4369: stores is_labor for %s', (_name, extra, expected) => {
       const item = formatSalesOrderItem(
         'tenant-1',
-        { description: 'Work', quantity: 1, unit_price: 90, is_labor: true, ...extra },
+        {
+          description: 'Work',
+          quantity: 1,
+          unit_price: 90,
+          is_labor: true,
+          ...extra,
+        },
         DE_POLICY,
       );
       expect(item.is_labor).toBe(expected);
@@ -592,7 +598,11 @@ describe('sales-order-update.helpers', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             status: {
-              notIn: [SalesOrderStatus.INVOICED, SalesOrderStatus.CANCELLED],
+              notIn: [
+                SalesOrderStatus.INVOICED,
+                SalesOrderStatus.CANCELLED,
+                SalesOrderStatus.QUOTE_REJECTED,
+              ],
             },
             invoice: { is: null },
           }),

@@ -59,6 +59,24 @@ describe('saveWithConflictChoice (AUT-4447)', () => {
     expect(send).toHaveBeenLastCalledWith({ address_city: 'Graz', expected_values: { address_city: 'Wien' } })
   })
 
+  it('reads a stored parts discount as a number, so an untouched one is not asked about (AUT-3381)', async () => {
+    const asked = vi.fn()
+    cleanups.push(answerWith('mine'))
+    cleanups.push(customerConflictStore.subscribe(() => customerConflictStore.get() && asked()))
+    const send = vi.fn().mockRejectedValueOnce(refusal()).mockResolvedValue({ id: 'c' })
+
+    await saveWithConflictChoice({
+      data: { payment_days: 30, parts_discount_percent: 15 },
+      seen: { payment_days: 14, parts_discount_percent: '15' },
+      send,
+      readCurrent: vi.fn().mockResolvedValue({ payment_days: 14, parts_discount_percent: '20' }),
+    })
+
+    expect(asked).not.toHaveBeenCalled()
+    expect(send.mock.lastCall?.[0]).not.toHaveProperty('parts_discount_percent')
+    expect(send.mock.lastCall?.[0]).toMatchObject({ payment_days: 30 })
+  })
+
   it('sends nothing more and says so when only the stored value stays', async () => {
     cleanups.push(answerWith('theirs'))
     const send = vi.fn().mockRejectedValueOnce(refusal())

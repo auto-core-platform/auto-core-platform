@@ -47,6 +47,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
   ],
   /** AUT-2738: the retention purge audits the object keys it removed (tenant and request ids only); no signee data. */
   SignatureRequest: ['signed_pdf_key', 'evidence_key'],
+  /** AUT-3594: only the asking price of an advert; its texts stay out. */
+  VehicleListing: ['price_gross_eur'],
   /** AUT-2732: ids, text versions and the PDF hash; never the PDF bytes or the manifest texts. */
   PrivacyDeclarationTemplateVersion: [
     'template_id',
@@ -84,6 +86,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'payment_terms_days',
     'payment_mode',
     'credit_limit',
+    'parts_discount_percent',
     'erasure_requested_at',
     'erasure_response_due_at',
     'erasure_response_completed_at',
@@ -281,6 +284,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'PartsRequisitionLine',
   'LoanerVehicle',
   'StockTransfer',
+  'MarginRule',
+  'LegalEntityAccountingProfile',
   // other entity types written through recordTenantMutation, the import writer and the import undo
   'AccountingExport',
   'AgentPolicyRule',

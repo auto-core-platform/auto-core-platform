@@ -33,6 +33,8 @@ vi.mock('@/api/vehicle-listing', () => ({
     ],
   } }),
   useVehicleListingValidation: () => ({ data: { channels: [] } }),
+  useVehicleListingPriceHistory: () => ({ data: [], isError: false }),
+  listingPriceCheckQuery: () => ({ queryKey: ['price-check'], queryFn: async () => [] }),
   useCreateVehicleListing: () => ({ mutateAsync: vi.fn() }),
   usePatchVehicleListing: () => ({ mutateAsync: vi.fn() }),
   usePatchVehicleListingChannel: () => ({ mutateAsync: mocks.patch }),

@@ -275,12 +275,18 @@ export function useFulfilmentActions(
         return
       }
       return runAction(t('inventory:stockTransfers.detail.toast.received'), failed, async () => {
-        await receiveMutation.mutateAsync({
+        const received = await receiveMutation.mutateAsync({
           expectedVersion: transfer.version,
           idempotencyKey: generateId(),
           lines,
         })
         inputs.clearReceiveQty()
+        const job = received.jobReservation
+        if (job?.skipped) {
+          toast.warning(
+            t(`inventory:stockTransfers.detail.toast.notReserved.${job.skipped}`, { order: job.workshopOrderNumber }),
+          )
+        }
       }, inputs.setLineError)
     },
     returnLines: (transfer: StockTransfer) => buildReturnLines(transfer, inputs.returnQtyByLine),

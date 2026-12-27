@@ -68,6 +68,49 @@ function contractFacts(draft: TradeInDraft) {
   }
 }
 
+type TradeInProblem = Extract<TradeInDraftResult, { status: 'invalid' }>
+
+function invalid(field: TradeInField, message: string): TradeInProblem {
+  return { status: 'invalid', field, message }
+}
+
+function checkAllowance(text: string, salePrice: number): TradeInProblem | null {
+  const allowance = Number(text)
+  if (!text || !Number.isFinite(allowance) || allowance <= 0) {
+    return invalid('allowance', i18n.t('sale.tradeIn.validation.allowanceRequired', { ns: 'vehicleStock' }))
+  }
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) {
+    return invalid('allowance', i18n.t('sale.tradeIn.validation.allowanceDecimals', { ns: 'vehicleStock' }))
+  }
+  if (Number.isFinite(salePrice) && salePrice > 0 && allowance > salePrice) {
+    return invalid('allowance', i18n.t('sale.tradeIn.validation.allowanceAbovePrice', { ns: 'vehicleStock' }))
+  }
+  return null
+}
+
+function checkIdentity(vin: string, make: string, model: string, year: number): TradeInProblem | null {
+  if (!TRADE_IN_VIN_PATTERN.test(vin)) {
+    return invalid('vin', i18n.t('sale.tradeIn.validation.vinInvalid', { ns: 'vehicleStock' }))
+  }
+  if (!make || !model) {
+    return invalid(make ? 'model' : 'make', i18n.t('sale.tradeIn.validation.makeModelRequired', { ns: 'vehicleStock' }))
+  }
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+    return invalid('year', i18n.t('sale.tradeIn.validation.yearInvalid', { ns: 'vehicleStock' }))
+  }
+  return null
+}
+
+function checkUsage(mileage: number | undefined, firstRegistration: string, today: Date): TradeInProblem | null {
+  if (mileage !== undefined && (!Number.isInteger(mileage) || mileage < 0)) {
+    return invalid('mileage', i18n.t('sale.tradeIn.validation.mileageInvalid', { ns: 'vehicleStock' }))
+  }
+  if (firstRegistration && new Date(firstRegistration).getTime() > today.getTime()) {
+    return invalid('firstRegistrationDate', i18n.t('sale.tradeIn.validation.firstRegistrationFuture', { ns: 'vehicleStock' }))
+  }
+  return null
+}
+
 /**
  * Validates the trade-in form the same way the backend does, so the autosave only sends
  * payloads the server accepts. The backend stays the authority on every rule.
@@ -84,54 +127,24 @@ export function buildTradeInInput(
 
   const allowanceText = draft.allowance.trim()
   const allowance = Number(allowanceText)
-  if (!allowanceText || !Number.isFinite(allowance) || allowance <= 0) {
-    return { status: 'invalid', field: 'allowance', message: 'Enter a trade-in allowance greater than zero.' }
-  }
-  if (!/^\d+(\.\d{1,2})?$/.test(allowanceText)) {
-    return { status: 'invalid', field: 'allowance', message: 'The allowance can have at most two decimal places.' }
-  }
-  if (Number.isFinite(salePrice) && salePrice > 0 && allowance > salePrice) {
-    return { status: 'invalid', field: 'allowance', message: 'The allowance cannot exceed the sale price.' }
-  }
-
+  const allowanceProblem = checkAllowance(allowanceText, salePrice)
+  if (allowanceProblem) return allowanceProblem
   if (actualValueApplies && !isActualValueValid(draft.actualValue, allowance)) {
-    return {
-      status: 'invalid',
-      field: 'actualValue',
-      message: i18n.t('sale.tradeIn.actualValueInvalid', { ns: 'vehicleStock' }),
-    }
+    return invalid('actualValue', i18n.t('sale.tradeIn.actualValueInvalid', { ns: 'vehicleStock' }))
   }
 
   const vin = draft.vin.trim().toUpperCase()
-  if (!TRADE_IN_VIN_PATTERN.test(vin)) {
-    return { status: 'invalid', field: 'vin', message: 'The VIN must have 17 characters and no I, O or Q.' }
-  }
-
   const make = draft.make.trim()
   const model = draft.model.trim()
-  if (!make || !model) {
-    return {
-      status: 'invalid',
-      field: make ? 'model' : 'make',
-      message: 'Enter the make and model of the trade-in vehicle.',
-    }
-  }
-
   const year = Number(draft.year)
-  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-    return { status: 'invalid', field: 'year', message: 'Enter a valid model year.' }
-  }
+  const identityProblem = checkIdentity(vin, make, model, year)
+  if (identityProblem) return identityProblem
 
   const mileageText = draft.mileage.trim()
   const mileage = mileageText === '' ? undefined : Number(mileageText)
-  if (mileage !== undefined && (!Number.isInteger(mileage) || mileage < 0)) {
-    return { status: 'invalid', field: 'mileage', message: 'Mileage must be a whole number of zero or more.' }
-  }
-
   const firstRegistration = draft.firstRegistrationDate.trim()
-  if (firstRegistration && new Date(firstRegistration).getTime() > today.getTime()) {
-    return { status: 'invalid', field: 'firstRegistrationDate', message: 'First registration cannot be in the future.' }
-  }
+  const usageProblem = checkUsage(mileage, firstRegistration, today)
+  if (usageProblem) return usageProblem
 
   return {
     status: 'valid',

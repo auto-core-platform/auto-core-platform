@@ -76,6 +76,7 @@ describe('VehicleSaleService characterization', () => {
     vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleListingChannel: { update: jest.fn() },
     customer: { findFirst: jest.fn() },
+    tenant: { findFirst: jest.fn().mockResolvedValue(null) },
     loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: { count: jest.fn(), findFirst: jest.fn() },
     vehicleLedgerEntry: { findMany: jest.fn() },
@@ -605,6 +606,7 @@ describe('VehicleSaleService characterization', () => {
         expect(error).toBeInstanceOf(UnprocessableEntityException);
         expect(error).toMatchObject({
           message: 'Only DRAFT sales can be updated',
+          response: { code: 'VEHICLE_SALE_EDIT_NOT_DRAFT' },
         });
         expect(prisma.vehicleSale.updateMany).not.toHaveBeenCalled();
       },

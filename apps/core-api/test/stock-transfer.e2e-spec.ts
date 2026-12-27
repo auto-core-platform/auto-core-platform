@@ -9,6 +9,7 @@ import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
+import { StockTransferReservationExpiryService } from '../src/stock-transfer/stock-transfer-reservation-expiry.service.js';
 import { TransactionType } from '@prisma/client';
 import {
   cleanupTestTenantGraph,
@@ -819,6 +820,124 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     return created.body.id as string;
   }
 
+  describe('approval reserves the source stock (AUT-3548)', () => {
+    async function requestOne(qty = 1) {
+      const res = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: qty }],
+      }).expect(201);
+      return {
+        id: res.body.id as string,
+        number: res.body.transferNumber as string,
+        lineId: res.body.lines[0].id as string,
+      };
+    }
+
+    const approve = (id: string) =>
+      postAction(id, 'approve', { expectedVersion: 1 });
+
+    async function reservedAt(locationId: string): Promise<number> {
+      const stock = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).inventoryStock.findFirstOrThrow({
+        where: { catalog_item_id: catalogItemId, location_id: locationId },
+        select: { quantity_reserved: true },
+      });
+      return Number(stock.quantity_reserved);
+    }
+
+    beforeEach(async () => {
+      await seedBinStock(mainSiteId, mainBinId, 1);
+    });
+
+    it('WHEN the last piece is approved twice THEN the second approval names the first transfer', async () => {
+      const first = await requestOne();
+      const second = await requestOne();
+
+      const approved = await approve(first.id).expect(201);
+      expect(approved.body.status).toBe('APPROVED');
+      expect(await reservedAt(mainBinId)).toBe(1);
+
+      const refused = await approve(second.id).expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'STOCK_TRANSFER_RESERVED_ELSEWHERE',
+        transferNumber: first.number,
+      });
+      expect(await reservedAt(mainBinId)).toBe(1);
+
+      const stock = await request(app.getHttpServer())
+        .get(`/api/inventory/${catalogItemId}/stock-by-location`)
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+      expect(stock.body[0].transfer_reservations).toEqual([
+        { transfer_id: first.id, transfer_number: first.number, quantity: 1 },
+      ]);
+    });
+
+    it('WHEN the holding transfer ships THEN the reservation is gone and the piece left once', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+      const ship = () =>
+        postAction(first.id, 'ship', {
+          expectedVersion: 2,
+          lines: [{ id: first.lineId, sourceLocationId: mainBinId }],
+        });
+
+      await ship().expect(201);
+      await ship().expect(409);
+
+      expect(await reservedAt(mainBinId)).toBe(0);
+      expect(await onHandAt(mainBinId)).toBe(0);
+    });
+
+    it('WHEN the holding transfer is cancelled THEN the piece is free for the next approval', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+      const cancel = () =>
+        postAction(first.id, 'cancel', { expectedVersion: 2 });
+
+      await cancel().expect(201);
+      await cancel().expect(409);
+      expect(await reservedAt(mainBinId)).toBe(0);
+
+      const second = await requestOne();
+      await approve(second.id).expect(201);
+      expect(await reservedAt(mainBinId)).toBe(1);
+    });
+
+    it('WHEN ship and cancel run at the same time THEN one wins, one conflicts and nothing stays reserved', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+
+      const results = await Promise.all([
+        postAction(first.id, 'ship', {
+          expectedVersion: 2,
+          lines: [{ id: first.lineId, sourceLocationId: mainBinId }],
+        }),
+        postAction(first.id, 'cancel', { expectedVersion: 2 }),
+      ]);
+
+      expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+      expect(await reservedAt(mainBinId)).toBe(0);
+    });
+
+    it('WHEN an approval is older than 7 days THEN the expiry job gives the piece back once', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+      const job = app.get(StockTransferReservationExpiryService);
+      const eightDaysOn = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
+
+      await job.run(new Date());
+      expect(await reservedAt(mainBinId)).toBe(1);
+      await job.run(eightDaysOn);
+      await job.run(eightDaysOn);
+
+      expect(await reservedAt(mainBinId)).toBe(0);
+    });
+  });
+
   describe('detail (GET /api/stock-transfers/:id, AUT-909)', () => {
     it('AUT-909 S1: detail returns bin codes for source and destination, not just UUIDs', async () => {
       const { transferId, lineId } = await shipMainToGrz(2);
@@ -952,9 +1071,12 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
   // AUT-2508: every grouped InventoryStock updateMany reads its row ids and sites first so that each stock row
   // emits one event with its id (+1 statement per quantity group, so +1 for equal quantities).
+  // AUT-3548: the reservation is batched: approve claims expired holds, locks the bins, reads other
+  // holds, then writes them (+8 statements); ship locks and releases its own hold (+5 statements).
+  // Like the other grouped InventoryStock writes, each extra reserved quantity adds its own group.
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 21, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 34, groupsPerExtraQuantity: 3 },
+    approve: { equalQuantityStatements: 29, groupsPerExtraQuantity: 3 },
+    ship: { equalQuantityStatements: 39, groupsPerExtraQuantity: 5 },
     receive: { equalQuantityStatements: 37, groupsPerExtraQuantity: 3 },
   } as const;
 
@@ -2101,6 +2223,206 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         toBinCode: 'BIN-G1',
         toBinName: 'Bin G1',
       });
+    });
+  });
+
+  describe('reservation for the workshop order (AUT-3546)', () => {
+    async function seedOrder(
+      needed: number,
+      status: 'IN_PROGRESS' | 'CANCELLED' | 'INVOICED' = 'IN_PROGRESS',
+    ) {
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const vehicle = await db.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          make: 'Toyota',
+          model: 'Corolla',
+          year: 2020,
+        },
+      });
+      const order = await db.workshopOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          order_number: `AUT3546-${randomUUID()}`,
+          site_id: grzSiteId,
+          vehicle_id: vehicle.id,
+          status,
+          odometer: 1000,
+          fuel_level: 50,
+        },
+      });
+      const task = await db.workshopTask.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: order.id,
+          title: 'Brakes',
+        },
+      });
+      await db.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_task_id: task.id,
+          type: 'PART',
+          part_execution_status: 'PENDING_PICK',
+          item_no: 'AUT3546',
+          description: 'Brake pad set',
+          quantity: needed,
+          unit_price: 10,
+          catalog_item_id: catalogItemId,
+        },
+      });
+      return order;
+    }
+
+    async function shipForOrder(workshopOrderId: string, qty: number) {
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        workshopOrderId,
+        lines: [
+          { catalogItemId, requestedQty: qty, sourceLocationId: mainBinId },
+        ],
+      }).expect(201);
+      const transferId: string = created.body.id;
+      const lineId: string = created.body.lines[0].id;
+      await postAction(transferId, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      await postAction(transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: lineId }],
+      }).expect(201);
+      return { transferId, lineId };
+    }
+
+    function receive(
+      shipment: { transferId: string; lineId: string },
+      qty: number,
+    ) {
+      return receiveLine({
+        ...shipment,
+        destLocationId: grzBinId,
+        qty,
+        idempotencyKey: `aut3546-${shipment.transferId}`,
+      });
+    }
+
+    async function reservedAtGraz() {
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const stock = await db.inventoryStock.findFirstOrThrow({
+        where: { catalog_item_id: catalogItemId, location_id: grzBinId },
+      });
+      const reservations = await db.partsReservation.findMany({
+        where: { tenant_id: tenant.tenantId, location_id: grzBinId },
+      });
+      return {
+        onHand: Number(stock.quantity_on_hand),
+        reserved: Number(stock.quantity_reserved),
+        slices: reservations.map((row) => Number(row.quantity)),
+      };
+    }
+
+    it('WHEN the part is received THEN only the missing quantity is reserved for the order and the rest stays free', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(2);
+      const shipment = await shipForOrder(order.id, 3);
+
+      const res = await receive(shipment, 3).expect(200);
+
+      expect(res.body.jobReservation).toEqual({
+        workshopOrderId: order.id,
+        workshopOrderNumber: order.order_number,
+        reservedQty: '2',
+        skipped: null,
+      });
+      expect(await reservedAtGraz()).toEqual({
+        onHand: 3,
+        reserved: 2,
+        slices: [2],
+      });
+      // A replay answers the same and reserves nothing twice.
+      const replay = await receive(shipment, 3).expect(200);
+      expect(replay.body.jobReservation).toEqual(res.body.jobReservation);
+      expect((await reservedAtGraz()).reserved).toBe(2);
+    });
+
+    it('WHEN the order needs a fraction of a piece THEN the receipt succeeds and only whole pieces are reserved', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(1.5);
+      const shipment = await shipForOrder(order.id, 2);
+
+      const res = await receive(shipment, 2).expect(200);
+
+      expect(res.body.jobReservation).toMatchObject({ reservedQty: '1' });
+      expect(await reservedAtGraz()).toEqual({
+        onHand: 2,
+        reserved: 1,
+        slices: [1],
+      });
+    });
+
+    it.each(['CANCELLED', 'INVOICED'] as const)(
+      'WHEN the order is %s at receive THEN nothing is reserved and the answer says so',
+      async (status) => {
+        await seedBinStock(mainSiteId, mainBinId, 5);
+        const order = await seedOrder(2, status);
+        const shipment = await shipForOrder(order.id, 2);
+
+        const res = await receive(shipment, 2).expect(200);
+
+        expect(res.body.jobReservation).toMatchObject({
+          reservedQty: '0',
+          skipped: status,
+        });
+        expect(await reservedAtGraz()).toEqual({
+          onHand: 2,
+          reserved: 0,
+          slices: [],
+        });
+      },
+    );
+
+    it('WHEN two transfers for one order are received at the same time THEN the shortage is reserved once', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(2);
+      const first = await shipForOrder(order.id, 2);
+      const second = await shipForOrder(order.id, 2);
+
+      const results = await Promise.all([
+        receive(first, 2),
+        receive(second, 2),
+      ]);
+
+      expect(results.map((res) => res.status)).toEqual([200, 200]);
+      expect(
+        results.map((res) => res.body.jobReservation.reservedQty).sort(),
+      ).toEqual(['0', '2']);
+      expect(await reservedAtGraz()).toEqual({
+        onHand: 4,
+        reserved: 2,
+        slices: [2],
+      });
+    });
+
+    it('WHEN the list is filtered by workshop order THEN only the transfers of that order come back', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(1);
+      const { transferId } = await shipForOrder(order.id, 1);
+      await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 1 }],
+      }).expect(201);
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/stock-transfers?workshopOrderId=${order.id}`)
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+
+      expect(res.body.map((row: { id: string }) => row.id)).toEqual([
+        transferId,
+      ]);
+      expect(res.body[0].jobReservation).toBeNull();
     });
   });
 });

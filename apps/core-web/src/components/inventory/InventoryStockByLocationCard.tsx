@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { useInventoryStockByLocation } from '@/api/inventory'
 import type { InventoryItem } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -55,6 +56,18 @@ export function InventoryStockByLocationCard({ item, canMove }: Props) {
                     {' · '}
                     {t('stockByLocation.columns.reserved')}: <span className="font-medium text-foreground">{formatQuantity(row.quantity_reserved, item.unit)}</span>
                   </p>
+                  {(row.transfer_reservations ?? []).map((hold) => (
+                    <Link
+                      key={hold.transfer_id}
+                      to={`/stock-transfers/${hold.transfer_id}`}
+                      className="flex min-h-11 items-center font-medium text-primary underline"
+                    >
+                      {t('stockByLocation.reservedFor', {
+                        number: hold.transfer_number,
+                        quantity: formatQuantity(hold.quantity, item.unit),
+                      })}
+                    </Link>
+                  ))}
                   <p className="text-xs text-muted-foreground">
                     {t('stockByLocation.columns.lastMovement')}: {row.last_movement_at ? formatDateTime(row.last_movement_at) : emDash}
                   </p>

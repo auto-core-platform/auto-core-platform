@@ -283,6 +283,11 @@
         "label": "Termin anlegen",
         "description": "Neuen Termin im Werkstattplaner einplanen."
       },
+      "buyVehicle": {
+        "label": "Fahrzeug ankaufen",
+        "description": "Ankauf oder Inzahlungnahme erfassen.",
+        "keywords": "Ankauf Inzahlungnahme Eintausch Händlerbestand"
+      },
       "createSalesOrder": {
         "label": "Kundenauftrag anlegen",
         "description": "Neuen Kundenauftrag erfassen."
@@ -361,6 +366,10 @@
         "label": "Lager auffüllen",
         "description": "Teile unter Mindestbestand bestellen",
         "keywords": "Mindestbestand Nachbestellen Lager"
+      },
+      "createSalesQuote": {
+        "label": "Angebot anlegen",
+        "description": "Angebot für Teile erfassen."
       },
       "receiveDelivery": {
         "label": "Lieferung einbuchen",

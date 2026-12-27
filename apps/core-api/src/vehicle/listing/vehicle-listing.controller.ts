@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
@@ -25,6 +26,11 @@ import {
   PatchVehicleListingDto,
   VehicleListingDto,
 } from './dto/vehicle-listing.dto.js';
+import {
+  VehicleListingPriceCheckDto,
+  VehicleListingPriceCheckQueryDto,
+  VehicleListingPriceHistoryDto,
+} from './dto/vehicle-listing-price.dto.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 
 @ApiTags('vehicle-stock')
@@ -32,6 +38,25 @@ import { PermissionGuard } from '../../permissions/permission.guard.js';
 @Controller('vehicle-stock/:vehicleId/listing')
 export class VehicleListingController {
   constructor(private readonly listings: VehicleListingService) {}
+
+  @Get('price-history')
+  @ApiOperation({ summary: 'Price changes of the current listing' })
+  @ApiOkResponse({ type: VehicleListingPriceHistoryDto })
+  getPriceHistory(
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+  ): Promise<VehicleListingPriceHistoryDto> {
+    return this.listings.getPriceHistory(vehicleId);
+  }
+
+  @Get('price-check')
+  @ApiOperation({ summary: 'Reasons to confirm a new asking price' })
+  @ApiOkResponse({ type: VehicleListingPriceCheckDto })
+  checkPrice(
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Query() query: VehicleListingPriceCheckQueryDto,
+  ): Promise<VehicleListingPriceCheckDto> {
+    return this.listings.checkPrice(vehicleId, query.price_gross_eur);
+  }
 
   @Get()
   @ApiOperation({

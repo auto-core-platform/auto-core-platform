@@ -269,6 +269,7 @@ VALUES
   ('sales_order_item_reservations'),
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
+  ('stock_transfer_reservations'),
   ('vehicle_arrival_damages'),
   ('vehicle_inspection_records'),
   ('vehicle_ledger_entries'),
@@ -1039,6 +1040,8 @@ VALUES
   ('stock_transfer_lines', 'storage_locations', 'tenant_id,from_site_id,source_location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('stock_transfer_lines', 'storage_locations', 'tenant_id,to_site_id,dest_location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('stock_transfer_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('stock_transfer_reservations', 'stock_transfers', 'tenant_id,transfer_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('stock_transfer_reservations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('stock_transfers', 'sites', 'tenant_id,from_site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('stock_transfers', 'sites', 'tenant_id,to_site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('stock_transfers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1746,6 +1749,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_inspection_records"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_arrival_damages"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."stock_transfer_reservations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

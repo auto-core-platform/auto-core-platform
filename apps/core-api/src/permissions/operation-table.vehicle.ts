@@ -234,6 +234,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'VehicleListingController.getPriceHistory': op(
+    'vehicle_stock.listing.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleListingController.checkPrice': op(
+    'vehicle_stock.listing.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'VehicleListingController.create': op(
     'vehicle_stock.listing.create',
     BACK_OFFICE,

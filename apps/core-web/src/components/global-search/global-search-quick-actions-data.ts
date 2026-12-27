@@ -1,6 +1,6 @@
 import { ArrowRightLeft, CalendarPlus, CalendarSearch, CircleDot, ClipboardList, FileText, Car, ListTodo, Package, PackageCheck, PackageSearch, PackagePlus, PhoneCall, ReceiptText, Truck, UserPlus, Wrench } from 'lucide-react'
 import { canAny, type Access } from '@/access/access'
-import { canCreateCustomer, canCreateStaffTask, canCreatePurchaseBill, canCreatePurchaseOrder, canReceiveWithoutOrder, canReceivePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateVehicle, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
+import { canCreateCustomer, canCreateStaffTask, canCreatePurchaseBill, canCreatePurchaseOrder, canReceiveWithoutOrder, canReceivePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateVehicle, canCreateWorkshopEntry, canEditInventoryItems, canCreateVehiclePurchase } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
@@ -97,10 +97,26 @@ export function getGlobalSearchQuickActionSections(
       isAllowed: canCreateVehicle,
     },
     {
+      href: APP_ROUTE_PATHS.vehicleStockPurchaseNew,
+      icon: Car,
+      label: i18n.t('nav:globalSearch.quickActions.buyVehicle.label'),
+      description: i18n.t('nav:globalSearch.quickActions.buyVehicle.description'),
+      keywords: i18n.t('nav:globalSearch.quickActions.buyVehicle.keywords'),
+      isAllowed: canCreateVehiclePurchase,
+    },
+    {
       href: '/sales-orders/new',
       icon: ClipboardList,
       label: i18n.t('nav:globalSearch.quickActions.createSalesOrder.label'),
       description: i18n.t('nav:globalSearch.quickActions.createSalesOrder.description'),
+      keywords: createKeywords,
+      isAllowed: canCreateSalesOrder,
+    },
+    {
+      href: '/sales-orders/new?quote=1',
+      icon: FileText,
+      label: i18n.t('nav:globalSearch.quickActions.createSalesQuote.label'),
+      description: i18n.t('nav:globalSearch.quickActions.createSalesQuote.description'),
       keywords: createKeywords,
       isAllowed: canCreateSalesOrder,
     },

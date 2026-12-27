@@ -354,6 +354,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             text={customer.payment_terms_text}
             mode={customer.payment_mode}
             creditLimit={customer.credit_limit}
+            partsDiscount={customer.parts_discount_percent}
           />
           {customer.type === 'COMPANY' && !readOnly && (
             <CustomerPayerRequirements

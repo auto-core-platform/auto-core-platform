@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { AtpService } from '../inventory/atp.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
@@ -36,6 +37,7 @@ export class StockTransferService {
     @Inject(LedgerService) ledgerService: LedgerService,
     realtimeService: DashboardRealtimeService,
     notificationOutbox: NotificationOutboxService,
+    @Inject(AtpService) atpService: AtpService,
   ) {
     const wired = wireStockTransferServiceForUnitTest(
       prisma,
@@ -43,6 +45,7 @@ export class StockTransferService {
       ledgerService,
       realtimeService,
       notificationOutbox,
+      atpService,
     );
     this.queryService = wired.queryService;
     this.mutationService = wired.mutationService;
@@ -50,8 +53,8 @@ export class StockTransferService {
     this.clarificationService = wired.clarificationService;
   }
 
-  list(): Promise<SerializedStockTransfer[]> {
-    return this.queryService.list();
+  list(workshopOrderId?: string): Promise<SerializedStockTransfer[]> {
+    return this.queryService.list(workshopOrderId);
   }
 
   countOpenSteps(siteId: string): Promise<{ count: number }> {
