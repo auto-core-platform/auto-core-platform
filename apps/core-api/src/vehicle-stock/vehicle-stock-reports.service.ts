@@ -65,6 +65,7 @@ import {
 } from './vehicle-stock-reports.credits.js';
 import {
   ageTotalsByCompany,
+  companyName,
   creditCompanyId,
   invoiceCompanyWhere,
   loadReportCompanies,
@@ -383,18 +384,13 @@ export class VehicleStockReportsService {
     return [siteId];
   }
 
-  private reportCompanies(tenantId: string): Promise<ReportCompanies> {
-    return loadReportCompanies(this.prisma, tenantId, () =>
-      this.siteContext.listAuthorizedSiteIds(),
-    );
-  }
-
   /**
    * The companies with sales or minus rows in scope, so a sale still counts for the company of
    * its invoice after the site moved to another one.
    */
   private async marginCompanies(
     companies: ReportCompanies,
+    siteIds: readonly string[],
     invoiceWhere: Prisma.InvoiceWhereInput,
     saleRelationWhere: Prisma.VehicleSaleWhereInput,
     credits: readonly MarginCreditEntry[],
@@ -405,7 +401,7 @@ export class VehicleStockReportsService {
       by: ['legal_entity_id', 'site_id'],
       where: { ...invoiceWhere, vehicle_sale: { is: saleRelationWhere } },
     });
-    return companies.list([
+    return companies.list(siteIds, [
       ...invoiced.map(
         (row) => row.legal_entity_id ?? companies.ofSite(row.site_id),
       ),
@@ -507,7 +503,7 @@ export class VehicleStockReportsService {
 
   async stockAge(params: VehicleStockAgeReportParams) {
     const tenantId = await this.tenantContext.getTenantId();
-    const companies = await this.reportCompanies(tenantId);
+    const companies = await loadReportCompanies(this.prisma, tenantId);
     const reportSiteIds = await this.resolveReportSiteIds(params.siteId);
     // Stock belongs to the company that holds its site today.
     const siteIds = params.legalEntityId
@@ -636,6 +632,8 @@ export class VehicleStockReportsService {
     const vatRates = await loadSiteVatRates(this.prisma, tenantId, siteIds);
     const asOf = new Date();
     let profitTotal = new Prisma.Decimal(0);
+    // The sites in the report decide, before a company filter narrows them.
+    const siteCompanies = companies.list(reportSiteIds);
     const data = vehicles.map((vehicle) => {
       const age = daysInStock(vehicle.stock_received_at, asOf);
       const { asking, profit } = askingFigures(
@@ -662,15 +660,15 @@ export class VehicleStockReportsService {
         calculated_profit: profit?.toFixed(2) ?? null,
         location: vehicle.location?.name ?? null,
         site_id: vehicle.site_id,
-        company_name: companies.nameOf(companies.ofSite(vehicle.site_id)),
+        company_name: companyName(
+          siteCompanies,
+          companies.ofSite(vehicle.site_id),
+        ),
       };
     });
-    const companyList = companies
-      .list([])
-      .filter(
-        (company) =>
-          !params.legalEntityId || company.id === params.legalEntityId,
-      );
+    const companyList = siteCompanies.filter(
+      (company) => !params.legalEntityId || company.id === params.legalEntityId,
+    );
     const totalCount = totalsAggregate._count.id;
     const over90Count = totalsOver90._count.id;
     return {
@@ -856,7 +854,7 @@ export class VehicleStockReportsService {
     const sellerWhere: Prisma.VehicleSaleWhereInput = params.sellerEmployeeId
       ? { seller_employee_id: params.sellerEmployeeId }
       : {};
-    const companies = await this.reportCompanies(tenantId);
+    const companies = await loadReportCompanies(this.prisma, tenantId);
     const scope = await this.marginScope(
       tenantId,
       siteId,
@@ -968,6 +966,7 @@ export class VehicleStockReportsService {
     );
     const companyList = await this.marginCompanies(
       companies,
+      siteIds,
       periodInvoiceWhere,
       saleRelationWhere,
       credits,
@@ -995,7 +994,8 @@ export class VehicleStockReportsService {
     );
     const saleRows = foundSales.map((sale) => ({
       ...toSaleRow(sale),
-      company_name: companies.nameOf(
+      company_name: companyName(
+        companyList,
         sale.invoice?.legal_entity_id ?? companies.ofSite(sale.site_id),
       ),
     }));
@@ -1007,7 +1007,8 @@ export class VehicleStockReportsService {
               id: entry.id,
               row: {
                 ...toCreditReportRow(entry),
-                company_name: companies.nameOf(
+                company_name: companyName(
+                  companyList,
                   creditCompanyId(companies, entry),
                 ),
               },

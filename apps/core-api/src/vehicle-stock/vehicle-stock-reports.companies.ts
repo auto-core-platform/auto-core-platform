@@ -8,21 +8,22 @@ export type ReportCompany = { id: string; name: string };
 export type ReportCompanies = {
   /** Company holding the site today. */
   ofSite: (siteId: string | null) => string | undefined;
-  /** Name for a row's company column; absent for a business with one company. */
-  nameOf: (companyId: string | undefined) => string | undefined;
   /** The business has more than one company. */
   hasSeveral: boolean;
   /**
-   * Companies to total apart: those of the caller's sites plus those of the rows, by name.
-   * Empty when that is only one, so such a business sees no difference.
+   * Companies to total apart: those of the report's sites plus those of its rows, by name. A
+   * company of a row counts even when it has no site left. Empty when that is only one, so such
+   * a report sees no difference.
    */
-  list: (rowCompanyIds: Iterable<string | undefined>) => ReportCompany[];
+  list: (
+    reportSiteIds: readonly string[],
+    rowCompanyIds?: Iterable<string | undefined>,
+  ) => ReportCompany[];
 };
 
 export async function loadReportCompanies(
   prisma: Pick<PrismaService, 'legalEntity'>,
   tenantId: string,
-  authorizedSiteIds: () => Promise<string[]>,
 ): Promise<ReportCompanies> {
   const entities = await prisma.legalEntity.findMany({
     where: { tenant_id: tenantId },
@@ -38,23 +39,28 @@ export async function loadReportCompanies(
       entity.sites.map((site): [string, string] => [site.id, entity.id]),
     ),
   );
-  const authorized =
-    entities.length > 1 ? await authorizedSiteIds() : ([] as string[]);
-  const own = new Set(authorized.map((siteId) => bySite.get(siteId)));
-  const list = (rowCompanyIds: Iterable<string | undefined>) => {
-    const ids = new Set([...own, ...rowCompanyIds]);
-    const found = entities.filter((entity) => ids.has(entity.id));
-    return found.length > 1 ? found.map(({ id, name }) => ({ id, name })) : [];
-  };
-  const names = new Map(
-    list(bySite.values()).map((company) => [company.id, company.name]),
-  );
   return {
     ofSite: (siteId) => (siteId ? bySite.get(siteId) : undefined),
-    nameOf: (companyId) => (companyId ? names.get(companyId) : undefined),
-    list,
     hasSeveral: entities.length > 1,
+    list: (reportSiteIds, rowCompanyIds = []) => {
+      const ids = new Set([
+        ...reportSiteIds.map((siteId) => bySite.get(siteId)),
+        ...rowCompanyIds,
+      ]);
+      const found = entities.filter((entity) => ids.has(entity.id));
+      return found.length > 1
+        ? found.map(({ id, name }) => ({ id, name }))
+        : [];
+    },
   };
+}
+
+/** Name for a row's company column; absent when the report has one company only. */
+export function companyName(
+  list: readonly ReportCompany[],
+  companyId: string | undefined,
+): string | undefined {
+  return list.find((company) => company.id === companyId)?.name;
 }
 
 /** A sale belongs to the company of its invoice; only old invoices without one follow the site. */

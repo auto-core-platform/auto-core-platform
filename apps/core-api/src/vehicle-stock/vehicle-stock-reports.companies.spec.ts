@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client';
+import { VehicleStockReportsService } from './vehicle-stock-reports.service.js';
 import { omitVehicleCost } from './vehicle-cost-visibility.js';
 import {
   ageTotalsByCompany,
+  companyName,
   creditCompanyId,
   loadReportCompanies,
 } from './vehicle-stock-reports.companies.js';
@@ -9,60 +11,62 @@ import type { MarginCreditEntry } from './vehicle-stock-reports.credits.js';
 
 const TENANT = 'tenant-a';
 
-function companiesOf(
-  entities: Array<{ id: string; name: string; sites: string[] }>,
-  authorized: string[],
-) {
-  const findMany = jest.fn().mockResolvedValue(
-    entities.map((entity) => ({
-      ...entity,
-      sites: entity.sites.map((id) => ({ id })),
-    })),
-  );
-  const listSites = jest.fn().mockResolvedValue(authorized);
+type Entity = { id: string; name: string; sites: string[] };
+
+const entityRows = (entities: Entity[]) =>
+  entities.map((entity) => ({
+    ...entity,
+    sites: entity.sites.map((id) => ({ id })),
+  }));
+
+function companiesOf(entities: Entity[]) {
+  const findMany = jest.fn().mockResolvedValue(entityRows(entities));
   const load = loadReportCompanies(
     { legalEntity: { findMany } } as never,
     TENANT,
-    listSites,
   );
-  return { findMany, listSites, load };
+  return { findMany, load };
 }
 
 const TWO = [
   { id: 'a', name: 'Auto GmbH', sites: ['wien', 'linz'] },
   { id: 'b', name: 'Graz GmbH', sites: ['graz'] },
 ];
+const BOTH = [
+  { id: 'a', name: 'Auto GmbH' },
+  { id: 'b', name: 'Graz GmbH' },
+];
 
 describe('vehicle stock report companies', () => {
   it('asks only for the companies of the tenant', async () => {
-    const { findMany, load } = companiesOf(TWO, ['wien']);
+    const { findMany, load } = companiesOf(TWO);
     await load;
     expect(findMany.mock.calls[0][0].where).toEqual({ tenant_id: TENANT });
   });
 
   it('tells nothing apart for a business with one company', async () => {
-    const { load, listSites } = companiesOf([TWO[0]], ['wien']);
-    const companies = await load;
-    expect(companies.list(['a'])).toEqual([]);
-    expect(companies.nameOf('a')).toBeUndefined();
-    expect(listSites).not.toHaveBeenCalled();
+    const companies = await companiesOf([TWO[0]]).load;
+    expect(companies.list(['wien'], ['a'])).toEqual([]);
   });
 
-  it('names no other company to a caller with sites of one company only', async () => {
-    const companies = await companiesOf(TWO, ['wien', 'linz']).load;
-    expect(companies.list([])).toEqual([]);
+  it('lists only the companies of the report sites and its rows', async () => {
+    const companies = await companiesOf(TWO).load;
+    expect(companies.list(['wien', 'linz'])).toEqual([]);
+    expect(companies.list(['graz'])).toEqual([]);
+    expect(companies.list(['wien', 'graz'])).toEqual(BOTH);
+    expect(companies.list(['graz'], ['a'])).toEqual(BOTH);
   });
 
-  it('adds the company of a row whose site has moved since', async () => {
-    const companies = await companiesOf(TWO, ['wien']).load;
-    expect(companies.list(['b'])).toEqual([
-      { id: 'a', name: 'Auto GmbH' },
-      { id: 'b', name: 'Graz GmbH' },
-    ]);
+  it('names a company of a row that has no site left', async () => {
+    const companies = await companiesOf([
+      { id: 'a', name: 'Auto GmbH', sites: [] },
+      { id: 'b', name: 'Graz GmbH', sites: ['graz'] },
+    ]).load;
+    expect(companyName(companies.list(['graz'], ['a']), 'a')).toBe('Auto GmbH');
   });
 
   it('keeps a credit with the company of its invoice, else of its site', async () => {
-    const companies = await companiesOf(TWO, ['wien', 'graz']).load;
+    const companies = await companiesOf(TWO).load;
     const entry = (legal_entity_id: string | null) =>
       ({
         note: { original_invoice: { legal_entity_id } },
@@ -73,7 +77,7 @@ describe('vehicle stock report companies', () => {
   });
 
   it('totals each company and hides its cost without the cost right', async () => {
-    const companies = await companiesOf(TWO, ['wien', 'graz']).load;
+    const companies = await companiesOf(TWO).load;
     const row = (site_id: string, cost: string, received: string) => ({
       site_id,
       stock_cost_basis: new Prisma.Decimal(cost),
@@ -81,7 +85,7 @@ describe('vehicle stock report companies', () => {
     });
     const totals = ageTotalsByCompany(
       companies,
-      companies.list([]),
+      companies.list(['wien', 'graz']),
       [
         row('wien', '100.10', '2020-01-01'),
         row('linz', '200.20', '2020-03-01'),
@@ -113,5 +117,125 @@ describe('vehicle stock report companies', () => {
       count: 2,
       over_90_count: 1,
     });
+  });
+});
+
+/** MAIN (in Graz) holds company B today; company A sold there before and has no site left. */
+describe('vehicle stock reports: companies of the selected scope', () => {
+  const invoice = (legal_entity_id: string) => ({
+    id: 'inv-1',
+    invoice_number: 'RE-1',
+    date: new Date('2026-10-05T00:00:00Z'),
+    total_net: new Prisma.Decimal('12000'),
+    non_revenue_total: new Prisma.Decimal('0'),
+    tax_mode: 'MARGIN_SCHEME',
+    legal_entity_id,
+  });
+  const sale = {
+    id: 'sale-1',
+    sale_number: 'VS-1',
+    vehicle_id: 'v-1',
+    site_id: 'graz',
+    seller_employee_id: null,
+    seller_employee: null,
+    inventory_role_snapshot: 'USED',
+    cost_basis_snapshot: new Prisma.Decimal('10000'),
+    days_to_sell_snapshot: 3,
+    vehicle: { id: 'v-1', make: 'VW', model: 'Golf', year: 2020 },
+    customer: { company_name: null, first_name: 'Max', last_name: 'Muster' },
+  };
+  const bill = {
+    id: 'bill-1',
+    amount: new Prisma.Decimal('100'),
+    cost_category: null,
+    posting_date: new Date('2026-10-06T00:00:00Z'),
+    vehicle_sale: { ...sale, invoice: invoice('a') },
+  };
+
+  function service(entities: Entity[], invoiceCompany: string) {
+    const empty = { _sum: {}, _count: { id: 0, _all: 0 } };
+    const prisma = {
+      legalEntity: {
+        findMany: jest.fn().mockResolvedValue(entityRows(entities)),
+      },
+      vehicle: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+        aggregate: jest.fn().mockResolvedValue(empty),
+      },
+      vehicleSale: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ ...sale, invoice: invoice(invoiceCompany) }]),
+        count: jest.fn().mockResolvedValue(1),
+        aggregate: jest.fn().mockResolvedValue(empty),
+      },
+      invoice: {
+        aggregate: jest.fn().mockResolvedValue(empty),
+        groupBy: jest
+          .fn()
+          .mockResolvedValue([
+            { legal_entity_id: invoiceCompany, site_id: 'graz' },
+          ]),
+      },
+      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleLedgerEntry: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue(invoiceCompany === 'a' ? [bill] : []),
+      },
+      site: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    return new VehicleStockReportsService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue(TENANT) } as never,
+      {
+        getSiteId: jest.fn().mockResolvedValue('graz'),
+        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['wien', 'graz']),
+      } as never,
+    );
+  }
+  const period = { from: '2026-10-01', to: '2026-10-31' };
+
+  it('shows no line for another company when one site is selected', async () => {
+    const reports = service(TWO, 'b');
+
+    for (const siteId of [undefined, 'graz']) {
+      const stock = await reports.stockAge({ siteId });
+      const margin = await reports.margin({ ...period, siteId });
+
+      expect(stock.summary).not.toHaveProperty('by_company');
+      expect(margin.totals).not.toHaveProperty('by_company');
+      expect(margin.data[0].company_name).toBeUndefined();
+    }
+    const all = await reports.stockAge({ siteId: 'ALL' });
+    expect(all.summary.by_company).toHaveLength(2);
+  });
+
+  it('names the company without a site on its sale row and its minus row', async () => {
+    const reports = service(
+      [
+        { id: 'a', name: 'Auto GmbH', sites: [] },
+        { id: 'b', name: 'Graz GmbH', sites: ['wien', 'graz'] },
+      ],
+      'a',
+    );
+
+    const margin = await reports.margin({ ...period, siteId: 'ALL' });
+
+    expect(margin.totals.by_company?.map((row) => row.name)).toEqual([
+      'Auto GmbH',
+      'Graz GmbH',
+    ]);
+    // The minus row of the late supplier bill first (newer), then the sale itself.
+    expect(
+      margin.data.map((row) => [
+        'supplier_bill_correction' in row,
+        row.company_name,
+      ]),
+    ).toEqual([
+      [true, 'Auto GmbH'],
+      [false, 'Auto GmbH'],
+    ]);
   });
 });
