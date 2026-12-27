@@ -940,6 +940,7 @@
     "LIST_CURSOR_SORT_UNSUPPORTED": "Diese Sortierung ist beim listenbasierten Paging nicht verfügbar.",
     "LIST_CURSOR_STOCK_FILTER_REQUIRED": "Für listenbasiertes Paging beim Fahrzeugbestand ist ein Bestandsstatus-Filter erforderlich (ohne Entwurfszeilen).",
     "LIST_PARAMS_UNSUPPORTED": "Diese Filter- oder Sortierparameter werden beim blockweisen Laden dieser Liste nicht unterstützt.",
+    "LIST_SORT_UNSUPPORTED": "Nach dieser Spalte kann diese Liste nicht sortiert werden.",
     "LIST_STATUS_INVALID": "Der ausgewählte Statusfilter ist ungültig.",
     "LOANER_ALREADY_RETURNED": "Diese Buchung ist bereits zurückgegeben oder abgeschlossen.",
     "LOANER_BOOKING_OVERLAP": "Der Wagen ist von {{bookedFrom}} bis {{bookedTo}} bereits gebucht.",
