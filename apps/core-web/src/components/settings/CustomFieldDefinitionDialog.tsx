@@ -43,6 +43,16 @@ const displayFlags = (type: CustomFieldType, searchable: boolean, showAsColumn: 
   show_as_column: showAsColumn,
 })
 
+const NEW_DEFINITION = {
+  label: '',
+  type: 'TEXT' as CustomFieldType,
+  options: [] as string[],
+  purpose: '',
+  personal_data: true,
+  searchable: false,
+  show_as_column: false,
+}
+
 type CustomFieldDefinitionDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -75,25 +85,15 @@ export function CustomFieldDefinitionDialog({
 
   React.useEffect(() => {
     if (!open) return
-    if (editing) {
-      setLabel(editing.label)
-      setKey(editing.key)
-      setType(editing.type)
-      setOptionsText((editing.options ?? []).join('\n'))
-      setPurpose(editing.purpose)
-      setPersonalData(editing.personal_data)
-      setSearchable(editing.searchable)
-      setShowAsColumn(editing.show_as_column)
-    } else {
-      setLabel('')
-      setKey('')
-      setType('TEXT')
-      setOptionsText('')
-      setPurpose('')
-      setPersonalData(true)
-      setSearchable(false)
-      setShowAsColumn(false)
-    }
+    const initial = editing ?? NEW_DEFINITION
+    setLabel(initial.label)
+    setKey('')
+    setType(initial.type)
+    setOptionsText((initial.options ?? []).join('\n'))
+    setPurpose(initial.purpose)
+    setPersonalData(initial.personal_data)
+    setSearchable(initial.searchable)
+    setShowAsColumn(initial.show_as_column)
     setConfirmNoArt9(false)
     resetErrors()
     resetUpdate()
@@ -174,21 +174,31 @@ export function CustomFieldDefinitionDialog({
           </div>
 
           {!editing && (
-            <div className="space-y-1.5">
-              <Label htmlFor="cf-type">{t('settings:customFields.dialog.type')}</Label>
-              <Select value={type} onValueChange={(v) => setType(v as CustomFieldType)}>
-                <SelectTrigger id="cf-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {FIELD_TYPES.map((ft) => (
-                    <SelectItem key={ft} value={ft}>
-                      {t(`settings:customFields.types.${ft}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="cf-type">{t('settings:customFields.dialog.type')}</Label>
+                <Select value={type} onValueChange={(v) => setType(v as CustomFieldType)}>
+                  <SelectTrigger id="cf-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FIELD_TYPES.map((ft) => (
+                      <SelectItem key={ft} value={ft}>
+                        {t(`settings:customFields.types.${ft}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <CustomFieldKeyField
+                value={key}
+                onChange={(value) => {
+                  setKey(value)
+                  errors.clearKeyError()
+                }}
+                error={errors.key}
+              />
+            </>
           )}
 
           {type === 'SELECT' && (
@@ -279,17 +289,6 @@ export function CustomFieldDefinitionDialog({
             </div>
           </div>
 
-          {!editing && (
-            <CustomFieldKeyField
-              value={key}
-              onChange={(value) => {
-                setKey(value)
-                errors.clearKeyError()
-              }}
-              error={errors.key}
-            />
-          )}
-
           {errors.needsArt9Confirm && (
             <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-muted/50 p-3">
               <Checkbox
@@ -314,8 +313,14 @@ export function CustomFieldDefinitionDialog({
               {t('common:actions.cancel')}
             </Button>
             <Button type="submit" disabled={isPending}>
-              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isPending ? t('common:documentSave.saving') : t('common:actions.save')}
+              {isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {t('common:documentSave.saving')}
+                </>
+              ) : (
+                t('common:actions.save')
+              )}
             </Button>
           </DialogFooter>
         </form>
