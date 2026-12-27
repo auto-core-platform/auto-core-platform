@@ -211,7 +211,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
         />
         {vehicle.customer?.id ? (
           <LazyNamespaceContentGate namespaces={['inventory']}>
-            <TyreSetsSummary vehicleId={vehicle.id} customerId={vehicle.customer.id} />
+            <TyreSetsSummary vehicleId={vehicle.id} customerId={vehicle.customer.id} nameOtherOwner />
           </LazyNamespaceContentGate>
         ) : null}
         <div className='grid grid-cols-2 gap-3'>

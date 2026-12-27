@@ -253,6 +253,7 @@ export const ENTITY_ACTION_IDS = {
   inventoryCountRecountSelected: 'inventoryCount.recountSelected',
   inventoryCountDiscardUnsaved: 'inventoryCount.discardUnsaved',
   stockTransferCreate: 'stockTransfer.create',
+  stockTransferEdit: 'stockTransfer.edit',
   stockTransferApprove: 'stockTransfer.approve',
   stockTransferReject: 'stockTransfer.reject',
   stockTransferCancel: 'stockTransfer.cancel',

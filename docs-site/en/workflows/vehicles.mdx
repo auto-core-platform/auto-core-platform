@@ -29,6 +29,8 @@ On **+ Vehicle**, **Edit Vehicle**, and the vehicle detail card you can capture 
 
 On the vehicle detail view, the **NoVA** panel calculates a preview from registration data, CO₂, Typenschein, class, and net price. **Calculate** calls the server; nothing is saved to the vehicle or any invoice. Your tax advisor still confirms the amount before you rely on it for registration.
 
+**Sold car:** after the sale, the stock page shows **Sold on … to …** with links to the sale, the invoice and the vehicle record.
+
 **ZB I vs Typenschein:** The existing **registration certificate** field on dealer stock vehicles is the ZB I (Fahrzeugschein). The **Typenschein** is the separate type-approval document — use the Typenschein field for that number.
 
 <Steps>
@@ -52,6 +54,6 @@ Add a recall or campaign on the vehicle record with **New action**: **Type**, **
 
 With **Split invoicing**, a task from a recall or campaign gets the cost bearer **Warranty**; the payer of the brand comes from the settings and can be changed. Without it, the task reads **Recall: the manufacturer usually pays**, and billing the customer is confirmed once per order with **Customer pays**.
 
-**Change owner** keeps the previous customer under **History**. An existing VIN in quick register opens **Vehicle already exists** with **Use this vehicle** or **Change owner** — the holder does not change silently.
+**Change owner** keeps the previous customer under **History**. An existing VIN in quick register opens **Vehicle already exists** with **Use this vehicle** or **Change owner** — the holder does not change silently. If the picker does not know the holder yet, **Create customer “…”** adds them from within the dialog (needs the right to create customers).
 
 On a change of owner, a stock intake and a sale, **Bill-to**, **Leasing company** and **Driver** end on the day of handover. They are listed before you save; **keep** leaves a role in place. The warranty provider stays with the car, and open orders keep their payer. **Old payers** in the menu lists cars whose payer started before the present owner; you can end several at once there.

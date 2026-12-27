@@ -152,6 +152,13 @@
       "loadMore": "Load more",
       "invoicesLoadFailed": "Could not load more invoices.",
       "ordersLoadFailed": "Could not load more orders."
+    },
+    "documentCustomer": {
+      "previousOwner": "Previous owner",
+      "otherCustomer": "Other customer",
+      "showAmounts": "Show amounts",
+      "hideAmounts": "Hide amounts",
+      "amountHidden": "Amount hidden"
     }
   },
   "pickerlDue": {

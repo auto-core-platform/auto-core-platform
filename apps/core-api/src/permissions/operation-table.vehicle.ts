@@ -350,17 +350,17 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehicleStockController.stockAgeReport': op(
     'vehicle_stock.report.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
   'VehicleStockController.marginReport': op(
-    'vehicle_stock.cost.read',
-    ADMINS,
+    'vehicle_stock.report.margin',
+    ADMINS_ACCOUNTING,
     'site',
   ),
   'VehicleStockController.marginVatCorrections': op(
-    'vehicle_stock.cost.read',
-    ADMINS,
+    'vehicle_stock.report.margin',
+    ADMINS_ACCOUNTING,
     'site',
   ),
   'VehicleStockController.gewaehrleistungDue': op(

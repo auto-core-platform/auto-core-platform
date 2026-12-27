@@ -2,11 +2,8 @@ import { test, expect } from "./fixtures/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 
-const STOCK_PATHS = [
-  "/vehicle-stock",
-  "/vehicle-stock/reports",
-  "/vehicles/gewaehrleistung-due",
-];
+/** AUT-3609: the reports are open to accounting; the stock itself and the warranty list stay closed. */
+const STOCK_PATHS = ["/vehicle-stock", "/vehicles/gewaehrleistung-due"];
 const WIDTHS = [1280, 375];
 
 function slug(path: string) {
@@ -58,26 +55,40 @@ test.describe("Vehicle stock as ACCOUNTING (AUT-1776)", () => {
   });
 
   for (const width of WIDTHS) {
-    test(`WHEN ACCOUNTING opens the dashboard at ${width}px THEN no aged stock card, no stock nav entries and no vehicle-stock request`, async ({
+    test(`WHEN ACCOUNTING opens the dashboard at ${width}px THEN the aged stock card leads to the report and nothing else of the stock is offered`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/vehicle-stock/reports/stock-age"),
+        (route) =>
+          route.fulfill({
+            json: {
+              data: [],
+              meta: { total: 0 },
+              summary: { over_90_count: 2, over_90_cost_basis: "41000.00" },
+            },
+          }),
+      );
       const stockRequests: string[] = [];
       page.on("request", (request) => {
-        if (request.url().includes("/api/vehicle-stock"))
-          stockRequests.push(request.url());
+        const { pathname } = new URL(request.url());
+        if (pathname.startsWith("/api/vehicle-stock"))
+          stockRequests.push(pathname);
       });
 
       await page.goto("/dashboard");
-      await page.waitForLoadState("networkidle");
 
+      await expect(
+        page.locator('a[href="/vehicle-stock/reports?bucket=over_90"]'),
+      ).toBeVisible();
+      await expect(page.getByText(/41\.000/)).toBeVisible();
       for (const path of STOCK_PATHS) {
         await expect(page.locator(`a[href="${path}"]`)).toHaveCount(0);
       }
-      await expect(
-        page.getByRole("button", { name: "Erneut versuchen" }),
-      ).toHaveCount(0);
-      expect(stockRequests, "vehicle-stock requests").toEqual([]);
+      expect(new Set(stockRequests)).toEqual(
+        new Set(["/api/vehicle-stock/reports/stock-age"]),
+      );
 
       await testInfo.attach(
         `vehicle-stock-accounting-dashboard-nav-de-${width}`,

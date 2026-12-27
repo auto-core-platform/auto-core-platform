@@ -65,13 +65,9 @@ describe('reserveForTransfer (AUT-3548)', () => {
       stock('c', '2'),
     ]);
 
-    await reserveForTransfer(
-      client,
-      atpService,
-      scope,
-      [demand('4', 'a')],
-      NOW,
-    );
+    await reserveForTransfer(client, atpService, scope, [demand('4', 'a')], {
+      now: NOW,
+    });
 
     expect(reserved(atp)).toEqual([
       ['stock-a', '1'],
@@ -95,7 +91,9 @@ describe('reserveForTransfer (AUT-3548)', () => {
     );
 
     await expect(
-      reserveForTransfer(client, atpService, scope, [demand('1')], NOW),
+      reserveForTransfer(client, atpService, scope, [demand('1')], {
+        now: NOW,
+      }),
     ).rejects.toMatchObject({
       response: {
         code: 'STOCK_TRANSFER_RESERVED_ELSEWHERE',
@@ -115,16 +113,34 @@ describe('reserveForTransfer (AUT-3548)', () => {
     );
 
     await expect(
-      reserveForTransfer(client, atpService, scope, [demand('1', 'a')], NOW),
+      reserveForTransfer(client, atpService, scope, [demand('1', 'a')], {
+        now: NOW,
+      }),
     ).rejects.toMatchObject({
       response: { code: 'STOCK_TRANSFER_RESERVED_ELSEWHERE' },
     });
   });
 
+  it('reserves what is left, without refusing, for the rest of a partial shipment (AUT-3553)', async () => {
+    const { atp, client, atpService } = setup(
+      [stock('a', '2', '1')],
+      [heldBy('a')],
+    );
+
+    await reserveForTransfer(client, atpService, scope, [demand('2')], {
+      now: NOW,
+      refuseHeldElsewhere: false,
+    });
+
+    expect(reserved(atp)).toEqual([['stock-a', '1']]);
+  });
+
   it('allows a plain shortage and reserves what is there', async () => {
     const { atp, client, atpService } = setup([stock('a', '1')]);
 
-    await reserveForTransfer(client, atpService, scope, [demand('3')], NOW);
+    await reserveForTransfer(client, atpService, scope, [demand('3')], {
+      now: NOW,
+    });
 
     expect(reserved(atp)).toEqual([['stock-a', '1']]);
   });
@@ -132,7 +148,9 @@ describe('reserveForTransfer (AUT-3548)', () => {
   it('reserves nothing for a line approved with 0', async () => {
     const { tx, client, atpService } = setup([stock('a', '1')]);
 
-    await reserveForTransfer(client, atpService, scope, [demand('0')], NOW);
+    await reserveForTransfer(client, atpService, scope, [demand('0')], {
+      now: NOW,
+    });
 
     expect(tx.inventoryStock.findMany).not.toHaveBeenCalled();
   });

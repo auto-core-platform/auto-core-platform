@@ -50,6 +50,22 @@ export class OpenPickerlOrderDto {
   pickerl_task_status?: string | null;
 }
 
+export class VehicleOtherCustomerDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ description: 'Held the vehicle before the current holder.' })
+  previous_owner!: boolean;
+
+  @ApiProperty({
+    description: 'Is a party of the vehicle today, e.g. payer or leasing.',
+  })
+  current_party!: boolean;
+}
+
 export class VehicleResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: () => [LegacyIdDto], required: false, readOnly: true })
   legacy_ids?: LegacyIdDto[];
@@ -196,6 +212,14 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: () => PickerlDueDto, required: false })
   pickerl_due?: PickerlDueDto;
+
+  @ApiProperty({
+    type: () => [VehicleOtherCustomerDto],
+    required: false,
+    description:
+      'Detail only: customers other than the holder on documents of this vehicle.',
+  })
+  other_customers?: VehicleOtherCustomerDto[];
 
   @ApiProperty({
     type: () => [VehiclePartyResponseDto],

@@ -42,7 +42,10 @@ export async function reserveForTransfer(
   atp: AtpService,
   scope: ReservationScope,
   demands: ReservationDemand[],
-  now: Date = new Date(),
+  {
+    now = new Date(),
+    refuseHeldElsewhere = true,
+  }: { now?: Date; refuseHeldElsewhere?: boolean } = {},
 ): Promise<void> {
   const wanted = demands.filter((demand) => demand.quantity.gt(0));
   if (wanted.length === 0) {
@@ -61,7 +64,9 @@ export async function reserveForTransfer(
     siteId,
     wanted.map((demand) => demand.catalogItemId),
   );
-  await assertNotHeldElsewhere(tx, scope, wanted, binsByItem);
+  if (refuseHeldElsewhere) {
+    await assertNotHeldElsewhere(tx, scope, wanted, binsByItem);
+  }
 
   const expiresAt = new Date(
     now.getTime() + STOCK_TRANSFER_RESERVATION_DAYS * DAY_MS,

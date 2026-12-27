@@ -36,6 +36,8 @@ import type { TransferAccess } from './stock-transfer-detail-logic'
 import { StockTransferDocumentButtons } from './StockTransferDocumentButtons'
 import type { SplitRow } from './ship-source-options'
 import { findSplitProblem } from './stock-transfer-permissions'
+import { hasInvalidShipQty, toShipTransfer } from './ship-quantities'
+import { StockTransferEditDialog } from './StockTransferEditDialog'
 import { TransferStatusBadge } from './stock-transfer-progress'
 import type {
   useFulfilmentActions,
@@ -329,17 +331,22 @@ function RequestReasonDialogs({
   )
 }
 
-/** Why the ship button is grey: nothing was approved, or a position still lacks its source bin. */
+/** Why the ship button is grey: nothing approved or entered, a wrong ship quantity, or a missing source bin. */
 function shipBlockedReason(
   transfer: StockTransfer,
   access: TransferAccess,
   shipReady: boolean,
+  shipQtyByLine: Record<string, string>,
   t: TFunction<['inventory', 'common']>,
 ) {
   if (!access.canShip || shipReady) return null
-  return transfer.lines.some((line) => Number(line.approvedQty) > 0)
+  if (!transfer.lines.some((line) => Number(line.approvedQty) > 0)) {
+    return t('inventory:stockTransfers.detail.shipBlockedNothingApproved')
+  }
+  if (hasInvalidShipQty(transfer, shipQtyByLine)) return t('inventory:stockTransfers.detail.ship.blockedQty')
+  return toShipTransfer(transfer, shipQtyByLine).lines.some((line) => Number(line.approvedQty) > 0)
     ? t('inventory:stockTransfers.detail.shipBlockedBin')
-    : t('inventory:stockTransfers.detail.shipBlockedNothingApproved')
+    : t('inventory:stockTransfers.detail.ship.blockedNothing')
 }
 
 function TransferActionButtons({
@@ -358,10 +365,11 @@ function TransferActionButtons({
   const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine: inputs.approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
   const [acceptOpen, setAcceptOpen] = useState(false)
-  const shipBlocked = shipBlockedReason(transfer, access, shipReady, t)
+  const [editOpen, setEditOpen] = useState(false)
+  const shipBlocked = shipBlockedReason(transfer, access, shipReady, inputs.shipQtyByLine, t)
 
   const actions = useMemo(() => createStockTransferDetailActions(t), [t])
-  const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction, acceptReturnAction] =
+  const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction, acceptReturnAction, editAction] =
     actions
 
   const record: StockTransferDetailActionRecord = useMemo(
@@ -398,6 +406,7 @@ function TransferActionButtons({
         if (fulfilmentActions.hasReturnLines(target)) setReturnOpen(true)
       },
       openAcceptReturnDialog: () => setAcceptOpen(true),
+      openEditDialog: () => setEditOpen(true),
     }),
     [approveGuard.approve, fulfilmentActions],
   )
@@ -438,6 +447,18 @@ function TransferActionButtons({
       />
 
       <RegistryActionButton
+        action={editAction}
+        record={record}
+        runContext={runContext}
+        access={actionAccess}
+        variant="outline"
+        showIcon={false}
+        className="max-lg:min-h-11"
+      />
+
+      <StockTransferEditDialog open={editOpen} transfer={transfer} onClose={() => setEditOpen(false)} />
+
+      <RegistryActionButton
         action={cancelAction}
         record={record}
         runContext={runContext}
@@ -466,7 +487,7 @@ function TransferActionButtons({
         access={actionAccess}
         pending={fulfilmentActions.shipPending}
         blockedReason={shipBlocked}
-        transfer={transfer}
+        transfer={toShipTransfer(transfer, inputs.shipQtyByLine)}
         showShipControls={access.showShipControls}
         splitByLine={inputs.splitByLine}
       />

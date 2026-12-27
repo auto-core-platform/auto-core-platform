@@ -8294,6 +8294,12 @@ enum NotificationEventType {
   VEHICLE_ARRIVAL_FINDING
   /// AUT-3196: the advisor accepted or rejected a mechanic finding; push to the mechanic who sent it.
   WORKSHOP_FINDING_DECIDED
+  /// AUT-3555: an approved stock transfer was cancelled; notice to the source site.
+  STOCK_TRANSFER_CANCELLED
+  /// AUT-3555: goods damaged, wrong or not arrived; notice to the source site.
+  STOCK_TRANSFER_DISCREPANCY
+  /// AUT-3555: goods for a workshop order were received; notice to the service advisors of the order.
+  STOCK_TRANSFER_RECEIVED
   /// AUT-3505: the one summary push of the messages a user's quiet hours held back.
   PUSH_QUIET_DIGEST
 }

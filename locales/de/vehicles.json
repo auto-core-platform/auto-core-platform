@@ -152,6 +152,13 @@
       "loadMore": "Mehr laden",
       "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
       "ordersLoadFailed": "Weitere Aufträge konnten nicht geladen werden."
+    },
+    "documentCustomer": {
+      "previousOwner": "Vorbesitzer",
+      "otherCustomer": "Anderer Kunde",
+      "showAmounts": "Beträge anzeigen",
+      "hideAmounts": "Beträge verbergen",
+      "amountHidden": "Betrag verborgen"
     }
   },
   "pickerlDue": {
