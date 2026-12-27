@@ -308,6 +308,14 @@
       }
     },
     "detail": {
+      "partial": {
+        "action": "Nur Vorhandenes verrechnen",
+        "title": "Nur Vorhandenes verrechnen?",
+        "confirm": "Der Rest kommt in einen Folgeauftrag.",
+        "linkedTitle": "Teillieferung",
+        "followUp": "Folgeauftrag {{number}}",
+        "followUpOf": "Rest aus {{number}}"
+      },
       "lineRemoved": "Position entfernt",
       "undoRemove": "Rückgängig",
       "removePickedTitle": "Kommissionierte Position entfernen?",
@@ -349,6 +357,10 @@
       "invoiced": "Verrechnet",
       "customer": "Kunde",
       "viewProfile": "Profil anzeigen",
+      "change": "Ändern",
+      "changeCustomer": "Kunde ändern",
+      "changeCancel": "Abbrechen",
+      "selectCustomer": "Neuer Kunde",
       "vehicle": "Fahrzeug",
       "vinLabel": "FIN: {{vin}}",
       "notes": "Notizen",
@@ -461,6 +473,7 @@
       "selectCustomer": "Kunde auswählen",
       "lineItems": "Positionen",
       "addLine": "Position hinzufügen",
+      "quantityRaised": "Menge erhöht: {{name}} × {{quantity}}",
       "searchParts": "Teile suchen…",
       "noParts": "Keine Teile gefunden.",
       "searchingParts": "Teile werden gesucht …",

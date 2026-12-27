@@ -859,6 +859,9 @@ test.describe('Legal entities seller settings', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
       );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
       await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([first, second]) });
       });

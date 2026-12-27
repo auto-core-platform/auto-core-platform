@@ -78,6 +78,12 @@ export class BookingRequestListItemDto {
   @ApiProperty()
   slotEndAt!: string;
 
+  @ApiProperty({
+    description:
+      'Work length of the reserved window in minutes, without the break it runs over.',
+  })
+  workMinutes!: number;
+
   @ApiProperty()
   holdExpiresAt!: string;
 

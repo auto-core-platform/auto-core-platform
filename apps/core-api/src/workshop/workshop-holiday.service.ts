@@ -7,7 +7,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { WorkshopHoliday, WorkshopHolidaySource } from '@prisma/client';
+import { Prisma, WorkshopHoliday, WorkshopHolidaySource } from '@prisma/client';
 import {
   NO_HOLIDAY_CHANGE,
   WorkshopHolidayChangeHooks,
@@ -36,6 +36,8 @@ import {
 } from './openholidays.client.js';
 import { isOpenWindowValid } from './workshop-hours.defaults.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+import { isMovedImport, planHolidayImport } from './workshop-holiday-import.js';
+import { formatLocalDate } from './workshop-planner.time.js';
 
 export const WORKSHOP_HOLIDAY_DATE_TAKEN_CODE = 'WORKSHOP_HOLIDAY_DATE_TAKEN';
 const HOLIDAY_RANGE_INVALID_CODE = 'HOLIDAY_RANGE_INVALID';
@@ -145,19 +147,6 @@ export function holidayCollides(
 function formatDisplayDate(value: Date): string {
   const [year, month, day] = formatUtcDateOnly(value).split('-');
   return `${day}.${month}.${year}`;
-}
-
-function uniquePublicHolidayDays(days: PublicHolidayDay[]): PublicHolidayDay[] {
-  const unique: PublicHolidayDay[] = [];
-  const seen = new Set<string>();
-  for (const day of days) {
-    if (seen.has(day.observedOn)) {
-      continue;
-    }
-    seen.add(day.observedOn);
-    unique.push(day);
-  }
-  return unique;
 }
 
 @Injectable()
@@ -298,16 +287,30 @@ export class WorkshopHolidayService {
       existing.id,
     );
 
-    const updated = await this.prisma.workshopHoliday.update({
-      where: { id: existing.id },
-      data: {
-        name: dto.name?.trim() ?? existing.name,
-        observed_on: observedOn,
-        repeats_annually: repeatsAnnually,
-        is_closed: isClosed,
-        open_time: isClosed ? null : openTime,
-        close_time: isClosed ? null : closeTime,
-      },
+    // AUT-3436: a moved imported day is an own entry; its old date stays free.
+    const movedImport = isMovedImport(existing, {
+      observed_on: observedOn,
+      repeats_annually: repeatsAnnually,
+    });
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (movedImport) {
+        await this.dismissDate(tx, existing.site_id, existing.observed_on);
+      }
+      return tx.workshopHoliday.update({
+        where: { id: existing.id },
+        data: {
+          name: dto.name?.trim() ?? existing.name,
+          observed_on: observedOn,
+          repeats_annually: repeatsAnnually,
+          is_closed: isClosed,
+          open_time: isClosed ? null : openTime,
+          close_time: isClosed ? null : closeTime,
+          ...(movedImport
+            ? { source: WorkshopHolidaySource.MANUAL, external_id: null }
+            : {}),
+        },
+      });
     });
 
     const leaveRecalc = await this.recalcEditedHoliday(existing, {
@@ -325,8 +328,13 @@ export class WorkshopHolidayService {
     const existing = await this.prisma.workshopHoliday.findFirst({
       where: { id, tenant_id: tenantId, site_id: siteId },
     });
-    const deleted = await this.prisma.workshopHoliday.deleteMany({
-      where: { id, tenant_id: tenantId, site_id: siteId },
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      if (existing?.source === WorkshopHolidaySource.IMPORTED) {
+        await this.dismissDate(tx, siteId, existing.observed_on);
+      }
+      return tx.workshopHoliday.deleteMany({
+        where: { id, tenant_id: tenantId, site_id: siteId },
+      });
     });
     if (deleted.count === 0 || !existing) {
       throw new NotFoundException(`Holiday ${id} not found`);
@@ -375,63 +383,68 @@ export class WorkshopHolidayService {
     const existing = await this.prisma.workshopHoliday.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
     });
-    const existingByDate = new Map(
-      existing.map((row) => [formatUtcDateOnly(row.observed_on), row]),
-    );
     const manualRows = existing.filter(
       (row) => row.source === WorkshopHolidaySource.MANUAL,
     );
-
-    let imported = 0;
-    let skipped = 0;
+    const today = formatLocalDate(new Date(), settings.timezone);
+    const plan = planHolidayImport({
+      days,
+      existing,
+      dismissedDates: settings.holiday_dismissed_dates,
+      today,
+      isOwnDay: (observedOn) =>
+        holidayCollides(manualRows, {
+          observedOn: toUtcDateOnly(observedOn),
+          repeatsAnnually: false,
+        }),
+    });
 
     await this.prisma.$transaction(async (tx) => {
-      for (const day of uniquePublicHolidayDays(days)) {
-        const observedOn = toUtcDateOnly(day.observedOn);
-        if (
-          holidayCollides(manualRows, {
-            observedOn,
-            repeatsAnnually: false,
-          })
-        ) {
-          skipped += 1;
-          continue;
-        }
-        const current = existingByDate.get(day.observedOn);
-        if (current) {
-          await tx.workshopHoliday.update({
-            where: { id: current.id },
-            data: {
-              name: day.name,
-              external_id: day.externalId,
-              source: WorkshopHolidaySource.IMPORTED,
-            },
-          });
-          imported += 1;
-          continue;
-        }
+      if (plan.removeIds.length > 0) {
+        await tx.workshopHoliday.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            id: { in: plan.removeIds },
+          },
+        });
+      }
+      for (const { id, day } of plan.refresh) {
+        await tx.workshopHoliday.update({
+          where: { id },
+          data: {
+            name: day.name,
+            external_id: day.externalId,
+            source: WorkshopHolidaySource.IMPORTED,
+          },
+        });
+      }
+      for (const day of plan.create) {
         await tx.workshopHoliday.create({
           data: {
             tenant_id: tenantId,
             site_id: siteId,
             name: day.name,
-            observed_on: observedOn,
+            observed_on: toUtcDateOnly(day.observedOn),
             repeats_annually: false,
             is_closed: true,
             source: WorkshopHolidaySource.IMPORTED,
             external_id: day.externalId,
           },
         });
-        imported += 1;
       }
     });
 
-    const recalc = await this.changeHooks.notify(
-      `${yearFrom}-01-01`,
-      `${yearTo}-12-31`,
-    );
+    const recalc = await this.changeHooks.notify(today, `${yearTo}-12-31`);
 
-    return { imported, skipped, yearFrom, yearTo, ...recalc };
+    return {
+      imported: plan.create.length,
+      removed: plan.removeIds.length,
+      skipped: plan.skipped,
+      yearFrom,
+      yearTo,
+      ...recalc,
+    };
   }
 
   /**
@@ -478,6 +491,20 @@ export class WorkshopHolidayService {
       after.repeats_annually,
     );
     return addHolidayChanges(removed, added);
+  }
+
+  /** Remembers a removed imported day so that no import brings it back. */
+  private async dismissDate(
+    tx: Pick<Prisma.TransactionClient, 'site'>,
+    siteId: string,
+    observedOn: Date,
+  ): Promise<void> {
+    await tx.site.update({
+      where: { id: siteId },
+      data: {
+        holiday_dismissed_dates: { push: formatUtcDateOnly(observedOn) },
+      },
+    });
   }
 
   private async assertNoCollision(

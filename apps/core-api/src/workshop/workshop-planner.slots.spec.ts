@@ -174,39 +174,6 @@ describe('workshop-planner.slots', () => {
       expect(slots).toEqual([]);
     });
 
-    it('offers no slot that overlaps the break (Vienna Mon 2026-08-24, break 12:00-12:30)', () => {
-      const withBreak = OPENINGS.map((row) =>
-        row.weekday === 1
-          ? { ...row, break_start: '12:00', break_end: '12:30' }
-          : row,
-      );
-      const slots = findWorkshopSlots({
-        timeZone: TZ,
-        slotMinutes: 30,
-        durationMinutes: 60,
-        range: {
-          from: new Date('2026-08-24T00:00:00.000Z'),
-          to: new Date('2026-08-25T00:00:00.000Z'),
-        },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
-        holidays: [],
-        openingHours: withBreak,
-        orders: [],
-        now: new Date('2026-08-23T10:00:00.000Z'),
-      });
-      const breakStart = new Date('2026-08-24T10:00:00.000Z');
-      const breakEnd = new Date('2026-08-24T10:30:00.000Z');
-      expect(slots.length).toBeGreaterThan(0);
-      expect(
-        slots.some(
-          (slot) => slot.startAt < breakEnd && slot.endAt > breakStart,
-        ),
-      ).toBe(false);
-      expect(
-        slots.some((slot) => slot.startAt.getTime() === breakEnd.getTime()),
-      ).toBe(true);
-    });
-
     it('snaps the first cursor to the opening grid at or after from (Vienna Mon 2026-08-24)', () => {
       const rangeFrom = new Date('2026-08-24T06:10:00.000Z');
       const slots = findWorkshopSlots({
@@ -409,5 +376,72 @@ describe('findWorkshopSlots mechanic hours (AUT-3825)', () => {
 
   it('offers every open day when the site has no mechanics', () => {
     expect(days(search())).toEqual(['2026-08-24', '2026-08-25']);
+  });
+});
+
+describe('findWorkshopSlots lunch break (AUT-3440)', () => {
+  // Mon 2026-08-24 to Fri 2026-08-28, 07:30-17:00 Vienna (UTC+2); `now` is injected before the week.
+  const DAYS = 5;
+  const search = (hours: number, withBreak: boolean) =>
+    findWorkshopSlots({
+      timeZone: TZ,
+      slotMinutes: 30,
+      durationMinutes: hours * 60,
+      range: {
+        from: new Date('2026-08-23T22:00:00.000Z'),
+        to: new Date('2026-08-28T22:00:00.000Z'),
+      },
+      bays: [{ id: 'bay-1', sort_order: 0 }],
+      holidays: [],
+      openingHours: OPENINGS.map((row) =>
+        withBreak ? { ...row, break_start: '12:00', break_end: '13:00' } : row,
+      ),
+      orders: [],
+      now: new Date('2026-08-23T10:00:00.000Z'),
+    });
+  const clock = (at: Date) =>
+    at.toLocaleTimeString('de-AT', {
+      timeZone: TZ,
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  const monday = (slots: { startAt: Date; endAt: Date }[]) =>
+    slots
+      .filter((slot) => slot.startAt.toISOString().startsWith('2026-08-24'))
+      .map((slot) => `${clock(slot.startAt)}-${clock(slot.endAt)}`);
+
+  it.each([
+    { hours: 2, without: 16, withPause: 14 },
+    { hours: 4, without: 12, withPause: 10 },
+    { hours: 5, without: 10, withPause: 8 },
+    { hours: 8, without: 4, withPause: 2 },
+  ])(
+    'WHEN $hours hours are searched with and without break THEN every open day has times',
+    ({ hours, without, withPause }) => {
+      expect(search(hours, false)).toHaveLength(without * DAYS);
+      expect(search(hours, true)).toHaveLength(withPause * DAYS);
+    },
+  );
+
+  it('WHEN 5 hours start at 08:00 with a 12-13 break THEN the appointment ends at 14:00', () => {
+    expect(monday(search(5, true))).toContain('08:00-14:00');
+  });
+
+  it('WHEN 8 hours are searched with a break THEN only 07:30 and 08:00 fit', () => {
+    expect(monday(search(8, true))).toEqual(['07:30-16:30', '08:00-17:00']);
+  });
+
+  it('WHEN short work is searched THEN no time starts or ends inside the break', () => {
+    const times = monday(search(2, true));
+
+    // Ending at the break's start and starting at its end stay unchanged.
+    expect(times).toEqual(
+      expect.arrayContaining(['10:00-12:00', '11:00-14:00', '13:00-15:00']),
+    );
+    for (const time of times) {
+      const [start, end] = time.split('-');
+      expect(start >= '12:00' && start < '13:00').toBe(false);
+      expect(end > '12:00' && end <= '13:00').toBe(false);
+    }
   });
 });

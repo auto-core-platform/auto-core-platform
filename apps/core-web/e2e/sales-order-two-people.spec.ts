@@ -98,6 +98,10 @@ async function openAs(browser: Browser, server: Server, options: { frozen?: bool
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
     route.fulfill({ json: createMockListResponse([]) }),
   )
+  // AUT-3376: the detail page offers the customer's vehicles.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${server.order().customer.id}`), (route) =>
+    route.fulfill({ json: server.order().customer }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/parts`), (route) =>
     route.fulfill({ json: createMockListResponse([]) }),
   )
