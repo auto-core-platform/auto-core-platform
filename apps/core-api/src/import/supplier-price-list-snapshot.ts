@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { roundUnitPriceNumber } from '../common/utils/unit-price.js';
 
 export type VendorArticleValues = {
   catalog_item_id: string;
@@ -46,8 +47,8 @@ export function vendorArticleSnapshot(params: {
           last_rrp: toNumber(existing.last_rrp),
         }
       : null,
-    // The column keeps two decimals; the undo compares against the stored value.
-    written_cost: Math.round(params.writtenCost * 100) / 100,
+    // The column keeps four decimals; the undo compares against the stored value.
+    written_cost: roundUnitPriceNumber(params.writtenCost),
   };
 }
 

@@ -289,9 +289,19 @@
     "de": "Der Ja/Nein-Wert ist ungültig. Bitte verwenden Sie ja oder nein.",
     "public": true
   },
+  "IMPORT_COST_PRICE_TOO_PRECISE": {
+    "en": "The purchase price per piece has more than 4 decimal places.",
+    "de": "Der Einkaufspreis je Stück hat mehr als 4 Nachkommastellen.",
+    "public": true
+  },
   "IMPORT_INVALID_COST_PRICE": {
     "en": "The purchase price is invalid. Enter an amount greater than zero.",
     "de": "Der Einkaufspreis ist ungültig. Bitte geben Sie einen Betrag größer als null ein.",
+    "public": true
+  },
+  "IMPORT_INVALID_PRICE_PER": {
+    "en": "\"Price per\" must be 1, 10, 100 or 1000.",
+    "de": "„Preis je“ muss 1, 10, 100 oder 1000 sein.",
     "public": true
   },
   "IMPORT_INVALID_EAN": {

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { formatCurrency } from '@/lib/format'
+import { formatUnitPrice } from '@/lib/unit-price'
 import { cn } from '@/lib/utils'
 import {
   formatSignedCurrency,
@@ -17,7 +17,7 @@ export function PurchaseBillPriceDeviation({ line }: { line: BillLine }) {
   return (
     <div className="mt-1 space-y-0.5 text-xs" data-testid="price-deviation">
       <div className="text-muted-foreground">
-        {t('purchaseBills.form.orderUnitCost', { amount: formatCurrency(line.orderUnitCost) })}
+        {t('purchaseBills.form.orderUnitCost', { amount: formatUnitPrice(line.orderUnitCost) })}
       </div>
       {deviation && (
         <div

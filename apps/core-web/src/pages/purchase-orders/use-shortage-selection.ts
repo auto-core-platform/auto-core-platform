@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { PartsShortage } from '@/api/types'
+import { storedUnitPriceText } from '@/lib/unit-price'
 import { isCoveredByStock, isCoveredByTransfer, suggestedCost, type VendorChoice } from './shortage-groups'
 
 export type ShortageSelection = ReturnType<typeof useShortageSelection>
@@ -17,7 +18,7 @@ export function useShortageSelection() {
   return {
     isSelected,
     // A typed price stays; only the suggestion follows the vendor (AUT-2782).
-    costOf: (shortage: PartsShortage, vendorId: string) => costs[shortage.workshopTaskLineItemId] ?? suggestedCost(shortage, vendorId),
+    costOf: (shortage: PartsShortage, vendorId: string) => costs[shortage.workshopTaskLineItemId] ?? storedUnitPriceText(suggestedCost(shortage, vendorId)),
     setCost: (shortage: PartsShortage, value: string) => setCosts((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: value })),
     toggle: (shortage: PartsShortage) => setChoices((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: !isSelected(shortage) })),
     /** The vendor the user moved this line to; undefined while the proposal applies. */
