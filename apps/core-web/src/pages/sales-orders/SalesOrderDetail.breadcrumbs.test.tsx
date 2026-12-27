@@ -10,6 +10,7 @@ import {
   PageContainerWithBreadcrumbs,
 } from '@/components/layout/PageBreadcrumbs'
 
+vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: undefined, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/api/sales-orders')
 vi.mock('sonner', () => ({
   toast: {

@@ -1,0 +1,167 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
+import { fetchWithAuth } from '@/api/client'
+import type { PartSupplyKind, PartSupplyLine, PartSupplyOrder } from '@/api/part-supply'
+import type { WorkshopOrder } from '@/api/types'
+import { OrderNextStep } from '@/pages/workshop/components/OrderNextStep'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { LineSupplyInfo } from './LineSupplyInfo'
+import { PartSupplyLoadError } from './PartSupplyLoadError'
+import { PartSupplyProvider } from './PartSupplyProvider'
+import { supplyHeadline } from './supply-headline'
+
+registerGermanUiForTests()
+
+const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authRole.role) }))
+vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
+vi.mock('@/api/workshop-check-in', () => ({ useWorkshopCheckIn: () => ({ isSuccess: true, data: { status: 'COMPLETED' } }) }))
+vi.mock('@/api/workshop-estimates', async () => ({
+  ...(await vi.importActual<typeof import('@/api/workshop-estimates')>('@/api/workshop-estimates')),
+  useWorkshopOrderEstimate: () => ({ data: null, isLoading: false }),
+}))
+
+const fetchMock = vi.mocked(fetchWithAuth)
+const answer = (lines: PartSupplyLine[]) => fetchMock.mockImplementation(async () => new Response(JSON.stringify({ lines })))
+
+const purchase = (over: Partial<PartSupplyOrder> = {}): PartSupplyOrder => ({
+  purchaseOrderId: 'po-1',
+  orderNumber: 'PO-2026-0007',
+  vendorName: 'Hella',
+  expectedDate: '2026-12-24',
+  overdue: false,
+  afterPromised: false,
+  ...over,
+})
+const supply = (orders: PartSupplyOrder[], transfers: PartSupplyLine['transfers'] = [], lineId = 'line-1'): PartSupplyLine => ({
+  lineId,
+  orders,
+  transfers,
+})
+
+const task = (...statuses: string[]) => ({
+  status: 'IN_PROGRESS',
+  lineItems: statuses.map((partExecutionStatus, index) => ({ id: `line-${index + 1}`, type: 'PART', partExecutionStatus })),
+})
+
+function renderSupply(kind: PartSupplyKind = 'workshop') {
+  const order = { id: 'o1', status: 'IN_PROGRESS', tasks: [task('REQUESTED')] } as unknown as WorkshopOrder
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <PartSupplyProvider kind={kind} orderId="o1">
+          <OrderNextStep order={order} checkInHref={null} />
+          <PartSupplyLoadError />
+          <LineSupplyInfo lineId="line-1" />
+        </PartSupplyProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+const header = () => screen.getByTestId('order-next-step')
+
+beforeEach(() => {
+  authRole.role = 'SALES'
+  fetchMock.mockReset()
+})
+afterEach(cleanup)
+
+describe('part supply on an order (AUT-3297)', () => {
+  it('shows supplier, order number and day on the line, with one link to the order, and the day in the header', async () => {
+    answer([supply([purchase()])])
+    renderSupply()
+
+    const line = await screen.findByTestId('line-supply')
+    expect(line).toHaveTextContent('Bestellt bei Hella·PO-2026-0007·kommt Do., 24.12.')
+    expect(line).not.toHaveClass('text-destructive')
+    expect(screen.getByRole('link', { name: 'PO-2026-0007' })).toHaveAttribute('href', '/purchase-orders/po-1')
+    expect(header()).toHaveTextContent('Wartet auf 1 Teil · 24.12.')
+    expect(fetchMock).toHaveBeenCalledWith('/api/workshop/orders/o1/part-supply')
+  })
+
+  it('says when the order has no day and leaves the header without one', async () => {
+    answer([supply([purchase({ expectedDate: null })])])
+    renderSupply()
+
+    expect(await screen.findByTestId('line-supply')).toHaveTextContent('kein Termin')
+    expect(header().textContent).toBe('Wartet auf 1 Teil')
+  })
+
+  it.each([
+    [{ overdue: true }, 'überfällig'],
+    [{ afterPromised: true }, 'nach Zusage'],
+  ])('marks %o red on the line and in the header', async (over, word) => {
+    answer([supply([purchase(over)])])
+    renderSupply()
+
+    const line = await screen.findByTestId('line-supply')
+    expect(line).toHaveTextContent(word)
+    expect(line).toHaveClass('text-destructive')
+    expect(header()).toHaveTextContent(`Wartet auf 1 Teil · 24.12. · ${word}`)
+    expect(header().querySelector('.text-destructive')).not.toBeNull()
+  })
+
+  it('shows a shipped transfer with its origin, number and needed-by day', async () => {
+    answer([supply([], [{ transferId: 'tr-1', transferNumber: 'TR-0001', fromSiteName: 'Wien', neededBy: '2026-12-24' }])])
+    renderSupply()
+
+    expect(await screen.findByTestId('line-supply')).toHaveTextContent('Unterwegs aus Wien·TR-0001·benötigt bis Do., 24.12.')
+    expect(screen.getByRole('link', { name: 'TR-0001' })).toHaveAttribute('href', '/stock-transfers/tr-1')
+  })
+
+  it('shows numbers as text to members who may not open purchasing', async () => {
+    authRole.role = 'ACCOUNTING'
+    answer([supply([purchase()])])
+    renderSupply()
+
+    expect(await screen.findByTestId('line-supply')).toHaveTextContent('PO-2026-0007')
+    expect(screen.queryByRole('link', { name: 'PO-2026-0007' })).toBeNull()
+  })
+
+  it('shows nothing when nothing is on order', async () => {
+    answer([])
+    renderSupply('sales')
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/sales-orders/o1/part-supply'))
+    expect(screen.queryByTestId('line-supply')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(header().textContent).toBe('Wartet auf 1 Teil')
+  })
+
+  it('says that the days did not load and loads them again', async () => {
+    fetchMock.mockImplementation(async () => new Response('{}', { status: 500 }))
+    renderSupply()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Liefertermine nicht geladen.')
+    answer([supply([purchase()])])
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
+
+    expect(await screen.findByTestId('line-supply')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('supplyHeadline', () => {
+  const lines = (...entries: PartSupplyLine[]) => new Map(entries.map((entry) => [entry.lineId, entry]))
+  const later = supply([purchase({ expectedDate: '2026-12-29' })], [], 'line-2')
+
+  it('takes the last day of all ordered parts', () => {
+    expect(supplyHeadline([task('REQUESTED', 'REQUESTED')], lines(supply([purchase()]), later))?.date).toBe('2026-12-29')
+  })
+
+  it('has no day while a requested part is not ordered, but ignores a part that only waits to be picked', () => {
+    expect(supplyHeadline([task('REQUESTED', 'REQUESTED')], lines(supply([purchase()])))?.date).toBeNull()
+    expect(supplyHeadline([task('REQUESTED', 'PENDING_PICK')], lines(supply([purchase()])))?.date).toBe('2026-12-24')
+  })
+
+  it('counts only the open part lines of unfinished tasks', () => {
+    expect(supplyHeadline([{ ...task('REQUESTED'), status: 'DONE' }], lines(supply([purchase()])))).toBeNull()
+    expect(supplyHeadline([task('ISSUED')], lines(supply([purchase()])))).toBeNull()
+  })
+})

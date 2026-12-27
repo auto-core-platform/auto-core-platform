@@ -17,6 +17,8 @@ export interface DocumentNextStepProps {
   /** Translated accessible name of the region, e.g. "Nächster Schritt". */
   label: string
   className?: string
+  /** Red text for a wait that endangers a promise. */
+  tone?: 'danger'
   'data-testid'?: string
 }
 
@@ -49,7 +51,7 @@ function SinceLabel({ since, now }: { since: Date; now: Date }) {
  * secondary action next to it. Derived by the page from status and data, never free input. It is a labelled region, not a
  * live region, and never takes focus. Wraps below 640px; the action keeps a 44px touch target.
  */
-export function DocumentNextStep({ text, since, now, action, label, className, 'data-testid': testId }: DocumentNextStepProps) {
+export function DocumentNextStep({ text, since, now, action, label, className, tone, 'data-testid': testId }: DocumentNextStepProps) {
   return (
     <section
       aria-label={label}
@@ -61,7 +63,7 @@ export function DocumentNextStep({ text, since, now, action, label, className, '
     >
       <p className="flex min-w-0 items-center gap-2 break-words">
         <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="min-w-0 font-medium">
+        <span className={cn('min-w-0 font-medium', tone === 'danger' && 'text-destructive')}>
           {text}
           {since ? <SinceLabel since={since} now={now ?? new Date()} /> : null}
         </span>

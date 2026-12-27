@@ -13,8 +13,11 @@ import { useSalesOrderActions } from './useSalesOrderActions'
 
 const mockNavigate = vi.fn()
 
+const partSupply = vi.hoisted(() => ({ lines: [] as unknown[] }))
+vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: { lines: partSupply.lines }, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/api/sales-orders')
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -426,5 +429,28 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
 
     expect(screen.queryByRole('button', { name: deSales.orders.detail.releasePicks })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSales.orders.detail.releaseLinePicks })).not.toBeInTheDocument()
+  })
+})
+
+describe('SalesOrderDetail part supply (AUT-3297)', () => {
+  afterEach(() => {
+    cleanup()
+    auth.role = 'ADMIN'
+    partSupply.lines = []
+  })
+
+  it.each([
+    ['ADMIN', 'the line editor'],
+    ['ACCOUNTING', 'the read-only lines'],
+  ] as const)('WHEN a part is on order THEN %s sees it in %s', (role, _lines) => {
+    auth.role = role
+    partSupply.lines = [{ lineId: 'line-1', transfers: [], orders: [{ purchaseOrderId: 'po-1', orderNumber: 'PO-2026-0007', vendorName: 'Hella', expectedDate: null, overdue: false, afterPromised: false }] }]
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: baseOrder, isLoading: false })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+
+    renderDetail()
+
+    expect(screen.getByTestId('line-supply')).toHaveTextContent('Bestellt bei Hella·PO-2026-0007·kein Termin')
   })
 })

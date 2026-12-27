@@ -1,0 +1,64 @@
+import { ApiProperty } from '@nestjs/swagger';
+
+/** An open purchase order that brings a part of this line. No prices. */
+export class PartSupplyOrderDto {
+  @ApiProperty()
+  purchaseOrderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty()
+  vendorName!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'Expected delivery day of the purchase order.',
+  })
+  expectedDate!: string | null;
+
+  @ApiProperty({ description: 'The expected delivery day has passed.' })
+  overdue!: boolean;
+
+  @ApiProperty({
+    description:
+      'Delivery is expected after the day the car is promised to the customer.',
+  })
+  afterPromised!: boolean;
+}
+
+/** A shipped stock transfer of the work order that still brings this article. */
+export class PartSupplyTransferDto {
+  @ApiProperty()
+  transferId!: string;
+
+  @ApiProperty()
+  transferNumber!: string;
+
+  @ApiProperty()
+  fromSiteName!: string;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  neededBy!: string | null;
+}
+
+export class PartSupplyLineDto {
+  @ApiProperty({ description: 'Work order line or sales order item.' })
+  lineId!: string;
+
+  @ApiProperty({ type: [PartSupplyOrderDto] })
+  orders!: PartSupplyOrderDto[];
+
+  @ApiProperty({ type: [PartSupplyTransferDto] })
+  transfers!: PartSupplyTransferDto[];
+}
+
+export class PartSupplyDto {
+  @ApiProperty({
+    type: [PartSupplyLineDto],
+    description: 'Only lines with something on the way.',
+  })
+  lines!: PartSupplyLineDto[];
+}

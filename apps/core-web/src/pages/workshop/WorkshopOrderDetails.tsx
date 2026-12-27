@@ -1,4 +1,6 @@
 import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
+import { PartSupplyProvider } from '@/features/part-supply/PartSupplyProvider';
+import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError';
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { useExpandedTaskId } from "./hooks/useRevealLinkedLine";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
@@ -88,7 +90,11 @@ export function WorkshopOrderDetails() {
 
   if (isLoading) return <OrderLoading />;
   if (!order) return <OrderUnavailable orderId={id} error={error} onRetry={() => void refetch()} />;
-  return <WorkshopOrderView key={order.id} order={order} />;
+  return (
+    <PartSupplyProvider kind="workshop" orderId={order.id}>
+      <WorkshopOrderView key={order.id} order={order} />
+    </PartSupplyProvider>
+  );
 }
 
 /** The vehicle check-in page while the check-in can still be done (Annahme, In Bearbeitung); null otherwise. */
@@ -204,6 +210,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           below={<OrderBelowSections order={order} isLocked={isLocked} />}
         >
           <WorkshopOrderSaveFailures order={order} actions={orderActions} />
+          <PartSupplyLoadError />
           <OrderInvoices order={order} />
           <TaskList
             order={order}
