@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import {
   LocationType,
   Prisma,
+  TenantMemberRole,
   TransactionType,
 } from '@prisma/client';
 import request from 'supertest';
@@ -17,6 +18,7 @@ import { WorkshopKpiReportsService } from '../src/workshop/workshop-kpi-reports.
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -508,12 +510,12 @@ describe('Inventory Valuation (e2e)', () => {
       valuationService.backfillTenant(tenantId),
     );
     expect(report1.gapCount).toBe(report2.gapCount);
-    expect(
-      report1.gaps.some((g) => g.catalogItemId === mixedItem.id),
-    ).toBe(true);
-    expect(
-      report1.gaps.some((g) => g.catalogItemId === gapOnlyItem.id),
-    ).toBe(true);
+    expect(report1.gaps.some((g) => g.catalogItemId === mixedItem.id)).toBe(
+      true,
+    );
+    expect(report1.gaps.some((g) => g.catalogItemId === gapOnlyItem.id)).toBe(
+      true,
+    );
 
     const mixedVal = await prisma.inventoryValuation.findFirst({
       where: {
@@ -539,10 +541,7 @@ describe('Inventory Valuation (e2e)', () => {
     expect(new Decimal(gapVal!.valued_quantity).toFixed(3)).toBe('0.000');
 
     // Anti-criterion 1: live booking after backfill does not scan historical InventoryTransaction rows
-    const findManySpy = jest.spyOn(
-      basePrisma.inventoryTransaction,
-      'findMany',
-    );
+    const findManySpy = jest.spyOn(basePrisma.inventoryTransaction, 'findMany');
     const findFirstSpy = jest.spyOn(
       basePrisma.inventoryTransaction,
       'findFirst',
@@ -768,12 +767,15 @@ describe('Inventory Valuation (e2e)', () => {
 
     const beforeReport = await runInTenantContext(
       () =>
-        kpiReportsService.getReport({
-          siteId: kpiSite.id,
-          from: '2026-06-10',
-          to: '2026-06-11',
-          groupBy: 'month',
-        }, { mechanicDetail: true }),
+        kpiReportsService.getReport(
+          {
+            siteId: kpiSite.id,
+            from: '2026-06-10',
+            to: '2026-06-11',
+            groupBy: 'month',
+          },
+          { mechanicDetail: true },
+        ),
       kpiSite.id,
     );
 
@@ -802,12 +804,15 @@ describe('Inventory Valuation (e2e)', () => {
 
     const afterReport = await runInTenantContext(
       () =>
-        kpiReportsService.getReport({
-          siteId: kpiSite.id,
-          from: '2026-06-10',
-          to: '2026-06-11',
-          groupBy: 'month',
-        }, { mechanicDetail: true }),
+        kpiReportsService.getReport(
+          {
+            siteId: kpiSite.id,
+            from: '2026-06-10',
+            to: '2026-06-11',
+            groupBy: 'month',
+          },
+          { mechanicDetail: true },
+        ),
       kpiSite.id,
     );
 
@@ -1053,5 +1058,153 @@ describe('Inventory Valuation (e2e)', () => {
     expect(new Decimal(finalValuation!.average_unit_cost!).toFixed(4)).toBe(
       '15.0000',
     );
+  });
+
+  describe('cost summary (AUT-3145)', () => {
+    const itemDetail = (itemId: string, auth = `Bearer ${authToken}`) =>
+      request(app.getHttpServer())
+        .get(`/api/inventory/${itemId}`)
+        .set('Authorization', auth);
+
+    async function receive(itemId: string, quantity: number, cost: number) {
+      await runInTenantContext(() =>
+        basePrisma.$transaction((tx) =>
+          ledgerService.recordTransactions(
+            [
+              {
+                itemId,
+                locationId: binAId,
+                quantity,
+                type: TransactionType.PURCHASE_RECEIPT,
+                costBasis: cost,
+              },
+            ],
+            tx,
+          ),
+        ),
+      );
+    }
+
+    it('matches inventory_valuations after receipts at different prices', async () => {
+      const item = await createItem('SKU-COST-SUM', 10);
+      await receive(item.id, 1, 10);
+      await receive(item.id, 1, 0);
+      await receive(item.id, 8, 30);
+
+      const res = await itemDetail(item.id).expect(200);
+      const figures = res.body.cost_summary;
+
+      const valuation = await prisma.inventoryValuation.findFirstOrThrow({
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: defaultLegalEntityId,
+          catalog_item_id: item.id,
+        },
+      });
+      expect(figures.average_unit_cost).toBe(
+        valuation.average_unit_cost!.toFixed(4),
+      );
+      expect(figures.average_unit_cost).toBe('25.0000');
+      expect(figures.valued_quantity).toBe('10.000');
+      expect(figures.stock_value).toBe('250.00');
+      expect(figures.last_purchase.unit_cost).toBe('30.0000');
+      expect(Date.parse(figures.last_purchase.booked_at)).not.toBeNaN();
+    });
+
+    it('answers empty figures for an article without receipts', async () => {
+      const item = await createItem('SKU-COST-EMPTY', 10);
+
+      const res = await itemDetail(item.id).expect(200);
+
+      expect(res.body.cost_summary).toEqual({
+        average_unit_cost: null,
+        valued_quantity: '0.000',
+        stock_value: null,
+        last_purchase: null,
+      });
+    });
+
+    it('ignores the pool of another legal entity', async () => {
+      const item = await createItem('SKU-COST-LE', 10);
+      const other = await prisma.legalEntity.create({
+        data: {
+          tenant_id: tenantId,
+          name: 'Cost Summary Other GmbH',
+          country_iso: 'AT',
+          is_active: true,
+        },
+      });
+      await prisma.inventoryValuation.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: other.id,
+          catalog_item_id: item.id,
+          average_unit_cost: new Decimal(99),
+          valued_quantity: new Decimal(5),
+        },
+      });
+
+      const res = await itemDetail(item.id).expect(200);
+
+      expect(res.body.cost_summary.average_unit_cost).toBeNull();
+      expect(res.body.cost_summary.stock_value).toBeNull();
+    });
+
+    it('answers 404 without figures for an article of another tenant', async () => {
+      const foreign = await createTestTenant(basePrisma);
+      const foreignItem = await createTenantAwarePrisma(
+        basePrisma,
+        foreign.tenantId,
+      ).catalogItem.create({
+        data: {
+          tenant_id: foreign.tenantId,
+          sku: 'SKU-COST-FOREIGN',
+          name: 'Foreign part',
+          retail_price: new Decimal(1),
+        },
+      });
+      try {
+        const res = await itemDetail(foreignItem.id).expect(404);
+        expect(res.body.cost_summary).toBeUndefined();
+      } finally {
+        await cleanupTestTenantGraph(basePrisma, foreign.tenantId);
+      }
+    });
+
+    it('leaves the figures out for a role without the purchase cost right', async () => {
+      const item = await createItem('SKU-COST-ROLE', 10);
+      const tenant = {
+        tenantId,
+        firebaseUid,
+        email: 'e2e-valuation@example.com',
+        role: TenantMemberRole.OWNER,
+      };
+      // SALES is the only other role that may open an article (stock.read).
+      const role = 'SALES';
+      const bearer = await createMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        tenant,
+        role,
+      );
+      const member = await basePrisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
+      });
+      await basePrisma.user.update({
+        where: { id: member.id },
+        data: { active_site_id: defaultSiteId },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: member.id,
+          site_id: defaultSiteId,
+          is_active: true,
+        },
+      });
+      const res = await itemDetail(item.id, bearer).expect(200);
+      expect(res.body.sku).toBe('SKU-COST-ROLE');
+      expect(res.body).not.toHaveProperty('cost_summary');
+    });
   });
 });

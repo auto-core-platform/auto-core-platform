@@ -50554,6 +50554,57 @@
           "quantity_available"
         ]
       },
+      "InventoryLastPurchaseDto": {
+        "type": "object",
+        "properties": {
+          "unit_cost": {
+            "type": "string",
+            "example": "30.0000"
+          },
+          "booked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "unit_cost",
+          "booked_at"
+        ]
+      },
+      "InventoryCostSummaryDto": {
+        "type": "object",
+        "properties": {
+          "average_unit_cost": {
+            "type": "string",
+            "nullable": true,
+            "example": "25.0000"
+          },
+          "valued_quantity": {
+            "type": "string",
+            "description": "Valued quantity of the legal entity"
+          },
+          "stock_value": {
+            "type": "string",
+            "nullable": true,
+            "example": "250.00"
+          },
+          "last_purchase": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryLastPurchaseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "average_unit_cost",
+          "valued_quantity",
+          "stock_value",
+          "last_purchase"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -50698,6 +50749,14 @@
           "unit_locked": {
             "type": "boolean",
             "description": "True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554)."
+          },
+          "cost_summary": {
+            "description": "Purchase figures of the active legal entity; only with vehicle_stock.cost.read",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryCostSummaryDto"
+              }
+            ]
           }
         },
         "required": [

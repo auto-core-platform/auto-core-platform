@@ -13,6 +13,7 @@ import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInven
 import { InventoryOtherSitesCard } from '@/components/inventory/InventoryOtherSitesCard'
 import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
+import { InventoryCostSummaryFields } from '@/components/inventory/InventoryCostSummaryFields'
 import { resolveInventoryListReturn } from '@/features/inventory/inventory-list-return'
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { Button } from '@/components/ui/button'
@@ -116,6 +117,7 @@ function InventoryItemInfoColumn({
           variant="expanded"
           className="h-full flex flex-col"
           contentClassName="flex-1"
+          costInfo={<InventoryCostSummaryFields item={item} />}
         />
       </motion.div>
     )

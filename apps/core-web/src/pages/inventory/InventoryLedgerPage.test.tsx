@@ -23,6 +23,7 @@ vi.mock('@/api/inventory', () => ({
       brand: 'Demo brand',
       price: 12,
       cost_price: 5,
+      cost_summary: { average_unit_cost: '7.0000', valued_quantity: '2.000', stock_value: '14.00', last_purchase: null },
       status: 'OUT_OF_STOCK',
       quantity_available: 0,
       warehouse_location: null,
@@ -171,6 +172,11 @@ describe('InventoryLedgerPage', () => {
   it('keeps the receive dialog closed without the receive parameter', () => {
     renderPage()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows the purchase figures of the article in Artikelinfo (AUT-3145)', () => {
+    renderPage()
+    expect(screen.getByTestId('cost-summary')).toHaveTextContent('14,00')
   })
 
   it('shows Receive, Adjust, and Edit for admins', () => {

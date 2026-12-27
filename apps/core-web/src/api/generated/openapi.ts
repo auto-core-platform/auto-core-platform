@@ -16443,6 +16443,21 @@ export interface components {
             /** @description Available quantity at the active site */
             quantity_available: number;
         };
+        InventoryLastPurchaseDto: {
+            /** @example 30.0000 */
+            unit_cost: string;
+            /** Format: date-time */
+            booked_at: string;
+        };
+        InventoryCostSummaryDto: {
+            /** @example 25.0000 */
+            average_unit_cost: string | null;
+            /** @description Valued quantity of the legal entity */
+            valued_quantity: string;
+            /** @example 250.00 */
+            stock_value: string | null;
+            last_purchase: components["schemas"]["InventoryLastPurchaseDto"] | null;
+        };
         InventoryItemDetailResponseDto: {
             id: string;
             sku: string;
@@ -16487,6 +16502,8 @@ export interface components {
             oem_numbers: string[];
             /** @description True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554). */
             unit_locked: boolean;
+            /** @description Purchase figures of the active legal entity; only with vehicle_stock.cost.read */
+            cost_summary?: components["schemas"]["InventoryCostSummaryDto"];
         };
         ReceiveInventoryStockDto: {
             /** Format: uuid */
