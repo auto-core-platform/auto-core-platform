@@ -193,21 +193,31 @@ const COLLECT_PAYMENT_PERMISSIONS: readonly PermissionId[] = [
   'invoice.settlement.record',
 ];
 
-/** The member's effective access: the role, plus the payment grant of a sales member. */
-export function memberAccess(member: {
+/** What an admin grants one member on top of the role: payments to sales, dunning approval to accounting. */
+function grantedPermissions(member: MemberGrants): readonly PermissionId[] {
+  if (member.role === 'SALES' && member.can_collect_payment) {
+    return COLLECT_PAYMENT_PERMISSIONS;
+  }
+  if (member.role === 'ACCOUNTING' && member.can_approve_dunning) {
+    return ['finance.dunning.approve'];
+  }
+  return [];
+}
+
+export type MemberGrants = {
   role: LegacyRole;
   can_collect_payment: boolean;
-}): EffectiveAccess {
+  can_approve_dunning: boolean;
+};
+
+/** The member's effective access: the role, plus the member's own grant. */
+export function memberAccess(member: MemberGrants): EffectiveAccess {
   const access = legacyAccess(member.role);
-  if (member.role !== 'SALES' || !member.can_collect_payment) {
-    return access;
-  }
+  const granted = grantedPermissions(member);
+  if (granted.length === 0) return access;
   return {
     role: access.role,
-    permissions: new Set([
-      ...access.permissions,
-      ...COLLECT_PAYMENT_PERMISSIONS,
-    ]),
+    permissions: new Set([...access.permissions, ...granted]),
   };
 }
 
@@ -266,6 +276,7 @@ export class PermissionResolver {
       select: {
         role: true,
         can_collect_payment: true,
+        can_approve_dunning: true,
         demo_access_expires_at: true,
         user: { select: { firebaseUid: true } },
       },
@@ -309,6 +320,7 @@ export class PermissionResolver {
       select: {
         role: true,
         can_collect_payment: true,
+        can_approve_dunning: true,
         demo_access_expires_at: true,
       },
     });

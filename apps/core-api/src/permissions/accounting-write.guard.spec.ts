@@ -4,6 +4,7 @@ import { CreditNotesController } from '../credit-notes/credit-notes.controller.j
 import { SavedViewsController } from '../saved-views/saved-views.controller.js';
 import { VehicleSaleController } from '../vehicle-stock/vehicle-sale.controller.js';
 import { AccountingWriteGuard } from './accounting-write.guard.js';
+import { DunningApprovalController } from '../finance/dunning/notice/dunning-approval.controller.js';
 
 type Handler = (...args: never[]) => unknown;
 
@@ -51,6 +52,22 @@ describe('AccountingWriteGuard (AUT-2420)', () => {
           {
             controller: CreditNotesController,
             handler: CreditNotesController.prototype.finalize,
+          },
+          accounting,
+          'POST',
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  // AUT-1085: a member grant opens the approval; PermissionGuard decides who holds it.
+  it('leaves the dunning approval to its permission guard', () => {
+    expect(
+      guard.canActivate(
+        contextFor(
+          {
+            controller: DunningApprovalController,
+            handler: DunningApprovalController.prototype.approve,
           },
           accounting,
           'POST',

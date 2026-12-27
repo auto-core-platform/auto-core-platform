@@ -956,6 +956,7 @@ describe('TenantMemberService', () => {
       data: {
         role: TenantMemberRole.TECH,
         can_collect_payment: false,
+        can_approve_dunning: false,
         is_active: false,
       },
       include: { user: true },
@@ -1406,6 +1407,7 @@ describe('TenantMemberService', () => {
       role: TenantMemberRole.SALES,
       isActive: false,
       canCollectPayment: false,
+      canApproveDunning: expect.any(Boolean),
       invitationStatus: null,
       createdAt: new Date(0),
       updatedAt: new Date(0),

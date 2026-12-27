@@ -327,6 +327,7 @@ model Tenant {
   eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
+  german_tse_units GermanTseUnit[]
   cash_register_users              CashRegisterUser[]
   cash_approvals                   CashApproval[]
   cash_limits                      CashLimits[]
@@ -578,6 +579,8 @@ model TenantMember {
   is_active              Boolean          @default(true)
   /// AUT-3326: granted by an admin; a SALES member may then collect cash and card payments.
   can_collect_payment    Boolean          @default(false)
+  /// AUT-1085: granted by an admin; an ACCOUNTING member may then approve, send and cancel dunning notices.
+  can_approve_dunning    Boolean          @default(false)
   /// ADR-0038 §2: advances with membership, role and site-scope writers.
   scope_epoch            BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
@@ -1394,6 +1397,8 @@ model CashRegister {
   /// AUT-4500: the same for the monthly archive of the data log.
   export_failure       String?
   export_failed_at     DateTime?
+  /// AUT-4687, Germany: when the register was ended at the TSE after it was taken out of use.
+  tse_released_at      DateTime?
   /// AUT-4575: who may use the register. No row means: every user of the site with the right role.
   users                CashRegisterUser[]
   approvals            CashApproval[]
@@ -1642,6 +1647,36 @@ model FiscalProviderAccount {
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id])
   @@map("fiscal_provider_accounts")
+}
+
+/// AUT-4687: the German TSE (TSS) of a site. One per site and environment while it is not retiring
+/// (partial unique index in the migration). Every id is stored before the provider call.
+model GermanTseUnit {
+  id               String            @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant            @relation(fields: [tenant_id], references: [id])
+  site_id          String
+  site             Site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  env              FiscalRegisterEnv
+  provider_tss_id  String
+  /// Envelope-encrypted admin PIN and PUK (common/crypto/secret-envelope).
+  secrets_envelope String?
+  serial_number    String?
+  certification_id String?
+  initialized_at   DateTime?
+  /// Set with the last register of the unit; a new register then gets a new unit.
+  retiring_at      DateTime?
+  export_id        String?
+  export_content   Bytes?
+  export_sha256    String?
+  disabled_at      DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, provider_tss_id])
+  @@index([tenant_id, site_id])
+  @@map("german_tse_units")
 }
 
 /// AUT-4498: a receipt the provider created itself, with the result of the FinanzOnline check.
@@ -2036,6 +2071,7 @@ model Site {
   creditNoteRequests             CreditNoteRequest[]
   invoice_write_offs             InvoiceWriteOff[]
   cash_registers CashRegister[]
+  german_tse_units GermanTseUnit[]
   eInvoiceDocuments EInvoiceDocument[]
   vehicleOrders                  VehicleOrder[]
   staffTasks StaffTask[]

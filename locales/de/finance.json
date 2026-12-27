@@ -2392,7 +2392,10 @@
       "region": "Filter",
       "customerActive": "Kunde gewählt",
       "search": "Offene Posten durchsuchen",
-      "searchPlaceholder": "Nummer, Kunde oder Betrag"
+      "searchPlaceholder": "Nummer, Kunde oder Betrag",
+      "dunningLevel": "Mahnstufe",
+      "allLevels": "Alle Mahnstufen",
+      "dunningBlocked": "Mahnsperre"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2404,7 +2407,8 @@
       "overdueTotal": "Überfällig",
       "oldestDue": "Älteste Fälligkeit",
       "invoiceCount": "Rechnungen",
-      "bucket": "Alter"
+      "bucket": "Alter",
+      "dunning": "Mahnung"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",
@@ -3126,5 +3130,116 @@
     "correctHint": "Der ganze Beleg wird gegengebucht. Die Rechnungen sind danach wieder offen.",
     "reason": "Grund",
     "confirmCorrect": "Storno buchen"
+  },
+  "dunning": {
+    "title": "Mahnwesen",
+    "legalEntity": "Rechtsträger",
+    "retry": "Erneut versuchen",
+    "level": "Stufe {{level}}",
+    "history": "Mahnwesen",
+    "tabs": {
+      "proposal": "Vorschlag",
+      "notices": "Mahnungen"
+    },
+    "status": {
+      "APPROVED": "Freigegeben",
+      "SENT": "Versendet",
+      "CANCELLED": "Storniert"
+    },
+    "proposal": {
+      "create": "Mahnvorschlag erstellen",
+      "empty": "Keine Rechnungen zu mahnen.",
+      "loadFailed": "Mahnvorschlag nicht geladen",
+      "selectCustomer": "Alle Rechnungen von {{name}} auswählen",
+      "selectInvoice": "Rechnung {{number}} auswählen",
+      "sum": "Offen {{open}} · Spesen {{fee}}",
+      "hasCredit": "Kunde hat Guthaben",
+      "position": "fällig {{due}} · {{days}} Tage überfällig · Stufe {{level}}",
+      "termMissing_one": "{{count}} Rechnung ohne Zahlungsziel fehlt im Vorschlag.",
+      "termMissing_other": "{{count}} Rechnungen ohne Zahlungsziel fehlen im Vorschlag.",
+      "noLegalEntity": "Kein Rechtsträger hinterlegt"
+    },
+    "approve": {
+      "action": "Mahnungen freigeben",
+      "undo": "Freigabe rückgängig",
+      "undoReason": "Freigabe rückgängig gemacht",
+      "undone": "Freigabe zurückgenommen",
+      "undoFailed": "Freigabe nicht zurückgenommen",
+      "failed": "Freigabe fehlgeschlagen",
+      "confirmTitle": "Mahnungen freigeben?",
+      "confirmDescription_one": "{{count}} Mahnung über insgesamt {{total}} wird erstellt.",
+      "confirmDescription_other": "{{count}} Mahnungen über insgesamt {{total}} werden erstellt.",
+      "done_one": "{{count}} Mahnung freigegeben",
+      "done_other": "{{count}} Mahnungen freigegeben",
+      "dropped_one": "{{count}} Rechnung wurde nicht übernommen (inzwischen geändert).",
+      "dropped_other": "{{count}} Rechnungen wurden nicht übernommen (inzwischen geändert).",
+      "noneSelected": "Keine Rechnung ausgewählt",
+      "tooMany": "Höchstens 500 Rechnungen je Freigabe"
+    },
+    "notices": {
+      "empty": "Noch keine Mahnungen.",
+      "loadFailed": "Mahnungen nicht geladen",
+      "sendFailed": "Versand nicht gespeichert",
+      "cancelFailed": "Storno fehlgeschlagen",
+      "pdfFailed": "PDF nicht verfügbar",
+      "pdfPending": "PDF wird noch erstellt. Bitte gleich erneut versuchen.",
+      "openPdf": "PDF öffnen",
+      "downloadPdf": "PDF laden",
+      "markSent": "Als versendet markieren",
+      "markSentTitle": "Mahnung {{number}} versendet",
+      "channel": "Versandweg",
+      "sentToast": "Mahnung {{number}} als versendet markiert",
+      "sentVia": "Versendet am {{date}} · {{channel}}",
+      "cancel": "Stornieren",
+      "cancelTitle": "Mahnung {{number}} stornieren?",
+      "cancelDescription": "Die Rechnungen fallen auf die vorherige Mahnstufe zurück.",
+      "cancelReason": "Grund *",
+      "cancelledToast": "Mahnung {{number}} storniert",
+      "reason": "Stornogrund: {{reason}}"
+    },
+    "block": {
+      "set": "Mahnsperre setzen",
+      "clear": "Mahnsperre aufheben",
+      "none": "Keine Mahnsperre.",
+      "active": "Mahnsperre",
+      "reason": "Grund",
+      "until": "Gesperrt bis (optional)",
+      "untilDate": "bis {{date}}",
+      "saved": "Mahnsperre gespeichert",
+      "cleared": "Mahnsperre aufgehoben",
+      "loadFailed": "Mahnsperre nicht geladen",
+      "saveFailed": "Mahnsperre nicht gespeichert",
+      "reasons": {
+        "COMPLAINT": "Reklamation",
+        "INSTALMENT_AGREEMENT": "Ratenvereinbarung",
+        "OTHER": "Sonstiges"
+      }
+    },
+    "settings": {
+      "title": "Mahnwesen",
+      "info": "Ist das Mahnwesen aus, sind Seite, Menü und Spalten ausgeblendet.",
+      "enable": "Mahnwesen aktivieren",
+      "save": "Mahnstufen speichern",
+      "saved": "Mahnwesen gespeichert",
+      "loadFailed": "Mahnwesen-Einstellungen nicht geladen",
+      "saveFailed": "Mahnwesen-Einstellungen nicht gespeichert",
+      "invalid": "Bitte Zahlen und Beträge prüfen",
+      "daysOrder": "Stufe {{level}}: mehr Tage als die Stufe davor nötig",
+      "daysMax": "Stufe {{level}}: höchstens 365 Tage nach Fälligkeit",
+      "deadlineRange": "Stufe {{level}}: Zahlungsfrist 1 bis 90 Tage",
+      "reminder": "Zahlungserinnerung",
+      "reminderFree": "Zahlungserinnerung ist immer gebührenfrei",
+      "daysAfterDue": "Tage nach Fälligkeit",
+      "deadlineDays": "Neue Zahlungsfrist (Tage)",
+      "minAmount": "Mindestbetrag",
+      "postage": "Porto für Private (optional)",
+      "privateFee": "Gebühr für Private",
+      "agbNotice": "Eine Gebühr für Verbraucher ist nur zulässig, wenn sie in Ihren AGB vereinbart ist.",
+      "agbConfirm": "Die AGB-Vereinbarung besteht",
+      "textDe": "Brieftext (Deutsch)",
+      "textEn": "Brieftext (Englisch)",
+      "companies": "Unternehmen",
+      "b2bFlatFee": "40 € Pauschale (§ 458 UGB), einmal pro Rechnung"
+    }
   }
 }

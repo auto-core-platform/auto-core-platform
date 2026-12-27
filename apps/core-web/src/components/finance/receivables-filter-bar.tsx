@@ -5,6 +5,8 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
+import { ReceivablesDunningFilters } from './dunning/receivables-dunning-filters'
+import { useDunningVisible } from './dunning/use-dunning-visible'
 import { ReceivablesSearchField } from './receivables-search-field'
 
 const ALL = 'all'
@@ -46,6 +48,7 @@ function MinOutstandingField({ value, onChange }: { value: string | undefined; o
 
 export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props) {
   const { t } = useTranslation('finance')
+  const showDunning = useDunningVisible()
   // A reset remounts the search box, so text that is still waiting for its pause is dropped too.
   const [resets, setResets] = useState(0)
   const reset = () => {
@@ -104,6 +107,7 @@ export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props
           aria-label={t('receivables.filters.dueTo')}
         />
       </div>
+      {showDunning ? <ReceivablesDunningFilters filter={filter} onPatch={patch} /> : null}
       {filter.customerId ? (
         <span className='inline-flex min-h-11 items-center rounded-md border px-3 text-sm'>{t('receivables.filters.customerActive')}</span>
       ) : null}
