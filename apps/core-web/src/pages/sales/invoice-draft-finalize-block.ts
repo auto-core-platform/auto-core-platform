@@ -3,6 +3,7 @@ import type { TFunction } from "i18next"
 import type { InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
 import { invoiceLineErrors, invoiceTaxRateInvalid, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
 import { discountError, type DraftDiscount } from "@/lib/invoice-discount"
+import { hasDateOutOfRange } from "@/lib/invoice-date-plausibility"
 import { dueBeforeInvoiceDate } from "@/lib/invoice-due-date"
 import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
@@ -52,6 +53,7 @@ export function invoiceFinalizeBlockReason(input: FinalizeBlockInput, t: TFuncti
     return t("invoices.draft.blockReason.globalDiscount")
   }
   if (invoiceTotalIsNegative(input.items)) return t("invoices.draft.blockReason.totalNegative")
+  if (hasDateOutOfRange(input)) return t("invoices.draft.blockReason.dateRange")
   if (dueBeforeInvoiceDate(new Date(), input.dueDate)) return t("invoices.draft.blockReason.dueBeforeDate")
   if (supplyDateRangeError(input.supplyDate, input.supplyDateTo)) return t("invoices.draft.blockReason.supplyRange")
   return null

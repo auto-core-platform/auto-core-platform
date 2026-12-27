@@ -44,6 +44,7 @@ export class SalesOrderPartsService {
       this.inventory.findAll({
         search,
         pageSize: SALES_ORDER_PARTS_PAGE_SIZE,
+        withSuccessors: true,
       }),
     );
   }

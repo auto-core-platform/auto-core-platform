@@ -69,6 +69,11 @@ export function saveInvoiceDraftInOrder<T extends Pick<Invoice, 'updatedAt'>>(
   return run
 }
 
+/** Resolves once every save queued so far for this draft has finished, also a failed one. */
+export function waitForInvoiceDraftSaves(invoiceId: string): Promise<unknown> {
+  return entryFor(invoiceId).tail
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => {

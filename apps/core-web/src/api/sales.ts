@@ -164,6 +164,8 @@ export type FinalizeInvoiceInput =
           blockOverrideReason?: string
           /** AUT-4437: the user confirmed that the unbilled order quantity is dropped. */
           dropUnbilledQuantity?: boolean
+          /** AUT-3328: the dialog named the unusual dates and the user confirmed. */
+          confirmUnusualDates?: boolean
       }
 
 export function useFinalizeInvoice() {
@@ -183,6 +185,7 @@ export function useFinalizeInvoice() {
                                 }
                               : {}),
                           ...(input.dropUnbilledQuantity ? { dropUnbilledQuantity: true } : {}),
+                          ...(input.confirmUnusualDates ? { confirmUnusualDates: true } : {}),
                       }
             const body = options && Object.keys(options).length > 0 ? JSON.stringify(options) : undefined
             const response = await fetchWithAuth(`/api/sales/invoices/${invoiceId}/finalize`, {

@@ -64,6 +64,13 @@ describe("invoiceFinalizeBlockReason", () => {
     expect(reason({ supplyDateTo: yesterday })).toBe(reasons.supplyRange)
   })
 
+  it("AUT-3328: blocks an impossible year in any date field", () => {
+    const impossible = new Date(2126, 11, 1)
+    for (const field of ["dueDate", "supplyDate", "supplyDateTo"] as const) {
+      expect(reason({ [field]: impossible })).toBe(reasons.dateRange)
+    }
+  })
+
   it("keeps every reason within one short line", () => {
     for (const text of Object.values(reasons)) expect(text.replace("{{position}}", "12").length).toBeLessThanOrEqual(60)
   })

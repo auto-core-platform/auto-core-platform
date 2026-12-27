@@ -281,6 +281,27 @@ describe('Mechanic task undo (e2e)', () => {
     });
   });
 
+  it('WHEN the office stopped the earlier work in between THEN no time runs on it again (AUT-3202)', async () => {
+    const first = await createOrder(1);
+    const second = await createOrder(1);
+    await post(first.taskIds[0], 'start').expect(200);
+    await post(second.taskIds[0], 'switch', {
+      previousPauseReason: 'WAITING_PARTS',
+    }).expect(200);
+    await inTenant(() =>
+      db.workshopOrder.updateMany({
+        where: { id: first.orderId, tenant_id: tenantId },
+        data: { status: 'COMPLETED', aborted_at: new Date() },
+      }),
+    );
+
+    const res = await undo(second.taskIds[0], 'START').expect(409);
+
+    expect(res.body.code).toBe('MECHANIC_UNDO_NOT_POSSIBLE');
+    const stopped = await state(first.orderId, first.taskIds);
+    expect(stopped.entries.map((entry) => entry.ended_at)).not.toContain(null);
+  });
+
   it('WHEN a second task was started by mistake THEN the order stays in progress', async () => {
     const { orderId, taskIds } = await createOrder(2);
     await post(taskIds[0], 'start').expect(200);

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import {
+  Eye,
   FilePlus2,
   FileText,
   ListPlus,
@@ -14,12 +15,12 @@ import {
   ShieldQuestion,
   ShoppingCart,
   Trash2,
-  XCircle,
+  CircleStop, XCircle,
 } from 'lucide-react'
 
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { cancelBlock } from '@/features/workshop/order-status-menu'
+import { cancelBlock, isAbortOffered } from '@/features/workshop/order-status-menu'
 import {
   canInvoiceWorkshopOrder,
   canUpdateWorkshopOrder,
@@ -58,11 +59,13 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
 export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
   requestCancel?: () => void
+  requestAbort?: () => void
   createDraftInvoice?: () => void
   requestSupplementaryBilling?: () => void
   issueInvoice?: () => void
   regenerateDraftInvoice?: () => void
   discardDraftInvoice?: () => void
+  previewDraftInvoice?: () => void
   reopenTask?: (taskId: string) => void
   addTask?: () => void
   openFitmentSearch?: (taskId: string) => void
@@ -184,6 +187,23 @@ function cancelAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition
   }
 }
 
+/** AUT-3202: offered once work started. */
+export function canAbortWorkOrder(record: WorkOrderDetailRecord): boolean {
+  return isAbortOffered({ ...record, tasks: (record.tasks ?? []).map((task) => ({ status: task.status ?? 'NOT_STARTED' })) })
+}
+
+function abortAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderAbort,
+    kind: 'dialog',
+    label: t('statusMenu.abort.action'),
+    icon: CircleStop,
+    isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
+    isEnabled: canAbortWorkOrder,
+    run: pageOrLink(ENTITY_ACTION_IDS.workOrderAbort, (page) => page.requestAbort),
+  }
+}
+
 function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[] {
   return [
     {
@@ -233,6 +253,15 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       // AUT-4051: an open task blocks issuing, but not regenerating or discarding the draft.
       isEnabled: (record) => record.status === 'COMPLETED' && canIssueWorkOrderInvoice(record),
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderIssueInvoice, (page) => page.issueInvoice),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderPreviewDraftInvoice,
+      kind: 'dialog',
+      label: t('checkoutSummary.previewDraft'),
+      icon: Eye,
+      isAllowed: canOpenBackOfficeDetail,
+      isEnabled: canIssueWorkOrderInvoice,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderPreviewDraftInvoice, (page) => page.previewDraftInvoice),
     },
     {
       id: ENTITY_ACTION_IDS.workOrderRegenerateDraftInvoice,
@@ -407,6 +436,7 @@ export function createWorkOrderDetailActions(
     ...checkoutActions(t),
     ...taskActions(t),
     cancelAction(t),
+    abortAction(t),
     createWorkOrderAddNoticeTaskAction(t),
     createWorkOrderCreateWarrantyClaimAction(t),
     createWorkOrderAskWarrantyApprovalAction(t),

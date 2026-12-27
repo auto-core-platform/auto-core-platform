@@ -68,6 +68,14 @@ A vehicle may have more than one open order, for example an accident repair that
 - **Import.** Both orders are taken over as they are and never merged, see [open orders](../Platform/migration-csv-open-orders.md).
 - **Still blocked without a confirmation:** online booking acceptance without attaching, booking package, stock preparation, loaner damage follow-up and the estimate quote API.
 
+### Cancel and stop work (AUT-1159, AUT-3202, decided 2026-12-20)
+
+- **Cancel** (`POST /workshop/orders/:id/cancel`) is only for `SCHEDULED` and `INTAKE` orders without started work. Started work answers `409` `WORKSHOP_ORDER_WORK_STARTED`, which names "Stop work".
+- **Stop work** (`POST /workshop/orders/:id/abort`, UI "Arbeit abbrechen") ends a started order with a required reason. Running times are closed (all entries are kept for analysis and payroll), unfinished started tasks become `PAUSED`, open estimates are withdrawn, requested parts are cancelled and staged parts go back to stock. A filled box keeps its staging tote, also once the order is invoiced, until the parts desk confirms in the pick list that it was put back.
+- **Bill nothing:** the order becomes `CANCELLED`.
+- **Bill clocked time only:** the order becomes `COMPLETED` and is invoiced as usual. Labor and fee lines are replaced by one line per task with its clocked hours at the entered net rate, and parts without a catalog article are cancelled; loaner, tyre storage, warranty claim and vehicle sale lines stay. Tasks are not reported as done, and a mechanic cannot complete one. Adding work later (a new task, or a task set back to open) reopens the order and removes the stopped marker (reason and billing stay in the audit log); a note, a deletion or a finished task leaves the order stopped. While the filled box waits for return, adding work answers `409` `WORKSHOP_ORDER_BOX_WAITING`.
+- **Refused:** issued (consumed) parts, also partly issued ones (`WORKSHOP_ORDER_PARTS_ISSUED`, undo the issue first), no clocked time when billing time (`WORKSHOP_ABORT_NO_TIME`), an invoice, an open loaner booking or a stock preparation order.
+
 ### Workshop Task Status (`WorkshopTaskStatus`)
 1. **`NOT_STARTED`**: Default state.
 2. **`IN_PROGRESS`**: Mechanic is actively working on it.
@@ -180,7 +188,6 @@ When a `WorkshopOrder` transitions from `COMPLETED` → `INVOICED`:
 ## Open Questions
 
 1. Should the workshop support partial invoicing (invoice some tasks while others remain in progress)?
-2. Is a formal "cancel workshop order" workflow needed, or is deletion at intake sufficient?
 
 ---
 

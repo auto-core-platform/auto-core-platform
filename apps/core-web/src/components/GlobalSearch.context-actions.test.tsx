@@ -893,6 +893,12 @@ describe('GlobalSearch context actions', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices?action=invoice.createFromOrder', { replace: true })
   })
 
+  it('offers "Free invoice" on the invoice list (AUT-3333)', () => {
+    renderOnRoute('/sales/invoices')
+    fireEvent.click(screen.getByRole('option', { name: /Free invoice/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices?action=invoice.createFree', { replace: true })
+  })
+
   describe('tyre label scan (AUT-1136)', () => {
     const SET_ID = '3f2a9c1e-5b7d-4e86-9a10-c2d4e6f80a1b'
 

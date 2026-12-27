@@ -126,4 +126,16 @@ export class CancelWorkshopOrderPreviewResponseDto {
       'Set when the order has a confirmed online booking and a future appointment.',
   })
   customerNotice!: CancelWorkshopOrderCustomerNoticeDto | null;
+
+  @ApiProperty({
+    description: 'Clocked minutes on the order, running times included.',
+  })
+  trackedMinutes!: number;
+
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Rate of a labor line on the order, offered for "bill time".',
+  })
+  suggestedHourlyRate!: number | null;
 }

@@ -802,6 +802,7 @@
       "title": "Purchase orders",
       "subtitle": "Manage your orders and track incoming deliveries.",
       "create": "Purchase order",
+      "searchMatch": "Match: {{value}}",
       "saveViewTitle": "Purchase orders",
       "searchPlaceholder": "Search orders…",
       "deleteConfirmTitle": "Delete purchase order",
@@ -948,6 +949,8 @@
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Choose warehouse",
         "noTote": "→ Free job tote, else stock",
+        "split": "{{job}} {{jobTarget}}, {{surplus}} → {{warehouse}}",
+        "stock": "stock",
         "receiveAll": "Receive all",
         "showFull": "Show full lines",
         "hideFull": "Hide full lines",
@@ -973,7 +976,8 @@
         "deliveryNoteNumber": "Delivery note no.",
         "receivedOn": "Delivery date",
         "note": "Note",
-        "notePlaceholder": "e.g. box damaged"
+        "notePlaceholder": "e.g. box damaged",
+        "beforeOrderDate": "Before the order date ({{date}})"
       },
       "overDelivery": {
         "accepted_one": "{{count}} unit over-delivery accepted",
@@ -1070,7 +1074,11 @@
       "saved": "Delivery date saved",
       "failed": "Could not save the delivery date",
       "filterOverdue": "Overdue",
-      "notSent": "Not sent yet"
+      "notSent": "Not sent yet",
+      "beforeOrderDate": "Before the order date ({{date}})",
+      "farAhead": "More than a year ahead",
+      "confirm": "Save anyway",
+      "discard": "Discard"
     },
     "withoutOrder": {
       "title": "Goods without an order",
@@ -3104,6 +3112,10 @@
     "back": "Back",
     "listTitle": "No longer needed",
     "orderTitle": "Cancellations",
+    "lineCancel": "Cancel line",
+    "reason": "Reason",
+    "reasonMissing": "Enter a reason",
+    "reasonShown": "Reason: {{reason}}",
     "request": "Request cancellation",
     "dropDraft": "Remove from draft",
     "keep": "Keep for stock",
