@@ -77,7 +77,6 @@ function canStartApply(params: {
 function applyIsEnabled(params: {
   dryRunJob: ImportJob | null
   dryRunStale: boolean
-  errorThreshold: number
   isPending: boolean
   applyInFlight: boolean
   sourceIsCurrent: boolean
@@ -87,7 +86,6 @@ function applyIsEnabled(params: {
     canApplyImport({
       dryRunJob: params.dryRunJob,
       dryRunStale: params.dryRunStale,
-      errorThreshold: params.errorThreshold,
       isApplying: params.isPending || params.applyInFlight,
     })
   )
@@ -135,7 +133,6 @@ export function useImportApply(params: {
   entityType: ImportEntityTypeUi
   dryRunJob: ImportJob | null
   dryRunStale: boolean
-  errorThreshold: number
   sourceIsCurrent: boolean
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
@@ -180,7 +177,6 @@ export function useImportApply(params: {
   const applyEnabled = applyIsEnabled({
     dryRunJob: params.dryRunJob,
     dryRunStale: params.dryRunStale,
-    errorThreshold: params.errorThreshold,
     isPending: mutation.isPending,
     applyInFlight,
     sourceIsCurrent: params.sourceIsCurrent,

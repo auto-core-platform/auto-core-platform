@@ -88,6 +88,7 @@
     "addCustomer": "New customer",
     "searchPlaceholder": "Name, phone, plate or VIN…",
     "empty": "No customers yet.",
+    "emptyFiltered": "No customers match the filter",
     "emptyAction": "New customer",
     "saveViewTitle": "Customers",
     "rowAria": "Customer {{name}}",

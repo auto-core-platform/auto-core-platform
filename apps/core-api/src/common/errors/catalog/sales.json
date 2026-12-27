@@ -81,6 +81,16 @@
     "de": "Der Auftrag hat keine Positionen. Bitte erfassen Sie zuerst Positionen.",
     "public": true
   },
+  "SALES_ORDER_NOTHING_IN_STOCK": {
+    "en": "Nothing on this order is in stock.",
+    "de": "Keine Position des Auftrags ist lagernd.",
+    "public": true
+  },
+  "SALES_ORDER_PARTIAL_DOWN_PAYMENT": {
+    "en": "The down payments exceed what is in stock.",
+    "de": "Die Anzahlungen übersteigen den lagernden Teil.",
+    "public": true
+  },
   "SALES_ORDER_QUANTITY_UNBILLED": {
     "en": "Less is billed than ordered.",
     "de": "Es wird weniger verrechnet als bestellt.",

@@ -2492,6 +2492,13 @@
       "public": true,
       "params": []
     },
+    "IMPORT_DUPLICATE_PLATE_IN_FILE": {
+      "public": true,
+      "params": [
+        "plate",
+        "row"
+      ]
+    },
     "IMPORT_DUPLICATE_SKU_IN_FILE": {
       "public": true,
       "params": []
@@ -2992,6 +2999,21 @@
         "brand"
       ]
     },
+    "IMPORT_PLATE_IN_USE": {
+      "public": true,
+      "params": [
+        "plate",
+        "vehicle",
+        "vin"
+      ]
+    },
+    "IMPORT_PLATE_IN_USE_NO_VIN": {
+      "public": true,
+      "params": [
+        "plate",
+        "vehicle"
+      ]
+    },
     "IMPORT_POSSIBLE_DUPLICATE": {
       "public": true,
       "params": []
@@ -3178,6 +3200,10 @@
       "params": []
     },
     "IMPORT_UNKNOWN_SUPERSESSION_TARGET": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_UNIT": {
       "public": true,
       "params": []
     },
@@ -3712,7 +3738,15 @@
       "public": false,
       "params": []
     },
+    "LABOR_FITMENT_YEAR_ORDER": {
+      "public": false,
+      "params": []
+    },
     "LABOR_FIXED_PRICE_DIFFERS": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_HOURLY_RATE_ZERO": {
       "public": false,
       "params": []
     },
@@ -3759,6 +3793,10 @@
       "params": []
     },
     "LABOR_TIME_UNLIKELY": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_TIME_ZERO": {
       "public": false,
       "params": []
     },
@@ -5889,7 +5927,15 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_NOTHING_IN_STOCK": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_PARTIAL_DOWN_PAYMENT": {
       "public": true,
       "params": []
     },

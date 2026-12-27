@@ -13,6 +13,7 @@
     "addVehicle": "Neues Fahrzeug",
     "emptyAction": "Fahrzeug anlegen",
     "empty": "Noch keine Fahrzeuge vorhanden.",
+    "emptyFiltered": "Keine Fahrzeuge passen zum Filter",
     "searchPlaceholder": "Fahrzeuge durchsuchen…",
     "saveViewTitle": "Fahrzeuge",
     "rowAria": "Fahrzeug {{vehicle}}",

@@ -19,6 +19,7 @@ import { DocumentBrandingProfileStore } from './document-branding-profile-store.
 import { DocumentBrandingDraftService } from './document-branding-draft.service.js';
 import { DocumentBrandingConfirmationService } from './document-branding-confirmation.service.js';
 import { DocumentBrandingProfilePreviewService } from './document-branding-profile-preview.service.js';
+import { DocumentBrandingFooterService } from './document-branding-footer.service.js';
 import { DOCUMENT_BRAND_EXTRACTION_PROVIDER } from './document-branding-extraction-provider.js';
 import { createDocumentBrandingExtractionProvider } from './document-branding-extraction-provider.factory.js';
 import { DocumentBrandingExtractionService } from './document-branding-extraction.service.js';
@@ -42,6 +43,7 @@ import { DocumentBrandingExtractionRecoveryService } from './document-branding-e
     DocumentBrandingDraftService,
     DocumentBrandingConfirmationService,
     DocumentBrandingProfilePreviewService,
+    DocumentBrandingFooterService,
     DocumentBrandingExtractionService,
     DocumentBrandingExtractionTaskService,
     DocumentBrandingExtractionTaskGuard,

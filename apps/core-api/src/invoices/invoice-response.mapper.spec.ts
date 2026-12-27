@@ -540,6 +540,20 @@ describe('omitInvoiceSnapshot', () => {
     });
   });
 
+  it('AUT-3404: a DRAFT without any own text shows the standard text', () => {
+    const response = omitInvoiceSnapshot({
+      status: InvoiceStatus.DRAFT,
+      snapshot: null,
+      customer: { payment_terms_days: null, payment_terms_text: null },
+      legal_entity: { payment_terms_days: 14, payment_terms_text: null },
+    } as never) as { payment_terms?: unknown };
+
+    expect(response.payment_terms).toEqual({
+      days: 14,
+      text: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.',
+    });
+  });
+
   it('AUT-1170: issued invoices keep the snapshot terms when the customer terms change later', () => {
     const response = omitInvoiceSnapshot({
       status: InvoiceStatus.ISSUED,

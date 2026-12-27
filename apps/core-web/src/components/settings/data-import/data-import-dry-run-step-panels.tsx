@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -233,8 +232,6 @@ export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
 }
 
 type DryRunToolbarProps = {
-  errorThreshold: number
-  onErrorThresholdChange: (value: number) => void
   rowFilter: ImportRowFilter
   onRowFilterChange: (filter: ImportRowFilter) => void
   onDownloadErrorRows: () => void
@@ -245,16 +242,6 @@ export function DataImportDryRunToolbar(props: DryRunToolbarProps) {
   const { t } = useTranslation(['settings', 'common'])
   return (
     <div className="flex flex-wrap items-end gap-4">
-      <div className="space-y-2 max-w-[200px]">
-        <Label htmlFor="import-error-threshold">{t('dataImport.dryRun.maxErrors')}</Label>
-        <Input
-          id="import-error-threshold"
-          type="number"
-          min={0}
-          value={props.errorThreshold}
-          onChange={(event) => props.onErrorThresholdChange(Number(event.target.value) || 0)}
-        />
-      </div>
       <div className="space-y-2">
         <Label htmlFor="import-row-filter">{t('dataImport.dryRun.rowFilter')}</Label>
         <Select

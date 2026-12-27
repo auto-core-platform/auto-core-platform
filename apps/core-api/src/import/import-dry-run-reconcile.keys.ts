@@ -1,4 +1,5 @@
 import { ImportEntityType } from '@prisma/client';
+import { skuKey } from '../inventory/catalog-item-sku.js';
 import { readableEan } from './supplier-price-list-ean.js';
 
 export type ImportJobRowReconcileKeySource = {
@@ -133,7 +134,8 @@ function trackPartKeys(
 ): void {
   const sku = normalizedString(row.normalized_json, 'sku');
   if (sku) {
-    trackKey(groups, `sku:${sku}`, row.row_no);
+    // Part numbers are unique regardless of case, like the planner compares them.
+    trackKey(groups, `sku:${skuKey(sku)}`, row.row_no);
   }
   const successor = normalizedString(
     row.normalized_json,

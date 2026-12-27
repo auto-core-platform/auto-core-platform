@@ -2,12 +2,23 @@ import { Prisma, SalesOrderStatus } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { stripVehicleIdentityResolutionState } from '../../vehicle/vehicle-identity.util.js';
 import { withIdTieBreak } from '../../common/utils/stable-order-by.js';
+import { LINE_COST_SELECT, toFlaggedLines } from './sales-order-below-cost.js';
 
 export type SalesOrderWithRelations = Prisma.SalesOrderGetPayload<{
-  include: { customer: true; vehicle: true; items: true };
+  include: {
+    customer: true;
+    vehicle: true;
+    items: { include: { catalog_item: typeof LINE_COST_SELECT } };
+  };
 }>;
 
-export type PublicSalesOrder = Omit<SalesOrderWithRelations, 'vehicle'> & {
+export type PublicSalesOrder = Omit<
+  SalesOrderWithRelations,
+  'vehicle' | 'items'
+> & {
+  items: ReturnType<
+    typeof toFlaggedLines<SalesOrderWithRelations['items'][number]>
+  >;
   vehicle: Omit<
     NonNullable<SalesOrderWithRelations['vehicle']>,
     | 'identity_resolution_generation'
@@ -24,11 +35,17 @@ export const SALES_ORDER_INVOICE_SELECT = {
   select: { id: true, invoice_number: true, draft_number: true, status: true },
 } as const;
 
+/** AUT-3373: what the detail page needs to name and open a linked order. */
+export const SALES_ORDER_LINK_SELECT = {
+  select: { id: true, order_number: true },
+} as const;
+
 export const SALES_ORDER_LIST_INCLUDE = {
   customer: true,
   bill_to_customer: true,
   vehicle: true,
-  items: true,
+  // The part's cost only feeds `below_cost`, which the invoice prompt of a row names (AUT-3378).
+  items: { include: { catalog_item: LINE_COST_SELECT } },
   // List rows and Cmd+K offer "Open invoice" instead of "Create invoice" when one exists.
   invoice: SALES_ORDER_INVOICE_SELECT,
 } as const;
@@ -48,6 +65,7 @@ export function toPublicSalesOrder(
 ): PublicSalesOrder {
   return {
     ...order,
+    items: toFlaggedLines(order.items ?? []),
     vehicle: order.vehicle
       ? stripVehicleIdentityResolutionState(order.vehicle)
       : order.vehicle,

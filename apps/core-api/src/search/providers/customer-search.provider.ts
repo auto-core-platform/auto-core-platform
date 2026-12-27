@@ -2,7 +2,12 @@ import {
   listReadRoles,
   SEARCH_READ_OPERATIONS,
 } from '../provider-read-roles.js';
-import type { Prisma } from '@prisma/client';
+import { CustomFieldEntity, type Prisma } from '@prisma/client';
+import {
+  buildCustomFieldSearchClauses,
+  customFieldHit,
+} from '../../custom-fields/custom-field-search.js';
+import { mayReadCustomFields } from '../../custom-fields/custom-field-read-access.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectMatches,
@@ -20,6 +25,7 @@ import {
   fuzzyFlag,
   nameFuzzy,
 } from '../fuzzy-match.js';
+import { findSearchableCustomFields } from './custom-field-definitions.js';
 import { customerMatchWhere } from './customer-match.js';
 import { findMatchingExternalEntityIds } from './external-id-match.js';
 import { customerLabel, joinParts } from './search-format.js';
@@ -44,15 +50,19 @@ type CustomerRow = {
   company_name: string | null;
   email?: string | null;
   phone?: string | null;
+  custom_fields?: Prisma.JsonValue;
 };
 
-function toResult({ row, score, fuzzy }: ScoredRow<CustomerRow>): SearchResult {
+function toResult(
+  { row, score, fuzzy }: ScoredRow<CustomerRow>,
+  fieldHit: string | null,
+): SearchResult {
   return {
     type: 'customer',
     id: row.id,
     title: customerLabel(row),
-    // TECH rows never select email/phone, so the subtitle stays empty for them.
-    subtitle: joinParts([row.email, row.phone]),
+    // TECH rows never select email/phone, and only custom field readers get a field hit.
+    subtitle: joinParts([fieldHit, row.email, row.phone]),
     href: `/customers/${row.id}`,
     score,
     ...fuzzyFlag({ fuzzy }),
@@ -67,6 +77,21 @@ export class CustomerSearchProvider implements SearchProvider {
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
     const restricted = ctx.role === 'TECH';
+    const customFields = mayReadCustomFields(ctx.role)
+      ? await findSearchableCustomFields(
+          this.prisma,
+          ctx,
+          CustomFieldEntity.CUSTOMER,
+        )
+      : [];
+    const customFieldClauses = buildCustomFieldSearchClauses(
+      customFields,
+      ctx.query.text,
+    );
+    const select = {
+      ...(restricted ? BASE_SELECT : FULL_SELECT),
+      ...(customFields.length ? { custom_fields: true } : {}),
+    };
     const exact = await collectMatches<
       CustomerRow,
       { tier: MatchTier; match: Prisma.CustomerWhereInput | null }
@@ -86,6 +111,7 @@ export class CustomerSearchProvider implements SearchProvider {
         const clauses: Prisma.CustomerWhereInput[] = [];
         if (match) clauses.push(match);
         if (externalIds.length > 0) clauses.push({ id: { in: externalIds } });
+        if (tier === 'contains') clauses.push(...customFieldClauses);
         if (clauses.length === 0) return [];
         return this.prisma.customer.findMany({
           where: {
@@ -93,7 +119,7 @@ export class CustomerSearchProvider implements SearchProvider {
             tenant_id: ctx.tenantId,
             is_walk_in: false,
           },
-          select: restricted ? BASE_SELECT : FULL_SELECT,
+          select,
           orderBy: ORDER_BY,
           take: ctx.limit,
         });
@@ -117,7 +143,7 @@ export class CustomerSearchProvider implements SearchProvider {
               anchors,
             ),
           },
-          select: restricted ? BASE_SELECT : FULL_SELECT,
+          select,
           orderBy: ORDER_BY,
           take,
         }),
@@ -128,11 +154,16 @@ export class CustomerSearchProvider implements SearchProvider {
             is_walk_in: false,
             AND: codes.map((code) => ({ phonetic_codes: { has: code } })),
           },
-          select: restricted ? BASE_SELECT : FULL_SELECT,
+          select,
           orderBy: ORDER_BY,
           take,
         }),
     });
-    return rows.map(toResult);
+    return rows.map((scored) =>
+      toResult(
+        scored,
+        customFieldHit(customFields, scored.row.custom_fields, ctx.query.text),
+      ),
+    );
   }
 }

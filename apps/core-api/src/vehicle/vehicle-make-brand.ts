@@ -38,3 +38,50 @@ export async function resolveVehicleMakeBrandId(
   });
   return brand?.id ?? null;
 }
+
+/**
+ * Brand master name per normalised make name or alias, for writing a recognised
+ * make under its own name ("VW" becomes "Volkswagen"). Same precedence as above.
+ */
+export async function loadVehicleMakeNames(
+  db: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+): Promise<Map<string, string>> {
+  const [brands, aliases] = await Promise.all([
+    db.brand.findMany({
+      where: { tenant_id: tenantId, isVehicleMake: true },
+      orderBy: { id: 'desc' },
+      select: { id: true, name: true, normalized_name: true },
+    }),
+    db.vehicleMakeAlias.findMany({
+      where: { tenant_id: tenantId, brand: { isVehicleMake: true } },
+      orderBy: { brand_id: 'desc' },
+      select: { alias_normalized: true, brand_id: true },
+    }),
+  ]);
+  // Later entries win: descending order leaves the lowest id, aliases beat names.
+  const names = new Map(brands.map((b) => [b.normalized_name, b.name]));
+  const nameById = new Map(brands.map((b) => [b.id, b.name]));
+  for (const alias of aliases) {
+    const name = nameById.get(alias.brand_id);
+    if (name) {
+      names.set(alias.alias_normalized, name);
+    }
+  }
+  return names;
+}
+
+/** Comparison key of a make: every spelling of a brand (name or alias) gives the same one. */
+export type VehicleMakeKey = (make: string) => string;
+
+export async function loadVehicleMakeKey(
+  db: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+): Promise<VehicleMakeKey> {
+  const names = await loadVehicleMakeNames(db, tenantId);
+  return (make) => {
+    const normalized = normalizeVehicleMakeAlias(make);
+    const name = names.get(normalized);
+    return name ? normalizeVehicleMakeAlias(name) : normalized;
+  };
+}

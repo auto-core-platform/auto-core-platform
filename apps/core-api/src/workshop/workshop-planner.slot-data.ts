@@ -8,7 +8,14 @@ import {
   plannerOrderFilter,
 } from './workshop-planner.queries.js';
 import type { FindWorkshopSlotsInput } from './workshop-planner.slots.js';
-import type { PlannerRange } from './workshop-planner.window.js';
+import { effectiveHours } from './workshop-planner.hours.js';
+import { formatLocalDate } from './workshop-planner.time.js';
+import {
+  breakWindow,
+  workEnd,
+  workMinutes,
+  type PlannerRange,
+} from './workshop-planner.window.js';
 import type { WorkshopSettingsService } from './workshop-settings.service.js';
 
 /** Everything the slot engine needs for one site, except the range and the duration. */
@@ -23,6 +30,40 @@ export function roundUpToSlotGrid(
   slotMinutes: number,
 ): number {
   return Math.ceil(durationMinutes / slotMinutes) * slotMinutes;
+}
+
+type SiteCalendar = Pick<
+  FindWorkshopSlotsInput,
+  'timeZone' | 'holidays' | 'openingHours'
+>;
+
+function pauseOfDay(start: Date, calendar: SiteCalendar) {
+  const isoDate = formatLocalDate(start, calendar.timeZone);
+  return breakWindow(
+    calendar.timeZone,
+    isoDate,
+    effectiveHours(isoDate, calendar.holidays, calendar.openingHours),
+  );
+}
+
+/** Work length of a booked window by the site calendar: the break it runs over does not count (AUT-3440). */
+export function appointmentWorkMinutes(
+  window: { start: Date; end: Date },
+  calendar: SiteCalendar,
+): number {
+  return workMinutes(window, pauseOfDay(window.start, calendar));
+}
+
+/**
+ * End of `durationMinutes` of work from `start` by the site calendar; later than start plus duration when the work
+ * runs over the break (AUT-3440). Null when the start lies in the break.
+ */
+export function appointmentEnd(
+  start: Date,
+  durationMinutes: number,
+  calendar: SiteCalendar,
+): Date | null {
+  return workEnd(start, durationMinutes, pauseOfDay(start, calendar));
 }
 
 /**

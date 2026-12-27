@@ -1,3 +1,4 @@
+import { DOCUMENT_BRAND_PRINTED_FOOTER_MAX_CODE_POINTS } from '../document-branding/theme-v1.js';
 import { INVOICE_BRANDED_TEMPLATE_VERSION } from './invoice-snapshot-v2.js';
 import type {
   InvoiceSnapshotV2,
@@ -30,13 +31,14 @@ function hasExactKeys(
 function isValidThemeText(
   value: unknown,
   allowOneNewline: boolean,
+  maxCodePoints = 120,
 ): value is string {
   if (!isString(value)) return false;
   const normalized = value.replace(/\r\n?/g, '\n').normalize('NFC');
   const codePoints = Array.from(normalized);
   const newlines = codePoints.filter((character) => character === '\n').length;
   return (
-    codePoints.length <= 120 &&
+    codePoints.length <= maxCodePoints &&
     newlines <= (allowOneNewline ? 1 : 0) &&
     codePoints.every((character) =>
       character === '\n'
@@ -76,7 +78,11 @@ function isValidBrandingTokens(value: unknown): boolean {
     isBand(value.header_band) &&
     isBand(value.footer_band) &&
     isValidThemeText(value.header_text, true) &&
-    isValidThemeText(value.footer_text, false)
+    isValidThemeText(
+      value.footer_text,
+      false,
+      DOCUMENT_BRAND_PRINTED_FOOTER_MAX_CODE_POINTS,
+    )
   );
 }
 

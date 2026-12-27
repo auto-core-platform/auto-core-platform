@@ -1,6 +1,8 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { openContactMore } from './utils/open-contact-more';
+import { mockCursorList } from './utils/cursor-list-mock';
+import { createMockCustomer } from './utils/mock-factories';
 
 /** Collects console errors, page errors and failed/4xx+ requests of the flow; ambient endpoints (sites, saved views, ...) have no backend in this suite, so only `inFlow` URLs count. */
 function collectFlowProblems(page: Page, inFlow: (url: string) => boolean): string[] {
@@ -329,6 +331,52 @@ test.describe("Custom fields (AUT-1043)", () => {
       });
     }
   }
+
+  test('WHEN the customer list is filtered "enthält" in lower or upper case THEN the hit is shown, and a filter without hits offers a reset (AUT-3528)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+    });
+    await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), (route) =>
+      route.fulfill({
+        json: [{ id: "def-fleet", entity: "CUSTOMER", key: "flotte", label: "Flotte", type: "TEXT", options: null, archived: false }],
+      }),
+    );
+    // The mock matches without regard to case, as the API does (covered by the backend e2e spec).
+    const requests = await mockCursorList(page, {
+      path: "/api/customers",
+      rows: [createMockCustomer({ first_name: "Anna", last_name: "Huber" })],
+      filterRows: (rows, params) => {
+        const term = params.get("cf.flotte[contains]")?.toLowerCase();
+        return term && !"fuhrpark west".includes(term) ? [] : rows;
+      },
+    });
+    const problems = collectFlowProblems(page, (url) => url.includes("/api/customers") || url.includes("/api/custom-fields"));
+    await new AutoCorePage(page, "").navigate("/customers");
+
+    const filterBy = async (value: string) => {
+      await page.getByRole("button", { name: "Eigene Felder", exact: true }).click();
+      await page.getByRole("textbox", { name: "Flotte" }).fill(value);
+      await page.getByRole("button", { name: "Anwenden", exact: true }).click();
+    };
+    for (const value of ["fuhrpark", "FUHRPARK"]) {
+      await filterBy(value);
+      await expect.poll(() => requests.list.some((url) => url.searchParams.get("cf.flotte[contains]") === value)).toBe(true);
+      await expect(page.getByText("Anna Huber").first()).toBeVisible();
+    }
+
+    await filterBy("nirgends");
+    await expect(page.getByText("Keine Kunden passen zum Filter")).toBeVisible();
+    await expect(page.getByText("Noch keine Kunden angelegt.")).toHaveCount(0);
+    await testInfo.attach("customer-list-custom-filter-empty-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
+    await expect(page.getByText("Anna Huber").first()).toBeVisible();
+    expect(problems).toEqual([]);
+  });
 
   test("a field named Reifen (Winter) is saved without touching the collapsed key (AUT-3529, 375px)", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });

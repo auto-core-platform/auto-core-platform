@@ -8897,6 +8897,70 @@
         ]
       }
     },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+      "get": {
+        "operationId": "DocumentBrandingController_getFooterStatus",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandFooterStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the footer text still holds former seller values",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+      "post": {
+        "operationId": "DocumentBrandingController_updateFooter",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace former seller values in the footer text with current ones",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
     "/api/legal-entities/{legalEntityId}/document-branding": {
       "get": {
         "operationId": "DocumentBrandingController_getProfile",
@@ -16660,6 +16724,47 @@
             }
           }
         },
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/create-partial-invoice": {
+      "post": {
+        "operationId": "SalesOrderController_createPartialInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesOrderInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Draft an invoice for what is in stock; the rest moves to a follow-up order",
         "tags": [
           "SalesOrder"
         ]
@@ -60970,6 +61075,13 @@
           },
           "mapping_readiness": {
             "$ref": "#/components/schemas/AccountingProfileReadinessDto"
+          },
+          "issuance_unmapped_tax_rates": {
+            "description": "Tax rates an invoice of this country could carry that the profile cannot book (e.g. \"13.00\"). Empty when every invoice line can be issued.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -60984,7 +61096,8 @@
           "mapping_rules",
           "required_source_categories",
           "optional_source_categories",
-          "mapping_readiness"
+          "mapping_readiness",
+          "issuance_unmapped_tax_rates"
         ]
       },
       "UpdateAccountingProfileDto": {
@@ -66270,6 +66383,17 @@
         },
         "required": [
           "channel"
+        ]
+      },
+      "DocumentBrandFooterStatusDto": {
+        "type": "object",
+        "properties": {
+          "outdated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outdated"
         ]
       },
       "DocumentBrandThemeResponseDto": {
@@ -76027,6 +76151,10 @@
           "tax_rate": {
             "type": "number"
           },
+          "below_cost": {
+            "type": "boolean",
+            "description": "The net value of the line is under the cost of the part. The cost itself needs stock.cost.read."
+          },
           "replaces_item_no": {
             "type": "string",
             "nullable": true
@@ -76105,6 +76233,21 @@
         "required": [
           "id",
           "status"
+        ]
+      },
+      "SalesOrderLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_number"
         ]
       },
       "SalesOrderResponseDto": {
@@ -76206,6 +76349,23 @@
                 "$ref": "#/components/schemas/SalesOrderInvoiceSummaryDto"
               }
             ]
+          },
+          "follow_up_of": {
+            "nullable": true,
+            "description": "The order this follow-up order took its quantities from.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesOrderLinkDto"
+              }
+            ]
+          },
+          "follow_ups": {
+            "description": "Follow-up orders with the quantities not delivered here.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesOrderLinkDto"
+            }
           },
           "createdAt": {
             "format": "date-time",
@@ -77936,7 +78096,12 @@
             "description": "Bookings that could not be re-charged"
           },
           "imported": {
-            "type": "number"
+            "type": "number",
+            "description": "Newly added public holidays"
+          },
+          "removed": {
+            "type": "number",
+            "description": "Future imported holidays of another country or region"
           },
           "skipped": {
             "type": "number"
@@ -77953,6 +78118,7 @@
           "refundedMinutes",
           "skippedLeaves",
           "imported",
+          "removed",
           "skipped",
           "yearFrom",
           "yearTo"
@@ -120679,6 +120845,10 @@
           "slotEndAt": {
             "type": "string"
           },
+          "workMinutes": {
+            "type": "number",
+            "description": "Work length of the reserved window in minutes, without the break it runs over."
+          },
           "holdExpiresAt": {
             "type": "string"
           },
@@ -120721,6 +120891,7 @@
           "bayName",
           "slotStartAt",
           "slotEndAt",
+          "workMinutes",
           "holdExpiresAt",
           "customerStatus",
           "vehicleStatus",
