@@ -3611,6 +3611,8 @@ model PurchaseOrder {
   expected_delivery_date DateTime? @db.Date
   /// Set once when the order is marked as sent.
   sent_at                DateTime?
+  /// AUT-3290: reservation of a running e-mail dispatch, so the supplier gets one e-mail only.
+  send_started_at        DateTime?
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
   cancelled_at  DateTime?
   cancel_reason String?

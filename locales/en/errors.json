@@ -1204,6 +1204,7 @@
     "PURCHASE_ORDER_PDF_UNAVAILABLE": "The purchase order PDF could not be generated. Please try again later.",
     "PURCHASE_ORDER_QTY_TOO_LARGE": "Quantity too large (max. {{max}}).",
     "PURCHASE_ORDER_RECIPIENT_INVALID": "The recipient e-mail address is missing or invalid.",
+    "PURCHASE_ORDER_SEND_IN_PROGRESS": "This purchase order is being sent. Please wait a moment and reload.",
     "PURCHASE_ORDER_SENT_USE_CANCEL": "A sent purchase order cannot be deleted. Cancel it with a reason instead.",
     "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": "Price too high (max. {{max}}).",
     "PURCHASE_ORDER_VENDOR_INACTIVE": "The vendor is inactive. Reactivate it to order.",
