@@ -3152,7 +3152,8 @@
       "printerReason": "Was ist mit dem Drucker?",
       "reportPrinter": "Defekt melden",
       "done": "Fertig",
-      "printFailed": "Beleg konnte nicht erstellt werden."
+      "printFailed": "Beleg konnte nicht erstellt werden.",
+      "atFailed": "Sicherheitseinrichtung ausgefallen"
     },
     "list": {
       "title": "Kassenbelege",
@@ -3160,13 +3161,15 @@
       "correction": "Storno",
       "corrected": "Storniert",
       "unsigned": "TSE ausgefallen",
-      "pending": "Wird signiert"
+      "pending": "Wird signiert",
+      "waiting": "Wird nachsigniert"
     },
     "correct": "Stornieren",
     "correctTitle": "Beleg Nr. {{number}} stornieren",
     "correctHint": "Der ganze Beleg wird gegengebucht. Die Rechnungen sind danach wieder offen.",
     "reason": "Grund",
-    "confirmCorrect": "Storno buchen"
+    "confirmCorrect": "Storno buchen",
+    "atDown": "Sicherheitseinrichtung ausgefallen. Zahlung möglich, wird nachsigniert."
   },
   "dunning": {
     "title": "Mahnwesen",
@@ -3301,7 +3304,8 @@
       "oldPayment": "Alte Rechnung kassieren",
       "oldPayout": "Alte Rechnung auszahlen",
       "safeDeposit": "Safe zur Bank",
-      "safeCount": "Safe zählen"
+      "safeCount": "Safe zählen",
+      "zeroReceipt": "Nullbeleg"
     },
     "places": {
       "BANK": "Bank",
@@ -3317,7 +3321,8 @@
       "EXPENSE": "Ausgabe",
       "PRIVATE_DEPOSIT": "Privateinlage",
       "PRIVATE_WITHDRAWAL": "Privatentnahme",
-      "OTHER_INCOME": "Sonstige Einnahme"
+      "OTHER_INCOME": "Sonstige Einnahme",
+      "ZERO_RECEIPT": "Nullbeleg"
     },
     "movement": {
       "direction": "Richtung",
@@ -3394,7 +3399,8 @@
       "unsigned": "Ohne TSE-Signatur",
       "receipt": "Beleg drucken",
       "voucher": "Beleg ansehen",
-      "card": "(Karte)"
+      "card": "(Karte)",
+      "waiting": "Wird nachsigniert"
     },
     "approvals": {
       "title": "Wartet auf zweite Person",

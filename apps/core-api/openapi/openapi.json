@@ -44105,6 +44105,55 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/{registerId}/outage-report": {
+      "post": {
+        "operationId": "CashRegisterController_reportRegisterOutage",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterOutageReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterOutageReportResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: report an outage of the signing provider or its end (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/sites/{siteId}/cash-registers": {
       "get": {
         "operationId": "CashRegisterController_listCashRegisters",
@@ -45212,6 +45261,55 @@
           }
         },
         "summary": "Start a payment (TSE recording starts)",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/registers/{registerId}/zero-receipt": {
+      "post": {
+        "operationId": "RegisterPaymentController_zeroReceipt",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZeroReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: sign a receipt with 0.00",
         "tags": [
           "register-payments"
         ]
@@ -111867,6 +111965,10 @@
             "nullable": true,
             "description": "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only."
           },
+          "usesCashRegister": {
+            "type": "boolean",
+            "description": "Cash and card are taken in the cash register screen. Set on GET only."
+          },
           "siteTimezone": {
             "type": "string",
             "example": "Europe/Vienna"
@@ -112236,6 +112338,61 @@
           "idempotencyKey"
         ]
       },
+      "RegisterOutageReportDto": {
+        "type": "object",
+        "properties": {
+          "reportedAt": {
+            "type": "string",
+            "description": "When it was reported by hand in FinanzOnline. Without it ACP reports through the provider."
+          }
+        }
+      },
+      "RegisterOutageReportResultDto": {
+        "type": "object",
+        "properties": {
+          "reported": {
+            "type": "boolean",
+            "description": "False: the provider did not answer, report by hand."
+          }
+        },
+        "required": [
+          "reported"
+        ]
+      },
+      "RegisterOutageDto": {
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reportDue": {
+            "type": "boolean",
+            "description": "Open for 24 hours and not reported yet: it must be reported before 48 hours are over."
+          },
+          "reportedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reportedManually": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "required": [
+          "startedAt",
+          "endedAt",
+          "reportDue",
+          "reportedAt",
+          "reportedManually"
+        ]
+      },
       "AnnualReceiptDto": {
         "type": "object",
         "properties": {
@@ -112382,6 +112539,14 @@
               "ACTIVE",
               "OUTAGE",
               "DECOMMISSIONED"
+            ]
+          },
+          "outage": {
+            "description": "Austria: the outage of the signing provider still to handle.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RegisterOutageDto"
+              }
             ]
           },
           "startCheck": {
@@ -112888,13 +113053,21 @@
           "tseDown": {
             "type": "boolean",
             "description": "The last signature failed."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
           }
         },
         "required": [
           "id",
           "name",
           "testEnvironment",
-          "tseDown"
+          "tseDown",
+          "country"
         ]
       },
       "RegisterPaymentInvoiceDto": {
@@ -112992,6 +113165,7 @@
               "PENDING",
               "SIGNED",
               "UNSIGNED_TSE_FAILURE",
+              "UNSIGNED_REPLAY_PENDING",
               "CANCELLED",
               "DRAFT"
             ]
@@ -113025,6 +113199,21 @@
           "testEnvironment": {
             "type": "boolean"
           },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "signatureFailed": {
+            "type": "boolean",
+            "description": "The receipt says that the security unit failed."
+          },
+          "zeroReceipt": {
+            "type": "boolean",
+            "description": "Austria: 0.00 receipt without a payment."
+          },
           "isCorrection": {
             "type": "boolean",
             "description": "Set on a correction entry."
@@ -113054,6 +113243,9 @@
           "change",
           "qrCodeData",
           "testEnvironment",
+          "country",
+          "signatureFailed",
+          "zeroReceipt",
           "isCorrection",
           "corrected",
           "receiptOffered",
@@ -113127,6 +113319,17 @@
           "id",
           "number",
           "tseAvailable"
+        ]
+      },
+      "ZeroReceiptDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey"
         ]
       },
       "RegisterPaymentLineDto": {
@@ -113307,6 +113510,7 @@
               "OLD_PAYMENT",
               "REFUND",
               "OLD_PAYOUT",
+              "ZERO_RECEIPT",
               "TRANSIT",
               "EXPENSE",
               "PRIVATE_DEPOSIT",

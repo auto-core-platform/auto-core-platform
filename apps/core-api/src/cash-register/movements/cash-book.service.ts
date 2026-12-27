@@ -93,9 +93,9 @@ function toEntry(movement: Entry): CashBookEntryDto {
         new Prisma.Decimal(0),
       )
       .toFixed(2);
-  const first = movement.lines[0];
+  // AUT-4499: a zero receipt has no line.
+  const first = movement.lines.at(0);
   const isCorrection = movement.corrects_movement_id !== null;
-  const booked = isCorrection ? first.amount.negated() : first.amount;
   const corrected = movement.corrections.some((correction) =>
     BOOKED_STATES.includes(correction.signing_state),
   );
@@ -112,7 +112,9 @@ function toEntry(movement: Entry): CashBookEntryDto {
     number: movement.number,
     createdAt: movement.createdAt.toISOString(),
     state: movement.signing_state,
-    kind: entryKind(first, booked),
+    kind: first
+      ? entryKind(first, isCorrection ? first.amount.negated() : first.amount)
+      : 'ZERO_RECEIPT',
     counterparty: movement.counterparty,
     cash: sum('CASH'),
     card: sum('CARD'),

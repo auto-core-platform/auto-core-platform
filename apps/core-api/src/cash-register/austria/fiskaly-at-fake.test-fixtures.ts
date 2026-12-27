@@ -29,6 +29,10 @@ export function createFakeFiskalyAt() {
     periodLagMs: 0,
     /** Every SIGN AT call fails, like a provider that cannot be reached. */
     unreachable: false,
+    /** The provider signs with its substitute signature (`signed: false`). */
+    substituteSignature: false,
+    /** Refuses every receipt whose line text contains this, with a 400. */
+    rejectLineText: null as string | null,
     /** Refuses the FinanzOnline user with a message that repeats what was sent. */
     rejectFinanzOnline: false,
     keys: 0,
@@ -59,23 +63,41 @@ export function createFakeFiskalyAt() {
   };
 
   /** Like the provider: the first receipt of a new month or year closes the one before. */
+  function closePreviousPeriod(registerId: string) {
+    const last = receipts.get(registerId)?.at(-1);
+    if (!last || !state.createsCloses) return;
+    const before = new Date(
+      Number(last.time_signature) * 1000 - state.periodLagMs,
+    );
+    const now = new Date(Date.now() - state.periodLagMs);
+    if (now.getUTCFullYear() > before.getUTCFullYear()) {
+      addReceipt(registerId, 'YEARLY_CLOSE');
+    } else if (now.getUTCMonth() > before.getUTCMonth()) {
+      addReceipt(registerId, 'MONTHLY_CLOSE');
+    }
+  }
+
   function signRoute(registerId: string, id: string, body: Body) {
     const list = receipts.get(registerId) ?? [];
     const found = list.find((receipt) => receipt._id === id);
     if (found) return [200, found];
-    const last = list.at(-1);
-    if (last && state.createsCloses) {
-      const before = new Date(
-        Number(last.time_signature) * 1000 - state.periodLagMs,
-      );
-      const now = new Date(Date.now() - state.periodLagMs);
-      if (now.getUTCFullYear() > before.getUTCFullYear()) {
-        addReceipt(registerId, 'YEARLY_CLOSE');
-      } else if (now.getUTCMonth() > before.getUTCMonth()) {
-        addReceipt(registerId, 'MONTHLY_CLOSE');
-      }
+    closePreviousPeriod(registerId);
+    const rejected = state.rejectLineText;
+    if (rejected && JSON.stringify(body).includes(rejected)) {
+      return [400, { message: 'rejected' }];
     }
-    addReceipt(registerId, 'NORMAL', body, id);
+    const signed = !state.substituteSignature;
+    addReceipt(
+      registerId,
+      String(body.receipt_type),
+      {
+        ...body,
+        signed,
+        _env: 'TEST',
+        cash_register_serial_number: registers.get(registerId)?.serial_number,
+      },
+      id,
+    );
     return [200, receipts.get(registerId)!.at(-1)!];
   }
 
@@ -183,9 +205,12 @@ export function createFakeFiskalyAt() {
     body?: Body,
   ): [number, Body] {
     if (child === 'export') return dataLog(id, url);
-    return receiptId
-      ? (signRoute(id, receiptId, body!) as [number, Body])
-      : receiptList(id, url);
+    if (!receiptId) return receiptList(id, url);
+    if (body) return signRoute(id, receiptId, body) as [number, Body];
+    const found = receipts
+      .get(id)
+      ?.find((receipt) => receipt._id === receiptId);
+    return found ? [200, withCheck(found)] : [404, { message: 'not found' }];
   }
 
   /** Whether this call's answer never arrives. */
@@ -225,7 +250,15 @@ export function createFakeFiskalyAt() {
     if (root === 'signature-creation-unit') {
       return unitRoute(method, id, body) as [number, Body];
     }
-    if (child) return registerChildRoute(id, child, url, receiptId, body);
+    if (child) {
+      return registerChildRoute(
+        id,
+        child,
+        url,
+        receiptId,
+        method === 'GET' ? undefined : body,
+      );
+    }
     return registerRoute(method, id, body) as [number, Body];
   }
 

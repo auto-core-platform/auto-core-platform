@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ConflictException, Injectable } from '@nestjs/common';
 import {
+  CashBusinessCase,
   CashMovementState,
   LegalEntityCountry,
   Prisma,
@@ -8,6 +9,8 @@ import {
   type CashRegister,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { withAtSignBody } from '../austria/at-sign-body.js';
+import type { ReceiptSnapshot } from '../payment/receipt-snapshot.js';
 import {
   RegisterContextService,
   type RegisterActor,
@@ -45,6 +48,35 @@ export type Booking = {
   after?: (tx: Tx, movements: CashMovement[]) => Promise<void>;
 };
 
+/**
+ * Germany signs every movement; Austria only what is paid or paid out for an invoice (AUT-4499),
+ * and freezes the request with it.
+ */
+function finished(part: BookingPart, draft: CashMovement) {
+  const endedAt = new Date();
+  const austrian = part.register.country === LegalEntityCountry.AT;
+  const signed =
+    !austrian ||
+    part.lines.some(
+      (line) => line.business_case === CashBusinessCase.FORDERUNGSAUFLOESUNG,
+    );
+  return {
+    signing_state: signed
+      ? CashMovementState.PENDING
+      : CashMovementState.NOT_REQUIRED,
+    ended_at: endedAt,
+    ...(austrian && signed
+      ? {
+          request_body: withAtSignBody(
+            part.data!.request_body as ReceiptSnapshot,
+            draft.number,
+            endedAt,
+          ),
+        }
+      : {}),
+  };
+}
+
 function alreadyFinished() {
   return new ConflictException({
     code: 'REGISTER_PAYMENT_ALREADY_FINISHED',
@@ -54,7 +86,7 @@ function alreadyFinished() {
 
 /**
  * AUT-4490: records movements that are complete when they are sent (no dialog stays open at the
- * TSE): start, book in one transaction, sign. Austrian ones need no signature.
+ * TSE): start, book in one transaction, sign. Austrian ones that are no sale need no signature.
  */
 @Injectable()
 export class RegisterBookingService {
@@ -166,11 +198,7 @@ export class RegisterBookingService {
         where: { id: drafts[index].id, tenant_id: actor.tenantId },
         data: {
           ...part.data,
-          signing_state:
-            part.register.country === LegalEntityCountry.DE
-              ? CashMovementState.PENDING
-              : CashMovementState.NOT_REQUIRED,
-          ended_at: new Date(),
+          ...finished(part, drafts[index]),
           request_hash: hash,
         },
       });

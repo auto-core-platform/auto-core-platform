@@ -4257,6 +4257,18 @@
       "registers": "Registers ({{count}})",
       "registerKind": "Type: ACP software register",
       "noTse": "No TSE set up yet."
+    },
+    "outage": {
+      "since": "Signing device down since {{date}}.",
+      "due": "Report it to FinanzOnline before 48 hours have passed.",
+      "reportEnd": "Outage ended {{date}}. Report the end to FinanzOnline too.",
+      "report": "Report outage",
+      "byHand": "Provider not reachable. Report in FinanzOnline: register {{register}}, down since {{date}}.",
+      "reportedAt": "Reported at",
+      "save": "Save report",
+      "timeMissing": "Enter when you reported it",
+      "saved": "Report saved.",
+      "failed": "Report failed."
     }
   },
   "purchaseContractText": {

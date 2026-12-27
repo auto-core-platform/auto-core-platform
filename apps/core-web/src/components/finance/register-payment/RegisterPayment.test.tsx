@@ -50,7 +50,14 @@ const payment = {
 
 let server: { options: object; opened: object; entries: object[]; paid: object }
 const calls: { url: string; body: unknown }[] = []
-let settlement: { rksvMode: string; outstanding: string; siteTimezone: string; payment: null }
+let settlement: {
+  rksvMode: string
+  outstanding: string
+  siteTimezone: string
+  payment: null
+  usesCashRegister?: boolean
+  fiscalisationBlocker?: string
+}
 
 beforeEach(() => {
   calls.length = 0
@@ -234,6 +241,43 @@ describe('invoice page at the register (AUT-4489)', () => {
     expect(await screen.findByRole('button', { name: text.take })).toBeInTheDocument()
     expect(await screen.findByText(text.list.title)).toBeInTheDocument()
     expect(sent('/settlement')).toHaveLength(0)
+  })
+})
+
+describe('Austrian register on the invoice page (AUT-4499)', () => {
+  const austrian = { rksvMode: 'REQUIRED_ACP_RKSV', usesCashRegister: true }
+
+  it('takes the money in the register dialog and says that it is signed later', async () => {
+    settlement = { ...settlement, ...austrian }
+    server.options = { ...options, registers: [{ ...options.registers[0], country: 'AT', tseDown: true }] }
+    server.paid = { ...payment, state: 'UNSIGNED_REPLAY_PENDING', signatureFailed: true }
+    renderUi(<InvoicePage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: text.take }))
+    expect(await screen.findByText(text.atDown)).toBeInTheDocument()
+    expect(screen.queryByText(text.tseDown)).not.toBeInTheDocument()
+    const pay = screen.getByRole('button', { name: text.pay })
+    await waitFor(() => expect(pay).toBeEnabled())
+    fireEvent.click(pay)
+
+    expect(await screen.findByText(text.receipt.atFailed)).toBeInTheDocument()
+  })
+
+  it('lists a receipt that waits to be signed', async () => {
+    settlement = { ...settlement, ...austrian }
+    server.entries = [{ ...payment, state: 'UNSIGNED_REPLAY_PENDING' }]
+    renderUi(<InvoicePage />)
+
+    expect(await screen.findByText(new RegExp(text.list.waiting))).toBeInTheDocument()
+  })
+
+  it('offers no register dialog while the register cannot take money', async () => {
+    settlement = { ...settlement, ...austrian, fiscalisationBlocker: 'ACP_REGISTER_NOT_READY' }
+    renderUi(<InvoicePage />)
+
+    await waitFor(() => expect(sent('/settlement').length).toBeGreaterThan(0))
+    expect(await screen.findByText(/Startbeleg der Kasse ist nicht bestätigt/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: text.take })).not.toBeInTheDocument()
   })
 })
 

@@ -80,6 +80,28 @@ export async function registerBlocker(
     : null;
 }
 
+/**
+ * AUT-4489, AUT-4499: whether cash and card go through ACP's cash register screen. Germany: always
+ * in the TSE mode. Austria: once the site has a register; before that the older path stays.
+ */
+export async function usesCashRegister(
+  db: Pick<Prisma.TransactionClient, 'cashRegister'>,
+  params: { tenantId: string; siteId: string; mode: RksvMode },
+): Promise<boolean> {
+  if (params.mode === RksvMode.REQUIRED_ACP_TSE) return true;
+  if (params.mode !== RksvMode.REQUIRED_ACP_RKSV) return false;
+  const registers = await db.cashRegister.findMany({
+    where: {
+      tenant_id: params.tenantId,
+      site_id: params.siteId,
+      country: LegalEntityCountry.AT,
+    },
+    select: { id: true },
+    take: 1,
+  });
+  return registers.length > 0;
+}
+
 export async function assertRegisterTakesPayments(
   db: GateDb,
   params: { tenantId: string; siteId: string; mode: RksvMode },

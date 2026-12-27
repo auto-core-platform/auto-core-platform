@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { fetchRegisterEntry, useCashBook, type CashBook } from '@/api/cash-book'
+import { useZeroReceipt } from '@/api/register-payments'
 import { CashBookEntries, PendingApprovals, SafeHistory } from '@/components/finance/cash-book/cash-book-lists'
 import { MovementDialog, type MovementKind } from '@/components/finance/cash-book/movement-dialog'
 import { OldPaymentDialog, OldPayoutDialog } from '@/components/finance/cash-book/old-document-dialog'
@@ -25,13 +27,14 @@ type ReceiptPayment = Awaited<ReturnType<typeof fetchRegisterEntry>>
 
 const MOVEMENT_KINDS: CashBookActionKey[] = ['transfer', 'expense', 'otherIncome', 'private']
 
-/** The actions that make sense here: old-system money is German only, private money needs a private owner. */
+/** The actions that make sense here: the zero receipt is Austrian, private money needs a private owner. */
 function offeredActions(book: CashBook): CashBookActionKey[] {
   const keys: CashBookActionKey[] = []
   if (book.registerId) {
     keys.push('transfer', 'expense', 'otherIncome')
     if (book.privateAllowed) keys.push('private')
-    if (book.country === 'DE') keys.push('oldPayment', 'oldPayout')
+    keys.push('oldPayment', 'oldPayout')
+    if (book.country === 'AT') keys.push('zeroReceipt')
   }
   if (book.usesRegister) keys.push('safeDeposit', 'safeCount')
   return keys
@@ -161,6 +164,16 @@ function CashBookContent({ siteId, book, onSelectRegister }: { siteId: string; b
   const [open, setOpen] = useState<CashBookActionKey | null>(null)
   const [receipt, setReceipt] = useState<ReceiptPayment | null>(null)
   const showReceipt = async (movementId: string) => setReceipt(await fetchRegisterEntry(siteId, movementId))
+  const zeroReceipt = useZeroReceipt(siteId)
+  // The zero receipt asks for nothing, so it is created at once.
+  const run = (key: CashBookActionKey) => {
+    if (key !== 'zeroReceipt') return setOpen(key)
+    if (zeroReceipt.isPending) return
+    zeroReceipt.mutate(book.registerId ?? '', {
+      onSuccess: setReceipt,
+      onError: (error) => toast.error(getErrorMessage(error, t('cashBook.failed'))),
+    })
+  }
 
   if (!book.usesRegister) {
     return (
@@ -176,7 +189,7 @@ function CashBookContent({ siteId, book, onSelectRegister }: { siteId: string; b
       <RegisterPicker book={book} onSelect={onSelectRegister} />
       {registerId ? null : <p className="text-sm text-muted-foreground">{t('register.noRegister')}</p>}
       <Balances book={book} />
-      <ActionBar book={book} access={access} onOpen={setOpen} />
+      <ActionBar book={book} access={access} onOpen={run} />
       {registerId ? (
         <>
           <PendingApprovals siteId={siteId} registerId={registerId} access={access} />

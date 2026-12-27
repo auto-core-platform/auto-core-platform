@@ -16,10 +16,11 @@ import {
   PaymentStatus,
   Prisma,
   RegisterOutageKind,
-  RksvMode,
   type CashMovement,
   type CashRegister,
 } from '@prisma/client';
+import { usesCashRegister } from '../../settlement/settlement-register-gate.js';
+import { withAtSignBody } from '../austria/at-sign-body.js';
 import { lockFinanceSettingsAndAssertOpen } from '../../finance/fiscal-lock.helpers.js';
 import {
   computeInvoiceBalance,
@@ -100,6 +101,17 @@ function notCorrectable(code = 'REGISTER_PAYMENT_NOT_CORRECTABLE') {
 
 function invalid(code: string, message: string) {
   return new UnprocessableEntityException({ code, message });
+}
+
+/** Austria stores the request with the receipt, so that a later send is the same. */
+function forSigning(
+  movement: CashMovement,
+  time: Date,
+  snapshot: ReceiptSnapshot,
+): ReceiptSnapshot {
+  return movement.country === LegalEntityCountry.AT
+    ? withAtSignBody(snapshot, movement.number, time)
+    : snapshot;
 }
 
 /** Same body, same hash: a repeated request is answered with the first result. */
@@ -246,11 +258,72 @@ export class RegisterPaymentService {
     });
     if (count === 0) return false;
     try {
-      await this.tse.cancelTransaction(tseRef(register), movementId);
+      // Austria opens nothing at the provider before the money is taken.
+      if (register.country === LegalEntityCountry.DE) {
+        await this.tse.cancelTransaction(tseRef(register), movementId);
+      }
     } catch (error) {
       if (!(error instanceof TseProviderError)) throw error;
     }
     return true;
+  }
+
+  /** AUT-4499, Austria: a signed receipt with 0.00, for example for an inspection. */
+  async zeroReceipt(
+    siteId: string,
+    registerId: string,
+    idempotencyKey: string,
+  ): Promise<RegisterPaymentDto> {
+    const { actor, register } = await this.registers.atRegister(
+      siteId,
+      registerId,
+    );
+    await this.registers.assertTakesPayments(actor, register);
+    if (register.country !== LegalEntityCountry.AT) {
+      throw invalid(
+        'CASH_REGISTER_NOT_AVAILABLE',
+        'A zero receipt exists only in Austria.',
+      );
+    }
+    const { key, movement: existing } = await this.requestKey(
+      actor.tenantId,
+      idempotencyKey,
+    );
+    if (existing && existing.signing_state !== CashMovementState.DRAFT) {
+      const snapshot = existing.request_body as ReceiptSnapshot | null;
+      if (existing.register_id !== register.id || !snapshot?.zeroReceipt) {
+        throw alreadyFinished();
+      }
+      return this.view(actor.tenantId, existing.id);
+    }
+    const movement = existing ?? (await this.start(actor, register, key));
+    const cashierName = await this.actors.nameOf(actor.tenantId, actor.userId);
+    await this.prisma.$transaction(async (tx) => {
+      const current = await this.lockMovement(tx, actor, register, movement);
+      if (current !== CashMovementState.DRAFT) return;
+      const snapshot = await this.snapshot(tx, {
+        register,
+        cashierName,
+        invoices: [],
+        tenders: [],
+        change: null,
+      });
+      const endedAt = new Date();
+      await tx.cashMovement.update({
+        where: { id: movement.id, tenant_id: actor.tenantId },
+        data: {
+          signing_state: CashMovementState.PENDING,
+          ended_at: endedAt,
+          request_hash: createHash('sha256').update('zero').digest('hex'),
+          request_body: forSigning(movement, endedAt, {
+            ...snapshot,
+            zeroReceipt: true,
+          }),
+        },
+      });
+    });
+    await this.signing.sign(actor.tenantId, movement.id);
+    return this.view(actor.tenantId, movement.id);
   }
 
   /** A new signed counter entry with a reason; the original stays as it is. */
@@ -340,6 +413,7 @@ export class RegisterPaymentService {
             CashMovementState.PENDING,
             CashMovementState.SIGNED,
             CashMovementState.UNSIGNED_TSE_FAILURE,
+            CashMovementState.UNSIGNED_REPLAY_PENDING,
           ],
         },
         lines: {
@@ -357,7 +431,11 @@ export class RegisterPaymentService {
     });
     return {
       data: rows.map(toRegisterPaymentDto),
-      usesRegister: site.legal_entity.rksv_mode === RksvMode.REQUIRED_ACP_TSE,
+      usesRegister: await usesCashRegister(this.prisma, {
+        tenantId,
+        siteId,
+        mode: site.legal_entity.rksv_mode,
+      }),
       outstanding: computeInvoiceBalance(invoice).outstanding.toFixed(2),
       siteTimezone: invoice.site?.timezone ?? 'Europe/Berlin',
       customerEmail: invoice.customer.email,
@@ -417,7 +495,9 @@ export class RegisterPaymentService {
     return {
       id: movement.id,
       number: movement.number,
-      tseAvailable: !!(movement.tse_data as { start?: unknown } | null)?.start,
+      tseAvailable:
+        movement.country === LegalEntityCountry.AT ||
+        !!(movement.tse_data as { start?: unknown } | null)?.start,
     };
   }
 
@@ -600,7 +680,9 @@ export class RegisterPaymentService {
     }
     return shares.map((share) => {
       const invoice = rows.find((row) => row.id === share.invoiceId)!;
-      assertSettlementInvoiceSlice(invoice as never, actor.site.legal_entity);
+      assertSettlementInvoiceSlice(invoice as never, actor.site.legal_entity, {
+        cashRegister: true,
+      });
       const balance = computeInvoiceBalance(invoice);
       if (balance.pending.gt(0)) {
         throw new ConflictException({
@@ -688,13 +770,14 @@ export class RegisterPaymentService {
       change: tenders.cash.gt(0) ? tenders : null,
       late: dto.lateEntry,
     });
+    const endedAt = new Date();
     await tx.cashMovement.update({
       where: { id: movement.id, tenant_id: actor.tenantId },
       data: {
         signing_state: CashMovementState.PENDING,
-        ended_at: new Date(),
+        ended_at: endedAt,
         request_hash: input.hash,
-        request_body: snapshot,
+        request_body: forSigning(movement, endedAt, snapshot),
         reason: dto.lateEntry?.reason,
         original_time: dto.lateEntry && new Date(dto.lateEntry.paperTime),
         original_receipt_number: dto.lateEntry?.paperNumber,
@@ -878,6 +961,7 @@ export class RegisterPaymentService {
         change: null,
         correction: { number: original.number, reason: input.reason },
       }));
+    const endedAt = new Date();
     await tx.cashMovement.update({
       where: { id: correction.id, tenant_id: actor.tenantId },
       data: {
@@ -885,12 +969,14 @@ export class RegisterPaymentService {
           original.signing_state === CashMovementState.NOT_REQUIRED
             ? CashMovementState.NOT_REQUIRED
             : CashMovementState.PENDING,
-        ended_at: new Date(),
+        ended_at: endedAt,
         reason: input.reason,
         corrects_movement_id: original.id,
         counterparty: original.counterparty,
         request_hash: createHash('sha256').update(original.id).digest('hex'),
-        request_body: snapshot ?? Prisma.DbNull,
+        request_body: snapshot
+          ? forSigning(correction, endedAt, snapshot)
+          : Prisma.DbNull,
       },
     });
   }

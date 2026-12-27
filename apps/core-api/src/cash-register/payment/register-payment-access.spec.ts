@@ -10,7 +10,7 @@ const ROUTES = Object.entries(OPERATION_TABLE).filter(([name]) =>
 
 describe('register payment access (AUT-4489)', () => {
   it('leaves every register payment route to people only', () => {
-    expect(ROUTES).toHaveLength(9);
+    expect(ROUTES).toHaveLength(10);
     for (const [, operation] of ROUTES) {
       expect(operation).toMatchObject({
         kind: 'protected',

@@ -774,6 +774,8 @@ enum CashMovementState {
   PENDING
   SIGNED
   UNSIGNED_TSE_FAILURE
+  /// Austria only: the money is taken, the signature is added later with the same receipt id.
+  UNSIGNED_REPLAY_PENDING
   CANCELLED
   /// Austria only: cash movement that needs no signature.
   NOT_REQUIRED
@@ -1684,6 +1686,10 @@ model RegisterOutage {
   started_at  DateTime
   ended_at    DateTime?
   reason      String?
+  /// AUT-4499: when the outage was reported to FinanzOnline, by the provider or by hand, and its end.
+  reported_at       DateTime?
+  reported_manually Boolean?
+  end_reported_at   DateTime?
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
 
