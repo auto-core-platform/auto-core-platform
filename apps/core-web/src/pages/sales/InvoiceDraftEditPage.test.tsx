@@ -358,6 +358,46 @@ describe('InvoiceDraftEditPage autosave', () => {
     expect(stored.map((item) => item.unitPrice)).toEqual([100, 1])
   })
 
+  const sentPrices = (mutation: ReturnType<typeof vi.fn>) =>
+    mutation.mock.calls.map(
+      ([variables]) => (variables as { payload: { items: Array<{ unitPrice: number }> } }).payload.items[0]!.unitPrice,
+    )
+
+  it('WHEN a price is taken back while its autosave still runs and "Vorschau" is clicked THEN the old price is sent again before it opens (AUT-3336)', async () => {
+    const finishSaves: Array<() => void> = []
+    const updateMutation = vi.fn(() => new Promise((resolve) => { finishSaves.push(() => resolve(mockInvoice)) }))
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+    fireEvent.change(priceField(), { target: { value: '1000' } })
+    await waitFor(() => expect(updateMutation).toHaveBeenCalledTimes(1), { timeout: DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 4 })
+    fireEvent.change(priceField(), { target: { value: '1' } })
+
+    clickPreview()
+
+    expect(sentPrices(updateMutation)).toEqual([1000, 1])
+    await act(async () => finishSaves.forEach((finish) => finish()))
+    expect(await screen.findByTestId('draft-preview')).toBeInTheDocument()
+    expect(sentPrices(updateMutation).at(-1)).toBe(1)
+  })
+
+  it('WHEN a note save stored a price that was then taken back THEN "Vorschau" sends the editor price again (AUT-3336)', async () => {
+    const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+    fireEvent.change(priceField(), { target: { value: '1000' } })
+    fireEvent.click(screen.getByRole('button', { name: deSales.invoices.draft.internalNotesEmpty }))
+    const note = screen.getByRole('textbox', { name: deSales.invoices.draft.internalNotesAria })
+    fireEvent.change(note, { target: { value: 'B' } })
+    fireEvent.blur(note)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deSales.invoices.draft.internalNotesSaved))
+    fireEvent.change(priceField(), { target: { value: '1' } })
+
+    clickPreview()
+
+    expect(await screen.findByTestId('draft-preview')).toBeInTheDocument()
+    expect(sentPrices(updateMutation).at(-1)).toBe(1)
+  })
+
   it('WHEN the draft has a version conflict THEN "Vorschau" does not open and the user is told (AUT-3336)', async () => {
     const stale = { response: { status: 409, data: { code: 'INVOICE_DRAFT_VERSION_STALE' } } }
     const updateMutation = vi.fn(({ id }: { id: string }) =>

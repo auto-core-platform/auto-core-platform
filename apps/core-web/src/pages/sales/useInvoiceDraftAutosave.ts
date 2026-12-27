@@ -250,6 +250,8 @@ export function useInvoiceDraftAutosave({
     const payload = buildPayload()
     if (payload) holdSave(payload)
     sendingNowRef.current = JSON.stringify(payload)
+    // Always sent: a running autosave or a note save can have stored something newer than the last payload here.
+    lastSavedRef.current = null
     try {
       const saved = await flush()
       await waitForInvoiceDraftSaves(invoiceId ?? "")
