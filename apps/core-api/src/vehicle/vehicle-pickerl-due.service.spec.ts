@@ -127,6 +127,37 @@ describe('VehiclePickerlDueService', () => {
   const page = { offset: 0, limit: 25 };
 
   describe('listDuePage', () => {
+    // The row carries the reason twice; the embedded customer must follow the hint's permission check (AUT-3681).
+    it.each<[string, string | null]>([
+      ['removes', null],
+      ['keeps', 'Zahlungsausfall'],
+    ])(
+      '%s the block reason of the embedded customer as the hint says',
+      async (_name, reason) => {
+        persistence.findPickerlDueRankedPage.mockResolvedValue({
+          ids: ['vehicle-overdue'],
+          total: 1,
+        });
+        persistence.findPickerlVehiclesByIds.mockResolvedValue([
+          {
+            ...overdueVehicle,
+            customer_id: 'customer-1',
+            customer: { id: 'customer-1', block_reason: 'Zahlungsausfall' },
+          },
+        ]);
+        contactHints.loadHints.mockResolvedValue([
+          { block_level: 'ALL', block_reason: reason, do_not_contact: false },
+        ]);
+
+        const { rows } = await service.listDuePage({}, scope, today, page);
+
+        expect(rows[0]).toMatchObject({
+          customer: { id: 'customer-1', block_reason: reason },
+          customer_hint: { block_reason: reason },
+        });
+      },
+    );
+
     it('passes exclude_unknown on to the ranking (AUT-1811)', async () => {
       persistence.findPickerlDueRankedPage.mockResolvedValue({
         ids: [],

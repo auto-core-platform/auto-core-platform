@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import PickerlDueList from "./PickerlDueList";
@@ -583,6 +584,45 @@ describe("PickerlDueList", () => {
     expect(
       screen.getByRole("button", { name: deCommon.actions.save }),
     ).toBeDisabled();
+  });
+
+  it("shows a blocked customer in the desktop list and hands the block to the contact dialog (AUT-3681)", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: {
+        data: [
+          {
+            id: "v-blocked",
+            make: "VW",
+            model: "Golf",
+            plate: "W-BLOCK-1",
+            customer: { first_name: "Berta", last_name: "Test", phone: "+43660999000", type: "PRIVATE" },
+            pickerl_due: { status: "OVERDUE", due_month: "2026-01", warnings: [] },
+            phone_consent_allowed: false,
+            customer_hint: { block_level: "ALL", block_reason: "Zahlungsausfall", do_not_contact: true },
+          },
+        ],
+        meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+
+    renderList();
+
+    expect(await screen.findByText("Vollsperre")).toBeInTheDocument();
+    expect(screen.getByText("Zahlungsausfall")).toBeInTheDocument();
+    expect(screen.getByText(deVehicles.customerContact.doNotContact)).toBeInTheDocument();
+    expect(screen.getByText("+43660999000")).toBeInTheDocument();
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
+    expect(screen.queryByTestId("pickerl-no-consent-badge")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: deVehicles.pickerlDue.recordContact })[0]!);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Zahlungsausfall")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("disabled-reason")).toHaveTextContent(
+      deVehicles.pickerlDue.contactDialog.contactBanned,
+    );
+    expect(within(dialog).getByRole("button", { name: deCommon.actions.save })).toBeDisabled();
   });
 
   // Regression guard (AUT-1111): explanatory subtitle under the page title violates Kompakte Texte.

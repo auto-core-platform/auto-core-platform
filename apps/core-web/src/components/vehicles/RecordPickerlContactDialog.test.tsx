@@ -83,7 +83,7 @@ describe('RecordPickerlContactDialog customer block (AUT-3681)', () => {
       />,
     )
 
-  it('names a banned contact and blocks saving on every channel', () => {
+  it('names a banned contact and blocks saving', () => {
     show(true)
     screen.getByText('Nicht kontaktieren')
     screen.getByText('Zahlungsausfall')
@@ -99,7 +99,8 @@ describe('RecordPickerlContactDialog customer block (AUT-3681)', () => {
     screen.getByText('Zahlungsausfall')
     expect(screen.queryByText('Nicht kontaktieren')).toBeNull()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
-    expect(screen.getByLabelText(GRANT_LABEL)).toBeTruthy()
+    fireEvent.click(screen.getByLabelText(GRANT_LABEL))
+    expect((screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })
 
