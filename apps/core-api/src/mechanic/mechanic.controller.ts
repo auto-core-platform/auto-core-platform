@@ -34,6 +34,7 @@ import {
   PauseTaskDto,
   StartTaskDto,
   SwitchTaskDto,
+  UndoTaskActionDto,
 } from './dto/task-execution.dto.js';
 import {
   SaveDiagnosticsDto,
@@ -188,6 +189,25 @@ export class MechanicController {
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.execution.switchTask(mechanicId, taskId, dto);
+  }
+
+  /**
+   * Takes back the last start (or switch) or completion within a few seconds.
+   *
+   * Returns 409 when too late, when the order is invoiced or the customer was
+   * informed, or when the task changed in between.
+   */
+  @Post('tasks/:taskId/undo')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Undo the last start or completion of a task' })
+  @ApiBody({ type: UndoTaskActionDto })
+  @ApiOkResponse({ type: MechanicTaskDetailDto })
+  async undoTaskAction(
+    @Param('taskId', ResourceIdPipe) taskId: string,
+    @Body() dto: UndoTaskActionDto,
+  ): Promise<MechanicTaskDetailDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    return this.execution.undoTaskAction(mechanicId, taskId, dto.action);
   }
 
   /**

@@ -128,4 +128,36 @@ test.describe('Mechanic start while another task runs (AUT-1482)', () => {
       contentType: 'image/png',
     })
   })
+
+  test('a wrong start is taken back with the large Rückgängig button in the toast (AUT-3209)', async ({ page }, testInfo) => {
+    const problems = collectProblems(page)
+    let started = false
+    let undoBody: unknown = null
+    await mockApis(page, () => (started ? detail({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }) : detail()))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/start`), (route) => {
+      started = true
+      return route.fulfill(json(detail({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true })))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/undo`), (route) => {
+      started = false
+      undoBody = route.request().postDataJSON()
+      return route.fulfill(json(detail()))
+    })
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    await startButton(page).click()
+    const undo = page.getByRole('button', { name: text.lifecycle.undo, exact: true })
+    await expect(undo).toBeInViewport({ ratio: 1 })
+    const box = await undo.boundingBox()
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('mechanic-start-undo-toast-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    await undo.click()
+    await expect(page.getByText(text.lifecycle.toast.undone)).toBeVisible()
+    await expect(startButton(page)).toBeVisible()
+    expect(undoBody).toEqual({ action: 'START' })
+    expect(problems, 'no console or network errors in the undo flow').toEqual([])
+    await testInfo.attach('mechanic-start-undone-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })

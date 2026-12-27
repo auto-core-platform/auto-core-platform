@@ -52,6 +52,12 @@ import {
   assertTaskAccessibleAndNotDone,
   mechanicSiteWhere,
 } from './mechanic-task-access.js';
+import {
+  logMechanicAction,
+  orderStatusStartedFrom,
+  readOrderBeforeStart,
+} from './mechanic-task-action-log.js';
+import { undoMechanicAction, type UndoAction } from './mechanic-task-undo.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import {
   ACTIVE_OR_BLOCKED_STATUSES,
@@ -511,15 +517,33 @@ export class MechanicExecutionService {
           orderId: task.workshop_order_id,
           taskIds: [taskId],
         });
+        const orderBefore = await readOrderBeforeStart(
+          tx,
+          tenantId,
+          task.workshop_order_id,
+        );
         for (const openEntryId of stuckEntryIds) {
           await closeStuckLaborEntry(tx, { tenantId, openEntryId });
         }
-        await startLaborAndTransitionTask(tx, {
+        const startedEntryId = await startLaborAndTransitionTask(tx, {
           tenantId,
           taskId,
           mechanicId,
           taskWasAlreadyInProgress,
         });
+        await logMechanicAction(
+          tx,
+          { tenantId, taskId },
+          {
+            action: 'START',
+            mechanicId,
+            startedEntryId,
+            taskStatusBefore: task.status,
+            orderStatusBefore: orderStatusStartedFrom(orderBefore.status),
+            rescheduleNoticeFrom: orderBefore.rescheduleNoticeFrom,
+            previous: null,
+          },
+        );
 
         // Ensure the parent order is IN_PROGRESS when work begins.
         await ensureOrderInProgress(
@@ -697,14 +721,41 @@ export class MechanicExecutionService {
               })
             : [];
 
+        const orderBefore = await readOrderBeforeStart(
+          tx,
+          tenantId,
+          targetTask.workshop_order_id,
+        );
         // Open new labor entry and transition target task.
-        await startLaborAndTransitionTask(tx, {
+        const startedEntryId = await startLaborAndTransitionTask(tx, {
           tenantId,
           taskId,
           mechanicId,
           taskWasAlreadyInProgress: targetWasAlreadyInProgress,
           taskLabel: `Target task ${taskId}`,
         });
+        await logMechanicAction(
+          tx,
+          { tenantId, taskId },
+          {
+            action: 'START',
+            mechanicId,
+            startedEntryId,
+            taskStatusBefore: targetTask.status,
+            orderStatusBefore: orderStatusStartedFrom(orderBefore.status),
+            rescheduleNoticeFrom: orderBefore.rescheduleNoticeFrom,
+            // Only a time whose task really moved is resumed; a stuck one stays closed.
+            previous:
+              previousMoved && previousTaskNextStatus
+                ? {
+                    entryId: openEntry.id,
+                    taskId: previousTaskId,
+                    statusBefore: WorkshopTaskStatus.IN_PROGRESS,
+                    statusAfter: previousTaskNextStatus,
+                  }
+                : null,
+          },
+        );
 
         // Ensure the parent order is IN_PROGRESS.
         await ensureOrderInProgress(
@@ -863,7 +914,7 @@ export class MechanicExecutionService {
 
     // AUT-2624: completing the last task never mails the customer; the advisor chooses that explicitly.
     await this.prisma.$transaction(async (tx) => {
-      await completeLaborAndTask(
+      const completion = await completeLaborAndTask(
         tx,
         this.vehicleLedger,
         this.domainEventStore,
@@ -875,10 +926,51 @@ export class MechanicExecutionService {
           openEntryId: openEntry?.id ?? null,
         },
       );
+      await logMechanicAction(
+        tx,
+        { tenantId, taskId },
+        {
+          action: 'COMPLETE',
+          mechanicId,
+          taskStatusBefore: task.status,
+          closedEntryId: openEntry?.id ?? null,
+          ...completion,
+        },
+      );
     });
 
     this.emitTaskUpdated(tenantId, taskId, task.workshop_order.site_id);
 
+    return this.getMechanicTaskDetail(mechanicId, taskId);
+  }
+
+  /**
+   * AUT-3209: takes back the last start (or switch) or completion of the task within a few seconds:
+   * a wrong start discards its time and resumes the earlier one, a completion reopens task and order.
+   */
+  async undoTaskAction(
+    mechanicId: string,
+    taskId: string,
+    action: UndoAction,
+  ): Promise<MechanicTaskDetailDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const { orderId, siteId } = await this.getMechanicTaskScope(
+      mechanicId,
+      taskId,
+    );
+    const changedTaskIds = await this.prisma.$transaction((tx) =>
+      undoMechanicAction(tx, this.domainEventStore, {
+        tenantId,
+        siteId,
+        orderId,
+        taskId,
+        mechanicId,
+        action,
+      }),
+    );
+    for (const changedTaskId of changedTaskIds) {
+      this.emitTaskUpdated(tenantId, changedTaskId, siteId);
+    }
     return this.getMechanicTaskDetail(mechanicId, taskId);
   }
 

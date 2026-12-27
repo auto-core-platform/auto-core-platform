@@ -24,6 +24,7 @@ vi.mock('sonner', () => ({
   },
 }))
 
+const withUndo = expect.objectContaining({ duration: 10_000, action: expect.objectContaining({ label: 'Rückgängig' }) })
 const TASK_ID = 'test-task-123'
 
 const queryClient = new QueryClient()
@@ -165,7 +166,7 @@ describe('useTaskLifecycle', () => {
       })
 
       expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted)
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted, withUndo)
     })
 
     it('displays error toast when start fails', async () => {
@@ -204,7 +205,7 @@ describe('useTaskLifecycle', () => {
       })
 
       expect(mockStartMutateAsync).toHaveBeenLastCalledWith({ taskId: TASK_ID, clockIn: true })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted)
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted, withUndo)
       expect(result.current.clockInStartOpen).toBe(false)
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hr'] })
     })
@@ -350,9 +351,26 @@ describe('useTaskLifecycle', () => {
 
       expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(mockCompleteMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted)
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted, withUndo)
       expect(mockNavigate).not.toHaveBeenCalled()
       expect(result.current.justCompleted).toBe(true)
+    })
+
+    it('AUT-3209: undoing the completion takes the handoff card away again', async () => {
+      mockCompleteMutateAsync.mockResolvedValue({})
+      asMock(mechanicApi.undoMechanicTaskAction).mockResolvedValue(undefined)
+      const { result } = renderHook(
+        () => useTaskLifecycle({ taskId: TASK_ID, refetch: mockRefetch, flushPendingNotes: mockFlushPendingNotes }),
+        { wrapper },
+      )
+      await act(() => result.current.handleComplete())
+      expect(result.current.justCompleted).toBe(true)
+
+      const [, options] = asMock(toast.success).mock.calls[0] as [string, { action: { onClick: () => void } }]
+      await act(async () => options.action.onClick())
+
+      expect(mechanicApi.undoMechanicTaskAction).toHaveBeenCalledWith(TASK_ID, 'COMPLETE')
+      expect(result.current.justCompleted).toBe(false)
     })
 
     it('closes the confirmation dialog on success and keeps it open on failure', async () => {
@@ -500,7 +518,7 @@ describe('useTaskLifecycle', () => {
         taskId: TASK_ID,
         payload: { previousPauseReason: 'WAITING_PARTS' },
       })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched)
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched, withUndo)
       expect(result.current.switchDialogOpen).toBe(false)
     })
 
@@ -543,7 +561,7 @@ describe('useTaskLifecycle', () => {
         taskId: TASK_ID,
         payload: { previousPauseReason: 'WAITING_PARTS', clockIn: true },
       })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched)
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched, withUndo)
       expect(result.current.clockInStartOpen).toBe(false)
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hr'] })
     })
@@ -616,7 +634,7 @@ describe('useTaskLifecycle', () => {
 
       expect(mockRefetch).toHaveBeenCalled()
       expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted)
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted, withUndo)
       expect(result.current.switchDialogOpen).toBe(false)
       expect(result.current.switchRetrying).toBe(false)
     })

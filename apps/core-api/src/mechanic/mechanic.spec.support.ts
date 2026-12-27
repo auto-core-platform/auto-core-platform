@@ -28,6 +28,7 @@ export const mockPrisma = {
     count: jest.fn().mockResolvedValue(0),
   },
   invoice: { findMany: () => Promise.resolve([]) },
+  auditLog: { create: jest.fn(), findFirst: jest.fn() },
   workshopTaskLineItem: {
     create: jest.fn(),
     findMany: jest.fn().mockResolvedValue([]),
@@ -58,6 +59,7 @@ export const mockPrisma = {
     create: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
+    deleteMany: jest.fn(),
   },
   workshopOrder: { findFirst: jest.fn(), updateMany: jest.fn() },
   workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },

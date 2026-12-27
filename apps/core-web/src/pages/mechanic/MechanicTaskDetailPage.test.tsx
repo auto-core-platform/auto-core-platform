@@ -1131,7 +1131,7 @@ describe('MechanicTaskDetailPage', () => {
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
-        expect(toast.success).toHaveBeenCalledWith('Task started — punch-in recorded')
+        expect(toast.success).toHaveBeenCalledWith('Task started — punch-in recorded', expect.objectContaining({ duration: 10_000 }))
       })
     })
 
