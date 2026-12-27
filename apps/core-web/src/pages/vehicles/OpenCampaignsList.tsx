@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeContact, type OpenNoticeFilters, type OpenNoticeOwnership } from '@/api/vehicle-notices'
+import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeContact, type OpenNoticeFilters, type OpenNoticeOwnership, type OpenVehicleNoticesResponse } from '@/api/vehicle-notices'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAccess } from '@/access/use-access'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -239,6 +239,7 @@ function CampaignsPager({
   const { t } = useTranslation('vehicles')
   const pager = createOpenCampaignsPagerActions(t)
   const ctx = { onPage }
+  if (pageCount <= 1) return null
   return (
     <div className='flex items-center justify-between gap-2'>
       <Button
@@ -455,6 +456,21 @@ function CampaignsTotal({ total }: { total: number | undefined }) {
   )
 }
 
+/** Cards per action and the number of matching cases. */
+function CampaignsOverview({ data, f }: { data: OpenVehicleNoticesResponse | undefined; f: CampaignFilterState }) {
+  return (
+    <>
+      <OpenCampaignsSummary
+        actions={data?.actions ?? []}
+        actionsTotal={data?.actions_total ?? 0}
+        selectedRef={f.actionRef}
+        onSelect={f.onAction}
+      />
+      <CampaignsTotal total={data?.total} />
+    </>
+  )
+}
+
 function isFiltered(f: CampaignFilterState) {
   return f.state !== undefined || f.type !== undefined || f.ownership !== undefined || f.contact !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
 }
@@ -482,13 +498,7 @@ export default function OpenCampaignsList() {
       <PageHeader className='mb-0' title={t('openCampaigns.title')} />
       <CampaignFilterGrid f={f} />
       <OpenCampaignsTypeFilter value={f.type} filters={f.filters} onChange={f.onType} />
-      <OpenCampaignsSummary
-        actions={query.data?.actions ?? []}
-        actionsTotal={query.data?.actions_total ?? 0}
-        selectedRef={f.actionRef}
-        onSelect={f.onAction}
-      />
-      <CampaignsTotal total={query.data?.total} />
+      <CampaignsOverview data={query.data} f={f} />
       <CampaignsStatus
         isError={query.isError}
         isLoading={query.isPending}
@@ -502,7 +512,7 @@ export default function OpenCampaignsList() {
           <CampaignRow key={row.id} row={row} planning={planning} state={state} onFollowUp={setFollowUpRow} />
         ))}
       </ul>
-      {pageCount > 1 ? <CampaignsPager page={f.page} pageCount={pageCount} onPage={f.onPage} /> : null}
+      <CampaignsPager page={f.page} pageCount={pageCount} onPage={f.onPage} />
     </div>
   )
 }

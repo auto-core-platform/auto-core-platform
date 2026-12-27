@@ -621,6 +621,7 @@ VALUES
   ('fiscal_registers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('follow_up_entries', 'tenant_members', 'tenant_id,actor_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('follow_up_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('follow_up_entries', 'vehicle_notices', 'tenant_id,vehicle_notice_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('follow_up_entries', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('follow_up_entries', 'workshop_estimate_versions', 'tenant_id,workshop_estimate_version_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('german_register_archives', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
