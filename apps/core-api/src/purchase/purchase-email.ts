@@ -14,9 +14,11 @@ export interface PurchaseEmail {
   tag: string;
   attachment: { filename: string; content: Buffer };
   idempotencyKey: string;
+  /** Error code of a message that did not leave; defaults to the purchase order's. */
+  notDeliveredCode?: string;
 }
 
-/** One e-mail with a PDF to a supplier; anything that keeps it from leaving is an error, never a silent success. */
+/** One e-mail with a PDF to a supplier or customer; anything that keeps it from leaving is an error, never a silent success. */
 export async function deliverPurchaseEmail(
   providers: EmailProviderResolver,
   logger: Logger,
@@ -24,7 +26,7 @@ export async function deliverPurchaseEmail(
 ): Promise<void> {
   const notDelivered = (message: string) =>
     new UnprocessableEntityException({
-      code: CODES.PURCHASE_ORDER_EMAIL_NOT_DELIVERED,
+      code: email.notDeliveredCode ?? CODES.PURCHASE_ORDER_EMAIL_NOT_DELIVERED,
       message,
     });
   const config = readNotificationDeliveryConfig();

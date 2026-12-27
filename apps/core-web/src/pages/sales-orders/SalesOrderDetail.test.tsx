@@ -521,6 +521,13 @@ describe('SalesOrderDetail "Bereitgelegt" without a scanner (AUT-3372)', () => {
     expect(allButton()).not.toBeInTheDocument()
   })
 
+  it('offers no picking on a quote (AUT-3370)', () => {
+    show({ status: 'QUOTE' })
+
+    expect(lineButtons()).toHaveLength(0)
+    expect(allButton()).not.toBeInTheDocument()
+  })
+
   it('offers no picking to accounting', () => {
     auth.role = 'ACCOUNTING'
     show()

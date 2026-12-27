@@ -4,6 +4,7 @@ import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError'
 import { useIsMutating } from '@tanstack/react-query'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { ADVANCE_STATUS_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,9 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { SalesOrderBillToCard } from './SalesOrderBillToCard'
 import { SalesOrderCancelControl } from './SalesOrderCancelControl'
+import { SalesQuoteActions } from './SalesQuoteActions'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
+import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
 import {
   SalesOrderCancelledCard,
@@ -58,6 +62,7 @@ import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderAction
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
+import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
@@ -172,6 +177,25 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+/** A cancelled order or a quote explains itself; the notice is for other locked orders. */
+function showsLockedNotice(order: SalesOrder): boolean {
+  return !isSalesOrderEditable(order) && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status)
+}
+
+/** The recipient stays changeable until there is an invoice; a closed order or quote keeps it. */
+function canChangeBillTo({ invoice, status }: SalesOrder, access: Access): boolean {
+  const open = status !== 'INVOICED' && status !== 'CANCELLED' && status !== 'QUOTE_REJECTED'
+  return !invoice && open && canUpdateSalesOrder(access)
+}
+
+function useSalesOrderDescription(order: SalesOrder): string {
+  const { t } = useTranslation('sales')
+  const created = t('orders.detail.createdOn', { date: formatDate(order.createdAt) })
+  const validUntil = isSalesQuoteStatus(order.status) ? salesQuoteValidUntil(order) : ''
+  if (!validUntil) return created
+  return `${created} · ${t('orders.quote.validUntilOn', { date: formatDate(validUntil) })}`
+}
+
 function SalesOrderItemsWithPicking({
   order,
   onBlockedChange,
@@ -180,15 +204,14 @@ function SalesOrderItemsWithPicking({
   onBlockedChange: (blocked: boolean) => void
 }) {
   const access = useAccess()
-  const cancelled = order.status === 'CANCELLED'
   const lineHandlers = useSalesOrderLinePickHandlers(order)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
     return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
-      {!isSalesOrderEditable(order) && !cancelled && <SalesOrderLockedNotice />}
-      <SalesOrderItemsCard order={order} {...lineHandlers} />
+      {showsLockedNotice(order) && <SalesOrderLockedNotice />}
+      <SalesOrderItemsCard order={order} {...lineHandlers} headerAction={<SalesOrderPickAllButton order={order} />} />
     </div>
   )
 }
@@ -249,6 +272,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
   const { editorBlocked, setEditorBlocked, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
+  const isQuote = isSalesQuoteStatus(order.status)
+  const description = useSalesOrderDescription(order)
   const invoicePending = handingOffInvoice || editorBlocked
 
   return (
@@ -265,11 +290,11 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {order.order_number}
-            <StatusBadge status={order.status} />
+            <StatusBadge status={salesOrderDisplayStatus(order)} />
             <SalesOrderSiteBadge siteId={order.site_id} />
           </span>
         }
-        description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}
+        description={description}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderPrintMenu order={order} />
@@ -277,22 +302,29 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
             <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderCancelControl order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
-            <SalesOrderHeaderActions
-              order={order}
-              pending={invoicePending}
-              onCreateInvoice={createInvoiceAfterSave}
-            />
+            <SalesQuoteActions order={order} editorBlocked={editorBlocked} />
+            {!isQuote && (
+              <SalesOrderHeaderActions
+                order={order}
+                pending={invoicePending}
+                onCreateInvoice={createInvoiceAfterSave}
+              />
+            )}
           </div>
         }
       />
 
-      <SalesOrderShortageAlert
-        order={order}
-        action={
-          <SalesOrderPartialInvoiceButton order={order} pending={invoicePending} onCreate={createPartialInvoiceAfterSave} />
-        }
-      />
-      <SalesOrderCounterParts orderId={order.id} />
+      {!isQuote && (
+        <>
+          <SalesOrderShortageAlert
+            order={order}
+            action={
+              <SalesOrderPartialInvoiceButton order={order} pending={invoicePending} onCreate={createPartialInvoiceAfterSave} />
+            }
+          />
+          <SalesOrderCounterParts orderId={order.id} />
+        </>
+      )}
 
       <div className={INFO_ROW}>
         <SalesOrderCancelledCard order={order} />
@@ -303,7 +335,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         <SalesOrderRecipientControls order={order} />
         <SalesOrderBillToCard
           order={order}
-          editable={!order.invoice && order.status !== 'INVOICED' && order.status !== 'CANCELLED' && canUpdateSalesOrder(access)}
+          editable={canChangeBillTo(order, access)}
         />
         {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
         {order.invoice && <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} />}
@@ -321,10 +353,12 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
       </PartSupplyProvider>
 
-      <DownPaymentsCard
-        source={{ salesOrderId: order.id }}
-        canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
-      />
+      {!isQuote && (
+        <DownPaymentsCard
+          source={{ salesOrderId: order.id }}
+          canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
+        />
+      )}
       <RecordTasksCard type="sales_order" id={order.id} />
     </div>
   )

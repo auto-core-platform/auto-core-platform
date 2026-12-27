@@ -1024,6 +1024,13 @@
       "serverConfirmedReason": "Picking moves stock from bins the server chooses and fails when free stock is short, so the client cannot predict the result."
     },
     {
+      "operationId": "sales.order.quoteStep",
+      "owningHook": "useSalesQuoteStep",
+      "sourceFile": "api/sales-quotes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending, converting and rejecting a quote are refused by the server when the quote is closed, expired or its recipient is blocked; the client cannot predict that."
+    },
+    {
       "operationId": "sales.order.walkInSale",
       "owningHook": "useWalkInSale",
       "sourceFile": "api/sales-orders.ts",

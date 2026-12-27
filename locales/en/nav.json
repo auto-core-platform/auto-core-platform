@@ -367,6 +367,10 @@
         "description": "Order parts below their minimum",
         "keywords": "minimum stock reorder inventory"
       },
+      "createSalesQuote": {
+        "label": "Create quote",
+        "description": "Capture a parts quote."
+      },
       "receiveDelivery": {
         "label": "Receive delivery",
         "description": "Book goods of several orders"

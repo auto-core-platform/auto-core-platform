@@ -199,6 +199,7 @@ describe('sales order row actions', () => {
       expect(offered({ ...open, invoice: { id: 'inv-1', status: 'DRAFT' } } as SalesOrder)).toBe(true)
       expect(offered({ ...open, invoice: { id: 'inv-1', status: 'ISSUED' } } as SalesOrder)).toBe(false)
       expect(offered({ ...open, status: 'CANCELLED' } as SalesOrder)).toBe(false)
+      expect(offered({ ...open, status: 'QUOTE' } as SalesOrder)).toBe(false)
       expect(offered(pickedOrder)).toBe(false)
     })
 

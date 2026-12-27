@@ -4860,5 +4860,22 @@
       "cost": "Kosten je Zeile eintragen",
       "zero": "0,00 € bitte bestätigen"
     }
+  },
+  "orderTransfers": {
+    "title": "Umlagerungen für diesen Auftrag",
+    "loadFailed": "Umlagerungen konnten nicht geladen werden.",
+    "neededBy": "Benötigt bis {{date}}",
+    "status": {
+      "REQUESTED": "Angefragt bei {{site}}",
+      "APPROVED": "Freigegeben in {{site}}",
+      "SHIPPED": "Unterwegs aus {{site}}",
+      "ARRIVED": "Da, Fach {{bin}}",
+      "NOTHING_ARRIVED": "Abgeschlossen, nichts angekommen",
+      "REJECTED": "Abgelehnt",
+      "CANCELLED": "Storniert",
+      "PARTLY_ARRIVED": "Teilweise da, Fach {{bin}}",
+      "CLARIFICATION": "In Klärung",
+      "RETURNING": "Geht zurück nach {{site}}"
+    }
   }
 }
