@@ -16,7 +16,27 @@ function fold(value: string): string {
     .replace(/([aou])e/g, '$1')
 }
 
-const compact = (value: string) => fold(value).replace(/[^\p{L}\p{N}]/gu, '')
+/**
+ * A text without separators, with and without the umlaut spellings folded: folding alone would turn "DOE123" into
+ * "do123" but leave "DO-E 123" as "doe123", so a hit in either form counts.
+ */
+type SearchForm = { folded: string; plain: string }
+
+/** The word split at its separators is in `parts` ("KD-55": "kd", "55"). */
+type SearchWord = SearchForm & { parts: SearchForm[] }
+
+const formOf = (value: string): SearchForm => ({
+  folded: fold(value).replace(/[^\p{L}\p{N}]/gu, ''),
+  plain: value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[^\p{L}\p{N}]/gu, ''),
+})
+
+const includes = (value: string, part: SearchForm): boolean => {
+  const text = formOf(value)
+  return text.folded.includes(part.folded) || text.plain.includes(part.plain)
+}
 
 /** Two tails of equal length that differ by one replaced letter or one swap of neighbours. */
 function oneChange(a: string, b: string): boolean {
@@ -40,16 +60,26 @@ function isTypoOf(word: string, value: string): boolean {
     .some((token) => token !== '' && withinOneEdit(word, token))
 }
 
-const containsWord = (word: string, value: string) => compact(value).includes(word)
+/** The word as written, or all its parts inside the same value. */
+const containsWord = (word: SearchWord, value: string) => includes(value, word) || word.parts.every((part) => includes(value, part))
 
-function queryWords(search: string): string[] {
-  return search.split(/\s+/).map(compact).filter(Boolean)
+const resemblesWord = (word: SearchWord, value: string) =>
+  containsWord(word, value) || word.parts.every((part) => includes(value, part) || isTypoOf(part.folded, value))
+
+function queryWords(search: string): SearchWord[] {
+  return search.split(/\s+/).flatMap((word) => {
+    const parts = word
+      .split(/[^\p{L}\p{M}\p{N}]+/u)
+      .filter(Boolean)
+      .map(formOf)
+    return parts.length > 0 ? [{ ...formOf(word), parts }] : []
+  })
 }
 
-function matchesLiteral(words: string[], values: string[]): boolean {
-  const phrase = words.join('')
+function matchesLiteral(search: string, words: SearchWord[], values: string[]): boolean {
+  const phrase = formOf(search)
   return (
-    values.some((value) => containsWord(phrase, value)) || words.every((word) => values.some((value) => containsWord(word, value)))
+    values.some((value) => includes(value, phrase)) || words.every((word) => values.some((value) => containsWord(word, value)))
   )
 }
 
@@ -61,9 +91,9 @@ export function createVendorSearchFilter(allValues: string[][]) {
   return (_value: string, search: string, values: string[] = []): number => {
     const words = queryWords(search)
     if (words.length === 0) return 1
-    if (matchesLiteral(words, values)) return 1
-    if (allValues.some((other) => matchesLiteral(words, other))) return 0
-    const similar = words.every((word) => values.some((value) => containsWord(word, value) || isTypoOf(word, value)))
+    if (matchesLiteral(search, words, values)) return 1
+    if (allValues.some((other) => matchesLiteral(search, words, other))) return 0
+    const similar = words.every((word) => values.some((value) => resemblesWord(word, value)))
     return similar ? 0.5 : 0
   }
 }

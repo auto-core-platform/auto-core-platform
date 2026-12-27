@@ -24,7 +24,21 @@ export interface SearchField {
   /** Already shown on the hit (order number, supplier), so it needs no "why" hint. */
   visible?: boolean;
   /** Filled on first use: rows that share a value share the field, so it is folded once. */
-  compact?: string;
+  form?: SearchForm;
+}
+
+/**
+ * A text without separators, with and without the umlaut spellings folded. Folding alone would turn "DOE123" into
+ * "do123" but leave the plate "DO-E 123" as "doe123", so a hit in either form counts.
+ */
+interface SearchForm {
+  folded: string;
+  plain: string;
+}
+
+interface SearchWord extends SearchForm {
+  /** The word split at its separators ("PO-106": "po", "106"). */
+  parts: SearchForm[];
 }
 
 export interface FieldsMatch {
@@ -38,18 +52,67 @@ export function compactSearchText(value: string): string {
   return foldSearchText(value).replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-export function searchWords(query: string): string[] {
-  return query.split(/\s+/).map(compactSearchText).filter(Boolean);
+const formOf = (value: string): SearchForm => ({
+  folded: compactSearchText(value),
+  plain: value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[^\p{L}\p{N}]/gu, ''),
+});
+
+function searchWords(query: string): SearchWord[] {
+  return query.split(/\s+/).flatMap((word) => {
+    const parts = word
+      .split(/[^\p{L}\p{M}\p{N}]+/u)
+      .filter(Boolean)
+      .map(formOf);
+    return parts.length > 0 ? [{ ...formOf(word), parts }] : [];
+  });
 }
 
-const compactOf = (field: SearchField): string =>
-  (field.compact ??= compactSearchText(field.value));
+const fieldForm = (field: SearchField): SearchForm =>
+  (field.form ??= formOf(field.value));
+
+const includes = (text: SearchForm, part: SearchForm): boolean =>
+  text.folded.includes(part.folded) || text.plain.includes(part.plain);
 
 function isTypoOf(word: string, value: string): boolean {
   if (word.length < MIN_TYPO_WORD_LENGTH || /\p{N}/u.test(word)) return false;
   return foldSearchText(value)
     .split(/[^\p{L}\p{N}]+/u)
     .some((token) => token !== '' && withinOneEdit(word, token));
+}
+
+/** The word as written, or all its parts inside the same value, so "PO-106" finds "PO-2026-0106" like "PO 106". */
+function containsWord(word: SearchWord, field: SearchField): boolean {
+  const text = fieldForm(field);
+  return (
+    includes(text, word) || word.parts.every((part) => includes(text, part))
+  );
+}
+
+function resemblesWord(word: SearchWord, field: SearchField): boolean {
+  const text = fieldForm(field);
+  return (
+    containsWord(word, field) ||
+    word.parts.every(
+      (part) => includes(text, part) || isTypoOf(part.folded, field.value),
+    )
+  );
+}
+
+function phraseTier(
+  text: SearchForm,
+  phrase: SearchForm,
+): PurchaseOrderMatchTier | null {
+  if (!includes(text, phrase)) return null;
+  if (text.folded === phrase.folded || text.plain === phrase.plain) {
+    return 'exact';
+  }
+  return text.folded.startsWith(phrase.folded) ||
+    text.plain.startsWith(phrase.plain)
+    ? 'prefix'
+    : 'contains';
 }
 
 function reasonOf(fields: SearchField[]): string | null {
@@ -59,20 +122,11 @@ function reasonOf(fields: SearchField[]): string | null {
 }
 
 /** The whole input inside one value: "PO20260002" in "PO-2026-0002". */
-function matchPhrase(
-  phrase: string,
-  fields: SearchField[],
-): FieldsMatch | null {
+function matchPhrase(query: string, fields: SearchField[]): FieldsMatch | null {
+  const phrase = formOf(query);
   const found = fields.flatMap((field) => {
-    const text = compactOf(field);
-    if (!text.includes(phrase)) return [];
-    const tier: PurchaseOrderMatchTier =
-      text === phrase
-        ? 'exact'
-        : text.startsWith(phrase)
-          ? 'prefix'
-          : 'contains';
-    return [{ field, tier }];
+    const tier = phraseTier(fieldForm(field), phrase);
+    return tier ? [{ field, tier }] : [];
   });
   if (found.length === 0) return null;
   const best = found.reduce((a, b) =>
@@ -86,9 +140,9 @@ function matchPhrase(
 
 /** Every word somewhere in the values; visible values are preferred, so they need no hint. */
 function matchWords(
-  words: string[],
+  words: SearchWord[],
   fields: SearchField[],
-  hits: (word: string, field: SearchField) => boolean,
+  hits: (word: SearchWord, field: SearchField) => boolean,
 ): SearchField[] | null {
   const ordered = [...fields].sort(
     (a, b) => Number(b.visible ?? false) - Number(a.visible ?? false),
@@ -97,9 +151,6 @@ function matchWords(
   return used.every((field) => field !== undefined) ? used : null;
 }
 
-const containsWord = (word: string, field: SearchField) =>
-  compactOf(field).includes(word);
-
 /** Literal match of the query against the values, null when there is none. */
 export function matchLiteral(
   query: string,
@@ -107,7 +158,7 @@ export function matchLiteral(
 ): FieldsMatch | null {
   const words = searchWords(query);
   if (words.length === 0) return null;
-  const phrase = matchPhrase(words.join(''), fields);
+  const phrase = matchPhrase(query, fields);
   if (phrase) return phrase;
   const used = matchWords(words, fields, containsWord);
   return used ? { tier: 'words', reason: reasonOf(used) } : null;
@@ -120,10 +171,6 @@ export function matchFuzzy(
 ): FieldsMatch | null {
   const words = searchWords(query);
   if (words.length === 0) return null;
-  const used = matchWords(
-    words,
-    fields,
-    (word, field) => containsWord(word, field) || isTypoOf(word, field.value),
-  );
+  const used = matchWords(words, fields, resemblesWord);
   return used ? { tier: 'fuzzy', reason: reasonOf(used) } : null;
 }

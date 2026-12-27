@@ -2,7 +2,6 @@ import {
   compactSearchText,
   matchFuzzy,
   matchLiteral,
-  searchWords,
 } from './purchase-order-search-match.js';
 
 const FIELDS = [
@@ -64,6 +63,30 @@ describe('purchase order search rules (AUT-3296)', () => {
 
   it('folds umlauts and drops separators', () => {
     expect(compactSearchText('Öl-Filter / GRÖSSER')).toBe('olfiltergrosser');
-    expect(searchWords('  PO  2026 - ')).toEqual(['po', '2026']);
+  });
+
+  it.each([
+    ['PO-2026-0106', 'PO-106'],
+    ['PO-2026-0106', 'PO 106'],
+    ['PO-2026-0106', 'po/106'],
+    ['DO-E 123', 'DOE123'],
+    ['DO-E 123', 'do-e123'],
+    ['DOE123', 'DO-E 123'],
+    ['GU-EL 12', 'GUEL12'],
+    ['Größer', 'groesser'],
+  ])(
+    'WHEN %s is searched as "%s" THEN separators do not decide',
+    (value, query) => {
+      expect(matchLiteral(query, [{ value }])).not.toBeNull();
+    },
+  );
+
+  it('WHEN a hyphenated number has parts in different values THEN it does not match', () => {
+    expect(
+      matchLiteral('PO-4711', [
+        { value: 'PO-2026-0002' },
+        { value: 'LS-4711' },
+      ]),
+    ).toBeNull();
   });
 });

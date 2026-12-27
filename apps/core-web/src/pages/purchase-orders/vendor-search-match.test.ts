@@ -12,7 +12,7 @@ const found = (search: string, rows: string[][]) => {
 }
 
 describe('createVendorSearchFilter (AUT-3296)', () => {
-  it.each(['Helle', 'parts hella', 'PARTS  HELLA', 'vend hel', 'VENDHEL', 'kd55'])('finds Hella Parts by "%s"', (search) => {
+  it.each(['Helle', 'parts hella', 'PARTS-HELLA', 'vend hel', 'VENDHEL', 'kd55'])('finds Hella Parts by "%s"', (search) => {
     expect(found(search, [hella, mahle])).toEqual(['Hella Parts'])
   })
 
@@ -23,6 +23,10 @@ describe('createVendorSearchFilter (AUT-3296)', () => {
   it('forgives no typo in numbers and keeps every row for an empty search', () => {
     expect(found('KD-56', [hella, mahle])).toEqual([])
     expect(found('  ', [hella, mahle])).toHaveLength(2)
+  })
+
+  it.each(['DOE123', 'do-e123', 'DO E 123'])('finds the number "DO-E 123" by "%s"', (search) => {
+    expect(found(search, [['Nord', 'DO-E 123'], mahle])).toEqual(['Nord'])
   })
 
   it('treats umlaut spellings as equal', () => {

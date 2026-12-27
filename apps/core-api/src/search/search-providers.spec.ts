@@ -2921,7 +2921,7 @@ describe('document numbers without prefix (AUT-2679)', () => {
     },
   );
 
-  it.each(['2026-0106', '26-0106', 'PO 106'])(
+  it.each(['2026-0106', '26-0106', 'PO 106', 'PO-106'])(
     'purchase_order: "%s" finds the order by its number',
     async (q) => {
       const { prisma } = createPrismaMock({

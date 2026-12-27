@@ -58,4 +58,27 @@ describe('searchPurchaseOrders (AUT-3296)', () => {
       calls.find((call) => call.table === 'purchaseReceipt')?.where,
     ).toMatchObject({ reversed_at: null });
   });
+
+  it.each([
+    ['Hella', ['po-0'], false],
+    ['Helle', ['po-1'], false],
+    ['Hellx', ['po-0', 'po-1'], true],
+  ])(
+    'WHEN "%s" is searched THEN similar suppliers show only without a literal hit',
+    async (query, ids, fuzzy) => {
+      const [literal, similar] = orders(2);
+      const { db } = fakeDb({
+        purchaseOrder: [literal, { ...similar, vendor_id: 'v-2' }],
+        vendor: [
+          { id: 'v-1', name: 'Hella Licht' },
+          { id: 'v-2', name: 'Helle Teile' },
+        ],
+      });
+
+      const hits = await searchPurchaseOrders(db, scope, query);
+
+      expect(hits.map((hit) => hit.id)).toEqual(ids);
+      expect(hits.every((hit) => hit.fuzzy === fuzzy)).toBe(true);
+    },
+  );
 });

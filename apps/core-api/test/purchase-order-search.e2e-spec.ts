@@ -79,6 +79,22 @@ describe('Purchase order search (AUT-3296 e2e)', () => {
         order_number: 'PO-2026-0003',
       },
     });
+    // One edit away from "Hella": shows for "Hella" only if similar hits were mixed in.
+    const similar = await prisma.vendor.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Helle Teile',
+        email: `helle-${tenantId}@example.test`,
+      },
+    });
+    await prisma.purchaseOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        vendor_id: similar.id,
+        order_number: 'PO-2026-0004',
+      },
+    });
     const item = await prisma.purchaseOrderItem.create({
       data: {
         tenant_id: tenantId,
@@ -244,11 +260,18 @@ describe('Purchase order search (AUT-3296 e2e)', () => {
     expect(await palette('LS-9999')).toEqual([]);
   });
 
-  it('WHEN a word is similar to one supplier and literal in another THEN only the literal hit shows', async () => {
-    const rows = await cursorRows('Hella');
-    expect(rows.map((row) => row.order_number)).toEqual(['PO-2026-0003']);
-    expect((await palette('Hella'))[0].fuzzy).toBeUndefined();
-  });
+  it.each([
+    ['Hella', 'PO-2026-0003'],
+    ['Helle', 'PO-2026-0004'],
+  ])(
+    'WHEN "%s" is one edit from another supplier THEN only the literal hit shows',
+    async (search, orderNumber) => {
+      const rows = await cursorRows(search);
+      expect(rows.map((row) => row.order_number)).toEqual([orderNumber]);
+      const hits = await palette(search);
+      expect(hits.map((hit) => hit.title)).toEqual([orderNumber]);
+    },
+  );
 
   it('WHEN the receipt is reversed THEN its delivery note no longer finds the order', async () => {
     await createTenantAwarePrisma(
