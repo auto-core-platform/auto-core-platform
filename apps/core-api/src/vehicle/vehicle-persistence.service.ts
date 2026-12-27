@@ -76,10 +76,6 @@ const OPEN_PICKERL_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.IN_PROGRESS,
 ];
 
-function withoutIds(ids: readonly string[]) {
-  return ids.length > 0 ? { id: { notIn: [...ids] } } : {};
-}
-
 @Injectable()
 export class VehiclePersistenceService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
@@ -438,10 +434,9 @@ export class VehiclePersistenceService {
   async findPickerlLatestOutcomeMatches(
     tenantId: string,
     outcome: 'NO_ANSWER' | 'DECLINED',
-    excludedLogIds: readonly string[] = [],
   ): Promise<{ vehicleId: string; dueMonth: string | null }[]> {
     const withOutcome = await this.prisma.pickerlContactLog.findMany({
-      where: { tenant_id: tenantId, outcome, ...withoutIds(excludedLogIds) },
+      where: { tenant_id: tenantId, outcome, former_keeper: false },
       distinct: ['vehicle_id'],
       select: { vehicle_id: true },
     });
@@ -452,7 +447,7 @@ export class VehiclePersistenceService {
       where: {
         tenant_id: tenantId,
         vehicle_id: { in: withOutcome.map((row) => row.vehicle_id) },
-        ...withoutIds(excludedLogIds),
+        former_keeper: false,
       },
       orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
       distinct: ['vehicle_id', 'due_month'],
@@ -461,21 +456,6 @@ export class VehiclePersistenceService {
     return latest
       .filter((row) => row.outcome === outcome)
       .map((row) => ({ vehicleId: row.vehicle_id, dueMonth: row.due_month }));
-  }
-
-  /** Contacts with someone who is no longer the keeper of the vehicle: the list ignores them (AUT-3671). */
-  async findPickerlFormerKeeperLogIds(tenantId: string): Promise<string[]> {
-    const rows = await this.prisma.pickerlContactLog.findMany({
-      where: { tenant_id: tenantId },
-      select: {
-        id: true,
-        customer_id: true,
-        vehicle: { select: { customer_id: true } },
-      },
-    });
-    return rows
-      .filter((row) => row.customer_id !== row.vehicle.customer_id)
-      .map((row) => row.id);
   }
 
   /** Customers with a phone consent ledger entry for the Pickerl/service purposes. */
@@ -509,14 +489,13 @@ export class VehiclePersistenceService {
   async findPickerlFollowUpDueMatches(
     tenantId: string,
     day: string,
-    excludedLogIds: readonly string[] = [],
   ): Promise<{ vehicleId: string; dueMonth: string | null }[]> {
     const dueUntil = new Date(`${day}T00:00:00.000Z`);
     const withFollowUp = await this.prisma.pickerlContactLog.findMany({
       where: {
         tenant_id: tenantId,
         follow_up_on: { lte: dueUntil },
-        ...withoutIds(excludedLogIds),
+        former_keeper: false,
       },
       distinct: ['vehicle_id'],
       select: { vehicle_id: true },
@@ -528,7 +507,7 @@ export class VehiclePersistenceService {
       where: {
         tenant_id: tenantId,
         vehicle_id: { in: withFollowUp.map((row) => row.vehicle_id) },
-        ...withoutIds(excludedLogIds),
+        former_keeper: false,
       },
       orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
       distinct: ['vehicle_id', 'due_month'],

@@ -20,7 +20,7 @@ function HistoryEntry({ entry }: { entry: PickerlContactEntry }) {
       </p>
       {entry.note ? <p className="break-words">{entry.note}</p> : null}
       {entry.follow_up_on ? (
-        <p className="text-muted-foreground">{t('followUp.resubmission', { date: formatDate(entry.follow_up_on) })}</p>
+        <p className="text-muted-foreground">{t('pickerlDue.followUpLabel', { date: formatDate(entry.follow_up_on) })}</p>
       ) : null}
     </li>
   )

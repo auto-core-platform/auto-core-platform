@@ -94,12 +94,10 @@ export class VehiclePickerlDueService {
         : query.contacted === 'declined'
           ? 'DECLINED'
           : null;
-    const formerKeeperLogIds = await this.findFormerKeeperLogIds(query, scope);
     const contactedOutcomeMatches = outcome
       ? await this.persistence.findPickerlLatestOutcomeMatches(
           scope.tenantId,
           outcome,
-          formerKeeperLogIds,
         )
       : undefined;
     const followUpDueMatches =
@@ -107,7 +105,6 @@ export class VehiclePickerlDueService {
         ? await this.persistence.findPickerlFollowUpDueMatches(
             scope.tenantId,
             toViennaDayString(today),
-            formerKeeperLogIds,
           )
         : undefined;
     const phoneConsentVehicleIds = await this.findPhoneConsentVehicleIds(
@@ -131,7 +128,6 @@ export class VehiclePickerlDueService {
         contactedDays: query.contactedDays,
         search: VehiclePickerlQueryBuilder.buildSearchWhere(query.search),
         contactedDueMonths,
-        formerKeeperLogIds,
         contactedOutcomeMatches,
         followUpDue: query.followUp === 'due' ? true : undefined,
         followUpDueMatches,
@@ -144,17 +140,6 @@ export class VehiclePickerlDueService {
     );
     const rows = await this.enrichDueRows(ranked.ids, query, scope, today);
     return { rows, total: ranked.total };
-  }
-
-  /** Only the contact filters read contact logs. */
-  private async findFormerKeeperLogIds(
-    query: VehiclePickerlQuery,
-    scope: VehiclePickerlScope,
-  ): Promise<string[] | undefined> {
-    if (!query.contacted && query.followUp !== 'due') {
-      return undefined;
-    }
-    return this.persistence.findPickerlFormerKeeperLogIds(scope.tenantId);
   }
 
   /** Vehicles whose site may call the keeper: ledger candidates, checked by the consent rules. */

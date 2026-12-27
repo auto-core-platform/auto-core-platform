@@ -5623,6 +5623,8 @@ model PickerlContactLog {
   actor_member_id   String?
   actor_member      TenantMember?           @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
   created_at        DateTime                @default(now())
+  /// AUT-3671: the contacted customer is no longer the keeper of the vehicle. Kept by DB triggers, see migration aut3671; never write it.
+  former_keeper     Boolean                 @default(false)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, follow_up_on], map: "idx_pickerl_contact_logs_tenant_follow_up")

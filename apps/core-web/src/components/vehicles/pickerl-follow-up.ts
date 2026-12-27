@@ -31,14 +31,15 @@ function followUpField(touched: string | null, open: string): string | null | un
 /** Note and follow-up day of the contact dialog; the open follow-up is prefilled (AUT-3671). */
 export function useFollowUpDraft(history?: { open_follow_up_on: string | null }): FollowUpDraft {
   const [note, setNote] = useState('')
-  const [touched, setFollowUpOn] = useState<string | null>(null)
+  const [touched, setTouched] = useState<string | null>(null)
   const open = history?.open_follow_up_on ?? ''
   const today = followUpInDays(0)
   return {
     note,
     setNote,
     followUpOn: touched ?? open,
-    setFollowUpOn,
+    // Clearing before the open follow-up has loaded is no removal of it.
+    setFollowUpOn: (iso) => setTouched(iso || (history ? iso : null)),
     minFollowUpOn: open && open < today ? open : today,
     fields: { note: note.trim() || undefined, follow_up_on: followUpField(touched, open) },
   }

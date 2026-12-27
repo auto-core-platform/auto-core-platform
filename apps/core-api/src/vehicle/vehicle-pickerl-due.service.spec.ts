@@ -7,7 +7,6 @@ describe('VehiclePickerlDueService', () => {
   const today = new Date('2026-10-13T12:00:00.000Z');
   let persistence: {
     findPickerlContactDueMonths: jest.Mock;
-    findPickerlFormerKeeperLogIds: jest.Mock;
     findPickerlFollowUpDueMatches: jest.Mock;
     findPhoneConsentCandidateVehicles: jest.Mock;
     findPickerlDueRankedPage: jest.Mock;
@@ -69,7 +68,6 @@ describe('VehiclePickerlDueService', () => {
   beforeEach(() => {
     persistence = {
       findPickerlContactDueMonths: jest.fn().mockResolvedValue([]),
-      findPickerlFormerKeeperLogIds: jest.fn().mockResolvedValue([]),
       findPickerlFollowUpDueMatches: jest.fn().mockResolvedValue([]),
       findPhoneConsentCandidateVehicles: jest.fn().mockResolvedValue([]),
       findPickerlDueRankedPage: jest.fn(),
@@ -172,7 +170,6 @@ describe('VehiclePickerlDueService', () => {
           contactedDays: 7,
           search: null,
           contactedDueMonths: [],
-          formerKeeperLogIds: [],
           hiddenVehicles: [],
           onlyHidden: false,
         },
@@ -298,7 +295,6 @@ describe('VehiclePickerlDueService', () => {
         expect(persistence.findPickerlFollowUpDueMatches).toHaveBeenCalledWith(
           tenantId,
           '2026-10-13',
-          [],
         );
         expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
           tenantId,
@@ -351,7 +347,6 @@ describe('VehiclePickerlDueService', () => {
         expect(persistence.findPickerlFollowUpDueMatches).toHaveBeenCalledWith(
           tenantId,
           '2026-10-14',
-          [],
         );
       });
     });
@@ -441,7 +436,11 @@ describe('VehiclePickerlDueService', () => {
 
   describe('contact history and open follow-up (AUT-3671)', () => {
     const contactScope = { tenantId, activeSiteId: siteId, userId: null };
-    const vehicle = { ...overdueVehicle, customer_id: 'keeper-new', site_id: null };
+    const vehicle = {
+      ...overdueVehicle,
+      customer_id: 'keeper-new',
+      site_id: null,
+    };
     const log = (
       id: string,
       customerId: string,
@@ -582,7 +581,6 @@ describe('VehiclePickerlDueService', () => {
       persistence.findPickerlContactLogs.mockResolvedValue([
         log('old', 'keeper-old', '2026-10-10', 'Alter Halter'),
       ]);
-      persistence.findPickerlFormerKeeperLogIds.mockResolvedValue(['old']);
 
       const { rows } = await service.listDuePage(
         { followUp: 'due' },
@@ -599,12 +597,6 @@ describe('VehiclePickerlDueService', () => {
       expect(persistence.findPickerlFollowUpDueMatches).toHaveBeenCalledWith(
         tenantId,
         '2026-10-13',
-        ['old'],
-      );
-      expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
-        tenantId,
-        expect.objectContaining({ formerKeeperLogIds: ['old'] }),
-        page,
       );
     });
   });

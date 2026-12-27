@@ -19,9 +19,9 @@ const ROW = {
   follow_up_on: null,
 }
 
-/** Mocks the list (honouring `followUp=due` like the API: day <= today), the contact history and the contact POST. */
 type ContactHistory = { data: Array<Record<string, unknown>>; open_follow_up_on: string | null }
 
+/** Mocks the list (honouring `followUp=due` like the API: day <= today), the contact history and the contact POST. */
 async function mockPickerl(page: Page, opts: { today: string; postStatus?: number; history?: ContactHistory }) {
   const state = { today: opts.today, row: { ...ROW } as Record<string, unknown>, bodies: [] as ContactBody[], followUpParams: [] as Array<string | null> }
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
@@ -116,6 +116,14 @@ for (const viewport of [
 
     if (viewport.name === '375') {
       test('WHEN the dialog is opened for a contacted vehicle THEN history and open follow-up fit at 375 px', async ({ page }, testInfo) => {
+        const problems: string[] = []
+        page.on('console', (message) => {
+          if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+        })
+        page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+        page.on('response', (response) => {
+          if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+        })
         await page.clock.setFixedTime(new Date('2026-12-09T09:00:00Z'))
         const entry = {
           id: 'log-1',
@@ -136,6 +144,7 @@ for (const viewport of [
         await expect(page.getByRole('button', { name: 'Speichern' })).toBeInViewport()
         expect(await history.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
         await testInfo.attach('pickerl-contact-dialog-history-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+        expect(problems).toEqual([])
       })
     }
 
