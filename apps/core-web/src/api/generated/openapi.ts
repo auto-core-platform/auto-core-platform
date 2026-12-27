@@ -18025,6 +18025,8 @@ export interface components {
             cost_type?: components["schemas"]["PurchaseCostType"] | null;
             /** @example 10.00 */
             line_total: string;
+            /** @description Rounding to the total on the document; no VAT. */
+            is_rounding?: boolean;
             /**
              * @description Billed goods of this line that are not delivered yet.
              * @example 4
@@ -18237,6 +18239,8 @@ export interface components {
         PostPurchaseInvoiceDto: {
             /** @description Confirms posting although the bill total differs from the document total. */
             acknowledgeTotalDifference?: boolean;
+            /** @description Adds a rounding line so the total equals the document total (difference up to 0.05). */
+            roundToDocumentTotal?: boolean;
             differences?: components["schemas"]["PurchaseInvoiceDifferenceChoiceDto"][];
         };
         CancelPurchaseInvoiceDto: {
