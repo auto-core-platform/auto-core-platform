@@ -982,6 +982,7 @@
     "MCP_SESSION_LIMIT_REACHED": "Mcp session limit reached.",
     "MEASUREMENT_CONFLICT": "Measurement conflict.",
     "MECHANIC_ATTENDANCE_REQUIRED": "You are not clocked in. Clock in first.",
+    "MECHANIC_ORDER_CLOSED": "The order is closed. Contact the office.",
     "MECHANIC_TASK_PARTS_OPEN": "Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.",
     "MESSAGE_INCOMPLETE": "The outbox row has no sender name, subject or body",
     "MESSAGE_INVALID": "The outbox row has a value that is unsafe in an email header",

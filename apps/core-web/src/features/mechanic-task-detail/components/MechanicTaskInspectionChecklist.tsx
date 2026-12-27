@@ -49,6 +49,7 @@ export function MechanicTaskInspectionChecklist({
     <WorkshopTaskInspectionChecklistView
       checklist={checklistQuery.data}
       readOnly={readOnly}
+      readOnlyAsText
       touchFriendly
       onSave={saveItem}
     />

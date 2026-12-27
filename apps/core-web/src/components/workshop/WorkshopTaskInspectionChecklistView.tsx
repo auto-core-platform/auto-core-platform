@@ -36,6 +36,8 @@ export type InspectionChecklistViewLabels = {
 type Props = {
   checklist: InspectionChecklistData;
   readOnly?: boolean;
+  /** Read-only rows show the verdict and note as text instead of disabled controls. */
+  readOnlyAsText?: boolean;
   /** Locks the controls while a server-confirmed save runs; optimistic callers leave it unset. */
   saving?: boolean;
   /** When true, pass/fail and note controls meet the 44px tablet touch target. */
@@ -89,6 +91,28 @@ function ItemLabel({ label, error }: { label: string; error?: string }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** A finished record: the stored verdict and note, without any control (AUT-3203). */
+function RecordedItemRow({ item, labels }: { item: InspectionItem; labels: InspectionChecklistViewLabels }) {
+  const { t } = useTranslation("workshop");
+  const verdict =
+    item.passed === null
+      ? t("inspection.checklist.unset")
+      : item.passed
+        ? labels.passButton
+        : labels.failButton;
+  return (
+    <li data-inspection-item={item.id} className="grid gap-1 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
+      <span className="text-sm">{item.label_snapshot}</span>
+      <span className={item.passed === false ? "text-sm font-semibold text-destructive" : "text-sm font-semibold"}>
+        {verdict}
+      </span>
+      {item.notes ? (
+        <p className="break-words text-sm text-muted-foreground sm:col-span-2">{item.notes}</p>
+      ) : null}
+    </li>
   );
 }
 
@@ -245,6 +269,7 @@ function PassAllButton({
 export function WorkshopTaskInspectionChecklistView({
   checklist,
   readOnly = false,
+  readOnlyAsText = false,
   saving = false,
   touchFriendly = false,
   labels,
@@ -297,19 +322,23 @@ export function WorkshopTaskInspectionChecklistView({
         onPassAll={onPassAll}
       />
       <ul ref={listRef} className="space-y-2">
-        {checklist.items.map((item) => (
-          <InspectionItemRow
-            key={item.id}
-            item={item}
-            note={noteOf(item)}
-            labels={resolvedLabels}
-            readOnly={readOnly}
-            saving={saving}
-            touchFriendly={touchFriendly}
-            attempted={showRequiredErrors}
-            onSave={(values) => onSave(item.id, values)}
-          />
-        ))}
+        {checklist.items.map((item) =>
+          readOnly && readOnlyAsText ? (
+            <RecordedItemRow key={item.id} item={item} labels={resolvedLabels} />
+          ) : (
+            <InspectionItemRow
+              key={item.id}
+              item={item}
+              note={noteOf(item)}
+              labels={resolvedLabels}
+              readOnly={readOnly}
+              saving={saving}
+              touchFriendly={touchFriendly}
+              attempted={showRequiredErrors}
+              onSave={(values) => onSave(item.id, values)}
+            />
+          ),
+        )}
       </ul>
     </section>
   );

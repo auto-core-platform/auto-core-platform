@@ -1786,6 +1786,7 @@
       "hint": "Editierbare Start-Checkliste, keine Rechtsliste.",
       "ok": "OK",
       "defect": "Mangel",
+      "unset": "Nicht geprüft",
       "okAria": "OK: {{label}}",
       "defectAria": "Mangel: {{label}}",
       "noteAria": "Notiz: {{label}}",
