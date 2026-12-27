@@ -23,7 +23,11 @@ import {
   findSkuHolder,
   isUniqueViolation,
 } from './catalog-item-sku.js';
-import { onlyVisibleCatalogItems } from './catalog-item-lifecycle.js';
+import {
+  deactivationMarks,
+  onlyVisibleCatalogItems,
+} from './catalog-item-lifecycle.js';
+import { findChainEndIds } from './inventory-chain-ends.js';
 import { findSimilarSkuItems } from './catalog-item-similar-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
@@ -695,27 +699,47 @@ export class InventoryService {
     };
   }
 
-  /** Chain end per superseded part of a result page; parts without a usable end are left out. */
+  /**
+   * Chain end per superseded part of a result page. A part without a usable end is left out, also when the end is
+   * deactivated without stock, which search and pickers do not offer (AUT-3143).
+   */
   private async loadChainEnds(
     items: CatalogItemWithStocksAndBrand[],
     context: InventoryContext,
   ) {
-    const ends = await Promise.all(
-      items
-        .filter((item) => item.superseded_by)
-        .map(async (item) => ({
-          id: item.id,
-          end: await this.findChainEnd(item, context),
-        })),
+    const endIds = await findChainEndIds(
+      this.prisma,
+      context.tenantId,
+      items,
+      MAX_SUPERSESSION_HOPS,
     );
-    return new Map(ends.flatMap(({ id, end }) => (end ? [[id, end]] : [])));
+    if (!endIds.size) return new Map<string, CatalogItemWithStocksAndBrand>();
+    const rows: CatalogItemWithStocksAndBrand[] =
+      await this.prisma.catalogItem.findMany({
+        where: {
+          tenant_id: context.tenantId,
+          id: { in: [...new Set(endIds.values())] },
+        },
+        include: buildCatalogItemInclude(context.tenantId, context.siteId),
+      });
+    const usable = new Map(
+      rows
+        .filter((row) => {
+          const marks = deactivationMarks(row);
+          return !marks.inactive || marks.discontinued;
+        })
+        .map((row) => [row.id, row]),
+    );
+    return new Map(
+      [...endIds].flatMap(([startId, endId]) => {
+        const end = usable.get(endId);
+        return end ? [[startId, end]] : [];
+      }),
+    );
   }
 
-  /**
-   * Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end.
-   * Null for a loop, a missing link or a chain longer than the hop limit.
-   */
-  private async findChainEnd(
+  /** Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end. */
+  private async resolveAvailableSuccessor(
     start: CatalogItemWithStocksAndBrand,
     context: InventoryContext,
   ) {
@@ -733,15 +757,7 @@ export class InventoryService {
       if (!next) return null;
       current = next;
     }
-    return current.superseded_by ? null : current;
-  }
-
-  private async resolveAvailableSuccessor(
-    start: CatalogItemWithStocksAndBrand,
-    context: InventoryContext,
-  ) {
-    const current = await this.findChainEnd(start, context);
-    if (!current) return null;
+    if (current.superseded_by) return null;
     const totals = this.atpService.sumAtp(
       filterAtpStocks(current.stocks, context.siteId).map(toAtpStockInput),
       {

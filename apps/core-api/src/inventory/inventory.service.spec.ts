@@ -806,58 +806,109 @@ describe('InventoryService', () => {
     });
 
     describe('part search with successors (AUT-3369)', () => {
-      const search = async (first: ReturnType<typeof row>) => {
-        mockPrismaService.catalogItem.findMany.mockResolvedValue([first]);
-        mockPrismaService.catalogItem.count.mockResolvedValue(1);
-        const result = await service.findAll({ withSuccessors: true });
-        return result.data[0];
+      type Row = ReturnType<typeof row> & {
+        deactivated_at?: Date;
+        _count?: { stocks: number };
       };
+      type ReadArgs = {
+        where: { tenant_id: string; id?: { in: string[] } };
+        select?: object;
+      };
+      const reads = () =>
+        mockPrismaService.catalogItem.findMany.mock.calls.map(
+          (call) => call[0] as ReadArgs,
+        );
+
+      /** The page holds `page`; the chain reads answer from `stored` by id. */
+      const search = async (page: Row[], stored: Row[], asked = true) => {
+        mockPrismaService.catalogItem.findMany.mockReset();
+        mockPrismaService.catalogItem.findMany.mockImplementation(
+          async (args: ReadArgs) => {
+            const ids = args.where.id?.in;
+            if (!ids) return page;
+            const found = stored.filter((part) => ids.includes(part.id));
+            return args.select
+              ? found.map((part) => ({
+                  id: part.id,
+                  superseded_by_id: part.superseded_by?.id ?? null,
+                }))
+              : found;
+          },
+        );
+        mockPrismaService.catalogItem.count.mockResolvedValue(page.length);
+        const result = await service.findAll({ withSuccessors: asked });
+        return result.data;
+      };
+      const successorOf = (hit: object) =>
+        (hit as { successor_item?: { id: string } }).successor_item;
 
       it('WHEN a hit is superseded THEN it carries the chain end with stock and price, tenant-scoped', async () => {
-        const fm = mockPrismaService.catalogItem.findFirst;
-        fm.mockResolvedValueOnce(row('b', '06J-Q', 'c')).mockResolvedValueOnce(
-          row('c', '06J-B', null, 25),
+        const [hit] = await search(
+          [row('a', '06J-C', 'b', 3)],
+          [row('b', '06J-Q', 'c'), row('c', '06J-B', null, 25)],
         );
-
-        const hit = await search(row('a', '06J-C', 'b', 3));
 
         expect(hit).toMatchObject({ sku: '06J-C', quantity_available: 3 });
-        expect(hit).toHaveProperty(
-          'successor_item',
-          expect.objectContaining({
-            id: 'c',
-            sku: '06J-B',
-            quantity_available: 25,
-            price: 10,
-          }),
-        );
-        for (const call of fm.mock.calls) {
-          expect(call[0].where.tenant_id).toBe('tenant-1');
+        expect(successorOf(hit)).toMatchObject({
+          id: 'c',
+          sku: '06J-B',
+          quantity_available: 25,
+          price: 10,
+        });
+        for (const read of reads()) {
+          expect(read.where.tenant_id).toBe('tenant-1');
         }
       });
 
-      it('WHEN the chain is a loop THEN the hit comes without a successor and nothing fails', async () => {
-        mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(
-          row('b', 'B', 'a'),
-        );
+      it('WHEN more hits are superseded THEN the number of queries stays the same', async () => {
+        const stored = [row('m', 'M', 'end'), row('end', 'END', null, 1)];
+        const page = (count: number) =>
+          Array.from({ length: count }, (_, i) => row(`a${i}`, `A${i}`, 'm'));
 
-        const hit = await search(row('a', 'A', 'b'));
+        await search(page(1), stored);
+        const forOne = reads().length;
+        const hits = await search(page(10), stored);
+
+        expect(reads()).toHaveLength(forOne);
+        expect(hits.map((hit) => successorOf(hit)?.id)).toEqual(
+          Array(10).fill('end'),
+        );
+        expect(mockPrismaService.catalogItem.findFirst).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['without stock is not offered', 0, undefined],
+        ['with stock left stays offered', 1, 'b'],
+      ])(
+        'WHEN the chain end is deactivated THEN one %s',
+        async (_label, stocks, expected) => {
+          const end = {
+            ...row('b', 'B', null, stocks),
+            deactivated_at: new Date(),
+            _count: { stocks },
+          };
+
+          const [hit] = await search([row('a', 'A', 'b')], [end]);
+
+          expect(successorOf(hit)?.id).toBe(expected);
+        },
+      );
+
+      it('WHEN the chain is a loop THEN the hit comes without a successor and nothing fails', async () => {
+        const [hit] = await search(
+          [row('a', 'A', 'b')],
+          [row('b', 'B', 'a'), row('a', 'A', 'b')],
+        );
 
         expect(hit).toMatchObject({ sku: 'A' });
         expect(hit).not.toHaveProperty('successor_item');
       });
 
-      it('WHEN successors are not asked for THEN no chain is walked', async () => {
-        mockPrismaService.catalogItem.findMany.mockResolvedValue([
-          row('a', 'A', 'b'),
-        ]);
-        mockPrismaService.catalogItem.count.mockResolvedValue(1);
-        mockPrismaService.catalogItem.findFirst.mockClear();
+      it('WHEN successors are not asked for THEN no chain is read', async () => {
+        const [hit] = await search([row('a', 'A', 'b')], [], false);
 
-        const result = await service.findAll({});
-
-        expect(result.data[0]).not.toHaveProperty('successor_item');
-        expect(mockPrismaService.catalogItem.findFirst).not.toHaveBeenCalled();
+        expect(hit).not.toHaveProperty('successor_item');
+        expect(reads()).toHaveLength(1);
       });
     });
   });
