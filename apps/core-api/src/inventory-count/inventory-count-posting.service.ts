@@ -307,35 +307,28 @@ async function assertFourEyes(
   }
 }
 
-/** AUT-3164: writes the unit value of every counted item onto its lines, one statement per distinct value. */
-async function freezeLineValues(
+/** Rows per INSERT when posting writes the unit values. */
+const FREEZE_BATCH_SIZE = 2_000;
+
+/**
+ * AUT-3164: keeps the unit value of every counted item with the count. Inserted in chunks: average
+ * costs have four decimals, so one update per distinct value would be one statement per item.
+ */
+async function freezeItemValues(
   tx: Prisma.TransactionClient,
   tenantId: string,
   countId: string,
   costs: ReadonlyMap<string, CountUnitCost>,
 ): Promise<void> {
-  const itemsByValue = new Map<
-    string,
-    { cost: CountUnitCost; itemIds: string[] }
-  >();
-  for (const [itemId, cost] of costs) {
-    const key = `${cost.unitCost.toString()}|${cost.valueSource}`;
-    const group = itemsByValue.get(key) ?? { cost, itemIds: [] };
-    group.itemIds.push(itemId);
-    itemsByValue.set(key, group);
-  }
-  for (const { cost, itemIds } of itemsByValue.values()) {
-    await tx.inventoryCountLine.updateMany({
-      where: {
+  for (const chunk of chunkArray([...costs], FREEZE_BATCH_SIZE)) {
+    await tx.inventoryCountItemValue.createMany({
+      data: chunk.map(([itemId, cost]) => ({
         tenant_id: tenantId,
         count_id: countId,
-        counted_qty: { not: null },
-        catalog_item_id: { in: itemIds },
-      },
-      data: {
-        posted_unit_value: cost.unitCost,
-        posted_value_source: cost.valueSource,
-      },
+        catalog_item_id: itemId,
+        unit_value: cost.unitCost,
+        value_source: cost.valueSource,
+      })),
     });
   }
 }
@@ -432,7 +425,7 @@ export class InventoryCountPostingService {
           })),
         );
       }
-      await freezeLineValues(tx, tenantId, countId, costs);
+      await freezeItemValues(tx, tenantId, countId, costs);
       await this.ledger.recordTransactions(
         plan.rows.map((row) => {
           const cost = costs.get(row.itemId)!;

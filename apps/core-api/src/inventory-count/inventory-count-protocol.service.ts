@@ -32,6 +32,7 @@ import {
 
 const PROTOCOL_INCLUDE = {
   ...INVENTORY_COUNT_ACTOR_INCLUDE,
+  item_values: true,
   site: {
     select: { name: true, legal_entity: { select: { name: true } } },
   },
@@ -47,7 +48,7 @@ type ProtocolCount = Prisma.InventoryCountGetPayload<{
   include: typeof PROTOCOL_INCLUDE;
 }>;
 type ProtocolCountLine = ProtocolCount['lines'][number];
-/** Unit value by line id. */
+/** Unit values by a key: line id, item id or `itemId|locationId`. */
 type Values = ReadonlyMap<string, ProtocolValue>;
 
 /** AUT-3164: the stocktake protocol as a standalone record for accounting and audit. */
@@ -147,30 +148,18 @@ export class InventoryCountProtocolService {
     count: ProtocolCount,
     valuation: ProtocolValuation,
   ): Promise<Values> {
-    if (valuation === 'FIXED') {
-      return new Map(
-        count.lines.flatMap((line) =>
-          line.posted_unit_value && line.posted_value_source
-            ? [
-                [
-                  line.id,
-                  {
-                    unitValue: line.posted_unit_value,
-                    valueSource: line.posted_value_source,
-                  },
-                ] as const,
-              ]
-            : [],
-        ),
-      );
-    }
-    // NOT_RECORDED: posted before lines kept their value, so only the booked differences are known.
+    // NOT_RECORDED: posted before counts kept their values, so only the booked differences are known.
     const byKey =
       valuation === 'NOT_RECORDED'
         ? toProtocolValues(
             await findBookedUnitCosts(this.prisma, access, count.count_number),
           )
-        : await this.currentValues(access, count.lines);
+        : byLineKey(
+            count.lines,
+            valuation === 'FIXED'
+              ? fixedValues(count)
+              : await this.currentValues(access, count.lines),
+          );
     return new Map(
       count.lines.flatMap((line) => {
         const value = byKey.get(
@@ -181,31 +170,50 @@ export class InventoryCountProtocolService {
     );
   }
 
+  /** Unit values by item id, as of now. */
   private async currentValues(
     access: CountAccess,
     lines: readonly ProtocolCountLine[],
   ): Promise<Values> {
-    const resolved = await this.costs.resolve(
-      this.prisma,
-      access.tenantId,
-      access.siteId,
-      lines.map((line) => line.catalog_item_id),
-    );
-    const byItem = toProtocolValues(resolved);
-    return new Map(
-      lines.flatMap((line) => {
-        const value = byItem.get(line.catalog_item_id);
-        return value
-          ? [
-              [
-                lineCostKey(line.catalog_item_id, line.location_id),
-                value,
-              ] as const,
-            ]
-          : [];
-      }),
+    return toProtocolValues(
+      await this.costs.resolve(
+        this.prisma,
+        access.tenantId,
+        access.siteId,
+        lines.map((line) => line.catalog_item_id),
+      ),
     );
   }
+}
+
+/** Unit values by item id, as fixed at posting. */
+function fixedValues(count: ProtocolCount): Values {
+  return new Map(
+    count.item_values.map((row) => [
+      row.catalog_item_id,
+      { unitValue: row.unit_value, valueSource: row.value_source },
+    ]),
+  );
+}
+
+/** Spreads per-item values over the lines, keyed by `itemId|locationId`. */
+function byLineKey(
+  lines: readonly ProtocolCountLine[],
+  byItem: Values,
+): Values {
+  return new Map(
+    lines.flatMap((line) => {
+      const value = byItem.get(line.catalog_item_id);
+      return value
+        ? [
+            [
+              lineCostKey(line.catalog_item_id, line.location_id),
+              value,
+            ] as const,
+          ]
+        : [];
+    }),
+  );
 }
 
 function toProtocolValues(costs: ReadonlyMap<string, CountUnitCost>): Values {
@@ -227,9 +235,7 @@ function orderKey(line: ProtocolCountLine) {
 
 function valuationOf(count: ProtocolCount): ProtocolValuation {
   if (count.status !== InventoryCountStatus.POSTED) return 'PROVISIONAL';
-  return count.lines.some((line) => line.posted_unit_value !== null)
-    ? 'FIXED'
-    : 'NOT_RECORDED';
+  return count.item_values.length > 0 ? 'FIXED' : 'NOT_RECORDED';
 }
 
 function headerOf(count: ProtocolCount) {

@@ -313,10 +313,10 @@ describe('Inventory count (e2e)', () => {
     const stored = await createTenantAwarePrisma(
       prisma,
       tenantId,
-    ).inventoryCountLine.findFirstOrThrow({
+    ).inventoryCountItemValue.findFirstOrThrow({
       where: { count_id: completed.id },
     });
-    expect(stored.posted_unit_value?.toString()).toBe('4.5');
+    expect(stored.unit_value.toString()).toBe('4.5');
 
     await createTenantAwarePrisma(prisma, tenantId).catalogItem.update({
       where: { id: itemId },
@@ -351,7 +351,7 @@ describe('Inventory count (e2e)', () => {
     });
   });
 
-  it('AUT-3164: accounting reads the values, sales gets none, TECH and other sites get nothing', async () => {
+  it('AUT-3164: accounting reads the values, sales gets none, TECH gets nothing', async () => {
     const completed = await countedAndCompleted(8);
     await act(completed.id, 'post', 200);
 
@@ -373,7 +373,6 @@ describe('Inventory count (e2e)', () => {
 
     const tech = await memberBearer(TenantMemberRole.TECH);
     await protocol(completed.id, tech, 403);
-    await protocol(randomUUID(), `Bearer ${adminToken}`, 404);
   });
 
   it('AUT-3164: a count that is not completed has no protocol', async () => {
@@ -1649,7 +1648,7 @@ describe('Inventory count (e2e)', () => {
       .expect(400);
   });
 
-  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post and preview', async () => {
+  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post, preview and protocol', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const mainSite = await tenantPrisma.site.findFirstOrThrow({
       where: { id: siteId },
@@ -1686,6 +1685,7 @@ describe('Inventory count (e2e)', () => {
     await act(foreign[1].id, 'complete', 404);
     await act(foreign[2].id, 'post', 404);
     await preview(foreign[2].id, 404);
+    await protocol(foreign[2].id, `Bearer ${adminToken}`, 404);
 
     const after = await tenantPrisma.inventoryCount.findMany({
       where: { site_id: otherSite.id },
