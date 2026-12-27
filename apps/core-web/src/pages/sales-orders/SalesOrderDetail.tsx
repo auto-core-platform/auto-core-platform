@@ -139,6 +139,18 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+/** Line actions of the read-only lines: picking stays open with an invoice draft, until it is issued. */
+function useSalesOrderLinePickHandlers(order: SalesOrder) {
+  const access = useAccess()
+  const releasePicks = useSalesOrderReleasePicksHandler()
+  const pickLine = useSalesOrderPickHandler()
+  const canRelease = order.status !== 'INVOICED' && order.status !== 'CANCELLED' && canUpdateSalesOrder(access)
+  return {
+    onReleaseLine: canRelease ? (itemId: string) => releasePicks(order.id, itemId) : undefined,
+    onPickLine: canRelease && !isSalesOrderIssued(order) ? (itemId: string) => pickLine(order.id, itemId) : undefined,
+  }
+}
+
 function SalesOrderItemsWithPicking({
   order,
   onBlockedChange,
@@ -147,23 +159,15 @@ function SalesOrderItemsWithPicking({
   onBlockedChange: (blocked: boolean) => void
 }) {
   const access = useAccess()
-  const releasePicks = useSalesOrderReleasePicksHandler()
-  const pickLine = useSalesOrderPickHandler()
   const cancelled = order.status === 'CANCELLED'
-  const canRelease = order.status !== 'INVOICED' && !cancelled && canUpdateSalesOrder(access)
-  // Picking stays open with an invoice draft, until it is issued.
-  const canPick = canRelease && !isSalesOrderIssued(order)
+  const lineHandlers = useSalesOrderLinePickHandlers(order)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
     return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
       {!isSalesOrderEditable(order) && !cancelled && <SalesOrderLockedNotice />}
-      <SalesOrderItemsCard
-        order={order}
-        onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
-        onPickLine={canPick ? (itemId) => pickLine(order.id, itemId) : undefined}
-      />
+      <SalesOrderItemsCard order={order} {...lineHandlers} />
     </div>
   )
 }

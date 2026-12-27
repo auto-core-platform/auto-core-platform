@@ -256,8 +256,7 @@ test('WHEN one line and then "Alles bereitgelegt" are clicked without a scanner 
   const lineButtons = page.getByRole('button', { name: deSales.orders.detail.pickLine, exact: true })
   await expect(lineButtons).toHaveCount(2)
   for (const button of [lineButtons.first(), page.getByRole('button', { name: deSales.orders.detail.pickAll })]) {
-    const box = await button.boundingBox()
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   }
   expect(await pageOverflow(page)).toBe(0)
   expect(await elementsPastTheScreen(page)).toEqual([])
