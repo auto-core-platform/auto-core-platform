@@ -332,6 +332,70 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     expect(line.part_execution_status).toBe('CANCELLED');
   });
 
+  it('WHEN time is billed with a staged part THEN its box waits for return, also once invoiced', async () => {
+    const { orderId, taskId } = await startedOrder();
+    const binId = await location('BOX-BIN', 'bin');
+    const toteId = await location('BOX-TOTE', 'staging_tote');
+    const { lineId, itemId } = await catalogPartLine(taskId, 'BOX-3202');
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: itemId,
+        location_id: binId,
+        quantity_on_hand: 5,
+      },
+    });
+    await staffPost(`/api/workshop/orders/${orderId}/pick-parts`, {
+      destinationLocationId: toteId,
+      items: [{ workshopTaskLineItemId: lineId, quantity: 1 }],
+    }).expect(201);
+    await abort(orderId, { ...billTime, returnLocationId: binId }).expect(200);
+    await staffPost(`/api/workshop/orders/${orderId}/create-invoice`).expect(
+      201,
+    );
+
+    const listed = async () => {
+      const res = await http()
+        .get('/api/workshop/pick-list?pageSize=100')
+        .set('Authorization', admin)
+        .set('x-tenant-id', tenantId)
+        .set('x-site-id', siteId)
+        .expect(200);
+      return (
+        res.body as { data: Array<{ id: string; pick_stage: string | null }> }
+      ).data.find((row) => row.id === orderId);
+    };
+    expect((await listed())?.pick_stage).toBe('RETURN');
+    // The full box is taken: another order cannot be picked into it.
+    const other = await startedOrder();
+    const next = await catalogPartLine(other.taskId, 'BOX-3202-B');
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: next.itemId,
+        location_id: binId,
+        quantity_on_hand: 5,
+      },
+    });
+    const pickNext = () =>
+      staffPost(`/api/workshop/orders/${other.orderId}/pick-parts`, {
+        destinationLocationId: toteId,
+        items: [{ workshopTaskLineItemId: next.lineId, quantity: 1 }],
+      });
+    const refused = await pickNext().expect(409);
+    expect(refused.body.code).toBe('STAGING_TOTE_OCCUPIED');
+
+    await staffPost(`/api/workshop/orders/${orderId}/pick-box-returned`).expect(
+      200,
+    );
+
+    expect(await listed()).toBeUndefined();
+    expect((await stateOf(orderId)).order.staging_location_id).toBeNull();
+    await pickNext().expect(201);
+  });
+
   it('WHEN a line is partly issued THEN stopping is refused', async () => {
     const { orderId, taskId } = await startedOrder();
     const { lineId } = await catalogPartLine(taskId, 'PARTLY-3202');
