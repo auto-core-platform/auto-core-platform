@@ -57,8 +57,7 @@ export default function GewaehrleistungDueList() {
         <DueScopeLine name={scope.scopeName} />
       </PageHeader>
       <SiteFilter sites={scope.sites} activeSiteId={scope.activeSiteId} value={scope.siteFilter} onChange={scope.setSiteFilter} />
-      {/* Due resubmissions are listed whatever their end day, so the period does not apply. */}
-      {stand === 'FOLLOW_UP_DUE' ? null : <WindowSelect value={windowDays} onChange={setWindowDays} />}
+      <WindowSelect value={windowDays} stand={stand} onChange={setWindowDays} />
       <FollowUpStandFilter value={stand} onChange={setStand} />
       <DataTable
         columns={columns}
