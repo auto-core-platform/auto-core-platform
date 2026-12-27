@@ -30,6 +30,26 @@ const ITEM_CHUNK = 5_000;
 
 type ItemLabel = { id: string; sku: string; name: string; unit: string };
 
+function stichtag(requested: string | undefined, today: string): string {
+  const date = requested ?? today;
+  if (date > today) {
+    throw new BadRequestException('date must not be in the future');
+  }
+  return date;
+}
+
+function toLateDto(
+  late: ReturnType<typeof sumLateDifferences>,
+): InventoryValueReportDto['lateCountDifferences'] {
+  return (
+    late && {
+      quantity: late.quantity.toString(),
+      value: late.value.toFixed(2),
+      unvaluedCount: late.unvaluedCount,
+    }
+  );
+}
+
 /** Report rows, by item name and then part number. */
 function toRows(
   lines: readonly ValueLine[],
@@ -79,10 +99,7 @@ export class InventoryValueService {
     now: Date = new Date(),
   ): Promise<InventoryValueReportDto> {
     const today = viennaToday(now);
-    const date = query.date ?? today;
-    if (date > today) {
-      throw new BadRequestException('date must not be in the future');
-    }
+    const date = stichtag(query.date, today);
     const scope = await this.resolveScope(query);
     const siteId = query.siteId ?? null;
     const stockSiteIds = siteId ? [siteId] : scope.entitySiteIds;
@@ -118,11 +135,7 @@ export class InventoryValueService {
       rows: toRows(lines, items),
       totalValue: total.toFixed(2),
       unvaluedCount: lines.filter((line) => line.value === null).length,
-      lateCountDifferences: late && {
-        quantity: late.quantity.toString(),
-        value: late.value.toFixed(2),
-        unvaluedCount: late.unvaluedCount,
-      },
+      lateCountDifferences: toLateDto(late),
       totalValueWithLate: total.add(late?.value ?? 0).toFixed(2),
     };
   }

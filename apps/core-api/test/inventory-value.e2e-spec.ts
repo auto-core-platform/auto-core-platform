@@ -122,7 +122,9 @@ describe('Stock value at a Stichtag (e2e)', () => {
         .post(`/api/inventory-counts${path}`)
         .set('Authorization', admin)
         .send(body);
-    const created = await post('', { scope: 'SITE', effectiveDate }).expect(201);
+    const created = await post('', { scope: 'SITE', effectiveDate }).expect(
+      201,
+    );
     const { id } = created.body as { id: string };
     const opened = await post(`/${id}/open`).expect(200);
     const [line] = (opened.body as { lines: { id: string }[] }).lines;
@@ -266,7 +268,8 @@ describe('Stock value at a Stichtag (e2e)', () => {
   });
 
   it('WHEN the date is in the future or malformed THEN 400', async () => {
-    for (const date of [addCalendarDays(today, 1), '2026-02-30']) {
+    const noSuchDay = `${today.slice(0, 4)}-02-30`;
+    for (const date of [addCalendarDays(today, 1), noSuchDay]) {
       await http()
         .get('/api/inventory-value')
         .query({ date })
