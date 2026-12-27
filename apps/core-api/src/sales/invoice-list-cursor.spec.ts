@@ -291,6 +291,7 @@ describe('invoice list cursor helpers', () => {
           expect.objectContaining({ vehicle: expect.anything() }),
           expect.objectContaining({ sales_order: expect.anything() }),
           expect.objectContaining({ workshop_order: expect.anything() }),
+          expect.objectContaining({ items: expect.anything() }),
         ],
       }),
       { OR: [{ status: { in: ['PAID'] } }] },
@@ -318,6 +319,60 @@ describe('invoice list cursor helpers', () => {
       );
     },
   );
+
+  const orOf = (search: string) =>
+    buildInvoiceListWhere('tenant-1', { search }, NOW).OR ?? [];
+
+  it.each(['%', '_'])(
+    'WHEN the search is %s THEN it is matched as a normal character (AUT-3331)',
+    (search) => {
+      const or = JSON.stringify(orOf(search));
+      expect(or).toContain(JSON.stringify(`\\${search}`));
+      expect(or).not.toContain(JSON.stringify(search));
+    },
+  );
+
+  it('WHEN the search is a VIN fragment with O THEN the tenant vehicle VIN is searched (AUT-3331)', () => {
+    expect(orOf('TYDEMO00001')).toContainEqual({
+      vehicle: {
+        is: {
+          tenant_id: 'tenant-1',
+          OR: expect.arrayContaining([
+            { vin: { contains: 'TYDEMO00001', mode: 'insensitive' } },
+          ]),
+        },
+      },
+    });
+  });
+
+  it('WHEN the search is a date THEN the invoice date is matched (AUT-3331)', () => {
+    expect(orOf('20.12.2026')).toContainEqual({
+      date_day: new Date('2026-12-20T00:00:00.000Z'),
+    });
+  });
+
+  it('WHEN the search is a word THEN the line text of the tenant is searched, not for two characters (AUT-3331)', () => {
+    expect(orOf('Kindersitz')).toContainEqual({
+      items: {
+        some: {
+          tenant_id: 'tenant-1',
+          description: { contains: 'Kindersitz', mode: 'insensitive' },
+        },
+      },
+    });
+    expect(JSON.stringify(orOf('ab'))).not.toContain('description');
+  });
+
+  it('WHEN numbers were matched without separators THEN their ids are part of the search (AUT-3331)', () => {
+    const where = buildInvoiceListWhere(
+      'tenant-1',
+      { search: 'RE20260077' },
+      NOW,
+      [],
+      ['inv-77'],
+    );
+    expect(where.OR).toContainEqual({ id: { in: ['inv-77'] } });
+  });
 });
 
 describe('withUnsentFlag (AUT-3332)', () => {

@@ -5,6 +5,7 @@ import { type MechanicTaskDetail, useCompleteTask, usePauseTask, useStartTask, u
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import type { PauseReason, SwitchReason } from '../types'
+import { type ShowUndoableSuccess, useTaskUndoToast } from './useTaskUndoToast'
 
 export type UseTaskLifecycleOptions = {
   taskId: string
@@ -44,6 +45,7 @@ export interface ExecuteTaskStartParams {
   /** Reloads the task after a 409 so the running task shows up; the switch dialog opens afterwards. */
   refetch?: () => Promise<unknown>
   onOtherTaskRunning?: () => void
+  showUndoable: ShowUndoableSuccess
 }
 
 export async function executeTaskStart({
@@ -54,10 +56,11 @@ export async function executeTaskStart({
   onStarted,
   refetch,
   onOtherTaskRunning,
+  showUndoable,
 }: ExecuteTaskStartParams): Promise<void> {
   try {
     await startTask.mutateAsync({ taskId, clockIn })
-    toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskStarted', { ns: 'workshop' }))
+    showUndoable(i18n.t('mechanic.taskDetail.lifecycle.toast.taskStarted', { ns: 'workshop' }), taskId, 'START')
     onStarted?.()
   } catch (error: unknown) {
     // Attendance is also a 409: check its code first so it is not read as "another task runs".
@@ -140,6 +143,9 @@ export interface ExecuteTaskCompleteParams {
   refetch?: () => Promise<unknown>
   /** Runs when a retry cannot succeed: parts are open or the order's estimate is not approved. */
   onFailure?: () => void
+  showUndoable: ShowUndoableSuccess
+  /** Runs after the completion was taken back. */
+  onUndone?: () => void
 }
 
 export async function executeTaskComplete({
@@ -149,11 +155,18 @@ export async function executeTaskComplete({
   onSuccess,
   refetch,
   onFailure,
+  showUndoable,
+  onUndone,
 }: ExecuteTaskCompleteParams): Promise<void> {
   if (!(await saveNotesFirst(flushPendingNotes, onFailure))) return
   try {
     await completeTask.mutateAsync({ taskId })
-    toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleted', { ns: 'workshop' }))
+    showUndoable(
+      i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleted', { ns: 'workshop' }),
+      taskId,
+      'COMPLETE',
+      onUndone,
+    )
     onSuccess()
   } catch (error: unknown) {
     const code = getErrorCode(error)
@@ -180,6 +193,7 @@ interface RetrySwitchAsStartParams {
   /** Also book "Kommen" with the start (AUT-1492). */
   clockIn?: boolean
   onAttendanceRequired?: () => void
+  showUndoable: ShowUndoableSuccess
 }
 
 async function retrySwitchAsStart({
@@ -190,12 +204,13 @@ async function retrySwitchAsStart({
   onSuccess,
   clockIn,
   onAttendanceRequired,
+  showUndoable,
 }: RetrySwitchAsStartParams): Promise<void> {
   setSwitchRetrying(true)
   try {
     await refetch()
     await startTask.mutateAsync({ taskId, clockIn })
-    toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskStarted', { ns: 'workshop' }))
+    showUndoable(i18n.t('mechanic.taskDetail.lifecycle.toast.taskStarted', { ns: 'workshop' }), taskId, 'START')
     onSuccess()
   } catch (startError: unknown) {
     if (onAttendanceRequired && getErrorCode(startError) === MECHANIC_ATTENDANCE_REQUIRED) {
@@ -232,6 +247,7 @@ export interface ExecuteTaskSwitchParams {
   clockIn?: boolean
   /** Runs instead of the error toast when the server refused because the mechanic is not clocked in. */
   onAttendanceRequired?: () => void
+  showUndoable: ShowUndoableSuccess
 }
 
 export async function executeTaskSwitch({
@@ -245,6 +261,7 @@ export async function executeTaskSwitch({
   onSuccess,
   clockIn,
   onAttendanceRequired,
+  showUndoable,
 }: ExecuteTaskSwitchParams): Promise<void> {
   if (!(await saveNotesFirst(flushPendingNotes, onSuccess))) return
   setSwitchRetrying(false)
@@ -254,7 +271,7 @@ export async function executeTaskSwitch({
       taskId,
       payload: { previousPauseReason: reason, clockIn },
     })
-    toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskSwitched', { ns: 'workshop' }))
+    showUndoable(i18n.t('mechanic.taskDetail.lifecycle.toast.taskSwitched', { ns: 'workshop' }), taskId, 'START')
     onSuccess()
   } catch (error: unknown) {
     // Attendance is also a 409: check its code first so it is not read as "another task runs".
@@ -271,6 +288,7 @@ export async function executeTaskSwitch({
         onSuccess,
         clockIn,
         onAttendanceRequired,
+        showUndoable,
       })
       return
     }
@@ -313,6 +331,7 @@ export function useTaskLifecycle({
   const switchTask = useSwitchTask()
   const pauseTask = usePauseTask()
   const completeTask = useCompleteTask()
+  const showUndoable = useTaskUndoToast()
 
   const [pauseDialogOpen, setPauseDialogOpen] = useState(false)
   const [switchDialogOpen, setSwitchDialogOpen] = useState(false)
@@ -341,6 +360,7 @@ export function useTaskLifecycle({
     await executeTaskStart({
       taskId,
       startTask,
+      showUndoable,
       refetch,
       onOtherTaskRunning: openSwitchDialog,
       onAttendanceRequired: () => askClockIn(false),
@@ -363,6 +383,7 @@ export function useTaskLifecycle({
         reason: selectedSwitchReason,
         switchTask,
         startTask,
+        showUndoable,
         refetch,
         flushPendingNotes: flushNotes,
         setSwitchRetrying,
@@ -378,6 +399,7 @@ export function useTaskLifecycle({
     await executeTaskStart({
       taskId,
       startTask,
+      showUndoable,
       refetch,
       clockIn: true,
       onStarted: () => setClockInStartOpen(false),
@@ -397,6 +419,7 @@ export function useTaskLifecycle({
       reason: selectedSwitchReason,
       switchTask,
       startTask,
+      showUndoable,
       refetch,
       flushPendingNotes: flushNotes,
       setSwitchRetrying,
@@ -423,6 +446,8 @@ export function useTaskLifecycle({
     await executeTaskComplete({
       taskId,
       completeTask,
+      showUndoable,
+      onUndone: () => setJustCompleted(false),
       flushPendingNotes: flushNotes,
       refetch,
       onFailure: () => setCompleteDialogOpen(false),

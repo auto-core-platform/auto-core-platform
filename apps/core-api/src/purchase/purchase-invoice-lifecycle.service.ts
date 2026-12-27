@@ -28,6 +28,8 @@ import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 import { resolvePostingDate } from './purchase-posting-date.js';
+import { revalueStockForBill } from './purchase-invoice-revaluation.js';
+import { reverseBillRevaluation } from '../inventory/inventory-revaluation.js';
 import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import {
   assertBillPeriodOpen,
@@ -216,6 +218,7 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
+      await revalueStockForBill(tx, tenantId, id, invoice.legal_entity_id);
       await applyBilledCosts(tx, tenantId, id);
       return { success: true };
     });
@@ -304,6 +307,7 @@ export class PurchaseInvoiceLifecycleService {
       });
       await releaseOrderQuantities(tx, tenantId, lines);
       await markCostsEstimatedAgain(tx, tenantId, id);
+      await reverseBillRevaluation(tx, tenantId, id);
 
       const result = await tx.purchaseInvoice.updateMany({
         where: {
@@ -505,6 +509,7 @@ export class PurchaseInvoiceLifecycleService {
 
       await releaseOrderQuantities(tx, tenantId, original.lines);
       await markCostsEstimatedAgain(tx, tenantId, original.id);
+      await reverseBillRevaluation(tx, tenantId, original.id);
 
       return created;
     });

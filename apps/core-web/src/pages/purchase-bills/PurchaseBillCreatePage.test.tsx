@@ -5,6 +5,7 @@ import PurchaseBillCreatePage from './PurchaseBillCreatePage'
 import * as vendorApi from '@/api/vendors'
 
 vi.mock('@/api/vendors')
+vi.mock('@/api/usePurchaseInvoices', () => ({ usePurchaseInvoice: () => ({ data: undefined }) }))
 vi.mock('@/components/purchase-bills/PurchaseBillForm', () => ({
   PurchaseBillForm: ({ initialVendorId, initialReceiptId }: { initialVendorId?: string; initialReceiptId?: string }) => (
     <>

@@ -165,6 +165,7 @@ const LIST_FILTERS: Array<{ source: string; path: string; field: string; value: 
   { source: 'purchase-bills', path: '/purchase-bills', field: 'status', value: 'POSTED', apiParam: 'status' },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'due', value: 'overdue', apiParam: 'due' },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'vendorId', value: 'v-1', apiParam: 'vendorId' },
+  { source: 'purchase-bills', path: '/purchase-bills', field: 'document', value: 'missing', apiParam: 'document' },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'vendor_invoice_number', value: 'R-1', client: true },
   { source: 'invoices', path: '/sales/invoices', field: 'status', value: 'OVERDUE', apiParam: 'status' },
   { source: 'purchase-orders', path: '/purchase-orders', field: 'status', value: 'DRAFT', apiParam: 'status' },

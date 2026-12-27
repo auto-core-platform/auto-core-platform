@@ -74,3 +74,15 @@ export class SwitchTaskDto extends StartTaskDto {
   @IsIn(SWITCH_PAUSE_REASONS)
   previousPauseReason!: MechanicSwitchPreviousPauseReason;
 }
+
+const UNDO_ACTIONS = ['START', 'COMPLETE'] as const;
+
+export class UndoTaskActionDto {
+  @ApiProperty({
+    enum: UNDO_ACTIONS,
+    description:
+      'The action to take back: START covers a switch, COMPLETE a completion.',
+  })
+  @IsIn(UNDO_ACTIONS)
+  action!: (typeof UNDO_ACTIONS)[number];
+}

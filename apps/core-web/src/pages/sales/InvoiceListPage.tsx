@@ -246,6 +246,8 @@ export default function InvoiceListPage() {
         bypassSkeleton={pending.rows.length !== data.length}
         saveViewTitle={t('invoices.list.saveViewTitle')}
         searchPlaceholder={t('invoices.list.searchPlaceholder')}
+        suggestionType="customer"
+        suggestionsApplySearch
         toolbarFilters={
           <>
             <DataTableStatusQuickFilters

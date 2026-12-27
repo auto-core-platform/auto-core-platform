@@ -86,6 +86,7 @@ import { Button } from '@/components/ui/button'
 import { LineVatField, type LineVat } from '@/components/workshop/LineVatField'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
+import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import {
@@ -670,6 +671,7 @@ function TaskLineItemRow({
             readOnly={readOnly}
             onChange={(vat) => updateLineItemVat(item.id, vat)}
           />
+          <LineSupplyInfo lineId={item.id} />
           <CoreLineControls item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           {item.type === 'LABOR' && (

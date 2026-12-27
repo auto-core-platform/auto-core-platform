@@ -121,11 +121,11 @@ export function useSendPurchaseOrder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, "send"],
-    mutationFn: async (input: { id: string; recipientEmail: string; language: "de" | "en" }) => {
+    mutationFn: async (input: { id: string; recipientEmail: string; language: "de" | "en"; resend?: boolean }) => {
       const res = await fetchWithAuth(`${PO_API}/${input.id}/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipientEmail: input.recipientEmail, language: input.language }),
+        body: JSON.stringify({ recipientEmail: input.recipientEmail, language: input.language, resend: input.resend }),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.sendFailed"));
@@ -133,6 +133,27 @@ export function useSendPurchaseOrder() {
       return res.json();
     },
     onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    },
+  });
+}
+
+/** AUT-3294: notes that the vendor was told about a change or cancellation on the phone. */
+export function useSupplierInformedByPhone() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "supplier-informed"],
+    mutationFn: async (id: string) => {
+      const res = await fetchWithAuth(`${PO_API}/${id}/supplier-informed`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.sendFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
     },
@@ -195,11 +216,11 @@ export function useUpdatePODeliveryDate() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, "update-delivery-date"],
-    mutationFn: async ({ id, expectedDeliveryDate }: { id: string; expectedDeliveryDate: string | null }) => {
+    mutationFn: async ({ id, ...body }: { id: string; expectedDeliveryDate: string | null; confirmDeliveryDate?: boolean }) => {
       const res = await fetchWithAuth(`${PO_API}/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expectedDeliveryDate }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.updateDeliveryFailed"));
