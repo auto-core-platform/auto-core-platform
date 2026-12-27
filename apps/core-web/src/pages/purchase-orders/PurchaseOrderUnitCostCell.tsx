@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useUpdatePOItem } from "@/api/purchase-orders";
@@ -14,6 +14,47 @@ type UnitCostCellProps = {
   item: PurchaseOrderItem;
   editable: boolean;
 };
+
+function UnitCostDraft({
+  inputRef,
+  itemId,
+  draft,
+  onDraft,
+  onCommit,
+  onCancel,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  itemId: string;
+  draft: string;
+  onDraft: (text: string) => void;
+  onCommit: (fromBlur?: boolean) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation("finance");
+  const { t: tCommon } = useTranslation("common");
+  const errorId = `po-cost-error-${itemId}`;
+  const precisionError = hasTooManyPriceDecimals(draft) ? tCommon("inputErrors.unitPriceDecimals") : null;
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <Input
+        ref={inputRef}
+        inputMode="decimal"
+        aria-label={t("purchaseOrders.detail.editCost")}
+        value={draft}
+        {...fieldInvalidProps(errorId, precisionError)}
+        aria-invalid={parseUnitPrice(draft) === null || undefined}
+        onChange={(e) => onDraft(e.target.value)}
+        onBlur={() => onCommit(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onCommit();
+          else if (e.key === "Escape") onCancel();
+        }}
+        className="ml-auto h-11 w-28 text-right"
+      />
+      <FieldError id={errorId} message={precisionError} />
+    </span>
+  );
+}
 
 /** A cost taken over without a price on the delivery note stays marked until the supplier bill sets it (AUT-4595). */
 export function UnitCostCell(props: UnitCostCellProps) {
@@ -32,7 +73,6 @@ function UnitCostValue({
   item,
   editable,
 }: UnitCostCellProps) {
-  const { t: tCommon } = useTranslation("common");
   const { t } = useTranslation("finance");
   const updateItem = useUpdatePOItem();
   const [draft, setDraft] = useState<string | null>(null);
@@ -97,27 +137,15 @@ function UnitCostValue({
   };
 
   if (draft !== null) {
-    const errorId = `po-cost-error-${item.id}`;
-    const precisionError = hasTooManyPriceDecimals(draft) ? tCommon("inputErrors.unitPriceDecimals") : null;
     return (
-      <span className="inline-flex flex-col items-end gap-1">
-      <Input
-        ref={inputRef}
-        inputMode="decimal"
-        aria-label={t("purchaseOrders.detail.editCost")}
-        value={draft}
-        {...fieldInvalidProps(errorId, precisionError)}
-        aria-invalid={parseUnitPrice(draft) === null || undefined}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => commit(true)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
-          else if (e.key === "Escape") close();
-        }}
-        className="ml-auto h-11 w-28 text-right"
+      <UnitCostDraft
+        inputRef={inputRef}
+        itemId={item.id}
+        draft={draft}
+        onDraft={setDraft}
+        onCommit={commit}
+        onCancel={close}
       />
-      <FieldError id={errorId} message={precisionError} />
-      </span>
     );
   }
 
