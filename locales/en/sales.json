@@ -411,6 +411,8 @@
         "short_other": "{{available}} available, {{missing}} short",
         "location": "Bin {{location}}"
       },
+      "supersededBy": "Replaced by {{sku}},",
+      "takeOldPart": "Take old part {{sku}}",
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "fieldAria": "{{field}}: {{label}}",

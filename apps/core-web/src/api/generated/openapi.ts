@@ -17233,6 +17233,55 @@ export interface components {
             id: string;
             sku: string;
         };
+        InventoryItemResponseDto: {
+            id: string;
+            /** @description Deactivated part */
+            inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
+            sku: string;
+            name: string;
+            brand: string;
+            brand_id?: number | null;
+            revenue_group_id?: number | null;
+            /** @description AUT-644: set only if true. */
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            /** @description AUT-644: set only if true. */
+            is_starter_battery?: boolean;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
+            price: number;
+            cost_price?: number | null;
+            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
+            /** @enum {string} */
+            status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
+            quantity_available: number;
+            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
+            availability_clamped?: boolean;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
+            warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
+            default_location?: string | null;
+            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
+            /** @description Minimum stock at the active site. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site. */
+            refill_to?: number | null;
+            /** Format: int64 */
+            revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain as a full part; only when asked for (part search of sales orders) */
+            successor_item?: components["schemas"]["InventoryItemResponseDto"];
+        };
         InventoryAvailableSuccessorDto: {
             id: string;
             sku: string;
@@ -17300,6 +17349,8 @@ export interface components {
             on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain as a full part; only when asked for (part search of sales orders) */
+            successor_item?: components["schemas"]["InventoryItemResponseDto"];
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
             ean: string | null;
@@ -17373,53 +17424,6 @@ export interface components {
         PaginatedResponseDto: {
             data: Record<string, never>[];
             meta: components["schemas"]["PaginationMetaDto"];
-        };
-        InventoryItemResponseDto: {
-            id: string;
-            /** @description Deactivated part */
-            inactive?: boolean;
-            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
-            discontinued?: boolean;
-            sku: string;
-            name: string;
-            brand: string;
-            brand_id?: number | null;
-            revenue_group_id?: number | null;
-            /** @description AUT-644: set only if true. */
-            is_exchange_part?: boolean;
-            core_charge_net?: string | null;
-            /** @description AUT-644: set only if true. */
-            is_starter_battery?: boolean;
-            /** @description Vendors supplying the brand; only set when notVendorId is used. */
-            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
-            price: number;
-            cost_price?: number | null;
-            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
-            /** @enum {string} */
-            status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
-            quantity_available: number;
-            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
-            availability_clamped?: boolean;
-            /** @description Unit of measure (pcs, l, m, kg, set) */
-            unit: string;
-            warehouse_location: string | null;
-            /** @description Available quantity on the shown bin (warehouse filter aware). */
-            warehouse_location_quantity?: number | null;
-            /** @description Further bins with available stock. */
-            warehouse_location_more?: number;
-            default_location?: string | null;
-            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
-            /** @description Minimum stock at the active site. */
-            min_stock?: number | null;
-            /** @description Stock to refill up to at the active site. */
-            refill_to?: number | null;
-            /** Format: int64 */
-            revision: number;
-            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
-            quantity_on_order?: number;
-            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
-            /** @description Direct successor (only set for superseded items) */
-            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: {
             /** @description Exchange part (Austauschteil): a core charge line is proposed. */
@@ -39592,6 +39596,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 sortField?: "sku" | "name" | "price";
                 vendorId?: string;
+                /** @description Adds `successor_item` to superseded parts; offset pagination only. */
+                withSuccessors?: boolean;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

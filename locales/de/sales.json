@@ -411,6 +411,8 @@
         "short_other": "verfügbar {{available}}, {{missing}} fehlen",
         "location": "Lagerplatz {{location}}"
       },
+      "supersededBy": "Ersetzt durch {{sku}},",
+      "takeOldPart": "Altes Teil {{sku}} nehmen",
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "fieldAria": "{{field}}: {{label}}",
