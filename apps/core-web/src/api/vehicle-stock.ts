@@ -127,6 +127,8 @@ export type VehicleStockAgeReportFilters = {
   bucket?: VehicleStockAgeBucket
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
+  /** Only one company (legal entity). */
+  legalEntityId?: string
   sort?: string
   q?: string
   page?: number
@@ -136,6 +138,8 @@ export type VehicleStockMarginReportFilters = {
   from: string
   to: string
   siteId?: string
+  /** Only sales invoiced by this company (legal entity). */
+  legalEntityId?: string
   /** Only sales of this salesperson (employee id). */
   sellerEmployeeId?: string
   sort?: string

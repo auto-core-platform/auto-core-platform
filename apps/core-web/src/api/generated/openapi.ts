@@ -29739,6 +29739,8 @@ export interface components {
             calculated_profit: string | null;
             location: string | null;
             site_id: string | null;
+            /** @description Company of the row; only in a business with several. */
+            company_name?: string;
         };
         VehicleStockReportPaginationMetaDto: {
             total: number;
@@ -29756,6 +29758,14 @@ export interface components {
             over_90_cost_basis: string;
             over_90_share_percent: number | null;
         };
+        VehicleStockAgeCompanyTotalsDto: {
+            legal_entity_id: string;
+            name: string;
+            count: number;
+            cost_basis: string;
+            over_90_count: number;
+            over_90_cost_basis: string;
+        };
         VehicleStockAgeReportSummaryDto: {
             over_90_count: number;
             over_90_cost_basis: string;
@@ -29764,6 +29774,7 @@ export interface components {
                 [key: string]: number;
             };
             totals: components["schemas"]["VehicleStockAgeReportTotalsDto"];
+            by_company?: components["schemas"]["VehicleStockAgeCompanyTotalsDto"][];
         };
         VehicleStockAgeReportResponseDto: {
             data: components["schemas"]["VehicleStockAgeReportRowDto"][];
@@ -29799,6 +29810,8 @@ export interface components {
             site_id: string | null;
             seller_employee_id: string | null;
             seller_name: string | null;
+            /** @description Company of the row; only in a business with several. */
+            company_name?: string;
         };
         VehicleStockMarginSellerTotalsDto: {
             seller_employee_id: string | null;
@@ -29811,6 +29824,21 @@ export interface components {
         VehicleStockMarginTaxSchemeTotalsDto: {
             MARGIN: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             STANDARD: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+        };
+        VehicleStockMarginCompanyTotalsDto: {
+            count: number;
+            gross_margin_known_count: number;
+            gross_margin_unknown_count: number;
+            gross_margin_total: string;
+            gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            sale_price_average: string | null;
+            cost_basis_total: string;
+            cost_basis_average: string | null;
+            days_to_sell_average: string | null;
+            legal_entity_id: string;
+            name: string;
         };
         VehicleStockMarginReportTotalsDto: {
             count: number;
@@ -29829,6 +29857,7 @@ export interface components {
             };
             by_seller: components["schemas"]["VehicleStockMarginSellerTotalsDto"][];
             by_tax_scheme: components["schemas"]["VehicleStockMarginTaxSchemeTotalsDto"];
+            by_company?: components["schemas"]["VehicleStockMarginCompanyTotalsDto"][];
         };
         VehicleStockMarginReportResponseDto: {
             data: components["schemas"]["VehicleStockMarginReportRowDto"][];
@@ -55781,6 +55810,8 @@ export interface operations {
             query?: {
                 bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
                 inventory_role?: "USED" | "NEW" | "DEMO";
+                /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */
+                legalEntityId?: string;
                 limit?: number;
                 page?: number;
                 /** @description Search in plate, VIN, make and model */
@@ -55812,6 +55843,8 @@ export interface operations {
         parameters: {
             query: {
                 from: string;
+                /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */
+                legalEntityId?: string;
                 limit?: number;
                 page?: number;
                 /** @description Only sales of this salesperson (employee). */
