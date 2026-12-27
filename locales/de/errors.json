@@ -1356,6 +1356,7 @@
     "RESERVATION_DEPOSIT_RECEIPT_REQUIRED": "Bitte die Belegnummer der Kassa angeben.",
     "RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED": "An diesem Standort ist die Anzahlung nur per Überweisung möglich.",
     "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": "Bitte angeben, ob die Anzahlung zurückgezahlt wird oder als Guthaben bleibt.",
+    "RESERVATION_UNTIL_IN_PAST": "Die Reservierung kann nicht in der Vergangenheit enden.",
     "RESOURCE_AMBIGUOUS": "Die Angabe ist nicht eindeutig. Bitte treffen Sie eine Auswahl.",
     "RESOURCE_MISSING": "Für diese Angabe fehlt ein passender Eintrag.",
     "RESOURCE_NOT_FOUND": "Der Eintrag wurde nicht gefunden.",

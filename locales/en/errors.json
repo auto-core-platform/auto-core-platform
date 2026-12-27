@@ -1356,6 +1356,7 @@
     "RESERVATION_DEPOSIT_RECEIPT_REQUIRED": "Enter the receipt number of the cash register.",
     "RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED": "This site takes a deposit by bank transfer only.",
     "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": "Say whether the deposit is paid back or kept as credit.",
+    "RESERVATION_UNTIL_IN_PAST": "The reservation cannot end in the past.",
     "RESOURCE_AMBIGUOUS": "Multiple resources match. Please choose one.",
     "RESOURCE_MISSING": "No available resource found at the active site.",
     "RESOURCE_NOT_FOUND": "The record was not found.",

@@ -5831,6 +5831,10 @@
       "public": true,
       "params": []
     },
+    "RESERVATION_UNTIL_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "RESOURCE_AMBIGUOUS": {
       "public": true,
       "params": []

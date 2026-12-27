@@ -59,6 +59,7 @@ import {
   expectedReservationWhere,
   expiredReservationWhere,
   mapReservationHistory,
+  assertReservationUntilNotPast,
   reservationHistoryCustomerIds,
   reservationAuditParams,
   reservationChangedError,
@@ -832,6 +833,10 @@ export class VehicleStockQueryService {
       ? await this.resolveDestinationLot(tenantId, siteId, vehicle, dto)
       : undefined;
 
+    assertReservationUntilNotPast(
+      dto.reserved_for_customer_id,
+      dto.reserved_until,
+    );
     const event = reservationEvent(
       vehicle.reserved_for_customer_id,
       dto.reserved_for_customer_id,
