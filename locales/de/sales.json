@@ -555,8 +555,7 @@
       "validUntil": "Gültig bis",
       "validUntilOn": "Gültig bis {{date}}",
       "validityNeeded": "„Gültig bis“: heute oder später",
-      "createTitle": "Neues Angebot",
-      "createDescription": "Preise zusagen, ohne Bestand zu reservieren."
+      "createTitle": "Neues Angebot"
     }
   },
   "invoiceEditor": {

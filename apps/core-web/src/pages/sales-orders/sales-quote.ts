@@ -6,11 +6,6 @@ const DEFAULT_VALIDITY_DAYS = 14
 
 type QuoteState = Pick<SalesOrder, 'status' | 'quote_valid_until'>
 
-/** A parts quote (open or rejected): a price promise, not yet an order (AUT-3370). */
-export function isSalesQuoteStatus(status: SalesOrder['status']): boolean {
-  return status === 'QUOTE' || status === 'QUOTE_REJECTED'
-}
-
 /** The quote's last valid day (`YYYY-MM-DD`), or an empty string. */
 export function salesQuoteValidUntil(order: Pick<SalesOrder, 'quote_valid_until'>): string {
   return order.quote_valid_until?.slice(0, 10) ?? ''
@@ -30,4 +25,9 @@ export function defaultQuoteValidUntil(today: string = viennaToday()): string {
   const date = new Date(`${today}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + DEFAULT_VALIDITY_DAYS)
   return date.toISOString().slice(0, 10)
+}
+
+/** The validity a new order page starts with: set for `?quote=1` only. */
+export function initialQuoteValidUntil(searchParams: URLSearchParams): string | undefined {
+  return searchParams.get('quote') === '1' ? defaultQuoteValidUntil() : undefined
 }

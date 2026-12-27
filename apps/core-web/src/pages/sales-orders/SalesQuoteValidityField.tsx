@@ -1,14 +1,23 @@
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
+import { DateField } from '@/components/ui/date-field'
 import { FormControl, FormField, FormItem, FormLabel } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import { viennaToday } from '@/lib/remaining-days'
 import type { SalesOrderForm } from './sales-order-form'
 
 /** "Valid until" of a new quote. */
-export function SalesQuoteValidityField({ form, error }: { form: UseFormReturn<SalesOrderForm>; error: string | null }) {
+export function SalesQuoteValidityField({
+  form,
+  quote,
+}: {
+  form: UseFormReturn<SalesOrderForm>
+  /** `setUnreadable`: a half-typed date keeps the last full one in the form, so the page has to hold the save. */
+  quote: { isQuote: boolean; reason: string | null; setUnreadable: (unreadable: boolean) => void }
+}) {
   const { t } = useTranslation('sales')
+  if (!quote.isQuote) return null
+  const { reason: error, setUnreadable: onInvalidChange } = quote
   return (
     <FormField
       control={form.control}
@@ -19,13 +28,13 @@ export function SalesQuoteValidityField({ form, error }: { form: UseFormReturn<S
             {t('orders.quote.validUntil')} <span className="text-destructive" aria-hidden="true">*</span>
           </FormLabel>
           <FormControl>
-            <Input
-              {...field}
+            <DateField
               value={field.value ?? ''}
-              type="date"
-              min={viennaToday()}
+              onChange={field.onChange}
+              onInvalidChange={onInvalidChange}
+              minDate={viennaToday()}
               className="max-sm:min-h-11"
-              aria-required="true"
+              required
               aria-invalid={Boolean(error)}
             />
           </FormControl>

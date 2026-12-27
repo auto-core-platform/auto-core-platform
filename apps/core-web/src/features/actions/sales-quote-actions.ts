@@ -2,7 +2,8 @@ import type { TFunction } from 'i18next'
 import { ArrowRight, Ban, FileDown, Mail } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
-import { isSalesQuoteExpired, isSalesQuoteStatus } from '@/pages/sales-orders/sales-quote'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
+import { isSalesQuoteExpired } from '@/pages/sales-orders/sales-quote'
 import { canReadSalesOrder, canUpdateSalesOrder } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 

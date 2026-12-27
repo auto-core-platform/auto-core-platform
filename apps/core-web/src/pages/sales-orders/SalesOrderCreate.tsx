@@ -51,7 +51,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
-import { defaultQuoteValidUntil } from './sales-quote'
+import { initialQuoteValidUntil } from './sales-quote'
 import { SalesQuoteValidityField } from './SalesQuoteValidityField'
 import { useSalesQuoteDraft } from './useSalesQuoteDraft'
 import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
@@ -478,7 +478,6 @@ export default function SalesOrderCreate() {
   const [searchParams] = useSearchParams()
   const preselectedCustomerId = searchParams.get('customerId')
   const legacyDocNo = searchParams.get('legacyDocNo')
-  const isQuote = searchParams.get('quote') === '1'
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const { data: preselectedCustomer } = useCustomer(preselectedCustomerId || '')
 
@@ -488,13 +487,13 @@ export default function SalesOrderCreate() {
       vehicle_id: '',
       notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
       items: [],
-      quote_valid_until: isQuote ? defaultQuoteValidUntil() : undefined,
+      quote_valid_until: initialQuoteValidUntil(searchParams),
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
-  const quote = useSalesQuoteDraft(form, isQuote, hold.isHeld)
+  const quote = useSalesQuoteDraft(form, searchParams.get('quote') === '1', hold)
   const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(
     form,
     hold.toPayload,
@@ -503,7 +502,7 @@ export default function SalesOrderCreate() {
     quote.isHeld,
     payer.onSaveError,
   )
-  const doneReason = hold.reason ?? quote.reason
+  const { doneReason } = quote
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -534,8 +533,8 @@ export default function SalesOrderCreate() {
             </button>
           </Button>
         }
-        title={t(isQuote ? 'orders.quote.createTitle' : 'orders.create.title')}
-        description={t(isQuote ? 'orders.quote.createDescription' : 'orders.create.description')}
+        title={quote.title}
+        description={quote.orderOnly(t('orders.create.description'))}
         actions={<SalesOrderSaveState status={saveStatus} canRetry={hold.savesByItself} onRetry={() => void flush()} />}
       />
 
@@ -576,7 +575,7 @@ export default function SalesOrderCreate() {
                 )}
               />
               <SalesOrderVehicleField form={form} />
-              {isQuote && <SalesQuoteValidityField form={form} error={quote.reason} />}
+              <SalesQuoteValidityField form={form} quote={quote} />
               <SalesOrderCreatePayerBlock customer={selectedCustomer} block={payer.block} />
               <div className="mt-4">
                 <FormField

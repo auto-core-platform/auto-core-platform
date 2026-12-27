@@ -555,8 +555,7 @@
       "validUntil": "Valid until",
       "validUntilOn": "Valid until {{date}}",
       "validityNeeded": "Valid until: today or later",
-      "createTitle": "New quote",
-      "createDescription": "Promise prices without reserving stock."
+      "createTitle": "New quote"
     }
   },
   "invoiceEditor": {

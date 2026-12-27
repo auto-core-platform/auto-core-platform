@@ -6,7 +6,7 @@
 
 import type { SalesOrder } from '@/api/types'
 import { can, canAny, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
-import { isSalesQuoteStatus } from '@/pages/sales-orders/sales-quote'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 
 /** Work order and appointment creation (Cmd+K, phone Create button). Mechanics (TECH) stay in the mechanic shell. */
 export function canCreateWorkshopEntry(access: Access | null | undefined): boolean {

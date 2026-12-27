@@ -13,7 +13,8 @@ import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { triggerBlobDownload } from '@/lib/download'
-import { isSalesQuoteExpired, isSalesQuoteStatus } from './sales-quote'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
+import { isSalesQuoteExpired } from './sales-quote'
 
 function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: boolean } {
   const { t, i18n } = useTranslation('sales')

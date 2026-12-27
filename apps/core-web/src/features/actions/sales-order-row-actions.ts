@@ -5,7 +5,7 @@ import { ArrowRight, Ban, FileText, RotateCcw, Trash2 } from 'lucide-react'
 import type { SalesOrder } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
-import { isSalesQuoteStatus } from '@/pages/sales-orders/sales-quote'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,

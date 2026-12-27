@@ -20,6 +20,7 @@ export function useSalesQuoteStep() {
   const queryClient = useQueryClient()
 
   return useMutation({
+    mutationKey: [...salesOrderKeys.all, 'quote-step'],
     mutationFn: async ({ id, step, body }: QuoteStep) => {
       const response = await fetchWithAuth(`/api/sales-orders/${id}/quote/${step}`, {
         method: 'POST',

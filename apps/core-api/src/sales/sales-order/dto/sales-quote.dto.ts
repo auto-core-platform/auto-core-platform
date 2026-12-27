@@ -1,5 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { CustomerBlockOverrideDto } from '../../../common/dto/customer-block-override.dto.js';
 import {
   DISPLAY_LANGUAGES,
@@ -20,6 +26,7 @@ export class SendSalesQuoteDto {
     description: 'Defaults to the e-mail address of the customer.',
   })
   @IsString()
+  @MaxLength(254)
   @IsOptional()
   recipientEmail?: string;
 

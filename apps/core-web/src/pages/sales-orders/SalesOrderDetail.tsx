@@ -21,7 +21,8 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { SalesOrderBillToCard } from './SalesOrderBillToCard'
 import { SalesOrderCancelControl } from './SalesOrderCancelControl'
 import { SalesQuoteActions } from './SalesQuoteActions'
-import { isSalesQuoteStatus, salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
+import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
 import {
   SalesOrderCancelledCard,

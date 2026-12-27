@@ -7,7 +7,7 @@ import { downloadSalesOrderDocument, type SalesOrderDocumentKind } from '@/api/s
 import type { SalesOrder } from '@/api/types'
 import { triggerBlobDownload } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
-import { isSalesQuoteStatus } from '@/pages/sales-orders/sales-quote'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type SalesOrderPrintActionDefinition = EntityActionDefinition<SalesOrder, unknown>
