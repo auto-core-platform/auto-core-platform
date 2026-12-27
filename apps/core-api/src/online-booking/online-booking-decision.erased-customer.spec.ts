@@ -1,4 +1,7 @@
-import { findCustomerMatch } from './online-booking-match.js';
+import {
+  batchMatchStatuses,
+  findCustomerMatch,
+} from './online-booking-match.js';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 
 /** AUT-4698: an erased record is no match and cannot be booked on; a returning person is a new customer. */
@@ -29,6 +32,27 @@ describe('online booking and an erased customer (AUT-4698)', () => {
     );
 
     expect(result).toEqual({ exact: null, candidates: [] });
+  });
+
+  it('shows the requester as new in the request list', async () => {
+    const stored = {
+      ...holder,
+      email: 'anna@example.com',
+      phone_digits: null,
+      vehicles: [],
+    };
+
+    const [status] = await batchMatchStatuses(
+      {
+        auditLog: erased,
+        customer: { findMany: jest.fn().mockResolvedValue([stored]) },
+        vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never,
+      't-1',
+      [request],
+    );
+
+    expect(status.customerStatus).toBe('NEW');
   });
 
   it('refuses to accept a request onto an erased customer and creates no order', async () => {

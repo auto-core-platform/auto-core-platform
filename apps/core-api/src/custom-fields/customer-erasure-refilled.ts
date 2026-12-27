@@ -15,6 +15,14 @@ const EMPTIED_FIELDS = [
   'letter_salutation',
   'block_reason',
   'payment_terms_text',
+  'legacy_restricted_reason',
+] as const;
+
+/** AUT-4292: the personal columns of the e-invoice recipient rows. */
+const RECIPIENT_FIELDS = [
+  'electronic_address',
+  'electronic_address_scheme',
+  'buyer_reference',
 ] as const;
 
 export const ERASED_FIRST_NAME = 'Anonymisiert';
@@ -37,6 +45,15 @@ export const REFILLED_CUSTOMER_SELECT = {
   letter_salutation: true,
   block_reason: true,
   payment_terms_text: true,
+  legacy_restricted_reason: true,
+  field_history: true,
+  eInvoiceRequirements: {
+    select: {
+      electronic_address: true,
+      electronic_address_scheme: true,
+      buyer_reference: true,
+    },
+  },
 } as const;
 
 type ErasableCustomer = {
@@ -45,7 +62,16 @@ type ErasableCustomer = {
   first_name?: string | null;
   last_name?: string | null;
   custom_fields?: unknown;
+  field_history?: unknown;
+  eInvoiceRequirements?: Array<{
+    [K in (typeof RECIPIENT_FIELDS)[number]]?: string | null;
+  }>;
 };
+
+/** Old names, e-mails, phones and addresses; an empty list holds none. */
+function hasHistory(history: unknown): boolean {
+  return Array.isArray(history) ? history.length > 0 : Boolean(history);
+}
 
 /** Names of the fields that hold data although the record was erased; never their values. */
 export function refilledCustomerFields(customer: ErasableCustomer): string[] {
@@ -58,6 +84,14 @@ export function refilledCustomerFields(customer: ErasableCustomer): string[] {
   }
   if (Object.keys(asPlainRecord(customer.custom_fields)).length > 0) {
     fields.push('custom_fields');
+  }
+  if (hasHistory(customer.field_history)) {
+    fields.push('field_history');
+  }
+  for (const field of RECIPIENT_FIELDS) {
+    if (customer.eInvoiceRequirements?.some((row) => row[field])) {
+      fields.push(`e_invoice_recipient.${field}`);
+    }
   }
   return fields;
 }

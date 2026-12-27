@@ -119,12 +119,35 @@ describe('An erased customer is read-only and can be erased again (AUT-4698, e2e
   it('refuses an edit through the API and writes nothing', async () => {
     const id = await importedAndErased();
 
-    for (const [path, body] of [
-      [`/api/customers/${id}`, { email: 'erika@example.com' }],
-      [`/api/customers/${id}/payment-terms`, { payment_terms_days: 14 }],
+    const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+    });
+    for (const [method, path, body] of [
+      ['patch', `/api/customers/${id}`, { email: 'erika@example.com' }],
+      ['patch', `/api/customers/${id}/payment-terms`, { payment_terms_days: 14 }],
+      [
+        'put',
+        `/api/customers/${id}/e-invoice-recipient`,
+        {
+          legal_entity_id: legalEntity.id,
+          customer_type: 'B2C',
+          electronic_address: 'erika@example.com',
+          electronic_address_scheme: 'EM',
+        },
+      ],
+      [
+        'post',
+        `/api/customers/${id}/consent-grants`,
+        {
+          expected_revision: 0,
+          idempotency_key: 'aut4698-grant-1',
+          template_version_id: '00000000-0000-4000-8000-000000000001',
+          grants: [{ purpose: 'NEWSLETTER', channel: 'EMAIL' }],
+        },
+      ],
     ] as const) {
       const response = await api()
-        .patch(path)
+        [method](path)
         .set('Authorization', adminHeader)
         .send(body)
         .expect(409);
@@ -134,6 +157,11 @@ describe('An erased customer is read-only and can be erased again (AUT-4698, e2e
     expect(await customers()).toEqual([
       expect.objectContaining({ ...emptyRecord, payment_terms_days: null }),
     ]);
+    expect(
+      await prisma.eInvoiceRecipientRequirement.count({
+        where: { tenant_id: tenant.tenantId },
+      }),
+    ).toBe(0);
   });
 
   it('refuses a merge with an erased record on either side', async () => {

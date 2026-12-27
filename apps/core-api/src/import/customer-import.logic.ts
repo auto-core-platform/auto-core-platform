@@ -690,7 +690,11 @@ function sharedEmailFields(
     return {};
   }
   warnings.push(emailInUseWarning());
-  const match = entityId ? null : findOtherEmailHolder(row, holders, context);
+  // An erased record is not offered as "same customer".
+  const offered = holders.filter(
+    (holder) => !context.erasedCustomerIds?.has(holder.id),
+  );
+  const match = entityId ? null : findOtherEmailHolder(row, offered, context);
   if (!match) {
     return {};
   }

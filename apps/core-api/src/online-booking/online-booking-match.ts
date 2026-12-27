@@ -235,7 +235,7 @@ export async function batchMatchStatuses(
         .filter((p): p is string => !!p),
     ),
   ];
-  const [customers, vehicles] = await Promise.all([
+  const [found, vehicles] = await Promise.all([
     client.customer.findMany({
       where: {
         tenant_id: tenantId,
@@ -268,6 +268,8 @@ export async function batchMatchStatuses(
       select: { customer_id: true, plate_normalized: true },
     }),
   ]);
+  // AUT-4698: as in findCustomerMatch, erased records never match.
+  const customers = await withoutErasedCustomers(client, tenantId, found);
   return requests.map((request) => {
     const email = request.email_normalized.toLowerCase();
     const holders = customers.filter((c) => c.email?.toLowerCase() === email);
