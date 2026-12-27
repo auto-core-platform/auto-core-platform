@@ -19,6 +19,11 @@
     "de": "Der Betrag muss größer als 0 sein.",
     "public": true
   },
+  "BANK_BONUS_AMOUNT_MISMATCH": {
+    "en": "The supplier credit notes do not add up to the amount of the transfer, or one of them is already used.",
+    "de": "Die Lieferantengutschriften ergeben nicht den Überweisungsbetrag oder eine ist schon verwendet.",
+    "public": true
+  },
   "BANK_BOOKING_DATE_IN_FUTURE": {
     "en": "A booking dated in the future cannot be allocated yet.",
     "de": "Eine Buchung mit Datum in der Zukunft kann noch nicht zugeordnet werden.",
@@ -28,18 +33,14 @@
     "en": "{{number}} changed or is already paid. Nothing was booked.",
     "de": "{{number}} wurde geändert oder ist schon bezahlt. Nichts wurde gebucht.",
     "public": true,
-    "params": [
-      "number"
-    ],
+    "params": ["number"],
     "note": "AUT-4617: number of the collective debit the user is matching."
   },
   "BANK_COLLECTIVE_CREDIT_CHANGED": {
     "en": "Credit {{number}} changed or is already used. Nothing was booked.",
     "de": "Gutschrift {{number}} wurde geändert oder ist schon verrechnet. Nichts wurde gebucht.",
     "public": true,
-    "params": [
-      "number"
-    ],
+    "params": ["number"],
     "note": "AUT-4617: number of the collective debit the user is matching."
   },
   "BANK_COLLECTIVE_ONE_PARTIAL": {
@@ -51,28 +52,27 @@
     "en": "{{number}} belongs to another supplier or company.",
     "de": "{{number}} gehört zu einem anderen Lieferanten oder einer anderen Firma.",
     "public": true,
-    "params": [
-      "number"
-    ],
+    "params": ["number"],
     "note": "AUT-4617: number of the collective debit the user is matching."
   },
   "BANK_COLLECTIVE_REST_REASON_REQUIRED": {
     "en": "Give a reason to write off the rest of {{difference}} EUR.",
     "de": "Bitte einen Grund für den Rest von {{difference}} EUR angeben.",
     "public": true,
-    "params": [
-      "difference"
-    ],
+    "params": ["difference"],
     "note": "AUT-4617: difference of the collective debit the user is matching."
   },
   "BANK_COLLECTIVE_SUM_MISMATCH": {
     "en": "Sum and debit differ by {{difference}} EUR.",
     "de": "Summe und Abbuchung weichen um {{difference}} EUR ab.",
     "public": true,
-    "params": [
-      "difference"
-    ],
+    "params": ["difference"],
     "note": "AUT-4617: difference of the collective debit the user is matching."
+  },
+  "BANK_CUSTOMER_CREDIT_USED": {
+    "en": "The customer credit of this transfer was already used or paid back.",
+    "de": "Das Kundenguthaben aus dieser Überweisung wurde schon verrechnet oder zurückgezahlt.",
+    "public": true
   },
   "BANK_DUPLICATE_MANUAL_PAYMENT": {
     "en": "A transfer of this amount is already recorded on the invoice. Link it, or deliberately book it twice.",
@@ -94,6 +94,11 @@
     "de": "Fremdwährung nicht zuordenbar.",
     "public": true
   },
+  "BANK_IGNORE_RULE_NO_IBAN": {
+    "en": "This transfer has no IBAN, so no rule can be saved.",
+    "de": "Diese Überweisung hat keine IBAN, daher ist keine Regel möglich.",
+    "public": true
+  },
   "BANK_INVOICE_NOT_FOUND": {
     "en": "The invoice was not found.",
     "de": "Die Rechnung wurde nicht gefunden.",
@@ -103,18 +108,14 @@
     "en": "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
     "de": "Rechnung ist nicht offen (Status: $t(enums:status.{{invoiceStatus}})).",
     "public": true,
-    "params": [
-      "invoiceStatus"
-    ],
+    "params": ["invoiceStatus"],
     "note": "AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount)."
   },
   "BANK_PERIOD_LOCKED": {
     "en": "The booking day is locked. Book in an open period.",
     "de": "Buchungstag ist gesperrt. In offener Periode buchen.",
     "public": true,
-    "params": [
-      "lockDay"
-    ],
+    "params": ["lockDay"],
     "note": "AUT-2907: the lock day (YYYY-MM-DD) that closes the booking day of a payment."
   },
   "BANK_RECONCILIATION_CONFLICT": {
@@ -146,10 +147,7 @@
     "en": "Entry {{entry}}: $t(enums:bankStatementField.{{field}}) is missing or invalid. Check the file with your bank.",
     "de": "Buchung {{entry}}: $t(enums:bankStatementField.{{field}}) fehlt oder ist ungültig. Bitte die Datei bei der Bank prüfen.",
     "public": true,
-    "params": [
-      "entry",
-      "field"
-    ],
+    "params": ["entry", "field"],
     "note": "Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount. AUT-2546: the entry field (REFERENCE|DATE|AMOUNT|DIRECTION) that is missing or invalid."
   },
   "BANK_STATEMENT_UNKNOWN_ACCOUNT": {

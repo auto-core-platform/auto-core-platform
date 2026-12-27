@@ -350,6 +350,40 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test.describe('phone 375x800', () => {
     test.use({ viewport: { width: 375, height: 800 } })
 
+    test('WHEN finishing a preparation order is refused for a fee line without cost THEN the cost is asked, saved and the order finished (AUT-4682)', async ({ page }, testInfo) => {
+      const patches = await mockOrder(page)
+      let refused = false
+      await page.route(TASK_PATCH, async (route) => {
+        if (refused) return route.fallback()
+        refused = true
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ statusCode: 409, code: 'WORKSHOP_STOCK_PREP_FEE_COST_MISSING', message: 'refused', params: { lines: 'Lackierung Stoßfänger' } }),
+        })
+      })
+      const saved: unknown[] = []
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/fee-costs`), async (route) => {
+        if (route.request().method() === 'PUT') saved.push(route.request().postDataJSON())
+        const lines = route.request().method() === 'PUT' ? [] : [{ lineId: 'l-fee', description: 'Lackierung Stoßfänger' }]
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lines }) })
+      })
+      await openOrder(page)
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
+
+      const dialog = page.getByRole('dialog', { name: 'Kosten der Gebühren' })
+      await dialog.getByLabel('Lackierung Stoßfänger').fill('600')
+      await expectNoPageScroll(page)
+      expect(await controlsShorterThan44(dialog)).toEqual([])
+      await testInfo.attach('aut-4682-fee-cost-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Speichern und abschließen' }).click()
+
+      await expect.poll(() => patches.length).toBe(1)
+      expect(saved).toEqual([{ lines: [{ lineId: 'l-fee', cost: 600 }] }])
+      await expect(dialog).toHaveCount(0)
+    })
+
     test('WHEN the finish dialog with the inline reason is open THEN it fits, targets are 44 px and the reason has focus (AUT-2624)', async ({ page }, testInfo) => {
       await mockOrder(page, { estimate: true, noBillable: true })
       await openOrder(page)

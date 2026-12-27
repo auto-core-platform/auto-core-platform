@@ -20,7 +20,7 @@ Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleis
   <Step title="Gegenbuchung">
     Eine gebuchte Korrektur ändern Sie nicht. **Gegenbuchung** legt eine neue Zeile mit entgegengesetzter Menge und entgegengesetztem Wert an. Dialog: **Korrektur gegenbuchen?** Badge **Storniert** auf der Ursprungszeile, **Gegenbuchung** auf der neuen. Bewertete Korrekturen erscheinen in der [Exportbereitschaft](/settings/finance#exportbereitschaft) als Belegart **Bestandsveränderung**.
 
-    Auch manuelle Wareneingänge haben **Gegenbuchung** (**Wareneingang gegenbuchen?**): Menge und Wert gehen mit dem damals gebuchten Preis zurück. Ist die Menge verbraucht oder reserviert, erklärt eine Meldung den Grund. Wareneingänge aus Bestellungen verweisen mit **In Bestellung stornieren** auf die Bestellung. Beim Einbuchen warnt der Dialog, wenn der Einstandspreis mindestens doppelt so hoch oder höchstens halb so hoch wie bisher ist. Buchen können Sie trotzdem.
+    Auch manuelle Wareneingänge haben **Gegenbuchung** (**Wareneingang gegenbuchen?**): Menge und Wert gehen mit dem damals gebuchten Preis zurück. Ist die Menge verbraucht oder reserviert, erklärt eine Meldung den Grund. Wareneingänge aus Bestellungen verweisen mit **In Bestellung stornieren** auf die Bestellung. Beim Einbuchen warnt der Dialog, wenn der Einstandspreis mindestens doppelt so hoch oder höchstens halb so hoch wie bisher ist. Buchen können Sie trotzdem. Ist dieselbe **Referenz / Lieferschein** für den Artikel schon gebucht, zeigt der Dialog Datum, Menge und Person; **Trotzdem buchen** bestätigt, zum Beispiel eine Teillieferung.
   </Step>
   <Step title="Buchungstabelle lesen">
     Das Bestandsbuch listet Wareneingang, Verkaufsausgang, Korrektur, Umlagerung (Eingang/Ausgang), Anfangsbestand, Werkstattverbrauch und verwandte Bewegungsarten.
@@ -34,6 +34,8 @@ Der Katalogartikel wird nicht hart gelöscht. Die Historie hängt an dieser Iden
 ## Teileliste
 
 Die Spalte **Verfügbar** zeigt die freie Menge (**… Stk.**). Nach einer Lagerbuchung aktualisiert sich die Zeile. Der Filter **Lagerort** (**Alle Lagerorte**) listet die Lager; die Menge umfasst die Fächer darunter. Eine Korrektur über den vorhandenen Bestand meldet **Am Platz … liegen nur … Stk.** Ein neuer Artikel ersetzt die Platzhalterzeile, sobald die Anlage bestätigt ist (Toast **Lagerartikel angelegt**). Bis dahin zeigt die Zeile nur den Namen.
+
+Unter **Weitere Nummern** erfassen Sie beim Anlegen und Bearbeiten **EAN** (auch per Scanner), **OE-Nummern** und **Ersetzt durch**. Eine EAN kann nur bei einem Artikel stehen.
 
 In der Zeilensuche am Auftrag steht **Bestand**. Hat der Standort mehrere Lager, verlangt der Wareneingang **Ziellager** (**Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.**). Bei genau einem Lager entfällt die Auswahl.
 

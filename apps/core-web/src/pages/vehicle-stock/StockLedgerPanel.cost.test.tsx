@@ -52,6 +52,15 @@ describe('StockLedgerPanel journal (AUT-1699)', () => {
       workshop_orders: [{ id: 'wo1', order_number: 'WA-2026-0007', status: 'DONE', purpose: 'STOCK_PREP' }],
     })
 
+  it('WHEN a preparation order booked a fee line THEN the journal shows its text (AUT-4682)', () => {
+    renderPanel(
+      journal([
+        { id: 'f', entry_type: 'ADJUSTMENT', amount: '600.00', posting_date: '2026-12-02', notes: 'Lackierung', cost_category: 'OTHER', workshop_order_id: 'wo1' },
+      ]),
+    )
+    expect(screen.getByText('Lackierung')).toBeInTheDocument()
+  })
+
   it('WHEN the journal has purchase, workshop cost and sale THEN types are translated, dated, linked and the sum is the cost basis', () => {
     renderPanel(
       journal([

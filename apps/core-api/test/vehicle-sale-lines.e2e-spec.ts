@@ -1,6 +1,8 @@
 import request from 'supertest';
 import { TenantMemberRole } from '@prisma/client';
 import { useVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
+import { WeeklyReportDataService } from '../src/reports/weekly-report/weekly-report-data.service.js';
+import { runWithTenantContext } from './tenant-test-utils.js';
 import { createRoleBearer } from './helpers/role-session.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
@@ -453,5 +455,180 @@ describe('Vehicle sale positions (e2e)', () => {
       accessory,
       `Bearer ${suite.otherAuthToken}`,
     ).expect(404);
+  });
+
+  const registrationFee = {
+    line_type: 'REGISTRATION_FEE',
+    description: 'Registration fee',
+    unit_price_gross: 180,
+  };
+  const paidForBuyer = {
+    ...registrationFee,
+    tax_rule: 'PASS_THROUGH',
+    pass_through_reference: 'B-17',
+    pass_through_confirmed: true,
+  };
+
+  it('cases 20, 25 and 26: refuses pass-through money without receipt, with a discount or as its target', async () => {
+    const saleId = await draftSale(15000);
+    const url = `/api/vehicle-sales/${saleId}/lines`;
+    for (const missing of [
+      { pass_through_reference: ' ' },
+      { pass_through_confirmed: false },
+    ]) {
+      const refused = await call('post', url, {
+        ...paidForBuyer,
+        unit_price_gross: 30,
+        ...missing,
+      }).expect(422);
+      expect(refused.body.code).toBe('VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED');
+    }
+    await call('post', url, {
+      ...accessory,
+      tax_rule: 'PASS_THROUGH',
+      pass_through_reference: 'B-17',
+      pass_through_confirmed: true,
+    }).expect(422);
+
+    const withFee = await addLine(saleId, paidForBuyer);
+    // The confirmation is part of the position's audit entry.
+    const audit = await suite.prisma.auditLog.findMany({
+      where: {
+        tenant_id: suite.tenantId,
+        entity_type: 'VehicleSaleLine',
+        entity_id: withFee.lines[1].id as string,
+      },
+    });
+    expect(JSON.stringify(audit)).toContain('tax_confirmed_by');
+
+    const target = await call('post', url, {
+      line_type: 'DISCOUNT',
+      description: 'Discount',
+      unit_price_gross: 10,
+      discount_target_line_id: withFee.lines[1].id,
+    }).expect(422);
+    expect(target.body.code).toBe('VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH');
+
+    const fee = await addLine(saleId, registrationFee);
+    const taxedId = fee.lines[2].id;
+    await addLine(saleId, {
+      line_type: 'DISCOUNT',
+      description: 'Discount',
+      unit_price_gross: 10,
+      discount_target_line_id: taxedId,
+    });
+    const changed = await call('patch', `${url}/${taxedId}`, {
+      tax_rule: 'PASS_THROUGH',
+      pass_through_reference: 'B-18',
+      pass_through_confirmed: true,
+    }).expect(422);
+    expect(changed.body.code).toBe('VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH');
+  });
+
+  it('AUT-4550: the revenue report, dashboard, weekly report and margin report leave the money out, also after its credit note', async () => {
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const reports = async () => {
+      const revenue = await call(
+        'get',
+        `/api/finance/revenue-report?from=${day(-2)}&to=${day(2)}`,
+      ).expect(200);
+      const dashboard = await call(
+        'get',
+        '/api/finance/dashboard-revenue',
+      ).expect(200);
+      const margin = await call(
+        'get',
+        `/api/vehicle-stock/reports/margin?from=${day(-2)}&to=${day(2)}&limit=100`,
+      ).expect(200);
+      const owner = await suite.basePrisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-user-${suite.tenantId}` },
+      });
+      // The weekly report is built from the signed-in user's context, not from a route.
+      const weekly = await runWithTenantContext(
+        suite.tenantId,
+        async () =>
+          suite.app.get(WeeklyReportDataService).load({
+            siteId: owner.active_site_id as string,
+            timeZone: 'Europe/Vienna',
+            period: { from: day(-2), to: day(2), iso_week: '2026-W01' },
+          }),
+        {
+          userId: owner.firebaseUid ?? '',
+          role: 'OWNER',
+          activeSiteId: owner.active_site_id,
+        },
+      );
+      return {
+        revenueNet: Number(revenue.body.totals.net),
+        revenueGross: Number(revenue.body.totals.gross),
+        dashboard: Number(dashboard.body.current.total),
+        weekly: Number(weekly.revenue.totals.net),
+        marginRevenue: Number(margin.body.totals.sale_price_total),
+        margin: Number(margin.body.totals.gross_margin_total),
+        sellers: margin.body.totals.by_seller.reduce(
+          (total: number, row: { sale_price_total: string }) =>
+            total + Number(row.sale_price_total),
+          0,
+        ) as number,
+      };
+    };
+
+    const before = await reports();
+    const saleId = await draftSale(11900);
+    const sale = await addLine(saleId, paidForBuyer);
+    expect(Number(sale.sale_price)).toBe(11900);
+    expect(Number(sale.total_gross)).toBe(12080);
+
+    const { invoice, totals } = await finalize(saleId);
+    expect(invoice.total_gross.toFixed(2)).toBe('12080.00');
+    expect(invoice.total_tax.toFixed(2)).toBe('1900.00');
+    expect(invoice.non_revenue_total.toFixed(2)).toBe('180.00');
+    expect(totals.total_gross).toBe('12080.00');
+    expect(invoice.items.map((item) => item.non_revenue)).toEqual([
+      null,
+      'PASS_THROUGH',
+    ]);
+
+    const invoiced = await reports();
+    expect(invoiced.revenueNet - before.revenueNet).toBeCloseTo(10000, 2);
+    expect(invoiced.revenueGross - before.revenueGross).toBeCloseTo(11900, 2);
+    expect(invoiced.dashboard - before.dashboard).toBeCloseTo(10000, 2);
+    expect(invoiced.weekly - before.weekly).toBeCloseTo(10000, 2);
+    expect(invoiced.marginRevenue - before.marginRevenue).toBeCloseTo(10000, 2);
+    expect(invoiced.sellers - before.sellers).toBeCloseTo(10000, 2);
+    // 11900 gross is 10000 net on a car that cost 12000 gross: the fee adds nothing to the margin.
+    const car = await suite.prisma.vehicleSale.findFirstOrThrow({
+      where: { id: saleId, tenant_id: suite.tenantId },
+    });
+    expect(invoiced.margin - before.margin).toBeCloseTo(
+      10000 - Number(car.cost_basis_snapshot),
+      2,
+    );
+
+    const credit = await call(
+      'post',
+      `/api/invoices/${invoice.id}/credit-notes`,
+      {
+        date: invoice.date.toISOString().slice(0, 10),
+        reason: 'Gebühr zurück',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: invoice.items[1].id, quantity: '1' }],
+      },
+    ).expect(201);
+    expect(Number(credit.body.totalGross)).toBe(180);
+    await call('post', `/api/credit-notes/${credit.body.id}/finalize`, {
+      expectedVersion: credit.body.version as number,
+      idempotencyKey: `pass-through-${saleId}`,
+    }).expect((res) => {
+      if (res.status !== 201) throw new Error(JSON.stringify(res.body));
+    });
+    const note = await suite.prisma.creditNote.findFirstOrThrow({
+      where: { id: credit.body.id as string, tenant_id: suite.tenantId },
+    });
+    expect(note.non_revenue_total.toFixed(2)).toBe('180.00');
+
+    const credited = await reports();
+    expect(credited).toEqual(invoiced);
   });
 });

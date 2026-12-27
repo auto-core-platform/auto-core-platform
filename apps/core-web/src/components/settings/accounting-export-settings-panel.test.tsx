@@ -109,7 +109,12 @@ vi.mock('@/api/useAccountingExports', () => ({
     isLoading: false,
   }),
   useAccountingExportDetail: () => ({ data: detailState.data, isLoading: false }),
+  useWithdrawAccountingExport: () => ({ mutateAsync: vi.fn(), isPending: false }),
   downloadAccountingExportCsv: vi.fn(),
+}))
+
+vi.mock('@/features/actions/use-action-access', () => ({
+  useActionAccess: () => ({ role: 'SALES', permissions: new Set() }),
 }))
 
 vi.mock('@/components/settings/LegalEntitiesSettingsTab', () => ({
@@ -360,6 +365,25 @@ describe('AccountingExportSettingsPanel', () => {
     const found = screen.queryAllByRole('link', { name: deSettings.accountingExport.settingsLinks.roundingAccount })
     expect(found).toHaveLength(links)
     for (const link of found) expect(link).toHaveAttribute('href', '#profile-rounding-account')
+  })
+
+  it('AUT-4550: a missing pass-through account blocker links to the field', async () => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      canGenerate: false,
+      blockers: [{ code: 'PASS_THROUGH_ACCOUNT_MISSING', message: 'pass', documentId: 'inv-1' }],
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    const link = await screen.findByRole('link', { name: deSettings.accountingExport.settingsLinks.passThroughAccount })
+    expect(link).toHaveAttribute('href', '#profile-pass-through-account')
   })
 
   it('AUT-2876: names count, numbers and amount of left-out documents and keeps Generate enabled', async () => {
@@ -640,7 +664,7 @@ describe('AccountingExportSettingsPanel', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: deSettings.accountingExport.overlap.infoAria }))
     const warning = await screen.findByText(
-      'Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.',
+      'Die neue Datei enthält nur, was noch nicht geliefert wurde. Frühere Dateien ebenfalls in RZL importieren. Importstatus unbekannt.',
     )
     expect(warning).toBeInTheDocument()
     expect(warning.textContent).not.toContain('DATEV')

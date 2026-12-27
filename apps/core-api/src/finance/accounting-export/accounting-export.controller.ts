@@ -28,6 +28,7 @@ import {
   AccountingExportSummaryDto,
   GenerateAccountingExportDto,
   PreviewAccountingExportDto,
+  WithdrawAccountingExportDto,
 } from './dto/accounting-export.dto.js';
 import { DryRunRefused } from '../../dry-run/dry-run.decorators.js';
 
@@ -64,6 +65,13 @@ export class AccountingExportController {
   @ApiOkResponse({ type: AccountingExportDetailDto })
   findOne(@Param('id') id: string) {
     return this.accountingExportService.findOne(id);
+  }
+
+  @Post(':id/withdraw')
+  @HttpCode(200)
+  @ApiOkResponse({ type: AccountingExportDetailDto })
+  withdraw(@Param('id') id: string, @Body() dto: WithdrawAccountingExportDto) {
+    return this.accountingExportService.withdraw(id, dto);
   }
 
   @Get(':id/download')

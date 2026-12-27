@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useReceiveGoods } from "@/api/purchase-orders";
 import { getErrorStatus } from "@/lib/error-utils";
-import { generateId } from "@/lib/id";
+import { useBookedDeliveryNote } from "@/lib/booked-delivery-note";
+import { useDialogKey } from "@/lib/use-dialog-key";
 
 type ReceiveRequest = Omit<
   Parameters<ReturnType<typeof useReceiveGoods>["mutate"]>[0],
@@ -24,25 +26,28 @@ export function useReceiveSubmit({
   input,
   invalidReason,
   offlineHint,
+  deliveryNoteNumber,
+  submitLabel,
 }: {
   open: boolean;
   input: string;
   invalidReason: string | null;
   offlineHint: string;
+  deliveryNoteNumber: string;
+  submitLabel: string;
 }) {
+  const { t } = useTranslation("common");
+  const duplicate = useBookedDeliveryNote(open, deliveryNoteNumber);
   const receiveGoods = useReceiveGoods();
   const busyRef = useRef(false);
-  const [dialog, setDialog] = useState(() => ({ open, key: generateId() }));
-  if (dialog.open !== open) {
-    setDialog({ open, key: open ? generateId() : dialog.key });
-  }
+  const dialogKey = useDialogKey(open);
   const [lost, setLost] = useState<{
     key: string;
     input: string;
     request: ReceiveRequest;
   } | null>(null);
   const retryRequest =
-    lost?.key === dialog.key && lost.input === input ? lost.request : null;
+    lost?.key === dialogKey && lost.input === input ? lost.request : null;
   // A repeat of a lost request is not checked again: the refreshed order may already include it.
   const blockedReason = retryRequest ? null : invalidReason;
 
@@ -52,8 +57,8 @@ export function useReceiveSubmit({
   ) => {
     if (blockedReason || busyRef.current) return;
     busyRef.current = true;
-    const { key } = dialog;
-    const sent = retryRequest ?? request;
+    const key = dialogKey;
+    const sent = retryRequest ?? { ...request, ...duplicate.confirmation };
     receiveGoods.mutate(
       { ...sent, idempotencyKey: key },
       {
@@ -64,6 +69,11 @@ export function useReceiveSubmit({
         },
         onError: (error) => {
           busyRef.current = false;
+          if (duplicate.capture(error, sent.deliveryNoteNumber ?? "")) {
+            // Refused, so nothing was booked: the next submit is the confirmed request.
+            setLost(null);
+            return;
+          }
           if (mayHaveBooked(error)) setLost({ key, input, request: sent });
           callbacks.onError(error);
         },
@@ -73,6 +83,8 @@ export function useReceiveSubmit({
 
   return {
     submit,
+    booked: duplicate.booked,
+    submitLabel: duplicate.booked ? t("bookedDeliveryNote.confirm") : submitLabel,
     isRetry: retryRequest !== null,
     blockedReason,
     /** Line under the button: why it is blocked, or that the request waits for the network. */

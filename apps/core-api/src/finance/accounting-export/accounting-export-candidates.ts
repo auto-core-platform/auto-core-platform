@@ -26,9 +26,18 @@ import {
   buildStockAdjustmentRows,
   isCreditNoteSnapshotV2,
   parseAllocation,
+  passThroughIssue,
 } from './accounting-export-booking-rows.js';
+import { isPassThroughAllocation } from '../accounting-profile/pass-through-allocation.js';
+import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import { readSnapshotDocumentFacts as documentFacts } from './accounting-export-document-facts.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
+import {
+  deliveredIds,
+  loadDeliveredKeys,
+  markDelivered,
+  toCounterBooking,
+} from './accounting-export-delivery.js';
 import {
   isCreditedDownPaymentLine,
   invoiceLineGrosses,
@@ -42,7 +51,10 @@ import {
   buildExportInstantFilter,
 } from './accounting-export-period.js';
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
-import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
+import {
+  loadCancelledPurchaseInvoiceCandidates,
+  loadPurchaseInvoiceCandidates,
+} from './accounting-export-purchase-invoices.js';
 import { loadVehicleCostCandidates } from './accounting-export-vehicle-costs.js';
 import { loadVehiclePurchaseCandidates } from './accounting-export-vehicle-purchases.js';
 import { loadCustomerPaymentCandidates } from './accounting-export-customer-payments.js';
@@ -227,6 +239,20 @@ function withRowTextBlocker<
   };
 }
 
+/** Money paid for the customer has no tax code; it needs its own account (AUT-4550). */
+function lineRateIssues(
+  allocation: ResolvedAccountingAllocation,
+  rules: AccountingExportAllocationRules,
+): AccountingExportRuleIssue[] {
+  const issues = isPassThroughAllocation(allocation)
+    ? [passThroughIssue(rules)]
+    : [
+        rules.taxRateIssue(allocation.taxRate, allocation.sourceCategoryKey),
+        rules.allocationIssue?.(allocation) ?? null,
+      ];
+  return issues.filter((issue) => issue !== null);
+}
+
 export function collectBlockersForInvoice(
   invoice: {
     id: string;
@@ -363,22 +389,9 @@ export function collectBlockersForInvoice(
     }
     const lineGross = snapshot.items.find((line) => line.id === item.id)?.gross;
     if (lineGross !== '0.00') {
-      const taxRateIssue = rules.taxRateIssue(
-        allocation.taxRate,
-        allocation.sourceCategoryKey,
-      );
-      if (taxRateIssue) {
+      for (const issue of lineRateIssues(allocation, rules)) {
         blockers.push({
-          ...taxRateIssue,
-          documentId: invoice.id,
-          documentKind: 'INVOICE',
-          documentNumber: invoice.invoice_number,
-        });
-      }
-      const allocationIssue = rules.allocationIssue?.(allocation);
-      if (allocationIssue) {
-        blockers.push({
-          ...allocationIssue,
+          ...issue,
           documentId: invoice.id,
           documentKind: 'INVOICE',
           documentNumber: invoice.invoice_number,
@@ -483,22 +496,9 @@ export function collectBlockersForCreditNote(
       });
     }
     if (item.gross !== '0.00') {
-      const taxRateIssue = rules.taxRateIssue(
-        allocation.taxRate,
-        allocation.sourceCategoryKey,
-      );
-      if (taxRateIssue) {
+      for (const issue of lineRateIssues(allocation, rules)) {
         blockers.push({
-          ...taxRateIssue,
-          documentId: creditNote.id,
-          documentKind: 'CREDIT_NOTE',
-          documentNumber: creditNote.credit_number,
-        });
-      }
-      const allocationIssue = rules.allocationIssue?.(allocation);
-      if (allocationIssue) {
-        blockers.push({
-          ...allocationIssue,
+          ...issue,
           documentId: creditNote.id,
           documentKind: 'CREDIT_NOTE',
           documentNumber: creditNote.credit_number,
@@ -1128,6 +1128,40 @@ export async function loadAccountingExportCandidates(
       ),
     );
 
+  // AUT-4672: delivered once; a cancellation after the delivery gets one counter booking.
+  const delivered = await loadDeliveredKeys(prisma, tenantId, legalEntityId);
+  const deliveredInvoices = new Set(deliveredIds(delivered, 'INVOICE'));
+  const invoiceCounters = invoices
+    .filter(
+      (invoice) =>
+        invoice.status === InvoiceStatus.CANCELLED &&
+        deliveredInvoices.has(invoice.id),
+    )
+    .map(orderItemsBySnapshot)
+    .map((invoice) =>
+      toCounterBooking(
+        withDocumentRounding(
+          toCandidate(
+            { ...invoice, status: InvoiceStatus.ISSUED },
+            invoice.date.toISOString().slice(0, 10),
+          ),
+          invoice.snapshot,
+          rules,
+        ),
+      ),
+    );
+  const purchaseCounters = (
+    await loadCancelledPurchaseInvoiceCandidates(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+      rules,
+      deliveredIds(delivered, 'PURCHASE_INVOICE'),
+    )
+  ).map(toCounterBooking);
+
   const creditShares = new Map(
     creditNotes
       .filter((note) => note.original_invoice?.down_payment)
@@ -1144,8 +1178,6 @@ export async function loadAccountingExportCandidates(
     creditShares,
   );
 
-  // Acknowledged overlap re-exports the full period. Do not drop adjustments
-  // already listed in a completed manifest (AUT-1102).
   const stockAdjustmentCandidates = stockAdjustments
     .filter((tx) => tx.cost_basis !== null)
     .map((tx) => {
@@ -1203,8 +1235,9 @@ export async function loadAccountingExportCandidates(
     buildWriteOffCandidate(entry, rules),
   );
 
-  return [
+  const all = [
     ...invoiceCandidates,
+    ...invoiceCounters,
     ...downPaymentCandidates,
     ...creditCandidates,
     ...writeOffCandidates,
@@ -1214,10 +1247,13 @@ export async function loadAccountingExportCandidates(
       ...paymentCandidates,
     ].map((candidate) => withRowTextBlocker(candidate, rules)),
     ...stockAdjustmentCandidates,
-    ...[...purchaseCandidates, ...vendorCreditCandidates].map((candidate) =>
-      withPurchaseNumberBlocker(candidate, rules),
-    ),
-  ].sort((left, right) => {
+    ...[
+      ...purchaseCandidates,
+      ...purchaseCounters,
+      ...vendorCreditCandidates,
+    ].map((candidate) => withPurchaseNumberBlocker(candidate, rules)),
+  ];
+  return markDelivered(all, delivered).sort((left, right) => {
     if (left.date !== right.date) {
       return left.date < right.date ? -1 : 1;
     }

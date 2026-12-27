@@ -20,7 +20,7 @@ Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price*
   <Step title="Counter-booking">
     You do not edit a posted correction. **Counter-booking** writes a new row with the opposite quantity and value. Dialog: **Reverse stock adjustment?** Badge **Reversed** on the original row, **Counter-booking** on the new one. Valued corrections show in [Export readiness](/en/settings/finance#export-readiness) as document kind **Stock adjustment**.
 
-    Manual receipts have **Counter-booking** too (**Reverse goods receipt?**): quantity and value go back at the price booked then. If the quantity is used or reserved, a message says why it is not possible. Receipts from purchase orders point to the order with **Reverse in order**. When receiving, the dialog warns if the unit cost is at least twice or at most half the current value. You can still book it.
+    Manual receipts have **Counter-booking** too (**Reverse goods receipt?**): quantity and value go back at the price booked then. If the quantity is used or reserved, a message says why it is not possible. Receipts from purchase orders point to the order with **Reverse in order**. When receiving, the dialog warns if the unit cost is at least twice or at most half the current value. You can still book it. If the same **Reference / delivery note** is already booked for the part, the dialog shows date, quantity and person; **Book anyway** confirms it, for example for a partial delivery.
   </Step>
   <Step title="Read the ledger table">
     The ledger lists Purchase Receipt, Sale Issue, Adjustment, Transfer In/Out, Initial Balance, Workshop Consumption, and related movement types.
@@ -34,6 +34,8 @@ The catalog item is not hard-deleted. History hangs on that identity. Use supers
 ## Parts list
 
 The **Available** column shows free quantity (**… pcs**). After a stock posting the row updates. The **Storage location** filter (**All storage locations**) lists warehouses; the quantity includes the bins under the chosen warehouse. A correction past on-hand reports **Only … pcs at …**. A new article replaces the placeholder row once creation is confirmed (toast **Inventory item created**). Until then the row shows only the name.
+
+Under **More numbers**, when creating or editing a part, you enter the **EAN** (also by scanner), **OE numbers** and **Replaced by**. An EAN can belong to one part only.
 
 Line search on an order shows **Stock**. When the site has several warehouses, goods receipt asks for **Target warehouse** (**This site has several warehouses. Please choose the target warehouse for the goods receipt.**). With exactly one warehouse there is no choice.
 

@@ -986,9 +986,13 @@ describe('Mechanic Execution Engine (e2e)', () => {
     const idOf = async (itemNo: string) =>
       (await lines()).find((line) => line.item_no === itemNo)!.id;
 
-    await replace(0, [requestLine, fee('KEEP'), fee('DROP')]).expect(200);
+    // AUT-4693: a screen opened before the request must not drop it.
+    const stale = await replace(0, [fee('KEEP')]).expect(409);
+    expect(stale.body.code).toBe('WORKSHOP_LINE_ITEMS_VERSION_CONFLICT');
+
+    await replace(1, [requestLine, fee('KEEP'), fee('DROP')]).expect(200);
     const keep = { ...fee('KEEP', 3), id: await idOf('KEEP') };
-    await replace(1, [requestLine, keep]).expect(200);
+    await replace(2, [requestLine, keep]).expect(200);
 
     expect(await lines()).toHaveLength(2);
     expect(
@@ -1005,8 +1009,8 @@ describe('Mechanic Execution Engine (e2e)', () => {
 
     // A normal part line still needs a number, new or stored.
     const noNumber = { ...fee(''), type: 'PART', description: 'No number' };
-    await replace(2, [requestLine, keep, noNumber]).expect(400);
-    await replace(2, [requestLine, { ...keep, itemNo: '' }]).expect(400);
+    await replace(3, [requestLine, keep, noNumber]).expect(400);
+    await replace(3, [requestLine, { ...keep, itemNo: '' }]).expect(400);
     expect(await lines()).toHaveLength(2);
   });
 

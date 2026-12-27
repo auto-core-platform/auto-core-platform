@@ -50,7 +50,7 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
   tenantMember: ['findFirst'],
   vendor: ['findFirst', 'findMany'],
   marginRule: ['findMany'],
-  brand: ['findMany', 'findFirst'],
+  brand: ['findMany', 'findFirst', 'count'],
   revenueGroup: ['findFirst', 'findMany'],
   financeSettings: ['findFirst'],
   catalogItem: [
@@ -60,7 +60,7 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
     'create',
     'createManyAndReturn',
   ],
-  vendorArticle: ['findFirst', 'findMany', 'upsert', 'createMany', 'update'],
+  vendorArticle: ['findMany', 'create', 'createMany', 'update'],
   catalogPriceHistory: ['create', 'createMany', 'findFirst'],
   customer: ['findMany', 'findFirst', 'create', 'update'],
   legalEntity: ['findMany', 'findFirst'],
@@ -171,11 +171,14 @@ function applyDefaults(harness: ImportHarness): void {
     ['vehicle', 'findMany'],
     ['marginRule', 'findMany'],
     ['brand', 'findMany'],
+    ['brand', 'count'],
     ['catalogItem', 'findMany'],
     ['vendorArticle', 'findMany'],
     ['importJobRow', 'findMany'],
   ] as const) {
-    harness.prisma[model][method].mockResolvedValue([]);
+    harness.prisma[model][method].mockResolvedValue(
+      method === 'count' ? 0 : [],
+    );
   }
   // setOwnerInTx: vehicle row lock, empty OWNER timeline, a created OWNER row.
   harness.prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });

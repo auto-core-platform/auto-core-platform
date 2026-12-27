@@ -21,7 +21,6 @@ export type HttpRequestLog = {
   durationMs: number;
   tenantId?: string;
   actorId?: string;
-  ip?: string;
   userAgent?: string;
   errorName?: string;
 };
@@ -84,7 +83,6 @@ export class HttpLoggingInterceptor implements NestInterceptor {
       (typeof request?.headers?.['x-request-id'] === 'string'
         ? request.headers['x-request-id']
         : undefined);
-    const ip = requestMeta?.ip ?? request?.ip;
     const userAgent =
       requestMeta?.userAgent ??
       (typeof request?.headers?.['user-agent'] === 'string'
@@ -100,7 +98,6 @@ export class HttpLoggingInterceptor implements NestInterceptor {
       durationMs,
       ...(user?.tenantId ? { tenantId: user.tenantId } : {}),
       ...(user?.userId ? { actorId: user.userId } : {}),
-      ...(ip ? { ip } : {}),
       ...(userAgent ? { userAgent } : {}),
     };
 
@@ -136,7 +133,6 @@ export class HttpLoggingInterceptor implements NestInterceptor {
       (typeof request?.headers?.['x-request-id'] === 'string'
         ? request.headers['x-request-id']
         : undefined);
-    const ip = requestMeta?.ip ?? request?.ip;
     const userAgent =
       requestMeta?.userAgent ??
       (typeof request?.headers?.['user-agent'] === 'string'
@@ -155,7 +151,6 @@ export class HttpLoggingInterceptor implements NestInterceptor {
       errorName,
       ...(user?.tenantId ? { tenantId: user.tenantId } : {}),
       ...(user?.userId ? { actorId: user.userId } : {}),
-      ...(ip ? { ip } : {}),
       ...(userAgent ? { userAgent } : {}),
     };
 

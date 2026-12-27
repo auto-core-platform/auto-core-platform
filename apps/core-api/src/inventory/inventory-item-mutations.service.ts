@@ -14,12 +14,24 @@ import {
   toRevisionError,
 } from './catalog-item-revision-guard.js';
 import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
+import { claimReceiptKey } from '../purchase/purchase-receipt-idempotency.helpers.js';
+import {
+  assertItemDeliveryNoteNotBooked,
+  lockDeliveryNote,
+} from './delivery-note-duplicate.js';
 import { lockCreditNoteStockReturn } from '../credit-notes/credit-note-stock-return.js';
 import {
   findSkuConflict,
   isUniqueViolation,
   skuTakenError,
 } from './catalog-item-sku.js';
+import {
+  assertItemNumbersAllowed,
+  itemNumbersData,
+  normalizeItemNumbers,
+  toOemNumberList,
+  type ItemNumbers,
+} from './catalog-item-numbers.js';
 import {
   AuditLogAction,
   PartsReservationKind,
@@ -72,10 +84,38 @@ import type {
   AdjustmentValuationResponseDto,
   InventoryTransactionResponseDto,
 } from './dto/inventory-response.dto.js';
+import { assertManualBookingLocation } from './picking-managed-location.js';
 
 import Decimal = Prisma.Decimal;
 
 const MANUAL_RECEIPT_REFERENCE = 'manual-receipt';
+
+const INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE = 'inventory.receive';
+
+/** Unchanged values are not checked again, so an old duplicate or circle does not block other edits. */
+function changedItemNumbers(
+  existing: { ean: string | null; superseded_by_id: string | null },
+  numbers: ItemNumbers,
+): ItemNumbers {
+  return {
+    ...(numbers.ean === existing.ean ? {} : { ean: numbers.ean }),
+    ...(numbers.superseded_by_id === existing.superseded_by_id
+      ? {}
+      : { superseded_by_id: numbers.superseded_by_id }),
+  };
+}
+
+function auditItemNumbers(item: {
+  ean: string | null;
+  oem_numbers: Prisma.JsonValue;
+  superseded_by_id: string | null;
+}) {
+  return {
+    ean: item.ean,
+    oem_numbers: toOemNumberList(item.oem_numbers),
+    superseded_by_id: item.superseded_by_id,
+  };
+}
 
 @Injectable()
 export class InventoryItemMutationsService {
@@ -110,7 +150,15 @@ export class InventoryItemMutationsService {
       unit: itemData.unit,
       quantity: initialStock.quantity,
     });
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     return await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        initialStock.locationId,
+        authorizedSiteIds,
+      );
       const created = await this.inventoryService.createItem(itemData, tx);
       await this.ledgerService.recordTransactions(
         [
@@ -145,7 +193,15 @@ export class InventoryItemMutationsService {
     });
   }
 
-  async receiveStock(itemId: string, dto: ReceiveInventoryStockDto) {
+  /**
+   * With an `idempotencyKey` the same request books once. A delivery note number that is already booked for the
+   * part is refused until the caller confirms it (AUT-3133).
+   */
+  async receiveStock(
+    itemId: string,
+    dto: ReceiveInventoryStockDto,
+    idempotencyKey?: string,
+  ) {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
@@ -156,6 +212,19 @@ export class InventoryItemMutationsService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        dto.locationId,
+        authorizedSiteIds,
+      );
+      const fresh = await this.claimAndGuardReceipt(tx, dto, {
+        tenantId,
+        itemId,
+        siteIds: authorizedSiteIds,
+        idempotencyKey,
+      });
+      if (!fresh) return;
       const referenceId = dto.creditNoteId
         ? await lockCreditNoteStockReturn(tx, {
             tenantId,
@@ -213,6 +282,46 @@ export class InventoryItemMutationsService {
         tx,
       );
     });
+  }
+
+  /**
+   * False when the request key has already booked. Refuses an unconfirmed delivery note number that is already
+   * booked for the part (AUT-3133).
+   */
+  private async claimAndGuardReceipt(
+    tx: Prisma.TransactionClient,
+    dto: ReceiveInventoryStockDto,
+    scope: {
+      tenantId: string;
+      itemId: string;
+      siteIds: string[];
+      idempotencyKey: string | undefined;
+    },
+  ): Promise<boolean> {
+    const { tenantId, itemId, siteIds, idempotencyKey } = scope;
+    const { confirmDuplicateDeliveryNote, ...content } = dto;
+    if (idempotencyKey !== undefined) {
+      const fresh = await claimReceiptKey(
+        tx,
+        tenantId,
+        itemId,
+        { key: idempotencyKey, content },
+        INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE,
+      );
+      if (!fresh) return false;
+    }
+    const reference = dto.creditNoteId ? undefined : dto.reference;
+    if (!reference) return true;
+    await lockDeliveryNote(tx, tenantId, reference);
+    if (!confirmDuplicateDeliveryNote) {
+      await assertItemDeliveryNoteNotBooked(tx, {
+        tenantId,
+        siteIds,
+        itemId,
+        reference,
+      });
+    }
+    return true;
   }
 
   async getAdjustmentValuation(
@@ -284,6 +393,12 @@ export class InventoryItemMutationsService {
     const createdByUserId = await this.resolveInternalUserId();
 
     await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        dto.locationId,
+        authorizedSiteIds,
+      );
       const legalEntityId = await this.resolveLegalEntityForLocation(
         tx,
         tenantId,
@@ -577,7 +692,9 @@ export class InventoryItemMutationsService {
       brand_id: existing.brand_id,
       revenue_group_id: existing.revenue_group_id,
       unit: existing.unit,
+      ...auditItemNumbers(existing),
     };
+    const numbers = normalizeItemNumbers(dto);
 
     return await this.prisma
       .$transaction(async (tx) => {
@@ -587,6 +704,12 @@ export class InventoryItemMutationsService {
           itemId,
           existing.unit,
           unit,
+        );
+        await assertItemNumbersAllowed(
+          tx,
+          tenantId,
+          itemId,
+          changedItemNumbers(existing, numbers),
         );
         const updated = await tx.catalogItem.update({
           where: {
@@ -607,6 +730,7 @@ export class InventoryItemMutationsService {
             is_exchange_part: dto.is_exchange_part,
             core_charge_net: dto.core_charge_net,
             is_starter_battery: dto.is_starter_battery,
+            ...itemNumbersData(numbers),
           },
         });
 
@@ -625,6 +749,7 @@ export class InventoryItemMutationsService {
               brand_id: updated.brand_id,
               revenue_group_id: updated.revenue_group_id,
               unit: updated.unit,
+              ...auditItemNumbers(updated),
             },
           },
           tx,

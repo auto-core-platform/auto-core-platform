@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, EyeOff, Landmark, Layers, Loader2, Undo2 } from 'lucide-react'
+import { Check, EyeOff, Landmark, Layers, Loader2, Undo2, Gift, Wallet } from 'lucide-react'
 import {
   isOpenBankTransaction,
   isPartiallyAllocated,
@@ -1075,12 +1075,52 @@ type DetailPaneProps = {
   onIgnore: () => void
   /** Set only for an open supplier debit that may settle several bills. */
   onCollect?: () => void
+  /** AUT-2925: set only for open incoming money without an invoice. */
+  onCustomerMoney?: () => void
+  onSupplierBonus?: () => void
   onRequestUndo: () => void
   onRequestAllocationUndo: (allocation: BankTransactionAllocation) => void
   canUndoTransaction: boolean
   isConfirming: boolean
   isIgnoring: boolean
   isUndoing: boolean
+}
+
+function MoneyWithoutInvoiceButtons({
+  onCustomerMoney,
+  onSupplierBonus,
+  disabled,
+}: {
+  onCustomerMoney?: () => void
+  onSupplierBonus?: () => void
+  disabled: boolean
+}) {
+  const { t } = useTranslation('finance')
+  if (!onCustomerMoney || !onSupplierBonus) return null
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row">
+      <Button
+        variant="outline"
+        className="min-h-11"
+        data-action-id={ENTITY_ACTION_IDS.bankTransactionCustomerMoney}
+        disabled={disabled}
+        onClick={onCustomerMoney}
+      >
+        <Wallet className="mr-2 h-4 w-4" aria-hidden="true" />
+        {t('bankReconciliation.money.open')}
+      </Button>
+      <Button
+        variant="outline"
+        className="min-h-11"
+        data-action-id={ENTITY_ACTION_IDS.bankTransactionSupplierBonus}
+        disabled={disabled}
+        onClick={onSupplierBonus}
+      >
+        <Gift className="mr-2 h-4 w-4" aria-hidden="true" />
+        {t('bankReconciliation.bonus.open')}
+      </Button>
+    </div>
+  )
 }
 
 function CollectiveButton({ onCollect, disabled }: { onCollect?: () => void; disabled: boolean }) {
@@ -1164,6 +1204,8 @@ function OpenTransactionPanel({
   onConfirm,
   onIgnore,
   onCollect,
+  onCustomerMoney,
+  onSupplierBonus,
   isConfirming,
   isIgnoring,
   ...picker
@@ -1192,6 +1234,11 @@ function OpenTransactionPanel({
       ) : (
         <>
           <CollectiveButton onCollect={onCollect} disabled={isConfirming || isIgnoring} />
+          <MoneyWithoutInvoiceButtons
+            onCustomerMoney={onCustomerMoney}
+            onSupplierBonus={onSupplierBonus}
+            disabled={isConfirming || isIgnoring}
+          />
           <AllocationPicker
             {...picker}
             transaction={transaction}

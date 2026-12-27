@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { inventoryItemDetailQueryOptions, useCreateInventoryItem, type CreateInventoryItemInput } from '@/api/inventory'
 import { describeAddItemFieldErrors, type AddItemDraft } from '@/components/add-item-form'
+import { eanConflictOf } from '@/components/inventory/item-numbers'
 import type { InventoryItem } from '@/api/types'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
@@ -53,7 +54,7 @@ export function useInventoryPendingCreate(
     loadCreated,
     resetKey,
     describeError: (error) =>
-      getErrorCode(error) === 'INVENTORY_ITEM_SKU_EXISTS'
+      ['INVENTORY_ITEM_SKU_EXISTS', 'INVENTORY_ITEM_SKU_SIMILAR', 'INVENTORY_ITEM_EAN_EXISTS'].includes(getErrorCode(error) ?? '')
         ? getErrorMessage(error)
         : describePendingCreateError(error, {
           unconfirmed: t('addItemDialog.createUnconfirmed'),
@@ -73,7 +74,9 @@ export function useInventoryPendingCreate(
   const edit = useCallback(
     (localId: string) => {
       const reopened = pending.reopen(localId)
-      if (reopened) setDraft({ payload: reopened.payload, errors: describeAddItemFieldErrors(reopened.error) })
+      if (!reopened) return
+      const { payload, error } = reopened
+      setDraft({ payload, errors: describeAddItemFieldErrors(error), eanConflict: eanConflictOf(error) })
     },
     [pending],
   )

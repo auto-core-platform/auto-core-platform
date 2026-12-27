@@ -308,6 +308,11 @@
     "de": "Das Rundungskonto fehlt. Im Exportprofil eintragen, bei RZL und BMD auch den Steuercode.",
     "public": false
   },
+  "PASS_THROUGH_ACCOUNT_MISSING": {
+    "en": "The pass-through account (passThroughAccount) is missing in the export profile.",
+    "de": "Das Konto für durchlaufende Posten (passThroughAccount) fehlt im Exportprofil.",
+    "public": false
+  },
   "TRADE_IN_ACCOUNT_MISSING": {
     "en": "The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.",
     "de": "Das Inzahlungnahme-Konto (marginScheme.tradeInAccount) fehlt im Exportprofil.",
@@ -347,5 +352,18 @@
     "en": "The cost of sale account for vehicles is missing in the export profile.",
     "de": "Das Wareneinsatzkonto für Fahrzeuge fehlt im Exportprofil.",
     "public": false
+  },
+  "EXPORT_ALREADY_WITHDRAWN": {
+    "en": "This export run has already been taken back.",
+    "de": "Dieser Exportlauf wurde bereits zurückgenommen.",
+    "public": true
+  },
+  "EXPORT_WITHDRAW_LATER_RUN_FIRST": {
+    "en": "Take back the later run first: {{filename}}",
+    "de": "Zuerst den späteren Lauf zurücknehmen: {{filename}}",
+    "public": true,
+    "params": [
+      "filename"
+    ]
   }
 }

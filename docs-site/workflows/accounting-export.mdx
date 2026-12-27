@@ -39,11 +39,17 @@ Im Rechtsträger-Profil (DATEV, RZL) nennt **Konten je Kostenart** ein Konto je 
 Der Text auf dem Bildschirm nennt DATEV Buchungsstapel-CSV, weil das das Standardprofil in der Demo-Oberfläche ist. Österreichische Rechtsträger mit **RZL-Export aktiviert** oder BMD-Profil `ACP-BMD-AT-EUR-1` (wenn freigegeben) nutzen denselben Vorschau- und Erzeugen-Flow; Dateiname und Spaltenlayout folgen dem Profil-Code des Rechtsträgers.
 
 Rundungsdifferenzen aus brutto erfassten Werkstattpreisen erhalten eine eigene Buchungszeile ohne Umsatzsteuer. Tragen Sie unter **Einstellungen → Finanzen → Buchhaltungsexport** im Profil des Rechtsträgers bei **Rundung** ein **Rundungskonto** ohne automatische Umsatzsteuer ein. RZL und BMD benötigen zusätzlich **Steuercode ohne USt**. Fehlt die Angabe, sind Exportläufe mit betroffenen Rechnungen oder Gutschriften mit dem Grund **Rundungskonto fehlt** gesperrt. Negative Rundungsbeträge werden mit umgekehrter Buchungsseite (Soll/Haben) und ohne Minuszeichen exportiert.
+
+Durchlaufende Posten aus Fahrzeugverkäufen (Geld im Namen und auf Rechnung des Käufers) werden ohne Steuercode auf ein eigenes Konto gebucht. Tragen Sie es im selben Abschnitt als **Konto für durchlaufende Posten** ein. Fehlt es, sind betroffene Belege mit dem Grund **Konto für durchlaufende Posten fehlt** gesperrt.
 </Tip>
 
 <Warning>
-Ein bestätigter überlappender Lauf exportiert den Zeitraum vollständig neu, inklusive Bestandsveränderung. Beide Dateien zu importieren kann Buchungen in RZL, DATEV oder BMD duplizieren. Der Export-Bildschirm warnt davor. Auto Core Platform erkennt nicht, ob die erste Datei importiert wurde. Risiko bestätigen, bevor Sie **Trotzdem erstellen** wählen. Der Dialog heißt **Überlappenden Export bestätigen**.
+Jede Buchung steht nur in **einer** Datei. Ein neuer Lauf für denselben Zeitraum enthält nur, was noch in keiner Datei stand; importieren Sie deshalb auch die früheren Dateien. Wird ein Beleg nach der Lieferung storniert, enthält die nächste Datei die Gegenbuchung. Auto Core Platform erkennt nicht, ob eine Datei importiert wurde. Der Dialog heißt **Überlappenden Export bestätigen**.
 </Warning>
+
+## Lauf zurücknehmen
+
+Haben Sie eine Datei nicht importiert oder wurde sie beim Steuerberater gelöscht, öffnen Sie den Lauf im Verlauf und wählen **Lauf zurücknehmen** mit dem Grund **Nicht importiert** oder **Beim Steuerberater gelöscht**. Der nächste Export enthält dann alles aus diesem Lauf. Lauf und Datei bleiben sichtbar und abrufbar, gekennzeichnet als **Zurückgenommen**. Enthält ein späterer Lauf eine Korrektur zu einem Beleg dieses Laufs, nehmen Sie zuerst den späteren zurück. Zurücknehmen dürfen Inhaber, Admins und die Rolle ACCOUNTING.
 
 <AccordionGroup>
   <Accordion title="BMD vs. RZL vs. DATEV">

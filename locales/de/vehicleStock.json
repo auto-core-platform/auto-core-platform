@@ -351,6 +351,14 @@
       "price": "Einzelpreis (brutto)",
       "discountAmount": "Rabatt (brutto)",
       "vatRule": "USt. wie beim Fahrzeug",
+      "taxRule": "Umsatzsteuer",
+      "passThrough": "Durchlaufend, ohne USt",
+      "receiptNumber": "Belegnummer",
+      "passThroughConfirm": "Im Namen und auf Rechnung des Käufers bezahlt",
+      "passThroughIncomplete": "Belegnummer und Bestätigung fehlen",
+      "passThroughDetail": "Durchlaufend, Beleg {{reference}}",
+      "passThroughInfoAria": "Hinweis zu durchlaufenden Posten",
+      "passThroughInfo": "Durchlaufende Posten sind Beträge, die der Betrieb im Namen und auf Rechnung des Käufers bezahlt. Sie stehen ohne USt auf der Rechnung und zählen nicht zum Umsatz. Der Originalbeleg muss vorliegen.",
       "incomplete": "Bezeichnung und Betrag eingeben",
       "save": "Speichern",
       "saveFirst": "Zuerst Käufer und Preis wählen",
@@ -363,6 +371,7 @@
         "ACCESSORY": "Zubehör",
         "FITTING": "Montage",
         "TRANSFER": "Überstellung",
+        "REGISTRATION_FEE": "Zulassungsgebühr",
         "OTHER": "Sonstiges",
         "DISCOUNT": "Rabatt"
       },
@@ -994,7 +1003,16 @@
     "blocked": {
       "customer": "Bitte Kunde wählen.",
       "method": "Zahlungsart der Anzahlung wählen.",
-      "resolution": "Wählen, was mit der Anzahlung passiert."
+      "resolution": "Wählen, was mit der Anzahlung passiert.",
+      "bankOnly": "Nur Überweisung möglich.",
+      "receipt": "Belegnummer der Kassa fehlt.",
+      "payBackMethod": "Wählen, wie zurückgezahlt wird."
+    },
+    "bankOnly": "Kassa aktiv: vorerst nur Überweisung.",
+    "payBackMethod": "Wie zurückgezahlt?",
+    "payBackMethods": {
+      "BANK_TRANSFER": "Überweisung",
+      "CASH": "Kassa"
     }
   },
   "vehiclePhotos": {

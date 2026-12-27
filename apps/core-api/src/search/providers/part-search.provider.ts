@@ -7,6 +7,7 @@ import {
   catalogCodeWhere,
   describeCodeMatch,
 } from '../../inventory/catalog-code-match.js';
+import { foldedNameWhere } from '../../inventory/inventory-search-where.js';
 import { normalizeIdentifier } from '../../common/utils/identifier-search.util.js';
 import {
   pickPrimaryStockLocation,
@@ -53,6 +54,20 @@ type PartRow = {
   ean: string | null;
   oem_normalized: string[];
 };
+
+/** Folded-name hits rank behind every literal hit (contains 0.5) and above similarity hits (at most 0.4). */
+const FOLDED_SCORE = 0.45;
+
+/** Every word in the folded name ("groesser" finds "größer"); null when the input is no name or too short. */
+function foldedWhere(
+  query: ParsedSearchQuery,
+): Prisma.CatalogItemWhereInput | null {
+  if (query.kind !== 'name') return null;
+  const terms = query.terms.map(foldedNameWhere);
+  return terms.length > 0 && terms.every((match) => match !== null)
+    ? { AND: terms }
+    : null;
+}
 
 /** Contains-tier names match word by word ("brake pad" finds "Pad, brake"); exact and prefix match the phrase. */
 function nameWhere(
@@ -161,7 +176,7 @@ export class PartSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
-    const exact = await collectMatches<PartRow, Prisma.CatalogItemWhereInput>(
+    const literal = await collectMatches<PartRow, Prisma.CatalogItemWhereInput>(
       ctx,
       (tier) => matchWhere(ctx.query, tier),
       (match) =>
@@ -172,6 +187,7 @@ export class PartSearchProvider implements SearchProvider {
           take: ctx.limit,
         }),
     );
+    const exact = await this.appendFolded(ctx, literal);
     const rows = await appendFuzzyMatches<PartRow>({
       limit: ctx.limit,
       exact,
@@ -194,6 +210,26 @@ export class PartSearchProvider implements SearchProvider {
     return rows.map((scored) =>
       toResult(scored, stocks.get(scored.row.id), ctx.query.text),
     );
+  }
+
+  /** Fills the places the literal tiers left free with folded-name hits (AUT-3131). */
+  private async appendFolded(
+    ctx: SearchContext,
+    literal: ScoredRow<PartRow>[],
+  ): Promise<ScoredRow<PartRow>[]> {
+    const where = foldedWhere(ctx.query);
+    if (!where || literal.length >= ctx.limit) return literal;
+    const seen = new Set(literal.map(({ row }) => row.id));
+    const rows = await this.prisma.catalogItem.findMany({
+      where: { ...where, tenant_id: ctx.tenantId },
+      select: SELECT,
+      orderBy: ORDER_BY,
+      take: ctx.limit,
+    });
+    const folded = rows
+      .filter((row) => !seen.has(row.id))
+      .map((row) => ({ row, score: FOLDED_SCORE }));
+    return [...literal, ...folded].slice(0, ctx.limit);
   }
 
   /** Stock is site-scoped; without an active site the hit carries no quantity at all. */

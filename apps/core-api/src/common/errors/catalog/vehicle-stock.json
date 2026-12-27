@@ -232,6 +232,11 @@
     "de": "Diese Position hat schon einen Rabatt.",
     "public": true
   },
+  "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": {
+    "en": "Money paid for the customer cannot have a discount. Remove the discount first.",
+    "de": "Ein durchlaufender Posten kann keinen Rabatt haben. Zuerst den Rabatt entfernen.",
+    "public": true
+  },
   "VEHICLE_SALE_DISCOUNT_TOO_HIGH": {
     "en": "The discount cannot be higher than its position.",
     "de": "Der Rabatt darf nicht höher als die Position sein.",
@@ -271,6 +276,16 @@
   "VEHICLE_SALE_LINE_NOT_FOUND": {
     "en": "Position not found.",
     "de": "Die Position wurde nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_SALE_PASS_THROUGH_E_INVOICE": {
+    "en": "This customer needs an e-invoice. Money paid for the customer cannot be on it yet.",
+    "de": "Dieser Kunde braucht eine E-Rechnung. Durchlaufende Posten gehen dort noch nicht.",
+    "public": true
+  },
+  "VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED": {
+    "en": "Enter the receipt number and confirm the pass-through amount.",
+    "de": "Belegnummer eingeben und den durchlaufenden Posten bestätigen.",
     "public": true
   },
   "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
@@ -376,6 +391,15 @@
     "params": [
       "purchaseId"
     ]
+  },
+  "WORKSHOP_STOCK_PREP_FEE_COST_MISSING": {
+    "en": "Cost missing for fee lines: {{lines}}. Enter it when the office finishes the order.",
+    "de": "Kosten fehlen für Gebührenzeilen: {{lines}}. Das Büro erfasst sie beim Abschließen.",
+    "public": true,
+    "params": [
+      "lines"
+    ],
+    "note": "AUT-4682: stock preparation asks for the cost of each fee line."
   },
   "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": {
     "en": "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default labor category under Vehicle data).",
@@ -563,6 +587,21 @@
   "RESERVATION_DEPOSIT_METHOD_REQUIRED": {
     "en": "Record how the deposit was paid.",
     "de": "Bitte die Zahlungsart der Anzahlung erfassen.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED": {
+    "en": "Say how the deposit is paid back.",
+    "de": "Bitte angeben, wie die Anzahlung zurückgezahlt wird.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_RECEIPT_REQUIRED": {
+    "en": "Enter the receipt number of the cash register.",
+    "de": "Bitte die Belegnummer der Kassa angeben.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED": {
+    "en": "This site takes a deposit by bank transfer only.",
+    "de": "An diesem Standort ist die Anzahlung nur per Überweisung möglich.",
     "public": true
   },
   "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {

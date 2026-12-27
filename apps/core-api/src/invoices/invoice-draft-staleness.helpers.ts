@@ -25,6 +25,7 @@ import {
   findUninvoicedBearers,
   isSplitInvoicingEnabled,
 } from './invoice-split-creation.helpers.js';
+import { claimsOfInvoiceLines, withClaimLinks } from './invoice-claim-links.js';
 import { assertRecallBillingConfirmed } from './recall-billing.helpers.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { loadLineTaxContext } from './line-tax-rate.js';
@@ -71,6 +72,7 @@ type DraftForCheck = {
   site_id: string | null;
   cost_bearer: CostBearer | null;
   customer_id?: string;
+  claim_group?: string | null;
   global_discount_type?: DraftItemRow['line_discount_type'];
   global_discount_value?: Prisma.Decimal | null;
   items: DraftItemRow[];
@@ -194,6 +196,7 @@ async function loadCurrentLines(
     tax,
     costBearer: invoice.cost_bearer,
     payerCustomerId: invoice.customer_id,
+    claimGroup: invoice.claim_group,
     splitInvoicing,
     draftId: invoice.id,
   });
@@ -382,7 +385,8 @@ export async function executeRegenerateDraftInvoice(
     );
   }
   await assertNoUnbilledBearer(tx, tenantId, draft, order);
-  if (!(await isSplitInvoicingEnabled(tx, tenantId))) {
+  const splitInvoicing = await isSplitInvoicingEnabled(tx, tenantId);
+  if (!splitInvoicing) {
     await assertRecallBillingConfirmed(tx, {
       tenantId,
       order,
@@ -405,6 +409,16 @@ export async function executeRegenerateDraftInvoice(
   );
   assertWorkshopInvoiceNotBelowZero(totals.totalGross);
   const defaults = await loadDefaultRevenueGroups(tx, tenantId);
+  const { items, warrantyClaimId } = withClaimLinks(
+    buildDraftInvoiceItems(withDiscounts, tenantId, defaults),
+    await claimsOfInvoiceLines(tx, {
+      tenantId,
+      costBearer: draft.cost_bearer,
+      splitInvoicing,
+      order,
+      lineIds: withDiscounts.map((line) => line.id),
+    }),
+  );
   await tx.invoiceItem.deleteMany({
     where: { tenant_id: tenantId, invoice_id: invoiceId },
   });
@@ -414,9 +428,8 @@ export async function executeRegenerateDraftInvoice(
       total_net: totals.totalNet,
       total_tax: totals.totalTax,
       total_gross: totals.totalGross,
-      items: {
-        create: buildDraftInvoiceItems(withDiscounts, tenantId, defaults),
-      },
+      warranty_claim_id: warrantyClaimId,
+      items: { create: items },
     },
   });
   const updated = await tx.invoice.findFirst({

@@ -338,8 +338,25 @@ function fetchVehicleDeposits({ prisma, tenantId, customerId }: Scope) {
       method: true,
       received_on: true,
       receipt_number: true,
+      paid_back_method: true,
       status: true,
       resolved_at: true,
+    },
+  });
+}
+
+function fetchCustomerAdvances({ prisma, tenantId, customerId }: Scope) {
+  return prisma.customerAdvance.findMany({
+    where: { tenant_id: tenantId, customer_id: customerId },
+    select: {
+      id: true,
+      amount: true,
+      remaining_amount: true,
+      received_on: true,
+      reference_text: true,
+      paid_back_amount: true,
+      paid_back_on: true,
+      reversed_at: true,
     },
   });
 }
@@ -639,6 +656,7 @@ export async function fetchArt15LinkedRecords(
     leasingDrives,
     vehicleReservations,
     vehicleDeposits,
+    customerAdvances,
     vehicleOrders,
     estimates,
     loanerBookings,
@@ -660,6 +678,7 @@ export async function fetchArt15LinkedRecords(
     fetchLeasingDrives(scope),
     fetchVehicleReservations(scope),
     fetchVehicleDeposits(scope),
+    fetchCustomerAdvances(scope),
     fetchArt15VehicleOrders(scope),
     fetchEstimates(scope),
     fetchLoanerBookings(scope),
@@ -693,6 +712,7 @@ export async function fetchArt15LinkedRecords(
     vehicle_sales: [...vehicleSales, ...leasingDrives],
     vehicle_reservations: vehicleReservations,
     vehicle_deposits: vehicleDeposits,
+    customer_advances: customerAdvances,
     vehicle_orders: vehicleOrders,
     estimates,
     loaner_bookings: loanerBookings,

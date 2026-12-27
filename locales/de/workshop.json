@@ -1307,6 +1307,8 @@
       "ownBearer": "Position mit eigenem Kostenträger, nicht umstellbar.",
       "switchFailed": "Kostenträger konnte nicht geändert werden",
       "warningTitle": "Antrag und Kostenträger prüfen",
+      "linesWithoutClaim_one": "{{count}} Garantieposition ohne Garantiefall",
+      "linesWithoutClaim_other": "{{count}} Garantiepositionen ohne Garantiefall",
       "issueOpen": "Antrag offen, zahlt: {{payer}}",
       "issueApproved": "Genehmigt, aber zahlt: {{payer}}",
       "issueRejected": "Abgelehnt, aber zahlt: {{payer}}",
@@ -4705,5 +4707,19 @@
     "farmerHint": "Für pauschalierende Landwirte (§ 24 UStG) wird keine Umsatzsteuer auf das Altteil automatisch berechnet.",
     "returnedAtOnce": "Altteil sofort abgegeben? Zeile löschen.",
     "failed": "Speichern fehlgeschlagen"
+  },
+  "stockPrepFeeCost": {
+    "title": "Kosten der Gebühren",
+    "body": "Die Kosten werden auf das Fahrzeug gebucht.",
+    "submit": "Speichern und abschließen",
+    "cancel": "Abbrechen",
+    "confirmZero": "0,00 € bestätigen",
+    "loading": "Wird geladen …",
+    "loadFailed": "Zeilen konnten nicht geladen werden",
+    "saveFailed": "Kosten konnten nicht gespeichert werden",
+    "missing": {
+      "cost": "Kosten je Zeile eintragen",
+      "zero": "0,00 € bitte bestätigen"
+    }
   }
 }

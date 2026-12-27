@@ -23,6 +23,7 @@ import {
   findSkuHolder,
   isUniqueViolation,
 } from './catalog-item-sku.js';
+import { findSimilarSkuItems } from './catalog-item-similar-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -48,6 +49,13 @@ import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { findStockAtSite } from './inventory-site-stock.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import {
+  assertItemNumbersAllowed,
+  itemNumbersData,
+  needsItemNumberChecks,
+  normalizeItemNumbers,
+  type ItemNumbersInput,
+} from './catalog-item-numbers.js';
 
 function buildCatalogItemInclude(
   tenantId: string,
@@ -194,6 +202,7 @@ function buildLegacyInventoryWhere(
   tenantId: string,
   siteId: string,
   params: InventoryQueryParams,
+  folded = false,
 ): Prisma.CatalogItemWhereInput {
   const where: Prisma.CatalogItemWhereInput = { tenant_id: tenantId };
   assertInventorySearchLength(params.search);
@@ -201,7 +210,7 @@ function buildLegacyInventoryWhere(
   if (terms.length) {
     // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
     // The SKU also matches on its separator-free form ("of1007" finds "OF-1007-MAH", AUT-1447).
-    const termMatch = terms.map(inventoryTermWhere);
+    const termMatch = terms.map((term) => inventoryTermWhere(term, folded));
     // A scanned EAN or an OEM number matches the whole input instead of word by word.
     const codeMatch = catalogCodeWhere(params.search);
     if (codeMatch.length) where.OR = [{ AND: termMatch }, ...codeMatch];
@@ -246,6 +255,31 @@ function buildLegacyInventoryWhere(
     };
   }
   return where;
+}
+
+/**
+ * The list filter. Folded spellings ("groesser" for "größer") only count when the typed spelling finds nothing, so
+ * literal hits are never mixed with or pushed down by them (AUT-3131).
+ */
+async function resolveInventoryWhere(
+  client: {
+    catalogItem: Pick<Prisma.TransactionClient['catalogItem'], 'findMany'>;
+  },
+  tenantId: string,
+  siteId: string,
+  params: InventoryQueryParams,
+): Promise<Prisma.CatalogItemWhereInput> {
+  const literal = buildLegacyInventoryWhere(tenantId, siteId, params);
+  if (!params.search?.trim()) return literal;
+  // `findMany`, because the cursor path's snapshot transaction offers no other read.
+  const hits = await client.catalogItem.findMany({
+    where: literal,
+    select: { id: true },
+    take: 1,
+  });
+  return hits.length
+    ? literal
+    : buildLegacyInventoryWhere(tenantId, siteId, params, true);
 }
 
 function inventoryListFilterContext(
@@ -421,7 +455,12 @@ export class InventoryService {
           siteId,
           params.location,
         );
-        const baseWhere = buildLegacyInventoryWhere(tenantId, siteId, params);
+        const baseWhere = await resolveInventoryWhere(
+          tx,
+          tenantId,
+          siteId,
+          params,
+        );
         const page = await fetchKeysetListPage(
           {
             endpoint: INVENTORY_CURSOR_ENDPOINT,
@@ -477,10 +516,10 @@ export class InventoryService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'InventoryController.cappedCount' },
-      ({ tx, tenantId, siteId }) =>
+      async ({ tx, tenantId, siteId }) =>
         cappedCatalogItemListCount(
           tx,
-          buildLegacyInventoryWhere(tenantId, siteId, params),
+          await resolveInventoryWhere(tx, tenantId, siteId, params),
         ),
     );
   }
@@ -516,7 +555,12 @@ export class InventoryService {
     }
 
     const { skip, pageSize } = resolveInventoryPagination(params);
-    const where = buildLegacyInventoryWhere(tenantId, siteId, params);
+    const where = await resolveInventoryWhere(
+      this.prisma,
+      tenantId,
+      siteId,
+      params,
+    );
 
     return Promise.all([
       this.prisma.catalogItem.findMany({
@@ -691,7 +735,7 @@ export class InventoryService {
   }
 
   async createItem(
-    data: {
+    data: ItemNumbersInput & {
       sku: string;
       name: string;
       cost_price: number;
@@ -699,15 +743,71 @@ export class InventoryService {
       unit?: string;
       brandId?: number;
       revenue_group_id?: number;
+      confirm_similar_sku?: boolean;
       is_exchange_part?: boolean;
       core_charge_net?: number | null;
       is_starter_battery?: boolean;
     },
     tx?: Prisma.TransactionClient,
-  ) {
+  ): Promise<ReturnType<typeof toCatalogItemResponseDto>> {
+    const numbers = normalizeItemNumbers(data);
+    // The EAN and successor checks hold a lock until the row is written.
+    if (!tx && needsItemNumberChecks(numbers)) {
+      return await this.prisma.$transaction((client) =>
+        this.createItem(data, client),
+      );
+    }
     const unit = assertInventoryUnit(data.unit ?? 'pcs');
     const db = tx ?? this.prisma;
     const tenantId = await this.tenantContext.getTenantId();
+    await this.assertCreateReferences(db, tenantId, data);
+
+    const revenueGroupId = await resolveRevenueGroupId(
+      db,
+      tenantId,
+      data.revenue_group_id,
+    );
+    const sku = data.sku.trim();
+    await this.assertSkuFree(db, tenantId, sku);
+    await this.assertNoSimilarSku(db, tenantId, sku, data);
+    if (tx) await assertItemNumbersAllowed(tx, tenantId, null, numbers);
+
+    try {
+      const catalogItem = await db.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku,
+          name: data.name,
+          cost_price: data.cost_price,
+          retail_price: data.retail_price,
+          unit,
+          brand_id: data.brandId,
+          revenue_group_id: revenueGroupId,
+          is_exchange_part: data.is_exchange_part,
+          core_charge_net: data.core_charge_net,
+          is_starter_battery: data.is_starter_battery,
+          ...itemNumbersData(numbers),
+        },
+      });
+      return toCatalogItemResponseDto(catalogItem);
+    } catch (error: unknown) {
+      // A concurrent create can slip past the pre-check; report it the same way.
+      if (isUniqueViolation(error)) {
+        throw this.skuExistsError(
+          sku,
+          (await findSkuConflict(this.prisma, tenantId, sku))?.id ?? null,
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** Brand and revenue group of a new item must belong to the tenant; the group must be active. */
+  private async assertCreateReferences(
+    db: Pick<Prisma.TransactionClient, 'brand' | 'revenueGroup'>,
+    tenantId: string,
+    data: { brandId?: number; revenue_group_id?: number },
+  ): Promise<void> {
     if (data.brandId) {
       const brand = await db.brand.findFirst({
         where: { id: data.brandId, tenant_id: tenantId },
@@ -733,42 +833,6 @@ export class InventoryService {
         );
       }
     }
-
-    const revenueGroupId = await resolveRevenueGroupId(
-      db,
-      tenantId,
-      data.revenue_group_id,
-    );
-    const sku = data.sku.trim();
-    await this.assertSkuFree(db, tenantId, sku);
-
-    try {
-      const catalogItem = await db.catalogItem.create({
-        data: {
-          tenant_id: tenantId,
-          sku,
-          name: data.name,
-          cost_price: data.cost_price,
-          retail_price: data.retail_price,
-          unit,
-          brand_id: data.brandId,
-          revenue_group_id: revenueGroupId,
-          is_exchange_part: data.is_exchange_part,
-          core_charge_net: data.core_charge_net,
-          is_starter_battery: data.is_starter_battery,
-        },
-      });
-      return toCatalogItemResponseDto(catalogItem);
-    } catch (error: unknown) {
-      // A concurrent create can slip past the pre-check; report it the same way.
-      if (isUniqueViolation(error)) {
-        throw this.skuExistsError(
-          sku,
-          (await findSkuConflict(this.prisma, tenantId, sku))?.id ?? null,
-        );
-      }
-      throw error;
-    }
   }
 
   /** The item that already holds this part number in the tenant (trimmed, case-insensitive, as the unique index), or null. */
@@ -776,6 +840,51 @@ export class InventoryService {
     const tenantId = await this.tenantContext.getTenantId();
     const trimmed = sku.trim();
     return trimmed ? await findSkuHolder(this.prisma, tenantId, trimmed) : null;
+  }
+
+  /**
+   * Parts with a number that differs only in separators (AUT-3130), with the stock of the active
+   * site, for the create dialog's hint.
+   */
+  async findSimilarBySku(sku: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    const items = await findSimilarSkuItems(this.prisma, tenantId, sku);
+    if (items.length === 0) return [];
+    const stock = await findStockAtSite(this.prisma, this.atpService, {
+      tenantId,
+      siteId,
+      itemIds: items.map((item) => item.id),
+    });
+    return items.map((item, index) => ({
+      itemId: item.id,
+      sku: item.sku,
+      brandId: item.brand_id,
+      unit: item.unit,
+      quantityAvailable: stock[index].quantity_available,
+    }));
+  }
+
+  /** The same brand needs an explicit confirmation; other brands may share a number. */
+  private async assertNoSimilarSku(
+    db: Pick<Prisma.TransactionClient, 'catalogItem'>,
+    tenantId: string,
+    sku: string,
+    data: { brandId?: number; confirm_similar_sku?: boolean },
+  ): Promise<void> {
+    if (data.confirm_similar_sku) return;
+    const [similar] = await findSimilarSkuItems(
+      db,
+      tenantId,
+      sku,
+      data.brandId ?? null,
+    );
+    if (!similar) return;
+    throw new ConflictException({
+      code: 'INVENTORY_ITEM_SKU_SIMILAR',
+      message: `A similar item exists: ${similar.sku}.`,
+      sku: similar.sku,
+      itemId: similar.id,
+    });
   }
 
   private async assertSkuFree(

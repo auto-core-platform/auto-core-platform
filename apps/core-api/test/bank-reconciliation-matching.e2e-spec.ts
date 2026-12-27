@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import { seedLegacyOpenItemImport } from './support/legacy-import-seed.js';
 import {
@@ -398,7 +399,9 @@ describe('Bank reconciliation matching (e2e)', () => {
   it.each(['confirm', 'undo'] as const)(
     'rejects %s in a closed fiscal period without changing the allocation',
     async (operation) => {
-      const invoice = await fixture.invoice(`RE-FISCAL-${operation}`);
+      const invoice = await fixture.invoice(
+        `RE-FISCAL-${operation}-${randomUUID().slice(0, 8).toUpperCase()}`,
+      );
       const transfer = await fixture.transfer(invoice.invoice_number!);
       if (operation === 'undo')
         await confirm(transfer.id, invoice.id).expect(200);
@@ -416,9 +419,8 @@ describe('Bank reconciliation matching (e2e)', () => {
         }),
       });
       const previous = await state();
-      const lockDate = new Date(
-        transfer.booking_date.toISOString().slice(0, 10),
-      );
+      // An undo is booked today in Vienna, which is already the next UTC day shortly after midnight.
+      const lockDate = new Date(viennaIsoDay(new Date()));
       const where = { tenant_id: fixture.ownership.tenant_id };
       await seedTenantLockDate(prisma, where.tenant_id, lockDate);
       try {

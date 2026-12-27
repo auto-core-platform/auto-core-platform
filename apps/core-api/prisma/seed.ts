@@ -21,6 +21,13 @@ import {
   seedPickerlInspectionTemplate,
   seedAnnahmeCheckInspectionTemplate,
 } from '../src/prisma/fixtures/index.js';
+import { assertLocalSeedTarget } from '../src/prisma/fixtures/destructive-seed-guard.js';
+
+// This seed starts by wiping every tenant (AUT-4264): refuse anything but a local database.
+assertLocalSeedTarget('Demo seed (wipes all tenants)', process.env.NODE_ENV, {
+  DATABASE_URL: process.env.DATABASE_URL,
+  DATABASE_URL_POOLED: process.env.DATABASE_URL_POOLED,
+});
 
 const connectionString = process.env.DATABASE_URL;
 const pool = new Pool({ connectionString });

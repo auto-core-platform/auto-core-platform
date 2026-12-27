@@ -351,6 +351,14 @@
       "price": "Unit price (gross)",
       "discountAmount": "Discount (gross)",
       "vatRule": "VAT as on the car",
+      "taxRule": "VAT",
+      "passThrough": "Paid for the buyer, no VAT",
+      "receiptNumber": "Receipt number",
+      "passThroughConfirm": "Paid in the buyer's name and for their account",
+      "passThroughIncomplete": "Receipt number and confirmation missing",
+      "passThroughDetail": "Paid for the buyer, receipt {{reference}}",
+      "passThroughInfoAria": "About money paid for the buyer",
+      "passThroughInfo": "Money the business pays in the buyer's name and for their account. It is listed on the invoice without VAT and is not revenue. Keep the original receipt.",
       "incomplete": "Enter a description and an amount",
       "save": "Save",
       "saveFirst": "Choose the buyer and a price first",
@@ -363,6 +371,7 @@
         "ACCESSORY": "Accessory",
         "FITTING": "Fitting",
         "TRANSFER": "Transfer",
+        "REGISTRATION_FEE": "Registration fee",
         "OTHER": "Other",
         "DISCOUNT": "Discount"
       },
@@ -994,7 +1003,16 @@
     "blocked": {
       "customer": "Choose a customer.",
       "method": "Choose how the deposit was paid.",
-      "resolution": "Choose what happens with the deposit."
+      "resolution": "Choose what happens with the deposit.",
+      "bankOnly": "Only bank transfer is possible.",
+      "receipt": "Register receipt number is missing.",
+      "payBackMethod": "Choose how it is paid back."
+    },
+    "bankOnly": "Register active: bank transfer only for now.",
+    "payBackMethod": "Paid back how?",
+    "payBackMethods": {
+      "BANK_TRANSFER": "Bank transfer",
+      "CASH": "Register"
     }
   },
   "vehiclePhotos": {

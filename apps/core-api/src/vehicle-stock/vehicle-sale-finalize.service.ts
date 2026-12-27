@@ -41,6 +41,7 @@ import {
   assertBuyerNotBlockedForInvoicing,
 } from './vehicle-sale.guards.js';
 import { assertVehicleNotOnLoan } from './vehicle-sale.loaner.js';
+import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   computeSaleWarrantySnapshot,
   finalizeWarrantyInput,
@@ -73,6 +74,7 @@ import {
 } from '../e-invoice/e-invoice-commit.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { vehicleSaleCandidate } from './vehicle-sale.e-invoice.js';
+import { amountToPay } from './lines/vehicle-sale-line.rules.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import {
   assertTaxConfirmed,
@@ -324,6 +326,8 @@ export class VehicleSaleFinalizeService {
       sale.vehicle.first_registration_date,
       saleWarrantySeller(sale),
     );
+    // AUT-4660: no cost may be booked on the car between reading its ledger and taking it out of stock.
+    await lockVehicleForPartyWrite(tx, tenantId, sale.vehicle_id);
     const entries = await findFinalizeLedgerEntries(
       tx,
       tenantId,
@@ -408,7 +412,8 @@ export class VehicleSaleFinalizeService {
     // AUT-4601: only the seller's part of the trade-in value lowers what is still open.
     const credit = await loadTradeInCredit(tx, tenantId, tradeIn);
 
-    const amountDue = netAmountDue(sale.sale_price, credit);
+    // Money paid for the customer is owed too, although it is no part of the price (AUT-4550).
+    const amountDue = netAmountDue(amountToPay(sale), credit);
     const invoice = await tx.invoice.create({
       data: buildVehicleSaleInvoiceData({
         tenantId,

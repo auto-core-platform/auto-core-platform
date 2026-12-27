@@ -27,6 +27,7 @@ import {
   type CostBearerLineGroup,
   type InternalSettlementSummary,
 } from './invoice-split.helpers.js';
+import { loadInvoicePerClaim, loadLineClaims } from './invoice-claim-links.js';
 import { assertRecallBillingConfirmed } from './recall-billing.helpers.js';
 import {
   approvedLineIds,
@@ -75,6 +76,28 @@ type SplitParams = {
   tax: LineTaxContext;
 };
 
+/** Split of the tagged lines, per claim when the vehicle's brand asks for it (or the draft was made so). */
+async function splitOrderLines(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+  lines: Awaited<ReturnType<typeof taggedBillableLines>>,
+  perClaim?: boolean,
+) {
+  const paid = lines.some((line) =>
+    PAID_BY_THIRD_PARTY.includes(line.cost_bearer),
+  );
+  return splitLinesByCostBearer(lines, {
+    perClaim:
+      perClaim ??
+      (paid &&
+        (await loadInvoicePerClaim(
+          tx,
+          params.tenantId,
+          params.order.vehicle?.make_brand_id,
+        ))),
+  });
+}
+
 /**
  * The billable lines of the order, each tagged with its cost bearer, warranty claim and, for warranty
  * and goodwill, its payer. A payer chosen on the task counts for all such lines of the task.
@@ -92,7 +115,7 @@ async function taggedBillableLines(
     })),
   );
   const paid = lines.filter((l) => PAID_BY_THIRD_PARTY.includes(l.bearer));
-  const [book, approved] =
+  const [book, approved, claims] =
     paid.length > 0
       ? await Promise.all([
           loadPayerBook(
@@ -106,13 +129,18 @@ async function taggedBillableLines(
             paid.flatMap((l) => l.task.payer_customer_id ?? []),
           ),
           approvedLineIds(tx, tenantId, order.id, order.tasks ?? []),
+          loadLineClaims(
+            tx,
+            tenantId,
+            paid.map((l) => l.line.id),
+          ),
         ])
-      : [null, new Set<string>()];
+      : [null, new Set<string>(), new Map<string, string>()];
   return lines.map(({ line, task, bearer }) => {
     const tagged = {
       ...line,
       cost_bearer: bearer,
-      _warrantyClaimId: task.warranty_claim_id ?? null,
+      _warrantyClaimId: claims.get(line.id) ?? null,
     };
     if (!book || !PAID_BY_THIRD_PARTY.includes(bearer)) return tagged;
     const { choice: _payer } = fixedLinePayer({
@@ -130,12 +158,13 @@ async function planSplit(
   tx: Prisma.TransactionClient,
   params: SplitParams,
   excludeInvoiceId?: string,
+  perClaim?: boolean,
 ) {
   const taggedLines = await taggedBillableLines(tx, params);
   if (taggedLines.length === 0) {
     throw workshopOrderNoBillableLines();
   }
-  const split = splitLinesByCostBearer(taggedLines);
+  const split = await splitOrderLines(tx, params, taggedLines, perClaim);
   if (split.groups.length === 0) {
     throw new BadRequestException(
       'Workshop order has only internal work: no invoice is created',
@@ -152,17 +181,22 @@ async function planSplit(
  * draft is made out to (bill-to is checked on its own); warranty and goodwill need the same payer.
  */
 export function groupForPayer<
-  T extends Pick<CostBearerLineGroup, 'costBearer' | 'payer'>,
+  T extends Pick<CostBearerLineGroup, 'costBearer' | 'payer'> & {
+    claimGroup?: string | null;
+  },
 >(
   groups: T[],
   bearer: CostBearer,
   payerCustomerId: string | null | undefined,
+  /** AUT-4656: of a per-claim draft; null or absent takes any group of the payer. */
+  claimGroup?: string | null,
 ): T | undefined {
   return groups.find(
     (group) =>
       group.costBearer === bearer &&
       (bearer === CostBearer.CUSTOMER ||
-        group.payer?.payerCustomerId === payerCustomerId),
+        (group.payer?.payerCustomerId === payerCustomerId &&
+          (claimGroup == null || group.claimGroup === claimGroup))),
   );
 }
 
@@ -189,7 +223,9 @@ function isGroupInvoiced(
       (item) => item.workshop_task_line_item_id,
     );
     if (!namesLines) return onlyPayer || samePayer;
-    return samePayer && invoice.status === InvoiceStatus.DRAFT;
+    // AUT-4656: only a draft of the same claim group takes the lines over, also after the setting changed.
+    const sameClaim = (invoice.claim_group ?? null) === group.claimGroup;
+    return samePayer && sameClaim && invoice.status === InvoiceStatus.DRAFT;
   });
 }
 
@@ -298,7 +334,7 @@ async function createDraftForGroup(
     split: {
       costBearer: group.costBearer,
       payerCustomerId: payer.payerCustomerId,
-      warrantyClaimId: group.warrantyClaimId,
+      claimGroup: group.claimGroup,
     },
   });
 }
@@ -420,6 +456,8 @@ export async function buildCurrentDraftLines(
     draftId?: string;
     /** AUT-4587: who the draft is made out to; tells two payers of one bearer apart. */
     payerCustomerId?: string;
+    /** AUT-4656: the draft keeps the grouping it was made with, also after the brand setting changed. */
+    claimGroup?: string | null;
   },
 ): Promise<DraftInvoiceLineItemInput[] | null> {
   const { order, tenantId, shopSupplies, costBearer, splitInvoicing, draftId } =
@@ -437,10 +475,20 @@ export async function buildCurrentDraftLines(
     ).lineItems;
   }
   const bearer = costBearer ?? CostBearer.CUSTOMER;
-  const { groups } = await planSplit(tx, params, draftId);
-  const group = groupForPayer(groups, bearer, params.payerCustomerId);
+  const claimGroup = params.claimGroup ?? null;
+  const { groups } = await planSplit(tx, params, draftId, claimGroup !== null);
+  const group = groupForPayer(
+    groups,
+    bearer,
+    params.payerCustomerId,
+    claimGroup,
+  );
   if (group) return groupLinesAndPayer(params, group).lines;
-  assertPayerUnchanged(groups, bearer);
+  // The claim of a per-claim draft has no lines left: the draft is stale, its payer did not change.
+  assertPayerUnchanged(
+    groups.filter((g) => claimGroup === null || g.claimGroup === claimGroup),
+    bearer,
+  );
   return null;
 }
 
@@ -497,7 +545,9 @@ export async function previewCostBearerTotals(
   tx: Prisma.TransactionClient,
   params: SplitParams,
 ) {
-  const { groups, internalLines } = splitLinesByCostBearer(
+  const { groups, internalLines } = await splitOrderLines(
+    tx,
+    params,
     await taggedBillableLines(tx, params),
   );
   // AUT-4049, AUT-4587: what is on an invoice is counted there, whoever would be proposed now.

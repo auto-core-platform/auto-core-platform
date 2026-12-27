@@ -4,6 +4,7 @@ import { getErrorBody, getErrorCode } from '@/lib/error-utils'
 import type {
   DepositMethod,
   DepositResolution,
+  PayBackMethod,
   VehicleStockDetail,
   VehicleStockRow,
 } from '@/api/vehicle-stock'
@@ -93,9 +94,48 @@ export function depositLeaving(
   return { held, leaving: hasDeposit({ deposit: held }) && !unclear && moves }
 }
 
+/** What happens with money that leaves the reservation; `method` only matters when it is paid back. */
+export type DepositAnswer = { resolution: DepositResolution | null; method: PayBackMethod | null }
+
+export const NO_DEPOSIT_ANSWER: DepositAnswer = { resolution: null, method: null }
+
+/** Which half of the answer is still missing; null when it is complete. */
+export function missingAnswer({ resolution, method }: DepositAnswer): 'resolution' | 'payBackMethod' | null {
+  if (!resolution) return 'resolution'
+  return resolution === 'PAID_BACK' && !method ? 'payBackMethod' : null
+}
+
+/** The answer's fields of a write; nothing while no money leaves. */
+export function answerPatch({ resolution, method }: DepositAnswer) {
+  return {
+    ...(resolution ? { reservation_deposit_resolution: resolution } : {}),
+    ...(resolution === 'PAID_BACK' && method ? { reservation_deposit_payback_method: method } : {}),
+  }
+}
+
+/**
+ * The draft writes no money anew: it is the stored deposit as it is, or only adds the payment type an old one
+ * lacks (AUT-4688). The API holds the same rule.
+ */
+export function keepsStoredDeposit(draft: DepositDraft, seen: SeenReservation, customerId: string | undefined): boolean {
+  if (customerId !== seen.customerId || !hasDeposit(seen)) return false
+  if (Number(draft.deposit) !== Number(seen.deposit) || draft.receivedOn !== seen.receivedOn) return false
+  return seen.method === '' || (draft.method === seen.method && draft.receiptNumber.trim() === seen.receiptNumber)
+}
+
+/** Why the register rules of the site refuse this cash or card money; null when they do not. */
+export function registerBlock(
+  draft: DepositDraft,
+  { acpRegister, stored }: { acpRegister: boolean; stored: boolean },
+): 'bankOnly' | 'receipt' | null {
+  if (stored || !hasDeposit(draft) || (draft.method !== 'CASH' && draft.method !== 'CARD')) return null
+  if (acpRegister) return 'bankOnly'
+  return draft.receiptNumber.trim() ? null : 'receipt'
+}
+
 /** The deposit part of a reservation write. */
-export function depositPatch(draft: DepositDraft, resolution: DepositResolution | null) {
-  const answer = resolution ? { reservation_deposit_resolution: resolution } : {}
+export function depositPatch(draft: DepositDraft, leaving: DepositAnswer) {
+  const answer = answerPatch(leaving)
   if (!hasDeposit(draft)) {
     return { reservation_deposit: draft.deposit === '' ? null : Number(draft.deposit), ...answer }
   }

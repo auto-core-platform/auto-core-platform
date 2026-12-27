@@ -21,9 +21,15 @@ import {
 export async function loadCreatorNames(
   prisma: PrismaService,
   tenantId: string,
-  runs: readonly { created_by_user_id: string | null }[],
+  runs: readonly {
+    created_by_user_id: string | null;
+    withdrawn_by_user_id?: string | null;
+  }[],
 ): Promise<Map<string, string>> {
-  const userIds = runs.map((run) => run.created_by_user_id);
+  const userIds = runs.flatMap((run) => [
+    run.created_by_user_id,
+    run.withdrawn_by_user_id ?? null,
+  ]);
   const actors = await resolveAuditActors(prisma, tenantId, userIds);
   const names = new Map<string, string>();
   for (const [userId, actor] of actors) {

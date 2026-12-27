@@ -12,8 +12,12 @@ function prismaWith(opts: {
   }[];
   invoices?: { id: string; total_gross: Prisma.Decimal }[];
   writtenOff?: { invoice_id: string; _sum: { amount: Prisma.Decimal } }[];
+  advances?: string;
 }) {
   const mocks = {
+    advanceAggregate: jest.fn().mockResolvedValue({
+      _sum: { remaining_amount: opts.advances ? dec(opts.advances) : null },
+    }),
     paymentGroupBy: jest.fn().mockResolvedValue(opts.paid ?? []),
     creditGroupBy: jest.fn().mockResolvedValue(opts.credited ?? []),
     invoiceFindMany: jest.fn().mockResolvedValue(opts.invoices ?? []),
@@ -24,6 +28,7 @@ function prismaWith(opts: {
     creditNote: { groupBy: mocks.creditGroupBy },
     invoice: { findMany: mocks.invoiceFindMany },
     invoiceWriteOff: { groupBy: mocks.writeOffGroupBy },
+    customerAdvance: { aggregate: mocks.advanceAggregate },
   } as unknown as PrismaService;
   return { prisma, ...mocks };
 }
@@ -72,6 +77,23 @@ describe('sumCustomerCredit', () => {
       '0.00',
     );
     expect(invoiceFindMany).not.toHaveBeenCalled();
+  });
+
+  it('adds money received without an invoice, scoped to tenant and sites (AUT-2925)', async () => {
+    const { prisma, advanceAggregate } = prismaWith({ advances: '250.00' });
+    await expect(sumCustomerCredit(prisma, 't1', 'c1', ['s1'])).resolves.toBe(
+      '250.00',
+    );
+    expect(advanceAggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 't1',
+          customer_id: 'c1',
+          site_id: { in: ['s1'] },
+          reversed_at: null,
+        },
+      }),
+    );
   });
 
   it('scopes every read to tenant, customer and the given sites', async () => {

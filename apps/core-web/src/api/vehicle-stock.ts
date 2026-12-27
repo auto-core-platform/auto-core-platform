@@ -326,6 +326,8 @@ export type VehicleReservationEntry = {
 
 export type DepositMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER'
 export type DepositResolution = 'PAID_BACK' | 'CUSTOMER_CREDIT'
+/** AUT-4688: how a deposit is paid back. */
+export type PayBackMethod = 'BANK_TRANSFER' | 'CASH'
 
 export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto']['category']
 export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
@@ -357,6 +359,8 @@ export type VehicleStockDetail = VehicleStockRow & {
   reservation_deposit_method?: DepositMethod | null
   reservation_deposit_received_on?: string | null
   reservation_deposit_receipt_number?: string | null
+  /** AUT-4688: ACP is the register of this site, so a new deposit comes by bank transfer only. */
+  reservation_deposit_acp_register?: boolean
   reserved_at?: string | null
   reservation_history?: VehicleReservationEntry[]
   location_id: string | null
@@ -472,7 +476,7 @@ export type VehicleSaleTradeInPurchase = {
 export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
   Pick<VehicleStockDetail, 'first_registration_date' | 'co2_wltp_g_km' | 'co2_nedc_g_km' | 'typenschein_no' | 'nova_class'>
 
-export type VehicleSaleLineType = 'VEHICLE' | 'ACCESSORY' | 'FITTING' | 'TRANSFER' | 'OTHER' | 'DISCOUNT'
+export type VehicleSaleLineType = 'VEHICLE' | 'ACCESSORY' | 'FITTING' | 'TRANSFER' | 'REGISTRATION_FEE' | 'OTHER' | 'DISCOUNT'
 
 export type VehicleSaleLine = {
   /** Null for the car's position of a sale that has no stored positions yet. */
@@ -486,6 +490,10 @@ export type VehicleSaleLine = {
   discount_target_line_id: string | null
   /** Set on an accessory picked from the parts store (AUT-4551). */
   catalog_item_id?: string | null
+  /** AUT-4550: money paid in the buyer's name carries no VAT and is no revenue. */
+  tax_rule?: 'STANDARD' | 'PASS_THROUGH'
+  /** Receipt number of that money. */
+  pass_through_reference?: string | null
   /** The internal order this position was put on; `open` until the order is finished. */
   internal_order?: { id: string; order_number: string; open: boolean } | null
 }
@@ -609,6 +617,8 @@ export type PatchVehicleStockInput = {
   reservation_deposit_receipt_number?: string | null
   /** Required when a held deposit leaves the reservation. */
   reservation_deposit_resolution?: DepositResolution
+  /** Required when the resolution is PAID_BACK. */
+  reservation_deposit_payback_method?: PayBackMethod
   mileage?: number
   color?: string
   key_number?: string

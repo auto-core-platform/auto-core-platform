@@ -23,7 +23,9 @@ import { BrandCombobox } from "@/components/BrandCombobox"
 import { InventoryUnitSelect } from "@/components/inventory/InventoryUnitSelect"
 import { RevenueGroupSelect, useRevenueGroupChoice } from "@/components/inventory/RevenueGroupSelect"
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from "@/lib/inventory-unit"
-import { lookupInventorySku, type CreateInventoryItemInput } from "@/api/inventory"
+import type { CreateInventoryItemInput } from "@/api/inventory"
+import { SimilarSkuHint } from "@/components/inventory/SimilarSkuHint"
+import { useSkuCheck } from "@/components/inventory/use-sku-check"
 import { canReceiveInventoryStock } from "@/features/actions/action-role-predicates"
 import { useActionAccess } from "@/features/actions/use-action-access"
 import {
@@ -32,29 +34,9 @@ import {
     type InitialStockErrors,
     parseInitialStock,
 } from "@/components/inventory/InitialStockFields"
+import { useAddItemNumbers } from "@/components/inventory/useAddItemNumbers"
+import { ItemNumbersFields } from "@/components/inventory/ItemNumbersFields"
 import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
-
-/** Looks the SKU up when the field is left; a failed lookup stays silent (the create still answers). */
-function useSkuDuplicate() {
-    const [duplicate, setDuplicate] = React.useState<{ sku: string; itemId: string } | null>(null)
-    const latest = React.useRef(0)
-    const clear = React.useCallback(() => {
-        latest.current += 1
-        setDuplicate(null)
-    }, [])
-    const check = React.useCallback(async (raw: string) => {
-        const sku = raw.trim()
-        if (!sku) {
-            clear()
-            return
-        }
-        const request = ++latest.current
-        const itemId = await lookupInventorySku(sku).catch(() => null)
-        // A newer edit, check or close supersedes this answer.
-        if (request === latest.current) setDuplicate(itemId ? { sku, itemId } : null)
-    }, [clear])
-    return { duplicate, check, clear }
-}
 
 type Values = { sku: string; name: string; cost_price: string; retail_price: string }
 const EMPTY: Values = { sku: '', name: '', cost_price: '', retail_price: '' }
@@ -81,7 +63,10 @@ export function AddItemDialog({
     const [values, setValues] = React.useState<Values>(EMPTY)
     const [stockErrors, setStockErrors] = React.useState<InitialStockErrors>({})
     const [errors, setErrors] = React.useState<AddItemFieldErrors>({})
-    const skuDuplicate = useSkuDuplicate()
+    const skuCheck = useSkuCheck(selectedBrandId)
+    const { check: checkSku } = skuCheck
+    const numbers = useAddItemNumbers()
+    const { restore: restoreNumbers } = numbers
 
     React.useEffect(() => {
         if (!draft) return
@@ -100,15 +85,17 @@ export function AddItemDialog({
                 ? { locationId: payload.initial_stock.locationId, quantity: String(payload.initial_stock.quantity) }
                 : EMPTY_INITIAL_STOCK,
         )
+        restoreNumbers(payload, draft.eanConflict ?? null)
         setErrors(draft.errors)
+        void checkSku(payload.sku)
         setOpen(true)
         onDraftConsumed?.()
-    }, [draft, onDraftConsumed, resetRevenueGroup])
+    }, [draft, onDraftConsumed, resetRevenueGroup, checkSku, restoreNumbers])
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next)
         if (!next) {
-            skuDuplicate.clear()
+            skuCheck.clear()
             setValues(EMPTY)
             setErrors({})
             setSelectedBrandId(undefined)
@@ -116,6 +103,7 @@ export function AddItemDialog({
             resetRevenueGroup(undefined)
             setInitialStock(EMPTY_INITIAL_STOCK)
             setStockErrors({})
+            numbers.reset()
         }
     }
 
@@ -132,12 +120,13 @@ export function AddItemDialog({
         const stock = canReceive ? parseInitialStock(initialStock) : null
         const stockErrors = stock && 'errors' in stock ? stock.errors : {}
         setStockErrors(stockErrors)
-        if (!result.input || Object.keys(stockErrors).length > 0) {
+        const similarAllowed = skuCheck.allowSubmit()
+        if (!result.input || Object.keys(stockErrors).length > 0 || !similarAllowed) {
             setValues({ sku: read('sku'), name: read('name'), cost_price: read('cost_price'), retail_price: read('retail_price') })
             setErrors(result.errors)
             return
         }
-        onCreate({ ...result.input, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
+        onCreate({ ...result.input, ...skuCheck.confirmation, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}), ...numbers.payload() })
         handleOpenChange(false)
     }
 
@@ -180,17 +169,17 @@ export function AddItemDialog({
                                     required
                                     maxLength={64}
                                     {...fieldProps('sku')}
-                                    {...(skuDuplicate.duplicate ? { 'aria-invalid': true, 'aria-describedby': 'sku-exists' } : {})}
-                                    onChange={() => skuDuplicate.clear()}
-                                    onBlur={(e) => void skuDuplicate.check(e.currentTarget.value)}
+                                    {...(skuCheck.duplicate ? { 'aria-invalid': true, 'aria-describedby': 'sku-exists' } : {})}
+                                    onChange={() => skuCheck.clear()}
+                                    onBlur={(e) => void skuCheck.check(e.currentTarget.value)}
                                 />
                                 {renderError("sku")}
-                                {skuDuplicate.duplicate ? (
+                                {skuCheck.duplicate ? (
                                     <p id="sku-exists" role="alert" className="text-sm text-destructive">
-                                        {t('inventory:addItemDialog.skuExists', { sku: skuDuplicate.duplicate.sku })}{' '}
+                                        {t('inventory:addItemDialog.skuExists', { sku: skuCheck.duplicate.sku })}{' '}
                                         <Link
                                             className="inline-flex min-h-11 items-center font-medium underline"
-                                            to={`/inventory/${skuDuplicate.duplicate.itemId}/ledger?sku=${encodeURIComponent(skuDuplicate.duplicate.sku)}`}
+                                            to={`/inventory/${skuCheck.duplicate.itemId}/ledger?sku=${encodeURIComponent(skuCheck.duplicate.sku)}`}
                                             onClick={() => handleOpenChange(false)}
                                         >
                                             {t('inventory:addItemDialog.skuExistsOpen')}
@@ -203,6 +192,7 @@ export function AddItemDialog({
                                 <BrandCombobox value={selectedBrandId} onChange={setSelectedBrandId} />
                             </div>
                         </div>
+                        <SimilarSkuHint state={skuCheck} onOpen={() => handleOpenChange(false)} />
                         <div className="grid gap-2">
                             <Label htmlFor="name">{t('inventory:addItemDialog.name')}</Label>
                             <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required maxLength={200} {...fieldProps('name')} />
@@ -230,6 +220,7 @@ export function AddItemDialog({
                             currentRetail={parseDecimalInput(values.retail_price)}
                             onApply={(price) => setValues((prev) => ({ ...prev, retail_price: String(price) }))}
                         />
+                        <ItemNumbersFields idPrefix="add" value={numbers.value} onChange={numbers.patch} eanConflict={numbers.eanConflict} onOpenConflict={() => handleOpenChange(false)} />
                         {canReceive ? (
                             <div className="grid min-w-0 gap-2">
                                 <p className="text-sm font-medium">{t('inventory:addItemDialog.initialStock.heading')}</p>

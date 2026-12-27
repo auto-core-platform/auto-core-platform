@@ -57,11 +57,47 @@
     "de": "Der Standardplatz enthält noch Bestand dieses Artikels.",
     "public": true
   },
+  "DELIVERY_NOTE_ALREADY_BOOKED": {
+    "en": "Delivery note {{reference}} is already booked.",
+    "de": "Lieferschein {{reference}} ist schon gebucht.",
+    "public": true,
+    "params": [
+      "reference",
+      "quantity",
+      "bookedAt",
+      "bookedBy"
+    ],
+    "nullableParams": [
+      "bookedBy"
+    ],
+    "note": "AUT-3133: a goods receipt with a delivery note number that is already booked. The receive dialogs show date, quantity and person and offer to book anyway."
+  },
   "GUARDED_REQUEST_INVALID": {
     "en": "Guarded request invalid.",
     "de": "Die geschützte Preisänderung ist ungültig.",
     "public": true,
     "note": "ADR-0037 guarded parts price (AUT-929)."
+  },
+  "INVENTORY_ITEM_EAN_EXISTS": {
+    "en": "EAN already used by {{sku}}.",
+    "de": "EAN bereits bei {{sku}}.",
+    "public": true,
+    "params": [
+      "ean",
+      "sku",
+      "itemId"
+    ],
+    "note": "Names the article that already holds the EAN, so the client can link to it (AUT-3132)."
+  },
+  "INVENTORY_ITEM_SUCCESSOR_CYCLE": {
+    "en": "The successor leads back to this article.",
+    "de": "Der Nachfolger führt zurück zu diesem Artikel.",
+    "public": true
+  },
+  "INVENTORY_ITEM_SUCCESSOR_NOT_FOUND": {
+    "en": "Successor article not found.",
+    "de": "Nachfolgeartikel nicht gefunden.",
+    "public": true
   },
   "INVENTORY_ITEM_SKU_EXISTS": {
     "en": "{{sku}} already exists.",
@@ -75,6 +111,16 @@
       "itemId"
     ],
     "note": "Names the SKU and the item that already holds it, so the client can link to it."
+  },
+  "INVENTORY_ITEM_SKU_SIMILAR": {
+    "en": "Similar item exists: {{sku}}.",
+    "de": "Ähnlicher Artikel vorhanden: {{sku}}.",
+    "public": true,
+    "params": [
+      "sku",
+      "itemId"
+    ],
+    "note": "AUT-3130: same brand, part number differs only in separators; resend with confirm_similar_sku."
   },
   "INVENTORY_MUTATION_FORBIDDEN": {
     "en": "You do not have permission for this.",
@@ -250,6 +296,12 @@
     "en": "Stock can only be booked to a storage bin.",
     "de": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
     "public": true
+  },
+  "STOCK_LOCATION_PICKING_MANAGED": {
+    "en": "Totes and transit locations are booked through picking only.",
+    "de": "Kisten und Transitplätze bucht nur die Kommissionierung.",
+    "public": true,
+    "note": "AUT-3136: manual move, receipt and correction are refused for staging totes and transit locations."
   },
   "STOCK_MOVE_CROSS_SITE": {
     "en": "Both bins must belong to the same site.",

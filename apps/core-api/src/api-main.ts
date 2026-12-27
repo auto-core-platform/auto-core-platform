@@ -11,6 +11,7 @@ import {
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
 import { attachUpgradeSocketErrorHandler } from './common/http/http-security.js';
 import { LogLevelService } from './common/logging/index.js';
+import { RedactingLogger } from './common/logging/redacting-logger.js';
 import { validateEnv } from './config/env.js';
 import { assertE2eFullstackInMemoryPdfAllowed } from './e2e-fullstack/assert-in-memory-pdf-allowed.js';
 import {
@@ -33,7 +34,9 @@ async function bootstrap() {
 
   const observeTelemetry = isObserveTelemetryConfigured();
   const app = await NestFactory.create(ApiRootModule, {
-    logger: LogLevelService.getInitialNestLogLevels(),
+    logger: new RedactingLogger({
+      logLevels: LogLevelService.getInitialNestLogLevels(),
+    }),
     routeConflictPolicy: {
       duplicate: 'warn',
       shadow: 'warn',

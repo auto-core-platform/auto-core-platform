@@ -142,7 +142,7 @@
         "PARTS_ISSUE": "Parts issued",
         "GOODS_RECEIPT": "Goods received and returns",
         "CUSTOMER_BANK_PAYMENT": "Customer bank payment",
-        "CUSTOMER_CREDIT": "Credit refunded or offset",
+        "CUSTOMER_CREDIT": "Customer credit without invoice",
         "SUPPLIER_PAYMENT": "Supplier payment",
         "INTERNAL_WORK": "Internal work",
         "SALES_DOCUMENT_UNSUPPORTED": "Sales document not in format",
@@ -218,6 +218,7 @@
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older bill with VAT",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
       "ROUNDING_ACCOUNT_MISSING": "Rounding account missing",
+      "PASS_THROUGH_ACCOUNT_MISSING": "Account for money paid for buyers is missing",
       "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Vehicle stock account missing",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Seller account missing",
@@ -285,6 +286,7 @@
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Post it manually.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
       "ROUNDING_ACCOUNT_MISSING": "Enter the rounding account in the export profile (RZL/BMD: also the tax code without VAT).",
+      "PASS_THROUGH_ACCOUNT_MISSING": "Enter the account for money paid for buyers in the export profile.",
       "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Set the vehicle stock account in the export profile.",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Set the seller account for private sellers in the export profile.",
@@ -1907,8 +1909,10 @@
         "noInvoice": "No invoice in ACP",
         "insuranceLeasing": "Insurance/leasing",
         "privateShareholder": "Private/shareholder",
-        "refundNeeded": "Refund required"
-      }
+        "refundNeeded": "Refund required",
+        "reimbursement": "Reimbursement"
+      },
+      "remember": "Always handle like this (this IBAN)"
     },
     "imports": {
       "title": "Statements",
@@ -2082,6 +2086,66 @@
         "reason": "Enter the reason for the rest.",
         "note": "Enter the reason for the discount."
       }
+    },
+    "money": {
+      "open": "Customer money",
+      "title": "Money without invoice",
+      "info": "Without an order the amount is kept as customer credit, without VAT. With an order or vehicle it is a down payment: tax is due now and ACP creates the down payment invoice.",
+      "customer": "Customer",
+      "order": "Order or vehicle",
+      "noOrder": "None (credit without purpose)",
+      "orderKind": {
+        "SALES_ORDER": "Sales order",
+        "WORKSHOP_ORDER": "Workshop order",
+        "VEHICLE_SALE": "Vehicle sale"
+      },
+      "orderHint": "The payment text names a down payment: please pick the order.",
+      "ordersFailed": "Orders could not be loaded.",
+      "chooseCustomer": "Choose a customer first.",
+      "keepAsCredit": "Keep as customer credit",
+      "bookDownPayment": "Book down payment",
+      "creditDone": "Kept as customer credit.",
+      "downPaymentDone": "Down payment booked.",
+      "failed": "Could not save.",
+      "filed": "Kept as customer credit"
+    },
+    "bonus": {
+      "open": "Supplier bonus",
+      "title": "Supplier bonus",
+      "info": "The bonus reduces purchases and input VAT in the month of the document. The split by tax rate is taken from the supplier document, not estimated.",
+      "sum": "Entered {{sum}} of {{amount}}",
+      "existing": "Open credit notes",
+      "number": "Document number",
+      "date": "Document date",
+      "document": "Document (PDF or photo)",
+      "rate": "VAT %",
+      "gross": "Gross €",
+      "addRate": "Add tax rate",
+      "removeRate": "Remove tax rate",
+      "save": "Book bonus",
+      "done": "Supplier bonus booked.",
+      "filed": "Supplier bonus",
+      "reasons": {
+        "vendor": "Choose a supplier.",
+        "document": "Upload the document.",
+        "number": "Enter the document number.",
+        "rate": "Check tax rate and amount.",
+        "rateRepeated": "Enter each tax rate only once.",
+        "sum": "Total must match the payment amount."
+      }
+    },
+    "rules": {
+      "open": "Rules",
+      "title": "Ignore rules",
+      "info": "New payments from the same IBAN are ignored with this reason on import. Customer money and bonuses are never filed automatically.",
+      "unknown": "Unknown",
+      "incoming": "Incoming",
+      "outgoing": "Outgoing",
+      "edit": "Edit reason for {{name}}",
+      "delete": "Delete rule for {{name}}",
+      "empty": "No rules yet.",
+      "loading": "Loading …",
+      "loadFailed": "Rules could not be loaded."
     }
   },
   "legacyOpenItems": {
@@ -2370,7 +2434,40 @@
         "CASH": "Cash",
         "CARD": "Card",
         "BANK_TRANSFER": "Bank transfer"
-      }
+      },
+      "outsideRegister": "Outside register",
+      "payBackMethod": "Paid back how?",
+      "payBackMethods": {
+        "BANK_TRANSFER": "Bank transfer",
+        "CASH": "Register"
+      },
+      "payBackBlocked": "Choose how it is paid back."
+    },
+    "advances": {
+      "title": "Credit without invoice",
+      "summary_one": "{{count}} payment · {{total}}",
+      "summary_other": "{{count}} payments · {{total}}",
+      "dueCount_one": "{{count}} to assign or pay back",
+      "dueCount_other": "{{count}} to assign or pay back",
+      "due": "Assign or pay back",
+      "empty": "No open credit without invoice.",
+      "failed": "Credit could not be loaded.",
+      "payBack": "Pay back",
+      "payBackPalette": "Pay back customer credit",
+      "payBackTitle": "Pay back credit?",
+      "payBackDescription": "Book {{amount}} to {{name}} as paid back. Make the transfer in your bank.",
+      "reference": "Bank reference *",
+      "cancel": "Cancel",
+      "paidBack": "Booked as paid back.",
+      "payBackFailed": "Could not pay back.",
+      "offerTitle": "Customer credit",
+      "offset": "Offset",
+      "offsetPalette": "Offset credit against invoice",
+      "offsetAmount": "Offset {{amount}}",
+      "offsetTitle": "Offset credit?",
+      "offsetDescription": "Offset {{amount}} of credit against this invoice.",
+      "offsetDone": "Credit offset.",
+      "offsetFailed": "Could not offset."
     }
   },
   "customerCredit": {
