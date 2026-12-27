@@ -3,15 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { formatDateTime, formatTimeInZone } from '@/lib/format'
 import { formatLocalDateInZone } from '@/lib/format/timezone'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import type { SentFinding } from '../hooks/useSubmitMechanicFinding'
 
-export type SentFinding = {
-  sentAt: string
-  status: string
-  reason?: string | null
-  customerApproved?: boolean
-}
+export type FindingNoteValue = Omit<SentFinding, 'text'>
 
-function findingAnswer(t: TFunction<'workshop'>, { status, reason, customerApproved }: SentFinding): string {
+function findingAnswer(t: TFunction<'workshop'>, { status, reason, customerApproved }: FindingNoteValue): string {
   if (customerApproved) return t('mechanic.taskDetail.finding.status.CUSTOMER_APPROVED')
   switch (status) {
     case 'APPROVED':
@@ -39,7 +35,7 @@ function sentLine(t: TFunction<'workshop'>, sentAt: string): string {
   return t('mechanic.taskDetail.finding.sentOn', { dateTime: formatDateTime(sentAt) })
 }
 
-export function SentFindingNote({ sentFinding }: { sentFinding: SentFinding }) {
+export function SentFindingNote({ sentFinding }: { sentFinding: FindingNoteValue }) {
   const { t } = useTranslation('workshop')
   return (
     <p className="min-w-0 break-words text-sm text-muted-foreground" role="status">

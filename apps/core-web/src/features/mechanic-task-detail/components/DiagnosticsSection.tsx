@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { FINDING_NOTES_ID } from '../constants'
 import type { SaveState, VoiceNoteState } from '../types'
 import { SaveStateIndicator } from './SaveStateIndicator'
-import { SentFindingNote, type SentFinding } from './SentFindingNote'
+import { SentFindingNote, type FindingNoteValue } from './SentFindingNote'
 import { VoiceNoteControls } from './VoiceNoteControls'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -27,7 +27,7 @@ type DiagnosticsSectionProps = {
   onDiscardVoiceDraft: () => void
   canSubmitFinding?: boolean
   submitFindingPending?: boolean
-  sentFinding?: SentFinding | null
+  sentFinding?: FindingNoteValue | null
   onSubmitFinding?: () => void
   mediaSlot?: ReactNode
 }
@@ -53,7 +53,7 @@ function FindingSubmitRow({
 }: {
   canSubmit: boolean
   pending: boolean
-  sentFinding: SentFinding | null
+  sentFinding: FindingNoteValue | null
   onSubmit?: () => void
 }) {
   const { t } = useTranslation('workshop')

@@ -107,6 +107,10 @@ const ORDER_LABEL: Record<DisplayLanguage, string> = {
   en: 'Order',
 };
 
+function findingKey(decision: PushMessageInput['decision']): string {
+  return decision === 'DECLINED' ? 'findingRejected' : 'findingAccepted';
+}
+
 function textKey(input: PushMessageInput): string | null {
   switch (input.eventType) {
     case NotificationEventType.CUSTOMER_ESTIMATE_DECIDED:
@@ -122,9 +126,7 @@ function textKey(input: PushMessageInput): string | null {
     case NotificationEventType.WORKSHOP_PARTS_READY:
       return 'partsReady';
     case NotificationEventType.WORKSHOP_FINDING_DECIDED:
-      return input.decision === 'DECLINED'
-        ? 'findingRejected'
-        : 'findingAccepted';
+      return findingKey(input.decision);
     case NotificationEventType.AUTOSIGN_CONNECTION_PAUSED:
       return 'autosignPaused';
     case NotificationEventType.AUTOSIGN_CONNECTION_RESUMED:
