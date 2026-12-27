@@ -93,5 +93,10 @@
     "notReached": "Rückruf: nicht erreicht",
     "done": "Aufgabe erledigen",
     "reassign": "Aufgabe neu zuweisen"
+  },
+  "cash": {
+    "title": "Kasse",
+    "SECOND_PERSON": "{{register}}, Abschluss Nr. {{number}}: Differenz {{amount}} bestätigen",
+    "TERMINAL_DIFFERENCE": "{{register}}, Abschluss Nr. {{number}}: Terminal-Differenz {{amount}} klären"
   }
 }

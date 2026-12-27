@@ -3317,7 +3317,9 @@
       "oldPayment": "Alte Rechnung kassieren",
       "oldPayout": "Alte Rechnung auszahlen",
       "safeDeposit": "Safe zur Bank",
-      "safeCount": "Safe zählen"
+      "safeCount": "Safe zählen",
+      "closing": "Kasse abschließen",
+      "report": "Zwischenbericht"
     },
     "places": {
       "BANK": "Bank",
@@ -3333,7 +3335,8 @@
       "EXPENSE": "Ausgabe",
       "PRIVATE_DEPOSIT": "Privateinlage",
       "PRIVATE_WITHDRAWAL": "Privatentnahme",
-      "OTHER_INCOME": "Sonstige Einnahme"
+      "OTHER_INCOME": "Sonstige Einnahme",
+      "DIFFERENCE": "Kassendifferenz"
     },
     "movement": {
       "direction": "Richtung",
@@ -3431,6 +3434,76 @@
       "reason": "Grund für anderen Weg fehlt",
       "confirmPaid": "Doppelte Nummer bestätigen",
       "confirmAml": "Geldwäsche-Prüfung bestätigen"
+    }
+  },
+  "closing": {
+    "title": "Kasse zählen und abschließen",
+    "hintLabel": "Hinweis zum Abschluss",
+    "closeHint": "Während der Zählung ist die Kasse gesperrt. Nach dem Abschluss kommt nichts mehr in diesen Zeitraum, Fehler werden mit neuer Buchung berichtigt.",
+    "loading": "Kasse wird geladen",
+    "submit": "Tag abschließen",
+    "expected": "Soll",
+    "opening": "Anfangsbestand",
+    "counted": "Gezählt",
+    "byPiece": "Münzen und Scheine zählen",
+    "asTotal": "Als Summe eingeben",
+    "denominations": "Anzahl je Münze und Schein",
+    "difference": "Differenz: {{amount}}",
+    "differenceLabel": "Differenz",
+    "note": "Notiz zur Differenz",
+    "secondPersonNeeded": "Eine zweite Person muss noch bestätigen.",
+    "secondPersonOpen": "Zweite Person offen",
+    "terminal": "Tagessumme Kartenterminal",
+    "terminalOptional": "Tagessumme Kartenterminal (optional)",
+    "cardPayments": "Kartenzahlungen laut ACP: {{amount}}",
+    "terminalDifference": "Terminal-Differenz: {{amount}}",
+    "terminalNote": "Notiz zum Terminal",
+    "terminalOpen": "Terminal offen: {{amount}}",
+    "openPayments": "Offene Zahlungen",
+    "waitingSignature": "Signatur läuft",
+    "cancelPayment": "Zahlung abbrechen",
+    "done": "Abschluss Nr. {{number}} gespeichert",
+    "number": "Abschluss Nr. {{number}}",
+    "list": "Abschlüsse",
+    "print": "Abschluss drucken",
+    "report": "Zwischenbericht",
+    "printReport": "Bericht drucken",
+    "cash": "Bar",
+    "card": "Karte",
+    "unsigned": "Ohne TSE-Signatur",
+    "unknownUser": "Unbekannt",
+    "openDay": "Der {{day}} ist noch nicht abgeschlossen. Vor der ersten Zahlung heute abschließen.",
+    "explain": "Differenz klären",
+    "explainTitle": "Terminal-Differenz, Abschluss Nr. {{number}}",
+    "explanation": "Erklärung",
+    "explainSubmit": "Als geklärt speichern",
+    "method": {
+      "action": "Zahlart berichtigen",
+      "title": "Zahlart von Buchung #{{number}}",
+      "hintLabel": "Hinweis zur Zahlart",
+      "kindHint": "Gegenbuchung und neue Zahlung in einem Schritt. Eine Kassendifferenz des abgeschlossenen Tages wird mit zurückgenommen.",
+      "kind": "Richtige Zahlart",
+      "reason": "Grund",
+      "submit": "Berichtigen"
+    },
+    "cases": {
+      "FORDERUNGSAUFLOESUNG": "Rechnungen",
+      "GELDTRANSIT": "Geldtransit",
+      "AUSZAHLUNG": "Ausgaben",
+      "PRIVATEINLAGE": "Privateinlagen",
+      "PRIVATENTNAHME": "Privatentnahmen",
+      "EINZAHLUNG": "Sonstige Einnahmen",
+      "DIFFERENZ_SOLL_IST": "Kassendifferenz",
+      "ANZAHLUNGSEINSTELLUNG": "Anzahlungen"
+    },
+    "blockers": {
+      "open": "Offene Zahlungen zuerst beenden",
+      "counted": "Gezählten Betrag eingeben",
+      "note": "Notiz zur Differenz fehlt",
+      "terminal": "Tagessumme des Terminals eingeben",
+      "terminalNote": "Notiz zum Terminal fehlt",
+      "explanation": "Erklärung fehlt",
+      "reason": "Grund fehlt"
     }
   }
 }

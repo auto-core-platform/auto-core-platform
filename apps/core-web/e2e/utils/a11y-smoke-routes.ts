@@ -824,6 +824,9 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         safeEntries: [],
       });
       await mockApi(page, '/api/sites/e2e-site-id/cash-registers/reg-a11y/approvals', { data: [], nextCursor: null });
+      const register = '/api/sites/e2e-site-id/cash-book/registers/reg-a11y';
+      await mockApi(page, `${register}/report`, { openDayBefore: null });
+      await mockApi(page, `${register}/closings`, { data: [] });
     },
     ready: async (page) => {
       await titleReady(financeDe.cashBook.title)(page);
