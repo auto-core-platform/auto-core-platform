@@ -165,7 +165,10 @@
     "COUNTING": "Counting",
     "ALL": "All",
     "PURCHASE_DRAFT": "Purchase draft",
-    "DISPOSAL_REVERTED": "Put back"
+    "DISPOSAL_REVERTED": "Put back",
+    "QUOTE": "Quote",
+    "QUOTE_EXPIRED": "Expired",
+    "QUOTE_REJECTED": "Rejected"
   },
   "tyreSetStatus": {
     "NEW": "Not stored"

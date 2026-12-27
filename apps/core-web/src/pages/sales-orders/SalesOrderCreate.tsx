@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useState, useEffect, useMemo, useRef, type RefObject, type MouseEvent } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -55,6 +56,9 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
+import { initialQuoteValidUntil } from './sales-quote'
+import { SalesQuoteValidityField } from './SalesQuoteValidityField'
+import { useSalesQuoteDraft } from './useSalesQuoteDraft'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { useSalesOrderRecipient } from './useSalesOrderRecipient'
 import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
@@ -507,6 +511,7 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
     customer_id: data.customer_id,
     vehicle_id: data.vehicle_id || null,
     notes: data.notes,
+    ...(data.quote_valid_until ? { quote_valid_until: data.quote_valid_until } : {}),
     items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
       ...item,
       ...(order_item_id ? { id: order_item_id } : {}),
@@ -516,6 +521,25 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
       ...lineDiscountPayload({ ...item, line_discount_type, line_discount_value }),
     })),
   }
+}
+
+/** After the customer comes the part search; a blocked customer and the discount question (AUT-3381) come first. */
+function startPartSearch(customer: Customer, isAskingDiscounts: () => boolean, partSearch: PartSearchHandle | null): boolean {
+  if (customer.block_level === 'ALL' || isAskingDiscounts()) return false
+  partSearch?.start()
+  return true
+}
+
+/** A plain click keeps the unsaved-entries prompt and the empty-draft cleanup; "open in new tab" stays a real link. */
+function cancelToList(event: MouseEvent, navigate: (to: string) => void | Promise<void>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  void navigate('/sales-orders')
+}
+
+/** A correction of a legacy document starts with its number in the notes. */
+function initialNotes(t: TFunction<'sales'>, legacyDocNo: string | null): string {
+  return legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : ''
 }
 
 export default function SalesOrderCreate() {
@@ -533,20 +557,22 @@ export default function SalesOrderCreate() {
     defaultValues: {
       customer_id: '',
       vehicle_id: '',
-      notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
+      notes: initialNotes(t, legacyDocNo),
       items: [],
+      quote_valid_until: initialQuoteValidUntil(searchParams),
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const partSearch = useRef<PartSearchHandle>(null)
   const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
+  const quote = useSalesQuoteDraft(form, searchParams.get('quote') === '1', hold.isHeld)
   const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft, savedLines } = useSalesOrderDraft(
     form,
     hold.toPayload,
     undefined,
     undefined,
-    hold.isHeld,
+    quote.isHeld,
     payer.onSaveError,
   )
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
@@ -556,13 +582,9 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
-  const { chooseCustomer, discountDialog, isAskingDiscounts, walkIn, doneReason } = useSalesOrderRecipient(
-    form,
-    hold,
-    selectedCustomer,
-    setSelectedCustomer,
-    preselectedCustomer,
-  )
+  const recipient = useSalesOrderRecipient(form, hold, selectedCustomer, setSelectedCustomer, preselectedCustomer)
+  const { chooseCustomer, discountDialog, isAskingDiscounts, walkIn } = recipient
+  const doneReason = quote.doneReasonAfter(recipient.doneReason)
 
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
@@ -580,8 +602,8 @@ export default function SalesOrderCreate() {
             </button>
           </Button>
         }
-        title={t('orders.create.title')}
-        description={t('orders.create.description')}
+        title={quote.title}
+        description={quote.orderOnly(t('orders.create.description'))}
         actions={<SalesOrderSaveState status={saveStatus} canRetry={hold.savesByItself} onRetry={() => void flush()} />}
       />
 
@@ -600,15 +622,9 @@ export default function SalesOrderCreate() {
                 block={block}
                 payerBlock={payer.block}
                 customerFieldRef={customerFieldRef}
-                onCustomerSelected={(customer) => {
-                  // A blocked customer is dealt with first.
-                  if (customer.block_level === 'ALL') return false
-                  // So is the discount question (AUT-3381).
-                  if (isAskingDiscounts()) return false
-                  partSearch.current?.start()
-                  return true
-                }}
+                onCustomerSelected={(customer) => startPartSearch(customer, isAskingDiscounts, partSearch.current)}
               />
+              <SalesQuoteValidityField form={form} quote={quote} />
               <div>
                 <FormField
                   control={form.control}
@@ -634,12 +650,7 @@ export default function SalesOrderCreate() {
             <Button variant="outline" className="max-md:min-h-11" asChild>
               <Link
                 to="/sales-orders"
-                onClick={(event) => {
-                  // A plain click keeps the unsaved-entries prompt and the empty-draft cleanup; "open in new tab" stays a real link.
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                  event.preventDefault()
-                  void navigate('/sales-orders')
-                }}
+                onClick={(event) => cancelToList(event, navigate)}
               >
                 {t('shared.cancel')}
               </Link>
