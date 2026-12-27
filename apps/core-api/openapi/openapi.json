@@ -77549,7 +77549,12 @@
             "description": "Bookings that could not be re-charged"
           },
           "imported": {
-            "type": "number"
+            "type": "number",
+            "description": "Newly added public holidays"
+          },
+          "removed": {
+            "type": "number",
+            "description": "Future imported holidays of another country or region"
           },
           "skipped": {
             "type": "number"
@@ -77566,6 +77571,7 @@
           "refundedMinutes",
           "skippedLeaves",
           "imported",
+          "removed",
           "skipped",
           "yearFrom",
           "yearTo"

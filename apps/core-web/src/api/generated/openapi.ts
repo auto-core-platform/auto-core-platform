@@ -24798,7 +24798,10 @@ export interface components {
             refundedMinutes: number;
             /** @description Bookings that could not be re-charged */
             skippedLeaves: number;
+            /** @description Newly added public holidays */
             imported: number;
+            /** @description Future imported holidays of another country or region */
+            removed: number;
             skipped: number;
             yearFrom: number;
             yearTo: number;
