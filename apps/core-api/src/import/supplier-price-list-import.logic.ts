@@ -4,6 +4,7 @@ import { parseGermanNumber } from './number-parse.util.js';
 import {
   findMatchingMarginRule,
   retailFromCost,
+  roundPrice,
   type MarginRuleItem,
 } from '../margin-rule/retail-from-cost.util.js';
 import type { TaxRateResolver } from '../margin-rule/margin-tax-rate.js';
@@ -483,7 +484,8 @@ export function planSupplierPriceListDryRunRow(
         });
       }
     } else {
-      newRetail = rrp.net ?? newCost;
+      // Sales prices are stored in cents, the cost keeps 4 decimals (AUT-3264).
+      newRetail = rrp.net ?? roundPrice(newCost);
       if (rrpMissingForRule) {
         rowWarnings.push({
           code: IMPORT_ERROR_CODES.RRP_MISSING_FOR_MARGIN_RULE,

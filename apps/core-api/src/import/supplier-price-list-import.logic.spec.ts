@@ -717,11 +717,19 @@ describe('supplier-price-list-import.logic', () => {
       });
     });
 
-    it('does not treat a price below one cent as 0 (AUT-3264)', () => {
-      expect(plan({ Einkaufspreis: '0,004' }).codes).not.toContain(
-        IMPORT_ERROR_CODES.ZERO_COST,
-      );
-    });
+    it.each([
+      ['0,004', 'BELOW_COST', IMPORT_ERROR_CODES.PRICE_BELOW_COST],
+      ['0,034', 'BELOW_COST', IMPORT_ERROR_CODES.PRICE_BELOW_COST],
+      ['0,036', null, null],
+    ])(
+      'compares the sales price in cents with a cost of %s (AUT-3264)',
+      (cost, check, code) => {
+        expect(plan({ Einkaufspreis: cost })).toEqual({
+          codes: code ? [code] : [],
+          check,
+        });
+      },
+    );
 
     it('warns about an unreadable UVP, unknown brand and Excel EAN', () => {
       expect(
