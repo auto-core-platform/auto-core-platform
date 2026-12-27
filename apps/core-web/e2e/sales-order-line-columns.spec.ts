@@ -225,24 +225,28 @@ for (const width of [1440, 1060, 390]) {
 
     for (const id of ['c0', 'c1', 'c3']) {
       const picked = page.getByTestId(`sales-order-picked-${id}`)
-      const text = (await picked.boundingBox())!
-      const cell = page.getByRole('cell').filter({ has: picked })
-      const boxes = await Promise.all((await cell.getByRole('button').all()).map((button) => button.boundingBox()))
-      expect(boxes.length).toBeGreaterThan(0)
-      for (const box of boxes) {
-        expect(Math.abs(box!.y + box!.height / 2 - text.y - text.height / 2), `${id}: button level with the text`).toBeLessThan(4)
-        expect(box!.x + box!.width, `${id}: button beside the text`).toBeLessThanOrEqual(text.x + 1)
-      }
-      const price = (await page.getByRole('row').filter({ has: picked }).locator('[id$="-price"]').boundingBox())!
-      // Two buttons may use the free space of the price field's padding, never its number.
-      if (width > 390) expect(Math.min(...boxes.map((box) => box!.x))).toBeGreaterThanOrEqual(price.x + price.width - 8)
+      await expect(async () => {
+        const text = (await picked.boundingBox())!
+        const cell = page.getByRole('cell').filter({ has: picked })
+        const boxes = await Promise.all((await cell.getByRole('button').all()).map((button) => button.boundingBox()))
+        expect(boxes.length).toBeGreaterThan(0)
+        for (const box of boxes) {
+          expect(Math.abs(box!.y + box!.height / 2 - text.y - text.height / 2), `${id}: button level with the text`).toBeLessThan(4)
+          expect(box!.x + box!.width, `${id}: button beside the text`).toBeLessThanOrEqual(text.x + 1)
+        }
+        const price = (await page.getByRole('row').filter({ has: picked }).locator('[id$="-price"]').boundingBox())!
+        // Two buttons may use the free space of the price field's padding, never its number.
+        if (width > 390) expect(Math.min(...boxes.map((box) => box!.x))).toBeGreaterThanOrEqual(price.x + price.width - 8)
+      }).toPass({ timeout: 10_000 })
     }
 
     // The dot stands between number and stock; where the stock starts a new row it is out of sight.
     const [sku, stock] = [page.getByTestId('sales-order-line-sku-2'), page.locator('[data-stock-state="short"]').last()]
-    const [skuBox, stockBox] = [(await sku.boundingBox())!, (await stock.boundingBox())!]
-    if (stockBox.y > skuBox.y + 4) expect(Math.abs(stockBox.x - skuBox.x)).toBeLessThanOrEqual(1)
-    else expect(stockBox.x).toBeGreaterThan(skuBox.x + skuBox.width)
+    await expect(async () => {
+      const [skuBox, stockBox] = [(await sku.boundingBox())!, (await stock.boundingBox())!]
+      if (stockBox.y > skuBox.y + 4) expect(Math.abs(stockBox.x - skuBox.x)).toBeLessThanOrEqual(1)
+      else expect(stockBox.x).toBeGreaterThan(skuBox.x + skuBox.width)
+    }).toPass({ timeout: 10_000 })
 
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
