@@ -572,17 +572,21 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       await expect(bar).toContainText('0,6');
       const complete = bar.getByRole('button', { name: `${header.complete}, ${queueItem.vehicle.plate}` });
       await expect(complete).toBeInViewport();
-      for (const target of [complete, bar.getByRole('button', { name: `${header.pause}, ${queueItem.vehicle.plate}` })]) {
-        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-        expect((await target.boundingBox())!.width).toBeGreaterThanOrEqual(43.5);
-      }
-      const barBox = (await bar.boundingBox())!;
-      expect(barBox.height).toBeLessThanOrEqual(64);
-      const navBox = (await page.getByRole('navigation', { name: 'Schnellzugriff' }).boundingBox())!;
-      expect(barBox.y + barBox.height).toBeLessThanOrEqual(navBox.y + 1);
-      // The last control of the page is not under the bar.
-      const refresh = (await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.refreshTask }).boundingBox())!;
-      expect(refresh.y + refresh.height).toBeLessThanOrEqual(barBox.y);
+      const navigation = page.getByRole('navigation', { name: 'Schnellzugriff' });
+      const refreshButton = page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.refreshTask });
+      await expect(async () => {
+        for (const target of [complete, bar.getByRole('button', { name: `${header.pause}, ${queueItem.vehicle.plate}` })]) {
+          const targetBox = (await target.boundingBox())!;
+          expect(targetBox.height).toBeGreaterThanOrEqual(43.5);
+          expect(targetBox.width).toBeGreaterThanOrEqual(43.5);
+        }
+        const barBox = (await bar.boundingBox())!;
+        expect(barBox.height).toBeLessThanOrEqual(64);
+        expect(barBox.y + barBox.height).toBeLessThanOrEqual((await navigation.boundingBox())!.y + 1);
+        // The last control of the page is not under the bar.
+        const refresh = (await refreshButton.boundingBox())!;
+        expect(refresh.y + refresh.height).toBeLessThanOrEqual(barBox.y);
+      }).toPass();
       await testInfo.attach(`mechanic-task-sticky-bar-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
 
       // Typing (on-screen keyboard open): the bar makes room.
