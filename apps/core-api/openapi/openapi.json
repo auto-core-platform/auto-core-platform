@@ -35747,6 +35747,63 @@
         ]
       }
     },
+    "/api/hr/leave/sick-interruption": {
+      "post": {
+        "operationId": "HrController_createSickInterruption",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SickInterruptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SickInterruptionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book sick leave during booked vacation in one step (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/sick-interruption/undo": {
+      "post": {
+        "operationId": "HrController_undoSickInterruption",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SickInterruptionUndoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Undo a sick interruption (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/leave/settings": {
       "get": {
         "operationId": "HrController_getLeaveSettings",
@@ -100400,6 +100457,90 @@
           "startOn",
           "endOn",
           "employeeId"
+        ]
+      },
+      "SickInterruptionDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-29"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-30"
+          },
+          "creditVacation": {
+            "type": "boolean",
+            "description": "True: the sick days are given back and the vacation is split around them. False: the vacation stays charged."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "employeeId",
+          "startOn",
+          "endOn",
+          "creditVacation"
+        ]
+      },
+      "SickInterruptionUndoDto": {
+        "type": "object",
+        "properties": {
+          "sickLeaveIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "replacedLeaveIds": {
+            "description": "Vacations that were split",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdLeaveIds": {
+            "description": "Remaining vacation parts",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "sickLeaveIds",
+          "replacedLeaveIds",
+          "createdLeaveIds"
+        ]
+      },
+      "SickInterruptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "sickLeave": {
+            "$ref": "#/components/schemas/LeaveRequestResponseDto"
+          },
+          "creditedMinutes": {
+            "type": "number",
+            "example": 1020,
+            "description": "Vacation minutes given back"
+          },
+          "undo": {
+            "$ref": "#/components/schemas/SickInterruptionUndoDto"
+          }
+        },
+        "required": [
+          "sickLeave",
+          "creditedMinutes",
+          "undo"
         ]
       },
       "LeaveSettingsDto": {

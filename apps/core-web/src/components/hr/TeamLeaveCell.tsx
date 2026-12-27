@@ -35,15 +35,24 @@ export type TeamLeaveCellProps = {
   onBookedCellClick: (booking: LeaveRequest) => void
 }
 
-/** Bar geometry of a day (month grid and week view): `span` > 0 on the first visible day of a booking, with its visible length (>= 2). */
-export function getBarForDay(booking: LeaveRequest | undefined, days: string[], date: string): { span: number } | undefined {
+/**
+ * Bar geometry of a day (month grid and week view): `span` > 0 on the first visible day of a booking, with its visible length (>= 2).
+ * `bookingOn` ends the bar where another booking covers a day, e.g. sick leave inside vacation (AUT-3088).
+ */
+export function getBarForDay(
+  booking: LeaveRequest | undefined,
+  days: string[],
+  date: string,
+  bookingOn: (day: string) => LeaveRequest | undefined = () => booking,
+): { span: number } | undefined {
   if (!booking) return undefined
-  const first = days[0]
-  const isStart = date === (booking.startOn > first ? booking.startOn : first)
-  if (!isStart) return { span: 0 }
-  const last = days[days.length - 1]
-  const end = booking.endOn < last ? booking.endOn : last
-  const length = days.indexOf(end) - days.indexOf(date) + 1
+  const shows = (day: string | undefined) =>
+    day !== undefined && day >= booking.startOn && day <= booking.endOn && bookingOn(day) === booking
+  const start = days.indexOf(date)
+  if (shows(days[start - 1])) return { span: 0 }
+  let end = start
+  while (shows(days[end + 1])) end += 1
+  const length = end - start + 1
   // A single short cell shows colour only; details come from the tooltip and the accessible name.
   return { span: length >= 2 ? length : 0 }
 }
