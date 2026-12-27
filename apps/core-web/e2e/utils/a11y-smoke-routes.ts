@@ -426,6 +426,30 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'inventory value',
+    path: A11Y_SMOKE_PATHS_BY_NAME['inventory value'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/inventory-value', {
+        date: '2026-12-05',
+        today: '2026-12-05',
+        legalEntityId: 'le-a11y-1',
+        siteId: null,
+        legalEntities: [{ id: 'le-a11y-1', name: 'Muster GmbH' }],
+        sites: [],
+        rows: [{ itemId: 'item-a11y-1', sku: 'A11Y-1', name: 'Ölfilter', unit: 'pcs', quantity: '2', averageUnitCost: '4.5000', value: '9.00', stockQuantity: '2' }],
+        totalValue: '9.00',
+        unvaluedCount: 0,
+        lateCountDifferences: null,
+        totalValueWithLate: '9.00',
+      });
+    },
+    ready: async (page) => {
+      await titleReady(inventoryDe.value.title)(page);
+      await expect(page.getByText('A11Y-1')).toBeVisible();
+    },
+  },
+  {
     name: 'vehicle stock list',
     path: A11Y_SMOKE_PATHS_BY_NAME['vehicle stock list'],
     mock: async (page) => {

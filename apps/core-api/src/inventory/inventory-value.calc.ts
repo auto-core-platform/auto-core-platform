@@ -1,0 +1,131 @@
+import { Prisma } from '@prisma/client';
+import {
+  applyValuationStep,
+  computeExtendedValue,
+  isTransferTransactionType,
+  type ValuationState,
+} from './inventory-valuation.math.js';
+import {
+  toValuationBooking,
+  type ReplayLedgerRow,
+} from './inventory-valuation-replay.js';
+
+import Decimal = Prisma.Decimal;
+
+const ZERO = new Decimal(0);
+
+/**
+ * Moving-average pool per item after replaying the rows (which must be in `seq` order). Pass the pools of
+ * the earlier rows to continue a replay; they are updated in place.
+ */
+export function replayPools(
+  rows: ReadonlyArray<ReplayLedgerRow & { item_id: string }>,
+  pools: Map<string, ValuationState> = new Map(),
+): Map<string, ValuationState> {
+  for (const row of rows) {
+    if (isTransferTransactionType(row.type)) continue;
+    const current = pools.get(row.item_id) ?? {
+      averageUnitCost: null,
+      valuedQuantity: ZERO,
+    };
+    pools.set(
+      row.item_id,
+      applyValuationStep(current, toValuationBooking(row)).state,
+    );
+  }
+  return pools;
+}
+
+/** Replays a ledger of any length, holding one batch of rows and the pool of each item at a time. */
+export async function replayPoolsInBatches<
+  Row extends ReplayLedgerRow & { item_id: string; seq: bigint },
+>(
+  loadAfter: (seq: bigint | null) => Promise<Row[]>,
+  batchSize: number,
+): Promise<Map<string, ValuationState>> {
+  let pools = new Map<string, ValuationState>();
+  let last: bigint | null = null;
+  for (;;) {
+    const rows: Row[] = await loadAfter(last);
+    pools = replayPools(rows, pools);
+    if (rows.length < batchSize) return pools;
+    last = rows[rows.length - 1].seq;
+  }
+}
+
+export interface ValueLine {
+  itemId: string;
+  quantity: Prisma.Decimal;
+  averageUnitCost: Prisma.Decimal | null;
+  /** Null when the item has no average price yet. */
+  value: Prisma.Decimal | null;
+  /** Ledger stock of the same scope; differs from `quantity` when units never got a price. */
+  stockQuantity: Prisma.Decimal;
+}
+
+/**
+ * One line per item with a quantity or stock. For the whole legal entity the quantity is the valued pool
+ * (so today's sum is `valued_quantity × average_unit_cost`); for one site it is that site's ledger stock at
+ * the legal entity's average, because the pool is not split by site.
+ */
+export function buildValueLines(
+  pools: ReadonlyMap<string, ValuationState>,
+  stock: ReadonlyMap<string, Prisma.Decimal>,
+  bySite: boolean,
+): ValueLine[] {
+  const itemIds = new Set([...stock.keys(), ...(bySite ? [] : pools.keys())]);
+  const lines: ValueLine[] = [];
+  for (const itemId of itemIds) {
+    const pool = pools.get(itemId);
+    const averageUnitCost = pool?.averageUnitCost ?? null;
+    const stockQuantity = stock.get(itemId) ?? ZERO;
+    const valued = pool?.valuedQuantity ?? ZERO;
+    const quantity =
+      bySite || averageUnitCost === null ? stockQuantity : valued;
+    if (quantity.isZero() && stockQuantity.isZero()) continue;
+    lines.push({
+      itemId,
+      quantity,
+      averageUnitCost,
+      value:
+        averageUnitCost === null
+          ? null
+          : computeExtendedValue(quantity, averageUnitCost),
+      stockQuantity,
+    });
+  }
+  return lines;
+}
+
+export function sumValues(
+  values: ReadonlyArray<Prisma.Decimal | null>,
+): Prisma.Decimal {
+  return values.reduce<Prisma.Decimal>(
+    (sum, value) => (value ? sum.add(value) : sum),
+    ZERO,
+  );
+}
+
+export interface LateDifferenceRow {
+  quantity: Prisma.Decimal;
+  cost_basis: Prisma.Decimal | null;
+}
+
+/** The one line "count differences, booked later": signed quantity and value of the late rows. */
+export function sumLateDifferences(rows: readonly LateDifferenceRow[]) {
+  if (rows.length === 0) return null;
+  return {
+    quantity: rows.reduce<Prisma.Decimal>(
+      (sum, row) => sum.add(row.quantity),
+      ZERO,
+    ),
+    value: sumValues(
+      rows.map((row) =>
+        row.cost_basis
+          ? computeExtendedValue(row.quantity, row.cost_basis)
+          : null,
+      ),
+    ),
+    unvaluedCount: rows.filter((row) => !row.cost_basis).length,
+  };
+}

@@ -1518,6 +1518,58 @@
         ]
       }
     },
+    "/api/inventory-value": {
+      "get": {
+        "operationId": "InventoryValueController_report",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Stichtag (Europe/Vienna calendar day); today when omitted.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity; the active site’s when omitted.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "One site of the legal entity; all sites when omitted.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryValueReportDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
     "/api/inventory/{id}/lifecycle": {
       "get": {
         "operationId": "CatalogItemLifecycleController_describeItem",
@@ -52836,6 +52888,160 @@
             "description": "Stock to refill up to at the active site; needs a minimum and must not be below it."
           }
         }
+      },
+      "InventoryValueOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "InventoryValueRowDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "3"
+          },
+          "averageUnitCost": {
+            "type": "string",
+            "nullable": true,
+            "example": "12.5000"
+          },
+          "value": {
+            "type": "string",
+            "nullable": true,
+            "example": "37.50"
+          },
+          "stockQuantity": {
+            "type": "string",
+            "description": "Ledger stock; differs when units never got a price."
+          }
+        },
+        "required": [
+          "itemId",
+          "sku",
+          "name",
+          "unit",
+          "quantity",
+          "averageUnitCost",
+          "value",
+          "stockQuantity"
+        ]
+      },
+      "InventoryValueLateDifferencesDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "example": "-2"
+          },
+          "value": {
+            "type": "string",
+            "example": "-25.00"
+          },
+          "unvaluedCount": {
+            "type": "number",
+            "description": "Late rows without a cost."
+          }
+        },
+        "required": [
+          "quantity",
+          "value",
+          "unvaluedCount"
+        ]
+      },
+      "InventoryValueReportDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          },
+          "legalEntities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryValueOptionDto"
+            }
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryValueOptionDto"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryValueRowDto"
+            }
+          },
+          "totalValue": {
+            "type": "string",
+            "example": "1234.50"
+          },
+          "unvaluedCount": {
+            "type": "number",
+            "description": "Items with stock but no average price."
+          },
+          "lateCountDifferences": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryValueLateDifferencesDto"
+              }
+            ]
+          },
+          "totalValueWithLate": {
+            "type": "string",
+            "description": "`totalValue` plus the late count differences."
+          }
+        },
+        "required": [
+          "date",
+          "today",
+          "legalEntityId",
+          "siteId",
+          "legalEntities",
+          "sites",
+          "rows",
+          "totalValue",
+          "unvaluedCount",
+          "lateCountDifferences",
+          "totalValueWithLate"
+        ]
       },
       "CatalogItemLifecycleDto": {
         "type": "object",
