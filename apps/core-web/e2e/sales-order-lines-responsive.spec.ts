@@ -161,6 +161,10 @@ async function openEditableOrder(page: Page, width: number, height: number) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${editableOrder.id}`), (route) =>
     route.fulfill({ json: editableOrder }),
   )
+  // The vehicle select of the editable order reads the customer's vehicles (AUT-3376).
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${editableOrder.customer.id}`), (route) =>
+    route.fulfill({ json: { ...editableOrder.customer, vehicles: [editableOrder.vehicle] } }),
+  )
   await new AutoCorePage(page, editableOrder.order_number).navigate(`/sales-orders/${editableOrder.id}`)
   await expect(page.locator('#line-5-price')).toHaveValue('67,00')
 }

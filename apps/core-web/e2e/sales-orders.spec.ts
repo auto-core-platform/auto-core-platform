@@ -1147,6 +1147,9 @@ test.describe('Sales order line discount (AUT-1624)', () => {
         },
       ],
     }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), (route) =>
+      route.fulfill({ json: customer }),
+    )
     // What createInvoiceFromOrder stores: list value on the line, the discount in its own fields.
     const draft = {
       id: 'inv-disc-1',

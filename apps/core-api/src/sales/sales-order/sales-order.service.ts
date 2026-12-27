@@ -8,10 +8,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  calendarYearInTimeZone,
-  resolvePrefixYear,
-} from '../helpers/invoice-number.helpers.js';
+import { allocateSalesOrderNumber } from '../helpers/sales-order-number.helpers.js';
+import { splitOffMissingQuantities } from '../helpers/sales-order-partial-delivery.helpers.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
 import { AuditLogAction, SalesOrderStatus, Prisma } from '@prisma/client';
@@ -45,6 +43,7 @@ import {
   findPaginatedSalesOrders,
   isSalesOrderFindManyArgs,
   SALES_ORDER_INVOICE_SELECT,
+  SALES_ORDER_LINK_SELECT,
   type PublicSalesOrder,
 } from '../helpers/sales-order-query.helpers.js';
 import {
@@ -58,6 +57,7 @@ import {
   sumSalesOrderItemTotals,
   assertSalesOrderContentEditable,
   touchesSalesOrderContent,
+  vehicleAfterUpdate,
   lockSalesOrderForUpdate,
   writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
@@ -241,27 +241,7 @@ export class SalesOrderService {
     const createdOrder = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
 
-      await tx.financeSettings.upsert({
-        where: { tenant_id: tenantId },
-        update: {},
-        create: {
-          tenant_id: tenantId,
-          fiscal_year_start_month: 1,
-          lock_date: null,
-          next_invoice_number: 1,
-          invoice_prefix: 'RE-{YYYY}-',
-          next_sales_order_number: 1001,
-          sales_order_prefix: 'SO-{YYYY}-',
-          next_workshop_order_number: 1,
-          workshop_order_prefix: 'WO-{YYYY}-',
-        },
-      });
-
-      const settings = await tx.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: { next_sales_order_number: { increment: 1 } },
-      });
-      const orderNumber = `${resolvePrefixYear(settings.sales_order_prefix, calendarYearInTimeZone(new Date()))}${String(settings.next_sales_order_number - 1).padStart(4, '0')}`;
+      const orderNumber = await allocateSalesOrderNumber(tx, tenantId);
 
       const { liftCustomerLegacyRestrictionIfPresent } =
         await import('../../customer/customer-legacy-restriction.js');
@@ -380,6 +360,11 @@ export class SalesOrderService {
         bill_to_customer: true,
         vehicle: true,
         invoice: SALES_ORDER_INVOICE_SELECT,
+        follow_up_of: SALES_ORDER_LINK_SELECT,
+        follow_ups: {
+          ...SALES_ORDER_LINK_SELECT,
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
@@ -572,7 +557,7 @@ export class SalesOrderService {
     const fieldData: Prisma.SalesOrderUncheckedUpdateManyInput = {
       bill_to_customer_id: nextPayer,
       customer_id: updateDto.customer_id,
-      vehicle_id: updateDto.vehicle_id,
+      vehicle_id: vehicleAfterUpdate(order.customer_id, updateDto),
       notes: updateDto.notes,
     };
     fieldData.show_parts_discount = await this.newRecipientSwitch(
@@ -710,7 +695,16 @@ export class SalesOrderService {
       : null;
   }
 
-  async createInvoiceFromOrder(orderId: string, creditLimitReason?: string) {
+  /** AUT-3373: bills what the site has in stock; the rest moves to a linked follow-up order. */
+  createPartialInvoiceFromOrder(orderId: string, creditLimitReason?: string) {
+    return this.createInvoiceFromOrder(orderId, creditLimitReason, true);
+  }
+
+  async createInvoiceFromOrder(
+    orderId: string,
+    creditLimitReason?: string,
+    onlyInStock = false,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     // Validate transaction date against lock period
     await this.financeService.validateTransactionDate(new Date());
@@ -747,6 +741,15 @@ export class SalesOrderService {
           tenantId,
           siteId,
           orderId: order.id,
+          prepareLines: onlyInStock
+            ? () =>
+                splitOffMissingQuantities(tx, {
+                  tenantId,
+                  siteId,
+                  orderId: order.id,
+                  auditService: this.auditService,
+                })
+            : undefined,
           assertCreditLimit: () =>
             assertSalesOrderCreditAcknowledged({
               tx,

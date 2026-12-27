@@ -129,7 +129,11 @@ export const PROVIDER_CASES: Case[] = [
   },
   {
     type: 'sales_order', title: 'SO-2026-0001', id: uid(10), href: `/sales-orders/${uid(10)}`, path: `/sales-orders/${uid(10)}`,
-    mocks: [[`/api/sales-orders/${uid(10)}`, { ...createMockSalesOrder({ id: uid(10), order_number: 'SO-2026-0001' }), notes: null }]],
+    mocks: [
+      [`/api/sales-orders/${uid(10)}`, { ...createMockSalesOrder({ id: uid(10), order_number: 'SO-2026-0001' }), notes: null }],
+      // AUT-3376: the order page loads its customer's vehicles.
+      ['/api/customers/cust-123', createMockCustomerDetailResponse({ id: 'cust-123' })],
+    ],
     shows: heading('SO-2026-0001'),
   },
   {

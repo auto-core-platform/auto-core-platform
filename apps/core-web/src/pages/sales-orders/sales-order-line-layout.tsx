@@ -69,5 +69,5 @@ export function CardLabel({
 
 /** Totals stay in view while the lines scroll; the phone keeps them after the last card. */
 export function StickyTotals({ children }: { children: React.ReactNode }) {
-  return <div data-sticky-totals className="bg-card md:sticky md:bottom-0 md:z-10 md:rounded-b-xl">{children}</div>
+  return <div data-sticky-totals className="bg-card md:flex md:flex-wrap md:items-stretch md:sticky md:bottom-0 md:z-10 md:rounded-b-xl">{children}</div>
 }

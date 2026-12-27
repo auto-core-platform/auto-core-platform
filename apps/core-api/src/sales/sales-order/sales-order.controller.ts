@@ -363,4 +363,20 @@ export class SalesOrderController {
       dto.creditLimitReason,
     );
   }
+
+  @Post(':id/create-partial-invoice')
+  @ApiOperation({
+    summary:
+      'Draft an invoice for what is in stock; the rest moves to a follow-up order',
+  })
+  @ApiCreatedResponse({ type: InvoiceResponseDto })
+  createPartialInvoice(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: CreateSalesOrderInvoiceDto,
+  ) {
+    return this.salesOrderService.createPartialInvoiceFromOrder(
+      id,
+      dto.creditLimitReason,
+    );
+  }
 }

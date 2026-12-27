@@ -77,3 +77,47 @@ test.describe('AUT-2157 Feiertage: Quelle und Abdeckung', () => {
     await testInfo.attach('holidays-empty-import-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
+
+test.describe('AUT-3436 Feiertage nach Landwechsel', () => {
+  test('WHEN the country is changed, saved and imported THEN the list shows only that country and own days', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2026-06-01T08:00:00.000Z'))
+    const own = holiday('1', 'Betriebsurlaub', '2026-08-14', 'MANUAL')
+    let country = 'AT'
+    const holidays = [own, holiday('2', 'Nationalfeiertag', '2026-10-26', 'IMPORTED')]
+    await mockPage(page, holidays)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays/impact'), (route) =>
+      route.fulfill(json({ total: 0, conflicts: [] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) => {
+      if (route.request().method() !== 'GET') country = 'DE'
+      return route.fulfill(
+        json({ timezone: 'Europe/Vienna', slotMinutes: 30, holidayCountryIso: country, holidaySubdivisionCode: null, openingHours: hours }),
+      )
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays/import'), (route) => {
+      holidays.splice(1, 1, holiday('3', 'Tag der Deutschen Einheit', '2026-10-03', 'IMPORTED'))
+      return route.fulfill(
+        json({ imported: 1, removed: 1, skipped: 0, yearFrom: 2026, yearTo: 2027, recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 }),
+      )
+    })
+    await page.setViewportSize({ width: 375, height: 900 })
+    await page.goto('/settings/hours')
+
+    const importButton = page.getByRole('button', { name: 'Gesetzliche Feiertage importieren' })
+    await page.getByLabel('Feiertagsland').click()
+    await page.getByRole('option', { name: 'Deutschland' }).click()
+    await expect(importButton).toBeDisabled()
+    await expect(page.getByText('Erst Land und Region speichern')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Zeiten speichern' }).click()
+    await expect(importButton).toBeEnabled()
+    await importButton.click()
+
+    await expect(page.getByText('1 neu, 1 entfernt, 0 übersprungen')).toBeVisible()
+    await expect(page.getByText('Tag der Deutschen Einheit')).toBeVisible()
+    await expect(page.getByText('Nationalfeiertag')).toHaveCount(0)
+    await expect(page.getByText('Betriebsurlaub')).toBeVisible()
+    await page.getByText('Tag der Deutschen Einheit').scrollIntoViewIfNeeded()
+    await testInfo.attach('holidays-country-change-reimport-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

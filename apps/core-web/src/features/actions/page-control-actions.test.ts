@@ -12,6 +12,7 @@ import {
   createRetryCheckInCreateAction,
   createRetryCheckInUploadsAction,
   createSalesOrderRemoveLineAction,
+  createSalesOrderChangeCustomerAction,
   createSalesOrderFinishAction,
   createSalesOrderRetrySaveAction,
   createWorkOrderCreateAction,
@@ -111,6 +112,14 @@ describe('page control registry actions (AUT-2724)', () => {
     expect(retryCreate.isAllowed(accessForRole('DEMO'))).toBe(false)
     expect(retryUploads.isAllowed(accessForRole('ADMIN'))).toBe(true)
     expect(retryUploads.isAllowed(accessForRole('DEMO'))).toBe(false)
+  })
+
+  it('lets only roles that may update orders change the customer of an order', () => {
+    const change = createSalesOrderChangeCustomerAction(t as never)
+
+    expect(change.id).toBe(ENTITY_ACTION_IDS.salesOrderChangeCustomer)
+    expect(change.isAllowed(accessForRole('SALES'))).toBe(true)
+    expect(change.isAllowed(accessForRole('ACCOUNTING'))).toBe(false)
   })
 
   it('lets only roles that may update orders retry a failed save', () => {

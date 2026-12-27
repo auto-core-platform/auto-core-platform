@@ -30,7 +30,7 @@ export function LegalEntityDetail({
         </div>
       </div>
       <div hidden={section !== 'shop-supplies'}>
-        <ShopSuppliesCard entity={entity} onSaved={onSaved} />
+        <ShopSuppliesCard entity={entity} onSaved={onSaved} active={section === 'shop-supplies'} />
       </div>
       {section === 'standard-fees' ? <StandardFeesCard entity={entity} /> : null}
       {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}
