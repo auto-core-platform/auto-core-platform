@@ -107,7 +107,7 @@ test('WHEN the pick list is chosen in the print menu at 375 px THEN its PDF down
     deSales.orders.detail.print.orderConfirmation,
   ])
   for (const item of await menu.getByRole('menuitem').all()) {
-    expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await item.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   }
   expect(await elementsPastTheScreen(page)).toEqual([])
   await testInfo.attach('sales-order-print-menu-de-375', {

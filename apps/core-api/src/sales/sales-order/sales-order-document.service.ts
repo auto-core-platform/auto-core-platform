@@ -97,10 +97,12 @@ function assertPrintable(order: Order, kind: SalesOrderDocumentKind): void {
   if (lines.length === 0) throw orderHasNoItems();
 }
 
+const vatLine = (vatId: string | null, locale: DisplayLanguage) =>
+  vatId ? `${locale === 'de' ? 'UID' : 'VAT ID'}: ${vatId}` : null;
+
 function sellerLines(order: Order, locale: DisplayLanguage): string[] {
   const entity = order.site?.legal_entity;
   if (!entity) return [order.site?.name ?? ''];
-  const uid = locale === 'de' ? 'UID' : 'VAT ID';
   return [
     entity.name,
     entity.address_street,
@@ -108,7 +110,7 @@ function sellerLines(order: Order, locale: DisplayLanguage): string[] {
     [entity.address_zip, entity.address_city].filter(Boolean).join(' '),
     entity.phone,
     entity.email,
-    entity.vat_id ? `${uid}: ${entity.vat_id}` : null,
+    vatLine(entity.vat_id, locale),
   ].filter((line): line is string => Boolean(line));
 }
 
@@ -123,7 +125,7 @@ function recipientLines(order: Order, locale: DisplayLanguage): string[] {
       order.site?.legal_entity?.country_iso,
       locale,
     ),
-    customer.vat_id ? `UID: ${customer.vat_id}` : null,
+    vatLine(customer.vat_id, locale),
   ].filter((line): line is string => Boolean(line));
 }
 
@@ -140,28 +142,36 @@ function unitLabel(unit: string | undefined, locale: DisplayLanguage): string {
   return locale === 'de' ? germanUnitLabel(unit) : unit;
 }
 
+type PrintedPrice = Pick<SalesOrderDocumentLine, 'unitPrice' | 'discount'>;
+
 /** A customer without parts discount display sees the net price per unit instead (AUT-4354). */
+function printedPrice(
+  item: OrderItem,
+  showPartsDiscount: boolean,
+): PrintedPrice {
+  const {
+    line_discount_type: type,
+    line_discount_value: value,
+    unit_price: unitPrice,
+  } = item;
+  if (!type || !value) return { unitPrice, discount: null };
+  if (showPartsDiscount || item.is_labor || item.quantity.isZero()) {
+    return { unitPrice, discount: { type, value } };
+  }
+  return { unitPrice: item.total.div(item.quantity), discount: null };
+}
+
 function documentLine(
   item: OrderItem,
   showPartsDiscount: boolean,
   locale: DisplayLanguage,
 ): SalesOrderDocumentLine {
-  const hidden =
-    !showPartsDiscount && !item.is_labor && item.line_discount_type !== null;
-  const discount =
-    !hidden && item.line_discount_type && item.line_discount_value
-      ? { type: item.line_discount_type, value: item.line_discount_value }
-      : null;
   return {
     sku: item.catalog_item?.sku ?? '',
     description: item.description,
     quantity: item.quantity.toString(),
     unit: unitLabel(item.catalog_item?.unit, locale),
-    unitPrice:
-      hidden && !item.quantity.isZero()
-        ? item.total.div(item.quantity)
-        : item.unit_price,
-    discount,
+    ...printedPrice(item, showPartsDiscount),
     taxRate: item.tax_rate,
     net: item.total,
   };

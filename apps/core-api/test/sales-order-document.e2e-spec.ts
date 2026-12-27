@@ -19,6 +19,7 @@ import {
   runInTestSession,
   teardownTestSuite,
 } from './helpers/role-session.js';
+import { asBinary } from './support/binary-response.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -46,13 +47,7 @@ describe('Sales order documents (AUT-3371, e2e)', () => {
       .set('Authorization', `Bearer ${bearer}`);
 
   const document = (kind: string, bearer = token, id = orderId) =>
-    get(`/sales-orders/${id}/document/${kind}`, bearer)
-      .buffer(true)
-      .parse((res, callback) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (chunk: Buffer) => chunks.push(chunk));
-        res.on('end', () => callback(null, Buffer.concat(chunks)));
-      });
+    asBinary(get(`/sales-orders/${id}/document/${kind}`, bearer));
 
   const textOf = async (kind: string) => {
     const res = await document(kind).expect(200);

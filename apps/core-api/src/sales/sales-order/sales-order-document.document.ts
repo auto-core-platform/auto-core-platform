@@ -169,8 +169,19 @@ function pickListBlocks(context: Context): TypstBlock[] {
   ];
 }
 
+/** Position, part number and description open both customer tables. */
+const lineCells = (line: SalesOrderDocumentLine, index: number) => [
+  String(index + 1),
+  line.sku,
+  line.description,
+];
+
+function quantityCell(line: SalesOrderDocumentLine, { format }: Context) {
+  return `${format.number(line.quantity)} ${line.unit}`.trim();
+}
+
 function deliveryNoteBlocks(context: Context): TypstBlock[] {
-  const { data, format } = context;
+  const { data } = context;
   return [
     table(
       context,
@@ -181,10 +192,8 @@ function deliveryNoteBlocks(context: Context): TypstBlock[] {
         ['qty', 24, 'right'],
       ],
       data.lines.map((line, index) => [
-        String(index + 1),
-        line.sku,
-        line.description,
-        `${format.number(line.quantity)} ${line.unit}`.trim(),
+        ...lineCells(line, index),
+        quantityCell(line, context),
       ]),
     ),
   ];
@@ -217,10 +226,8 @@ function confirmationBlocks(context: Context): TypstBlock[] {
         ['lineNet', 24, 'right'],
       ],
       data.lines.map((line, index) => [
-        String(index + 1),
-        line.sku,
-        line.description,
-        `${format.number(line.quantity)} ${line.unit}`.trim(),
+        ...lineCells(line, index),
+        quantityCell(line, context),
         format.money(line.unitPrice),
         discountText(line, context),
         `${format.number(line.taxRate)} %`,
