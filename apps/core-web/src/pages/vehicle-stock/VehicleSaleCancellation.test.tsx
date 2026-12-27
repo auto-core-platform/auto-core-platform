@@ -259,6 +259,17 @@ describe('VehicleSaleCancellation', () => {
     expect(notice).toHaveTextContent('05.01.2026')
   })
 
+  it('names the sale that closed a draft (AUT-3581)', () => {
+    renderCancellation(
+      { ...draftSale, status: 'CANCELLED', cancel_reason: 'VEHICLE_SOLD:VS-2026-0002', cancelled_at: '2026-01-05T09:00:00.000Z' },
+      false,
+    )
+
+    const notice = screen.getByTestId('vehicle-sale-cancelled')
+    expect(notice).toHaveTextContent('Fahrzeug verkauft mit VS-2026-0002')
+    expect(notice).not.toHaveTextContent('VEHICLE_SOLD')
+  })
+
   it('reads in English', async () => {
     await changeUiLanguage('en')
     await ensureNamespaceLoaded('vehicleStock')

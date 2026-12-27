@@ -27531,7 +27531,8 @@
                 "IN_PREP",
                 "SOLD",
                 "PURCHASE_DRAFT",
-                "RESERVATION_EXPIRED"
+                "RESERVATION_EXPIRED",
+                "SALE_DRAFT"
               ]
             }
           },
@@ -27559,6 +27560,16 @@
       "get": {
         "operationId": "VehicleStockController_stockAgeReport",
         "parameters": [
+          {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Report day (Europe/Vienna), not in the future. Default: today.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
           {
             "name": "bucket",
             "required": false,
@@ -30159,6 +30170,37 @@
             }
           }
         },
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/vehicle-file": {
+      "get": {
+        "operationId": "MechanicController_getTaskVehicleFile",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicVehicleFileDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Technical data and last visits of the task vehicle (no prices or contacts)",
         "tags": [
           "mechanic"
         ]
@@ -90310,6 +90352,11 @@
             "type": "string",
             "format": "date"
           },
+          "pickerl_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-3604: §57a sticker month as YYYY-MM."
+          },
           "fuel_type": {
             "type": "string"
           },
@@ -90429,6 +90476,11 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "pickerl_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-3604: §57a sticker month as YYYY-MM."
           },
           "fuel_type": {
             "type": "string",
@@ -92358,6 +92410,10 @@
           "customer_id": {
             "type": "string"
           },
+          "allow_additional_draft": {
+            "type": "boolean",
+            "description": "Create the draft although the vehicle already has an open one. Without it the request is refused."
+          },
           "seller_employee_id": {
             "type": "string",
             "format": "uuid",
@@ -93992,6 +94048,10 @@
       "VehicleStockAgeReportResponseDto": {
         "type": "object",
         "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
           "data": {
             "type": "array",
             "items": {
@@ -94006,6 +94066,7 @@
           }
         },
         "required": [
+          "as_of",
           "data",
           "meta",
           "summary"
@@ -97272,6 +97333,72 @@
           "lineItems",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "MechanicVehicleVisitDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Planned start, else the day the order was made."
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "work": {
+            "description": "Titles of the finished tasks and their labor lines.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "date",
+          "odometer",
+          "work"
+        ]
+      },
+      "MechanicVehicleFileDto": {
+        "type": "object",
+        "properties": {
+          "engineCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstRegistrationDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2018-03-01"
+          },
+          "fuelType": {
+            "type": "string",
+            "nullable": true
+          },
+          "powerKw": {
+            "type": "number",
+            "nullable": true
+          },
+          "visits": {
+            "description": "The last five finished visits at the own sites, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicVehicleVisitDto"
+            }
+          }
+        },
+        "required": [
+          "engineCode",
+          "firstRegistrationDate",
+          "fuelType",
+          "powerKw",
+          "visits"
         ]
       },
       "StartTaskDto": {

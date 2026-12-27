@@ -118,12 +118,16 @@ describe('Vehicle sale draft cancel (e2e)', () => {
       .expect(200);
   }
 
-  const sellTo = (vehicleId: string, customerId: string) =>
-    http().post('/api/vehicle-sales').set('Authorization', admin).send({
-      vehicle_id: vehicleId,
-      customer_id: customerId,
-      sale_price: 12000,
-    });
+  const sellTo = (vehicleId: string, customerId: string, extra: object = {}) =>
+    http()
+      .post('/api/vehicle-sales')
+      .set('Authorization', admin)
+      .send({
+        vehicle_id: vehicleId,
+        customer_id: customerId,
+        sale_price: 12000,
+        ...extra,
+      });
 
   async function draftSale(vehicleId: string, customerId = buyerId) {
     const res = await sellTo(vehicleId, customerId).expect(201);
@@ -303,5 +307,135 @@ describe('Vehicle sale draft cancel (e2e)', () => {
       await draftSale(await stockVehicle()),
       await bearer('OWNER'),
     ).expect(201);
+  });
+
+  const draftsInList = async (bearer = admin) => {
+    const res = await http()
+      .get('/api/vehicle-stock?stock_status=SALE_DRAFT&limit=100')
+      .set('Authorization', bearer)
+      .expect(200);
+    return res.body.data as Array<{ id: string; open_sale?: object }>;
+  };
+
+  const saleRow = (id: string) =>
+    prisma.vehicleSale.findFirstOrThrow({ where: { id } });
+
+  it('refuses a second draft for the car unless it is asked for', async () => {
+    const vehicleId = await stockVehicle();
+    const first = await sellTo(vehicleId, buyerId).expect(201);
+
+    const refused = await sellTo(vehicleId, otherBuyerId).expect(409);
+    expect(refused.body).toMatchObject({
+      code: 'VEHICLE_SALE_DRAFT_EXISTS',
+      saleNumber: first.body.sale_number,
+      customerName: 'Demo Buyer',
+    });
+
+    await sellTo(vehicleId, otherBuyerId, {
+      allow_additional_draft: true,
+    }).expect(201);
+  });
+
+  it('lets only one of two simultaneous saves create the draft', async () => {
+    const vehicleId = await stockVehicle();
+    const results = await Promise.all([
+      sellTo(vehicleId, buyerId),
+      sellTo(vehicleId, otherBuyerId),
+    ]);
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+  });
+
+  it('shows the open draft in the list filter and on the vehicle, only to its tenant', async () => {
+    const vehicleId = await stockVehicle();
+    const withoutDraft = await stockVehicle();
+    const sale = await sellTo(vehicleId, buyerId).expect(201);
+
+    const rows = await draftsInList();
+    expect(rows.map((row) => row.id)).not.toContain(withoutDraft);
+    expect(rows.find((row) => row.id === vehicleId)?.open_sale).toEqual({
+      id: sale.body.id,
+      sale_number: sale.body.sale_number,
+      customer_name: 'Demo Buyer',
+    });
+    const detail = await http()
+      .get(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', admin)
+      .expect(200);
+    expect(detail.body.sales[0]).toMatchObject({
+      status: 'DRAFT',
+      customer: { first_name: 'Demo', last_name: 'Buyer' },
+    });
+
+    await expect(draftsInList(otherAdmin)).resolves.toEqual([]);
+  });
+
+  /** Two drafts of one car: the first is ready to be invoiced, the other one has a trade-in. */
+  async function soldAndOtherWithTradeIn(vinNumber: number) {
+    const vehicleId = await stockVehicle();
+    const sold = await sellTo(vehicleId, buyerId, {
+      contract_concluded_at: new Date().toISOString().slice(0, 10),
+    }).expect(201);
+    const other = await sellTo(vehicleId, otherBuyerId, {
+      allow_additional_draft: true,
+    }).expect(201);
+    await http()
+      .put(`/api/vehicle-sales/${other.body.id}/trade-in`)
+      .set('Authorization', admin)
+      .send({
+        vin: vin(vinNumber),
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2016,
+        allowance: 3000,
+      })
+      .expect(200);
+    const tradeInId = (await saleRow(other.body.id)).trade_in_purchase_id!;
+    return { sold, other, tradeInId };
+  }
+
+  it('closes the other drafts and removes their trade-in once the car is sold', async () => {
+    const { sold, other, tradeInId } = await soldAndOtherWithTradeIn(998);
+
+    await http()
+      .post(`/api/vehicle-sales/${sold.body.id}/finalize`)
+      .set('Authorization', admin)
+      .expect(201);
+
+    await expect(saleRow(other.body.id)).resolves.toMatchObject({
+      status: 'CANCELLED',
+      cancel_reason: `VEHICLE_SOLD:${sold.body.sale_number}`,
+      trade_in_purchase_id: null,
+    });
+    await expect(
+      prisma.vehiclePurchase.findFirst({ where: { id: tradeInId } }),
+    ).resolves.toBeNull();
+  });
+
+  it('invoices the car although another draft holds a received trade-in, which stays', async () => {
+    const { sold, other, tradeInId } = await soldAndOtherWithTradeIn(997);
+    await http()
+      .post(`/api/vehicle-purchases/${tradeInId}/receive`)
+      .set('Authorization', admin)
+      .expect(201);
+    const purchaseBefore = await prisma.vehiclePurchase.findFirstOrThrow({
+      where: { id: tradeInId },
+      include: { vehicle: true },
+    });
+
+    await http()
+      .post(`/api/vehicle-sales/${sold.body.id}/finalize`)
+      .set('Authorization', admin)
+      .expect(201);
+
+    await expect(
+      prisma.vehiclePurchase.findFirstOrThrow({
+        where: { id: tradeInId },
+        include: { vehicle: true },
+      }),
+    ).resolves.toEqual(purchaseBefore);
+    await expect(saleRow(other.body.id)).resolves.toMatchObject({
+      status: 'DRAFT',
+      trade_in_purchase_id: tradeInId,
+    });
   });
 });

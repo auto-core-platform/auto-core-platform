@@ -673,6 +673,30 @@
           "sendAndFinish": "Send and finish",
           "finishWithout": "Finish without sending"
         }
+      },
+      "vehicleFile": {
+        "toggle": "Specs & history",
+        "engineCode": "Engine code",
+        "firstRegistration": "First registration",
+        "fuel": "Fuel",
+        "power": "Power",
+        "visits": "Last visits",
+        "noVisits": "No earlier visits",
+        "noWork": "No work recorded",
+        "loading": "Loading …",
+        "loadFailed": "Loading failed",
+        "retry": "Reload",
+        "fuelTypes": {
+          "PETROL": "Petrol",
+          "DIESEL": "Diesel",
+          "ELECTRIC": "Electric",
+          "HYBRID": "Hybrid",
+          "PHEV": "Plug-in hybrid",
+          "HYDROGEN": "Hydrogen",
+          "LPG": "LPG"
+        },
+        "notices": "Notices",
+        "noticesFailed": "Notices not loaded"
       }
     }
   },

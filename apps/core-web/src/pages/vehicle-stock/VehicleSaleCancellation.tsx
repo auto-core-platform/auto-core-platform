@@ -192,13 +192,22 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
   )
 }
 
+/** The API's prefix for a draft that another sale of the car closed (AUT-3581). */
+const SOLD_ELSEWHERE_PREFIX = 'VEHICLE_SOLD:'
+
+function cancelReason(t: TFunction<'vehicleStock'>, reason: string) {
+  return reason.startsWith(SOLD_ELSEWHERE_PREFIX)
+    ? t('sale.cancel.soldElsewhere', { saleNumber: reason.slice(SOLD_ELSEWHERE_PREFIX.length) })
+    : reason
+}
+
 function CancelledNotice({ sale }: { sale: VehicleSale }) {
   const { t } = useTranslation('vehicleStock')
   if (sale.status !== 'CANCELLED' || !sale.cancel_reason) return null
   return (
     <Alert data-testid="vehicle-sale-cancelled">
       <AlertDescription className="break-words">
-        {t('sale.cancel.notice', { date: formatDate(sale.cancelled_at), reason: sale.cancel_reason })}
+        {t('sale.cancel.notice', { date: formatDate(sale.cancelled_at), reason: cancelReason(t, sale.cancel_reason) })}
       </AlertDescription>
     </Alert>
   )

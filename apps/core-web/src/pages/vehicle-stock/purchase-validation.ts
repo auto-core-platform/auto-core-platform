@@ -1,4 +1,5 @@
 import { vinProblem } from '@/components/vehicles/vehicle-vin'
+import { isInvalidPickerlInput } from '@/features/vehicle-stock/pickerl-month'
 import { INVALID_NUMBER } from '@/lib/number-field'
 
 /** Same rules as the API (AUT-1692): trimmed text, 17-character VIN without I/O/Q, year <= next year. */
@@ -48,9 +49,17 @@ export function toPurchaseIdentity(form: PurchaseIdentityForm) {
   return valid ? { vin, make, model } : null
 }
 
-/** A price or mileage field holds unclear text (see NumberField); such a form is not saved or received. */
-export function hasInvalidPurchaseNumber(form: { purchase_price: string; mileage?: string; contained_nova_amount?: string }): boolean {
-  return [form.purchase_price, form.mileage, form.contained_nova_amount].includes(INVALID_NUMBER)
+/** A price, mileage or Pickerl month holds unclear text (see NumberField); such a form is not saved or received. */
+export function hasInvalidPurchaseNumber(form: {
+  purchase_price: string
+  mileage?: string
+  contained_nova_amount?: string
+  pickerl_valid_until?: string
+}): boolean {
+  return (
+    [form.purchase_price, form.mileage, form.contained_nova_amount].includes(INVALID_NUMBER) ||
+    isInvalidPickerlInput(form.pickerl_valid_until)
+  )
 }
 
 export type PurchaseRequiredField = 'seller' | 'vin' | 'make' | 'model' | 'year' | 'purchasePrice'
