@@ -294,6 +294,7 @@ async function createFollowUpOrder(
       order_number: await allocateSalesOrderNumber(tx, tenantId),
       follow_up_of_id: order.id,
       customer_id: order.customer_id,
+      bill_to_customer_id: order.bill_to_customer_id,
       vehicle_id: order.vehicle_id,
       notes: order.notes,
       show_parts_discount: order.show_parts_discount,

@@ -44,6 +44,7 @@ import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
+import { SalesOrderPickedRemoveDialog } from './SalesOrderPickedRemoveDialog'
 import { useSalesOrderOnOrderRemoval } from './useSalesOrderOnOrderRemoval'
 import { useSalesOrderFinishAction, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -80,6 +81,8 @@ const LINE_TABLE_CELLS = {
 /** Detail-page extras of the lines card: stock already picked per stored line and the per-line reset. */
 export type SalesOrderLinePicks = {
   storedItems: Record<string, SalesOrderItem>
+  /** See `SalesOrderLineUndo`: removed lines of a stored order can be taken back. */
+  keepsLineId: (lineId: string) => boolean
   onReleaseLine?: (itemId: string) => void
 }
 
@@ -356,9 +359,9 @@ export function SalesOrderLinesCard({
   storedReasons?: StoredPriceReasons
 }) {
   const { t } = useTranslation('sales')
-  const { fields, append, remove } = lines
+  const { fields, append } = lines
   const items = form.watch('items')
-  const { removal, onOrderDialog } = useSalesOrderOnOrderRemoval(orderId, fields, items, remove)
+  const { removal, onOrderDialog, pickedDialog } = useSalesOrderOnOrderRemoval(orderId, form, lines, picks)
   // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
   const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
   const [kept, setKept] = useState<readonly number[]>([])
@@ -446,6 +449,7 @@ export function SalesOrderLinesCard({
         <OrderTotalsFooter summary={summary} />
       </CardContent>
       <OnOrderRemoveDialog {...onOrderDialog} />
+      <SalesOrderPickedRemoveDialog {...pickedDialog} />
     </Card>
   )
 }

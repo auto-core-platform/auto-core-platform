@@ -73,10 +73,10 @@ describe('Partial delivery of a sales order (AUT-3373, e2e)', () => {
     ...extra,
   });
 
-  const createOrder = async (items: object[]) =>
+  const createOrder = async (items: object[], extra: object = {}) =>
     (
       await http('post', '/sales-orders')
-        .send({ customer_id: customerId, items })
+        .send({ customer_id: customerId, items, ...extra })
         .expect(201)
     ).body as { id: string; items: { id: string }[]; total_amount: string };
 
@@ -197,6 +197,23 @@ describe('Partial delivery of a sales order (AUT-3373, e2e)', () => {
 
     await http('put', `/sales/invoices/${draft.body.id}/finalize`).expect(200);
     expect((await orderRow(order.id)).status).toBe('INVOICED');
+  });
+
+  it('WHEN another customer pays the order THEN the follow-up order keeps that invoice recipient', async () => {
+    const payer = await seedInvoiceReadyCustomer(
+      tenantPrisma(),
+      tenant.tenantId,
+    );
+    const order = await createOrder(
+      [line(await stockedPart(), 1), line(missingPartId, 1)],
+      { billToCustomerId: payer.id },
+    );
+
+    const draft = await partialInvoice(order.id).expect(201);
+
+    const [followUp] = await followUps(order.id);
+    expect(followUp.bill_to_customer_id).toBe(payer.id);
+    expect(draft.body.customer_id).toBe(payer.id);
   });
 
   it('WHEN the button is clicked twice at once THEN one invoice and one follow-up order exist', async () => {

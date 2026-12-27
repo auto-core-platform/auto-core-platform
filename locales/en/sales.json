@@ -316,6 +316,11 @@
         "followUp": "Follow-up order {{number}}",
         "followUpOf": "Rest of {{number}}"
       },
+      "lineRemoved": "Line removed",
+      "undoRemove": "Undo",
+      "removePickedTitle": "Remove picked line?",
+      "removePickedHint": "{{quantity}} picked: goes back to its bin.",
+      "removePickedConfirm": "Remove",
       "shortage": {
         "title": "Parts short",
         "line": "{{part}}: {{required}} needed, {{available}} available"

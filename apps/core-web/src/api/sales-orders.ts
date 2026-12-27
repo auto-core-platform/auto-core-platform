@@ -254,6 +254,10 @@ export function useCreateInvoiceFromOrder() {
         },
         onSuccess: (_invoice, request) => {
             const orderId = typeof request === 'string' ? request : request.orderId
+            // AUT-3373: a split changes the total and adds an order; patching the one row is not enough.
+            if (typeof request !== 'string' && request.partial) {
+                void queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
+            }
             queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
             refreshCounterParts(queryClient)
             // Not awaited: the invoice confirmation must not wait for the extra status read.

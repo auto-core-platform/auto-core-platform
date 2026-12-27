@@ -46,12 +46,14 @@ describe('splitSalesOrderLine (AUT-3373)', () => {
   });
 
   it('WHEN a percentage would round a cent away THEN one part carries it as a flat discount', () => {
-    // 2 x 10.05 less 10 % is 18.09, but each half rounds to 9.05 (ties) and would give 18.10.
+    // 2 x 10.05 less 10 % is 18.09, but each half alone is 9.04 (the 1.005 discount rounds up) and would give 18.08.
     const { delivered, missing } = splitSalesOrderLine(
       line('2', '10.05', '18.09', [DiscountType.PERCENTAGE, '10']),
       d(1),
     );
     expect(delivered.total.add(missing.total).toFixed(2)).toBe('18.09');
+    expect(shape(delivered)).toEqual(['PERCENTAGE', '10', '9.04']);
+    expect(shape(missing)).toEqual(['FLAT_AMOUNT', '1', '9.05']);
   });
 
   it('WHEN fractional quantities round up on both sides THEN the sum still is the line total', () => {
