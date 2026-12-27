@@ -189,26 +189,32 @@ function claimRuns(keys: string[], values: KnownValue[]): Map<number, Claim> {
   return claims;
 }
 
+/** The text of a run: untouched, or the current value of a former one (empty when there is none). */
+function runText(parts: string[], start: number, claim?: Claim): string {
+  const end = (start + (claim?.length ?? 1)) * 2 - 1;
+  if (typeof claim?.next !== 'string') {
+    return parts.slice(start * 2, end).join('');
+  }
+  const prefix = UID_PREFIX.exec(parts[start * 2])?.[1] ?? '';
+  return claim.next && `${prefix}${claim.next}`;
+}
+
 function replaceOnce(footerText: string, values: KnownValue[]): string {
   const parts = footerText.split(SEPARATOR);
-  const segments = parts.filter((_part, index) => index % 2 === 0);
-  const claims = claimRuns(segments.map(segmentKey), values);
-  let result: string | null = null;
-  for (let index = 0; index < segments.length;) {
-    const claim = claims.get(index);
-    const length = claim?.length ?? 1;
-    let piece = parts.slice(index * 2, (index + length) * 2 - 1).join('');
-    if (typeof claim?.next === 'string') {
-      const prefix = UID_PREFIX.exec(segments[index])?.[1] ?? '';
-      piece = claim.next && `${prefix}${claim.next}`;
+  const claims = claimRuns(segmentsOf(footerText), values);
+  const runs: { text: string; separator: string }[] = [];
+  for (let start = 0; start * 2 < parts.length;) {
+    const claim = claims.get(start);
+    const text = runText(parts, start, claim);
+    // A replaced value without a successor is dropped with its separator.
+    if (text || !claim) {
+      runs.push({ text, separator: parts[start * 2 - 1] ?? '' });
     }
-    if (piece || !claim) {
-      result =
-        result === null ? piece : `${result}${parts[index * 2 - 1]}${piece}`;
-    }
-    index += length;
+    start += claim?.length ?? 1;
   }
-  return result ?? '';
+  return runs
+    .map(({ text, separator }, index) => (index ? separator : '') + text)
+    .join('');
 }
 
 /**
