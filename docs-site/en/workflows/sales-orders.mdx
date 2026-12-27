@@ -20,6 +20,9 @@ Small parts sales need no customer record. On the new order page, tick **Walk-in
 - The invoice names no recipient. If a business needs to deduct input VAT, choose **Invoice with company data** and record the customer.
 - **Cash in Austria:** a receipt from the cash register is always mandatory, even for €1. ACP does not replace it.
 - Tax-free EU supplies and reverse charge need a recorded customer.
+## Invoicing someone else
+
+If the car or the customer has a different bill-to stored (leasing company, firm), a new sales order takes it over like a workshop order does. The detail page shows it under **Bill to**; **Change recipient** (also via Ctrl+K) works until there is an invoice. Payment terms, blocks and the credit limit apply to the recipient. The invoice draft also shows **for** with the name of the ordering customer.
 
 ## Work without a vehicle
 
@@ -53,6 +56,16 @@ A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Sto
 Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
 The **Picked** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
+
+## Printing documents
+
+On the order, **Print** (also in Ctrl+K) offers three PDFs:
+
+- **Pick list**: bin, part, quantity and scanner code, sorted by bin.
+- **Delivery note**: without prices.
+- **Order confirmation**: with prices and totals.
+
+None of them shows the internal notes. A cancelled order cannot be printed. Once an invoice exists, a draft included, there is no pick list. Printing books nothing.
 
 ## Requesting a down payment
 

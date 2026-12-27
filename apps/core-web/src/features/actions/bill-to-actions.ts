@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 
 import {
   canEditBillTo,
+  canUpdateSalesOrder,
 } from "./action-role-predicates";
 import {
   ENTITY_ACTION_IDS as ids,
@@ -39,6 +40,23 @@ export function createOrderBillToAction(
     label: t("orderParties.change"),
     icon: Pencil,
     isAllowed: canEditBillTo,
+    isEnabled: () => true,
+    run: (_record, { startEditing }) => {
+      startEditing();
+    },
+  };
+}
+
+/** Opens the invoice recipient picker on a sales order without an invoice (AUT-3337). */
+export function createSalesOrderBillToAction(
+  t: TFunction<"sales">,
+): BillToEditAction {
+  return {
+    id: ids.salesOrderEditBillTo,
+    kind: "run",
+    label: t("orders.detail.billTo.change"),
+    icon: Pencil,
+    isAllowed: canUpdateSalesOrder,
     isEnabled: () => true,
     run: (_record, { startEditing }) => {
       startEditing();

@@ -3748,9 +3748,13 @@
                 ],
                 "properties": {
                   "file": {
-                    "type": "string",
-                    "format": "binary",
-                    "description": "PDF, JPG or PNG, at most 10 MB"
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "One PDF, JPG, PNG or HEIC, or up to 10 photos in page order; 10 MB each. Several photos are stored as one PDF, HEIC as JPEG."
                   }
                 }
               }
@@ -5099,6 +5103,529 @@
         },
         "tags": [
           "part-cancellations"
+        ]
+      }
+    },
+    "/api/supplier-returns": {
+      "get": {
+        "operationId": "SupplierReturnController_list",
+        "parameters": [
+          {
+            "name": "openOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      },
+      "post": {
+        "operationId": "SupplierReturnController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupplierReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/rules": {
+      "get": {
+        "operationId": "SupplierReturnController_listRules",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierReturnRuleDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      },
+      "put": {
+        "operationId": "SupplierReturnController_saveRule",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSupplierReturnRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierReturnRuleDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/rules/{id}": {
+      "delete": {
+        "operationId": "SupplierReturnController_removeRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}": {
+      "get": {
+        "operationId": "SupplierReturnController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/channel": {
+      "get": {
+        "operationId": "SupplierReturnController_channel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnChannelDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/pdf": {
+      "get": {
+        "operationId": "SupplierReturnController_pdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/file": {
+      "get": {
+        "operationId": "SupplierReturnController_file",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/approval": {
+      "post": {
+        "operationId": "SupplierReturnController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveSupplierReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/send": {
+      "post": {
+        "operationId": "SupplierReturnController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSupplierReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/cancel": {
+      "post": {
+        "operationId": "SupplierReturnController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/resolve": {
+      "post": {
+        "operationId": "SupplierReturnController_resolve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveSupplierReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/credits": {
+      "post": {
+        "operationId": "SupplierReturnController_credit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditSupplierReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
+        ]
+      }
+    },
+    "/api/supplier-returns/{id}/lines/{lineId}/close": {
+      "post": {
+        "operationId": "SupplierReturnController_closeLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseSupplierReturnLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "supplier-returns"
         ]
       }
     },
@@ -7466,7 +7993,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -7655,7 +8182,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -7703,7 +8230,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -8163,6 +8690,82 @@
         },
         "tags": [
           "Invoices"
+        ]
+      }
+    },
+    "/api/invoices/{id}/deliveries": {
+      "get": {
+        "operationId": "InvoiceDeliveryController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDeliveriesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "invoices"
+        ]
+      },
+      "post": {
+        "operationId": "InvoiceDeliveryController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInvoiceDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDeliveryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "invoices"
         ]
       }
     },
@@ -15931,6 +16534,51 @@
         },
         "tags": [
           "SalesOrder"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/document/{kind}": {
+      "get": {
+        "operationId": "SalesOrderDocumentController_document",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "pick-list",
+                "delivery-note",
+                "order-confirmation"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pick list (sorted by bin), delivery note (no prices) or order confirmation of a sales order as PDF; never prints the internal notes",
+        "tags": [
+          "SalesOrderDocument"
         ]
       }
     },
@@ -54837,6 +55485,32 @@
           "number"
         ]
       },
+      "PurchaseOrderDeliverySiteDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "address_street",
+          "address_zip",
+          "address_city"
+        ]
+      },
       "PurchaseOrderResponseDto": {
         "type": "object",
         "properties": {
@@ -54909,6 +55583,21 @@
             "type": "string",
             "nullable": true,
             "description": "Reason given when the order was cancelled."
+          },
+          "supplier_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Remark to the supplier, printed on the PDF and e-mail."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Ordering site (delivery address). Detail only.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderDeliverySiteDto"
+              }
+            ]
           }
         },
         "required": [
@@ -54963,13 +55652,88 @@
           "quantity"
         ]
       },
+      "ReceiptComplaintDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "purchase_order_item.id"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 1,
+            "minimum": 0.001
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "DAMAGED",
+              "WRONG_PART",
+              "SURPLUS",
+              "NOT_NEEDED",
+              "DEFECT"
+            ]
+          },
+          "keepOpen": {
+            "type": "boolean",
+            "description": "The units stay open on the order for a redelivery."
+          },
+          "unitCost": {
+            "type": "number",
+            "description": "Net price of this delivery, if it differs from the order line.",
+            "minimum": 0,
+            "maximum": 99999.99
+          }
+        },
+        "required": [
+          "itemId",
+          "quantity",
+          "reason"
+        ]
+      },
+      "WrongPartDto": {
+        "type": "object",
+        "properties": {
+          "partNumber": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "quantity": {
+            "type": "number",
+            "example": 1,
+            "minimum": 0.001
+          }
+        },
+        "required": [
+          "description",
+          "quantity"
+        ]
+      },
       "ReceivePurchaseOrderDto": {
         "type": "object",
         "properties": {
           "items": {
+            "description": "May be empty when complaints or wrong parts are sent.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReceiveItemDto"
+            }
+          },
+          "complaints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptComplaintDto"
+            }
+          },
+          "wrongParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WrongPartDto"
             }
           },
           "warehouseRootId": {
@@ -55392,6 +56156,12 @@
           "confirmDeliveryDate": {
             "type": "boolean",
             "description": "Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD)."
+          },
+          "supplierNote": {
+            "type": "string",
+            "description": "Remark to the supplier (DRAFT only); null or blank clears it.",
+            "nullable": true,
+            "maxLength": 500
           }
         }
       },
@@ -57994,6 +58764,569 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "SupplierReturnCreditRowDto": {
+        "type": "object",
+        "properties": {
+          "creditNumber": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "expectedAmount": {
+            "type": "number"
+          },
+          "creditedAmount": {
+            "type": "number"
+          },
+          "differenceReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "creditNumber",
+          "quantity",
+          "expectedAmount",
+          "creditedAmount",
+          "differenceReason"
+        ]
+      },
+      "SupplierReturnLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "partNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "DAMAGED",
+              "WRONG_PART",
+              "SURPLUS",
+              "NOT_NEEDED",
+              "DEFECT"
+            ]
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "approvedQuantity": {
+            "type": "number",
+            "nullable": true
+          },
+          "shippedQuantity": {
+            "type": "number"
+          },
+          "heldQuantity": {
+            "type": "number"
+          },
+          "openShippedQuantity": {
+            "type": "number"
+          },
+          "restockedQuantity": {
+            "type": "number"
+          },
+          "scrappedQuantity": {
+            "type": "number"
+          },
+          "restockable": {
+            "type": "boolean",
+            "description": "A catalog part: taking it back can book it into stock."
+          },
+          "unitCost": {
+            "type": "number",
+            "nullable": true
+          },
+          "deductionPercent": {
+            "type": "number"
+          },
+          "expectedAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "settled": {
+            "type": "boolean"
+          },
+          "refusalReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "closedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierReturnCreditRowDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "partNumber",
+          "description",
+          "reason",
+          "quantity",
+          "approvedQuantity",
+          "shippedQuantity",
+          "heldQuantity",
+          "openShippedQuantity",
+          "restockedQuantity",
+          "scrappedQuantity",
+          "restockable",
+          "unitCost",
+          "deductionPercent",
+          "expectedAmount",
+          "settled",
+          "refusalReason",
+          "closedReason",
+          "credits"
+        ]
+      },
+      "SupplierReturnDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "returnNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "SENT",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "GOODS_RECEIPT",
+              "STOCK",
+              "COUNTER_CANCELLATION",
+              "AFTER_INSTALLATION"
+            ]
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          },
+          "vendorEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvalNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentVia": {
+            "type": "string",
+            "nullable": true
+          },
+          "portalReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "returnDeadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "deadlineState": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "OK",
+              "SOON",
+              "OVERDUE"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "expectedAmount": {
+            "type": "number",
+            "nullable": true,
+            "description": "Net credit expected; null while a price is unknown."
+          },
+          "creditedAmount": {
+            "type": "number"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierReturnLineDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "returnNumber",
+          "status",
+          "source",
+          "vendorId",
+          "vendorName",
+          "vendorEmail",
+          "purchaseOrderId",
+          "approvalNumber",
+          "note",
+          "sentAt",
+          "sentVia",
+          "portalReference",
+          "returnDeadline",
+          "deadlineState",
+          "createdAt",
+          "expectedAmount",
+          "creditedAmount",
+          "lines"
+        ]
+      },
+      "SupplierReturnPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "hasMore"
+        ]
+      },
+      "SupplierReturnListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierReturnDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SupplierReturnPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "SupplierReturnRuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          },
+          "returnDays": {
+            "type": "number",
+            "nullable": true
+          },
+          "deductionPercent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "brandName",
+          "returnDays",
+          "deductionPercent"
+        ]
+      },
+      "SaveSupplierReturnRuleDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Empty: the default of the supplier."
+          },
+          "returnDays": {
+            "type": "number",
+            "nullable": true
+          },
+          "deductionPercent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "vendorId",
+          "deductionPercent"
+        ]
+      },
+      "SupplierReturnLineInputDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "partNumber": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "DAMAGED",
+              "WRONG_PART",
+              "SURPLUS",
+              "NOT_NEEDED",
+              "DEFECT"
+            ]
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
+      "CreateSupplierReturnDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "STOCK",
+              "AFTER_INSTALLATION"
+            ]
+          },
+          "workshopOrderNumber": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierReturnLineInputDto"
+            }
+          }
+        },
+        "required": [
+          "vendorId",
+          "source",
+          "lines"
+        ]
+      },
+      "SupplierReturnChannelDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "FILE",
+              "PORTAL"
+            ],
+            "description": "The way this brand is ordered; the return goes the same way."
+          },
+          "portalUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "method",
+          "portalUrl"
+        ]
+      },
+      "ApprovedLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "approvedQuantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "lineId",
+          "approvedQuantity"
+        ]
+      },
+      "ApproveSupplierReturnDto": {
+        "type": "object",
+        "properties": {
+          "approvalNumber": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovedLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "SendSupplierReturnDto": {
+        "type": "object",
+        "properties": {
+          "via": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "FILE",
+              "PORTAL",
+              "MANUAL"
+            ]
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "portalReference": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "via"
+        ]
+      },
+      "ResolveSupplierReturnDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "pool": {
+            "type": "string",
+            "enum": [
+              "HELD",
+              "SHIPPED"
+            ],
+            "description": "HELD: still here. SHIPPED: refused by the supplier and back."
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "RESTOCK",
+              "SCRAP"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineId",
+          "quantity",
+          "pool",
+          "disposition",
+          "reason"
+        ]
+      },
+      "CreditedLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Net amount on the credit note for this line."
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Default: all units still waiting."
+          },
+          "differenceReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineId",
+          "amount"
+        ]
+      },
+      "CreditSupplierReturnDto": {
+        "type": "object",
+        "properties": {
+          "creditNoteId": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditedLineDto"
+            }
+          }
+        },
+        "required": [
+          "creditNoteId",
+          "lines"
+        ]
+      },
+      "CloseSupplierReturnLineDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CreatePartsReservationDto": {
@@ -61689,6 +63022,14 @@
           "id": {
             "type": "string"
           },
+          "vehicle_plates": {
+            "readOnly": true,
+            "description": "Only in the picker list (`picker=true`).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -62622,6 +63963,62 @@
           "name"
         ]
       },
+      "InvoiceOrderingCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerType"
+              }
+            ]
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "first_name",
+          "last_name"
+        ]
+      },
+      "InvoiceSalesOrderRefDto": {
+        "type": "object",
+        "properties": {
+          "order_number": {
+            "type": "string",
+            "example": "SO-2026-1001"
+          },
+          "invoice_only": {
+            "type": "boolean",
+            "description": "Sales orders only: hidden carrier of an invoice without an order."
+          },
+          "customer": {
+            "description": "Ordering customer of the sales order (detail only).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderingCustomerDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order_number"
+        ]
+      },
       "InvoiceOrderRefDto": {
         "type": "object",
         "properties": {
@@ -62963,7 +64360,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -63206,6 +64603,19 @@
             "type": "string",
             "format": "date-time",
             "description": "`updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE."
+          },
+          "globalDiscountType": {
+            "nullable": true,
+            "description": "Discount on the whole invoice; null means none. Omitted keeps the stored one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "globalDiscountValue": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -63460,7 +64870,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -63635,6 +65045,10 @@
             "type": "string",
             "nullable": true,
             "description": "Country-specific margin-scheme legal notice for on-screen invoice display."
+          },
+          "is_unsent": {
+            "type": "boolean",
+            "description": "Unpaged list only: issued, neither e-mailed nor handed over (`UNSENT`)."
           }
         },
         "required": [
@@ -64005,7 +65419,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -64422,6 +65836,121 @@
             "description": "AUT-4588: owner and admin issue without the payer numbers, with this reason."
           }
         }
+      },
+      "InvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "HANDED_OVER"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SENDING",
+              "SENT",
+              "UNCONFIRMED"
+            ]
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "state",
+          "recipientEmail",
+          "createdAt",
+          "createdByName"
+        ]
+      },
+      "InvoiceDeliveryDraftDto": {
+        "type": "object",
+        "properties": {
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "attachmentName": {
+            "type": "string"
+          },
+          "eInvoice": {
+            "type": "boolean",
+            "description": "The invoice has a structured e-invoice; e-mail goes through that."
+          }
+        },
+        "required": [
+          "recipientEmail",
+          "message",
+          "attachmentName",
+          "eInvoice"
+        ]
+      },
+      "InvoiceDeliveriesDto": {
+        "type": "object",
+        "properties": {
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceDeliveryDto"
+            }
+          },
+          "draft": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDeliveryDraftDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "deliveries",
+          "draft"
+        ]
+      },
+      "CreateInvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "HANDED_OVER"
+            ]
+          },
+          "recipientEmail": {
+            "type": "string",
+            "description": "E-mail only; defaults to the billed customer."
+          },
+          "message": {
+            "type": "string",
+            "description": "E-mail only; text of the message."
+          }
+        },
+        "required": [
+          "channel"
+        ]
       },
       "DocumentBrandThemeResponseDto": {
         "type": "object",
@@ -74105,6 +75634,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "billToCustomerId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
+          },
           "notes": {
             "type": "string"
           },
@@ -74271,6 +75806,20 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/VehicleResponseDto"
+              }
+            ]
+          },
+          "bill_to_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill_to_customer": {
+            "nullable": true,
+            "description": "Invoice recipient, when it is not the ordering customer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
           },
@@ -74504,6 +76053,12 @@
           "vehicle_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "billToCustomerId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
           },
           "notes": {
             "type": "string"
@@ -78417,6 +79972,14 @@
           },
           "id": {
             "type": "string"
+          },
+          "vehicle_plates": {
+            "readOnly": true,
+            "description": "Only in the picker list (`picker=true`).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "type": {
             "type": "string",

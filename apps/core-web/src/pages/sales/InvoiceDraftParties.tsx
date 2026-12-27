@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { CustomerSearch } from "@/components/sales/CustomerSearch"
 import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
+import type { components } from "@/api/generated/openapi"
 import { DateField } from "@/components/ui/date-field"
 import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
@@ -10,6 +11,7 @@ import type { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { invoiceDateNote, type InvoiceDateField, type InvoiceDateNote } from "@/lib/invoice-date-plausibility"
 import { dueBeforeInvoiceDate } from "@/lib/invoice-due-date"
+import { getCustomerDisplayName } from "@/pages/customers/customer-detail-model"
 import type { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
 import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
@@ -96,7 +98,12 @@ function DraftDateField({ id, label, value, onChange, hint, error, note, invalid
 }
 
 /** The bill-to customer with its address, and the invoice dates. The invoice date is set on issue. */
-export function InvoiceDraftParties({ editor, dates }: { editor: InvoiceEditor; dates?: InvalidDraftDates }) {
+export function InvoiceDraftParties({ editor, dates, orderedBy }: {
+  editor: InvoiceEditor
+  dates?: InvalidDraftDates
+  /** AUT-3337: who ordered; named when someone else is billed. */
+  orderedBy?: components["schemas"]["InvoiceOrderingCustomerDto"]
+}) {
   const { t } = useTranslation("sales")
   const notes = draftDateNotes(editor)
 
@@ -107,6 +114,12 @@ export function InvoiceDraftParties({ editor, dates }: { editor: InvoiceEditor; 
           {t("invoices.draft.billTo")}
         </Label>
         <CustomerSearch value={editor.customer} onChange={editor.setCustomer} labelledBy="invoice-draft-bill-to-label" />
+
+        {editor.customer && orderedBy && orderedBy.id !== editor.customer.id && (
+          <p className="text-sm font-medium break-words" data-testid="invoice-draft-ordered-by">
+            {t("invoices.draft.billedFor", { name: getCustomerDisplayName(orderedBy) })}
+          </p>
+        )}
 
         {editor.customer && (
           <div className="text-sm text-muted-foreground mt-2 pl-1 border-l-2 border-border space-y-1">

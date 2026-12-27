@@ -36,6 +36,7 @@ import { getFieldIssueMessage } from '@/api/api-error'
 import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { PaymentWarningDialog } from './PaymentWarningDialog'
 import { useTransferBooking } from './useTransferBooking'
+import { PaymentDeliveryNotice } from './PaymentDeliveryNotice'
 
 type RecordProps = {
   invoiceId: string
@@ -114,6 +115,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
             />
           </div>
         </div>
+        <PaymentDeliveryNotice phase={booking.phase} onCancel={booking.cancelQueued} />
         <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
           <div className="flex flex-col gap-1 sm:items-end">
             <Button

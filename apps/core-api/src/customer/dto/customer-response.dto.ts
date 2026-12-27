@@ -20,6 +20,14 @@ export class CustomerResponseDto extends DryRunMetaDto {
   @ApiProperty()
   id!: string;
 
+  @ApiProperty({
+    type: [String],
+    required: false,
+    readOnly: true,
+    description: 'Only in the picker list (`picker=true`).',
+  })
+  vehicle_plates?: string[];
+
   @ApiProperty({ enum: CustomerType })
   type!: CustomerType;
 

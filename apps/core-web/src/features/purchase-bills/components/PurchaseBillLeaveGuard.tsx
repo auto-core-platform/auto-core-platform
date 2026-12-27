@@ -25,7 +25,8 @@ function hasEnteredInput(form: PurchaseBillFormModel, start: Start): boolean {
     form.vendorInvoiceNumber.trim() !== '',
     form.searchQuery.trim() !== '',
     form.lines.length > 0,
-    form.documentFile !== null,
+    form.documentFiles.length > 0,
+    form.documentBusy,
     form.isDueDateTyped,
     form.posting.choice !== null,
     form.invalidDates.hasInvalid,
@@ -33,27 +34,19 @@ function hasEnteredInput(form: PurchaseBillFormModel, start: Start): boolean {
   ].some(Boolean)
 }
 
-/** AUT-3262: a new bill that is not saved yet asks before the sidebar, back/forward or a reload drops it. */
-export function PurchaseBillLeaveGuard({ form }: { form: PurchaseBillFormModel }) {
+/** Asks with the given text before the sidebar, back/forward or a reload drops what `hasUnsaved` reports. */
+function AskBeforeLeaving({ hasUnsaved, title, message }: { hasUnsaved: () => boolean; title: string; message: string }) {
   const { t } = useTranslation('finance')
-  const [start] = useState<Start>(() => ({
-    vendorId: form.vendorId,
-    invoiceDate: form.invoiceDate,
-    documentTotal: form.documentTotal,
-  }))
   const [pending, setPending] = useState<(() => void) | null>(null)
 
-  useUnsavedLeaveGuard(
-    () => hasEnteredInput(form, start),
-    (proceed) => setPending(() => proceed),
-  )
+  useUnsavedLeaveGuard(hasUnsaved, (proceed) => setPending(() => proceed))
 
   return (
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('purchaseBills.leave.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('purchaseBills.leave.message')}</AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{message}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="max-sm:min-h-11">{t('purchaseBills.leave.stay')}</AlertDialogCancel>
@@ -69,5 +62,36 @@ export function PurchaseBillLeaveGuard({ form }: { form: PurchaseBillFormModel }
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  )
+}
+
+/** AUT-3262: a new bill that is not saved yet asks before it is dropped. */
+export function PurchaseBillLeaveGuard({ form }: { form: PurchaseBillFormModel }) {
+  const { t } = useTranslation('finance')
+  const [start] = useState<Start>(() => ({
+    vendorId: form.vendorId,
+    invoiceDate: form.invoiceDate,
+    documentTotal: form.documentTotal,
+  }))
+
+  return (
+    <AskBeforeLeaving
+      hasUnsaved={() => hasEnteredInput(form, start)}
+      title={t('purchaseBills.leave.title')}
+      message={t('purchaseBills.leave.message')}
+    />
+  )
+}
+
+/** A saved bill autosaves its fields; only a document that is not uploaded yet can still be lost (AUT-3268). */
+export function BillDocumentLeaveGuard({ waiting }: { waiting: boolean }) {
+  const { t } = useTranslation('finance')
+
+  return (
+    <AskBeforeLeaving
+      hasUnsaved={() => waiting}
+      title={t('purchaseBills.leave.documentTitle')}
+      message={t('purchaseBills.leave.documentMessage')}
+    />
   )
 }

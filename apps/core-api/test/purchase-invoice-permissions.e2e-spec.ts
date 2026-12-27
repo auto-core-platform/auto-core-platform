@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TenantMemberRole } from '@prisma/client';
 import { Readable } from 'node:stream';
 import request from 'supertest';
+import sharp from 'sharp';
 import { AppModule } from '../src/app.module.js';
 import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
@@ -310,6 +311,27 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
         })
         .expect(200);
       expect(download.body).toEqual(file);
+    });
+
+    it('AUT-3268: stores several photos sent as repeated file parts as one PDF', async () => {
+      const auth = bearers.ACCOUNTING;
+      const { id } = await create('acc-pages');
+      const photo = await sharp({
+        create: { width: 30, height: 40, channels: 3, background: '#336699' },
+      })
+        .jpeg()
+        .toBuffer();
+      await request(app.getHttpServer())
+        .post(`${BILLS}/${id}/document`)
+        .set('Authorization', auth)
+        .attach('file', photo, 'seite-1.jpg')
+        .attach('file', photo, 'seite-2.jpg')
+        .expect(200);
+      const detail = await call('get', `${BILLS}/${id}`, auth).expect(200);
+      expect(detail.body.document).toMatchObject({
+        filename: 'seite-1.pdf',
+        contentType: 'application/pdf',
+      });
     });
 
     it('creates, updates, removes a line and deletes a draft', async () => {

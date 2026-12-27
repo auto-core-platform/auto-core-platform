@@ -61,7 +61,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
             {invoice.status !== 'CANCELLED' && (
                 <PurchaseBillLegalEntityAssign invoiceId={invoice.id} legalEntityId={invoice.legal_entity_id ?? null} />
             )}
-            <PurchaseBillDocumentPanel invoice={invoice} editable={false} />
+            <PurchaseBillDocumentPanel invoice={invoice} />
             <PurchaseBillPaymentsSection invoice={invoice} />
             <PurchaseBillHistorySection invoice={invoice} />
             <PurchaseBillPaymentDialog

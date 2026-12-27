@@ -120,9 +120,11 @@ describe('TaxCaseCard (AUT-3330)', () => {
     expect(screen.queryByTestId('tax-case-card')).not.toBeInTheDocument()
   })
 
+  const noDiscount = { globalDiscount: null, discountBase: 100, onGlobalDiscountChange: vi.fn() }
+
   it('does not ask for a private customer at home', () => {
     renderWithClient(
-      <InvoiceDraftTotals invoice={draft('PRIVATE')} totals={{ subtotal: 100, taxTotal: 20, total: 120 }} />,
+      <InvoiceDraftTotals invoice={draft('PRIVATE')} totals={{ subtotal: 100, discountTotal: 0, net: 100, taxTotal: 20, total: 120 }} {...noDiscount} />,
     )
 
     expect(fetchWithAuth).not.toHaveBeenCalled()
@@ -138,7 +140,7 @@ describe('TaxCaseCard (AUT-3330)', () => {
   ] as const)('shows the draft totals of the case %s', async (taxCase, gross) => {
     vi.mocked(fetchWithAuth).mockImplementation(async () => respond(view({ taxCase })))
     renderWithClient(
-      <InvoiceDraftTotals invoice={draft('COMPANY')} totals={{ subtotal: 100, taxTotal: 20, total: 120 }} />,
+      <InvoiceDraftTotals invoice={draft('COMPANY')} totals={{ subtotal: 100, discountTotal: 0, net: 100, taxTotal: 20, total: 120 }} {...noDiscount} />,
     )
 
     await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())

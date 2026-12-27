@@ -210,6 +210,23 @@ describe('sales order invoice helpers (AUT-3357)', () => {
     },
   );
 
+  it('limits a walk-in order by its payer: a stored recipient takes any total (AUT-3368)', async () => {
+    const { tx, client } = fakeTx({
+      id: 'so-1',
+      customer_id: 'walk-in',
+      customer: { is_walk_in: true },
+      bill_to_customer_id: 'firm',
+      bill_to_customer: { is_walk_in: false },
+      vehicle_id: null,
+      invoice: null,
+      items: [storedLine(1000)],
+    });
+
+    await createDraftInvoiceFromOrder(client, withCreditCheck());
+
+    expect(tx.invoice.create).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [SalesOrderStatus.CONFIRMED, 1],
     [SalesOrderStatus.IN_PROGRESS, 1],

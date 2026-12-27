@@ -19,6 +19,10 @@ import {
 } from '../../finance/default-revenue-groups.helpers.js';
 import { lockInvoiceSource } from '../../invoices/invoice-ownership.resolver.js';
 import { assertWithinSmallAmountLimit } from '../../invoices/small-amount-invoice.js';
+import {
+  orderPayerOf,
+  orderPayerRecordOf,
+} from '../../invoices/payer/order-payer.js';
 import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
 import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
@@ -150,6 +154,7 @@ export async function createDraftInvoiceFromOrder(
       invoice: { select: { id: true } },
       loaner_fee_booking: { select: { fee_unit_price_cents: true } },
       customer: { select: { is_walk_in: true } },
+      bill_to_customer: { select: { is_walk_in: true } },
     },
   });
   if (!order) {
@@ -218,7 +223,8 @@ export async function createDraftInvoiceFromOrder(
   );
 
   // AUT-3368: refused before a draft exists, so the order still takes a customer with name and address.
-  if (order.customer?.is_walk_in) {
+  // A stored recipient has name and address of their own, so only the payer decides.
+  if (orderPayerRecordOf(order)?.is_walk_in) {
     const seller = await tx.legalEntity.findFirstOrThrow({
       where: { id: site.legal_entity_id, tenant_id: tenantId },
       select: { country_iso: true, small_amount_invoice_limit: true },
@@ -229,7 +235,8 @@ export async function createDraftInvoiceFromOrder(
   return tx.invoice.create({
     data: {
       tenant_id: tenantId,
-      customer_id: order.customer_id,
+      // AUT-3337: the stored recipient pays; payment terms and block follow the invoice customer.
+      customer_id: orderPayerOf(order).customerId,
       vehicle_id: order.vehicle_id,
       sales_order_id: order.id,
       show_parts_discount: order.show_parts_discount,

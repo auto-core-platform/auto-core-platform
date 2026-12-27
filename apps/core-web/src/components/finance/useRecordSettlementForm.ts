@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRecordSettlement } from '@/api/useInvoiceSettlement'
+import { useRecordSettlement, type SettlementResponse } from '@/api/useInvoiceSettlement'
 import { settlementAmount } from './settlement-amount'
 import { useSettlementToasts } from './useSettlementToasts'
 import { useExternalReceiptFields } from './useExternalReceiptFields'
@@ -12,7 +12,6 @@ type RecordInput = Parameters<ReturnType<typeof useRecordSettlement>['mutate']>[
 /** Amount, method and external receipt fields of the record-settlement form, and its submit. */
 export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt: boolean, outstanding?: string) {
   const { i18n } = useTranslation('finance')
-  const record = useRecordSettlement(invoiceId)
   const toasts = useSettlementToasts()
   const [method, setMethod] = useState<'CASH' | 'CARD'>('CASH')
   const receipt = useExternalReceiptFields(needsExternalReceipt)
@@ -22,24 +21,28 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
 
   const warnings = usePaymentWarnings<RecordInput>()
 
+  const onRecorded = (result: SettlementResponse) => {
+    // The next part payment starts with the new rest.
+    // A rejected or open signing keeps the typed values for the retry.
+    if (result.payment?.status.startsWith('SETTLED')) {
+      setAmount(null)
+      receipt.reset()
+    }
+    toasts.onRecordSuccess(result)
+  }
+  const record = useRecordSettlement(invoiceId, onRecorded)
+
   const send = (input: RecordInput) => {
     record.mutate(input, {
-      onSuccess: (result) => {
-        // The next part payment starts with the new rest.
-        // A rejected or open signing keeps the typed values for the retry.
-        if (result.payment?.status.startsWith('SETTLED')) {
-          setAmount(null)
-          receipt.reset()
-        }
-        toasts.onRecordSuccess(result)
-      },
+      onSuccess: onRecorded,
       onError: (error) => {
         if (!warnings.ask(error, input)) toasts.onError(error)
       },
     })
   }
   const submit = (paymentMethod = method) => {
-    if (amount.blocker) return
+    // Enter in a field must not queue a second payment while one is on its way.
+    if (amount.blocker || record.isPending) return
     if (holdsForInvalidDate()) return
     if (!receipt.check()) return
     send({
@@ -59,6 +62,8 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
     receipt,
     submit,
     isPending: record.isPending,
+    phase: record.phase,
+    cancelQueued: record.cancelQueued,
     canSubmit: !amount.blocker && receipt.complete,
     warningDialog: warnings.dialog(send),
   }

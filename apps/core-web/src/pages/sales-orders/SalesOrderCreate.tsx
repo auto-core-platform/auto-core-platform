@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -47,7 +47,7 @@ import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButto
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
+import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { useSalesOrderRecipient } from './useSalesOrderRecipient'
 import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
@@ -483,13 +483,16 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const block = useSalesOrderCreateBlock(selectedCustomer)
-  const { overridePayload } = block
-  const toPayload = useCallback(
-    (data: SalesOrderForm) => ({ ...toSalesOrderPayload(data), ...overridePayload() }),
-    [overridePayload],
+  const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
+  const { block, payer } = hold
+  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(
+    form,
+    hold.toPayload,
+    undefined,
+    undefined,
+    hold.isHeld,
+    payer.onSaveError,
   )
-  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, block.isHeld)
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -497,11 +500,11 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
-  const { chooseCustomer, walkIn, doneReason } = useSalesOrderRecipient(form, block, preselectedCustomer, setSelectedCustomer)
+  const { chooseCustomer, walkIn, doneReason } = useSalesOrderRecipient(form, hold, preselectedCustomer, setSelectedCustomer)
 
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
-    if (block.release()) void handleDone().finally(block.hold)
+    if (hold.release()) void handleDone().finally(hold.hold)
   }, !doneReason)
 
   return (
@@ -517,7 +520,7 @@ export default function SalesOrderCreate() {
         }
         title={t('orders.create.title')}
         description={t('orders.create.description')}
-        actions={<SalesOrderSaveState status={saveStatus} canRetry={block.savesByItself} onRetry={() => void flush()} />}
+        actions={<SalesOrderSaveState status={saveStatus} canRetry={hold.savesByItself} onRetry={() => void flush()} />}
       />
 
       <Form {...form}>
@@ -533,6 +536,7 @@ export default function SalesOrderCreate() {
                 customer={selectedCustomer}
                 onChoose={chooseCustomer}
                 block={block}
+                payerBlock={payer.block}
                 customerFieldRef={customerFieldRef}
               />
               <div className="mt-4">

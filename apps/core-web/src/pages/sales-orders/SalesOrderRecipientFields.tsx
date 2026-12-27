@@ -1,11 +1,13 @@
-import { useState, type RefObject } from 'react'
+import { useState, type ComponentProps, type RefObject } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { Customer } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import type { SalesOrderForm } from './sales-order-form'
 import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
+import { SalesOrderCreatePayerBlock } from './SalesOrderCreatePayerBlock'
 import { SalesOrderVehicleField } from './SalesOrderVehicleField'
 import type { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
 import type { useWalkInSaleDraft } from './useWalkInSaleDraft'
@@ -19,6 +21,7 @@ export function SalesOrderRecipientFields({
   customer,
   onChoose,
   block,
+  payerBlock,
   customerFieldRef,
 }: {
   form: UseFormReturn<SalesOrderForm>
@@ -26,6 +29,7 @@ export function SalesOrderRecipientFields({
   customer: Customer | null
   onChoose: (customer: Customer | null) => void
   block: ReturnType<typeof useSalesOrderCreateBlock>
+  payerBlock: ComponentProps<typeof SalesOrderCreatePayerBlock>['block']
   customerFieldRef: RefObject<HTMLDivElement | null>
 }) {
   const { t } = useTranslation('sales')
@@ -65,6 +69,7 @@ export function SalesOrderRecipientFields({
                   <FormControl>
                     <CustomerSearch
                       labelledBy="order-create-customer-label"
+                      quickCreate={QuickCreateCustomer}
                       value={customer}
                       initialFocus={companyInvoice}
                       onChange={onChoose}
@@ -77,6 +82,7 @@ export function SalesOrderRecipientFields({
             )}
           />
           <SalesOrderVehicleField form={form} />
+          <SalesOrderCreatePayerBlock customer={customer} block={payerBlock} />
         </>
       )}
     </>

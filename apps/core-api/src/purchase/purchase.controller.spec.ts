@@ -54,6 +54,7 @@ describe('PurchaseController', () => {
     supplier_informed_at: null,
     cancelled_at: null,
     cancel_reason: null,
+    supplier_note: null,
     order_type: null,
     back_order_allowed: true,
     without_order: false,
@@ -203,6 +204,7 @@ describe('PurchaseController', () => {
           note: undefined,
         },
         undefined,
+        { complaints: undefined, wrongParts: undefined },
       );
     });
   });
@@ -227,6 +229,7 @@ describe('PurchaseController', () => {
         note: 'Karton beschädigt',
       },
       undefined,
+      { complaints: undefined, wrongParts: undefined },
     );
   });
 
@@ -241,6 +244,7 @@ describe('PurchaseController', () => {
       undefined,
       expect.any(Object),
       'dialog-key-1',
+      expect.any(Object),
     );
   });
 

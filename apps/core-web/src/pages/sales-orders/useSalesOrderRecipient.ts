@@ -2,25 +2,25 @@ import { useCallback, useEffect } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import type { Customer } from '@/api/types'
 import type { SalesOrderForm } from './sales-order-form'
-import type { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
+import type { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
 import { useWalkInSaleDraft } from './useWalkInSaleDraft'
 
 /** Choosing who the new order is for, and why "Done" is not available for that choice. */
 export function useSalesOrderRecipient(
   form: UseFormReturn<SalesOrderForm>,
-  block: ReturnType<typeof useSalesOrderCreateBlock>,
+  hold: ReturnType<typeof useSalesOrderCreateHold>,
   preselectedCustomer: Customer | undefined,
   setSelectedCustomer: (customer: Customer | null) => void,
 ) {
   const chooseCustomer = useCallback(
     (customer: Customer | null) => {
       setSelectedCustomer(customer)
-      block.reset()
+      hold.block.reset()
       form.setValue('customer_id', customer?.id ?? '', { shouldDirty: true })
       form.setValue('vehicle_id', '', { shouldDirty: true })
       form.clearErrors('customer_id')
     },
-    [block, form, setSelectedCustomer],
+    [hold.block, form, setSelectedCustomer],
   )
   const walkIn = useWalkInSaleDraft(form.watch('items'), chooseCustomer)
 
@@ -32,5 +32,5 @@ export function useSalesOrderRecipient(
     }
   }, [preselectedCustomer, form, setSelectedCustomer])
 
-  return { chooseCustomer, walkIn, doneReason: block.reason ?? walkIn.reason }
+  return { chooseCustomer, walkIn, doneReason: hold.reason ?? walkIn.reason }
 }

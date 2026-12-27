@@ -76,6 +76,7 @@ import {
   type CustomerRestrictedFilter,
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
+import { queryPickerCustomers } from './customer-picker-search.js';
 import { buildOffsetExtraFilters } from './customer-advertising-block-filter.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { assertCustomerNotErased } from './customer-erased.js';
@@ -144,6 +145,41 @@ async function queryTenantCustomers(
       data,
     ),
     total,
+  };
+}
+
+/** The offset list; with a picker search term it is ranked and carries plates and suggestions. */
+async function queryOffsetCustomers(
+  prisma: PrismaService,
+  tenantId: string,
+  query: Prisma.CustomerFindManyArgs,
+  picker: {
+    search?: string;
+    restricted?: CustomerRestrictedFilter;
+    extraFilters: Prisma.CustomerWhereInput[];
+  },
+) {
+  if (!picker.search) {
+    return queryTenantCustomers(prisma, tenantId, query);
+  }
+  const result = await queryPickerCustomers(prisma, {
+    tenantId,
+    search: picker.search,
+    where: query.where ?? {},
+    filters: {
+      AND: [buildRestrictedWhere(picker.restricted), ...picker.extraFilters],
+    },
+    orderBy: withIdTieBreak(query.orderBy),
+    skip: query.skip ?? 0,
+    take: query.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
+  });
+  return {
+    ...result,
+    data: await attachLegacyIds(
+      prisma,
+      { tenantId, entityType: ImportEntityType.CUSTOMER },
+      result.data,
+    ),
   };
 }
 
@@ -255,6 +291,7 @@ async function getCustomerReferenceCounts(
     vehicleOrders,
     approverOrders,
     leasingDrives,
+    billToSalesOrders,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -330,6 +367,10 @@ async function getCustomerReferenceCounts(
     prisma.vehicleSaleFinancing.count({
       where: { tenant_id: tenantId, driver_customer_id: customerId },
     }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.salesOrder.count({
+      where: { tenant_id: tenantId, bill_to_customer_id: customerId },
+    }),
   ]);
   return {
     salesOrders,
@@ -342,7 +383,7 @@ async function getCustomerReferenceCounts(
     consentEvents,
     vehicleParties,
     retainedNotes,
-    billToOrders,
+    billToOrders: billToOrders + billToSalesOrders,
     loanerBookings,
     tyreSets,
     legacyDocuments,
@@ -496,6 +537,7 @@ export class CustomerService {
     restricted?: CustomerRestrictedFilter,
     privacyStale = false,
     advertisingBlocked = false,
+    picker = false,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const searchText = typeof params === 'string' ? params : search;
@@ -532,7 +574,11 @@ export class CustomerService {
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
           take: CUSTOMER_FIND_ALL_MAX_TAKE,
         };
-    const result = await queryTenantCustomers(this.prisma, tenantId, query);
+    const result = await queryOffsetCustomers(this.prisma, tenantId, query, {
+      search: picker ? searchText : undefined,
+      restricted,
+      extraFilters,
+    });
     const activeDefs = this.customFields
       ? await this.customFields.loadVisibilityDefs(CustomFieldEntity.CUSTOMER)
       : null;
@@ -859,7 +905,7 @@ export class CustomerService {
       throw new ConflictException({
         code: CUSTOMER_IS_BILL_TO_CODE,
         message:
-          'Customer cannot be deleted while workshop orders name it as bill-to customer.',
+          'Customer cannot be deleted while orders name it as bill-to customer.',
       });
     }
 

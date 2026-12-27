@@ -316,11 +316,14 @@ function customerRefChecks(
           select: selectWithBillTo,
         }),
     ),
-    byCustomer(
+    byCustomerOrBillTo(
       'salesOrder',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_SALES_ORDER,
       (ids) =>
-        client.salesOrder.findMany({ where: customerWhere(ids), select }),
+        client.salesOrder.findMany({
+          where: billToWhere(ids),
+          select: selectWithBillTo,
+        }),
     ),
     byCustomer(
       'vehicleSale',

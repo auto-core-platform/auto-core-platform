@@ -119,7 +119,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await search.press('Enter')
       const row = page.getByRole('row').filter({ has: page.locator('input[value="Miete"]') })
       await row.getByRole('textbox', { name: deFinance.columns.unitCost }).fill('100')
-      await page.locator('input[type="file"]').setInputFiles({ name: 'miete.png', mimeType: 'image/png', buffer: PNG })
+      await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'miete.png', mimeType: 'image/png', buffer: PNG })
       await expect(page.getByText('miete.png')).toBeVisible()
       await testInfo.attach(`purchase-bills-accounting-capture-form-${label}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 

@@ -46,11 +46,14 @@ export function DataTableSuggestions({ term, onApplySearch }: DataTableSuggestio
   const config = useContext(DataTableSuggestionContext)
   const type = config?.type
   const { data } = useListSuggestions(type, term)
-  if (!data?.length) return null
+  // A suggestion that searches the list for the term just searched would change nothing.
+  const searched = term.trim().toLowerCase()
+  const hits = data?.filter((hit) => !config?.applyAsSearch || hit.title.trim().toLowerCase() !== searched)
+  if (!hits?.length) return null
   return (
     <nav aria-label={t('dataTable.didYouMeanLabel')} data-testid="list-suggestions" className="flex flex-wrap items-center justify-center gap-x-1 text-sm">
       <span className="text-muted-foreground">{t('dataTable.didYouMean')}</span>
-      {data.map((hit) =>
+      {hits.map((hit) =>
         config?.applyAsSearch || hit.href.split('?')[0] === pathname ? (
           <button key={hit.id} type="button" className={SUGGESTION_CLASS} onClick={() => onApplySearch(hit.title)}>
             {hit.title}
