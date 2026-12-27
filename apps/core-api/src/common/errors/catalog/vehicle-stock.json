@@ -629,6 +629,11 @@
     "de": "Bitte zuerst einen Lieferanten wählen.",
     "public": true
   },
+  "RESERVATION_UNTIL_IN_PAST": {
+    "en": "The reservation cannot end in the past.",
+    "de": "Die Reservierung kann nicht in der Vergangenheit enden.",
+    "public": true
+  },
   "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
     "en": "The deposit cannot be received in the future.",
     "de": "Die Anzahlung kann nicht in der Zukunft eingegangen sein.",

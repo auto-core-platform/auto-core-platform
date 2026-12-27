@@ -234,6 +234,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'VehicleListingController.getPriceHistory': op(
+    'vehicle_stock.listing.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleListingController.checkPrice': op(
+    'vehicle_stock.listing.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'VehicleListingController.create': op(
     'vehicle_stock.listing.create',
     BACK_OFFICE,
@@ -318,17 +330,17 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehicleStockController.stockAgeReport': op(
     'vehicle_stock.report.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
   'VehicleStockController.marginReport': op(
-    'vehicle_stock.cost.read',
-    ADMINS,
+    'vehicle_stock.report.margin',
+    ADMINS_ACCOUNTING,
     'site',
   ),
   'VehicleStockController.marginVatCorrections': op(
-    'vehicle_stock.cost.read',
-    ADMINS,
+    'vehicle_stock.report.margin',
+    ADMINS_ACCOUNTING,
     'site',
   ),
   'VehicleStockController.gewaehrleistungDue': op(

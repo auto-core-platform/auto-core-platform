@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  InvoiceStatus,
+  SalesOrderStatus,
   PartsReservationKind,
   PartsReservationStatus,
   Prisma,
@@ -28,6 +30,21 @@ import Decimal = Prisma.Decimal;
 
 const ZERO = new Decimal(0);
 const MAX_SUMMARIES = 200;
+
+/** Why the scanner does not offer a sales order of its site; undefined keeps it unknown. */
+function salesStateRefusal(order: {
+  status: SalesOrderStatus;
+  invoice: { status: InvoiceStatus } | null;
+}): 'SALES_CANCELLED' | 'SALES_DRAFT' | 'SALES_INVOICED' | undefined {
+  if (order.status === SalesOrderStatus.CANCELLED) return 'SALES_CANCELLED';
+  if (
+    order.status === SalesOrderStatus.INVOICED ||
+    (order.invoice && order.invoice.status !== InvoiceStatus.DRAFT)
+  ) {
+    return 'SALES_INVOICED';
+  }
+  return order.status === SalesOrderStatus.DRAFT ? 'SALES_DRAFT' : undefined;
+}
 
 const orderSelect = {
   id: true,
@@ -213,10 +230,7 @@ export class ScannerOrderReadService {
     const found = workshop ?? sales;
     if (!found) {
       if (parsed.kind !== 'workshop') {
-        await this.refuseCancelledSales(
-          { order_number: parsed.number },
-          target,
-        );
+        await this.refuseSalesByState({ order_number: parsed.number }, target);
       }
       throw new NotFoundError('Order not found');
     }
@@ -285,23 +299,25 @@ export class ScannerOrderReadService {
       select: { id: true },
     });
     if (!row) {
-      await this.refuseCancelledSales({ id }, target);
+      await this.refuseSalesByState({ id }, target);
       throw new NotFoundError('Order not found');
     }
     return { kind: 'sales', id: row.id };
   }
 
-  /** A cancelled sales order of the site is named as such, not as unknown. */
-  private async refuseCancelledSales(
+  /** A cancelled, draft or invoiced sales order of the site is named as such, not as unknown. */
+  private async refuseSalesByState(
     where: { id: string } | { order_number: string },
     target: ScannerSiteTarget,
   ): Promise<void> {
-    const cancelled = await this.prisma.salesOrder.findFirst({
-      where: { ...where, site_id: target.siteId, status: 'CANCELLED' },
-      select: { id: true },
+    const order = await this.prisma.salesOrder.findFirst({
+      where: { ...where, site_id: target.siteId, invoice_only: false },
+      select: { status: true, invoice: { select: { status: true } } },
     });
-    if (cancelled) {
-      throw orderRefusal('SALES_CANCELLED');
+    if (!order) return;
+    const refusal = salesStateRefusal(order);
+    if (refusal) {
+      throw orderRefusal(refusal);
     }
   }
 

@@ -8,6 +8,7 @@ import {
   Prisma,
   VehicleSaleStatus,
   VehicleStockStatus,
+  VehiclePurchaseStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AtpService } from '../inventory/atp.service.js';
@@ -36,6 +37,7 @@ import {
   deleteDraftTradeInPurchase,
   tradeInAuditSnapshot,
 } from './vehicle-sale-trade-in.service.js';
+import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
 import {
   reservationAuditParams,
   reservationColumns,
@@ -86,6 +88,7 @@ export class VehicleSaleCancelService {
     private readonly atp: AtpService,
     private readonly ledger: LedgerService,
     private readonly downPayments: DownPaymentCancellationService,
+    private readonly tradeInReturn: VehicleSaleTradeInReturnService,
   ) {}
 
   async cancel(
@@ -103,7 +106,7 @@ export class VehicleSaleCancelService {
       'Vehicle sale site ownership is required',
     );
 
-    const creditNoteIds = await this.prisma.$transaction(async (tx) => {
+    const done = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const actorUserId = await findAuditActorId(
         tx,
@@ -132,15 +135,19 @@ export class VehicleSaleCancelService {
           action: AuditLogAction.UPDATE,
           actorUserId,
           source: this.requestContext.getSource() ?? 'API',
-          before: { status: VehicleSaleStatus.DRAFT, trade_in: tradeIn },
+          before: {
+            status: VehicleSaleStatus.DRAFT,
+            trade_in: tradeIn.snapshot,
+          },
           after: { status: VehicleSaleStatus.CANCELLED, trade_in: null },
           diff: { status: VehicleSaleStatus.CANCELLED, cancel_reason: reason },
         },
         tx,
       );
-      return credited;
+      return { credited, takeDownListing: tradeIn.takeDownListing };
     });
-    await this.downPayments.requestPdfs(creditNoteIds);
+    await done.takeDownListing?.();
+    await this.downPayments.requestPdfs(done.credited);
 
     return this.sales.findOne(id);
   }
@@ -224,19 +231,38 @@ export class VehicleSaleCancelService {
     );
   }
 
-  /** Returns what the removed trade-in was, for the audit log. */
+  /**
+   * Returns what the removed trade-in was, for the audit log. One already booked in is taken out of stock
+   * again (AUT-3586); the returned listing take-down runs after the commit.
+   */
   private async removeTradeIn(
     tx: Prisma.TransactionClient,
     { tenantId, siteId }: CancelScope,
     sale: DraftSale,
-  ): Promise<Record<string, unknown> | null> {
+  ): Promise<{
+    snapshot: Record<string, unknown> | null;
+    takeDownListing?: () => Promise<void>;
+  }> {
     const id = sale.trade_in_purchase_id;
-    if (!id) return null;
+    if (!id) return { snapshot: null };
     const purchase = await tx.vehiclePurchase.findFirst({
       where: { id, tenant_id: tenantId, site_id: siteId },
     });
+    const snapshot = purchase ? tradeInAuditSnapshot(purchase) : null;
+    if (purchase?.status === VehiclePurchaseStatus.RECEIVED) {
+      return {
+        snapshot,
+        takeDownListing: await this.tradeInReturn.undoIntakeTx(
+          tx,
+          sale.id,
+          id,
+          tenantId,
+          siteId,
+        ),
+      };
+    }
     await deleteDraftTradeInPurchase(tx, { id, tenantId, siteId });
-    return purchase ? tradeInAuditSnapshot(purchase) : null;
+    return { snapshot };
   }
 
   /** Ends the reservation for this buyer only; the journal keeps its deposit amount. */

@@ -2,13 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { useVehicleStockDetail } from '@/api/vehicle-stock'
-import { executeEntityAction } from '@/features/actions/entity-action'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createVehicleStockDetailActions,
@@ -25,6 +20,8 @@ import { NovaStatusPanel } from './NovaStatusPanel'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { StockDetailActions, StockUnavailableHint } from './StockDetailActions'
 import { StockKeyFigures, StockOriginPanel } from './stock-key-figures'
+import { SoldStockDetail } from './sold-stock-detail'
+import { StockDetailHeader } from './stock-detail-header'
 
 export default function VehicleStockDetail() {
   const { vehicleId = '' } = useParams()
@@ -57,30 +54,24 @@ export default function VehicleStockDetail() {
     return <DetailSkeleton label={t('stockDetail.loading')} />
   }
 
+  if (vehicle.sold_sale) {
+    return (
+      <SoldStockDetail
+        vehicle={vehicle}
+        sale={vehicle.sold_sale}
+        back={detailActions.back}
+        runContext={runContext}
+      />
+    )
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        className="mb-0"
-        leading={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="max-sm:min-h-11 max-sm:min-w-11"
-            aria-label={t('stockDetail.backAria')}
-            data-action-id={detailActions.back.id}
-            onClick={() => executeEntityAction(detailActions.back, vehicle, runContext)}
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        }
-        title={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
-        description={
-          <span className="flex flex-wrap items-center gap-2">
-            {/* text-base keeps the VIN at its former size; PageHeader descriptions default to text-sm. */}
-            <span className="text-base">{vehicle.vin || t('stockDetail.noVin')}</span>
-            {vehicle.stock_status ? <StatusBadge status={vehicle.stock_status} /> : null}
-          </span>
-        }
+      <StockDetailHeader
+        vehicle={vehicle}
+        back={detailActions.back}
+        runContext={runContext}
+        status={vehicle.stock_status}
         actions={
           <StockDetailActions
             vehicle={vehicle}

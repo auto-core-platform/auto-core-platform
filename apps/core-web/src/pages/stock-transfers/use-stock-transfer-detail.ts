@@ -24,7 +24,6 @@ import {
   buildApproveLines,
   buildReceiveLines,
   buildReturnLines,
-  buildShipLines,
   findReceiveIssues,
   getTransferAccess,
   hasInvalidBookingQty,
@@ -34,6 +33,7 @@ import type { ReceiveLineIssues, TransferAccess } from './stock-transfer-detail-
 import { buildMemberSiteIdSet, getLinesMissingShipSourceBins } from './stock-transfer-permissions'
 import { formatLocationLabel } from '@/lib/location-label'
 import type { SplitRow } from './ship-source-options'
+import { buildShipPayload, hasInvalidShipQty, toShipTransfer, type ShipRemainder } from './ship-quantities'
 
 type QtyByLine = Record<string, string>
 
@@ -114,6 +114,8 @@ export function useTransferLineInputs() {
   const [splitByLine, setSplitByLine] = useState<Record<string, SplitRow[]>>({})
   const [receiveIssues, setReceiveIssues] = useState<ReceiveLineIssues>({})
   const [lineError, setLineError] = useState<TransferLineError | null>(null)
+  const [shipQtyByLine, setShipQtyByLine] = useState<QtyByLine>({})
+  const [remainderByLine, setRemainderByLine] = useState<Record<string, ShipRemainder>>({})
 
   return {
     approveQtyByLine,
@@ -124,6 +126,17 @@ export function useTransferLineInputs() {
     destLocationByLine,
     sourceLocationByLine,
     splitByLine,
+    shipQtyByLine,
+    remainderByLine,
+    // A split adds up to the old quantity, so a new ship quantity proposes the bins again.
+    setShipQty: useCallback((lineId: string, value: string) => {
+      setShipQtyByLine((current) => ({ ...current, [lineId]: value }))
+      setSplitByLine((current) =>
+        Object.fromEntries(Object.entries(current).filter(([id]) => id !== lineId)),
+      )
+    }, []),
+    setRemainder: (lineId: string, value: ShipRemainder) =>
+      setRemainderByLine((current) => ({ ...current, [lineId]: value })),
     // An empty list records that the user went back to one bin, so no split is proposed again.
     setSplit: useCallback(
       (lineId: string, rows: SplitRow[]) =>
@@ -240,19 +253,20 @@ export function useFulfilmentActions(
         toast.error(t('inventory:stockTransfers.detail.toast.switchSiteBeforeShip'))
         return
       }
-      const { sourceLocationByLine, splitByLine } = inputs
-      if (hasInvalidSplitQty(transfer, splitByLine)) {
+      const { sourceLocationByLine, splitByLine, shipQtyByLine } = inputs
+      if (hasInvalidSplitQty(transfer, splitByLine) || hasInvalidShipQty(transfer, shipQtyByLine)) {
         toast.error(t('inventory:stockTransfers.detail.toast.qtyInvalid'))
         return
       }
-      if (getLinesMissingShipSourceBins(transfer, sourceLocationByLine, splitByLine).length > 0) {
+      const shipping = toShipTransfer(transfer, shipQtyByLine)
+      if (getLinesMissingShipSourceBins(shipping, sourceLocationByLine, splitByLine).length > 0) {
         toast.error(t('inventory:stockTransfers.detail.toast.selectSourceBins'))
         return
       }
       return runAction(t('inventory:stockTransfers.detail.toast.shipped'), failed, () =>
         shipMutation.mutateAsync({
           expectedVersion: transfer.version,
-          lines: buildShipLines(transfer, sourceLocationByLine, splitByLine),
+          lines: buildShipPayload(transfer, inputs),
         }),
         inputs.setLineError,
       )

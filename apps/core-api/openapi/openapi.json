@@ -16648,6 +16648,40 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/picks": {
+      "post": {
+        "operationId": "SalesOrderController_pick",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickSalesOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Bereitlegen (order or line) up to the ordered quantity",
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
     "/api/sales-orders/{id}/release-picks": {
       "post": {
         "operationId": "SalesOrderController_releasePicks",
@@ -27508,6 +27542,16 @@
             }
           },
           {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "description": "Only the company (legal entity): its sites for stock, its invoices for margin.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -27608,6 +27652,16 @@
             "schema": {
               "type": "string",
               "format": "date"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "description": "Only the company (legal entity): its sites for stock, its invoices for margin.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -36289,6 +36343,77 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/listing/price-history": {
+      "get": {
+        "operationId": "VehicleListingController_getPriceHistory",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleListingPriceHistoryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Price changes of the current listing",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/listing/price-check": {
+      "get": {
+        "operationId": "VehicleListingController_checkPrice",
+        "parameters": [
+          {
+            "name": "price_gross_eur",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 18990,
+              "type": "number"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleListingPriceCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reasons to confirm a new asking price",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing": {
       "get": {
         "operationId": "VehicleListingController_get",
@@ -39819,6 +39944,45 @@
         "tags": [
           "stock-transfers"
         ]
+      },
+      "patch": {
+        "operationId": "StockTransferController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Edit a requested transfer (requester only; 409 once approved or changed meanwhile)",
+        "tags": [
+          "stock-transfers"
+        ]
       }
     },
     "/api/stock-transfers/{id}/history": {
@@ -40053,7 +40217,7 @@
             }
           }
         },
-        "summary": "Ship an approved transfer one-shot and full (from-site membership)",
+        "summary": "Ship an approved transfer, in full or per line in part; the rest follows in a new approved transfer or is dropped (from-site membership)",
         "tags": [
           "stock-transfers"
         ]
@@ -64077,6 +64241,32 @@
           "last_inspected_on"
         ]
       },
+      "VehicleOtherCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "previous_owner": {
+            "type": "boolean",
+            "description": "Held the vehicle before the current holder."
+          },
+          "current_party": {
+            "type": "boolean",
+            "description": "Is a party of the vehicle today, e.g. payer or leasing."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "previous_owner",
+          "current_party"
+        ]
+      },
       "VehiclePartyRole": {
         "type": "string",
         "enum": [
@@ -64535,6 +64725,13 @@
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
           },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
@@ -76913,6 +77110,16 @@
           "reason"
         ]
       },
+      "PickSalesOrderDto": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Line to pick; without it every article line is picked."
+          }
+        }
+      },
       "ReleaseSalesOrderPicksDto": {
         "type": "object",
         "properties": {
@@ -80041,6 +80248,13 @@
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
+          },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
             "type": "array",
@@ -80364,6 +80578,13 @@
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
+          },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
             "type": "array",
@@ -80653,6 +80874,13 @@
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
           },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
@@ -93582,6 +93810,10 @@
           "site_id": {
             "type": "string",
             "nullable": true
+          },
+          "company_name": {
+            "type": "string",
+            "description": "Company of the row; only in a business with several."
           }
         },
         "required": [
@@ -93669,6 +93901,37 @@
           "over_90_share_percent"
         ]
       },
+      "VehicleStockAgeCompanyTotalsDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "cost_basis": {
+            "type": "string"
+          },
+          "over_90_count": {
+            "type": "number"
+          },
+          "over_90_cost_basis": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "name",
+          "count",
+          "cost_basis",
+          "over_90_count",
+          "over_90_cost_basis"
+        ]
+      },
       "VehicleStockAgeReportSummaryDto": {
         "type": "object",
         "properties": {
@@ -93689,6 +93952,12 @@
           },
           "totals": {
             "$ref": "#/components/schemas/VehicleStockAgeReportTotalsDto"
+          },
+          "by_company": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleStockAgeCompanyTotalsDto"
+            }
           }
         },
         "required": [
@@ -93816,6 +94085,10 @@
           "seller_name": {
             "type": "string",
             "nullable": true
+          },
+          "company_name": {
+            "type": "string",
+            "description": "Company of the row; only in a business with several."
           }
         },
         "required": [
@@ -93891,6 +94164,70 @@
           "STANDARD"
         ]
       },
+      "VehicleStockMarginCompanyTotalsDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "gross_margin_known_count": {
+            "type": "number"
+          },
+          "gross_margin_unknown_count": {
+            "type": "number"
+          },
+          "gross_margin_total": {
+            "type": "string"
+          },
+          "gross_margin_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross_margin_percent_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "sale_price_total": {
+            "type": "string"
+          },
+          "sale_price_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_basis_total": {
+            "type": "string"
+          },
+          "cost_basis_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "days_to_sell_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "gross_margin_known_count",
+          "gross_margin_unknown_count",
+          "gross_margin_total",
+          "gross_margin_average",
+          "gross_margin_percent_average",
+          "sale_price_total",
+          "sale_price_average",
+          "cost_basis_total",
+          "cost_basis_average",
+          "days_to_sell_average",
+          "legal_entity_id",
+          "name"
+        ]
+      },
       "VehicleStockMarginReportTotalsDto": {
         "type": "object",
         "properties": {
@@ -93946,6 +94283,12 @@
           },
           "by_tax_scheme": {
             "$ref": "#/components/schemas/VehicleStockMarginTaxSchemeTotalsDto"
+          },
+          "by_company": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleStockMarginCompanyTotalsDto"
+            }
           }
         },
         "required": [
@@ -105016,6 +105359,68 @@
           "free_text_lines"
         ]
       },
+      "VehicleListingPriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "old_price_gross_eur": {
+            "type": "string",
+            "nullable": true,
+            "example": "15990.00"
+          },
+          "new_price_gross_eur": {
+            "type": "string",
+            "nullable": true,
+            "example": "14990.00"
+          }
+        },
+        "required": [
+          "changed_at",
+          "changed_by_name",
+          "old_price_gross_eur",
+          "new_price_gross_eur"
+        ]
+      },
+      "VehicleListingPriceHistoryDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleListingPriceChangeDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "VehicleListingPriceCheckDto": {
+        "type": "object",
+        "properties": {
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "LARGE_CHANGE",
+                "BELOW_COST",
+                "BELOW_FLOOR"
+              ]
+            }
+          }
+        },
+        "required": [
+          "warnings"
+        ]
+      },
       "VehicleListingDescriptionLanguage": {
         "type": "string",
         "enum": [
@@ -109768,6 +110173,10 @@
             "nullable": true,
             "example": "A01",
             "description": "Source bin of a shipped or returned quantity; source-site members only."
+          },
+          "previousQuantity": {
+            "type": "string",
+            "description": "CHANGED only: the quantity before the edit."
           }
         },
         "required": [
@@ -109775,6 +110184,22 @@
           "name",
           "quantity",
           "binCode"
+        ]
+      },
+      "StockTransferHistoryRelatedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "example": "TR-2030-0002"
+          }
+        },
+        "required": [
+          "id",
+          "number"
         ]
       },
       "StockTransferHistoryEventDto": {
@@ -109795,7 +110220,11 @@
               "RETURN_ANNOUNCED",
               "RETURN_BLOCKED",
               "RETURNED",
-              "LOST"
+              "LOST",
+              "CHANGED",
+              "REMAINDER_LATER",
+              "REMAINDER_DROPPED",
+              "FOLLOW_UP_OF"
             ]
           },
           "occurredAt": {
@@ -109817,6 +110246,20 @@
             "items": {
               "$ref": "#/components/schemas/StockTransferHistoryLineDto"
             }
+          },
+          "changedFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "note",
+                "neededBy",
+                "workshopOrder"
+              ]
+            }
+          },
+          "relatedTransfer": {
+            "$ref": "#/components/schemas/StockTransferHistoryRelatedDto"
           }
         },
         "required": [
@@ -109881,6 +110324,59 @@
         "required": [
           "fromSiteId",
           "toSiteId",
+          "lines"
+        ]
+      },
+      "UpdateStockTransferLineDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "requestedQty": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "requestedQty"
+        ]
+      },
+      "UpdateStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "lines": {
+            "minItems": 1,
+            "description": "All positions of the request. A part that stays keeps its source bin.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpdateStockTransferLineDto"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Omitted keeps the note; null removes it."
+          },
+          "neededBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "2030-01-15",
+            "description": "Omitted keeps the date; null removes it. A changed date must not be before today."
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Omitted keeps the workshop order; null removes it."
+          }
+        },
+        "required": [
+          "expectedVersion",
           "lines"
         ]
       },
@@ -109979,6 +110475,18 @@
             "items": {
               "$ref": "#/components/schemas/ShipStockTransferSourceDto"
             }
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity to ship now, 0 up to the approved quantity (default). 0 takes no source bin."
+          },
+          "remainder": {
+            "type": "string",
+            "enum": [
+              "LATER",
+              "DROP"
+            ],
+            "description": "What happens with the quantity not shipped now: LATER (default) opens an approved follow-up transfer, DROP strikes it."
           }
         },
         "required": [

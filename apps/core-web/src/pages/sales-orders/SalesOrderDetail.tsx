@@ -62,6 +62,8 @@ import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderAction
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
+import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
+import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
@@ -175,11 +177,6 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
-/** Invoiced, cancelled and quoted orders have no picks to give back. */
-function hasReleasablePicks({ status }: SalesOrder): boolean {
-  return status !== 'INVOICED' && status !== 'CANCELLED' && !isSalesQuoteStatus(status)
-}
-
 /** A cancelled order or a quote explains itself; the notice is for other locked orders. */
 function showsLockedNotice(order: SalesOrder): boolean {
   return !isSalesOrderEditable(order) && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status)
@@ -207,18 +204,14 @@ function SalesOrderItemsWithPicking({
   onBlockedChange: (blocked: boolean) => void
 }) {
   const access = useAccess()
-  const releasePicks = useSalesOrderReleasePicksHandler()
-  const canRelease = hasReleasablePicks(order) && canUpdateSalesOrder(access)
+  const lineHandlers = useSalesOrderLinePickHandlers(order)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
     return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
       {showsLockedNotice(order) && <SalesOrderLockedNotice />}
-      <SalesOrderItemsCard
-        order={order}
-        onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
-      />
+      <SalesOrderItemsCard order={order} {...lineHandlers} headerAction={<SalesOrderPickAllButton order={order} />} />
     </div>
   )
 }

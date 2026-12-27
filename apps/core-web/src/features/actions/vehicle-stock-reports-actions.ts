@@ -3,7 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { Download } from 'lucide-react'
 
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canViewVehicleStockMargin, canViewVehicleStockReports } from './action-role-predicates'
+import { canOpenVehicleStock, canViewVehicleStockMargin, canViewVehicleStockReports } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type VehicleStockReportTab = 'age' | 'margin'
@@ -66,12 +66,16 @@ function reportsAction(spec: ReportsActionSpec): ReportsAction {
 }
 
 export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
-  const stock = reportsAction({
-    id: ENTITY_ACTION_IDS.vehicleStockReportsStock,
-    kind: 'navigate',
-    label: t('reports.stock'),
-    run: (_record, { navigate }) => navigate(APP_ROUTE_PATHS.vehicleStock),
-  })
+  const stock = {
+    ...reportsAction({
+      id: ENTITY_ACTION_IDS.vehicleStockReportsStock,
+      kind: 'navigate',
+      label: t('reports.stock'),
+      run: (_record, { navigate }) => navigate(APP_ROUTE_PATHS.vehicleStock),
+    }),
+    isAllowed: canOpenVehicleStock,
+    whenUnavailable: () => 'hide' as const,
+  }
   const exportCsv = reportsAction({
     id: ENTITY_ACTION_IDS.vehicleStockReportsExportCsv,
     kind: 'run',

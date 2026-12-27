@@ -55,7 +55,11 @@ import {
   ApiListOffsetPaginationQueries,
 } from '../common/dto/list-cursor-query.decorator.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
-import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
+import {
+  omitVehicleCost,
+  VehicleCostVisibility,
+} from './vehicle-cost-visibility.js';
+import { VehicleCostReport } from './vehicle-cost-response.interceptor.js';
 import { RESERVATION_EXPIRED_FILTER } from './vehicle-reservation.js';
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 
@@ -157,14 +161,16 @@ export class VehicleStockController {
     type: VehicleStockAgeReportResponseDto,
     description: 'Paginated stock age report',
   })
+  @VehicleCostReport()
   async stockAgeReport(@Query() query: VehicleStockAgeReportQueryDto) {
     // Ordering by cost would leak the hidden values.
-    const hideCost = !(await this.costVisibility.canRead());
+    const hideCost = !(await this.costVisibility.canReadReportCost());
     const effective =
       hideCost && query.sort?.startsWith('cost_basis:')
         ? { ...query, sort: undefined }
         : query;
-    return this.costVisibility.project(this.reports.stockAge(effective));
+    const report = await this.reports.stockAge(effective);
+    return hideCost ? omitVehicleCost(report) : report;
   }
 
   @Get('reports/margin')
@@ -183,6 +189,7 @@ export class VehicleStockController {
     type: VehicleStockMarginReportResponseDto,
     description: 'Paginated vehicle margin report and totals',
   })
+  @VehicleCostReport()
   marginReport(@Query() query: VehicleStockMarginReportQueryDto) {
     return this.reports.margin(query);
   }
@@ -192,6 +199,7 @@ export class VehicleStockController {
     summary: 'List invoiced vehicle sales whose stored margin VAT is wrong',
   })
   @ApiOkResponse({ type: VehicleMarginVatCorrectionsResponseDto })
+  @VehicleCostReport()
   marginVatCorrections() {
     return this.vatCorrections.list();
   }

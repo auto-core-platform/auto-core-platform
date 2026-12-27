@@ -234,3 +234,33 @@ describe('VehicleStockDetail (AUT-659)', () => {
     expect(screen.queryByPlaceholderText(deVehicleStock.stockDetail.color)).not.toBeInTheDocument()
   })
 })
+
+describe('VehicleStockDetail of a sold car (AUT-3598)', () => {
+  afterEach(cleanup)
+
+  it('WHEN the detail carries a sold sale THEN no reserve, sell, prep or listing action shows', () => {
+    mockDetail({
+      data: {
+        ...stockVehicle,
+        stock_status: null,
+        inventory_role: 'CUSTOMER',
+        purchases: [],
+        sold_sale: {
+          id: 'sale-1', sale_number: 'VS-1', sold_on: '2026-01-20T10:00:00.000Z', buyer_name: 'Susi Sorglos',
+          sale_price: '24000.00', days_to_sell: 41, invoice: { id: 'inv-1', invoice_number: 'RE-1' },
+        },
+      },
+    })
+    renderPage()
+
+    expect(screen.getByTestId('stock-sold-notice')).toHaveTextContent('Susi Sorglos')
+    for (const name of [
+      deVehicleStock.reservation.reserve,
+      deVehicleStock.stockDetail.sell,
+      deVehicleStock.stockDetail.stockPrep,
+      deVehicleStock.listing.title,
+    ]) {
+      expect(screen.queryByRole('button', { name, hidden: true })).toBeNull()
+    }
+  })
+})
