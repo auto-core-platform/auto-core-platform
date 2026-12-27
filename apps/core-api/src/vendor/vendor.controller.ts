@@ -12,6 +12,7 @@ import {
   Headers,
   UseGuards,
   UseInterceptors,
+  HttpCode,
 } from '@nestjs/common';
 import { VendorBankMaskInterceptor } from './vendor-bank-mask.interceptor.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
@@ -32,6 +33,7 @@ import {
 } from '../common/utils/query-builder.js';
 import { CreateVendorDto } from './dto/create-vendor.dto.js';
 import { UpdateVendorDto } from './dto/update-vendor.dto.js';
+import { CheckVendorDuplicatesDto } from './dto/check-vendor-duplicates.dto.js';
 import {
   VendorBankChangeResponseDto,
   VendorCursorPageResponseDto,
@@ -286,25 +288,16 @@ export class VendorController {
     return this.vendorPayables.byVendor();
   }
 
-  @Get('duplicates')
+  @Post('duplicates')
+  @HttpCode(200)
   @ApiOperation({
     operationId: 'VendorController_findDuplicates',
-    summary: 'Vendors of the tenant with the same name or email (AUT-1833)',
+    summary:
+      'Vendors of the tenant with a similar name or the same email, VAT ID or IBAN',
   })
-  @ApiQuery({ name: 'name', required: false, schema: { type: 'string' } })
-  @ApiQuery({ name: 'email', required: false, schema: { type: 'string' } })
-  @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
   @ApiOkResponse({ type: [VendorDuplicateCandidateDto] })
-  findDuplicates(
-    @Query('name') name?: string,
-    @Query('email') email?: string,
-    @Query('excludeId') excludeId?: string,
-  ) {
-    return this.vendorService.findDuplicateCandidates({
-      name,
-      email,
-      excludeId,
-    });
+  findDuplicates(@Body() probe: CheckVendorDuplicatesDto) {
+    return this.vendorService.findDuplicateCandidates(probe);
   }
 
   @Get(':id')

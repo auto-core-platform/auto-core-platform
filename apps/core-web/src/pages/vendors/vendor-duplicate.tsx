@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
 import { normalizeApiError } from '@/api/api-error'
-import { useVendorDuplicates } from '@/api/vendors'
+import { useVendorDuplicates, type VendorDuplicateProbe } from '@/api/vendors'
 
 const VENDOR_ACCOUNT_NUMBER_TAKEN_CODE = 'VENDOR_ACCOUNT_NUMBER_TAKEN'
 const HINT_DEBOUNCE_MS = 400
@@ -39,12 +39,24 @@ function useDebounced(value: string) {
     return debounced
 }
 
-/** Hint in the create dialog: vendors with the same name or email, each with a link. Saving stays possible. */
-export function VendorDuplicateHint({ name, email }: { name: string; email: string }) {
+/** Hint in the create dialog and on the vendor page: look-alike vendors, each with reason and link. Saving stays possible. */
+export function VendorDuplicateHint({ name = '', email = '', vatId = '', iban = '', excludeId }: VendorDuplicateProbe) {
     const { t } = useTranslation('finance')
-    const query = useVendorDuplicates(useDebounced(name), useDebounced(email))
+    const query = useVendorDuplicates({
+        name: useDebounced(name),
+        email: useDebounced(email),
+        vatId: useDebounced(vatId),
+        iban: useDebounced(iban),
+        excludeId,
+    })
     const candidates = query.data ?? []
-    const reasonLabels = { name: t('vendors.dialog.duplicateMatchName'), email: t('vendors.dialog.duplicateMatchEmail') }
+    const reasonLabels = {
+        name: t('vendors.dialog.duplicateMatchName'),
+        similarName: t('vendors.dialog.duplicateMatchSimilarName'),
+        email: t('vendors.dialog.duplicateMatchEmail'),
+        vatId: t('vendors.dialog.duplicateMatchVatId'),
+        iban: t('vendors.dialog.duplicateMatchIban'),
+    }
     if (candidates.length === 0) return null
     return (
         <div role="status" className="grid gap-2 rounded-md border border-border bg-muted p-3 text-sm" data-testid="vendor-duplicate-hint">

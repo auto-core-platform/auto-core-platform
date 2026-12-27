@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
+import { VendorDuplicateHint } from './vendor-duplicate'
 import {
   ADDRESS_FIELD_BY_PAYLOAD_KEY,
   addressFieldForErrorCode,
@@ -128,6 +129,7 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
             autoCapitalize='characters'
             inputClassName='uppercase'
           />
+          {canEdit && <VendorDuplicateHint vatId={draft.vatId} excludeId={vendor.id} />}
           {conflicts.conflict && (
             <VendorConflictNotice
               actor={conflicts.conflict.actor}

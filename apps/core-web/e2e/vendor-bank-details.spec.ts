@@ -15,8 +15,9 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 
 type BankHistory = Array<Record<string, unknown>>
 
-async function mockVendor(page: Page, state: { iban: string | null; bic: string | null }, history: BankHistory) {
+async function mockVendor(page: Page, state: { iban: string | null; bic: string | null }, history: BankHistory, duplicates: unknown[] = []) {
   const puts: Array<Record<string, unknown>> = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/duplicates'), (route) => route.fulfill(json(duplicates)))
   const base = createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter' })
   const detail = () => ({ ...base, ...state, purchase_orders: [], purchase_invoices: [] })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))
@@ -114,6 +115,29 @@ test.describe('Vendor bank details (AUT-1828)', () => {
     await expect(page.getByTestId('vendor-bank-history')).toContainText('AT00************0000 → AT61************3201')
     await testInfo.attach('vendor-bank-existing-history-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
+})
+
+test('375px DE: an IBAN of another vendor is hinted with reason and link, saving stays possible (AUT-3707)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  const errors = trackFlowErrors(page)
+  const vendorFailures = trackVendorFailures(page)
+  const twin = { id: 'vendor-twin', name: 'Teile Müller GmbH', accountNumber: null, matchedOn: ['iban'] }
+  const puts = await mockVendor(page, { iban: null, bic: null }, [], [twin])
+  await open(page)
+
+  await page.getByLabel(bank.iban, { exact: true }).fill(IBAN_INPUT)
+  const hint = page.getByTestId('vendor-duplicate-hint')
+  await expect(hint).toContainText('Teile Müller GmbH')
+  await expect(hint).toContainText(deFinance.vendors.dialog.duplicateMatchIban)
+  await expect(hint.getByRole('link')).toHaveAttribute('href', '/vendors/vendor-twin')
+  await expectCardUsableOnPhone(page)
+  await testInfo.attach('vendor-page-duplicate-iban-hint-de-375', { body: await shootPaymentCard(page), contentType: 'image/png' })
+
+  await page.getByTestId('vendor-bank-form').getByRole('button', { name: bank.save }).click()
+  await expect.poll(() => puts.length).toBe(1)
+  expect(errors.consoleErrors).toEqual([])
+  expect(errors.failedResponses).toEqual([])
+  expect(vendorFailures).toEqual([])
 })
 
 /** Screenshot of the payment card (form and history), centred so the fixed bars and toasts stay off it. */
