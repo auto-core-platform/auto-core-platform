@@ -1,5 +1,6 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { eInvoiceKeys } from './e-invoice'
+import { purchaseOrderKeys } from './purchase-orders'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { siteKeys } from './sites'
 import { tenantMemberKeys } from './tenant-members'
@@ -469,6 +470,8 @@ function useInvalidateSites() {
   return () => {
     queryClient.invalidateQueries({ queryKey: siteAdminKeys.sites(true) })
     queryClient.invalidateQueries({ queryKey: siteKeys.me() })
+    // AUT-3299: the order detail carries the site address the send dialog checks.
+    queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all })
   }
 }
 
