@@ -23,6 +23,8 @@ import { formatLocationLabel, nameContainsCode } from '@/lib/location-label'
 type InventoryLedgerCardProps = {
   itemId?: string
   canManage?: boolean
+  /** AUT-3137: unit cost and value of each booking, only with `stock.cost.read`. */
+  showCost?: boolean
   transactions: InventoryTransaction[] | undefined
   isLoading: boolean
   error: unknown
@@ -152,13 +154,15 @@ function LedgerMobileField({ label, children }: { label: string; children: React
 function LedgerMobileDetails({
   transaction,
   formatQuantity,
+  showCost,
 }: {
   transaction: InventoryTransaction
   formatQuantity: (quantity: number, unit?: string | null) => string
+  showCost: boolean
 }) {
   const { t } = useTranslation('inventory')
-  const cost = formatUnitCost(transaction.cost_basis)
-  const value = formatExtendedValue(transaction.extended_value)
+  const cost = showCost ? formatUnitCost(transaction.cost_basis) : null
+  const value = showCost ? formatExtendedValue(transaction.extended_value) : null
   const reason = formatReasonCell(transaction)
   const balance = formatBalanceAfter(transaction, formatQuantity)
   const location = formatLedgerLocation(transaction.location)
@@ -195,7 +199,9 @@ function InventoryLedgerMobileList({
   itemId,
   highlightId,
   onReverseClick,
+  showCost,
 }: {
+  showCost: boolean
   transactions: InventoryTransaction[]
   canManage: boolean
   itemId?: string
@@ -227,7 +233,7 @@ function InventoryLedgerMobileList({
                 {formatQuantity(quantity, transaction.item?.unit)}
               </span>
             </div>
-            <LedgerMobileDetails transaction={transaction} formatQuantity={formatQuantity} />
+            <LedgerMobileDetails transaction={transaction} formatQuantity={formatQuantity} showCost={showCost} />
             {reversible ? (
               <div className="pt-1">
                 <Button
@@ -257,7 +263,9 @@ function InventoryLedgerTable({
   itemId,
   highlightId,
   onReverseClick,
+  showCost,
 }: {
+  showCost: boolean
   transactions: InventoryTransaction[] | undefined
   emptyOrStatusMessage: string | null
   canManage: boolean
@@ -279,8 +287,8 @@ function InventoryLedgerTable({
             <TableHead>{t('ledger.columns.reference')}</TableHead>
             <TableHead>{t('ledger.columns.location')}</TableHead>
             <TableHead className="text-right">{t('ledger.columns.qty')}</TableHead>
-            <TableHead className="text-right">{t('ledger.columns.cost')}</TableHead>
-            <TableHead className="text-right">{t('ledger.columns.value')}</TableHead>
+            {showCost ? <TableHead className="text-right">{t('ledger.columns.cost')}</TableHead> : null}
+            {showCost ? <TableHead className="text-right">{t('ledger.columns.value')}</TableHead> : null}
             <TableHead>{t('ledger.columns.reason')}</TableHead>
             {showActions ? <TableHead className="text-right">{t('ledger.columns.actions')}</TableHead> : null}
           </TableRow>
@@ -288,7 +296,7 @@ function InventoryLedgerTable({
         <TableBody>
           {emptyOrStatusMessage ? (
             <TableRow>
-              <TableCell colSpan={showActions ? 9 : 8} className="py-6 text-center text-muted-foreground">
+              <TableCell colSpan={6 + (showCost ? 2 : 0) + (showActions ? 1 : 0)} className="py-6 text-center text-muted-foreground">
                 {emptyOrStatusMessage}
               </TableCell>
             </TableRow>
@@ -333,12 +341,16 @@ function InventoryLedgerTable({
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatUnitCost(transaction.cost_basis)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatExtendedValue(transaction.extended_value)}
-                  </TableCell>
+                  {showCost ? (
+                    <>
+                      <TableCell className="text-right tabular-nums">
+                        {formatUnitCost(transaction.cost_basis)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatExtendedValue(transaction.extended_value)}
+                      </TableCell>
+                    </>
+                  ) : null}
                   <TableCell className="max-w-40 whitespace-normal break-words">{formatReasonCell(transaction)}</TableCell>
                   {showActions ? (
                     <TableCell className="text-right">
@@ -378,6 +390,7 @@ function ledgerStatusMessage(
 export function InventoryLedgerCard({
   itemId,
   canManage = false,
+  showCost = false,
   transactions,
   isLoading,
   error,
@@ -413,6 +426,7 @@ export function InventoryLedgerCard({
             itemId={itemId}
             highlightId={highlightTransactionId}
             onReverseClick={setReverseTargetId}
+            showCost={showCost}
           />
         )}
 
@@ -423,6 +437,7 @@ export function InventoryLedgerCard({
           itemId={itemId}
           highlightId={highlightTransactionId}
           onReverseClick={setReverseTargetId}
+          showCost={showCost}
         />
         <InventoryLedgerLoadMore
           visible={hasNextPage && !emptyOrStatusMessage}

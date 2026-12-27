@@ -8,6 +8,8 @@ import { useQuickCostRunner } from '../hooks/useQuickCostRunner'
 import type { PurchaseBillFormModel } from '../form-model'
 import { PurchaseBillDiscountDialog } from './PurchaseBillDiscountDialog'
 
+const NO_ACTIONS: never[] = []
+
 /** Freight / packaging / deposit / deposit return / discount as registry actions (buttons here, Cmd+K via `?action=`). */
 export function PurchaseBillQuickCostButtons({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
@@ -25,7 +27,8 @@ export function PurchaseBillQuickCostButtons({ form }: { form: PurchaseBillFormM
   usePublishCurrentRecordActions(
     'purchase_bill',
     record,
-    actions,
+    // None while the form is locked by a save conflict (AUT-3259).
+    form.conflict ? NO_ACTIONS : actions,
     runContext,
     access,
     tNav('globalSearch.contextActions.purchaseBill'),
@@ -44,7 +47,7 @@ export function PurchaseBillQuickCostButtons({ form }: { form: PurchaseBillFormM
           className="h-8 text-xs max-sm:min-h-11"
         />
       ))}
-      {discountOpen && <PurchaseBillDiscountDialog form={form} onClose={() => setDiscountOpen(false)} />}
+      {discountOpen && !form.conflict && <PurchaseBillDiscountDialog form={form} onClose={() => setDiscountOpen(false)} />}
     </div>
   )
 }

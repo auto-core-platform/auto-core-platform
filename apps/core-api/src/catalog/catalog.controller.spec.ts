@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { CatalogController } from './catalog.controller.js';
 import { CatalogExternalService } from './catalog-external.service.js';
 import { CatalogService } from './catalog.service.js';
+import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 
 const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 
@@ -19,6 +20,8 @@ describe('CatalogController', () => {
     })
       .overrideGuard(PermissionGuard)
       .useValue({ canActivate: () => true })
+      .overrideInterceptor(PurchasePriceInterceptor)
+      .useValue({})
       .compile();
 
     controller = module.get(CatalogController);

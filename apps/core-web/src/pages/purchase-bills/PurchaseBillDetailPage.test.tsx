@@ -459,6 +459,29 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
       expect(toast.success).toHaveBeenCalledWith(deFinance.purchaseBills.form.toast.billPosted)
     })
 
+    it('WHEN the document total is 1 cent off THEN one click rounds to the document total (AUT-3265)', async () => {
+      postMutate.mockResolvedValue({})
+      mockQuery({ data: { ...draft, document_total: '323.99' } })
+      await confirmPost(deFinance.purchaseBills.form.postRound)
+      await waitFor(() =>
+        expect(postMutate).toHaveBeenCalledWith({ id: 'pb-1', acknowledgeTotalDifference: false, roundToDocumentTotal: true }),
+      )
+      expect(screen.queryByRole('button', { name: deFinance.purchaseBills.form.postAnyway })).not.toBeInTheDocument()
+    })
+
+    it('WHEN a bill was rounded THEN the detail names the rounding line and totals it apart (AUT-3265)', () => {
+      const rounding = {
+        id: 'l3', description: 'Rundung', quantity: '-1', unit_price: '0.01', tax_rate: 0, line_total: '-0.01', is_rounding: true,
+      }
+      mockQuery({ data: { ...postedBill, total_amount: '323.99', lines: [...postedBill.lines, rounding] } })
+      renderPage()
+
+      expect(screen.getAllByText(deFinance.purchaseBills.detail.totals.rounding)).toHaveLength(2)
+      const totals = screen.getByLabelText(deFinance.purchaseBills.detail.totals.title)
+      expect(totals.textContent?.replace(/\s/g, ' ')).toContain('Rundung-€ 0,01')
+      expect(totals).not.toHaveTextContent('USt 0 %')
+    })
+
     it('WHEN the server rejects the post THEN the error toast is shown', async () => {
       postMutate.mockRejectedValue(new Error('boom'))
       mockQuery({ data: draft })
