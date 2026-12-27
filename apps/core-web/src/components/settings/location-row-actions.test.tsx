@@ -27,4 +27,9 @@ describe('LocationRowActions (AUT-3144)', () => {
     expect(screen.queryByRole('button', { name: PRINT })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'manage' })).toBeInTheDocument()
   })
+
+  it('offers no label for an inactive bin, which the bin picker would not find', () => {
+    render(<LocationRowActions location={{ ...row('bin'), is_active: false }} onPrintLabel={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: PRINT })).not.toBeInTheDocument()
+  })
 })

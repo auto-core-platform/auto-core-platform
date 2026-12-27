@@ -5,6 +5,9 @@ import type { StorageLocation } from '@/api/locations'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 
+/** Only active bins are labelled: the bin picker a scan goes into does not list inactive ones. */
+export const hasBinLabel = (location: StorageLocation) => location.type === 'bin' && location.is_active !== false
+
 /** Buttons of one row in the storage location tree: the bin label, then whatever the reader may also do. */
 export function LocationRowActions({
   location,
@@ -18,7 +21,7 @@ export function LocationRowActions({
   const { t } = useTranslation('settings')
   return (
     <div className="ml-auto flex shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100 focus-within:opacity-100">
-      {location.type === 'bin' ? (
+      {hasBinLabel(location) ? (
         <Button
           variant="ghost"
           size="icon"

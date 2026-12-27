@@ -122,7 +122,8 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
     test.use({ viewport: { width: 375, height: 800 } })
 
     test('AUT-3144: WHEN stock is received THEN the success message opens a label dialog with the booked quantity', async ({ page }, testInfo) => {
-      const item = createMockInventoryItem({ id: ITEM_ID, sku: 'FILTER-DEMO-01', name: 'Demo oil filter' })
+      const name = 'Demo oil filter with a very long article name for passenger cars and light commercial vehicles, front axle, set of two'
+      const item = createMockInventoryItem({ id: ITEM_ID, sku: 'FILTER-DEMO-01', name })
       const errors = trackErrors(page)
       await mockLedgerSideRequests(page, item)
       const answers: Array<[string, object]> = [
@@ -156,10 +157,24 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
       // On paper only the labels remain: one A6 page per label, with a barcode.
       await page.emulateMedia({ media: 'print' })
       await expect(dialog).toBeHidden()
-      await expect(page.locator('.stock-label')).toHaveCount(3)
+      const labels = page.locator('.stock-label')
+      await expect(labels).toHaveCount(3)
+      // Nothing is cut off: the barcode is the last line of a label with hidden overflow.
+      expect(await labels.evaluateAll((all) => all.map((label) => label.scrollHeight - label.clientHeight))).toEqual([0, 0, 0])
       const barcode = page.locator('.stock-label svg').first()
       await expect(barcode).toBeVisible()
       await expect.poll(async () => Math.round((await barcode.boundingBox())?.width ?? 0)).toBeGreaterThan(300)
+      await testInfo.attach('inventory-part-label-print-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      // One page per label, 105 x 148 mm = 298 x 420 pt.
+      const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+      expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(3)
+      const boxes = [...pdf.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)]
+      expect(boxes.length).toBeGreaterThan(0)
+      for (const [, width, height] of boxes) {
+        expect(Math.abs(Number(width) - 298)).toBeLessThanOrEqual(1)
+        expect(Math.abs(Number(height) - 420)).toBeLessThanOrEqual(1)
+      }
       expect(errors).toEqual([])
     })
   })

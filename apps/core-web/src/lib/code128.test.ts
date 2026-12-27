@@ -12,6 +12,19 @@ describe('code128Bars (AUT-3144)', () => {
     expect(code128Bars('A')!.bars).toHaveLength(13)
   })
 
+  it('draws exactly the ISO/IEC 15417 bars of a known text', () => {
+    // Start B 211214, "A" 111323, "B" 131123, check digit 102 = 411131, stop 2331112.
+    const widths = '211214' + '111323' + '131123' + '411131' + '2331112'
+    let x = 10
+    const bars: Array<[number, number]> = []
+    ;[...widths].forEach((digit, index) => {
+      // Every symbol has six elements, so bars stay on the even positions up to the stop.
+      if (index % 2 === 0) bars.push([x, Number(digit)])
+      x += Number(digit)
+    })
+    expect(code128Bars('AB')!.bars).toEqual(bars)
+  })
+
   it('grows by one symbol per character', () => {
     expect(widthOf('AB-100') - widthOf('AB-10')).toBe(11)
   })

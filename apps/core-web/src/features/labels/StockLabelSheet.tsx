@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { code128Bars } from '@/lib/code128'
 
 export type StockLabel = {
-  /** Encoded in the barcode and printed below it: the SKU of a part, the code of a storage bin. */
+  /** Encoded in the barcode and printed as text: the SKU of a part, the code of a storage bin. */
   code: string
   name: string
   /** Storage bin of a part; a bin label has none. */
@@ -33,6 +33,13 @@ const PRINT_STYLES = `
     .stock-label:last-child { break-after: auto; }
     .stock-label > * { flex-shrink: 0; }
     .stock-label p { line-height: 1.2; overflow-wrap: anywhere; }
+    /* A very long name is shortened, so it never pushes the barcode off the page. */
+    .stock-label .stock-label-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 4;
+      overflow: hidden;
+    }
     .stock-label svg { width: 93mm; height: 30mm; }
   }
   .stock-label-sheet { display: none; }
@@ -64,7 +71,7 @@ export function StockLabelSheet({ label, copies }: { label: StockLabel; copies: 
       {Array.from({ length: copies }, (_, index) => (
         <div key={index} className="stock-label">
           <p className="font-mono text-2xl font-bold">{label.code}</p>
-          <p className="text-lg font-semibold">{label.name}</p>
+          <p className="stock-label-name text-lg font-semibold">{label.name}</p>
           {label.binCode ? <p className="font-mono text-xl">{label.binCode}</p> : null}
           <Barcode code={label.code} />
         </div>

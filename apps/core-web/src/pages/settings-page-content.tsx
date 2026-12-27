@@ -87,6 +87,7 @@ import { Breadcrumbs } from "@/components/navigation/Breadcrumbs"
 import { ACCOUNTING_EXPORT_PERMISSIONS } from "@/components/navigation/nav-config"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
 import { LocationRowActions } from "@/components/settings/location-row-actions"
+import { useBinLabelPalette } from "@/components/settings/use-bin-label-palette"
 import { PrintLabelDialog } from "@/features/labels/PrintLabelDialog"
 
 // Editing and deleting need stock.location.manage; readers only get the label button of a bin.
@@ -144,6 +145,7 @@ function StorageLocationsTab() {
     const deleteMutation = useDeleteLocation()
     const canManage = can(useAccess(), 'stock.location.manage')
     const [labelBin, setLabelBin] = React.useState<StorageLocation | null>(null)
+    useBinLabelPalette(tree, setLabelBin)
     const [searchParams] = useSearchParams()
     const initialType = searchParams.get('type') === 'staging_tote' ? 'staging_tote' : undefined
     const returnTo = safeReturnPath(searchParams.get('returnTo'))

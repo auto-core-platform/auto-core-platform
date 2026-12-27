@@ -206,11 +206,9 @@ describe('InventoryLedgerPage', () => {
     expect(within(dialog).getByLabelText(deInventory.labels.count)).toHaveValue('1')
   })
 
-  it.each([
-    ['Strg+K entry', () => act(() => getSelectionPaletteSection()?.items.at(-1)?.onSelect())],
-  ])('AUT-3144: the %s opens the label dialog', (_name, openLabel) => {
+  it('AUT-3144: the Strg+K entry opens the label dialog', () => {
     renderPage()
-    openLabel()
+    act(() => getSelectionPaletteSection()?.items.at(-1)?.onSelect())
     expect(screen.getByRole('dialog', { name: deInventory.labels.title })).toBeVisible()
   })
 
