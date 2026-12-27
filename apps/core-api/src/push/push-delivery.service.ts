@@ -150,7 +150,7 @@ export class PushDeliveryService {
     );
   }
 
-  /** The held messages still worth telling, one per event and record. */
+  /** The held messages still worth telling, one per event and record; every finding answer counts by itself. */
   private async openHeldMessages(
     row: PushOutboxRow,
     userId: string,
@@ -167,10 +167,7 @@ export class PushDeliveryService {
     const unique = new Map(
       held
         .filter((entry) => enabled.includes(entry.event_type))
-        .map((entry) => [
-          `${entry.event_type}:${entry.source_entity_id ?? entry.id}`,
-          entry,
-        ]),
+        .map((entry) => [digestKey(entry), entry]),
     );
     const open = [];
     for (const entry of unique.values()) {
@@ -486,6 +483,22 @@ function precheck(
     return { kind: 'suppressed', reason: 'STALE' };
   }
   return { recipientUserId: row.recipientUserId };
+}
+
+/**
+ * Held rows with the same key are told once. The record of a finding answer is its task, which can hold several
+ * findings with their own answers, so those rows are never merged.
+ */
+function digestKey(entry: {
+  id: string;
+  event_type: NotificationEventType;
+  source_entity_id: string | null;
+}): string {
+  const record =
+    entry.event_type === NotificationEventType.WORKSHOP_FINDING_DECIDED
+      ? entry.id
+      : (entry.source_entity_id ?? entry.id);
+  return `${entry.event_type}:${record}`;
 }
 
 /** The end of the running quiet hours, or null outside them. Role defaults have none of their own. */

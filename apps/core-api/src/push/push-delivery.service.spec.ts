@@ -599,6 +599,26 @@ describe('PushDeliveryService', () => {
       });
     });
 
+    it('counts two finding answers on one task separately', async () => {
+      const answer = (id: string, decision: 'APPROVED' | 'DECLINED') => ({
+        ...held(id, NotificationEventType.WORKSHOP_FINDING_DECIDED, 'task-1'),
+        payload: { decision, taskId: 'task-1' },
+      });
+      const { service, prisma, gateway } = setupDigest([
+        answer('a', 'DECLINED'),
+        answer('b', 'APPROVED'),
+      ]);
+      prisma.pushPreference.findFirst.mockResolvedValue({
+        enabled_events: [NotificationEventType.WORKSHOP_FINDING_DECIDED],
+        quiet_start_min: 18 * 60,
+        quiet_end_min: 7 * 60,
+      });
+
+      await service.deliver(digest(), NOW, ENV_ON);
+
+      expect(gateway.sent[0].message.body).toBe('2 Befunde beantwortet');
+    });
+
     it('sends a single open message as itself, with its order link', async () => {
       const { service, gateway } = setupDigest([
         held('a', NotificationEventType.CUSTOMER_ESTIMATE_DECIDED),
