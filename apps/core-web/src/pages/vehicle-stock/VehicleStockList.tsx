@@ -232,7 +232,8 @@ export default function VehicleStockList() {
         accessorFn: (row) => row.listing_price_gross_eur ?? null,
         meta: { numeric: true, mobile: 'trailing' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('stockList.columns.price')} />
+          // Compact: the column menu would push the price out of view on a 768 px tablet.
+          <DataTableColumnHeader column={column} title={t('stockList.columns.price')} compact />
         ),
         cell: ({ row }) =>
           row.original.listing_price_gross_eur == null ? emDash : formatCurrency(row.original.listing_price_gross_eur),
