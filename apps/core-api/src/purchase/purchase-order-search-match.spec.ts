@@ -46,7 +46,7 @@ describe('purchase order search rules (AUT-3296)', () => {
     expect(matchFuzzy('oil filtr', FIELDS)).not.toBeNull();
   });
 
-  it.each(['PO-2026-0003', 'LS-4712', 'Bosch', 'Mahel 9999', 'Mxhxl', '-'])(
+  it.each(['PO-2026-0003', 'LS-4712', 'Bosch', 'Mahel 9999', 'Mxhxl', '#'])(
     'WHEN "%s" is searched THEN neither literal nor similarity matching hits',
     (query) => {
       expect(matchLiteral(query, FIELDS)).toBeNull();
@@ -78,6 +78,31 @@ describe('purchase order search rules (AUT-3296)', () => {
     'WHEN %s is searched as "%s" THEN separators do not decide',
     (value, query) => {
       expect(matchLiteral(query, [{ value }])).not.toBeNull();
+    },
+  );
+
+  it.each([
+    ['PO-2026-0261', 'PO-2026-0260'],
+    ['PO-2026-0261', 'PO 2026 0260'],
+    ['PO-2026-1000', 'PO-2026-0261'],
+    ['PO-2026-0200', 'PO-2026-2602'],
+    ['WO-2026-0261', 'WO-2026-0260'],
+    ['LS-2101', 'LS-10-1'],
+    ['LS-2101', 'LS 10 1'],
+    ['PO-2026-0001', 'PO 2026 2026'],
+    ['PO-2026-0261', '0260'],
+  ])(
+    'WHEN only another number is %s THEN "%s" does not match it',
+    (value, query) => {
+      expect(matchLiteral(query, [{ value }])).toBeNull();
+    },
+  );
+
+  it.each(['%', '_'])(
+    'WHEN the input is only "%s" THEN it is looked up as written',
+    (symbol) => {
+      expect(matchLiteral(symbol, [{ value: 'PCT-%_1' }])).not.toBeNull();
+      expect(matchLiteral(symbol, [{ value: 'PO-2026-0002' }])).toBeNull();
     },
   );
 

@@ -24,7 +24,7 @@ export interface SearchField {
   /** Already shown on the hit (order number, supplier), so it needs no "why" hint. */
   visible?: boolean;
   /** Filled on first use: rows that share a value share the field, so it is folded once. */
-  form?: SearchForm;
+  segments?: SearchForm[];
 }
 
 /**
@@ -60,57 +60,101 @@ const formOf = (value: string): SearchForm => ({
     .replace(/[^\p{L}\p{N}]/gu, ''),
 });
 
+const SEPARATORS = /[^\p{L}\p{M}\p{N}]+/u;
+
 function searchWords(query: string): SearchWord[] {
   return query.split(/\s+/).flatMap((word) => {
-    const parts = word
-      .split(/[^\p{L}\p{M}\p{N}]+/u)
-      .filter(Boolean)
-      .map(formOf);
+    const parts = word.split(SEPARATORS).filter(Boolean).map(formOf);
     return parts.length > 0 ? [{ ...formOf(word), parts }] : [];
   });
 }
 
-const fieldForm = (field: SearchField): SearchForm =>
-  (field.form ??= formOf(field.value));
+/** The value at its own separators: "PO-2026-0261" is "po", "2026", "0261". */
+const segmentsOf = (field: SearchField): SearchForm[] =>
+  (field.segments ??= field.value
+    .split(SEPARATORS)
+    .filter(Boolean)
+    .map(formOf));
 
-const includes = (text: SearchForm, part: SearchForm): boolean =>
-  text.folded.includes(part.folded) || text.plain.includes(part.plain);
+/**
+ * The segments a text covers without separators: it lies inside one segment or starts where a segment starts, so
+ * "0260" is not found in "2026-0261". Null when it is not there or a segment already serves another word.
+ */
+function runOf(
+  segments: SearchForm[],
+  text: SearchForm,
+  used?: Set<number>,
+): number[] | null {
+  for (const key of ['folded', 'plain'] as const) {
+    const owners = segments.flatMap((segment, index) =>
+      Array<number>(segment[key].length).fill(index),
+    );
+    const joined = segments.map((segment) => segment[key]).join('');
+    for (
+      let at = joined.indexOf(text[key]);
+      at >= 0 && at < owners.length;
+      at = joined.indexOf(text[key], at + 1)
+    ) {
+      const first = owners[at];
+      const last = owners[at + text[key].length - 1];
+      if (first !== last && owners[at - 1] === first) continue;
+      const covered = Array.from(
+        { length: last - first + 1 },
+        (_, i) => first + i,
+      );
+      if (!covered.some((index) => used?.has(index))) return covered;
+    }
+  }
+  return null;
+}
 
-function isTypoOf(word: string, value: string): boolean {
+function isTypoOf(word: string, token: string): boolean {
   if (word.length < MIN_TYPO_WORD_LENGTH || /\p{N}/u.test(word)) return false;
-  return foldSearchText(value)
-    .split(/[^\p{L}\p{N}]+/u)
-    .some((token) => token !== '' && withinOneEdit(word, token));
+  return withinOneEdit(word, token);
 }
 
-/** The word as written, or all its parts inside the same value, so "PO-106" finds "PO-2026-0106" like "PO 106". */
-function containsWord(word: SearchWord, field: SearchField): boolean {
-  const text = fieldForm(field);
-  return (
-    includes(text, word) || word.parts.every((part) => includes(text, part))
-  );
-}
-
-function resemblesWord(word: SearchWord, field: SearchField): boolean {
-  const text = fieldForm(field);
-  return (
-    containsWord(word, field) ||
-    word.parts.every(
-      (part) => includes(text, part) || isTypoOf(part.folded, field.value),
-    )
-  );
+/**
+ * The segments of a value that a word takes: the word as written, or each of its parts in its own segment (digit groups
+ * in order), so "PO-106" finds "PO-2026-0106" like "PO 106". With `similar`, a part may be one edit away from a segment.
+ */
+function claim(
+  word: SearchWord,
+  field: SearchField,
+  used: Set<number>,
+  similar: boolean,
+): number[] | null {
+  const segments = segmentsOf(field);
+  const whole = runOf(segments, word, used);
+  if (whole) return whole;
+  const taken: number[] = [];
+  // The groups of a number keep their order; name parts ("Parts-Hella") may come in any.
+  const inOrder = word.parts.some((part) => /\p{N}/u.test(part.plain));
+  for (const part of word.parts) {
+    const from = inOrder ? (taken.at(-1) ?? -1) + 1 : 0;
+    const next = segments.findIndex(
+      (segment, index) =>
+        index >= from &&
+        !used.has(index) &&
+        !taken.includes(index) &&
+        (segment.folded.includes(part.folded) ||
+          segment.plain.includes(part.plain) ||
+          (similar && isTypoOf(part.folded, segment.folded))),
+    );
+    if (next < 0) return null;
+    taken.push(next);
+  }
+  return taken;
 }
 
 function phraseTier(
-  text: SearchForm,
+  segments: SearchForm[],
   phrase: SearchForm,
 ): PurchaseOrderMatchTier | null {
-  if (!includes(text, phrase)) return null;
-  if (text.folded === phrase.folded || text.plain === phrase.plain) {
-    return 'exact';
-  }
-  return text.folded.startsWith(phrase.folded) ||
-    text.plain.startsWith(phrase.plain)
+  if (!runOf(segments, phrase)) return null;
+  const folded = segments.map((segment) => segment.folded).join('');
+  const plain = segments.map((segment) => segment.plain).join('');
+  if (folded === phrase.folded || plain === phrase.plain) return 'exact';
+  return folded.startsWith(phrase.folded) || plain.startsWith(phrase.plain)
     ? 'prefix'
     : 'contains';
 }
@@ -125,7 +169,7 @@ function reasonOf(fields: SearchField[]): string | null {
 function matchPhrase(query: string, fields: SearchField[]): FieldsMatch | null {
   const phrase = formOf(query);
   const found = fields.flatMap((field) => {
-    const tier = phraseTier(fieldForm(field), phrase);
+    const tier = phraseTier(segmentsOf(field), phrase);
     return tier ? [{ field, tier }] : [];
   });
   if (found.length === 0) return null;
@@ -138,17 +182,46 @@ function matchPhrase(query: string, fields: SearchField[]): FieldsMatch | null {
   return { tier: best.tier, reason: reasonOf([best.field]) };
 }
 
-/** Every word somewhere in the values; visible values are preferred, so they need no hint. */
+/**
+ * Every word somewhere in the values, each on segments of its own; visible values are preferred, so they need no
+ * hint. Long words choose first, so a short one cannot take their place.
+ */
 function matchWords(
   words: SearchWord[],
   fields: SearchField[],
-  hits: (word: SearchWord, field: SearchField) => boolean,
+  similar: boolean,
 ): SearchField[] | null {
   const ordered = [...fields].sort(
     (a, b) => Number(b.visible ?? false) - Number(a.visible ?? false),
   );
-  const used = words.map((word) => ordered.find((field) => hits(word, field)));
-  return used.every((field) => field !== undefined) ? used : null;
+  const taken = new Map<SearchField, Set<number>>();
+  const found = new Map<SearchWord, SearchField>();
+  for (const word of [...words].sort(
+    (a, b) => b.plain.length - a.plain.length,
+  )) {
+    const hit = ordered.some((field) => {
+      const used = taken.get(field) ?? new Set<number>();
+      const covered = claim(word, field, used, similar);
+      if (!covered) return false;
+      taken.set(field, new Set([...used, ...covered]));
+      found.set(word, field);
+      return true;
+    });
+    if (!hit) return null;
+  }
+  return words.map((word) => found.get(word)!);
+}
+
+/** An input without a letter or digit ("%", "_") is looked up as written. */
+function matchSymbols(
+  query: string,
+  fields: SearchField[],
+): FieldsMatch | null {
+  const symbols = query.trim();
+  const found = symbols
+    ? fields.find((field) => field.value.includes(symbols))
+    : undefined;
+  return found ? { tier: 'contains', reason: reasonOf([found]) } : null;
 }
 
 /** Literal match of the query against the values, null when there is none. */
@@ -157,10 +230,10 @@ export function matchLiteral(
   fields: SearchField[],
 ): FieldsMatch | null {
   const words = searchWords(query);
-  if (words.length === 0) return null;
+  if (words.length === 0) return matchSymbols(query, fields);
   const phrase = matchPhrase(query, fields);
   if (phrase) return phrase;
-  const used = matchWords(words, fields, containsWord);
+  const used = matchWords(words, fields, false);
   return used ? { tier: 'words', reason: reasonOf(used) } : null;
 }
 
@@ -171,6 +244,6 @@ export function matchFuzzy(
 ): FieldsMatch | null {
   const words = searchWords(query);
   if (words.length === 0) return null;
-  const used = matchWords(words, fields, resemblesWord);
+  const used = matchWords(words, fields, true);
   return used ? { tier: 'fuzzy', reason: reasonOf(used) } : null;
 }

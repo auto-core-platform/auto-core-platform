@@ -81,4 +81,31 @@ describe('searchPurchaseOrders (AUT-3296)', () => {
       expect(hits.every((hit) => hit.fuzzy === fuzzy)).toBe(true);
     },
   );
+
+  it.each([
+    ['PO-2026-0260', ['po-0']],
+    ['PO 2026 0260', ['po-0']],
+    ['PO-106', ['po-3']],
+  ])(
+    'WHEN "%s" is searched THEN only that order number is found',
+    async (query, ids) => {
+      const numbers = [
+        'PO-2026-0260',
+        'PO-2026-0261',
+        'PO-2026-0002',
+        'PO-2026-0106',
+      ];
+      const { db } = fakeDb({
+        purchaseOrder: orders(4).map((order, i) => ({
+          ...order,
+          order_number: numbers[i],
+        })),
+        vendor: [{ id: 'v-1', name: 'Hella Licht' }],
+      });
+
+      const hits = await searchPurchaseOrders(db, scope, query);
+
+      expect(hits.map((hit) => hit.id)).toEqual(ids);
+    },
+  );
 });
