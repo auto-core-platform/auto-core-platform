@@ -150,9 +150,11 @@ export function useExpiredReservationGate({
   const buyerId = buyer?.id
   const driverId = sale?.financing?.driver_customer_id
   const reservation = locked ? null : blockingExpiredReservation(vehicle, buyerId, driverId, viennaToday())
+  const { t } = useTranslation('vehicleStock')
+  const pendingReason = reservation ? t('reservation.expiredSale.pending', { name: reservation.name }) : null
   // Another buyer is another question.
   const notice = reservation && vehicle ? (
     <ExpiredReservationNotice key={buyerId} vehicle={vehicle} reservation={reservation} />
   ) : null
-  return { editable: !locked && reservation === null, notice }
+  return { editable: !locked && reservation === null, notice, pendingReason }
 }

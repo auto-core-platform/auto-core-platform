@@ -1,6 +1,7 @@
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import VehicleSalePage from './VehicleSalePage'
@@ -1664,5 +1665,53 @@ describe('VehicleSalePage contract date before the invoice (AUT-3582)', () => {
     expect(button.hasAttribute('disabled')).toBe(blocked)
     expect(screen.queryByText(deVehicleStock.sale.contractDateMissing) !== null).toBe(blocked)
     expect(screen.getByRole('textbox', { name: deVehicleStock.sale.contractDate })).toBeRequired()
+  })
+})
+
+describe('leaving a new sale held back by an expired reservation (AUT-3596)', () => {
+  const reserved = {
+    ...stockVehicle,
+    stock_status: 'RESERVED',
+    reserved_for_customer_id: 'cust-susi',
+    reserved_for_customer: { id: 'cust-susi', first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+    reserved_until: '2020-01-01',
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: undefined })
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: reserved })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.usePatchVehicleStock).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+  })
+  afterEach(cleanup)
+
+  it('WHEN the question is cancelled and the filled sale is left THEN the leave dialog asks', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
+          <Link to="/elsewhere">Leave page</Link>
+          <Routes>
+            <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
+            <Route path="/elsewhere" element={<p>Left</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Pick other buyer' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deVehicleStock.reservation.cancel }))
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.salePriceGross), { target: { value: '15000' } })
+
+    fireEvent.click(screen.getByRole('link', { name: 'Leave page' }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(deVehicleStock.purchase.leave.title)
+    expect(dialog).toHaveTextContent('Reservierung für Susi Sorglos zuerst aufheben.')
+    expect(screen.queryByText('Left')).not.toBeInTheDocument()
+    expect(createSale).not.toHaveBeenCalled()
   })
 })

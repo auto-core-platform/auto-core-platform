@@ -25,5 +25,10 @@ export function useReservationGatedAutosave({
     enabled: reservation.editable && form.hasRequiredFacts && form.garantie.valid,
     onCreated: form.adoptSale,
   })
-  return { draft, reservationNotice: reservation.notice }
+  // A new sale held back is stored nowhere, and the autosave only reports edits of a stored one: leaving must ask.
+  const heldReason = !draft.saleId && form.hasRequiredFacts ? reservation.pendingReason : null
+  return {
+    draft: heldReason ? { ...draft, hasUnsavableEdit: () => true, failureReason: heldReason } : draft,
+    reservationNotice: reservation.notice,
+  }
 }
