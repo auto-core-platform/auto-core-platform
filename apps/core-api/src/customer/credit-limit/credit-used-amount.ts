@@ -72,12 +72,16 @@ async function openSalesOrders(
   const orders = await db.salesOrder.findMany({
     where: {
       tenant_id: tenantId,
-      customer_id: payerId,
       status: { in: CONFIRMED_SALES_ORDERS },
       ...(excludeSalesOrderId ? { id: { not: excludeSalesOrderId } } : {}),
-      OR: [
-        { invoice: { is: null } },
-        { invoice: { is: { status: { notIn: ISSUED_INVOICES } } } },
+      AND: [
+        ordersPaidByWhere(payerId) as Prisma.SalesOrderWhereInput,
+        {
+          OR: [
+            { invoice: { is: null } },
+            { invoice: { is: { status: { notIn: ISSUED_INVOICES } } } },
+          ],
+        },
       ],
     },
     select: {

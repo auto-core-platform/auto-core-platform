@@ -239,6 +239,7 @@
         "dateRange": "A date is not possible – check the year",
         "dueBeforeDate": "Due date before issue date"
       },
+      "billedFor": "for {{name}}",
       "editCustomer": "Edit customer",
       "recipientUidHint": "Above €10,000 gross, the invoice needs the company's VAT ID."
     }
@@ -382,9 +383,26 @@
         "priceMissing": "Price missing",
         "field": "{{field}}: {{reason}}",
         "saveFailed": "Saving failed"
+      },
+      "billTo": {
+        "title": "Bill to",
+        "self": "Customer",
+        "change": "Change recipient",
+        "search": "Search customer…",
+        "loading": "Loading…",
+        "empty": "No results",
+        "clear": "Remove recipient",
+        "saved": "Recipient saved",
+        "saveException": "Save with exception",
+        "blocked": "Recipient is blocked"
       }
     },
     "create": {
+      "payerBlock": {
+        "customerPays": "Customer pays",
+        "ownerReason": "Choose another payer or give an exception",
+        "otherReason": "Choose another payer to save"
+      },
       "backAria": "Go back",
       "title": "New Sales Order",
       "description": "Create a draft order for a customer.",

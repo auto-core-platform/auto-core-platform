@@ -62646,6 +62646,62 @@
           "name"
         ]
       },
+      "InvoiceOrderingCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerType"
+              }
+            ]
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "first_name",
+          "last_name"
+        ]
+      },
+      "InvoiceSalesOrderRefDto": {
+        "type": "object",
+        "properties": {
+          "order_number": {
+            "type": "string",
+            "example": "SO-2026-1001"
+          },
+          "invoice_only": {
+            "type": "boolean",
+            "description": "Sales orders only: hidden carrier of an invoice without an order."
+          },
+          "customer": {
+            "description": "Ordering customer of the sales order (detail only).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderingCustomerDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order_number"
+        ]
+      },
       "InvoiceOrderRefDto": {
         "type": "object",
         "properties": {
@@ -62987,7 +63043,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -63497,7 +63553,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -64042,7 +64098,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -74142,6 +74198,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "billToCustomerId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
+          },
           "notes": {
             "type": "string"
           },
@@ -74308,6 +74370,20 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/VehicleResponseDto"
+              }
+            ]
+          },
+          "bill_to_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill_to_customer": {
+            "nullable": true,
+            "description": "Invoice recipient, when it is not the ordering customer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
           },
@@ -74509,6 +74585,12 @@
           "vehicle_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "billToCustomerId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
           },
           "notes": {
             "type": "string"

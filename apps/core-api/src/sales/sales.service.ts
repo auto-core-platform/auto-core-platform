@@ -305,7 +305,22 @@ export class SalesService {
         },
         vehicle: true,
         site: { select: { name: true } },
-        sales_order: { select: { order_number: true, invoice_only: true } },
+        // AUT-3337: the draft names the ordering customer when someone else is billed.
+        sales_order: {
+          select: {
+            order_number: true,
+            invoice_only: true,
+            customer: {
+              select: {
+                id: true,
+                type: true,
+                company_name: true,
+                first_name: true,
+                last_name: true,
+              },
+            },
+          },
+        },
         workshop_order: { select: { order_number: true } },
         eInvoiceDocument: { select: { id: true } },
         credit_notes,

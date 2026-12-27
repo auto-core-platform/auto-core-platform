@@ -4210,6 +4210,7 @@ model Customer {
   workshop_orders            WorkshopOrder[]                   @relation("WorkshopOrderCustomer")
   approver_workshop_orders   WorkshopOrder[]                   @relation("WorkshopOrderApprover")
   bill_to_workshop_orders    WorkshopOrder[]                   @relation("WorkshopOrderBillTo")
+  bill_to_sales_orders       SalesOrder[]                      @relation("SalesOrderBillTo")
   cost_bearer_payers         CostBearerPayer[]
   vehicle_purchases          VehiclePurchase[]                 @relation("VehiclePurchaseSeller")
   vehicle_sales              VehicleSale[]
@@ -6342,6 +6343,9 @@ model SalesOrder {
   order_number_search String? @default(dbgenerated())
   customer_id  String
   customer     Customer @relation(fields: [customer_id], references: [id])
+  /// AUT-3337: invoice recipient when it is not the ordering customer (leasing company, firm).
+  bill_to_customer_id String?
+  bill_to_customer    Customer? @relation("SalesOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
   vehicle_id   String?
   vehicle      Vehicle? @relation(fields: [vehicle_id], references: [id])
 
@@ -6371,6 +6375,7 @@ model SalesOrder {
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, bill_to_customer_id])
   @@index([tenant_id, site_id, createdAt, id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
   @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")

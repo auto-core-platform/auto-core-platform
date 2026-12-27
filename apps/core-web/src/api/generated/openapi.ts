@@ -20274,6 +20274,22 @@ export interface components {
             /** @example Graz */
             name: string;
         };
+        InvoiceOrderingCustomerDto: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["CustomerType"];
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+        };
+        InvoiceSalesOrderRefDto: {
+            /** @example SO-2026-1001 */
+            order_number: string;
+            /** @description Sales orders only: hidden carrier of an invoice without an order. */
+            invoice_only?: boolean;
+            /** @description Ordering customer of the sales order (detail only). */
+            customer?: components["schemas"]["InvoiceOrderingCustomerDto"];
+        };
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
@@ -20401,7 +20417,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -20607,7 +20623,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -20805,7 +20821,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -23754,6 +23770,11 @@ export interface components {
             customer_id: string;
             /** Format: uuid */
             vehicle_id?: string;
+            /**
+             * Format: uuid
+             * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
+             */
+            billToCustomerId?: Record<string, never> | null;
             notes?: string;
             items: components["schemas"]["CreateSalesOrderItemDto"][];
         };
@@ -23799,6 +23820,9 @@ export interface components {
             customer: components["schemas"]["CustomerResponseDto"];
             vehicle_id?: string | null;
             vehicle?: components["schemas"]["VehicleResponseDto"] | null;
+            bill_to_customer_id?: string | null;
+            /** @description Invoice recipient, when it is not the ordering customer. */
+            bill_to_customer?: components["schemas"]["CustomerResponseDto"] | null;
             /** @description A server price differs from the one the client sent. */
             price_changed?: boolean;
             id: string;
@@ -23868,6 +23892,11 @@ export interface components {
             customer_id?: string;
             /** Format: uuid */
             vehicle_id?: string;
+            /**
+             * Format: uuid
+             * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
+             */
+            billToCustomerId?: Record<string, never> | null;
             notes?: string;
             items?: components["schemas"]["UpdateSalesOrderItemDto"][];
             /** @description AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged. */
