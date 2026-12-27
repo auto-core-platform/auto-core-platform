@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
+import { PaymentDeliveryNotice } from './PaymentDeliveryNotice'
 import { isSettleableStatus, settlementState, settlementVisibility } from './invoice-settlement-state'
 import { RegisterPaymentButton } from './register-payment/RegisterPaymentButton'
 import { useRegisterInvoice } from './register-payment/use-register-invoice'
@@ -309,6 +310,7 @@ function InvoiceSettlementActionsBody({
         ) : null}
         {showCancel && signedNormal ? <CancelReceiptButton invoiceId={invoiceId} access={access} receiptId={signedNormal.id} /> : null}
       </div>
+      <PaymentDeliveryNotice key={invoiceId} phase={form.phase} onCancel={form.cancelQueued} />
     </div>
   )
 }

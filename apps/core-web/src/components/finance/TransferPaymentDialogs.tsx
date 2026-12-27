@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { PaymentCancelledError, PaymentDeliveryError } from '@/api/payment-delivery'
 import {
   useRecordTransferPayment,
   useReverseExternalSettlement,
@@ -30,6 +31,7 @@ import {
   transferAmountPrefill,
   transferBlocker,
 } from './transfer-payment-form'
+import { PaymentDeliveryNotice } from './PaymentDeliveryNotice'
 import { ReversalDateField } from './reversal-date-field'
 import { chosenReversalDate } from './reversal-date'
 import { guardDateSave } from '@/components/ui/date-guard'
@@ -63,13 +65,18 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
     const parsed = parseTransferAmount(amount)
     if (blocker || !parsed || flight.isBusy()) return
     void flight.run(async () => {
+      let confirmed: boolean | undefined
       try {
-        await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim(), ...(fromFinancer ? { fromFinancer } : {}) })
+        const result = await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim(), ...(fromFinancer ? { fromFinancer } : {}) })
+        confirmed = result?.confirmedAfterLostReply
       } catch (error) {
-        toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
+        if (error instanceof PaymentCancelledError) return
+        toast.error(
+          error instanceof PaymentDeliveryError ? t(error.i18nKey) : getErrorMessage(error, t('settlement.transfer.failed')),
+        )
         return
       }
-      toast.success(t('settlement.transfer.recorded'))
+      toast.success(t(confirmed ? 'settlement.delivery.confirmed' : 'settlement.transfer.recorded'))
       setAmount(null)
       setReference('')
       onOpenChange(false)
@@ -119,6 +126,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
             />
           </div>
         </div>
+        <PaymentDeliveryNotice phase={record.phase} onCancel={record.cancelQueued} />
         <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
           <div className="flex flex-col gap-1 sm:items-end">
             <Button

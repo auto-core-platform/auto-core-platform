@@ -9,30 +9,20 @@ import { refreshReceivables } from '@/api/receivables-refresh'
 import { generateId } from '@/lib/id'
 import { createHttpError, getErrorMessage } from '@/lib/error-utils'
 import { invoiceKeys } from '@/api/sales'
+import { usePaymentDelivery } from '@/api/payment-delivery'
+import { SettlementMutationError, type SettlementMutationErrorKey } from '@/api/settlement-mutation-error'
 
 export type FiscalisationBlocker = 'ACP_COUNTRY' | 'ACP_VAT_RATE' | 'ACP_REGISTER_NOT_READY' | 'ACP_TEST_REGISTER'
 
-export type SettlementMutationErrorKey =
-  | 'settlement.errors.recordFailed'
-  | 'settlement.errors.reconcileFailed'
-  | 'settlement.errors.cancellationFailed'
-  | 'settlement.errors.missingIdempotencyKey'
-
-export class SettlementMutationError extends Error {
-  readonly i18nKey: SettlementMutationErrorKey
-
-  constructor(i18nKey: SettlementMutationErrorKey) {
-    super(i18nKey)
-    this.name = 'SettlementMutationError'
-    this.i18nKey = i18nKey
-  }
-}
+export { SettlementMutationError }
 
 const SETTLEMENT_HTTP_FALLBACK: Record<SettlementMutationErrorKey, string> = {
   'settlement.errors.recordFailed': 'Settlement failed',
   'settlement.errors.reconcileFailed': 'Reconciliation failed',
   'settlement.errors.cancellationFailed': 'Cancellation failed',
   'settlement.errors.missingIdempotencyKey': 'Missing settlement idempotency key',
+  'settlement.errors.notBooked': 'Payment not booked',
+  'settlement.errors.stateUnknown': 'Payment state unknown',
 }
 
 /** Throws with `response.data.code` preserved for `getErrorMessage`, or a finance fallback key. */
@@ -122,6 +112,8 @@ export type SettlementResponse = {
   invoiceCredit?: string
   payment: SettlementPaymentSummary | null
   bankPayments?: BankPaymentHistoryItem[]
+  /** Set by the client when the reply was lost and the server confirmed the booking (AUT-3340). */
+  confirmedAfterLostReply?: boolean
 }
 
 export const invoiceSettlementKeys = {
@@ -131,7 +123,7 @@ export const invoiceSettlementKeys = {
     [...invoiceKeys.detail(invoiceId), 'settlement', 'credit-offset-candidates'] as const,
 }
 
-async function fetchSettlement(invoiceId: string): Promise<SettlementResponse> {
+export async function fetchSettlement(invoiceId: string): Promise<SettlementResponse> {
   const response = await fetchWithAuth(`/api/invoices/${invoiceId}/settlement`, {
     credentials: 'include',
   })
@@ -182,7 +174,16 @@ export function useRecordSettlement(invoiceId: string) {
     data?.payment?.id,
   )
 
-  return useMutation({
+  const delivery = usePaymentDelivery()
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+    void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+    refreshReceivables(queryClient)
+  }
+
+  const mutation = useMutation({
+    // AUT-3340: offline is handled by the delivery, which says so instead of pausing silently.
+    networkMode: 'always',
     mutationKey: [...invoiceKeys.all, 'settlement', 'record'],
     mutationFn: async (input: {
       method: 'CASH' | 'CARD'
@@ -191,33 +192,41 @@ export function useRecordSettlement(invoiceId: string) {
       externalReceiptNumber?: string
       externalReceiptDate?: string
     }) => {
-      const response = await fetchWithAuth(`/api/invoices/${invoiceId}/settlement`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          idempotencyKey: idempotencyKeyRef.current,
-          method: input.method,
-          amount: input.amount,
-          externalReceiptNumber: input.externalReceiptNumber,
-          externalReceiptDate: input.externalReceiptDate,
-        }),
+      const idempotencyKey = idempotencyKeyRef.current
+      return delivery.deliver<SettlementResponse>({
+        idempotencyKey,
+        readState: () => fetchSettlement(invoiceId),
+        send: async () => {
+          const response = await fetchWithAuth(`/api/invoices/${invoiceId}/settlement`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              idempotencyKey,
+              method: input.method,
+              amount: input.amount,
+              externalReceiptNumber: input.externalReceiptNumber,
+              externalReceiptDate: input.externalReceiptDate,
+            }),
+          })
+          const body = (await response.json().catch(() => ({}))) as SettlementResponse & {
+            message?: string
+          }
+          throwIfSettlementResponseNotOk(response, body, 'settlement.errors.recordFailed')
+          return body
+        },
       })
-      const body = (await response.json().catch(() => ({}))) as SettlementResponse & {
-        message?: string
-      }
-      throwIfSettlementResponseNotOk(response, body, 'settlement.errors.recordFailed')
-      return body
     },
     onSuccess: (result) => {
       // The next part payment is a new request, even before the refetch arrives.
       idempotencyKeyRef.current = generateId()
-      void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
-      void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
-      refreshReceivables(queryClient)
+      refresh()
       return result
     },
+    // The page must show the true state after a failed or unconfirmed payment too.
+    onError: refresh,
   })
+  return { ...mutation, phase: delivery.phase, cancelQueued: delivery.cancel }
 }
 
 export function useReconcileSettlement(invoiceId: string, idempotencyKey: string | undefined) {

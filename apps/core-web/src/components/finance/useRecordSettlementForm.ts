@@ -20,7 +20,8 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
   const amount = settlementAmount(typedAmount, outstanding, i18n.language)
 
   const submit = (paymentMethod = method) => {
-    if (amount.blocker) return
+    // Enter in a field must not queue a second payment while one is on its way.
+    if (amount.blocker || record.isPending) return
     if (holdsForInvalidDate()) return
     if (needsExternalReceipt && (!externalNumber.trim() || !externalDate)) {
       toast.error(t('settlement.toast.externalFieldsRequired'))
@@ -60,6 +61,8 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
     setExternalDate,
     submit,
     isPending: record.isPending,
+    phase: record.phase,
+    cancelQueued: record.cancelQueued,
     canSubmit:
       !amount.blocker && (!needsExternalReceipt || Boolean(externalNumber.trim() && externalDate)),
   }

@@ -696,7 +696,9 @@
       "recordFailed": "Could not record the settlement.",
       "reconcileFailed": "Reconciliation failed.",
       "cancellationFailed": "Could not submit the cancellation.",
-      "missingIdempotencyKey": "Please reload the page before you can reconcile this settlement."
+      "missingIdempotencyKey": "Please reload the page before you can reconcile this settlement.",
+      "notBooked": "Not booked, please try again",
+      "stateUnknown": "State unknown – reload before taking payment again"
     },
     "toast": {
       "externalFieldsRequired": "External receipt number and date are required.",
@@ -704,6 +706,12 @@
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",
       "recorded": "Settlement recorded"
+    },
+    "delivery": {
+      "offline": "No connection – the payment is sent once the network is back",
+      "checking": "Reply missing – checking the payment",
+      "cancelled": "Payment not sent.",
+      "confirmed": "Payment is booked"
     },
     "externalReversal": {
       "title": "Reverse payment",
