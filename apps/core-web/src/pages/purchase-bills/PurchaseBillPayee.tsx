@@ -66,7 +66,7 @@ function IbanChangeWarning({ vendorId }: { vendorId: string }) {
     if (!change) return null
     const who = { date: formatDate(change.occurredAt), actor: change.actorEmail ?? t('vendors.detail.bank.unknownActor') }
     return (
-        <Alert className="border-warning/30 bg-warning/10 text-warning [&>svg]:text-warning">
+        <Alert className="border-warning text-warning [&>svg]:text-warning">
             <TriangleAlert className="h-4 w-4" aria-hidden="true" />
             <AlertDescription>
                 {change.oldValue === null
