@@ -1,6 +1,13 @@
 import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockInventoryItem, createMockListResponse, createMockSalesOrder, createMockVehicle } from './utils/mock-factories'
+import {
+  createMockCreditNote,
+  createMockInventoryItem,
+  createMockInvoiceCreditContext,
+  createMockListResponse,
+  createMockSalesOrder,
+  createMockVehicle,
+} from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
@@ -270,4 +277,52 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   })
+})
+
+/** Pixels by which anything in the invoice card reaches past the card's padding. */
+const invoiceCardOverflow = (page: Page) =>
+  page.getByTestId('sales-order-invoice-card').evaluate((card) => {
+    const content = card.lastElementChild!
+    const inner = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
+    return Math.round(Math.max(...[...content.querySelectorAll('*')].map((child) => child.getBoundingClientRect().right)) - inner)
+  })
+
+test.describe('Invoice card of a stored sales order (AUT-3375)', () => {
+  for (const width of [1280, 1440]) {
+    test(`WHEN an invoiced order with a credit note opens at ${width}px THEN the invoice card holds its button and credit note`, async ({ page }, testInfo) => {
+      const problems = trackErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      await mockShell(page)
+      const invoiced = {
+        ...editableOrder,
+        id: 'so-lines-3',
+        status: 'INVOICED',
+        invoice: { id: 'inv-lines-3', invoice_number: 'RE-2026-0085', draft_number: 'RE-D-85', status: 'FINALIZED' },
+      }
+      const note = createMockCreditNote({ id: 'cn-lines-3', originalInvoiceId: 'inv-lines-3', totalGross: '232.80' })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${invoiced.id}`), (route) => route.fulfill({ json: invoiced }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-lines-3'), (route) =>
+        route.fulfill({
+          json: {
+            ...invoiced.invoice,
+            date: '2026-01-15', total_net: '804.00', total_tax: '160.80', total_gross: '964.80', items: [], customer: invoiced.customer,
+            paid_amount: '0.00', outstanding_amount: '732.00', credited_amount: '232.80',
+          },
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-lines-3/credit-notes'), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext({ coverageStatus: 'PARTIALLY_CREDITED', creditNotes: [note] }) }),
+      )
+      await new AutoCorePage(page, invoiced.order_number).navigate(`/sales-orders/${invoiced.id}`)
+
+      const card = page.getByTestId('sales-order-invoice-card')
+      await expect(card.getByRole('button', { name: deSales.orders.detail.return })).toBeVisible()
+      await expect(card.locator('a[href="/finance/credit-notes/cn-lines-3"]')).toBeVisible()
+      await expect.poll(() => invoiceCardOverflow(page)).toBeLessThanOrEqual(0)
+      await expectNoPageScroll(page)
+      expect(problems).toEqual([])
+      await testInfo.attach(`sales-order-detail-invoice-card-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 })

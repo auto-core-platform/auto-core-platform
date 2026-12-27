@@ -94,7 +94,7 @@ function InvoiceReturn({ orderId, state }: { orderId: string; state: OrderInvoic
         record={record}
         runContext={context}
         access={access}
-        className="max-sm:min-h-11"
+        className="h-auto min-h-10 max-w-full whitespace-normal max-sm:min-h-11"
       />
       {needsOthers ? <p className="text-xs text-muted-foreground">{t('orders.detail.returnGuidance')}</p> : null}
     </>
@@ -122,7 +122,7 @@ export function SalesOrderInvoiceCard({ orderId, invoice }: { orderId: string; i
           </div>
         ) : null}
         {creditNotes.length > 0 ? (
-          <div className="space-y-2">
+          <div className="space-y-2" data-slot="credit-notes">
             <h3 className="text-sm font-medium">{t('invoices.detail.relatedCreditNotes')}</h3>
             <CreditNoteRows creditNotes={creditNotes} stacked />
           </div>
