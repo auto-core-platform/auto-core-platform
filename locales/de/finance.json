@@ -1175,6 +1175,12 @@
     "locked": "Dieser Tag ist gesperrt"
   },
   "purchaseBills": {
+    "leave": {
+      "title": "Rechnung verwerfen?",
+      "message": "Die Eingaben sind noch nicht gespeichert.",
+      "stay": "Weiter bearbeiten",
+      "discard": "Verwerfen"
+    },
     "history": {
       "title": "Verlauf",
       "created": "Angelegt am {{date}} von {{user}}",

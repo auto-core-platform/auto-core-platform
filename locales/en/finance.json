@@ -1175,6 +1175,12 @@
     "locked": "This day is locked"
   },
   "purchaseBills": {
+    "leave": {
+      "title": "Discard bill?",
+      "message": "Your entries are not saved yet.",
+      "stay": "Keep editing",
+      "discard": "Discard"
+    },
     "history": {
       "title": "History",
       "created": "Created on {{date}} by {{user}}",
