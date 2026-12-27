@@ -2,7 +2,6 @@ import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
-  useRecordTransferPayment,
   useReverseExternalSettlement,
   useReverseTransferPayment,
 } from '@/api/useTransferPayments'
@@ -36,8 +35,7 @@ import { guardDateSave } from '@/components/ui/date-guard'
 import { getFieldIssueMessage } from '@/api/api-error'
 import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { PaymentWarningDialog } from './PaymentWarningDialog'
-import { readPaymentWarnings, type PaymentWarning } from './payment-checks'
-import { useSingleFlight } from '@/components/workshop/use-single-flight'
+import { useTransferBooking } from './useTransferBooking'
 
 type RecordProps = {
   invoiceId: string
@@ -52,42 +50,24 @@ type RecordProps = {
 export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange, fromFinancer }: RecordProps) {
   const { t } = useTranslation('finance')
   const ids = { amount: useId(), reference: useId(), reason: useId(), dateError: useId() }
-  const [warnings, setWarnings] = useState<PaymentWarning[] | null>(null)
   const today = todayInputValue()
   const [date, setDate] = useState(today)
   const [typedAmount, setAmount] = useState<string | null>(null)
   const amount = typedAmount ?? transferAmountPrefill(outstanding)
   const [reference, setReference] = useState('')
-  const record = useRecordTransferPayment(invoiceId)
   const blocker = transferBlocker({ date, amount, reference }, today, outstanding)
   const reason = blocker ? t(`settlement.transfer.disabled.${blocker}`) : null
-
-  const flight = useSingleFlight()
   const dateError = date > today ? getFieldIssueMessage('TRANSFER_DATE_IN_FUTURE') : null
+  const booking = useTransferBooking(invoiceId, () => {
+    setAmount(null)
+    setReference('')
+    onOpenChange(false)
+  })
 
-  const submit = (confirmWarnings = false) => {
+  const submit = () => {
     const parsed = parseTransferAmount(amount)
-    if (blocker || !parsed || flight.isBusy()) return
-    void flight.run(async () => {
-      try {
-        await record.mutateAsync({
-          bookingDate: date,
-          amount: parsed,
-          reference: reference.trim(),
-          ...(fromFinancer ? { fromFinancer } : {}),
-          ...(confirmWarnings ? { confirmWarnings } : {}),
-        })
-      } catch (error) {
-        const asked = readPaymentWarnings(error)
-        if (asked) setWarnings(asked)
-        else toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
-        return
-      }
-      toast.success(t('settlement.transfer.recorded'))
-      setAmount(null)
-      setReference('')
-      onOpenChange(false)
-    })
+    if (blocker || !parsed) return
+    booking.book({ bookingDate: date, amount: parsed, reference: reference.trim(), ...(fromFinancer ? { fromFinancer } : {}) })
   }
 
   return (
@@ -138,9 +118,9 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
           <div className="flex flex-col gap-1 sm:items-end">
             <Button
               className="min-h-11"
-              disabled={Boolean(blocker) || record.isPending}
+              disabled={Boolean(blocker) || booking.isPending}
               aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
-              onClick={guardDateSave(() => submit())}
+              onClick={guardDateSave(submit)}
             >
               {t('settlement.transfer.submit')}
             </Button>
@@ -148,14 +128,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
           </div>
         </DialogFooter>
       </DialogContent>
-      <PaymentWarningDialog
-        warnings={warnings}
-        onCancel={() => setWarnings(null)}
-        onConfirm={() => {
-          setWarnings(null)
-          submit(true)
-        }}
-      />
+      <PaymentWarningDialog {...booking.warningDialog} />
     </Dialog>
   )
 }

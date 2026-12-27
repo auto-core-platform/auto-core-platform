@@ -69,9 +69,10 @@ function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm
 
 function ExternalReceiptFields({ form }: { form: ReturnType<typeof useRecordSettlementForm> }) {
   const { t } = useTranslation('finance')
-  const { number: numberId, date: dateId } = form.fieldIds
-  const numberError = form.numberIssue ? getFieldIssueMessage(form.numberIssue) : null
-  const dateError = form.dateIssue ? getFieldIssueMessage(form.dateIssue) : null
+  const { receipt } = form
+  const { number: numberId, date: dateId } = receipt.ids
+  const numberError = receipt.numberIssue ? getFieldIssueMessage(receipt.numberIssue) : null
+  const dateError = receipt.dateIssue ? getFieldIssueMessage(receipt.dateIssue) : null
 
   return (
     <>
@@ -83,8 +84,8 @@ function ExternalReceiptFields({ form }: { form: ReturnType<typeof useRecordSett
           maxLength={40}
           aria-required
           {...fieldInvalidProps(`${numberId}-error`, numberError)}
-          value={form.externalNumber}
-          onChange={(event) => form.setExternalNumber(event.target.value)}
+          value={receipt.number}
+          onChange={(event) => receipt.setNumber(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') form.submit()
           }}
@@ -99,8 +100,8 @@ function ExternalReceiptFields({ form }: { form: ReturnType<typeof useRecordSett
           <DateField
             id={dateId}
             className="h-9"
-            value={form.externalDate}
-            onChange={form.setExternalDate}
+            value={receipt.date}
+            onChange={receipt.setDate}
             maxDate={todayInputValue()}
             {...fieldInvalidProps(`${dateId}-error`, dateError)}
           />
@@ -318,11 +319,7 @@ function FiscalisationGate(props: InvoiceSettlementActionsBodyProps) {
   return (
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
       {blocked ? <SettlementBlockedNotice blocker={blocked} /> : null}
-      <PaymentWarningDialog
-        warnings={props.form.warnings}
-        onCancel={props.form.dismissWarnings}
-        onConfirm={props.form.confirmWarnings}
-      />
+      <PaymentWarningDialog {...props.form.warningDialog} />
       <InvoiceSettlementActionsBody {...props} showRecord={props.showRecord && !blocked} />
     </div>
   )
