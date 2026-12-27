@@ -8283,6 +8283,18 @@
         "existingVendorName"
       ]
     },
+    "VENDOR_ARTICLE_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_ARTICLE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_ARTICLE_PART_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_BANK_CONFIRMATION_REQUIRED": {
       "public": true,
       "params": []

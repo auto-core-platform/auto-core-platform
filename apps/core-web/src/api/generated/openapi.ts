@@ -2730,7 +2730,7 @@ export interface paths {
         };
         get: operations["VendorController_getArticles"];
         put?: never;
-        post?: never;
+        post: operations["VendorArticleController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2767,6 +2767,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{id}/articles/{articleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["VendorArticleController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["VendorArticleController_update"];
         trace?: never;
     };
     "/api/sales/invoices": {
@@ -20632,6 +20648,8 @@ export interface components {
             vendor_article_no: string;
             /** @example 45.5 */
             last_cost?: number | null;
+            /** Format: date-time */
+            last_cost_at?: string | null;
             /** @example 89.9 */
             last_rrp?: number | null;
             catalog_item?: components["schemas"]["VendorArticleCatalogItemDto"];
@@ -20688,6 +20706,16 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             confirmation: components["schemas"]["VendorBankConfirmationResponseDto"] | null;
+        };
+        CreateVendorArticleDto: {
+            vendorArticleNo?: string;
+            lastCost?: number | null;
+            /** Format: uuid */
+            catalogItemId: string;
+        };
+        UpdateVendorArticleDto: {
+            vendorArticleNo?: string;
+            lastCost?: number | null;
         };
         /**
          * @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.
@@ -44655,7 +44683,9 @@ export interface operations {
     };
     VendorController_getArticles: {
         parameters: {
-            query?: never;
+            query?: {
+                catalogItemId?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -44670,6 +44700,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorArticleResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorArticleController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVendorArticleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorArticleResponseDto"];
                 };
             };
         };
@@ -44717,6 +44772,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorBankChangeResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorArticleController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                articleId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VendorArticleController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                articleId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVendorArticleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorArticleResponseDto"];
                 };
             };
         };

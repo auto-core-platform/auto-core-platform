@@ -3806,5 +3806,26 @@
       "removeWrong": "Falsches Teil {{number}} entfernen",
       "addWrong": "Falsches Teil erfassen"
     }
+  },
+  "vendorArticles": {
+    "actions": "Aktionen",
+    "assign": "Artikel zuordnen",
+    "edit": "Artikel ändern",
+    "editNamed": "{{name}} ändern",
+    "remove": "Zuordnung entfernen",
+    "removeNamed": "{{name}} entfernen",
+    "removeConfirm": "Entfernen",
+    "save": "Speichern",
+    "part": "Teil",
+    "partSearch": "Teil suchen",
+    "changePart": "Anderes Teil",
+    "noPart": "Kein Teil gefunden",
+    "cost": "EK netto",
+    "choosePart": "Teil auswählen",
+    "invalidCost": "EK ungültig, z. B. 12,50",
+    "empty": "Noch leer. Wareneingang buchen oder Artikel zuordnen.",
+    "requestFailed": "Speichern fehlgeschlagen",
+    "hintNumber": "Lieferanten-Nr. {{number}}",
+    "hintCost": "Letzter EK {{price}}"
   }
 }

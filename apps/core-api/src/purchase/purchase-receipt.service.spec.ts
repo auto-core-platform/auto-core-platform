@@ -51,6 +51,10 @@ describe('PurchaseReceiptService', () => {
       updateMany: jest.fn(),
       create: jest.fn(),
     },
+    vendorArticle: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      createMany: jest.fn(),
+    },
     inventoryStock: {
       findFirst: jest.fn(),
     },

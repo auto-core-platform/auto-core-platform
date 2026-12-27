@@ -25,7 +25,11 @@ export async function restoreVendorArticles(
       last_cost: snapshot.written_cost,
     };
     if (snapshot.previous) {
-      await tx.vendorArticle.updateMany({ where, data: snapshot.previous });
+      await tx.vendorArticle.updateMany({
+        where,
+        // The date of the restored price is unknown.
+        data: { ...snapshot.previous, last_cost_at: null },
+      });
     } else {
       await tx.vendorArticle.deleteMany({ where });
     }
@@ -41,7 +45,7 @@ export async function restoreVendorArticles(
         catalog_item_id: item.key,
         last_cost: { in: listCosts },
       },
-      data: { last_cost: null, last_rrp: null },
+      data: { last_cost: null, last_rrp: null, last_cost_at: null },
     });
   }
 }

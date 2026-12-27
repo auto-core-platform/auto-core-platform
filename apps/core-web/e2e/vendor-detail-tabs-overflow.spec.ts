@@ -13,7 +13,14 @@ async function mockVendor(page: Page) {
   await ensureDefaultScopeContextHandshake(page);
   const vendor = { ...createMockVendor({ id: VENDOR_ID, name: "Bosch Parts Direct" }), purchase_orders: [], purchase_invoices: [] };
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }));
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }));
+  const article = {
+    id: "a1",
+    vendor_article_no: "BOS-0204114532",
+    last_cost: "1234.5",
+    last_cost_at: "2020-03-04T10:00:00Z",
+    catalog_item: { id: "p1", sku: "0204114532", name: "Bremsbelagsatz Vorderachse" },
+  };
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [article] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) =>
     route.fulfill({ json: { data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } } }),
   );
@@ -64,3 +71,31 @@ for (const viewport of viewports) {
     });
   });
 }
+
+test.describe("AUT-3712 assign a supplier article (375px, touch)", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  test("WHEN Artikel zuordnen is opened THEN the dialog fits the phone and names what is missing", async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockVendor(page);
+    await page.goto(`/vendors/${VENDOR_ID}?tab=articles`);
+
+    // The price and both row actions are on screen without sideways scrolling.
+    for (const name of ["Bremsbelagsatz Vorderachse ändern", "Bremsbelagsatz Vorderachse entfernen"]) {
+      const box = await page.getByRole("button", { name }).boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(375);
+    }
+    const assign = page.getByRole("button", { name: "Artikel zuordnen" });
+    expect((await assign.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await assign.click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByTestId("disabled-reason")).toHaveText("Teil auswählen");
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach("vendor-article-assign-dialog-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(errors).toEqual([]);
+  });
+});

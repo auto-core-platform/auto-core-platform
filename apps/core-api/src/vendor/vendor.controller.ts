@@ -10,6 +10,7 @@ import {
   Put,
   Query,
   Headers,
+  ParseUUIDPipe,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -355,9 +356,14 @@ export class VendorController {
   }
 
   @Get(':id/articles')
+  @ApiQuery({ name: 'catalogItemId', required: false, type: String })
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
-  async getArticles(@Param('id', ResourceIdPipe) id: string) {
-    return this.vendorService.getArticles(id);
+  async getArticles(
+    @Param('id', ResourceIdPipe) id: string,
+    @Query('catalogItemId', new ParseUUIDPipe({ optional: true }))
+    catalogItemId?: string,
+  ) {
+    return this.vendorService.getArticles(id, catalogItemId);
   }
 
   @Get(':id/open-orders')

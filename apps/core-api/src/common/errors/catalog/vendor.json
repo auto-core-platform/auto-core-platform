@@ -9,6 +9,24 @@
     ],
     "note": "Names the vendor of the same tenant that already uses the account number (AUT-1833)."
   },
+  "VENDOR_ARTICLE_EXISTS": {
+    "en": "This part already has this supplier number.",
+    "de": "Dieses Teil hat diese Lieferantennummer bereits.",
+    "public": true,
+    "note": "AUT-3712: manual supplier article link."
+  },
+  "VENDOR_ARTICLE_NOT_FOUND": {
+    "en": "Supplier article not found. Reload the page.",
+    "de": "Lieferantenartikel nicht gefunden. Seite neu laden.",
+    "public": true,
+    "note": "AUT-3712."
+  },
+  "VENDOR_ARTICLE_PART_NOT_FOUND": {
+    "en": "Part not found.",
+    "de": "Teil nicht gefunden.",
+    "public": true,
+    "note": "AUT-3712."
+  },
   "VENDOR_BANK_CONFIRMATION_REQUIRED": {
     "en": "Phone confirmation missing: name and date.",
     "de": "Telefonische Bestätigung fehlt: Name und Datum.",

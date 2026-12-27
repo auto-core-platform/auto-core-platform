@@ -232,12 +232,14 @@ export function useDeleteVendor() {
     })
 }
 
-export function useVendorArticles(vendorId: string | null | undefined) {
+/** All article links of the supplier, or with `catalogItemId` only those of one part (order line hint). */
+export function useVendorArticles(vendorId: string | null | undefined, catalogItemId?: string) {
+    const filter = catalogItemId ? `?catalogItemId=${catalogItemId}` : ''
     return useQuery({
-        queryKey: vendorKeys.articles(vendorId ?? ''),
+        queryKey: catalogItemId ? [...vendorKeys.articles(vendorId ?? ''), catalogItemId] : vendorKeys.articles(vendorId ?? ''),
         enabled: Boolean(vendorId),
         queryFn: async () => {
-            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles`)
+            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles${filter}`)
             if (!res.ok) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.articlesLoadFailed'))
             }

@@ -7879,6 +7879,14 @@
         "operationId": "VendorController_getArticles",
         "parameters": [
           {
+            "name": "catalogItemId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -7904,6 +7912,44 @@
         },
         "tags": [
           "Vendor"
+        ]
+      },
+      "post": {
+        "operationId": "VendorArticleController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVendorArticleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorArticleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VendorArticle"
         ]
       }
     },
@@ -8005,6 +8051,83 @@
         },
         "tags": [
           "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/articles/{articleId}": {
+      "patch": {
+        "operationId": "VendorArticleController_update",
+        "parameters": [
+          {
+            "name": "articleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVendorArticleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorArticleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VendorArticle"
+        ]
+      },
+      "delete": {
+        "operationId": "VendorArticleController_remove",
+        "parameters": [
+          {
+            "name": "articleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "VendorArticle"
         ]
       }
     },
@@ -63525,6 +63648,11 @@
             "nullable": true,
             "example": 45.5
           },
+          "last_cost_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "last_rrp": {
             "type": "number",
             "nullable": true,
@@ -63742,6 +63870,41 @@
           "occurredAt",
           "confirmation"
         ]
+      },
+      "CreateVendorArticleDto": {
+        "type": "object",
+        "properties": {
+          "vendorArticleNo": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "lastCost": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "catalogItemId"
+        ]
+      },
+      "UpdateVendorArticleDto": {
+        "type": "object",
+        "properties": {
+          "vendorArticleNo": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "lastCost": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0
+          }
+        }
       },
       "PriceSource": {
         "type": "string",

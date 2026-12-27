@@ -12,6 +12,8 @@ export async function loadSupplierNumbers(
       tenant_id: tenantId,
       vendor_id: order.vendor_id,
       catalog_item_id: { in: order.items.map((i) => i.catalog_item_id) },
+      // AUT-3712: links remembered from a receipt have no number yet.
+      vendor_article_no: { not: '' },
     },
     orderBy: { createdAt: 'asc' },
     select: { catalog_item_id: true, vendor_article_no: true },
