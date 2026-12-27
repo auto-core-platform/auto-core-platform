@@ -32319,6 +32319,8 @@ export interface components {
             catalogItemId: string;
             sku: string;
             itemName: string;
+            /** @description Unit of the catalog item (pcs, l, ...). */
+            unit: string;
             ean?: string | null;
             oemNormalized: string[];
             locationId: string;

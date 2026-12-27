@@ -59,4 +59,14 @@ describe('InventoryCountAddLineDialog quantity', () => {
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
     expect(screen.getByRole('button', { name: addLine.submit })).toBeEnabled()
   })
+
+  it('WHEN "1.000" pieces are added THEN 1000 is sent, never 1 (AUT-3159)', () => {
+    mutate.mockClear()
+    renderDialog('pcs')
+    fireEvent.click(screen.getByRole('button', { name: 'pick bin' }))
+    fireEvent.change(screen.getByLabelText(addLine.quantity), { target: { value: '1.000' } })
+    fireEvent.click(screen.getByRole('button', { name: addLine.submit }))
+
+    expect(mutate).toHaveBeenCalledWith({ catalogItemId: 'i-1', locationId: 'bin-1', quantity: 1000 }, expect.anything())
+  })
 })

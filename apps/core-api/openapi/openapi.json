@@ -103406,6 +103406,10 @@
           "itemName": {
             "type": "string"
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the catalog item (pcs, l, ...)."
+          },
           "ean": {
             "type": "string",
             "nullable": true
@@ -103506,6 +103510,7 @@
           "catalogItemId",
           "sku",
           "itemName",
+          "unit",
           "oemNormalized",
           "locationId",
           "locationCode",
