@@ -11,10 +11,10 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-const renderGuard = () =>
+const renderGuard = (count = 1) =>
   render(
     <MemoryRouter>
-      <WaitingUploadsGuard />
+      <WaitingUploadsGuard count={count} />
     </MemoryRouter>,
   )
 
@@ -26,6 +26,18 @@ describe('WaitingUploadsGuard (AUT-3198)', () => {
     window.dispatchEvent(event)
 
     expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('does not ask while nothing is waiting', () => {
+    renderGuard(0)
+    const proceed = vi.fn()
+
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    act(() => guardedNavigation(proceed))
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(proceed).toHaveBeenCalledTimes(1)
   })
 
   it('holds back in-app navigation until the mechanic discards', () => {

@@ -9,7 +9,7 @@ export function MechanicOfflineNotice() {
   if (online) return null
 
   return (
-    <p role="status" className="mt-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-1.5 text-center text-sm font-medium text-warning">
+    <p role="status" className="mt-2 rounded-md border border-warning bg-card px-3 py-1.5 text-center text-sm font-medium text-warning">
       {t('shell.offline')}
     </p>
   )

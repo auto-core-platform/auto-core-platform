@@ -10,7 +10,9 @@ export function useWaitingFiles(send: (file: File) => Promise<'sent' | 'offline'
   const filesRef = useRef<File[]>([])
   const sendingRef = useRef(false)
 
-  const add = (file: File) => {
+  /** Sends a picked file at once and keeps it for later if there is no connection. */
+  const sendOrHold = async (file: File) => {
+    if ((await send(file)) !== 'offline') return
     filesRef.current.push(file)
     setCount(filesRef.current.length)
   }
@@ -28,5 +30,5 @@ export function useWaitingFiles(send: (file: File) => Promise<'sent' | 'offline'
 
   useOnBackOnline(() => void flush(), count > 0 ? UPLOAD_RETRY_MS : undefined)
 
-  return { count, add }
+  return { count, sendOrHold }
 }

@@ -121,7 +121,7 @@ export function MechanicTaskDetailView({
         }}
       />
 
-      {mediaUpload.waitingCount > 0 && <WaitingUploadsGuard />}
+      <WaitingUploadsGuard count={mediaUpload.waitingCount} />
 
       <TaskFollowUp
         taskId={task.taskId}

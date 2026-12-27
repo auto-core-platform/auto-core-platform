@@ -107,7 +107,7 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
       toast.error(t('mechanic.taskDetail.mediaToast.unsupportedType'))
       return
     }
-    if ((await sendFile(file)) === 'offline') waiting.add(file)
+    await waiting.sendOrHold(file)
   }
 
   const attachedMediaIds = [...new Set([...existingMediaIds, ...attachments.map((item) => item.id)])].filter(
