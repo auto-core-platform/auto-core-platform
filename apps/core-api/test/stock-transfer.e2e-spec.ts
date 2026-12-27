@@ -1685,6 +1685,107 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     });
   });
 
+  describe('stock at other sites on the article page (AUT-3563)', () => {
+    async function putStock(siteId: string, locationId: string, qty: number) {
+      await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).inventoryStock.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          catalog_item_id: catalogItemId,
+          location_id: locationId,
+          quantity_on_hand: qty,
+        },
+      });
+    }
+
+    async function grzOnlyToken() {
+      const authToken = await memberToken('SALES', [grzSiteId]);
+      const { user_id } = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).siteMembership.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, site_id: grzSiteId },
+        orderBy: { createdAt: 'desc' },
+        select: { user_id: true },
+      });
+      await prisma.user.update({
+        where: { id: user_id },
+        data: { active_site_id: grzSiteId },
+      });
+      return authToken;
+    }
+
+    function getOtherSites(authToken: string) {
+      return request(app.getHttpServer())
+        .get(`/api/inventory/${catalogItemId}/stock-other-sites`)
+        .set('Authorization', `Bearer ${authToken}`);
+    }
+
+    it('WHEN a member of GRZ only opens the article THEN card and dialog show the same MAIN sum without bins or prices', async () => {
+      await putStock(mainSiteId, mainBinId, 11);
+      const grzOnly = await grzOnlyToken();
+
+      const card = await getOtherSites(grzOnly).expect(200);
+      const dialog = await request(app.getHttpServer())
+        .get(
+          `/api/inventory/stock-at-site?siteId=${mainSiteId}&itemIds=${catalogItemId}`,
+        )
+        .set('Authorization', `Bearer ${grzOnly}`)
+        .expect(200);
+
+      expect(card.body).toEqual([
+        {
+          site_id: mainSiteId,
+          site_code: 'MAIN',
+          site_name: expect.any(String),
+          quantity_available: 11,
+        },
+      ]);
+      expect(dialog.body[0].quantity_available).toBe(11);
+    });
+
+    it('WHEN another company of the tenant holds stock THEN it is not listed', async () => {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const otherCompany = await tenantPrisma.legalEntity.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          name: 'Other GmbH',
+          country_iso: 'AT',
+        },
+        select: { id: true },
+      });
+      const otherSite = await runWithTenantContext(tenant.tenantId, () =>
+        siteService.createSite({
+          legalEntityId: otherCompany.id,
+          code: 'OTH',
+          name: 'Other company site',
+        }),
+      );
+      const bin = await tenantPrisma.storageLocation.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: otherSite.id,
+          code: 'BIN-O1',
+          name: 'Bin O1',
+          type: 'bin',
+        },
+        select: { id: true },
+      });
+      await putStock(otherSite.id, bin.id, 7);
+
+      const card = await getOtherSites(await grzOnlyToken()).expect(200);
+
+      expect(card.body).toEqual([]);
+    });
+
+    it('WHEN a TECH member asks THEN 403', async () => {
+      await getOtherSites(await memberToken('TECH', [grzSiteId])).expect(403);
+    });
+  });
+
   describe('return path and acceptance (AUT-3543)', () => {
     function returnLine(
       transferId: string,
