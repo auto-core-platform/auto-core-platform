@@ -188,12 +188,15 @@ describe('Sales order list and global search (AUT-3365 e2e)', () => {
     );
   });
 
-  it.each(['SO20260001', 'so 2026 0001'])(
-    'WHEN the global search gets "%s" THEN the sales order is found',
-    async (q) => {
-      await expect(globalSearch(q, 'sales_order')).resolves.toContain(
-        ORDER_NUMBER,
-      );
-    },
-  );
+  it('WHEN the global search gets "SO20260001" THEN the sales order is found', async () => {
+    await expect(globalSearch('SO20260001', 'sales_order')).resolves.toContain(
+      ORDER_NUMBER,
+    );
+  });
+
+  it('WHEN the global search gets "so 2026 0001" THEN the sales order is found', async () => {
+    await expect(
+      globalSearch('so 2026 0001', 'sales_order'),
+    ).resolves.toContain(ORDER_NUMBER);
+  });
 });
