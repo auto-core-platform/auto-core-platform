@@ -230,10 +230,11 @@ export function classifyChangedPaths(paths) {
  * Shards per job. Goal: a pull request run under 5 minutes, a merge queue run under 10.
  * GitHub runs at most 180 jobs of this account at once and the queue builds 5 entries in parallel, so a queue entry has at
  * most 36 jobs at the same time. Nobody waits for the run on main, so it takes the fewest. Every plan runs all tests of these jobs.
+ * Backend lint needs two parts everywhere: the whole backend in one process runs out of memory (8 GB).
  */
 const SHARDS_PULL_REQUEST = { backend_e2e: 17, backend_unit: 5, backend_lint: 2, frontend_unit: 4 }
-const SHARDS_MERGE_QUEUE = { backend_e2e: 6, backend_unit: 2, backend_lint: 1, frontend_unit: 2 }
-const SHARDS_ELSEWHERE = { backend_e2e: 4, backend_unit: 2, backend_lint: 1, frontend_unit: 2 }
+const SHARDS_MERGE_QUEUE = { backend_e2e: 6, backend_unit: 2, backend_lint: 2, frontend_unit: 2 }
+const SHARDS_ELSEWHERE = { backend_e2e: 4, backend_unit: 2, backend_lint: 2, frontend_unit: 2 }
 
 /** Playwright UI smoke shards: every UI test in the full run, golden-path tests plus changed specs on a PR. */
 export const UI_SMOKE_QUEUE_SHARDS = 18

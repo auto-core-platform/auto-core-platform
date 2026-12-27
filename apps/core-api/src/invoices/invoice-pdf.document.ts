@@ -399,6 +399,53 @@ function itemsTable(parts: Parts): TypstBlock {
   };
 }
 
+/** AUT-3334: with more than one rate, each VAT row names its share of the invoice discount. */
+function taxRateLabel(
+  { snapshot, copy, numbers }: Pick<Parts, 'snapshot' | 'copy' | 'numbers'>,
+  bucket: NonNullable<InvoiceSnapshot['tax_breakdown']>[number],
+): string {
+  const rates = snapshot.invoice_discount?.rates ?? [];
+  const share =
+    rates.length > 1
+      ? rates.find((entry) => Number(entry.rate) === Number(bucket.rate))
+      : undefined;
+  const values = {
+    rate: numbers.formatRate(bucket.rate),
+    net: numbers.formatAmount(bucket.net),
+  };
+  return share
+    ? copy.t('invoice.taxRateRowDiscounted', {
+        ...values,
+        discount: numbers.formatAmount(`-${share.amount}`),
+      })
+    : copy.t('invoice.taxRateRow', values);
+}
+
+function invoiceDiscountBlocks({
+  snapshot,
+  copy,
+  numbers,
+}: Parts): TypstBlock[] {
+  const discount = snapshot.invoice_discount;
+  if (!discount) return [];
+  return [
+    {
+      type: 'totals',
+      rows: [
+        field(
+          copy.t('invoice.subtotalLabel'),
+          numbers.formatAmount(discount.subtotal),
+        ),
+        field(
+          copy.t('invoice.invoiceDiscountLabel'),
+          numbers.formatAmount(`-${discount.amount}`),
+        ),
+      ],
+    },
+    { type: 'gap', mm: 2 },
+  ];
+}
+
 function taxBreakdownBlocks({ snapshot, copy, numbers }: Parts): TypstBlock[] {
   if (!isDachRechnungSnapshot(snapshot) || !snapshot.tax_breakdown?.length) {
     return [];
@@ -414,10 +461,7 @@ function taxBreakdownBlocks({ snapshot, copy, numbers }: Parts): TypstBlock[] {
       type: 'totals',
       rows: snapshot.tax_breakdown.map((bucket) =>
         field(
-          copy.t('invoice.taxRateRow', {
-            rate: numbers.formatRate(bucket.rate),
-            net: numbers.formatAmount(bucket.net),
-          }),
+          taxRateLabel({ snapshot, copy, numbers }, bucket),
           numbers.formatAmount(bucket.tax),
         ),
       ),
@@ -539,6 +583,7 @@ function totalsBlocks(parts: Parts): TypstBlock[] {
     {
       type: 'keep',
       blocks: [
+        ...invoiceDiscountBlocks(parts),
         ...taxBreakdownBlocks(parts),
         {
           type: 'totals',

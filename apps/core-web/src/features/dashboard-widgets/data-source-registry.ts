@@ -25,6 +25,7 @@ import {
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
 import {
+  purchaseInvoiceDocumentFilter,
   purchaseInvoiceDueFilter,
   purchaseInvoiceStatusFilter,
   purchaseInvoiceVendorFilter,
@@ -168,8 +169,8 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     key: 'purchase-bills',
     pathPrefix: '/purchase-bills',
     widgetHref: billListHref,
-    // The list's status, due (`overdue`, `due_soon`, `skonto`, `pay_week`) and vendor filters, sent as the list sends them.
-    serverFilterFields: ['status', 'due', 'vendorId'],
+    // The list's status, due (`overdue`, `due_soon`, `skonto`, `pay_week`), vendor and document filters, sent as the list sends them.
+    serverFilterFields: ['status', 'due', 'vendorId', 'document'],
     clientFilterFields: ['vendor_invoice_number', 'vendor.name'],
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams()
@@ -183,6 +184,8 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       if (due) params.set('due', due)
       const vendorId = purchaseInvoiceVendorFilter(queryParams)
       if (vendorId) params.set('vendorId', vendorId)
+      const document = purchaseInvoiceDocumentFilter(queryParams)
+      if (document) params.set('document', document)
       const search = resolveListSearch(queryParams, ['vendor_invoice_number'])?.trim()
       if (search) params.set('search', search)
       return `/api/purchase-invoices?${params.toString()}`

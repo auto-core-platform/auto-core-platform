@@ -4,7 +4,10 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { candidateSearch } from '../src/bank-reconciliation/bank-candidates.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { buildInvoiceListWhere } from '../src/sales/invoice-list-cursor.js';
+import {
+  buildInvoiceListWhere,
+  findInvoiceIdsByCompactNumber,
+} from '../src/sales/invoice-list-cursor.js';
 import {
   createSalesInvoiceSuite,
   disposeSalesInvoiceSuite,
@@ -141,6 +144,13 @@ describe('Free invoice without an order (e2e, AUT-3333)', () => {
     const part = (await carrierOf(invoiceId)).order_number.slice(0, 13);
     const bank = candidateSearch(part, tenantId).filter!;
 
+    const numberIds = await findInvoiceIdsByCompactNumber(
+      prisma,
+      tenantId,
+      part,
+    );
+
+    expect(numberIds).not.toContain(invoiceId);
     for (const search of [
       buildInvoiceListWhere(tenantId, { search: part }),
       { tenant_id: tenantId, ...bank },

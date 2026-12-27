@@ -16,6 +16,7 @@ import { useBillDifferences } from '../hooks/useBillDifferences'
 import { useBillPostCopy } from '../hooks/useBillPostCopy'
 import { BillDifferenceFields, useDifferenceDecision } from './BillDifferenceFields'
 import { BillPostFooter } from './BillPostFooter'
+import { MissingDocumentNotice } from './MissingDocumentNotice'
 
 function differenceTone(difference: number | null) {
   if (difference === null) return 'bg-muted/40'
@@ -86,6 +87,7 @@ export function PurchaseBillPostDialog({
                 .join(', ')}
             </p>
           )}
+          <MissingDocumentNotice invoice={form.initialData} />
         </AlertDialogHeader>
         <BillDifferenceFields differences={differences} decision={decision} />
         <BillPostFooter

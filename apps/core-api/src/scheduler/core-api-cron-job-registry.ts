@@ -1,5 +1,6 @@
 import type { Type } from '@nestjs/common';
 import { RegisterRecoveryService } from '../cash-register/payment/register-recovery.service.js';
+import { GermanExportJob } from '../cash-register/germany/export/german-export.job.js';
 import { RegisterDutiesService } from '../cash-register/austria/register-duties.service.js';
 import { Autoscout24DmsDeactivationRetryService } from '../vehicle/listing-export/autoscout24-dms/autoscout24-dms-deactivation-retry.service.js';
 import { SignatureEvidenceRetentionService } from '../signature/signature-evidence-retention.service.js';
@@ -46,6 +47,7 @@ export const CORE_API_CRON_JOB_RUNNER_TYPES = {
   'document-branding-upload-recovery': DocumentBrandingUploadRecoveryRunner,
   'domain-event-consumer-recovery': DomainEventConsumerRecoveryService,
   'e-invoice-publication': EInvoicePublicationService,
+  'german-register-export': GermanExportJob,
   'hr-shift-close': HrAttendanceSchedulerService,
   'import-job-row-purge': ImportRetentionService,
   'import-job-upload-purge': ImportUploadRetentionService,

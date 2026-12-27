@@ -4,8 +4,9 @@ import {
   NotFoundException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { PurchaseInvoiceStatus } from '@prisma/client';
+import { PurchaseInvoiceStatus, type Prisma } from '@prisma/client';
 import type { Readable } from 'node:stream';
+import { AuditService } from '../audit/audit.service.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { resolvePdfStorageBucket } from '../common/pdf/pdf-bucket.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -18,6 +19,10 @@ import {
   purchaseDocumentSha256,
   sanitizePurchaseDocumentFilename,
 } from './purchase-invoice-document.helpers.js';
+import {
+  LATE_DOCUMENT_STATUSES,
+  recordLateDocument,
+} from './purchase-invoice-late-document.js';
 
 export type PurchaseDocumentInfo = {
   filename: string;
@@ -26,13 +31,17 @@ export type PurchaseDocumentInfo = {
   uploadedAt: Date;
 };
 
-/** Original supplier document (AUT-1538): replaceable while DRAFT, frozen once posted. */
+/**
+ * Original supplier document (AUT-1538): replaceable while DRAFT, frozen once posted. A posted bill without
+ * one takes it once (AUT-3266).
+ */
 @Injectable()
 export class PurchaseInvoiceDocumentService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly storage: PdfStorage,
+    private readonly audit: AuditService,
   ) {}
 
   async upload(
@@ -51,10 +60,14 @@ export class PurchaseInvoiceDocumentService {
     }
     const invoice = await this.prisma.purchaseInvoice.findFirst({
       where: { id, tenant_id: tenantId },
-      select: { status: true },
+      select: { status: true, document_storage_key: true },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    if (invoice.status !== PurchaseInvoiceStatus.DRAFT) throw draftRequired();
+    const late = LATE_DOCUMENT_STATUSES.includes(invoice.status);
+    const open = late
+      ? !invoice.document_storage_key
+      : invoice.status === PurchaseInvoiceStatus.DRAFT;
+    if (!open) throw draftRequired();
 
     const sha256 = purchaseDocumentSha256(body);
     const key = purchaseDocumentKey(tenantId, id, sha256, type.extension);
@@ -72,21 +85,54 @@ export class PurchaseInvoiceDocumentService {
       sizeBytes: body.length,
       uploadedAt: new Date(),
     };
-    // The status check is part of the write, so a bill posted meanwhile keeps its document.
+    const data = {
+      document_storage_bucket: resolvePdfStorageBucket(),
+      document_storage_key: key,
+      document_sha256: sha256,
+      document_filename: info.filename,
+      document_content_type: info.contentType,
+      document_size_bytes: info.sizeBytes,
+      document_uploaded_at: info.uploadedAt,
+    };
+    if (late) await this.attachLate(tenantId, id, data);
+    else await this.replaceOnDraft(tenantId, id, data);
+    return info;
+  }
+
+  /** The status check is part of the write, so a bill posted meanwhile keeps its document. */
+  private async replaceOnDraft(
+    tenantId: string,
+    id: string,
+    data: Prisma.PurchaseInvoiceUpdateManyMutationInput,
+  ): Promise<void> {
     const updated = await this.prisma.purchaseInvoice.updateMany({
       where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.DRAFT },
-      data: {
-        document_storage_bucket: resolvePdfStorageBucket(),
-        document_storage_key: key,
-        document_sha256: sha256,
-        document_filename: info.filename,
-        document_content_type: info.contentType,
-        document_size_bytes: info.sizeBytes,
-        document_uploaded_at: info.uploadedAt,
-      },
+      data,
     });
     if (updated.count === 0) throw draftRequired();
-    return info;
+  }
+
+  /** Once only: the empty key is part of the write, so a second upload finds nothing to fill. */
+  private async attachLate(
+    tenantId: string,
+    id: string,
+    data: Prisma.PurchaseInvoiceUpdateManyMutationInput & {
+      document_filename: string;
+    },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.purchaseInvoice.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: { in: LATE_DOCUMENT_STATUSES },
+          document_storage_key: null,
+        },
+        data,
+      });
+      if (updated.count === 0) throw draftRequired();
+      await recordLateDocument(this.audit, tx, id, data.document_filename);
+    });
   }
 
   private async publish(

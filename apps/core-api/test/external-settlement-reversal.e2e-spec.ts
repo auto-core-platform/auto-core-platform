@@ -91,7 +91,7 @@ describe('External settlement reversal (e2e)', () => {
       .send({
         idempotencyKey: randomUUID(),
         method,
-        externalReceiptNumber: 'KB-1',
+        externalReceiptNumber: `KB-${invoiceId}`.slice(0, 40),
         externalReceiptDate: viennaToday(),
       });
 
@@ -140,7 +140,7 @@ describe('External settlement reversal (e2e)', () => {
           {
             id: paymentId,
             status: PaymentStatus.REVERSED,
-            reference: 'KB-1',
+            reference: `KB-${invoiceId}`,
             reversalReason: 'Falsche Rechnung',
             reversedByName: expect.any(String),
           },

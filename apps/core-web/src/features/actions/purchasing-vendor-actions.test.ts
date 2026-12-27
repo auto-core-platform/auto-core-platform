@@ -119,6 +119,11 @@ describe('purchase order actions per role (AUT-1554)', () => {
     expect(filterEntityActions([vendorDetail.newPurchaseOrder], accessForRole(role), { id: 'vendor-1', name: 'Nordteile' })).toEqual([])
   })
 
+  it('AUT-3292: offers goods receipt on a completed order, for a surplus delivery', () => {
+    const completed = poRecord({ status: 'COMPLETED', unbilledCount: 0 })
+    expect(filterEntityActions([detail.receive], accessForRole('SALES'), completed).map((a) => a.id)).toEqual(['purchaseOrder.receive'])
+  })
+
   it('keeps the actions for a role holding the permissions', () => {
     expect(filterEntityActions([list.create], accessForRole('SALES'), {}).map((a) => a.id)).toEqual(['purchaseOrder.create'])
     expect(filterEntityActions(detailActions, accessForRole('SALES'), po).map((a) => a.id)).toEqual([
@@ -278,6 +283,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     const completedWithUnbilled = poRecord({ status: 'COMPLETED', unbilledCount: 1 })
     expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], accessForRole('ADMIN'), completedWithUnbilled).map((a) => a.id)).toEqual([
       'purchaseOrder.createBill',
+      'purchaseOrder.receive',
     ])
   })
 
