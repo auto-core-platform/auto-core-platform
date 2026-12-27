@@ -24,6 +24,10 @@ const DETAIL_PAGES: Defaults[] = [
     ],
   },
   {
+    page: /^\/vehicle-stock\/[^/?]+/,
+    answers: [[/\/api\/vehicle-stock\/[^/?]+\/test-drives$/, empty]],
+  },
+  {
     page: /^\/sales-orders\/[^/?]+/,
     answers: [[/\/api\/sales-orders\/[^/?]+\/part-supply$/, { lines: [] }]],
   },

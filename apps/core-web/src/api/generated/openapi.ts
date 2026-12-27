@@ -9217,6 +9217,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/test-drives/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data of one test drive protocol */
+        get: operations["VehicleTestDriveController_protocol"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/test-drives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Test drives of a stock vehicle */
+        get: operations["VehicleTestDriveController_list"];
+        put?: never;
+        /** Record a test drive */
+        post: operations["VehicleTestDriveController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
         parameters: {
             query?: never;
@@ -29864,6 +29899,73 @@ export interface components {
         };
         SaveStockPrepFeeCostsDto: {
             lines: components["schemas"]["StockPrepFeeCostEntryDto"][];
+        };
+        VehicleTestDriveOperatorDto: {
+            name: string;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            phone: string | null;
+            email: string | null;
+        };
+        VehicleTestDriveProtocolDto: {
+            id: string;
+            vehicleId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            plate: string;
+            mileageOut: number | null;
+            knownDamages: string | null;
+            driverName: string | null;
+            driverCompanyName: string | null;
+            driverAddress: string | null;
+            driverPhone: string | null;
+            licenceChecked: boolean;
+            licenceCheckedName: string | null;
+            make: string;
+            model: string;
+            vin: string | null;
+            operator: components["schemas"]["VehicleTestDriveOperatorDto"];
+        };
+        VehicleTestDriveDto: {
+            id: string;
+            vehicleId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            plate: string;
+            mileageOut: number | null;
+            knownDamages: string | null;
+            driverName: string | null;
+            driverCompanyName: string | null;
+            driverAddress: string | null;
+            driverPhone: string | null;
+            licenceChecked: boolean;
+            licenceCheckedName: string | null;
+        };
+        VehicleTestDriveListDto: {
+            data: components["schemas"]["VehicleTestDriveDto"][];
+        };
+        CreateVehicleTestDriveDto: {
+            /** Format: uuid */
+            customerId: string;
+            /** @description The person at the wheel */
+            driverName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Planned return
+             */
+            endsAt: string;
+            /** @description Plate on the car, e.g. the dealer test plate */
+            plate: string;
+            /** @description The driving licence was shown */
+            licenceChecked: boolean;
+            knownDamages?: string;
         };
         /** @enum {string} */
         Autoscout24DmsPushActionDto: "UPSERT" | "DEACTIVATE";
@@ -56120,6 +56222,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockPrepFeeCostListDto"];
+                };
+            };
+        };
+    };
+    VehicleTestDriveController_protocol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleTestDriveProtocolDto"];
+                };
+            };
+        };
+    };
+    VehicleTestDriveController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleTestDriveListDto"];
+                };
+            };
+        };
+    };
+    VehicleTestDriveController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleTestDriveDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleTestDriveDto"];
                 };
             };
         };

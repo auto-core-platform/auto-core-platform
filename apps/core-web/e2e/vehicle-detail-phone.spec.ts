@@ -177,6 +177,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       sales: [],
       workshop_orders: [],
     })
+    await mockJson(page, `/api/vehicle-stock/${stock.id}/test-drives`, { data: [] })
     await page.setViewportSize({ width: 375, height: 844 })
     await page.goto(`/vehicle-stock/${stock.id}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

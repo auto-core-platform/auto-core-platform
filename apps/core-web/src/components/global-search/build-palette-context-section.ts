@@ -671,11 +671,11 @@ function vehicleStockItems(input: PaletteSectionInput): PaletteContextAction[] {
   const vehicleStock = input.records.vehicleStock
   const runContext = input.runContexts.vehicleStock
   if (!vehicleStock || !runContext) return []
-  const { back, listing, stockPrep, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
+  const { back, listing, stockPrep, testDrive, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
   const label = `${vehicleStock.year} ${vehicleStock.make} ${vehicleStock.model}`
   const group = () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label })
   return [
-    ...mapRegistryActionsToPalette([back, listing, stockPrep, sell], input.access, vehicleStock, runContext, group),
+    ...mapRegistryActionsToPalette([back, listing, stockPrep, testDrive, sell], input.access, vehicleStock, runContext, group),
     ...mapRegistryActionsToPalette(
       [createVehicleCostActions(input.translations.vehicleStock).add],
       input.access,

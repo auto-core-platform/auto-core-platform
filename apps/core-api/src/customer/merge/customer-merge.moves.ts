@@ -114,6 +114,8 @@ export async function moveCustomerRecords(
     data: { driver_customer_id: targetId },
   });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.vehicleTestDrive.updateMany({ where, data });
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.salesOrder.updateMany({ where, data });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.salesOrder.updateMany({

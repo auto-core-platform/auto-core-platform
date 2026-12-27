@@ -74,6 +74,8 @@ import { VehicleStockController } from './vehicle-stock.controller.js';
 import { VehicleStockMoveService } from './vehicle-stock-move.service.js';
 import { VehicleStockReportsService } from './vehicle-stock-reports.service.js';
 import { VehicleMarginVatCorrectionsService } from './vehicle-margin-vat-corrections.service.js';
+import { VehicleTestDriveController } from './test-drive/vehicle-test-drive.controller.js';
+import { VehicleTestDriveService } from './test-drive/vehicle-test-drive.service.js';
 import {
   GcsVehicleMediaStorage,
   VEHICLE_MEDIA_STORAGE,
@@ -114,6 +116,7 @@ import {
     VehicleMediaController,
     VehicleArrivalController,
     StockPrepFeeCostController,
+    VehicleTestDriveController,
   ],
   providers: [
     VehicleCostVisibility,
@@ -169,6 +172,7 @@ import {
     VehicleMediaService,
     VehicleArrivalService,
     VehicleTransportClaimService,
+    VehicleTestDriveService,
   ],
   exports: [
     VehicleCostVisibility,

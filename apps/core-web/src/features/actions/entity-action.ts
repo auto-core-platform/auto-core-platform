@@ -547,6 +547,8 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockListing: 'vehicleStock.listing',
   vehicleStockPrep: 'vehicleStock.stockPrep',
   vehicleStockSell: 'vehicleStock.sell',
+  vehicleStockTestDrive: 'vehicleStock.testDrive',
+  vehicleStockTestDrivePrint: 'vehicleStock.testDrivePrint',
   vehicleStockReserve: 'vehicleStock.reserve',
   vehicleStockReserveChange: 'vehicleStock.reserveChange',
   vehicleStockReserveRelease: 'vehicleStock.reserveRelease',

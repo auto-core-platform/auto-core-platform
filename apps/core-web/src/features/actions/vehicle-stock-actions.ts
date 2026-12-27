@@ -6,6 +6,8 @@ import {
   BadgeEuro,
   Ban,
   BarChart3,
+  Car,
+  Printer,
   CheckCircle2,
   Download,
   Megaphone,
@@ -25,6 +27,7 @@ import { canOpenVehicleStock } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export const STOCK_PREP_PARAM = 'prep'
+export const TEST_DRIVE_PARAM = 'testDrive'
 
 export type VehicleStockListActionContext = {
   navigate: NavigateFunction
@@ -269,7 +272,37 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     },
   }
 
-  return { back, listing, stockPrep, sell }
+  /** Opens the dialog on the vehicle page (`?testDrive=1`), from the page button and from Cmd+K. */
+  const testDrive: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockTestDrive,
+    kind: 'run',
+    label: t('testDrive.action'),
+    searchKeywords: 'probefahrt test drive probe',
+    icon: Car,
+    isAllowed: (access) => canOpenVehicleStock(access) && can(access, 'vehicle_sale.create'),
+    isEnabled: isVehicleStockSellable,
+    whenUnavailable: 'disable',
+    unavailableReason: () => t('stockDetail.unavailableReason'),
+    run: (record, { navigate }) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', record.id)}?${TEST_DRIVE_PARAM}=1`)
+    },
+  }
+
+  return { back, listing, stockPrep, testDrive, sell }
+}
+
+export function createTestDrivePrintAction(
+  t: TFunction<'vehicleStock'>,
+): EntityActionDefinition<object, Record<string, never>> {
+  return {
+    id: ENTITY_ACTION_IDS.vehicleStockTestDrivePrint,
+    kind: 'run',
+    label: t('testDrive.print.print'),
+    icon: Printer,
+    isAllowed: (access) => can(access, 'vehicle_sale.read'),
+    isEnabled: () => true,
+    run: () => window.print(),
+  }
 }
 
 export type VehicleStockReservationActionContext = {

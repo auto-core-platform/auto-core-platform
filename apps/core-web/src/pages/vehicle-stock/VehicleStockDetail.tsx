@@ -20,6 +20,8 @@ import { ArrivalStatusPanel } from './arrival/ArrivalStatusPanel'
 import { StockPrepHost } from './StockPrepDialog'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 import { StockPrepPanel } from './StockPrepPanel'
+import { TestDriveHost } from './test-drive/TestDriveDialog'
+import { TestDrivePanel } from './test-drive/TestDrivePanel'
 import { NovaStatusPanel } from './NovaStatusPanel'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { StockDetailActions, StockUnavailableHint } from './StockDetailActions'
@@ -94,6 +96,8 @@ export default function VehicleStockDetail() {
 
       <StockPrepHost vehicle={vehicle} />
 
+      <TestDriveHost vehicle={vehicle} />
+
       <VehicleNoticeBanner vehicleId={vehicleId} />
 
       <StockKeyFigures vehicle={vehicle} vehicleId={vehicleId} />
@@ -105,6 +109,7 @@ export default function VehicleStockDetail() {
         <div className="min-w-0 space-y-6">
           <ArrivalStatusPanel vehicle={vehicle} />
           <StockPrepPanel vehicleId={vehicleId} />
+          <TestDrivePanel vehicleId={vehicleId} />
           <StockOriginPanel purchases={vehicle.purchases} />
           <CapabilityGate capability="nova">
             <NovaStatusPanel vehicleId={vehicleId} />

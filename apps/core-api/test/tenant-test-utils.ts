@@ -802,6 +802,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.vehicleEquipmentSelection.deleteMany({});
   await tenantPrisma.vehicleEquipmentFreeTextItem.deleteMany({});
   await tenantPrisma.vehicleMedia.deleteMany({});
+  await tenantPrisma.vehicleTestDrive.deleteMany({});
   await deleteTenantRows(prisma, 'vehicles', tenantId);
   await tenantPrisma.vehicleEquipmentOption.deleteMany({});
   await tenantPrisma.catalogOemConcernMake.deleteMany({});

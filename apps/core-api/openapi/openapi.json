@@ -28705,6 +28705,107 @@
         ]
       }
     },
+    "/api/vehicle-stock/test-drives/{id}": {
+      "get": {
+        "operationId": "VehicleTestDriveController_protocol",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveProtocolDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Data of one test drive protocol",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/test-drives": {
+      "get": {
+        "operationId": "VehicleTestDriveController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Test drives of a stock vehicle",
+        "tags": [
+          "vehicle-stock"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleTestDriveController_create",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleTestDriveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record a test drive",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
       "post": {
         "operationId": "Autoscout24DmsPushController_push",
@@ -94331,6 +94432,250 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "VehicleTestDriveOperatorDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "phone",
+          "email"
+        ]
+      },
+      "VehicleTestDriveProtocolDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "operator": {
+            "$ref": "#/components/schemas/VehicleTestDriveOperatorDto"
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName",
+          "make",
+          "model",
+          "vin",
+          "operator"
+        ]
+      },
+      "VehicleTestDriveDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName"
+        ]
+      },
+      "VehicleTestDriveListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleTestDriveDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateVehicleTestDriveDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "driverName": {
+            "type": "string",
+            "description": "The person at the wheel"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Planned return"
+          },
+          "plate": {
+            "type": "string",
+            "description": "Plate on the car, e.g. the dealer test plate"
+          },
+          "licenceChecked": {
+            "type": "boolean",
+            "description": "The driving licence was shown"
+          },
+          "knownDamages": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId",
+          "driverName",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "licenceChecked"
         ]
       },
       "Autoscout24DmsPushActionDto": {
