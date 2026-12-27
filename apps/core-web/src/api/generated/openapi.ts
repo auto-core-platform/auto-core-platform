@@ -24397,6 +24397,8 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /** @description The net value of the line is under the cost of the part. The cost itself needs stock.cost.read. */
+            below_cost?: boolean;
             replaces_item_no?: string | null;
             replacement_list_price?: string | null;
             line_discount_type?: components["schemas"]["DiscountType"] | null;

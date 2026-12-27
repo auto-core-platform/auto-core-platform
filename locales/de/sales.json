@@ -282,6 +282,11 @@
     "tooLarge": "Zahl zu groß"
   },
   "orders": {
+    "priceWarning": {
+      "zero": "Preis € 0,00",
+      "belowMinimum": "Preis unter Mindestpreis",
+      "check": "Preise prüfen:"
+    },
     "list": {
       "title": "Kundenaufträge",
       "description": "Kundenaufträge anlegen, verfolgen und verrechnen.",

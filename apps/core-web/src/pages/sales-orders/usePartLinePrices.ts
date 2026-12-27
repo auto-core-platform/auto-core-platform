@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { UseFormReturn } from 'react-hook-form'
 
+import type { PriceNoteProps } from '@/components/parts/PriceNote'
 import { partsPricingKeys, resolvePartsPrices, type ResolvedPartsPrice } from '@/api/parts-pricing'
 import type { SalesOrderForm, SalesOrderItemForm } from './sales-order-form'
 
@@ -18,7 +19,7 @@ export function priceNoteFor(
   line: SalesOrderItemForm | undefined,
   prices: ReadonlyMap<string, ResolvedPartsPrice>,
   stored?: StoredPriceReasons,
-) {
+): PriceNoteProps {
   if (!line || line.price_source === 'MANUAL') return {}
   if (line.order_item_id) return stored?.get(line.order_item_id) ?? {}
   const price = followsServerPrice(line) ? prices.get(line.catalog_item_id!) : undefined

@@ -76076,6 +76076,10 @@
           "tax_rate": {
             "type": "number"
           },
+          "below_cost": {
+            "type": "boolean",
+            "description": "The net value of the line is under the cost of the part. The cost itself needs stock.cost.read."
+          },
           "replaces_item_no": {
             "type": "string",
             "nullable": true
