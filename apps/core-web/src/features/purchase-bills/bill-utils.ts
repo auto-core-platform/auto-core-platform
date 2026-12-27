@@ -92,7 +92,7 @@ export interface BillTotals {
   grandTotal: number
 }
 
-/** Net amount of a line in integer cents precision (quantity x unit cost). VAT is never applied on the client (AUT-2570). */
+/** Net amount of a line in integer cents precision (quantity x unit cost). */
 export function lineNetAmount(line: BillLine): number {
   return netCents(line) / 100
 }
@@ -101,8 +101,8 @@ const toCents = (value: string | number) => Math.round(Number(value) * 100)
 
 /**
  * Totals of a saved bill as the server calculated them (AUT-2570). The payable is the server's `total_amount`;
- * the net is the sum of the stored line nets in integer cents and the tax is the difference, so the client
- * never applies a tax rate itself. Null while the server has not returned a total (a bill not created yet).
+ * the net is the sum of the stored line nets in integer cents and the tax is the difference.
+ * Null while the server has not returned a total (a bill not created yet).
  */
 export function serverBillTotals(
   invoice: { total_amount?: string | null; lines?: { quantity: string; unit_price: string }[] } | null | undefined,
@@ -114,6 +114,33 @@ export function serverBillTotals(
     0,
   )
   return { subtotal: net / 100, taxTotal: (grand - net) / 100, grandTotal: grand / 100 }
+}
+
+/** Totals of the lines as typed, rounded per line like the server does (AUT-3273). */
+export function localBillTotals(lines: BillLine[]): BillTotals {
+  const net = lines.reduce((sum, line) => sum + netCents(line), 0)
+  const gross = grossCents(lines)
+  return { subtotal: net / 100, taxTotal: (gross - net) / 100, grandTotal: gross / 100 }
+}
+
+/** What the amounts of a bill depend on, whatever the order of the lines. */
+const amountKey = (lines: BillLine[]) =>
+  lines
+    .map((line) => `${netCents(line)}/${grossCents([line])}`)
+    .sort()
+    .join()
+
+/**
+ * Totals on screen (AUT-3273): the server's once it has stored these amounts, until then the browser's
+ * own. Null while there is neither a line nor a saved total.
+ */
+export function billTotals(
+  saved: { total_amount?: string | null; lines?: PurchaseInvoiceLine[] } | null | undefined,
+  lines: BillLine[],
+): BillTotals | null {
+  const server = serverBillTotals(saved)
+  if (server && amountKey(mapInvoiceLinesToBillLines(saved?.lines ?? [])) === amountKey(lines)) return server
+  return lines.length > 0 ? localBillTotals(lines) : null
 }
 
 /** The gross amount typed from the paper bill ("1.234,56", "3.000"); null when empty or unreadable. */
@@ -143,10 +170,7 @@ export function unitCostUpdates(text: string): Pick<BillLine, 'unitCost' | 'unit
   return { unitCostText: text, unitCost: parseEuroInput(text) ?? 0 }
 }
 
-/**
- * Gross amount to look for a similar bill (AUT-3253): the paper total, else the lines with their VAT rounded
- * like the server does. Only a search value, never shown (amounts on screen come from the server, AUT-2570).
- */
+/** Gross amount to look for a similar bill (AUT-3253): the paper total, else the total of the lines. */
 export function billMatchAmount(documentTotal: string, lines: BillLine[]): number | null {
   const entered = parseDocumentTotal(documentTotal)
   if (entered !== null) return entered

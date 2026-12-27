@@ -30,7 +30,7 @@ import {
   isUnreadableAmount,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
-  serverBillTotals,
+  billTotals,
   taxDefaultsForVendor,
   type LineTaxDefaults,
   mapInvoiceLinesToBillLines,
@@ -951,9 +951,9 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill }
 }
 
-/** The server's totals of the saved bill and their difference to the paper total. */
-function useServerTotals(serverInvoice: PurchaseInvoice | undefined, documentTotal: string) {
-  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
+/** The bill's totals and their difference to the paper total. */
+function useBillTotals(serverInvoice: PurchaseInvoice | undefined, lines: BillLine[], documentTotal: string) {
+  const totals = useMemo(() => billTotals(serverInvoice, lines), [serverInvoice, lines])
   return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
 }
 
@@ -965,7 +965,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(initial.vendorInvoiceNumber)
   const [documentTotal, setDocumentTotal] = useState(initial.documentTotal)
   const { invoiceDate, setInvoiceDate, posting } = usePurchaseBillDates(initial.invoiceDate, initialData)
-  // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
+  // The saved bill, refreshed after every autosave: its amounts replace the browser's own (AUT-2570, AUT-3273).
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
   const [documentFile, setDocumentFile] = useState<File | null>(null)
@@ -1033,7 +1033,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
+  const { totals, totalDifference } = useBillTotals(serverInvoice, linesManager.lines, documentTotal)
   const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
     savedSkonto: initial.savedSkonto,

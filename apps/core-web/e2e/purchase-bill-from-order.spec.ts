@@ -4,6 +4,7 @@ import { createMockListResponse, createMockPurchaseBill, createMockVendor } from
 import { trackFlowErrors } from './helpers/flow-errors'
 import { DE_FINANCE } from './helpers/de-finance'
 import { expectNoPageScroll } from './utils/phone-layout'
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 
 /** AUT-2431: "Eingangsrechnung anlegen" from a purchase order opens the bill form with upload (synthetic data). */
 const VENDOR_ID = 'vendor-bill-order-2431'
@@ -136,3 +137,43 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+test('AUT-3273 WHEN a bill is compared with the paper on a phone THEN sums and difference show before and after saving (390)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = trackFlowErrors(page)
+  await mockBackend(page)
+  await new AutoCorePage(page, 'Neue Eingangsrechnung').navigate(`/purchase-bills/new?vendorId=${VENDOR_ID}&poId=${PO_ID}`)
+  await expect(page.getByRole('checkbox', { name: /PO-2431/ })).toBeChecked()
+
+  const form = deFinance.purchaseBills.form
+  const amount = (label: string) => page.getByText(label, { exact: true }).locator('xpath=../following-sibling::div')
+  const difference = page.getByTestId('bill-difference-tile')
+  const expectSums = async () => {
+    await expect(amount(form.summaryItems)).toHaveText(/80,00/)
+    await expect(amount(form.summaryTax)).toHaveText(/16,00/)
+    await expect(amount(form.summaryTotal)).toHaveText(/96,00/)
+    await expect(difference).toContainText(/4,00/)
+  }
+
+  // The first field needs no scrolling, and total and difference share one row.
+  await expect(page.getByRole('combobox').first()).toBeInViewport({ ratio: 1 })
+  const totalBox = (await amount(form.summaryTotal).boundingBox())!
+  const differenceBox = (await difference.boundingBox())!
+  expect(differenceBox.y).toBeLessThan(totalBox.y + totalBox.height)
+  expect(differenceBox.x).toBeGreaterThan(totalBox.x)
+
+  await page.getByLabel(form.documentTotal).fill('100,00')
+  await page.getByLabel(DE_FINANCE.purchaseBills.form.vendorBillNumber).fill('RE-2431')
+  await expectSums()
+  await expectNoPageScroll(page)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await testInfo.attach('bill-new-live-sums-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click()
+  await expect(page).toHaveURL(new RegExp(`/purchase-bills/${BILL_ID}$`))
+  // The mocked saved bill carries no paper total, so it is typed again.
+  await page.getByLabel(form.documentTotal).fill('100,00')
+  await expectSums()
+  expect(errors.consoleErrors).toEqual([])
+  expect(errors.failedResponses).toEqual([])
+})

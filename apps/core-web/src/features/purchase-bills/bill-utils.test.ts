@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { UnbilledReceiptItem } from '@/api/types'
+import TOTALS_CONTRACT from '../../../../core-api/src/purchase/purchase-bill-totals.contract.json'
+import type { PurchaseInvoiceLine, UnbilledReceiptItem } from '@/api/types'
 import {
   billMatchAmount,
   calculateTotalDifference,
@@ -16,6 +17,8 @@ import {
   receiptQuantityUnit,
   getBillLineLimitError,
   serverBillTotals,
+  billTotals,
+  localBillTotals,
   lineNetAmount,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
@@ -113,6 +116,47 @@ describe('lineNetAmount (AUT-2570)', () => {
     expect(lineNetAmount({ ...manualLine, taxRate: 20, taxCode: 'DOMESTIC' })).toBe(100)
     expect(lineNetAmount({ ...manualLine, taxRate: 20, taxCode: 'INTRA_COMMUNITY' })).toBe(100)
     expect(lineNetAmount({ ...manualLine, quantity: 3, unitCost: 0.1 })).toBe(0.3)
+  })
+})
+
+/** AUT-3273: the same file the server spec reads (`purchase-bill-totals.contract.spec.ts`). */
+describe('localBillTotals (same cases as the server)', () => {
+  it.each(TOTALS_CONTRACT)('$name', ({ lines, subtotal, taxTotal, grandTotal }) => {
+    const billLines = lines.map((line, index) => ({
+      tempId: `line-${index}`,
+      source: 'manual' as const,
+      description: 'Position',
+      quantity: line.quantity,
+      unitCost: line.unitPrice,
+      taxRate: line.taxRate,
+      taxCode: line.taxCode as BillLine['taxCode'],
+    }))
+    expect(localBillTotals(billLines)).toEqual({ subtotal, taxTotal, grandTotal })
+  })
+})
+
+describe('billTotals (AUT-3273)', () => {
+  const typed: BillLine = {
+    tempId: 'a', source: 'manual', description: 'Position', quantity: 2, unitCost: 40, taxRate: 20, taxCode: 'DOMESTIC',
+  }
+  const saved = {
+    total_amount: '96.01',
+    lines: [{ id: 'a', quantity: '2', unit_price: '40.00', tax_rate: '20' } as unknown as PurchaseInvoiceLine],
+  }
+
+  it('WHEN a new bill has lines THEN the browser computes, without lines there is nothing to show', () => {
+    expect(billTotals(undefined, [typed])).toEqual({ subtotal: 80, taxTotal: 16, grandTotal: 96 })
+    expect(billTotals(undefined, [])).toBeNull()
+  })
+
+  it('WHEN the server stored the amounts on screen THEN its totals replace the browser ones', () => {
+    expect(billTotals(saved, [typed])?.grandTotal).toBe(96.01)
+  })
+
+  it('WHEN a line changed since the last save THEN the browser computes again', () => {
+    expect(billTotals(saved, [{ ...typed, quantity: 3 }])?.grandTotal).toBe(144)
+    expect(billTotals(saved, [{ ...typed, taxRate: 10 }])?.grandTotal).toBe(88)
+    expect(billTotals(saved, [])).toBeNull()
   })
 })
 
