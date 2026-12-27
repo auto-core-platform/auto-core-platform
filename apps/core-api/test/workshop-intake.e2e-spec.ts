@@ -979,7 +979,8 @@ describe('Workshop Intake Module (e2e)', () => {
           tenant_id: tenantId,
           first_name: 'Max',
           last_name: 'Mustermann',
-          type: 'PRIVATE',
+          type: 'COMPANY',
+          company_name: 'Mustermann Bau GmbH',
         },
       });
       const golf = await prisma.vehicle.create({
@@ -1018,7 +1019,7 @@ describe('Workshop Intake Module (e2e)', () => {
         code: 'VEHICLE_ALREADY_EXISTS',
         vehicleId,
         plate: 'W-1942AB',
-        ownerName: 'Max Mustermann',
+        ownerName: 'Mustermann Bau GmbH (Max Mustermann)',
       });
       expect(
         await prisma.customer.count({ where: { tenant_id: tenantId } }),
@@ -1090,7 +1091,8 @@ describe('Workshop Intake Module (e2e)', () => {
         last_name: 'Mustermann',
         email: 'aut1943-max@example.at',
         phone: '+43 664 1234567',
-        type: 'PRIVATE',
+        type: 'COMPANY',
+        company_name: 'Mustermann Bau GmbH',
       },
     });
     const body = {
@@ -1113,7 +1115,7 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(conflict.body).toMatchObject({
       code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
       candidateCustomerId: owner.id,
-      candidateName: 'Max Mustermann',
+      candidateName: 'Mustermann Bau GmbH (Max Mustermann)',
     });
     expect(await prisma.vehicle.count({ where: { vin: body.vin } })).toBe(0);
 
@@ -1166,7 +1168,8 @@ describe('Workshop Intake Module (e2e)', () => {
         last_name: 'Telefonbuch',
         email: 'aut1945-erwin@example.at',
         phone: '+43 664 7654321',
-        type: 'PRIVATE',
+        type: 'COMPANY',
+        company_name: 'Telefonbuch Bau GmbH',
       },
     });
     const body = {
@@ -1188,7 +1191,7 @@ describe('Workshop Intake Module (e2e)', () => {
     const conflict = await post({}).expect(409);
     expect(conflict.body).toMatchObject({
       candidateCustomerId: owner.id,
-      candidateName: 'Erwin Telefonbuch',
+      candidateName: 'Telefonbuch Bau GmbH (Erwin Telefonbuch)',
     });
     expect(
       await prisma.customer.count({
