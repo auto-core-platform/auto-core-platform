@@ -1,3 +1,4 @@
+import { assertNotWalkInCustomer } from '../customer/walk-in-customer.js';
 import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
 import { customerCountry } from '../customer/customer-company-country.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
@@ -317,6 +318,8 @@ export async function computeCustomerId(
     if (!exists) {
       throw new NotFoundException(`Customer ${dto.customerId} not found`);
     }
+    // AUT-3368: a vehicle never belongs to the system customer of counter sales.
+    assertNotWalkInCustomer(exists);
     return dto.customerId;
   }
 

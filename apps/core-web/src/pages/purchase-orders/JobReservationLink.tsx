@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseOrderItem, PurchaseOrderJobReservation } from '@/api/types'
 import { formatDate, formatQuantity } from '@/lib/format'
@@ -63,6 +64,16 @@ export function LineJobTarget({ item }: { item: PurchaseOrderItem }) {
   )
 }
 
+/** Where plain stock goes: the bin, else only the warehouse, else the call to choose one. */
+function stockTargetText(
+  t: TFunction<'finance'>,
+  { warehouseName, needsWarehouse, binCode }: { warehouseName: string | null; needsWarehouse: boolean; binCode?: string },
+) {
+  if (!warehouseName) return needsWarehouse ? t('purchaseOrders.detail.receiveDialog.chooseWarehouse') : null
+  if (!binCode) return t('purchaseOrders.detail.receiveDialog.toWarehouse', { warehouse: warehouseName })
+  return t('purchaseOrders.detail.receiveDialog.toBin', { code: binCode, warehouse: warehouseName })
+}
+
 /** How much of the open delivery the job does not wait for: it goes to stock, not into the job tote (AUT-3293). */
 function surplusOf(item: PurchaseOrderItem, entered: number) {
   // An over-delivery is settled by its own choice, so the split covers at most the open remainder.
@@ -94,6 +105,7 @@ export function ReceiveTarget({
   surplusOnly = false,
   warehouseName,
   needsWarehouse,
+  binCode,
 }: {
   item: PurchaseOrderItem
   /** Entered receive quantity; without one the open remainder is split. */
@@ -103,19 +115,14 @@ export function ReceiveTarget({
   /** Chosen target warehouse; null while none is chosen. */
   warehouseName: string | null
   needsWarehouse: boolean
+  /** Target bin of plain stock; absent while the warehouse or the bins are unknown. */
+  binCode?: string
 }) {
   const { t } = useTranslation('finance')
   const withStockShare = useJobTargetText(item, quantity, warehouseName)
   const target: ReceiveTargetKind = surplusOnly ? { kind: 'stock' } : receiveTargetOf(item)
   const tote = target.kind === 'tote' ? t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code }) : null
-  const stock =
-    target.kind !== 'stock'
-      ? null
-      : warehouseName
-        ? t('purchaseOrders.detail.receiveDialog.toWarehouse', { warehouse: warehouseName })
-        : needsWarehouse
-          ? t('purchaseOrders.detail.receiveDialog.chooseWarehouse')
-          : null
+  const stock = target.kind === 'stock' ? stockTargetText(t, { warehouseName, needsWarehouse, binCode }) : null
   const jobText = tote ?? (target.kind === 'no-tote' ? t('purchaseOrders.detail.receiveDialog.noTote') : null)
   const text = jobText ? withStockShare(jobText) : stock
   if (!text) return null

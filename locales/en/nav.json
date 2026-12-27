@@ -361,6 +361,10 @@
         "label": "Refill stock",
         "description": "Order parts below their minimum",
         "keywords": "minimum stock reorder inventory"
+      },
+      "receiveDelivery": {
+        "label": "Receive delivery",
+        "description": "Book goods of several orders"
       }
     }
   },
@@ -396,7 +400,8 @@
     "workshopLoanerWhoHad": "Who had the car?",
     "purchaseOrderWithoutOrder": "Goods without an order",
     "vehicleOrderNew": "New vehicle order",
-    "vehicleOrderDetail": "Vehicle order"
+    "vehicleOrderDetail": "Vehicle order",
+    "purchaseOrderDelivery": "Receive delivery"
   },
   "tenantContextMismatch": {
     "title": "Different dealership active",

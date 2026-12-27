@@ -15,7 +15,7 @@ import { buildActionDialogHref } from './use-action-dialog-param'
 
 const CREDIT_ELIGIBLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
 
-export function isInvoiceCreditEligible(invoice: Invoice) {
+export function isInvoiceCreditEligible(invoice: { status: string }) {
   return CREDIT_ELIGIBLE_STATUSES.has(invoice.status)
 }
 
