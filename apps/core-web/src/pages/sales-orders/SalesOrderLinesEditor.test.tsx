@@ -319,7 +319,7 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
     }))
 
   const descriptions = () =>
-    Array.from(document.querySelectorAll<HTMLInputElement>('input[id$="-description"]'), (input) => input.value)
+    Array.from(document.querySelectorAll<HTMLTextAreaElement>('textarea[id$="-description"]'), (input) => input.value)
   const removeLine = (index: number) =>
     fireEvent.click(
       screen.getByRole('button', { name: new RegExp(`${descriptions()[index]}.*entfernen|Position ${index + 1}`) }),

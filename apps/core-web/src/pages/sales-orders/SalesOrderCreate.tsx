@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
@@ -44,11 +45,13 @@ import {
   CardLabel,
   LINE_COLUMNS,
   LINE_DISCOUNT_BELOW,
+  LINE_DESCRIPTION,
   LINE_DISCOUNT_LABEL,
   LINE_FIELD,
   LINE_NUMBER,
   LINE_ROW,
   LINE_TEXT,
+  LINE_TOTAL_BESIDE_PICKED,
   LineHeaderRow,
   LineUnit,
   StickyTotals,
@@ -107,7 +110,7 @@ function DiscountCell({
   const { t } = useTranslation('sales')
   const hasDiscount = String(form.watch(`items.${index}.line_discount_value`) ?? '').trim() !== ''
   return (
-    <div role="cell" className={cn('group/discount order-1 col-span-3 min-w-0 line-table:pl-[7px] line-row:pl-0', LINE_DISCOUNT_BELOW)}>
+    <div role="cell" className={cn('group/discount col-span-3 min-w-0 line-table:pl-[7px] line-row:pl-0', LINE_DISCOUNT_BELOW)}>
       <CardLabel htmlFor={`line-${index}-discount`} className={LINE_DISCOUNT_LABEL}>{t('orders.create.columns.discount')}</CardLabel>
       <div className="flex gap-1 line-table:w-40 line-quiet:w-24 line-row:w-auto line-row:line-quiet:w-auto line-row:gap-0.5">
         <FormField
@@ -239,7 +242,20 @@ function LineRow({
         <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-description`}>{t('orders.create.columns.description')}</CardLabel>
-              <Input {...field} id={`${id}-description`} aria-label={fieldLabel('description')} title={description || undefined} className={cn(LINE_FIELD, 'truncate line-table:font-medium')} aria-invalid={Boolean(errors.description)} />
+              <Textarea
+                {...field}
+                rows={1}
+                // One line of text as on the invoice: Enter does nothing here and pasted line breaks become spaces.
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
+                }}
+                onChange={(event) => field.onChange(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+                id={`${id}-description`}
+                aria-label={fieldLabel('description')}
+                title={description || undefined}
+                className={cn(LINE_FIELD, LINE_DESCRIPTION)}
+                aria-invalid={Boolean(errors.description)}
+              />
               {fieldError('description')}
               <div className="flex flex-wrap items-baseline gap-x-2 mt-1 line-table:mt-0 line-table:pl-[7px]">
                 <LaborLineMark isLabor={form.getValues(`items.${index}.is_labor`)} />
@@ -321,7 +337,7 @@ function LineRow({
           )}
         />
       </div>
-      <div role="cell" className={cn('min-w-0 font-medium', LINE_NUMBER)}>
+      <div role="cell" className={cn('min-w-0 font-medium', picks?.showPicked && LINE_TOTAL_BESIDE_PICKED, LINE_NUMBER)}>
         <CardLabel>{t('orders.create.columns.total')}</CardLabel>
         <div className={cn(LINE_TEXT, 'line-table:justify-end')}>{formatLineDecimal('price', lineTotal)}</div>
       </div>

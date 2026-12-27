@@ -14,10 +14,10 @@ export const LINE_COLUMNS = {
   editable:
     'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem_2rem]',
   editablePicked:
-    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_7.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_7.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_5.75rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7rem_3.75rem_5.5rem_2rem]',
+    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_7.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7.5rem_3.75rem_5.5rem_2rem]',
   locked: 'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem]',
   lockedPicked:
-    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_5.75rem_3.75rem_5.5rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7rem_3.75rem_5.5rem]',
+    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_7.25rem_3.75rem_5.5rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7.5rem_3.75rem_5.5rem]',
 } as const
 
 /** Classes that numbers share: right-aligned in the table, digits of equal width. */
@@ -35,7 +35,15 @@ export const LINE_TEXT = 'flex min-h-11 items-center line-table:pointer-fine:min
 
 /** Place of a discount that has its own column only from `line-row` on; before that it follows below the line. */
 export const LINE_DISCOUNT_BELOW =
-  'line-table:order-1 line-table:col-span-3 line-table:col-start-2 line-table:flex line-table:flex-wrap line-table:items-center line-table:gap-x-2 line-table:pt-0.5 line-row:order-none line-row:col-span-1 line-row:col-start-auto line-row:block line-row:pt-0'
+  'order-2 line-table:order-1 line-table:col-span-3 line-table:col-start-2 line-table:flex line-table:flex-wrap line-table:items-center line-table:gap-x-2 line-table:pt-0.5 line-row:order-none line-row:col-span-1 line-row:col-start-auto line-row:block line-row:pt-0'
+
+/** On a card, "Bereit" needs two of the three columns for its buttons and "0 von 20"; the net total stands beside it. */
+export const LINE_PICKED = 'order-1 col-span-2 line-table:order-none line-table:col-span-1'
+export const LINE_TOTAL_BESIDE_PICKED = 'order-1 line-table:order-none'
+
+/** The description is a field that grows with its text, so a long one is readable without a click. */
+export const LINE_DESCRIPTION =
+  'resize-none [overflow-wrap:anywhere] line-table:h-auto line-table:py-[7px] line-table:font-medium line-quiet:h-auto line-quiet:py-[5px]'
 
 /** Its label, in the line of the value as long as there is no column header for it. */
 export const LINE_DISCOUNT_LABEL = 'line-table:mb-0 line-row:hidden'

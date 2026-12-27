@@ -23,6 +23,7 @@ import {
   LINE_NUMBER,
   LINE_NUMBER_INSET,
   LINE_ROW,
+  LINE_TOTAL_BESIDE_PICKED,
   LineHeaderRow,
   LineUnit,
   StickyTotals,
@@ -268,7 +269,7 @@ function SalesOrderItemRows({
         <CardLabel>{t('orders.detail.columns.price')}</CardLabel>
         {formatLineDecimal('price', Number(item.unit_price))}
       </div>
-      <div role="cell" className={cn(LINE_NUMBER, showPicked && LINE_DISCOUNT_BELOW)} data-testid={`sales-order-discount-${item.id}`}>
+      <div role="cell" className={cn(LINE_NUMBER, showPicked && cn('col-span-3', LINE_DISCOUNT_BELOW))} data-testid={`sales-order-discount-${item.id}`}>
         <CardLabel className={showPicked ? LINE_DISCOUNT_LABEL : undefined}>{t('orders.create.columns.discount')}</CardLabel>
         {discountText(item)}
       </div>
@@ -286,7 +287,7 @@ function SalesOrderItemRows({
         <CardLabel>{t('orders.detail.columns.tax')}</CardLabel>
         {Number(item.tax_rate)} %
       </div>
-      <div role="cell" className={cn('font-medium', LINE_NUMBER)}>
+      <div role="cell" className={cn('font-medium', showPicked && LINE_TOTAL_BESIDE_PICKED, LINE_NUMBER)}>
         <CardLabel>{t('orders.detail.columns.total')}</CardLabel>
         {formatLineDecimal('price', Number(item.total))}
       </div>

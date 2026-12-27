@@ -76,7 +76,7 @@ async function openPage(page: Page, order: typeof openOrder) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-columns/credit-notes'), (route) => route.fulfill({ json: { creditNotes: [] } }))
   await new AutoCorePage(page, order.order_number).navigate(`/sales-orders/${ORDER_ID}`)
-  await expect(page.getByText('12 verfügbar').or(page.getByText('−100,00 €'))).toBeVisible()
+  await expect(page.getByText(/^1[23] verfügbar$/).or(page.getByText('−100,00 €'))).toBeVisible()
   return patches
 }
 
@@ -196,3 +196,56 @@ test('@mobile WHEN the table is used by touch at 1024px THEN every field keeps i
   expect(problems).toEqual([])
   await testInfo.attach('sales-order-line-touch-de-1024', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+const LONG = 'Bremsbelagsatz Scheibenbremse Vorderachse mit Verschleißwarnkontakt'
+const crowdedOrder = {
+  ...openOrder,
+  items: [
+    line(0, { description: LONG, picked_quantity: '1' }),
+    line(1, { quantity: '20', total: '1340' }),
+    line(3, { quantity: '20', picked_quantity: '10', total: '1340' }),
+  ],
+}
+
+for (const width of [1440, 1060, 390]) {
+  test(`WHEN a line is crowded at ${width}px THEN its whole description, "Bereit" and the stock stay readable`, async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await page.setViewportSize({ width, height: 900 })
+    await openPage(page, crowdedOrder)
+
+    const description = page.locator('#line-0-description')
+    await expect(description).toHaveValue(LONG)
+    expect(await description.evaluate((field) => [field.scrollHeight - field.clientHeight, field.scrollWidth - field.clientWidth])).toEqual([0, 0])
+    // As before, Enter changes nothing and Tab goes on to the quantity.
+    await description.focus()
+    await page.keyboard.press('Enter')
+    await expect(description).toHaveValue(LONG)
+    await page.keyboard.press('Tab')
+    await expect(page.locator('#line-0-quantity')).toBeFocused()
+
+    for (const id of ['c0', 'c1', 'c3']) {
+      const picked = page.getByTestId(`sales-order-picked-${id}`)
+      const text = (await picked.boundingBox())!
+      const cell = page.getByRole('cell').filter({ has: picked })
+      const boxes = await Promise.all((await cell.getByRole('button').all()).map((button) => button.boundingBox()))
+      expect(boxes.length).toBeGreaterThan(0)
+      for (const box of boxes) {
+        expect(Math.abs(box!.y + box!.height / 2 - text.y - text.height / 2), `${id}: button level with the text`).toBeLessThan(4)
+        expect(box!.x + box!.width, `${id}: button beside the text`).toBeLessThanOrEqual(text.x + 1)
+      }
+      const price = (await page.getByRole('row').filter({ has: picked }).locator('[id$="-price"]').boundingBox())!
+      // Two buttons may use the free space of the price field's padding, never its number.
+      if (width > 390) expect(Math.min(...boxes.map((box) => box!.x))).toBeGreaterThanOrEqual(price.x + price.width - 8)
+    }
+
+    // The dot stands between number and stock; where the stock starts a new row it is out of sight.
+    const [sku, stock] = [page.getByTestId('sales-order-line-sku-2'), page.locator('[data-stock-state="short"]').last()]
+    const [skuBox, stockBox] = [(await sku.boundingBox())!, (await stock.boundingBox())!]
+    if (stockBox.y > skuBox.y + 4) expect(Math.abs(stockBox.x - skuBox.x)).toBeLessThanOrEqual(1)
+    else expect(stockBox.x).toBeGreaterThan(skuBox.x + skuBox.width)
+
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach(`sales-order-line-crowded-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+}

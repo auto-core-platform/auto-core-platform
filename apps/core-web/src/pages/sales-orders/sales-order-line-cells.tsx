@@ -10,22 +10,34 @@ import {
 } from '@/features/actions/sales-order-row-actions'
 import { formatQuantityLocalized } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
-import { CardLabel, LINE_NUMBER } from './sales-order-line-layout'
+import { CardLabel, LINE_NUMBER, LINE_PICKED } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import type { PartStock } from './sales-order-stock'
 
 type StoredLine = SalesOrder['items'][number]
 type LineCallback = (itemId: string) => void | Promise<void>
 
+const FACT = "relative pl-3 before:absolute before:left-1 before:content-['·']"
+
 /** Part number and stock of a line on one line of text below its description. */
 export function LinePartFacts({ sku, stock, testId }: { sku?: string; stock?: PartStock; testId?: string }) {
   if (!sku && !stock) return null
   return (
-    <p className="flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground">
-      {sku ? <span data-testid={testId}>{sku}</span> : null}
-      {sku && stock ? <span aria-hidden="true">·</span> : null}
-      {stock ? <SalesOrderStockBadge {...stock} quiet /> : null}
-    </p>
+    <div className="min-w-0 overflow-hidden text-xs text-muted-foreground">
+      {/* The dot belongs to the start of an entry and lies outside the box on the first one of a row, also after a wrap. */}
+      <p className="-ml-3 flex flex-wrap items-baseline">
+        {sku ? (
+          <span className={FACT}>
+            <span data-testid={testId}>{sku}</span>
+          </span>
+        ) : null}
+        {stock ? (
+          <span className={FACT}>
+            <SalesOrderStockBadge {...stock} quiet />
+          </span>
+        ) : null}
+      </p>
+    </div>
   )
 }
 
@@ -123,9 +135,9 @@ export function LinePickedCell({
   const { t } = useTranslation('sales')
   const picked = Number(item?.picked_quantity ?? 0)
   return (
-    <div role="cell" className={cn('min-w-0', LINE_NUMBER)}>
+    <div role="cell" className={cn('min-w-0', LINE_PICKED, LINE_NUMBER)}>
       <CardLabel>{t('orders.detail.columns.picked')}</CardLabel>
-      <span className={cn('flex flex-wrap items-center gap-x-1 line-table:justify-end', className)}>
+      <span className={cn('flex items-center gap-1 line-table:justify-end line-table:gap-0.5', className)}>
         {item && <LinePickButtons item={item} onReleaseLine={onReleaseLine} onPickLine={onPickLine} />}
         {hasPart || picked > 0 ? <PickedQuantity itemId={item?.id} picked={picked} quantity={quantity} /> : '–'}
       </span>

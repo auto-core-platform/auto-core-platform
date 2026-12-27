@@ -935,7 +935,7 @@ test.describe('Sales order free line (AUT-1623)', () => {
     await created
     const price = page.locator('input[inputmode="decimal"]').nth(1)
     await expect(price).toBeFocused()
-    await expect(page.locator('input[value="Altbatterie Pfand"]')).toBeVisible()
+    await expect(page.locator('#line-0-description')).toHaveValue('Altbatterie Pfand')
 
     const patched = page.waitForResponse(
       (res) => res.request().method() === 'PATCH' && res.url().includes('/api/sales-orders/so-free-1'),
