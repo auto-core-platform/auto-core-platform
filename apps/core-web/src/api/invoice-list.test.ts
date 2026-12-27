@@ -20,3 +20,9 @@ describe('splitInvoiceStatusFilter', () => {
     expect(split('draft,Bogus,paid')).toMatchObject({ known: ['DRAFT', 'PAID'], unknown: ['Bogus'] })
   })
 })
+
+describe('splitInvoiceStatusFilter UNSENT (AUT-3332)', () => {
+  it('WHEN the status is unsent THEN it is a known filter', () => {
+    expect(splitInvoiceStatusFilter([{ field: 'status', value: 'unsent' }])).toMatchObject({ known: ['UNSENT'], unknown: [] })
+  })
+})

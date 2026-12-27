@@ -420,6 +420,7 @@ const DEFINITIONS = [
     'Rechnungen aller Standorte ansehen',
     'View invoices of all sites',
   ],
+  ['invoice.send', 'Rechnung versenden', 'Send invoice'],
   ['invoice.transfer.record', 'Überweisung erfassen', 'Record bank transfer'],
   [
     'invoice.transfer.reverse',

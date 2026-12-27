@@ -3521,6 +3521,34 @@
         "field_issues"
       ]
     },
+    "INVOICE_DELIVERY_E_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DELIVERY_IN_PROGRESS": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DELIVERY_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DELIVERY_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DELIVERY_NOT_ISSUED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DELIVERY_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DELIVERY_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_DISCOUNT_INVALID": {
       "public": true,
       "params": []
