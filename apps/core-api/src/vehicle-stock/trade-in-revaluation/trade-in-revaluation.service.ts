@@ -3,6 +3,7 @@ import {
   Prisma,
   VehiclePurchaseStatus,
   VehicleSaleStatus,
+  VehicleTradeInRevaluationKind,
   VehicleTradeInRevaluationStatus,
 } from '@prisma/client';
 import { PdfStorage } from '../../common/pdf/pdf-storage.js';
@@ -35,6 +36,28 @@ import {
 } from './trade-in-revaluation.query.js';
 
 /** AUT-4602: what arrived, and a new value for the trade-in as a proposal until the customer signed. */
+/**
+ * The entries of the sale's trade-in, and the history of one taken out after the invoice. Those of a car whose
+ * early intake was undone (AUT-3586) stay stored but are not about this sale's trade-in.
+ */
+function ofSaleTradeIn<
+  T extends {
+    vehicle_purchase_id: string;
+    kind: VehicleTradeInRevaluationKind;
+  },
+>(rows: T[], currentPurchaseId: string | null): T[] {
+  const takenOut = new Set(
+    rows
+      .filter((row) => row.kind === VehicleTradeInRevaluationKind.TAKEN_OUT)
+      .map((row) => row.vehicle_purchase_id),
+  );
+  return rows.filter(
+    (row) =>
+      row.vehicle_purchase_id === currentPurchaseId ||
+      takenOut.has(row.vehicle_purchase_id),
+  );
+}
+
 @Injectable()
 export class TradeInRevaluationService {
   constructor(
@@ -61,10 +84,11 @@ export class TradeInRevaluationService {
       scope.tenantId,
       state,
     );
-    const revaluations = await this.prisma.vehicleTradeInRevaluation.findMany({
+    const stored = await this.prisma.vehicleTradeInRevaluation.findMany({
       where: { tenant_id: scope.tenantId, vehicle_sale_id: saleId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
+    const revaluations = ofSaleTradeIn(stored, state.sale.trade_in_purchase_id);
     return {
       sale_status: state.sale.status,
       blocked_code: state.purchase ? blockedCode : null,

@@ -39,7 +39,7 @@ const purchase = {
 
 const versions = [{ version: 1, text_version: 'v1', created_at: new Date().toISOString() }]
 
-type Server = { kind: string; status: string; vinInStock: boolean; upToDate: boolean; sent: string[]; bodies: Record<string, unknown>[]; knownVehicleId: string | null }
+type Server = { stored: Record<string, unknown>; kind: string; status: string; vinInStock: boolean; upToDate: boolean; sent: string[]; bodies: Record<string, unknown>[]; knownVehicleId: string | null }
 let server: Server
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -65,7 +65,7 @@ function answer(url: string, init?: RequestInit) {
     server.sent.push(`${method} ${url}`)
     server.bodies.push(init?.body ? JSON.parse(String(init.body)) : {})
   }
-  const stored = { ...purchase, status: server.status, acquisition_kind: server.kind }
+  const stored = { ...purchase, status: server.status, acquisition_kind: server.kind, ...server.stored }
   if (url.endsWith('/purchase-contract')) return json(contractState())
   if (url.endsWith('/purchase-contract/details')) return json(contractState())
   if (url.endsWith('/receive')) return json({ ...stored, status: 'RECEIVED' })
@@ -102,7 +102,7 @@ const palette = () => renderHook(() => useCurrentRecordActions({ entity: 'vehicl
 
 beforeEach(() => {
   mocks.role = 'ADMIN'
-  server = { kind: 'DIRECT', status: 'DRAFT', vinInStock: false, upToDate: true, sent: [], bodies: [], knownVehicleId: null }
+  server = { stored: {}, kind: 'DIRECT', status: 'DRAFT', vinInStock: false, upToDate: true, sent: [], bodies: [], knownVehicleId: null }
   mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => answer(url, init))
 })
 afterEach(() => {
@@ -136,6 +136,56 @@ describe('contract card on the purchase page (AUT-4509)', () => {
 
     await waitFor(() => expect(server.sent).toContain('POST /api/vehicle-purchases/p1/receive'))
     expect(server.sent.filter((call) => call.startsWith('PATCH'))).toEqual([])
+  })
+
+  const companyTradeIn = (tax_basis: string | null) => ({
+    seller_type: 'CUSTOMER',
+    vendor_id: null,
+    customer_id: 'c1',
+    customer: { id: 'c1', type: 'COMPANY', first_name: '', last_name: '', company_name: 'Firma GmbH' },
+    tax_basis,
+  })
+  const taxBasis = () => screen.findByRole('combobox', { name: `${deVehicleStock.purchase.tax.basis} *` })
+  const receiveButton = () => screen.getByRole('button', { name: deVehicleStock.purchase.receive })
+  const loaded = () => screen.findByDisplayValue(purchase.vin)
+
+  it('does not book in a business trade-in without a saved tax case (AUT-3586)', async () => {
+    server.kind = 'TRADE_IN'
+    server.stored = companyTradeIn(null)
+    renderPage()
+    await loaded()
+    const basis = await taxBasis()
+    expect(receiveButton()).toBeDisabled()
+    expect(receiveButton()).toHaveAccessibleDescription(deVehicleStock.purchase.tax.reasonBasis)
+
+    fireEvent.change(basis, { target: { value: 'DEALER_MARGIN' } })
+
+    expect(receiveButton()).toBeDisabled()
+    expect(receiveButton()).toHaveAccessibleDescription(deVehicleStock.purchase.tax.reasonUnsaved)
+  })
+
+  it('does not book in a trade-in whose shown tax case is not the saved one (AUT-3586)', async () => {
+    server.kind = 'TRADE_IN'
+    server.stored = companyTradeIn('DEALER_MARGIN')
+    renderPage()
+    await loaded()
+    const basis = await taxBasis()
+    await waitFor(() => expect(receiveButton()).toBeEnabled())
+
+    fireEvent.change(basis, { target: { value: 'VAT_SHOWN' } })
+
+    expect(receiveButton()).toBeDisabled()
+    expect(receiveButton()).toHaveAccessibleDescription(deVehicleStock.purchase.tax.reasonUnsaved)
+  })
+
+  it('keeps the seller of a trade-in locked (AUT-3586)', async () => {
+    server.kind = 'TRADE_IN'
+    server.stored = companyTradeIn('DEALER_MARGIN')
+    renderPage()
+    await loaded()
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Privatverkäufer/ })).toHaveTextContent('Firma GmbH'))
+    expect(screen.getByRole('combobox', { name: /Privatverkäufer/ })).toBeDisabled()
   })
 
   it('stores a declared loan before the car is received, without a printed contract', async () => {

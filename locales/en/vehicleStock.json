@@ -282,7 +282,8 @@
       "confirm": "Save tax case",
       "confirmed": "Tax case saved",
       "confirmFailed": "Tax case not saved",
-      "unanswered": "Tax case open: save it before the sale."
+      "unanswered": "Tax case open: save it before the sale.",
+      "reasonUnsaved": "Save the tax case first"
     },
     "opening": {
       "badge": "Opening stock",

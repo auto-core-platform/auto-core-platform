@@ -89,7 +89,7 @@ describe('VehicleStockList paging mode', () => {
   })
 
   it('names an open trade-in and offers no delete for it (AUT-3586)', async () => {
-    const draft = { ...row, id: 'p-1', draft_purchase_id: 'p-1', stock_status: 'PURCHASE_DRAFT', purchase_number: 'VP-7' }
+    const draft = { ...row, id: 'p-1', draft_purchase_id: 'p-1', stock_status: 'PURCHASE_DRAFT', purchase_number: 'VP-7', created_at: '2000-01-01T00:00:00.000Z' }
     asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
       data: { data: [{ ...draft, trade_in_pending: true }], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } },
       isLoading: false,
@@ -98,6 +98,7 @@ describe('VehicleStockList paging mode', () => {
 
     expect((await screen.findAllByText(deVehicleStock.stockList.tradeInPending)).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: deVehicleStock.stockList.draftDelete })).not.toBeInTheDocument()
+    expect(screen.queryByText(deVehicleStock.stockList.draftStale)).not.toBeInTheDocument()
   })
 
   // AUT-890/AUT-1694: only the draft filter lists purchase drafts, which the API pages by offset; "all statuses" keeps its pages.

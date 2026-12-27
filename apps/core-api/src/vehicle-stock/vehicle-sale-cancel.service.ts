@@ -248,6 +248,7 @@ export class VehicleSaleCancelService {
         snapshot,
         takeDownListing: await this.tradeInReturn.undoIntakeTx(
           tx,
+          sale.id,
           id,
           tenantId,
           siteId,

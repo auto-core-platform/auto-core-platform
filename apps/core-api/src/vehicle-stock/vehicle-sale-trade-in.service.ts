@@ -215,6 +215,7 @@ export class VehicleSaleTradeInService {
       if (existing.status === VehiclePurchaseStatus.RECEIVED) {
         takeDownListing = await this.tradeInReturn.undoIntakeTx(
           tx,
+          sale.id,
           existing.id,
           tenantId,
           siteId,

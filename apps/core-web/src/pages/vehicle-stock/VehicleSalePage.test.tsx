@@ -314,7 +314,6 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     )
   })
 
-  // Scenario 4 (sell): the fiscal posting waits for the server and only the finalize button shows it is pending.
   const tradeInPurchase = (status: 'DRAFT' | 'RECEIVED') => ({
     id: 'purchase-9',
     purchase_number: 'VP-9',
@@ -387,6 +386,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     expect(options?.action?.label).toBe(offered ? bookInLabel : undefined)
   })
 
+  // Scenario 4 (sell): the fiscal posting waits for the server and only the finalize button shows it is pending.
   it('shows pending only on the finalize button and waits for the server before leaving the page', async () => {
     let resolveFinalize: ((value: unknown) => void) | undefined
     finalizeSale.mockReturnValueOnce(new Promise((resolve) => { resolveFinalize = resolve }))

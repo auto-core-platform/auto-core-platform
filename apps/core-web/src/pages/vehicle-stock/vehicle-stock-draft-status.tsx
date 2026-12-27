@@ -32,7 +32,7 @@ export function DraftStatusCell({ row }: { row: VehicleStockRow }) {
       ) : (
         <StatusBadge status="PURCHASE_DRAFT" />
       )}
-      {age !== null && age > STALE_DRAFT_DAYS ? (
+      {!row.trade_in_pending && age !== null && age > STALE_DRAFT_DAYS ? (
         <Badge variant="outline" data-testid="stock-draft-stale-badge">
           {t('stockList.draftStale')}
         </Badge>

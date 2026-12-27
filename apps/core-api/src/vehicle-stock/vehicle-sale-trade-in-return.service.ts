@@ -4,6 +4,7 @@ import {
   PaymentStatus,
   Prisma,
   VehiclePurchaseStatus,
+  VehicleTradeInRevaluationStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -162,14 +163,24 @@ export class VehicleSaleTradeInReturnService {
 
   /**
    * AUT-3586: a draft sale lets go of a trade-in that was booked in before the invoice. The receipt is undone
-   * by the rules of a take-back, so a car that was sold or prepared meanwhile refuses the removal.
+   * by the rules of a take-back, so a car that was sold or prepared meanwhile refuses the removal. Its open
+   * value proposal goes with it; signed agreements stay stored, as the car's books rest on them.
    */
-  undoIntakeTx(
+  async undoIntakeTx(
     tx: Prisma.TransactionClient,
+    saleId: string,
     purchaseId: string,
     tenantId: string,
     siteId: string,
   ): Promise<() => Promise<void>> {
+    await tx.vehicleTradeInRevaluation.deleteMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_sale_id: saleId,
+        vehicle_purchase_id: purchaseId,
+        status: VehicleTradeInRevaluationStatus.PROPOSED,
+      },
+    });
     const sale = { trade_in_purchase_id: purchaseId, invoice: null };
     return this.returnCarTx(tx, sale, tenantId, [siteId], REMOVAL_REASON);
   }

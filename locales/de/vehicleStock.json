@@ -282,7 +282,8 @@
       "confirm": "Steuerfall speichern",
       "confirmed": "Steuerfall gespeichert",
       "confirmFailed": "Steuerfall nicht gespeichert",
-      "unanswered": "Steuerfall offen: vor dem Verkauf speichern."
+      "unanswered": "Steuerfall offen: vor dem Verkauf speichern.",
+      "reasonUnsaved": "Steuerfall zuerst speichern"
     },
     "opening": {
       "badge": "Anfangsbestand",

@@ -56,6 +56,7 @@ import { SignedCopyWarning } from './PurchaseContractSignedCopy'
 import { usePurchaseTaxState } from './use-purchase-tax-state'
 import {
   clearedSellerTaxAnswer,
+  awaitsTradeInIntake,
   emptyPurchaseTax,
   purchaseTaxToPayload,
   type PurchaseTaxForm,
@@ -181,17 +182,15 @@ function buildCustomerFromExisting(existing: ExistingVehiclePurchase): Customer 
   }
 }
 
-/** Whether the stored draft can be booked into stock as the form shows it. */
-/** A trade-in draft is read-only here (its sale edits it), but this page books it in (AUT-3586). */
+/** Whether the stored draft can be booked into stock as the form shows it; a trade-in draft too (AUT-3586). */
 function isReceivable(
   isDraft: boolean,
-  purchase: { acquisition_kind?: string; status: string } | undefined,
+  purchase: ExistingVehiclePurchase | undefined,
   vinInStockId: unknown,
   invalidNumber: boolean,
   taxGap: unknown,
 ): boolean {
-  const awaitsIntake = purchase?.acquisition_kind === 'TRADE_IN' && purchase.status === 'DRAFT'
-  return (isDraft || awaitsIntake) && !vinInStockId && !invalidNumber && !taxGap
+  return (isDraft || awaitsTradeInIntake(purchase)) && !vinInStockId && !invalidNumber && !taxGap
 }
 
 export default function VehiclePurchasePage() {
@@ -231,7 +230,7 @@ export default function VehiclePurchasePage() {
   // A trade-in purchase belongs to its sale; the server refuses edits here.
   const isTradeIn = existing?.acquisition_kind === 'TRADE_IN'
   const isDraft = !existing || (existing.status === 'DRAFT' && !isTradeIn)
-  const { business, taxGap, receiveBlockedReason } = usePurchaseTaxState(form, customer, isDraft, purchaseId)
+  const { business, taxGap, receiveBlockedReason } = usePurchaseTaxState(form, customer, isDraft, purchaseId, existing)
   const invalidNumber = hasInvalidPurchaseNumber(form)
   const onCreated = useCallback(
     (createdId: string) => {
@@ -386,14 +385,16 @@ export default function VehiclePurchasePage() {
         ) : (
           <div className="space-y-1 text-sm">
             <span id="purchase-private-seller-label" className="text-muted-foreground">{t('purchase.privateSeller')} *</span>
-            <CustomerSearch
-              labelledBy="purchase-private-seller-label"
-              value={customer}
-              onChange={(next) => {
-                setCustomer(next)
-                setForm((current) => ({ ...current, ...clearedSellerTaxAnswer, customer_id: next?.id ?? '' }))
-              }}
-            />
+            <fieldset className="min-w-0" disabled={!isDraft}>
+              <CustomerSearch
+                labelledBy="purchase-private-seller-label"
+                value={customer}
+                onChange={(next) => {
+                  setCustomer(next)
+                  setForm((current) => ({ ...current, ...clearedSellerTaxAnswer, customer_id: next?.id ?? '' }))
+                }}
+              />
+            </fieldset>
           </div>
         )}
         <PurchaseTaxSection
