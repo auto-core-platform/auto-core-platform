@@ -138,6 +138,12 @@
     "public": true,
     "note": "AUT-4594"
   },
+  "PURCHASE_INVOICE_DATE_OUT_OF_RANGE": {
+    "en": "The bill date must be at most 5 years in the past and 1 year in the future.",
+    "de": "Das Rechnungsdatum darf höchstens 5 Jahre zurück und 1 Jahr in der Zukunft liegen.",
+    "public": true,
+    "note": "AUT-3267: typed year typo on a supplier bill; field_issues names invoiceDate."
+  },
   "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
     "en": "The due date must not be before the bill date.",
     "de": "Die Fälligkeit darf nicht vor dem Rechnungsdatum liegen.",

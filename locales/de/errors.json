@@ -1161,6 +1161,7 @@
     "PURCHASE_INVOICE_ALREADY_REVERSED": "Für diese Rechnung gibt es bereits eine Gegenbuchung.",
     "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": "Bitte einen Grund für die Stornierung angeben.",
     "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": "Bitte ein gültiges Datum im offenen Monat angeben.",
+    "PURCHASE_INVOICE_DATE_OUT_OF_RANGE": "Das Rechnungsdatum darf höchstens 5 Jahre zurück und 1 Jahr in der Zukunft liegen.",
     "PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED": "Vor dem Buchen für jede Abweichung wählen.",
     "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": "Die Fälligkeit darf nicht vor dem Rechnungsdatum liegen.",
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",

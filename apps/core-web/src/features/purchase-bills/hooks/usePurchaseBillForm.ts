@@ -39,6 +39,7 @@ import {
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
+import { invoiceDateIssue } from '../date-plausibility'
 import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
@@ -73,6 +74,7 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.atLeastOneLine'
   | 'purchaseBills.form.unitCostRequired'
   | 'purchaseBills.form.dueBeforeInvoiceDate'
+  | 'purchaseBills.form.invoiceDateOutOfRange'
   | 'purchaseBills.form.amountUnreadableBlocked'
   | SignedLineErrorKey
 
@@ -89,6 +91,9 @@ export function validatePurchaseBillForm(
   }
   if (!vendorInvoiceNumber.trim()) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorInvoiceNumberRequired' }
+  }
+  if (dates && invoiceDateIssue(dates.invoiceDate) === 'outOfRange') {
+    return { valid: false, errorKey: 'purchaseBills.form.invoiceDateOutOfRange' }
   }
   if (dates && isDueBeforeInvoiceDate(dates.invoiceDate, dates.dueDate)) {
     return { valid: false, errorKey: 'purchaseBills.form.dueBeforeInvoiceDate' }

@@ -3,6 +3,7 @@ import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { useInvalidDateFields } from '@/hooks/useInvalidDateFields'
 import { AUTO_SAVE_DEBOUNCE_MS, hasUnreadableAmount, isDueBeforeInvoiceDate } from '../bill-utils'
 import { signedLineErrorKey } from '../bill-line-signs'
+import { invoiceDateIssue } from '../date-plausibility'
 import type { PurchaseBillSaveStatus, PurchaseBillSnapshot } from '../types'
 
 export { AUTO_SAVE_DEBOUNCE_MS }
@@ -41,6 +42,7 @@ export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosa
         return
       }
       if (
+        invoiceDateIssue(snapshot.invoiceDate) === 'outOfRange' ||
         isDueBeforeInvoiceDate(snapshot.invoiceDate, snapshot.dueDate) ||
         hasUnreadableAmount(snapshot.documentTotal, snapshot.lines) ||
         signedLineErrorKey(snapshot.lines) !== null

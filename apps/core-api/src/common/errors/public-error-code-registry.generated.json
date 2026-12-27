@@ -4995,6 +4995,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED": {
       "public": true,
       "params": []

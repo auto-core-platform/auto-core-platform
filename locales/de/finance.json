@@ -1243,6 +1243,11 @@
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "invoiceDateOutOfRange": "Rechnungsdatum nur 5 Jahre zurück bis 1 Jahr voraus",
+      "invoiceDateInFuture": "Rechnungsdatum liegt in der Zukunft",
+      "invoiceDateOld": "Rechnungsdatum ist älter als 12 Monate",
+      "invoiceDatePreviousYear": "Rechnungsdatum liegt im Vorjahr",
+      "dueDateFarAfterInvoiceDate": "Fälligkeit mehr als 2 Jahre nach Rechnungsdatum",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",

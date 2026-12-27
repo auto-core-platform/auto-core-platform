@@ -23,6 +23,8 @@ import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
 import { isDueBeforeInvoiceDate, isUnreadableAmount } from '../bill-utils'
 import { PurchaseBillAmountError } from './PurchaseBillAmountError'
 import { SkontoText } from './SkontoText'
+import { invoiceDateIssue, isDueFarAfterInvoiceDate } from '../date-plausibility'
+import { DUE_DATE_NOTE_ID, DueDateFarNote, INVOICE_DATE_NOTE_ID, InvoiceDateNote } from './PurchaseBillDateNotes'
 import { FieldError } from './PurchaseBillFieldError'
 import { PurchaseBillNumberField } from './PurchaseBillNumberField'
 
@@ -89,6 +91,8 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   const vendorChange = useVendorChangeConfirm(form.vendorId, form.lines.length, form.applyVendorChange)
   const dueBeforeInvoice = isDueBeforeInvoiceDate(form.invoiceDate, form.dueDate)
+  const dateIssue = invoiceDateIssue(form.invoiceDate)
+  const dueFarAfter = isDueFarAfterInvoiceDate(form.invoiceDate, form.dueDate)
   return (
     <>
       <PurchaseBillVendorField form={form} onChange={vendorChange.handleVendorChange} />
@@ -120,7 +124,10 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
               form.posting.setChoice(postingDate)
               form.queueSave({ invoiceDate, postingDate }, true)
             }}
+            aria-invalid={dateIssue === 'outOfRange' ? true : undefined}
+            aria-describedby={dateIssue ? INVOICE_DATE_NOTE_ID : undefined}
           />
+          <InvoiceDateNote issue={dateIssue} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="dueDate">{t('purchaseBills.form.dueDate')}</Label>
@@ -137,7 +144,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
               form.queueSave({ dueDate }, true)
             }}
             aria-invalid={dueBeforeInvoice ? true : undefined}
-            aria-describedby={dueBeforeInvoice ? 'dueDate-error' : undefined}
+            aria-describedby={dueBeforeInvoice ? 'dueDate-error' : dueFarAfter ? DUE_DATE_NOTE_ID : undefined}
           />
           {dueBeforeInvoice && (
             <p
@@ -149,6 +156,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
               {t('purchaseBills.form.dueBeforeInvoiceDate')}
             </p>
           )}
+          <DueDateFarNote show={dueFarAfter} />
         </div>
         <PurchaseBillDocumentTotalField form={form} />
         <PostingDateField

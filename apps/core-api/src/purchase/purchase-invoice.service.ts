@@ -44,6 +44,7 @@ import {
   lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+import { assertInvoiceDateInRangeForSite } from './purchase-invoice-date.js';
 import { withCostTypes } from './purchase-cost-type.js';
 import { BILLED_LINES_SELECT } from './purchase-billed-goods.helpers.js';
 import { toBilledGoodsDetail } from './purchase-billed-goods.view.js';
@@ -143,6 +144,18 @@ export class PurchaseInvoiceService {
     private readonly paymentService: PurchaseInvoicePaymentService,
     private readonly siteContext: SiteContextService,
   ) {}
+
+  private async assertInvoiceDatePlausible(
+    tenantId: string,
+    invoiceDate: string,
+  ) {
+    await assertInvoiceDateInRangeForSite(
+      this.prisma,
+      tenantId,
+      await this.siteContext.getSiteId(),
+      invoiceDate,
+    );
+  }
 
   /** VAT rates of the legal entity country behind the caller's active site. */
   private async resolveTaxPolicy(tenantId: string) {
@@ -505,6 +518,7 @@ export class PurchaseInvoiceService {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
     assertPurchaseInvoiceInput(createDto);
+    await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
 
     const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const legalEntityId = await this.resolveLegalEntityId(
@@ -583,6 +597,7 @@ export class PurchaseInvoiceService {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = updateDto;
     assertPurchaseInvoiceInput(updateDto);
+    await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
 
     const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const requestedLegalEntityId = data.legalEntityId
