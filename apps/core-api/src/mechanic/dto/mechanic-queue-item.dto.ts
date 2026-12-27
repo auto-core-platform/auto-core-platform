@@ -4,6 +4,7 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import { MechanicLastPauseDto } from './mechanic-last-pause.dto.js';
 
 export class MechanicVehicleDto {
   @ApiProperty()
@@ -137,6 +138,15 @@ export class MechanicQueueItemDto {
 
   @ApiProperty({ type: [MechanicPartLineDto] })
   partLines!: MechanicPartLineDto[];
+
+  @ApiProperty({
+    type: () => MechanicLastPauseDto,
+    required: false,
+    nullable: true,
+    description:
+      'Latest interruption of a started task nobody is clocked in on; null otherwise.',
+  })
+  lastPause?: MechanicLastPauseDto | null;
 
   @ApiProperty()
   updatedAt!: Date;

@@ -28399,6 +28399,18 @@ export interface components {
             /** @description True while this part line blocks completing the task (same rule as the task detail). */
             blocksCompletion: boolean;
         };
+        MechanicLastPauseDto: {
+            /**
+             * @description Null when the office ended the time, e.g. at a handover.
+             * @enum {string|null}
+             */
+            reason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | "ATTENDANCE_PUNCH" | null;
+            note: string | null;
+            /** Format: date-time */
+            pausedAt: string;
+            /** @description Name of the colleague who worked on the task last; null when it was the signed-in mechanic. */
+            predecessorName: string | null;
+        };
         MechanicQueueItemDto: {
             taskId: string;
             taskTitle: string;
@@ -28429,6 +28441,8 @@ export interface components {
             /** Format: date-time */
             laborStartedAt?: string | null;
             partLines: components["schemas"]["MechanicPartLineDto"][];
+            /** @description Latest interruption of a started task nobody is clocked in on; null otherwise. */
+            lastPause?: components["schemas"]["MechanicLastPauseDto"] | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -28523,6 +28537,8 @@ export interface components {
             latestFinding?: components["schemas"]["MechanicLatestFindingDto"] | null;
             /** Format: date-time */
             createdAt: string;
+            /** @description Latest interruption of a started task nobody is clocked in on; null otherwise. */
+            lastPause?: components["schemas"]["MechanicLastPauseDto"] | null;
             /** Format: date-time */
             updatedAt: string;
         };

@@ -69,3 +69,30 @@ describe('MechanicQueueCard priority and pickup promise (AUT-3195)', () => {
     expect(screen.getByText(/^Fertig bis .* – überfällig$/)).toBeTruthy()
   })
 })
+
+describe('MechanicQueueCard pause reason (AUT-3200)', () => {
+  const lastPause = {
+    reason: 'OTHER' as const,
+    note: 'rechte Seite fehlt noch',
+    pausedAt: '2026-05-04T14:02:00.000Z',
+    predecessorName: 'Lukas Hofer',
+  }
+  const card = (extra: Partial<MechanicQueueItem>) =>
+    render(<MemoryRouter><MechanicQueueCard item={{ ...item('PAUSED'), ...extra }} /></MemoryRouter>)
+
+  it('shows the reason text shortened to one line', () => {
+    card({ lastPause })
+    const line = screen.getByTestId('mechanic-queue-card-pause-reason')
+    expect(line.textContent).toBe('rechte Seite fehlt noch')
+    expect(line.className).toContain('truncate')
+  })
+
+  it.each([
+    ['without a pause', {}],
+    ['without a reason', { lastPause: { ...lastPause, reason: null, note: null } }],
+    ['while running', { lastPause, hasOpenLaborEntry: true }],
+  ])('shows no reason line %s', (_name, extra) => {
+    card(extra)
+    expect(screen.queryByTestId('mechanic-queue-card-pause-reason')).toBeNull()
+  })
+})

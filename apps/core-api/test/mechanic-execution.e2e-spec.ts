@@ -52,6 +52,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
   let mechanicUserId: string;
   let otherTenantId: string | undefined;
   let otherMechanicUserId: string | undefined;
+  let successorUserId: string | undefined;
   let mainSiteId: string;
 
   const mockMediaStorage: Partial<MechanicMediaStorage> & {
@@ -223,6 +224,9 @@ describe('Mechanic Execution Engine (e2e)', () => {
     }
     if (otherMechanicUserId) {
       await basePrisma.user.deleteMany({ where: { id: otherMechanicUserId } });
+    }
+    if (successorUserId) {
+      await basePrisma.user.deleteMany({ where: { id: successorUserId } });
     }
     if (mechanicUserId) {
       await basePrisma.user.deleteMany({ where: { id: mechanicUserId } });
@@ -1829,6 +1833,97 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(200);
 
     expect(res.body.taskStatus).toBe('DONE');
+  });
+
+  // ─── Handover (AUT-3200) ──────────────────────────────────────────────────
+
+  it('WHEN a paused task moves to a colleague THEN the colleague sees predecessor, time and reason and the predecessor gets 404', async () => {
+    const task = await runWithTenantContext(tenantId, () =>
+      basePrisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title: 'Handover check',
+          sequence: 4,
+        },
+      }),
+    );
+    const api = (token: string, path: string) =>
+      request(app.getHttpServer())
+        .get(`/api/mechanic/${path}`)
+        .set('Authorization', `Bearer ${token}`);
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/start`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/pause`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ pauseReason: 'OTHER', pauseNote: 'rechte Seite fehlt noch' })
+      .expect(200);
+
+    const own = await api(authToken, 'queue').expect(200);
+    expect(
+      own.body.data.find((t: { taskId: string }) => t.taskId === task.id)
+        .lastPause,
+    ).toMatchObject({
+      reason: 'OTHER',
+      note: 'rechte Seite fehlt noch',
+      predecessorName: null,
+    });
+
+    const successorToken = await runWithTenantContext(tenantId, async () => {
+      const firebaseUid = `e2e-mech-successor-${Date.now()}`;
+      const user = await basePrisma.user.create({
+        data: { firebaseUid, email: `${firebaseUid}@workshop.local` },
+      });
+      successorUserId = user.id;
+      await seedTestTenantMember(basePrisma, {
+        tenantId,
+        userId: user.id,
+        role: 'TECH',
+      });
+      await basePrisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: user.id,
+          site_id: mainSiteId,
+          is_active: true,
+        },
+      });
+      await basePrisma.user.update({
+        where: { id: user.id },
+        data: { active_site_id: mainSiteId },
+      });
+      const successor = await basePrisma.employee.create({
+        data: {
+          tenant_id: tenantId,
+          name: 'E2E Successor',
+          role: 'MECHANIC',
+          is_active: true,
+          user_id: user.id,
+        },
+      });
+      await basePrisma.workshopTask.update({
+        where: { id: task.id, tenant_id: tenantId },
+        data: { mechanic_id: successor.id },
+      });
+      return app.get<AuthService>(AuthService).createTestToken({
+        sub: firebaseUid,
+        email: user.email,
+        tenantId,
+        role: 'TECH',
+      });
+    });
+
+    const detail = await api(successorToken, `tasks/${task.id}`).expect(200);
+    expect(detail.body.lastPause).toEqual({
+      reason: 'OTHER',
+      note: 'rechte Seite fehlt noch',
+      pausedAt: expect.any(String),
+      predecessorName: 'E2E Mechanic',
+    });
+    await api(authToken, `tasks/${task.id}`).expect(404);
   });
 
   // ─── Post-completion guards ───────────────────────────────────────────────
