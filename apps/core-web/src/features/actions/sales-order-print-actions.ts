@@ -7,6 +7,7 @@ import { downloadSalesOrderDocument, type SalesOrderDocumentKind } from '@/api/s
 import type { SalesOrder } from '@/api/types'
 import { triggerBlobDownload } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type SalesOrderPrintActionDefinition = EntityActionDefinition<SalesOrder, unknown>
@@ -39,7 +40,7 @@ export function createSalesOrderPrintActions(t: TFunction<'sales'>): SalesOrderP
     label,
     icon: Printer,
     isAllowed: (access) => can(access, 'sales.order.read'),
-    isEnabled: PRINTABLE[kind],
+    isEnabled: (order) => !isSalesQuoteStatus(order.status) && PRINTABLE[kind](order),
     whenUnavailable: () => 'hide',
     run: (order) => printDocument(order, kind, t('orders.detail.print.failed')),
   })

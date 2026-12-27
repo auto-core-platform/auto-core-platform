@@ -78,7 +78,10 @@ export class VehiclePurchaseTaxService {
         },
       });
       if (updated.count === 0) {
-        throw new ConflictException('Vehicle purchase changed; please retry');
+        throw new ConflictException({
+          code: 'VEHICLE_PURCHASE_CHANGED',
+          message: 'Vehicle purchase changed; please retry',
+        });
       }
       await this.applyToVehicle(
         tx,
@@ -132,7 +135,10 @@ export class VehiclePurchaseTaxService {
       },
     });
     if (!purchase) {
-      throw new NotFoundException(`Vehicle purchase ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_NOT_FOUND',
+        message: `Vehicle purchase ${id} not found`,
+      });
     }
     const open =
       purchase.status === VehiclePurchaseStatus.DRAFT ||

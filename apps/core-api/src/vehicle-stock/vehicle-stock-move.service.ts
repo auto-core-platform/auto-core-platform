@@ -52,9 +52,11 @@ export class VehicleStockMoveService {
     this.assertAuthorizedSite(authorizedSiteIds, sourceSiteId);
     this.assertAuthorizedSite(authorizedSiteIds, dto.toSiteId);
     if (sourceSiteId === dto.toSiteId) {
-      throw new UnprocessableEntityException(
-        'Use the same-site vehicle lot update for moves within one site',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_MOVE_SAME_SITE',
+        message:
+          'Use the same-site vehicle lot update for moves within one site',
+      });
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -81,9 +83,11 @@ export class VehicleStockMoveService {
         select: { id: true },
       });
       if (!destination) {
-        throw new UnprocessableEntityException(
-          'Destination must be an active vehicle lot on the target site',
-        );
+        throw new UnprocessableEntityException({
+          code: 'VEHICLE_MOVE_LOT_INVALID',
+          message:
+            'Destination must be an active vehicle lot on the target site',
+        });
       }
 
       const updated = await tx.vehicle.updateMany({
@@ -101,9 +105,11 @@ export class VehicleStockMoveService {
         },
       });
       if (updated.count === 0) {
-        throw new ConflictException(
-          'Vehicle location or status changed concurrently. Please refresh.',
-        );
+        throw new ConflictException({
+          code: 'VEHICLE_LOCATION_CHANGED',
+          message:
+            'Vehicle location or status changed concurrently. Please refresh.',
+        });
       }
 
       return tx.vehicle.findFirst({
@@ -122,21 +128,27 @@ export class VehicleStockMoveService {
       include: { location: true },
     });
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     if (!vehicle.location || !vehicle.site_id) {
-      throw new UnprocessableEntityException(
-        'Parked dealer vehicle must have a site-owned vehicle lot',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_PARKING_LOT_MISSING',
+        message: 'Parked dealer vehicle must have a site-owned vehicle lot',
+      });
     }
     return vehicle.location.site_id;
   }
 
   private assertAuthorizedSite(authorizedSiteIds: string[], siteId: string) {
     if (!authorizedSiteIds.includes(siteId)) {
-      throw new UnprocessableEntityException(
-        'Active site membership is required on both vehicle move sites',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_MOVE_MEMBERSHIP_REQUIRED',
+        message:
+          'Active site membership is required on both vehicle move sites',
+      });
     }
   }
 
@@ -155,9 +167,11 @@ export class VehicleStockMoveService {
       sites.length !== 2 ||
       sites[0].legal_entity_id !== sites[1].legal_entity_id
     ) {
-      throw new UnprocessableEntityException(
-        'Vehicle moves are allowed only between sites of the same legal entity',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH',
+        message:
+          'Vehicle moves are allowed only between sites of the same legal entity',
+      });
     }
   }
 
@@ -174,7 +188,10 @@ export class VehicleStockMoveService {
       FOR UPDATE
     `;
     if (vehicles.length === 0) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     return vehicles[0];
   }
@@ -200,23 +217,28 @@ export class VehicleStockMoveService {
     expectedLocationId: string,
   ) {
     if (!DEALER_ROLES.includes(vehicle.inventory_role)) {
-      throw new UnprocessableEntityException(
-        'Only dealer stock vehicles can be moved between sites',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_NOT_DEALER_STOCK',
+        message: 'Only dealer stock vehicles can be moved between sites',
+      });
     }
     if (
       !vehicle.stock_status ||
       !PARKED_STOCK_STATUSES.includes(vehicle.stock_status)
     ) {
-      throw new ConflictException('SOLD vehicles cannot be moved');
+      throw new ConflictException({
+        code: 'VEHICLE_SOLD_NOT_MOVABLE',
+        message: 'SOLD vehicles cannot be moved',
+      });
     }
     if (
       vehicle.site_id !== sourceSiteId ||
       vehicle.location_id !== expectedLocationId
     ) {
-      throw new ConflictException(
-        'Vehicle location changed concurrently. Please refresh.',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_LOCATION_CHANGED',
+        message: 'Vehicle location changed concurrently. Please refresh.',
+      });
     }
   }
 }

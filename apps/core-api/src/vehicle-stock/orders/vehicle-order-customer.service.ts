@@ -168,7 +168,10 @@ export class VehicleOrderCustomerService {
       select: { id: true },
     });
     if (!customer) {
-      throw new NotFoundException(`Customer ${customerId} not found`);
+      throw new NotFoundException({
+        code: 'CUSTOMER_NOT_FOUND',
+        message: `Customer ${customerId} not found`,
+      });
     }
     const erased = await findErasedCustomerIds(tx, tenantId, [customerId]);
     if (erased.size > 0) {

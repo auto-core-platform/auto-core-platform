@@ -121,9 +121,11 @@ export class VehicleSaleService {
       },
     });
     if (!vehicle?.location || vehicle.location.site_id !== siteId) {
-      throw new UnprocessableEntityException(
-        'Vehicle is parked at a lot that does not belong to the active site',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_SALE_VEHICLE_OTHER_SITE',
+        message:
+          'Vehicle is parked at a lot that does not belong to the active site',
+      });
     }
 
     const warrantyFacts = buildCreateWarrantyFacts(dto, buyer.type);
@@ -204,9 +206,10 @@ export class VehicleSaleService {
       where: { id: employeeId, tenant_id: tenantId, is_active: true },
     });
     if (active === 0) {
-      throw new UnprocessableEntityException(
-        'Seller must be an active employee of this tenant',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_SALE_SELLER_INVALID',
+        message: 'Seller must be an active employee of this tenant',
+      });
     }
   }
 
@@ -235,7 +238,10 @@ export class VehicleSaleService {
       },
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${id} not found`,
+      });
     }
     const tradeIn = await this.findTradeInPurchase(
       sale.trade_in_purchase_id,
@@ -454,22 +460,29 @@ export class VehicleSaleService {
       },
     });
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     assertVehicleIsSellable(vehicle, buyerId, options);
     if (
       !options.allowPreparation &&
       (await this.hasOpenStockPrep(vehicleId, tx))
     ) {
-      throw new ConflictException(
-        'Vehicle has an open stock-prep workshop order',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_STOCK_PREP_OPEN',
+        message: 'Vehicle has an open stock-prep workshop order',
+      });
     }
     const buyer = await db.customer.findFirst({
       where: { id: buyerId, tenant_id: tenantId },
     });
     if (!buyer) {
-      throw new NotFoundException(`Customer ${buyerId} not found`);
+      throw new NotFoundException({
+        code: 'CUSTOMER_NOT_FOUND',
+        message: `Customer ${buyerId} not found`,
+      });
     }
     return buyer;
   }

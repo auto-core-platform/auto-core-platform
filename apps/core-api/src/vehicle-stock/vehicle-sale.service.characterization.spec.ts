@@ -606,6 +606,7 @@ describe('VehicleSaleService characterization', () => {
         expect(error).toBeInstanceOf(UnprocessableEntityException);
         expect(error).toMatchObject({
           message: 'Only DRAFT sales can be updated',
+          response: { code: 'VEHICLE_SALE_EDIT_NOT_DRAFT' },
         });
         expect(prisma.vehicleSale.updateMany).not.toHaveBeenCalled();
       },

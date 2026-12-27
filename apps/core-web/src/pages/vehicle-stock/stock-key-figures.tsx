@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
 import { useVehicleListing } from '@/api/vehicle-listing'
+import { ListingPriceHistory } from '@/features/vehicle-stock/listing/ListingPriceHistory'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { formatCurrency, formatDate, formatLocalDateInZone } from '@/lib/format'
 
@@ -91,7 +92,7 @@ function PriceValue({ vehicleId, price, eligible, isError, isLoading }: {
 }
 
 /** Heading and grid of the key figures, in stock and after the sale. */
-export function KeyFiguresSection({ children }: { children: React.ReactNode }) {
+export function KeyFiguresSection({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
   const { t } = useTranslation('vehicleStock')
   return (
     <section aria-labelledby="stock-key-figures" className="rounded-lg border p-4 space-y-3">
@@ -99,6 +100,7 @@ export function KeyFiguresSection({ children }: { children: React.ReactNode }) {
         {t('stockDetail.keyFigures')}
       </h2>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">{children}</div>
+      {footer}
     </section>
   )
 }
@@ -126,7 +128,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
   const days = stockDays(vehicle.stock_received_at)
 
   return (
-    <KeyFiguresSection>
+    <KeyFiguresSection footer={listing.data ? <ListingPriceHistory vehicleId={vehicleId} /> : null}>
       <Figure label={t('stockDetail.price')} testId="stock-figure-price">
         <PriceValue vehicleId={vehicleId} price={price} eligible={listingEligible} isError={listing.isError} isLoading={listing.isLoading} />
       </Figure>

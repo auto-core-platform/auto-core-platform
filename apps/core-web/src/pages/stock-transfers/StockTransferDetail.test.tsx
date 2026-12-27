@@ -72,7 +72,7 @@ vi.mock('@/api/stock-transfers', () => ({
 }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: apiMocks.triggerDownload }))
 vi.mock('@/lib/id', () => ({ generateId: apiMocks.generateId }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
 type TransferLine = StockTransfer['lines'][number]
 type Role = 'OWNER' | 'ADMIN' | 'SALES' | 'TECH'
@@ -180,7 +180,7 @@ function setup(scenario: Scenario = {}) {
     reject: createMutation(),
     cancel: createMutation(),
     ship: createMutation(),
-    receive: createMutation(),
+    receive: { mutateAsync: vi.fn().mockResolvedValue({ jobReservation: null }), isPending: false },
     return: createMutation(),
     found: createMutation(),
     writeOff: createMutation(),
@@ -1380,6 +1380,24 @@ describe('StockTransferDetail', () => {
       expect(mutations.receive.mutateAsync).not.toHaveBeenCalled()
       expect(within(lineRow('SKU-1')).getByRole('alert')).toHaveTextContent(detail.receiveQtyRequired)
       expect(within(lineRow('SKU-3')).getAllByRole('alert')).toHaveLength(2)
+    })
+
+    it.each([
+      ['CANCELLED', 'ist storniert'],
+      ['INVOICED', 'ist verrechnet'],
+    ] as const)('AUT-3546: WHEN the order is %s THEN the receive says nothing was reserved', async (skipped, text) => {
+      const mutations = setup({ ...shipped, defaultLocationIds: ['bin-1'] })
+      mutations.receive.mutateAsync.mockResolvedValue({
+        jobReservation: { workshopOrderId: 'order-1', workshopOrderNumber: 'WO-1001', reservedQty: '0', skipped },
+      })
+      renderPage()
+      await waitFor(() =>
+        expect(within(lineRow('SKU-3')).getByRole('combobox')).toHaveTextContent('A-1 — Regal 1'),
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
+
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(`Nichts reserviert: Auftrag WO-1001 ${text}.`))
     })
 
     it('AUT-1283: receives everything with one click using open quantities and default bins', async () => {

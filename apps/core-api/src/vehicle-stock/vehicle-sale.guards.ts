@@ -120,7 +120,10 @@ export function assertVehicleIsSellable(
         vehicle.stock_status === VehicleStockStatus.IN_PREP)
     )
   ) {
-    throw new ConflictException('Vehicle is not available for sale');
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_VEHICLE_NOT_SELLABLE',
+      message: 'Vehicle is not available for sale',
+    });
   }
   if (isReservedForAnotherBuyer(vehicle, buyerId, options.driverId)) {
     throw new ConflictException({
@@ -170,7 +173,10 @@ export function assertFinalizableTradeIn(
     !isLiveCustomerTradeIn(purchase) ||
     !isTradeInAtSale(sale, purchase, siteId)
   ) {
-    throw new ConflictException(TRADE_IN_NO_LONGER_VALID_MESSAGE);
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_TRADE_IN_INVALID',
+      message: TRADE_IN_NO_LONGER_VALID_MESSAGE,
+    });
   }
   assertValidTradeInAllowance(purchase.purchase_price, sale.sale_price);
   assertTradeInIsNotSoldVehicle(purchase.vin, sale.vehicle.vin);
@@ -187,9 +193,10 @@ export function assertDraftTradeInCompatible(
     return;
   }
   if (dto.customer_id && dto.customer_id !== sale.customer_id) {
-    throw new UnprocessableEntityException(
-      'Remove the trade-in before changing the buyer of this sale',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_SALE_BUYER_CHANGE_HAS_TRADE_IN',
+      message: 'Remove the trade-in before changing the buyer of this sale',
+    });
   }
   if (dto.sale_price !== undefined) {
     assertValidTradeInAllowance(
@@ -208,9 +215,10 @@ export function assertExpectedSaleSite(
     return;
   }
   if (dto.expectedSiteId !== sale.site_id) {
-    throw new ConflictException(
-      'Vehicle sale site changed concurrently. Please refresh.',
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_STATE_CHANGED',
+      message: 'Vehicle sale site changed concurrently. Please refresh.',
+    });
   }
 }
 

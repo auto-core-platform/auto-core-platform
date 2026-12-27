@@ -35,6 +35,7 @@ import {
   orderHasNoItems,
   salesOrderTotals,
 } from '../helpers/sales-order-invoice.helpers.js';
+import { assertNotSalesQuote } from '../helpers/sales-quote.helpers.js';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import {
   buildPickListRows,
@@ -84,6 +85,8 @@ type OrderItem = Order['items'][number];
 export type SalesOrderPdf = { filename: string; pdf: Buffer };
 
 function assertPrintable(order: Order, kind: SalesOrderDocumentKind): void {
+  // A quote has its own PDF; it is no order to pick, deliver or confirm.
+  assertNotSalesQuote(order.status);
   if (order.status === SalesOrderStatus.CANCELLED) {
     throw new UnprocessableEntityException({
       code: SALES_ORDER_CANCELLED_CODE,
