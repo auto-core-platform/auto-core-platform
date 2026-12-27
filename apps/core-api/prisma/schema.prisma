@@ -2161,6 +2161,8 @@ model Site {
   slot_minutes                   Int                                   @default(30)
   holiday_country_iso            String                                @default("AT")
   holiday_subdivision_code       String?
+  /// AUT-3436: YYYY-MM-DD of imported holidays the user removed; an import skips them.
+  holiday_dismissed_dates        String[]                              @default([])
   is_active                      Boolean                               @default(true)
   /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
   is_default                     Boolean                               @default(false)
