@@ -935,7 +935,7 @@ test.describe('Sales order free line (AUT-1623)', () => {
     await created
     const price = page.locator('input[inputmode="decimal"]').nth(1)
     await expect(price).toBeFocused()
-    await expect(page.locator('input[value="Altbatterie Pfand"]')).toBeVisible()
+    await expect(page.locator('#line-0-description')).toHaveValue('Altbatterie Pfand')
 
     const patched = page.waitForResponse(
       (res) => res.request().method() === 'PATCH' && res.url().includes('/api/sales-orders/so-free-1'),
@@ -1656,7 +1656,7 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     const inStockOption = page.getByRole('option', { name: /OIL-1003/ })
     const outOfStockOption = page.getByRole('option', { name: /OIL-1004/ })
-    await expect(inStockOption).toContainText('verfügbar 4')
+    await expect(inStockOption).toContainText('4 verfügbar')
     await expect(inStockOption).toContainText('Lagerplatz A-01')
     await expect(page.getByRole('option', { name: /OF-1007-MAH/ })).toContainText('Lagerplatz Regal A, Fach 01')
     await expect(outOfStockOption).toContainText(deSales.orders.create.stock.none)

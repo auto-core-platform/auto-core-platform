@@ -1,5 +1,8 @@
 import { Prisma } from '@prisma/client';
-import { VehicleQueryBuilder } from './vehicle-query.builder.js';
+import {
+  VehicleQueryBuilder,
+  vehicleSearchOptionsFor,
+} from './vehicle-query.builder.js';
 
 describe('VehicleQueryBuilder', () => {
   const tenantId = 'tenant-123';
@@ -90,9 +93,7 @@ describe('VehicleQueryBuilder', () => {
         },
       ]);
       expect(where.OR).toEqual(
-        expect.arrayContaining([
-          { make: { contains: 'civic', mode: 'insensitive' } },
-        ]),
+        expect.arrayContaining([{ search_key: { contains: 'civic' } }]),
       );
     });
   });
@@ -122,23 +123,29 @@ describe('VehicleQueryBuilder', () => {
         AND: [{ decommissioned_at: null }],
         OR: [
           { plate_normalized: { contains: 'CIVIC' } },
-          { make: { contains: search, mode: 'insensitive' } },
-          { model: { contains: search, mode: 'insensitive' } },
-          { plate: { contains: search, mode: 'insensitive' } },
-          { vin: { contains: search, mode: 'insensitive' } },
+          { plate_search_key: { contains: 'civic' } },
+          { search_key: { contains: 'civic' } },
+          { vin_search_key: { contains: 'CIVIC' } },
           { engine_code: { contains: search, mode: 'insensitive' } },
-          {
-            customer: {
-              OR: [
-                { first_name: { contains: search, mode: 'insensitive' } },
-                { last_name: { contains: search, mode: 'insensitive' } },
-                { company_name: { contains: search, mode: 'insensitive' } },
-              ],
-            },
-          },
+          { customer: { OR: [{ search_key: { contains: 'civic' } }] } },
         ],
       });
     });
+
+    it.each(['emotion', 'cee’d'])(
+      'also matches the typed columns for %s, which the folded keys may miss',
+      (search) => {
+        const or = VehicleQueryBuilder.buildWhere(tenantId, search).OR;
+        const typed = { contains: search, mode: 'insensitive' };
+        expect(or).toContainEqual({ make: typed });
+        expect(or).toContainEqual({ model: typed });
+        expect(or).toContainEqual({
+          customer: {
+            OR: expect.arrayContaining([{ last_name: typed }]),
+          },
+        });
+      },
+    );
   });
 
   describe('buildWhere wildcard input (AUT-1800)', () => {
@@ -179,7 +186,7 @@ describe('VehicleQueryBuilder', () => {
       );
 
       expect(where.OR).toContainEqual({
-        vin: { contains: 'VWZZZ12345678901', mode: 'insensitive' },
+        vin_search_key: { contains: 'VWZZZ12345678901' },
       });
     });
 
@@ -201,15 +208,13 @@ describe('VehicleQueryBuilder', () => {
       expect(and).toHaveLength(2);
       expect(and[0].OR).toContainEqual({
         customer: {
-          OR: expect.arrayContaining([
-            { first_name: { contains: 'Max', mode: 'insensitive' } },
-          ]),
+          OR: expect.arrayContaining([{ search_key: { contains: 'max' } }]),
         },
       });
       expect(and[1].OR).toContainEqual({
         customer: {
           OR: expect.arrayContaining([
-            { last_name: { contains: 'Mustermann', mode: 'insensitive' } },
+            { search_key: { contains: 'mustermann' } },
           ]),
         },
       });
@@ -220,10 +225,10 @@ describe('VehicleQueryBuilder', () => {
       const and = where.OR?.find((entry) => 'AND' in entry)
         ?.AND as Prisma.VehicleWhereInput[];
       expect(and[0].OR).toContainEqual({
-        make: { contains: 'Volkswagen', mode: 'insensitive' },
+        search_key: { contains: 'volkswagen' },
       });
       expect(and[1].OR).toContainEqual({
-        model: { contains: 'Golf', mode: 'insensitive' },
+        search_key: { contains: 'golf' },
       });
     });
 
@@ -243,6 +248,113 @@ describe('VehicleQueryBuilder', () => {
     it('does not add the word branch for a single word', () => {
       const where = VehicleQueryBuilder.buildWhere(tenantId, 'Golf');
       expect(where.OR?.some((entry) => 'AND' in entry)).toBe(false);
+    });
+  });
+
+  describe('vehicle search spellings (AUT-3640)', () => {
+    const where = (search: string, includePhone = false) =>
+      VehicleQueryBuilder.buildWhere(tenantId, search, 'all', [], {
+        includePhone,
+      });
+
+    it.each([
+      ['GUE-123AB', 'gu123ab'],
+      ['GU-123AB', 'gu123ab'],
+      ['MOEL1234', 'mol1234'],
+      ['WOE77X', 'wo77x'],
+      ['W–12345AB', 'w12345ab'],
+    ])('WHEN %s is typed THEN the plate key %s is searched', (term, key) => {
+      expect(where(term).OR).toContainEqual({
+        plate_search_key: { contains: key },
+      });
+    });
+
+    it.each(['Citroen', 'Citroën'])(
+      'WHEN %s is typed THEN the folded make is searched',
+      (term) => {
+        expect(where(term).OR).toContainEqual({
+          search_key: { contains: 'citron' },
+        });
+      },
+    );
+
+    it.each([
+      ['T–Roc', 't-roc'],
+      ['C—HR', 'c-hr'],
+      ['Müller–Huber', 'muller-huber'],
+    ])(
+      'WHEN %s is typed with another dash THEN %s is searched in the folded keys',
+      (term, folded) => {
+        const or = where(term).OR;
+        expect(or).toContainEqual({ search_key: { contains: folded } });
+        expect(or).toContainEqual({
+          customer: {
+            OR: expect.arrayContaining([{ search_key: { contains: folded } }]),
+          },
+        });
+      },
+    );
+
+    it('WHEN a phone number is typed THEN its blocks are no words of their own', () => {
+      expect(where('0660 1234567', true).OR?.some((e) => 'AND' in e)).toBe(
+        false,
+      );
+    });
+
+    it('WHEN "Škoda" and "skoda" are typed THEN the folded filters are equal', () => {
+      const folded = (term: string) =>
+        where(term).OR?.filter((entry) =>
+          [
+            'search_key',
+            'plate_search_key',
+            'vin_search_key',
+            'engine_code',
+          ].some((key) => key in entry),
+        );
+      const lower = JSON.stringify(folded('skoda'));
+      expect(JSON.stringify(folded('Škoda')).toLowerCase()).toBe(
+        lower.toLowerCase(),
+      );
+    });
+
+    it('WHEN a phone number is typed THEN the owner phone digits are searched', () => {
+      expect(where('0660 1234567', true).OR).toContainEqual({
+        customer: { phone_digits: { contains: '06601234567' } },
+      });
+    });
+
+    it('WHEN the role may not probe contact data THEN the phone is not searched', () => {
+      expect(JSON.stringify(where('0660 1234567'))).not.toContain(
+        'phone_digits',
+      );
+      expect(vehicleSearchOptionsFor('TECH')).toEqual({ includePhone: false });
+      expect(vehicleSearchOptionsFor(undefined)).toEqual({
+        includePhone: false,
+      });
+      expect(vehicleSearchOptionsFor('SERVICE_ADVISOR')).toEqual({
+        includePhone: true,
+      });
+    });
+
+    it('WHEN "2021 Golf" is typed THEN one word may be the model year', () => {
+      const branch = where('2021 Golf').OR?.find((entry) => 'AND' in entry);
+      const and = branch?.AND as Prisma.VehicleWhereInput[];
+      expect(and[0].OR).toContainEqual({ year: 2021 });
+      expect(and[1].OR).not.toContainEqual({ year: expect.anything() });
+    });
+
+    it('WHEN a VIN is typed with O instead of 0 THEN the digit is searched too', () => {
+      expect(where('VF7SXHMZ6JTO12345').OR).toContainEqual({
+        vin_search_key: { contains: 'VF7SXHMZ6JT012345' },
+      });
+    });
+
+    it('WHEN "MB" is typed THEN Mercedes is searched and no VIN letters', () => {
+      const or = where('MB').OR;
+      expect(or).toContainEqual({
+        search_key: { contains: 'mercedes' },
+      });
+      expect(JSON.stringify(or)).not.toContain('"vin_search_key"');
     });
   });
 

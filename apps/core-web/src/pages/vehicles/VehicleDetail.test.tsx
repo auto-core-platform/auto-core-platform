@@ -34,6 +34,7 @@ vi.mock('@/features/tyre-storage/TransferTyreSetsPrompt', () => ({
   TransferTyreSetsPrompt: ({ transfer }: { transfer: { fromId: string; toId: string } | null }) =>
     transfer ? <div data-testid='tyre-transfer'>{`${transfer.fromId}>${transfer.toId}`}</div> : null,
 }))
+vi.mock('./VehicleMileageSection', () => ({ VehicleMileageSection: () => null }))
 vi.mock('./VehicleNoticesSection', () => ({
   VehicleNoticesSection: ({ vehicleId }: { vehicleId: string }) => <div data-testid='notices-section'>{vehicleId}</div>,
 }))
@@ -396,23 +397,12 @@ describe('VehicleDetail', () => {
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(d.updated))
     })
 
-    it('reports a failed regulatory save with an error toast and rethrows to the caller', async () => {
-      // The page calls `void saveRegulatoryField(patch)`, so the rethrown error surfaces as an unhandled rejection.
-      const vitestListeners = process.listeners('unhandledRejection')
-      const unhandled = vi.fn()
-      process.removeAllListeners('unhandledRejection')
-      process.on('unhandledRejection', unhandled)
-      try {
-        mutateAsync.mockRejectedValue(new Error('boom'))
-        renderVehicle()
-        fireEvent.click(screen.getByRole('button', { name: 'regulatory-change' }))
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(d.updateFailed))
-        await waitFor(() => expect(unhandled).toHaveBeenCalledTimes(1))
-        expect(toast.success).not.toHaveBeenCalled()
-      } finally {
-        process.removeAllListeners('unhandledRejection')
-        vitestListeners.forEach((listener) => process.on('unhandledRejection', listener))
-      }
+    it('reports a failed regulatory save with an error toast and no unhandled rejection', async () => {
+      mutateAsync.mockRejectedValue(new Error('boom'))
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: 'regulatory-change' }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(d.updateFailed))
+      expect(toast.success).not.toHaveBeenCalled()
     })
   })
 
@@ -458,12 +448,16 @@ describe('VehicleDetail', () => {
       )
     })
 
-    it.each(['1899', '2101', '20.5', 'abc'])(
-      'rejects the invalid year %s without calling the API',
+    it.each(['1899', String(new Date().getFullYear() + 2), '20.5', 'abc', ''])(
+      'keeps the field open with the range text for the invalid year "%s", without calling the API',
       async (badYear) => {
         renderVehicle()
         await editField(d.aria.year, '2019', badYear)
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(d.invalidYear))
+        const max = String(new Date().getFullYear() + 1)
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          deVehicles.dialog.yearRange.replace('{{min}}', '1900').replace('{{max}}', max),
+        )
+        expect(screen.getByLabelText(d.aria.year)).toHaveValue(badYear)
         expect(mutateAsync).not.toHaveBeenCalled()
       },
     )
@@ -763,7 +757,8 @@ describe('VehicleDetail', () => {
       for (const header of [
         d.tables.orderNumber,
         d.tables.type,
-        d.tables.date,
+        d.tables.createdAt,
+        d.tables.scheduledAt,
         d.tables.status,
         d.tables.total,
       ]) {
@@ -792,12 +787,12 @@ describe('VehicleDetail', () => {
       )
       expect(draftSales[1]).toHaveTextContent(d.orderTypes.sales)
       expect(draftSales[2]).toHaveTextContent(formatDate('2026-03-01T10:00:00.000Z'))
-      expect(draftSales[4]).toHaveTextContent(formatCurrency(0))
-      expect(confirmedSales[4]).toHaveTextContent(formatCurrency(1200.5))
+      expect(draftSales[5]).toHaveTextContent(formatCurrency(0))
+      expect(confirmedSales[5]).toHaveTextContent(formatCurrency(1200.5))
       expect(workshop[1]).toHaveTextContent(d.orderTypes.service)
       // 2*10.5 + ('x' -> 0)*5 + 3*4 = 33
-      expect(workshop[4]).toHaveTextContent(formatCurrency(33))
-      expect(scheduled[4]).toHaveTextContent(formatCurrency(0))
+      expect(workshop[5]).toHaveTextContent(formatCurrency(33))
+      expect(scheduled[5]).toHaveTextContent(formatCurrency(0))
     })
 
     it('links each order number to its detail page, labelled per order type', () => {
@@ -922,10 +917,10 @@ describe('VehicleDetail', () => {
       const firstCells = within(first).getAllByRole('cell')
       expect(firstCells[0]).toHaveTextContent('WO-2026-0001')
       expect(firstCells[1]).toHaveTextContent(formatDate('2026-01-05T10:00:00.000Z'))
-      expect(firstCells[3]).toHaveTextContent(formatCurrency(99.9))
+      expect(firstCells[4]).toHaveTextContent(formatCurrency(99.9))
       const secondCells = within(second).getAllByRole('cell')
       expect(secondCells[0]).toHaveTextContent('#wo-2')
-      expect(secondCells[3]).toHaveTextContent(formatCurrency(0))
+      expect(secondCells[4]).toHaveTextContent(formatCurrency(0))
     })
 
     it('links the order number to the workshop order', () => {

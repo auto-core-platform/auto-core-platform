@@ -95,6 +95,32 @@ test.describe('Blueprint: Vehicles Module', () => {
     });
   });
 
+  test('AUT-3650 WHEN the list opens at 768px THEN plate, model and holder fit without sideways scroll', async ({ page }, testInfo) => {
+    const listVehicle = createMockVehicleListItem({
+      make: 'Volkswagen',
+      model: 'Golf 8 Variant',
+      plate: 'W-3650QA',
+      vin: 'WVWZZZCDZMW003650',
+      customer: createMockCustomer({ first_name: 'Andrea', last_name: 'Steiner' }),
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([listVehicle])) }),
+    );
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await new AutoCorePage(page, DE_VEHICLES.list.addVehicle).navigate('/vehicles');
+
+    const row = page.locator('[data-table-row="true"]').first();
+    for (const column of ['plate', 'vehicle', 'customer']) {
+      const cell = row.locator(`[data-column-id="${column}"]`);
+      await expect(cell).toBeInViewport({ ratio: 1 });
+      expect(await cell.evaluate((node) => node.scrollWidth - node.clientWidth), column).toBeLessThanOrEqual(1);
+    }
+    await expect(row.getByText('W-3650QA')).toBeInViewport({ ratio: 1 });
+    await expect(row.getByText('Andrea Steiner')).toBeInViewport({ ratio: 1 });
+    await expect(row.locator('[data-column-id="vin"]')).toHaveCount(0);
+    await testInfo.attach('aut-3650-vehicle-list-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('detail page header and customer info renders correctly', async ({ page }) => {
     const mockVehicle = {
       ...createMockVehicleListItem({ make: 'Ford', model: 'Focus', year: 2018, plate: 'FD-5678' }),

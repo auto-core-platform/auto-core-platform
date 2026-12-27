@@ -1321,7 +1321,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
     ).toBe(false);
   });
 
-  it('matches a plate typed with spaces, hyphens or dots on plate_normalized, exact and prefix only', async () => {
+  it('ranks a plate typed with separators by exact and prefix on plate_normalized and adds the list search', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
@@ -1331,7 +1331,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
       'vehicle',
     ).search(ctx('w-12345.a'));
     const plateFilters = findMany.mock.calls
-      .slice(0, 3)
+      .slice(0, 2)
       .map(([{ where }]) =>
         where.OR.filter(
           (c: any) => c.plate_normalized || c.plate_after_district,
@@ -1346,11 +1346,14 @@ describe('vehicle providers and the shared plate normaliser', () => {
         { plate_normalized: { startsWith: 'W12345A' } },
         { plate_after_district: { startsWith: 'W12345A' } },
       ],
-      [], // contains tier has no plate predicate
     ]);
-    for (const [{ where }] of findMany.mock.calls.slice(0, 3)) {
+    for (const [{ where }] of findMany.mock.calls.slice(0, 2)) {
       expect(JSON.stringify(where)).not.toContain('"plate":');
     }
+    // AUT-3640: the contains tier finds what the vehicle list finds, so Strg+K and the list agree.
+    expect(JSON.stringify(findMany.mock.calls[2][0].where)).toContain(
+      '"plate_search_key":{"contains":"w12345a"}',
+    );
   });
 
   it('AUT-2491: matches the part after the district code as exact and prefix, never contains', async () => {
@@ -1383,17 +1386,20 @@ describe('vehicle providers and the shared plate normaliser', () => {
       } as never),
       'vehicle',
     ).search(ctx('zzz1kzaw123456'));
-    const vinFilters = findMany.mock.calls.map(
-      ([{ where }]) => where.OR.find((c: any) => c.vin).vin,
-    );
+    const vinFilters = findMany.mock.calls
+      .slice(0, 2)
+      .map(([{ where }]) => where.OR.find((c: any) => c.vin).vin);
     expect(vinFilters).toEqual([
       { equals: 'ZZZ1KZAW123456', mode: 'insensitive' },
       { startsWith: 'ZZZ1KZAW123456', mode: 'insensitive' },
-      { endsWith: 'ZZZ1KZAW123456', mode: 'insensitive' },
     ]);
+    const containsWhere = JSON.stringify(findMany.mock.calls[2][0].where);
+    expect(containsWhere).toContain(
+      '"vin_search_key":{"contains":"ZZZ1KZAW123456"}',
+    );
   });
 
-  it('does not search the VIN for fragments shorter than 6 characters', async () => {
+  it('does not search the VIN for fragments shorter than 3 characters (AUT-3640)', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
@@ -1401,7 +1407,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
         customFieldDefinition: NO_CUSTOM_FIELDS,
       } as never),
       'vehicle',
-    ).search(ctx('4711a'));
+    ).search(ctx('mb'));
     for (const [{ where }] of findMany.mock.calls) {
       expect(JSON.stringify(where)).not.toContain('"vin"');
     }
@@ -1983,7 +1989,7 @@ describe('invoice and part providers', () => {
 });
 
 describe('external id (incadea) matching and new providers', () => {
-  it('matches customers and vehicles by external_id on exact/prefix tiers and omits contains', async () => {
+  it('matches customers and vehicles by external_id on exact/prefix tiers only', async () => {
     const extFindMany = jest
       .fn()
       .mockResolvedValueOnce([{ entity_id: 'c1' }])
@@ -2021,6 +2027,9 @@ describe('external id (incadea) matching and new providers', () => {
       .mockResolvedValueOnce([{ entity_id: 'v1' }]);
     const vehFindMany = jest
       .fn()
+      .mockResolvedValue([])
+      // The contains tier asks first (it has no external id to resolve), then exact, then prefix.
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         {
@@ -3142,5 +3151,74 @@ describe('search roles follow list read access (AUT-2941)', () => {
         [...p.allowedRoles].sort(),
       );
     }
+  });
+});
+
+describe('vehicle hits for typos and owner names (AUT-3640)', () => {
+  const golf = {
+    id: 'v-golf',
+    make: 'VW',
+    model: 'Golf',
+    plate: 'W-1 A',
+    vin: null,
+    site_id: null,
+    customer: { first_name: 'Anna', last_name: 'Huber', company_name: null },
+  };
+  const vehicleSearch = async (q: string, role = 'SERVICE_ADVISOR') => {
+    const findMany = jest.fn(async (args: { select: object }) =>
+      'customer' in args.select ? [golf] : [],
+    );
+    const hits = await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'vehicle',
+    ).search(ctx(q, { role }));
+    const wheres = JSON.stringify(findMany.mock.calls);
+    return { hits, wheres };
+  };
+
+  it.each(['Golv', 'Hubr'])(
+    'WHEN "%s" finds nothing exactly THEN the Golf is a "did you mean" hit',
+    async (q) => {
+      const { hits, wheres } = await vehicleSearch(q);
+      expect(hits).toEqual([
+        expect.objectContaining({ id: 'v-golf', fuzzy: true }),
+      ]);
+      expect(wheres).toContain('"tenant_id":"tenant-a"');
+      expect(wheres).toContain('"phonetic_codes"');
+    },
+  );
+
+  it('WHEN a phone number is typed THEN the owner phone is matched, but not for TECH', async () => {
+    expect((await vehicleSearch('0660 1234567')).wheres).toContain(
+      '"phone_digits":{"contains":"06601234567"}',
+    );
+    expect((await vehicleSearch('0660 1234567', 'TECH')).wheres).not.toContain(
+      'phone_digits',
+    );
+  });
+});
+
+describe('stock vehicle hits spell like the vehicle list (AUT-3640)', () => {
+  it('WHEN "Škoda" is typed THEN the lot query of the active site searches the folded make', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
+        customer: { findMany: jest.fn().mockResolvedValue([]) },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'stock_vehicle',
+    ).search(ctx('Škoda'));
+    const wheres = findMany.mock.calls.map(([args]) => JSON.stringify(args));
+    const folded = wheres.filter((where) =>
+      where.includes('"search_key":{"contains":"skoda"}'),
+    );
+    expect(folded).toHaveLength(1);
+    expect(folded[0]).toContain('"tenant_id":"tenant-a"');
+    expect(folded[0]).toContain('"site_id":"site-a"');
   });
 });

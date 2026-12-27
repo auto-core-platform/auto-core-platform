@@ -90,6 +90,16 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'VehicleMileageController.read': op(
+    'vehicle.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VehicleMileageController.record': op(
+    'vehicle.update',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehicleInspectionRecordController.list': op(
     'vehicle.inspection_record.read',
     EVERY_ROLE,

@@ -54,6 +54,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleDecommission: 'vehicle.decommission',
   vehicleReactivate: 'vehicle.reactivate',
   vehicleDelete: 'vehicle.delete',
+  vehicleRecordMileage: 'vehicle.recordMileage',
   vehicleStartService: 'vehicle.startService',
   vehicleNewEstimate: 'vehicle.newEstimate',
   vehicleChangeCustomer: 'vehicle.changeCustomer',

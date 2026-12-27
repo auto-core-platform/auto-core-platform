@@ -37,6 +37,8 @@ import { ScopeContextModule } from '../auth/scope-context/scope-context.module.j
 import { VehicleLifecycleController } from './lifecycle/vehicle-lifecycle.controller.js';
 import { VehicleLifecycleService } from './lifecycle/vehicle-lifecycle.service.js';
 import { VehicleListService } from './vehicle-list.service.js';
+import { VehicleMileageController } from './vehicle-mileage.controller.js';
+import { VehicleMileageService } from './vehicle-mileage.service.js';
 import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
 
 @Module({
@@ -56,6 +58,7 @@ import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js'
     VehiclePickerlDueController,
     VehicleController,
     VehicleLifecycleController,
+    VehicleMileageController,
     VehicleInspectionRecordController,
     VehiclePartyController,
     VehicleOldPayerController,
@@ -65,6 +68,7 @@ import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js'
     VehicleService,
     VehicleListService,
     VehicleLifecycleService,
+    VehicleMileageService,
     VehiclePersistenceService,
     VehicleWriteService,
     VehiclePickerlDueService,

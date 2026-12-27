@@ -25,6 +25,7 @@ import { TransferTyreSetsPrompt } from '@/features/tyre-storage/TransferTyreSets
 import { VehicleLifecycle } from './VehicleLifecycle'
 import { VehicleMoreMenu } from './VehicleMoreMenu'
 import { VehicleVinCopy } from './VehicleVinCopy'
+import { VehicleHolderCard } from './VehicleHolderCard'
 import { VehicleInfoCard } from './VehicleInfoCard'
 import { VehicleFilePhotos } from '@/features/vehicle-stock/photos/VehiclePhotoPanel'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
@@ -111,23 +112,27 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         onOpenChange={setEditDialogOpen}
       />
 
-      <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
-        <VehicleInfoCard vehicle={vehicle} />
-        <div className='lg:col-span-2'>
-          <VehicleOrderTabs vehicle={vehicle} />
+      {/* AUT-3650: holder and phone, then warnings and due dates, then open orders, then the technical data. */}
+      <div className='grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-[auto_1fr] gap-6 items-start'>
+        <VehicleHolderCard vehicle={vehicle} />
+        <div className='lg:col-span-2 lg:row-span-2'>
+          <VehicleNoticesSection vehicleId={vehicle.id} orders={vehicle.workshop_orders ?? []} />
         </div>
-      </div>
-
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6 items-start'>
-        <VehiclePartiesSection vehicleId={vehicle.id} vehicleCustomer={vehicle.customer ?? null} />
         <VehicleOpenDueDates dueDates={vehicle.open_due_dates ?? []} />
       </div>
+
+      <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
+        <div className='min-w-0 lg:col-span-2'>
+          <VehicleOrderTabs vehicle={vehicle} />
+        </div>
+        <VehicleInfoCard vehicle={vehicle} className='lg:order-first' />
+      </div>
+
+      <VehiclePartiesSection vehicleId={vehicle.id} vehicleCustomer={vehicle.customer ?? null} />
 
       <RecordTasksCard type='vehicle' id={vehicle.id} />
 
       <VehicleFilePhotos vehicle={vehicle} />
-
-      <VehicleNoticesSection vehicleId={vehicle.id} orders={vehicle.workshop_orders ?? []} />
 
       <ChangeCustomerDialog {...customerDialogProps} />
       <TransferTyreSetsPrompt {...transferProps} />

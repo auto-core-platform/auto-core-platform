@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useVehicleStockListState } from '@/api/vehicle-stock-list'
 import {
   RESERVATION_EXPIRED_FILTER,
+  SALE_DRAFT_FILTER,
   VEHICLE_STOCK_STATUS_OPTIONS,
   useDeleteVehiclePurchase,
   vehiclePurchaseDetailQueryOptions,
@@ -114,6 +115,11 @@ function inventoryKindLabel(t: TFunction<'vehicleStock'>, role: string) {
   return labels[role] ?? labels.USED
 }
 
+function listFilterLabel(t: TFunction<'vehicleStock'>, status: string) {
+  if (status === RESERVATION_EXPIRED_FILTER) return t('stockList.reservationExpiredFilter')
+  return status === SALE_DRAFT_FILTER ? t('stockList.saleDraftFilter') : formatStatusLabel(status)
+}
+
 function stockRowPath(row: VehicleStockRow) {
   return row.draft_purchase_id
     ? `/vehicle-stock/purchases/${row.draft_purchase_id}`
@@ -205,6 +211,15 @@ export default function VehicleStockList() {
               <StatusBadge status={row.original.stock_status} />
             ) : null}
             <ReservationListInfo row={row.original} />
+            {row.original.open_sale ? (
+              <Badge
+                variant="outline"
+                data-testid="stock-sale-draft-badge"
+                title={`${row.original.open_sale.sale_number} ${row.original.open_sale.customer_name ?? ''}`}
+              >
+                {t('stockList.saleDraftFilter')}
+              </Badge>
+            ) : null}
             {row.original.not_deliverable ? <NotDeliverableBadge /> : null}
             {(row.original.open_notice_count ?? 0) > 0 ? (
               <Badge variant="destructive" data-testid="stock-open-recall-badge">
@@ -348,7 +363,7 @@ export default function VehicleStockList() {
             <SelectItem value="_all">{t('stockList.allStatuses')}</SelectItem>
             {VEHICLE_STOCK_STATUS_OPTIONS.map((status) => (
               <SelectItem key={status} value={status}>
-                {status === RESERVATION_EXPIRED_FILTER ? t('stockList.reservationExpiredFilter') : formatStatusLabel(status)}
+                {listFilterLabel(t, status)}
               </SelectItem>
             ))}
           </SelectContent>

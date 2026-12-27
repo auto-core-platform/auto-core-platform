@@ -1,69 +1,97 @@
 import type * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 /**
- * Container width at which the lines switch from one card per line to a table row.
- * `@xl` (36rem) fits the read-only rows and the create-page editor. The detail editor adds the
- * picked column: seven tracks with 35rem of fixed width plus gaps and padding need 41.5rem, so
- * below `@3xl` (48rem) its description column would collapse to nothing and overflow the card.
+ * One grid for the lines of a new, an open and a locked order (AUT-4718): #, description, quantity, unit price,
+ * discount, ready, VAT, net total. A narrow container shows a card per line. The `line-*` variants are in `index.css`.
  */
-export type LineTableAt = '@xl' | '@3xl'
+export const LINE_ROW =
+  'grid grid-cols-3 items-start gap-x-3 gap-y-3 border-b px-4 py-4 text-sm line-table:gap-x-2 line-table:gap-y-0 line-table:py-1'
 
-/** Grid classes of the order line rows: a card per line on a narrow container, one table row from 42rem. */
-export const LINE_ROW_BASE = 'grid items-start gap-x-3 gap-y-3 border-b px-4 py-4 @xl:items-center @xl:gap-y-0 @xl:py-2'
+/** Column tracks. With the picked column or fields the discount takes a second row until `line-row`; the literals are for Tailwind. */
+export const LINE_COLUMNS = {
+  editable:
+    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem_2rem]',
+  editablePicked:
+    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_7.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7.5rem_3.75rem_5.5rem_2rem]',
+  locked: 'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem]',
+  lockedPicked:
+    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_7.25rem_3.75rem_5.5rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7.5rem_3.75rem_5.5rem]',
+} as const
 
-/** Same row for a table that only starts at `at`; the classes stay literal so Tailwind generates them. */
-export function lineRowBase(at: LineTableAt): string {
-  return at === '@xl'
-    ? LINE_ROW_BASE
-    : 'grid items-start gap-x-3 gap-y-3 border-b px-4 py-4 @3xl:items-center @3xl:gap-y-0 @3xl:py-2'
-}
+/** Classes that numbers share: right-aligned in the table, digits of equal width. */
+export const LINE_NUMBER = 'tabular-nums line-table:text-right'
 
-/** Header and row of the line grid; the header only shows in the table layout. */
-export function LineHeaderRow({
-  columns,
-  children,
-  at = '@xl',
-}: {
-  columns: string
-  children: React.ReactNode
-  at?: LineTableAt
-}) {
+/** Space right of a number inside a field (padding and border); plain numbers and headers keep it to line up. */
+export const LINE_NUMBER_INSET = 'line-table:pr-[7px]'
+
+/** Height and look of a field in a line; in the quiet table it has a frame only on hover, on focus and with an error. */
+export const LINE_FIELD =
+  'min-h-11 line-table:h-9 line-table:px-1.5 line-table:py-0 line-table:pointer-fine:min-h-9 line-quiet:h-8 line-quiet:pointer-fine:min-h-8 line-quiet:border-transparent line-quiet:bg-transparent line-quiet:shadow-none line-quiet:hover:border-input line-quiet:focus:border-input line-quiet:aria-invalid:border-destructive'
+
+/** Plain content on the height of the fields next to it. */
+export const LINE_TEXT = 'flex min-h-11 items-center line-table:pointer-fine:min-h-9 line-quiet:pointer-fine:min-h-8'
+
+/** Place of a discount that has its own column only from `line-row` on; before that it follows below the line. */
+export const LINE_DISCOUNT_BELOW =
+  'order-2 line-table:order-1 line-table:col-span-3 line-table:col-start-2 line-table:flex line-table:flex-wrap line-table:items-center line-table:gap-x-2 line-table:pt-0.5 line-row:order-none line-row:col-span-1 line-row:col-start-auto line-row:block line-row:pt-0'
+
+/** On a card, "Bereit" needs two of the three columns for its buttons and "0 von 20"; the net total stands beside it. */
+export const LINE_PICKED = 'order-1 col-span-2 line-table:order-none line-table:col-span-1'
+export const LINE_TOTAL_BESIDE_PICKED = 'order-1 line-table:order-none'
+
+/** The description is a field that grows with its text, so a long one is readable without a click. */
+export const LINE_DESCRIPTION =
+  'resize-none [overflow-wrap:anywhere] line-table:h-auto line-table:py-[7px] line-table:font-medium line-quiet:h-auto line-quiet:py-[5px]'
+
+/** Its label, in the line of the value as long as there is no column header for it. */
+export const LINE_DISCOUNT_LABEL = 'line-table:mb-0 line-row:hidden'
+
+/** Column headers; they only show in the table layout. `columns` are the tracks of the rows below. */
+export function LineHeaderRow({ columns, picked, editable }: { columns: string; picked: boolean; editable: boolean }) {
+  const { t } = useTranslation('sales')
   return (
     <div
       role="row"
-      className={cn(
-        'hidden border-b px-4 py-2 text-sm font-medium text-muted-foreground',
-        at === '@xl' ? '@xl:grid @xl:gap-x-3' : '@3xl:grid @3xl:gap-x-3',
-        columns,
-      )}
+      className={cn('hidden border-b px-4 py-2 text-xs font-medium text-muted-foreground line-table:grid line-table:gap-x-2', columns)}
     >
-      {children}
+      <span role="columnheader" className="text-center">{t('orders.create.rowNumber')}</span>
+      <span role="columnheader" className={editable ? 'pl-[7px]' : undefined}>{t('orders.create.columns.description')}</span>
+      <span role="columnheader" className="text-right">{t('orders.create.columns.qty')}</span>
+      <span role="columnheader" className={cn('text-right', LINE_NUMBER_INSET)}>{t('orders.create.columns.price')}</span>
+      <span role="columnheader" className={cn('text-right', (editable || picked) && 'hidden line-row:block')}>
+        {t('orders.create.columns.discount')}
+      </span>
+      {picked && <span role="columnheader" className="text-right">{t('orders.detail.columns.picked')}</span>}
+      <span role="columnheader" className={cn('text-right', editable ? 'pr-[27px] line-quiet:pr-[7px]' : LINE_NUMBER_INSET)}>
+        {t('orders.create.columns.tax')}
+      </span>
+      <span role="columnheader" className="text-right">{t('orders.create.columns.total')}</span>
+      {editable && <span role="columnheader" aria-hidden="true" />}
     </div>
   )
 }
 
 /** Label above a value in the card layout; the column header names it in the table layout. */
-export function CardLabel({
-  htmlFor,
-  children,
-  at = '@xl',
-}: {
-  htmlFor?: string
-  children: React.ReactNode
-  at?: LineTableAt
-}) {
+export function CardLabel({ htmlFor, children, className }: { htmlFor?: string; children: React.ReactNode; className?: string }) {
   return (
     <label
       htmlFor={htmlFor}
       aria-hidden={htmlFor ? undefined : true}
-      className={cn(
-        'mb-1 block text-xs font-medium text-muted-foreground',
-        at === '@xl' ? '@xl:hidden' : '@3xl:hidden',
-      )}
+      className={cn('mb-1 block text-xs font-medium text-muted-foreground', className ?? 'line-table:hidden')}
     >
       {children}
     </label>
+  )
+}
+
+/** Unit behind a quantity, on a fixed width so the numbers of all lines stay under each other. */
+export function LineUnit({ children }: { children: string }) {
+  return (
+    <span className="w-7 shrink-0 truncate text-left text-muted-foreground" title={children}>
+      {children}
+    </span>
   )
 }
 

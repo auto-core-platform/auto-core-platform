@@ -9,6 +9,23 @@
 @custom-variant hover-capable (@media (hover: hover));
 
 /*
+ * Lines of a sales order (AUT-4718), by the width of their card. Touch needs larger fields and starts one step later.
+ * `line-table`: one table row per line instead of a card. `line-row`: the discount has its own column in that row.
+ * `line-quiet`: with a mouse, the fields below `data-quiet-lines` look like text until hover or focus.
+ */
+@custom-variant line-table {
+  @container (min-width: 48rem) { @slot; }
+  @media (pointer: fine) { @container (min-width: 42rem) { @slot; } }
+}
+@custom-variant line-row {
+  @container (min-width: 56rem) { @slot; }
+  @media (pointer: fine) { @container (min-width: 50rem) { @slot; } }
+}
+@custom-variant line-quiet {
+  @media (pointer: fine) { @container (min-width: 42rem) { [data-quiet-lines] & { @slot; } } }
+}
+
+/*
  * ACP theme (AUT-655): slate neutrals, one blue accent (primary, ring, chart-1) and calm status tones.
  * Written by hand in the tweakcn export shape. Every text pair is checked for WCAG AA on its surface.
  */

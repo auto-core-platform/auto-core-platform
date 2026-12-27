@@ -7398,6 +7398,12 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MILEAGE_LOWER": {
+      "public": true,
+      "params": [
+        "previousMileage"
+      ]
+    },
     "VEHICLE_MODEL_REQUIRED": {
       "public": true,
       "params": []
@@ -7939,6 +7945,13 @@
     "VEHICLE_SALE_DRAFT_CHANGED": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_SALE_DRAFT_EXISTS": {
+      "public": true,
+      "params": [
+        "saleNumber",
+        "customerName"
+      ]
     },
     "VEHICLE_SALE_EDIT_NOT_DRAFT": {
       "public": true,
