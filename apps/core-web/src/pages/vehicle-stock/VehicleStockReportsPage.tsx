@@ -390,7 +390,7 @@ export default function VehicleStockReportsPage() {
       <div className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-4 max-sm:[&_a]:min-h-11 max-sm:[&_button]:min-h-11">
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
-          <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} companyLabel={scope.selectedCompany && t('reports.scopeCompany', { name: scope.selectedCompany })} />
+          <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} company={scope.selectedCompany} companyLabel={(name) => t('reports.scopeCompany', { name })} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />

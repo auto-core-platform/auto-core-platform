@@ -56,12 +56,12 @@ export function useReportSiteScope(onScopeChange?: () => void) {
 }
 
 /** Header line naming the site scope of a report. */
-export function ReportSiteScopeLabel({ isAll, name, allLabel, siteLabel, companyLabel }: { isAll: boolean; name: string | null; allLabel: string; siteLabel: string; companyLabel?: string | null }) {
+export function ReportSiteScopeLabel({ isAll, name, allLabel, siteLabel, company, companyLabel }: { isAll: boolean; name: string | null; allLabel: string; siteLabel: string; company?: string | null; companyLabel?: (name: string) => string }) {
   // While the site names load there is nothing true to say yet, so show nothing.
-  if (!isAll && !name && !companyLabel) return null
+  if (!isAll && !name && !company) return null
   return (
     <p className="text-sm font-medium" data-testid="reports-site-scope">
-      {companyLabel ?? (isAll ? allLabel : siteLabel)}
+      {company ? companyLabel?.(company) : isAll ? allLabel : siteLabel}
     </p>
   )
 }
