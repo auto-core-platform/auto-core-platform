@@ -203,8 +203,10 @@ describe('the messages of the trade-in form (AUT-3584)', () => {
   it('holds no sentence in the code: every message comes from the translation files', () => {
     const literals = [...code.matchAll(/(['"`])((?:(?!\1)[^\\\n])*)\1/g)].map((match) => match[2])
     expect(literals.filter((literal) => /\s/.test(literal ?? ''))).toEqual([])
-    const messages = [...code.matchAll(/\bmessage\b[^\n]*/g)].map((match) => match[0])
-    expect(messages.filter((line) => !/^message(: (string|i18n\.t\(.*)|,?)$/.test(line.trim().replace(/ \}$/, '')))).toEqual([])
+    // Every refusal goes through `invalid(field, …)`, and its text is a translation call.
+    const refusals = [...code.matchAll(/return invalid\([^,]+, (.*)/g)].map((match) => match[1] ?? '')
+    expect(refusals.length).toBe(9)
+    expect(refusals.filter((text) => !text.startsWith('i18n.t('))).toEqual([])
   })
 
   it.each(['de', 'en'])('has every referenced key in %s', (lng) => {

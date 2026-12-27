@@ -115,18 +115,23 @@ export function VehicleSaleTitle({
 function finalizeBlockReason(
   t: TFunction<'vehicleStock'>,
   { isDraft, isCancelled }: { isDraft: boolean; isCancelled: boolean },
-  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock, openInternalOrder, tradeInBlocked }: FinalizeBlockers,
+  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock, openInternalOrder }: FinalizeBlockers,
 ) {
   if (isCancelled) return t('sale.cancel.finalizeBlocked')
   if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
   if (purchasePriceMissing) return t('sale.purchasePriceMissing')
   if (isDraft && openInternalOrder) return t('sale.lines.internalOrder.finalizeBlocked', { number: openInternalOrder })
-  if (isDraft && tradeInBlocked) return t('sale.tradeIn.finalizeBlocked')
   return taxBlock === 'unconfirmed' ? t('sale.blockedTaxUnconfirmed') : null
 }
 
-/** The missing contract date is named once nothing else blocks the invoice (AUT-3582). */
+/** What is still open on the form itself: the trade-in (AUT-3584), then the contract date (AUT-3582). */
+function draftFormReason(t: TFunction<'vehicleStock'>, { tradeInBlocked, contractDateMissing }: FinalizeBlockers) {
+  if (tradeInBlocked) return t('sale.tradeIn.finalizeBlocked')
+  return contractDateMissing ? t('sale.contractDateMissing') : null
+}
+
+/** The form's own gaps are named once nothing else blocks the invoice. */
 function invoiceButtonReason(
   t: TFunction<'vehicleStock'>,
   status: { isDraft: boolean; isCancelled: boolean },
@@ -134,7 +139,7 @@ function invoiceButtonReason(
 ) {
   const reason = finalizeBlockReason(t, status, blockers)
   if (reason) return reason
-  return status.isDraft && blockers.contractDateMissing ? t('sale.contractDateMissing') : null
+  return status.isDraft ? draftFormReason(t, blockers) : null
 }
 
 function SaveStatusLabel({ status }: { status: SaveStatus }) {
