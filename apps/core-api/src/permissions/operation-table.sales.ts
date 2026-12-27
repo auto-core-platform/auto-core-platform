@@ -237,6 +237,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'SalesOrderController.create': op('sales.order.create', BACK_OFFICE, 'site'),
+  'SalesOrderController.walkInSale': op(
+    'sales.order.create',
+    BACK_OFFICE,
+    'site',
+  ),
   'SalesOrderController.findAll': op(
     'sales.order.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

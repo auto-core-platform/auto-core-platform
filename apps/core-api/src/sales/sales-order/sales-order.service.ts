@@ -13,6 +13,8 @@ import { splitOffMissingQuantities } from '../helpers/sales-order-partial-delive
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
 import { AuditLogAction, SalesOrderStatus, Prisma } from '@prisma/client';
+import { findOrCreateWalkInCustomer } from '../../customer/walk-in-customer.js';
+import { smallAmountLimit } from '../../invoices/small-amount-invoice.js';
 import { FinanceService } from '../../finance/finance.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
@@ -295,6 +297,26 @@ export class SalesOrderService {
       vehicle: createdOrder.vehicle
         ? stripVehicleIdentityResolutionState(createdOrder.vehicle)
         : createdOrder.vehicle,
+    };
+  }
+
+  /** AUT-3368: the walk-in customer and the gross limit of the active site's legal entity. */
+  async walkInSale() {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const site = await this.prisma.site.findFirst({
+      where: { id: siteId, tenant_id: tenantId },
+      select: {
+        legal_entity: {
+          select: { country_iso: true, small_amount_invoice_limit: true },
+        },
+      },
+    });
+    if (!site) throw new NotFoundException('Site not found');
+    return {
+      customer: await findOrCreateWalkInCustomer(this.prisma, tenantId),
+      limitGross: smallAmountLimit(site.legal_entity).toFixed(2),
+      countryIso: site.legal_entity.country_iso,
     };
   }
 

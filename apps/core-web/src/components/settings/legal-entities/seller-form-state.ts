@@ -1,4 +1,6 @@
 import type { TFunction } from 'i18next'
+import { i18n } from '@/lib/i18n'
+import { parseSmallAmountLimit, smallAmountLimitText } from './small-amount-limit'
 import type { LegalEntityRecord, UpdateLegalEntityPayload } from '@/api/site-admin'
 import type { SellerFieldErrors, SellerValidatedField } from '@/lib/legal-entity-seller-validation'
 
@@ -20,6 +22,7 @@ export type SellerFormState = {
   representatives: string
   paymentTermsDays: string
   paymentTermsText: string
+  smallAmountLimit: string
   rksvMode: LegalEntityRecord['rksv_mode']
   vatTaxation: NonNullable<LegalEntityRecord['vat_taxation']> | ''
 }
@@ -44,6 +47,7 @@ export function toFormState(entity: LegalEntityRecord): SellerFormState {
     paymentTermsDays:
       entity.payment_terms_days === null ? '' : String(entity.payment_terms_days),
     paymentTermsText: entity.payment_terms_text ?? '',
+    smallAmountLimit: smallAmountLimitText(entity.small_amount_invoice_limit, i18n.language),
     rksvMode: entity.rksv_mode ?? 'OFF',
     vatTaxation: entity.vat_taxation ?? '',
   }
@@ -95,12 +99,17 @@ export function keepSavedRequiredFields(
   form: SellerFormState,
   saved: SellerFormState,
   t: TFunction<'settings'>,
+  country: LegalEntityRecord['country_iso'],
 ): SellerFormState {
   return {
     ...form,
     name: form.name.trim() ? form.name : saved.name,
     paymentTermsDays:
       getPaymentTermsDaysError(form.paymentTermsDays, t) === null ? form.paymentTermsDays : saved.paymentTermsDays,
+    smallAmountLimit:
+      parseSmallAmountLimit(form.smallAmountLimit, country, i18n.language) === undefined
+        ? saved.smallAmountLimit
+        : form.smallAmountLimit,
   }
 }
 
@@ -120,6 +129,7 @@ export function getSellerRequiredErrors(
 export function buildSellerUpdatePayload(
   entityId: string,
   form: SellerFormState,
+  country: LegalEntityRecord['country_iso'],
 ): UpdateLegalEntityPayload {
   const paymentTermsDays = Number.parseInt(form.paymentTermsDays.trim(), 10)
 
@@ -142,6 +152,7 @@ export function buildSellerUpdatePayload(
     representatives: normalizeOptionalFormString(form.representatives),
     paymentTermsDays,
     paymentTermsText: normalizeOptionalFormString(form.paymentTermsText),
+    smallAmountInvoiceLimit: parseSmallAmountLimit(form.smallAmountLimit, country, i18n.language),
     rksvMode: form.rksvMode,
     vatTaxation: form.vatTaxation || null,
   }

@@ -15,6 +15,9 @@ import {
   createMockStorageLocation,
   createMockListResponse,
 } from "./utils/mock-factories";
+import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
+
+test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
 test('AUT-1037: mobile purchase-order cards show the number, vendor and status', async ({ page }, testInfo) => {
   const vendor = createMockVendor({ name: 'Nordteile' });

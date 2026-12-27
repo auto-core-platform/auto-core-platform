@@ -182,5 +182,14 @@
       "requested",
       "available"
     ]
+  },
+  "WALK_IN_LIMIT_EXCEEDED": {
+    "en": "Over {{limit}} gross, pick a customer with name and address.",
+    "de": "Über {{limit}} brutto Kunde mit Name und Adresse wählen.",
+    "public": true,
+    "params": [
+      "limit",
+      "currency"
+    ]
   }
 }

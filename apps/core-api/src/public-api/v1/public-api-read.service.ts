@@ -212,6 +212,7 @@ export class PublicApiReadService {
     const q = normalizeSearch(query.q);
     const customerWhere: Prisma.CustomerWhereInput = {
       tenant_id: tenantId,
+      is_walk_in: false,
       ...(q
         ? {
             OR: [

@@ -494,6 +494,7 @@ describe('invoice document sections', () => {
         shop_supplies_cap_net: null,
         shop_supplies_revenue_group: null,
         loaner_driver_retention_months: null,
+        small_amount_invoice_limit: null,
       },
       siteId: 'site-1',
       legalEntityId: 'le-1',

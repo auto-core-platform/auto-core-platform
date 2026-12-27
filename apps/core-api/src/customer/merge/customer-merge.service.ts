@@ -1,3 +1,4 @@
+import { assertNotWalkInCustomer } from '../walk-in-customer.js';
 import { lockSingleTenantTableRow } from '../../purchase/purchase-lock.helpers.js';
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
@@ -46,6 +47,8 @@ async function loadPair(
   const source = rows.find((row) => row.id === sourceId);
   const target = rows.find((row) => row.id === targetId);
   if (!source || !target) throw customerNotFound();
+  assertNotWalkInCustomer(source);
+  assertNotWalkInCustomer(target);
   return { source, target };
 }
 
