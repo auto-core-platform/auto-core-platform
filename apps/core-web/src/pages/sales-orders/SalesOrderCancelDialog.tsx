@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useCancelSalesOrder } from '@/api/sales-orders'
+import { DOWN_PAYMENT_STALE_CODE, useDownPaymentCancel } from '@/components/down-payments/down-payment-cancel'
 import type { SalesOrder } from '@/api/types'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
@@ -30,13 +31,14 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
   const onOrder = useOnOrderWish({ salesOrderId: order.id }, true)
   const [submitting, setSubmitting] = useState(false)
   const [linesUnsaved, setLinesUnsaved] = useState(false)
-  const missingReason = reason.trim() === '' ? t('orders.detail.cancel.reasonRequired') : null
+  const downPayment = useDownPaymentCancel({ salesOrderId: order.id })
+  const blockedReason = downPayment.blockedReason ?? (reason.trim() === '' ? t('orders.detail.cancel.reasonRequired') : null)
 
   const sendCancel = async () => {
     try {
       // Before the cancellation, so the parts department sees the wish with the entry.
       await onOrder.send(onOrder.parts)
-      await cancel.mutateAsync({ orderId: order.id, reason: reason.trim() })
+      await cancel.mutateAsync({ orderId: order.id, reason: reason.trim(), ...downPayment.answer })
       toast.success(t('orders.detail.cancel.done'))
       onClose()
     } catch (error: unknown) {
@@ -45,6 +47,7 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
       toast.error(invoiced ? t('orders.detail.cancel.hasInvoice') : translateSalesApiError(t, error))
       // The order moved on: the reloaded page shows its invoice or cancellation.
       if (invoiced || code === 'SALES_ORDER_CANCELLED') onClose()
+      if (code === DOWN_PAYMENT_STALE_CODE) await downPayment.reload()
     }
   }
 
@@ -65,6 +68,7 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
           <InfoHint label={t('orders.detail.cancel.hintLabel')}>{t('orders.detail.cancel.effect')}</InfoHint>
         </div>
       </DialogHeader>
+      {downPayment.field}
       <div className="space-y-2">
         <Label htmlFor={reasonId} className={REQUIRED_LABEL_CLASS}>
           {t('orders.detail.cancel.reasonLabel')}
@@ -95,11 +99,11 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
             pending={submitting}
             label={t('orders.detail.cancel.submit')}
             className="max-sm:min-h-11"
-            disabled={missingReason !== null}
-            describedBy={disabledReasonDescribedBy(reasonHintId, missingReason)}
+            disabled={blockedReason !== null}
+            describedBy={disabledReasonDescribedBy(reasonHintId, blockedReason)}
             onClick={submit}
           />
-          <DisabledReason id={reasonHintId} reason={missingReason} />
+          <DisabledReason id={reasonHintId} reason={blockedReason} />
         </div>
       </DialogFooter>
     </DialogContent>

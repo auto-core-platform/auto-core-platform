@@ -329,7 +329,11 @@ export class SalesOrderController {
   })
   @ApiOkResponse({ type: SalesOrderResponseDto })
   cancel(@Param('id') id: string, @Body() dto: CancelSalesOrderDto) {
-    return this.salesOrderService.cancel(id, dto.reason);
+    return this.salesOrderService.cancel(
+      id,
+      dto.reason,
+      dto.down_payment_resolution,
+    );
   }
 
   @Post(':id/release-picks')
