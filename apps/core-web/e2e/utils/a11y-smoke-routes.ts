@@ -174,6 +174,8 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         items: [],
         notes: null,
       });
+      // AUT-3376: the detail page offers the vehicles of the order's customer (the factory default).
+      await mockApi(page, '/api/customers/cust-123', createMockCustomerDetailResponse({ id: 'cust-123' }));
     },
     ready: titleReady('SO-2026-0901'),
   },
