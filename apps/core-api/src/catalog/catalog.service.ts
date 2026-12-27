@@ -106,7 +106,7 @@ export class CatalogService {
       siteId,
       trimmedWorkshopOrderId,
     );
-    const { laborOperations, exactCodeIds, masterParts, catalogItems } =
+    const { laborOperations, codeGrades, masterParts, catalogItems } =
       await this.querySearchEntities(
         tenantId,
         siteId,
@@ -149,7 +149,7 @@ export class CatalogService {
       })
       .sort(
         (a, b) =>
-          Number(exactCodeIds.has(b.id)) - Number(exactCodeIds.has(a.id)) ||
+          (codeGrades.get(b.id) ?? 0) - (codeGrades.get(a.id) ?? 0) ||
           Number(b.timeSource !== 'OPERATION') -
             Number(a.timeSource !== 'OPERATION'),
       );
@@ -379,9 +379,7 @@ export class CatalogService {
     });
     return {
       laborOperations: inIdOrder(ids, rows),
-      exactCodeIds: new Set(
-        matches.filter((match) => match.exactCode).map((match) => match.id),
-      ),
+      codeGrades: new Map(matches.map((match) => [match.id, match.codeGrade])),
     };
   }
 

@@ -40,6 +40,27 @@ describe('matchLaborOperations (AUT-3452)', () => {
     expect(ids('br900')).toEqual(['br900', 'other']);
   });
 
+  it.each([
+    ['AE-10', ['A-10', 'AE-10']],
+    ['ae-10', ['A-10', 'AE-10']],
+    ['AE10', ['A-10', 'AE-10']],
+    ['10-1', ['1-01', '10-1']],
+    ['1-01', ['10-1', '1-01']],
+  ])(
+    'puts the typed code "%s" above codes that only look alike',
+    (query, codes) => {
+      // The wrong row comes first in the input.
+      const matches = matchLaborOperations(
+        codes.map((code) => ({ id: code, code, description: 'Arbeit' })),
+        query,
+      );
+      const typed = codes[1];
+
+      expect(rankByRelevance(matches)[0].id).toBe(typed);
+      expect(pinExactCode(matches)[0].id).toBe(typed);
+    },
+  );
+
   it('forgives a one-letter typo when nothing matches as typed', () => {
     expect(ids('bremsscheibem')).toEqual(['rear']);
   });

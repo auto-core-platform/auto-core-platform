@@ -25,7 +25,8 @@ export interface LaborMatchRow {
 
 export interface LaborMatch {
   id: string;
-  exactCode: boolean;
+  /** How closely the code equals the input, see {@link codeGrade}; 0 when it does not. */
+  codeGrade: number;
   /** Higher is better. */
   score: number;
 }
@@ -103,13 +104,29 @@ function prefilter(
   };
 }
 
+const withoutSeparators = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * Different codes of one tenant may be equal once normalized ("10-1" and "1-01", "A-10" and "AE-10"), so the code as
+ * typed ranks above one that is equal without separators, and that above one equal only after umlaut folding.
+ */
+function codeGrade(code: string, query: string): number {
+  if (compactSearchText(query) === '') return 0;
+  if (code.trim().toLowerCase() === query.trim().toLowerCase()) return 3;
+  if (withoutSeparators(code) === withoutSeparators(query)) return 2;
+  return compactSearchText(code) === compactSearchText(query) ? 1 : 0;
+}
+
 /** Matching rows in the order given. */
 export function matchLaborOperations(
   rows: LaborMatchRow[],
   query: string,
 ): LaborMatch[] {
   const text = query.slice(0, MAX_QUERY_LENGTH);
-  const code = compactSearchText(text);
   const candidates = rows.map((row) => ({ row, fields: fieldsOf(row) }));
   const matchWith = (
     match: typeof matchLiteral,
@@ -122,7 +139,7 @@ export function matchLaborOperations(
         ? [
             {
               id: row.id,
-              exactCode: code !== '' && compactSearchText(row.code) === code,
+              codeGrade: codeGrade(row.code, text),
               score: PURCHASE_ORDER_MATCH_SCORE[hit.tier],
             },
           ]
@@ -136,13 +153,13 @@ export function matchLaborOperations(
 /** Exact code first, then by match quality; ties keep their order. */
 export function rankByRelevance(matches: LaborMatch[]): LaborMatch[] {
   return [...matches].sort(
-    (a, b) => Number(b.exactCode) - Number(a.exactCode) || b.score - a.score,
+    (a, b) => b.codeGrade - a.codeGrade || b.score - a.score,
   );
 }
 
 /** Exact code first, everything else stays in the order the user sorted by. */
 export function pinExactCode(matches: LaborMatch[]): LaborMatch[] {
-  return [...matches].sort((a, b) => Number(b.exactCode) - Number(a.exactCode));
+  return [...matches].sort((a, b) => b.codeGrade - a.codeGrade);
 }
 
 export async function findLaborOperationMatches(

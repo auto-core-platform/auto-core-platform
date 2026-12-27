@@ -103,10 +103,14 @@ describe('CatalogService Search (Mocked)', () => {
     const workshopOrderId = 'mock-order-id';
     await service.search(query, workshopOrderId);
 
-    // 4. Candidates are read in the tenant, without a fitment restriction
+    // 4. Candidates are read in the tenant, without a fitment restriction and with the category name
     expect(mockPrisma.laborOperation.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { tenant_id: 'test-tenant-id', is_active: true },
+        select: expect.objectContaining({
+          category: { select: { name: true } },
+        }),
+        orderBy: [{ code: 'asc' }],
       }),
     );
   });
@@ -240,6 +244,35 @@ describe('CatalogService Search (Mocked)', () => {
     const result = await service.search('br900', 'mock-order-id');
 
     expect(result.labor.map((l) => l.code)).toEqual(['BR-900', 'AAA-1']);
+  });
+
+  it('puts the typed code above a lookalike code with a fitment time (AUT-3452)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: { make: 'Audi', model: 'A4 B9', year: 2019, engine_code: null },
+    });
+    const op = { standard_aw: 1, hourly_rate: 100, category: null };
+    mockPrisma.laborOperation.findMany.mockResolvedValue([
+      { ...op, id: 'op-wrong', code: '1-01', description: 'Front pads' },
+      { ...op, id: 'op-typed', code: '10-1', description: 'Rear pads' },
+    ]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+    mockPrisma.laborFitment.findMany.mockResolvedValueOnce([
+      {
+        id: 'f-1',
+        labor_operation_id: 'op-wrong',
+        make: 'Audi',
+        model: 'A4 B9',
+        year_from: null,
+        year_to: null,
+        engine_code: null,
+        standard_aw: 2,
+      },
+    ]);
+
+    const result = await service.search('10-1', 'mock-order-id');
+
+    expect(result.labor.map((l) => l.code)).toEqual(['10-1', '1-01']);
   });
 
   it('matches part fitment makes with the same alias normalization as time resolution', async () => {
