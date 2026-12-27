@@ -7,11 +7,14 @@ import type { components } from './generated/openapi'
 import { applyFollowUpToCachedLists } from './gewaehrleistung-follow-up-cache'
 import { applyCallsBlockedToEstimateLists, applyFollowUpToEstimateLists } from './workshop-estimate-follow-up-cache'
 import { vehicleGewaehrleistungKeys } from './vehicle-stock'
+import { vehicleKeys } from './vehicles'
+import { customerKeys } from './customers'
 
 export type FollowUpEntry = components['schemas']['FollowUpEntryResponseDto']
 export type FollowUpOutcome = FollowUpEntry['outcome']
-export type FollowUpSubjectType = components['schemas']['RecordFollowUpDto']['subject_type']
-export type RecordFollowUpInput = components['schemas']['RecordFollowUpDto']
+export type FollowUpSubjectType = components['schemas']['RecordGewaehrleistungFollowUpDto']['subject_type']
+export type RecordFollowUpInput = components['schemas']['RecordGewaehrleistungFollowUpDto']
+export type CallReason = components['schemas']['RecordCallReasonDto']['reason']
 
 /** Order of the outcome select; the stand of a case follows from the outcome (the API decides). */
 export const FOLLOW_UP_OUTCOMES: readonly FollowUpOutcome[] = ['REACHED', 'NO_ANSWER', 'APPOINTMENT_BOOKED', 'DECLINED']
@@ -75,6 +78,26 @@ export function useRecordFollowUp() {
       }
       void queryClient.invalidateQueries({ queryKey: followUpKeys.history(variables.subject_type, variables.subject_id) })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+      if (variables.grant_phone_consent || variables.revoke_phone_consent) {
+        void queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+        void queryClient.invalidateQueries({ queryKey: customerKeys.all })
+      }
+    },
+  })
+}
+
+/** Stores why a customer without consent is called; only then the number becomes clickable (AUT-3688). */
+export function useRecordCallReason() {
+  return useMutation({
+    mutationKey: [...followUpKeys.all, 'call-reason'],
+    mutationFn: async (body: components['schemas']['RecordCallReasonDto']) => {
+      const response = await fetchWithAuth('/api/follow-ups/call-reasons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok) await throwHttpError(response, i18n.t('common:apiErrors.followUp.callReasonFailed'))
+      return (await response.json()) as components['schemas']['CallReasonResponseDto']
     },
   })
 }

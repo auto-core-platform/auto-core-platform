@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DASHBOARD_WIDGET_SOURCE_GEWAEHRLEISTUNG_DUE } from '@/features/dashboard-widgets/sources'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +12,7 @@ import { useAccess } from '@/access/use-access'
 import { canAll } from '@/access/access'
 import { FollowUpStandFilter } from './gewaehrleistung-follow-up'
 import { useDueColumns } from './gewaehrleistung-due-columns'
+import { CallReasonDialog, type ReleasedCalls } from './gewaehrleistung-phone'
 import {
   dueEmptyKey,
   DueScopeLine,
@@ -38,6 +39,8 @@ export default function GewaehrleistungDueList() {
   const [stand, setStand] = useDueStandParam()
   const scope = useDueSiteScope()
   const [followUpRow, setFollowUpRow] = useState<DueRow | null>(null)
+  const [reasonRow, setReasonRow] = useState<DueRow | null>(null)
+  const [released, setReleased] = useState<ReleasedCalls>({})
   const canFollowUp = canAll(useAccess(), ['vehicle.update'])
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25, initialSorting: DEFAULT_SORTING })
   const { setPagination } = tableState
@@ -49,7 +52,8 @@ export default function GewaehrleistungDueList() {
 
   const getReason = useCallback((row: DueRow) => t('gewaehrleistungDue.rowReason', { date: row.warrantyEndsLabel }), [t])
   const getRowContextActions = useDueRowActions(getReason)
-  const columns = useDueColumns(canFollowUp, setFollowUpRow, scope.showSiteColumn)
+  const calls = useMemo(() => ({ released, onChooseReason: setReasonRow }), [released])
+  const columns = useDueColumns(canFollowUp, setFollowUpRow, calls, scope.showSiteColumn)
 
   return (
     <div className="space-y-6">
@@ -76,6 +80,13 @@ export default function GewaehrleistungDueList() {
         {...dueTableProps(listState)}
       />
       <FollowUpRowDialog row={followUpRow} onClose={() => setFollowUpRow(null)} />
+      {reasonRow ? (
+        <CallReasonDialog
+          row={reasonRow}
+          onClose={() => setReasonRow(null)}
+          onReleased={(saleId, reason) => setReleased((current) => ({ ...current, [saleId]: reason }))}
+        />
+      ) : null}
     </div>
   )
 }

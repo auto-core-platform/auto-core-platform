@@ -85,6 +85,7 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
       subjectType="GEWAEHRLEISTUNG_SALE"
       subjectId={row.id}
       caseLabel={`${row.vehicle} · ${row.vehicleDetail}`}
+      phoneConsentAllowed={row.phoneConsentAllowed}
       open
       onOpenChange={(open) => {
         if (!open) onClose()

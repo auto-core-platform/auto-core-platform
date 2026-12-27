@@ -68,6 +68,8 @@ import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 const PREFERENCE_CHANNELS: CustomerConsentChannel[] = ['EMAIL', 'SMS', 'PHONE'];
 
+type PhoneConsentRow = { customerId: string | null; siteId: string | null };
+
 @Injectable()
 export class CustomerConsentService {
   constructor(
@@ -917,8 +919,17 @@ export class CustomerConsentService {
    */
   async loadPhoneConsentBySite(
     tenantId: string,
-    rows: Array<{ customerId: string | null; siteId: string | null }>,
+    rows: PhoneConsentRow[],
   ): Promise<boolean[]> {
+    const states = await this.loadPhoneContactStateBySite(tenantId, rows);
+    return states.map((state) => state === 'GRANTED');
+  }
+
+  /** Three-valued variant of {@link loadPhoneConsentBySite}; a row without customer is "unknown". */
+  async loadPhoneContactStateBySite(
+    tenantId: string,
+    rows: PhoneConsentRow[],
+  ): Promise<PhoneContactState[]> {
     const customersBySite = new Map<string | null, string[]>();
     for (const { customerId, siteId } of rows) {
       if (!customerId) continue;
@@ -933,7 +944,7 @@ export class CustomerConsentService {
           async ([siteId, ids]) =>
             [
               siteId,
-              await this.loadPhonePickerlConsentByCustomerIds(
+              await this.loadPhoneContactStateByCustomerIds(
                 tenantId,
                 ids,
                 siteId,
@@ -944,7 +955,7 @@ export class CustomerConsentService {
     );
     return rows.map(
       ({ customerId, siteId }) =>
-        bySite.get(siteId)?.get(customerId ?? '') ?? false,
+        bySite.get(siteId)?.get(customerId ?? '') ?? 'UNKNOWN',
     );
   }
 

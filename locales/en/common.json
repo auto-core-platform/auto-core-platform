@@ -752,7 +752,8 @@
     },
     "followUp": {
       "loadFailed": "Could not load the follow-up history",
-      "recordFailed": "Could not save the follow-up"
+      "recordFailed": "Could not save the follow-up",
+      "callReasonFailed": "Could not save the call reason"
     }
   },
   "customFields": {

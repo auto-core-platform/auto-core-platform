@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FollowUpDialog } from './FollowUpDialog'
 import { deVehicles } from '@/test/de-vehicles'
 import { todayInputValue } from '@/lib/date-utils'
+import { accessForRole } from '@/access/test-access'
 
 const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }))
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
 vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess, error: mocks.toastError } }))
 vi.mock('@/api/follow-up', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/follow-up')>()),
@@ -105,5 +107,52 @@ describe('FollowUpDialog', () => {
     expect(screen.getByText(deVehicles.followUp.outcomes.DECLINED, { selector: 'p' })).toBeInTheDocument()
     expect(screen.getByText(/Eva Berger/)).toBeInTheDocument()
     expect(screen.getByText('Kein Bedarf')).toBeInTheDocument()
+  })
+})
+
+describe('FollowUpDialog phone consent (AUT-3688)', () => {
+  const renderWith = (allowed: boolean) =>
+    render(
+      <FollowUpDialog
+        subjectType="GEWAEHRLEISTUNG_SALE"
+        subjectId="sale-1"
+        caseLabel="W-1"
+        open
+        onOpenChange={vi.fn()}
+        phoneConsentAllowed={allowed}
+      />,
+    )
+  const grantBox = () => screen.queryByRole('checkbox', { name: deVehicles.pickerlDue.contactDialog.grantConsent })
+  const revokeBox = () => screen.queryByRole('checkbox', { name: deVehicles.pickerlDue.contactDialog.revokeConsent })
+
+  it('records the consent with the wording shown, like the Pickerl dialog', async () => {
+    mocks.mutateAsync.mockResolvedValue({})
+    renderWith(false)
+    expect(revokeBox()).not.toBeInTheDocument()
+    await chooseOutcome(deVehicles.followUp.outcomes.REACHED)
+    fireEvent.click(grantBox()!)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          grant_phone_consent: true,
+          phone_consent_text_version: 'pickerl-phone-v1',
+          phone_consent_text_snapshot: deVehicles.pickerlDue.contactDialog.grantConsentWording,
+          phone_consent_text_language: 'de',
+        }),
+      ),
+    )
+  })
+
+  it('records a withdrawal', async () => {
+    mocks.mutateAsync.mockResolvedValue({})
+    renderWith(true)
+    expect(grantBox()).not.toBeInTheDocument()
+    await chooseOutcome(deVehicles.followUp.outcomes.REACHED)
+    fireEvent.click(revokeBox()!)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ revoke_phone_consent: true })),
+    )
   })
 })

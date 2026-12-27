@@ -5,9 +5,10 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { InfoHint } from '@/components/ui/info-hint'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
-import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
+import { CustomerEmailCell, CustomerNameLink } from '@/components/customers/customer-contact-cells'
 import type { DueRow } from './gewaehrleistung-due-rows'
 import { buildFollowUpColumns } from './gewaehrleistung-follow-up'
+import { GewaehrleistungPhoneCell, type ReleasedCalls } from './gewaehrleistung-phone'
 
 /** Voluntary dealer guarantee, kept apart from the legal Gewährleistung columns: end date, duration without handover, or none. */
 function GarantieCell({ row }: { row: DueRow }) {
@@ -18,7 +19,13 @@ function GarantieCell({ row }: { row: DueRow }) {
 }
 
 /** Columns of the warranty-due table: the dates of the case, with the follow-up stand and button right after the customer, so they are visible without scrolling sideways. */
-export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void, showSite = false): ColumnDef<DueRow>[] {
+export function useDueColumns(
+  canFollowUp: boolean,
+  onFollowUp: (row: DueRow) => void,
+  calls: { released: ReleasedCalls; onChooseReason: (row: DueRow) => void },
+  showSite = false,
+): ColumnDef<DueRow>[] {
+  const { released, onChooseReason } = calls
   const { t } = useTranslation('vehicles')
   const emDash = t('shared.emDash')
   return useMemo(
@@ -56,9 +63,11 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       meta: { mobile: 'additional' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.phone')} />,
       cell: ({ row }) => (
-        <CustomerPhoneCell
-          phone={row.original.phone || null}
-          phoneConsentAllowed={row.original.phoneConsentAllowed}
+        <GewaehrleistungPhoneCell
+          row={row.original}
+          reason={released[row.original.id]}
+          canChooseReason={canFollowUp}
+          onChooseReason={onChooseReason}
           emDash={emDash}
         />
       ),
@@ -134,6 +143,6 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
         ),
     },
     ],
-    [t, emDash, canFollowUp, onFollowUp, showSite],
+    [t, emDash, canFollowUp, onFollowUp, released, onChooseReason, showSite],
   )
 }

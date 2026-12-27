@@ -29238,7 +29238,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordFollowUpDto"
+                "$ref": "#/components/schemas/RecordGewaehrleistungFollowUpDto"
               }
             }
           }
@@ -29250,6 +29250,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      }
+    },
+    "/api/follow-ups/call-reasons": {
+      "post": {
+        "operationId": "FollowUpController_recordCallReason",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCallReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallReasonResponseDto"
                 }
               }
             }
@@ -64795,6 +64826,15 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
+          },
           "pickerl_hidden": {
             "nullable": true,
             "description": "Set when the vehicle is hidden from the Pickerl due list.",
@@ -80317,6 +80357,15 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
+          },
           "pickerl_hidden": {
             "nullable": true,
             "description": "Set when the vehicle is hidden from the Pickerl due list.",
@@ -80647,6 +80696,15 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
+          },
           "pickerl_hidden": {
             "nullable": true,
             "description": "Set when the vehicle is hidden from the Pickerl due list.",
@@ -80943,6 +81001,15 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -93658,6 +93725,15 @@
           "phone_consent_allowed": {
             "type": "boolean",
             "description": "False when the customer has no active phone consent or is contact-blocked: do not call."
+          },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked for phone consent. BLOCKED: objected, withdrawn or restricted."
           }
         },
         "required": [
@@ -93676,7 +93752,8 @@
           "follow_up",
           "stand",
           "work_order",
-          "phone_consent_allowed"
+          "phone_consent_allowed",
+          "phone_contact"
         ]
       },
       "GewaehrleistungDueListResponseDto": {
@@ -95294,7 +95371,7 @@
           }
         }
       },
-      "RecordFollowUpDto": {
+      "RecordGewaehrleistungFollowUpDto": {
         "type": "object",
         "properties": {
           "subject_type": {
@@ -95327,12 +95404,73 @@
             "format": "date",
             "nullable": true,
             "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          },
+          "revoke_phone_consent": {
+            "type": "boolean",
+            "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
+          },
+          "grant_phone_consent": {
+            "type": "boolean",
+            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
+          },
+          "phone_consent_text_version": {
+            "type": "string",
+            "description": "Version of the consent wording shown."
+          },
+          "phone_consent_text_snapshot": {
+            "type": "string",
+            "description": "Consent wording exactly as shown."
+          },
+          "phone_consent_text_language": {
+            "type": "string",
+            "description": "Language (e.g. de) of the wording."
           }
         },
         "required": [
           "subject_type",
           "subject_id",
           "outcome"
+        ]
+      },
+      "RecordCallReasonDto": {
+        "type": "object",
+        "properties": {
+          "sale_id": {
+            "type": "string",
+            "description": "Id of the vehicle sale of the case."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REQUESTED_CALLBACK",
+              "DEFECT_OR_OPEN_ORDER",
+              "SAFETY_RECALL"
+            ]
+          }
+        },
+        "required": [
+          "sale_id",
+          "reason"
+        ]
+      },
+      "CallReasonResponseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REQUESTED_CALLBACK",
+              "DEFECT_OR_OPEN_ORDER",
+              "SAFETY_RECALL"
+            ]
+          },
+          "recorded_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "recorded_at"
         ]
       },
       "OpenLoanerFeeDto": {
@@ -102283,6 +102421,26 @@
       "RecordPickerlContactDto": {
         "type": "object",
         "properties": {
+          "revoke_phone_consent": {
+            "type": "boolean",
+            "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
+          },
+          "grant_phone_consent": {
+            "type": "boolean",
+            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
+          },
+          "phone_consent_text_version": {
+            "type": "string",
+            "description": "Version of the consent wording shown."
+          },
+          "phone_consent_text_snapshot": {
+            "type": "string",
+            "description": "Consent wording exactly as shown."
+          },
+          "phone_consent_text_language": {
+            "type": "string",
+            "description": "Language (e.g. de) of the wording."
+          },
           "channel": {
             "type": "string",
             "enum": [
@@ -102321,26 +102479,6 @@
               "MARKETING_CALL_WITHOUT_CONSENT"
             ],
             "description": "Required when logging a PHONE contact for a customer without active PHONE consent."
-          },
-          "revoke_phone_consent": {
-            "type": "boolean",
-            "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
-          },
-          "grant_phone_consent": {
-            "type": "boolean",
-            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
-          },
-          "phone_consent_text_version": {
-            "type": "string",
-            "description": "Version of the consent wording shown."
-          },
-          "phone_consent_text_snapshot": {
-            "type": "string",
-            "description": "Consent wording exactly as shown."
-          },
-          "phone_consent_text_language": {
-            "type": "string",
-            "description": "Language (e.g. de) of the wording."
           },
           "note": {
             "type": "string",

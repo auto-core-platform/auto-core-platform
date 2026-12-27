@@ -11,7 +11,7 @@ import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 const PATH = '/vehicles/gewaehrleistung-due'
 const API = '/api/vehicle-stock/gewaehrleistung-due'
 
-const dueRow = (index: number, consent: boolean) => ({
+const dueRow = (index: number, phoneContact: 'GRANTED' | 'UNKNOWN' | 'BLOCKED') => ({
   id: `gwl-contact-${index}`,
   sale_number: `V-${2000 + index}`,
   vehicle_id: `veh-${index}`,
@@ -25,14 +25,15 @@ const dueRow = (index: number, consent: boolean) => ({
     email: `andrea${index}@example.test`,
     phone: `+43 660 123456${index}`,
   },
-  phone_consent_allowed: consent,
+  phone_consent_allowed: phoneContact === 'GRANTED',
+  phone_contact: phoneContact,
   handed_over_at: '2026-01-10T00:00:00.000Z',
   gewaehrleistung_ends_on: '2027-01-10T00:00:00.000Z',
   presumption_ends_on: '2026-07-10T00:00:00.000Z',
   gewaehrleistung_rule_version: null,
 })
 
-const rows = [dueRow(1, true), dueRow(2, false)]
+const rows = [dueRow(1, 'GRANTED'), dueRow(2, 'UNKNOWN'), dueRow(3, 'BLOCKED')]
 
 const rowLocator = (page: Page, width: number) =>
   width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
@@ -58,6 +59,15 @@ test.describe('Gewährleistung fällig contact (AUT-1765)', () => {
       await mockChrome(page)
       const errors = trackErrors(page)
       await mockCursorList(page, { path: API, rows })
+      const stored: unknown[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/follow-ups/call-reasons'), (route) => {
+        stored.push(route.request().postDataJSON())
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ reason: 'CUSTOMER_REQUESTED_CALLBACK', recorded_at: new Date().toISOString() }),
+        })
+      })
       await page.setViewportSize(viewport)
       await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
 
@@ -70,10 +80,27 @@ test.describe('Gewährleistung fällig contact (AUT-1765)', () => {
       await expect(first.getByTestId('customer-name-link')).toHaveAttribute('href', '/customers/cust-1')
       await expect(first.getByTestId('customer-no-call-badge')).toHaveCount(0)
 
-      // No call consent: number stays visible, but no tel link, and the row says so.
+      // Never asked (grey) and objected (red) look different; neither has a tel link (AUT-3688).
+      const third = rowLocator(page, viewport.width).nth(2)
       await expect(second.getByText('+43 660 1234562')).toBeVisible()
       await expect(second.locator('a[href^="tel:"]')).toHaveCount(0)
-      await expect(second.getByTestId('customer-no-call-badge')).toHaveText(deVehicles.customerContact.noCall)
+      await expect(second.getByTestId('customer-no-consent-badge')).toHaveText(deVehicles.pickerlDue.noConsentBadge)
+      await expect(second.getByText(deVehicles.pickerlDue.obtainConsentHint)).toBeVisible()
+      await expect(third.locator('a[href^="tel:"]')).toHaveCount(0)
+      await expect(third.getByTestId('customer-no-call-badge')).toHaveText(deVehicles.customerContact.noCall)
+
+      const chooseReason = second.getByRole('button', { name: deVehicles.callReason.action })
+      const buttonBox = await chooseReason.boundingBox()
+      expect(buttonBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await chooseReason.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('button', { name: deCommon.actions.save })).toBeDisabled()
+      await attach(testInfo, `gewaehrleistung-call-reason-dialog-de-${viewport.width}`, page)
+      await dialog.getByRole('combobox', { name: deVehicles.callReason.label }).click()
+      await page.getByRole('option', { name: deVehicles.callReason.reasons.CUSTOMER_REQUESTED_CALLBACK }).click()
+      await dialog.getByRole('button', { name: deCommon.actions.save }).click()
+      await expect(second.locator('a[href="tel:+43 660 1234562"]')).toBeVisible()
+      expect(stored).toEqual([{ sale_id: 'gwl-contact-2', reason: 'CUSTOMER_REQUESTED_CALLBACK' }])
 
       if (viewport.width < 768) {
         const box = await phoneLink.boundingBox()

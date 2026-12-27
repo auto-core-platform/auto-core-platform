@@ -19,6 +19,7 @@ import { isBeforeDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateTime, formatDateUtcMedium } from '@/lib/format'
 import { FollowUpHistory } from './FollowUpHistory'
 import { useFollowUpLabels } from './follow-up-labels'
+import { useFollowUpConsent } from './follow-up-consent'
 import { Textarea } from '@/components/ui/textarea'
 
 const NOTE_MAX_LENGTH = 500
@@ -34,18 +35,21 @@ type FollowUpDialogProps = {
   onOpenChange: (open: boolean) => void
   /** Extra block of the subject (e.g. the call rules of an estimate), shown above the history. */
   extra?: React.ReactNode
+  /** Phone consent of the case's customer; set, the dialog records giving or withdrawing it (AUT-3688). */
+  phoneConsentAllowed?: boolean
 }
 
 /**
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra, phoneConsentAllowed }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const labels = useFollowUpLabels()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
   const [note, setNote] = useState('')
   const [followUpOn, setFollowUpOn] = useState('')
+  const consent = useFollowUpConsent(phoneConsentAllowed)
   const today = todayInputValue()
   const record = useRecordFollowUp()
   const history = useFollowUpHistory(subjectType, subjectId, open)
@@ -62,6 +66,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
         outcome,
         note: note.trim() || undefined,
         follow_up_on: followUpOn || undefined,
+        ...consent.fields,
       })
       toast.success(t('vehicles:followUp.saveSuccess'))
       onOpenChange(false)
@@ -120,6 +125,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
               </p>
             ) : null}
           </div>
+          {consent.element}
           {extra}
           <FollowUpHistory
             isLoading={history.isLoading}

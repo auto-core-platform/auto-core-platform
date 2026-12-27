@@ -1,4 +1,5 @@
 import type { components } from '@/api/generated/openapi'
+import type { PhoneContact } from '@/components/customers/phone-contact-badge'
 import type { PickerlHideReason } from '@/api/vehicles'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -39,6 +40,7 @@ export type PickerlDueRow = {
   followUpOn: string | null
   lastContactOutcome: PickerlContactOutcome | null
   phoneConsentAllowed: boolean
+  phoneContact: PhoneContact
   phone: string
   email: string
   openPickerlOrder: {
@@ -209,6 +211,7 @@ export function mapPickerlDueRow(
     lastInspection: lastInspectedOn ? formatIsoDateOnlyLocalized(lastInspectedOn, language) : null,
     ...mapLastContact(vehicle),
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
+    phoneContact: vehicle.phone_contact ?? (vehicle.phone_consent_allowed ? 'GRANTED' : 'UNKNOWN'),
     phone: vehicle.customer?.phone || '',
     email: vehicle.customer?.email || '',
     openPickerlOrder: vehicle.open_pickerl_order ?? null,
@@ -380,7 +383,7 @@ export function buildPickerlDueColumns({
       cell: ({ row }) => (
         <PickerlPhoneCell
           phone={row.original.phone}
-          phoneConsentAllowed={row.original.phoneConsentAllowed}
+          phoneContact={row.original.phoneContact}
           emDash={emDash}
         />
       ),

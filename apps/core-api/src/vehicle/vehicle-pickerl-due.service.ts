@@ -222,12 +222,12 @@ export class VehiclePickerlDueService {
         withDue.map((vehicle) => vehicle.id),
       ),
     );
-    const [contactLogs, phoneAllowed] = await Promise.all([
+    const [contactLogs, phoneStates] = await Promise.all([
       this.persistence.findPickerlContactLogs(
         scope.tenantId,
         withDue.map((vehicle) => vehicle.id),
       ),
-      this.customerConsent.loadPhoneConsentBySite(
+      this.customerConsent.loadPhoneContactStateBySite(
         scope.tenantId,
         withDue.map((vehicle) => ({
           customerId: vehicle.customer_id,
@@ -252,7 +252,8 @@ export class VehiclePickerlDueService {
             )
           : null,
         ...mapLatestContact(latestContact),
-        phone_consent_allowed: phoneAllowed[index],
+        phone_consent_allowed: phoneStates[index] === 'GRANTED',
+        phone_contact: phoneStates[index],
       };
     });
   }

@@ -1,4 +1,9 @@
-import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  OmitType,
+} from '@nestjs/swagger';
 import {
   FollowUpOutcome,
   FollowUpStatus,
@@ -6,12 +11,14 @@ import {
 } from '@prisma/client';
 import {
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
 } from 'class-validator';
+import { PhoneConsentChangeDto } from '../customer-consent/dto/phone-consent-change.dto.js';
 
 export class RecordFollowUpDto {
   @ApiProperty({ enum: FollowUpSubjectType })
@@ -44,6 +51,42 @@ export class RecordFollowUpDto {
     message: 'follow_up_on must be in YYYY-MM-DD format.',
   })
   follow_up_on?: string | null;
+}
+
+/**
+ * Body of the Gewährleistung follow-up: the entry plus the phone consent the customer gave or withdrew while it was
+ * recorded (AUT-3688), stored in the same ledger as the Pickerl contact dialog.
+ */
+export class RecordGewaehrleistungFollowUpDto extends IntersectionType(
+  RecordFollowUpDto,
+  PhoneConsentChangeDto,
+) {}
+
+/** Reasons that allow a call without phone consent; none of them is advertising (AUT-3688). */
+export const CALL_REASONS = [
+  'CUSTOMER_REQUESTED_CALLBACK',
+  'DEFECT_OR_OPEN_ORDER',
+  'SAFETY_RECALL',
+] as const;
+
+export type CallReason = (typeof CALL_REASONS)[number];
+
+export class RecordCallReasonDto {
+  @ApiProperty({ description: 'Id of the vehicle sale of the case.' })
+  @IsUUID()
+  sale_id!: string;
+
+  @ApiProperty({ enum: CALL_REASONS })
+  @IsIn(CALL_REASONS)
+  reason!: CallReason;
+}
+
+export class CallReasonResponseDto {
+  @ApiProperty({ enum: CALL_REASONS })
+  reason!: CallReason;
+
+  @ApiProperty()
+  recorded_at!: string;
 }
 
 /** Body of the estimate-version follow-up route: the subject is the path parameter. */

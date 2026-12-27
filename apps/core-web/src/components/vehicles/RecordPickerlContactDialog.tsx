@@ -11,14 +11,11 @@ import {
 } from '@/components/ui/dialog'
 import { NoConsentReasonField } from './NoConsentReasonField'
 import { PickerlFollowUpFields } from './PickerlFollowUpFields'
+import { GrantConsentField, RevokeConsentField, grantConsentFields } from '@/components/customers/phone-consent-fields'
 import { useFollowUpDraft } from './pickerl-follow-up'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Checkbox } from '@/components/ui/checkbox'
-import { InfoHint } from '@/components/ui/info-hint'
 import { getErrorMessage } from '@/lib/error-utils'
-import { can } from '@/access/access'
-import { useAccess } from '@/access/use-access'
 import {
   Select,
   SelectContent,
@@ -33,58 +30,9 @@ type Outcome = NonNullable<RecordPickerlContactInput['outcome']>
 type NoConsentReason = NonNullable<RecordPickerlContactInput['no_consent_reason']>
 
 const OUTCOME_NONE = 'NONE'
-const PHONE_CONSENT_TEXT_VERSION = 'pickerl-phone-v1'
 
 function requiresConsentReason(channel: Channel, hasConsent: boolean): boolean {
   return channel === 'PHONE' && !hasConsent
-}
-
-function grantConsentFields(
-  grant: boolean,
-  wording: string,
-  language: string,
-): Pick<
-  RecordPickerlContactInput,
-  'grant_phone_consent' | 'phone_consent_text_version' | 'phone_consent_text_snapshot' | 'phone_consent_text_language'
-> {
-  if (!grant) return {}
-  return {
-    grant_phone_consent: true,
-    phone_consent_text_version: PHONE_CONSENT_TEXT_VERSION,
-    phone_consent_text_snapshot: wording,
-    phone_consent_text_language: language.slice(0, 2),
-  }
-}
-
-function GrantConsentField({
-  visible,
-  checked,
-  onCheckedChange,
-}: {
-  visible: boolean
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-}) {
-  const { t } = useTranslation('vehicles')
-  const canRecordConsent = can(useAccess(), 'customer.consent.record')
-  if (!visible || !canRecordConsent) return null
-  return (
-    <div className="flex items-start gap-3 rounded-md border border-border p-3">
-      <Checkbox
-        id="pickerl-contact-grant-consent"
-        checked={checked}
-        onCheckedChange={(value) => onCheckedChange(value === true)}
-      />
-      <div className="flex items-center gap-1 leading-none">
-        <Label htmlFor="pickerl-contact-grant-consent" className="cursor-pointer">
-          {t('pickerlDue.contactDialog.grantConsent')}
-        </Label>
-        <InfoHint label={t('pickerlDue.contactDialog.grantConsentInfoLabel')}>
-          {t('pickerlDue.contactDialog.grantConsentWording')}
-        </InfoHint>
-      </div>
-    </div>
-  )
 }
 
 type RecordPickerlContactDialogProps = {
@@ -94,38 +42,6 @@ type RecordPickerlContactDialogProps = {
   open: boolean
   /** A successful save closes the dialog and passes the chosen result along; cancelling passes none. */
   onOpenChange: (open: boolean, savedOutcome?: Outcome | typeof OUTCOME_NONE) => void
-}
-
-function RevokeConsentField({
-  visible,
-  checked,
-  onCheckedChange,
-}: {
-  visible: boolean
-  checked: boolean
-  onCheckedChange: (value: boolean) => void
-}) {
-  const { t } = useTranslation('vehicles')
-  if (!visible) {
-    return null
-  }
-  return (
-    <div className="flex items-start gap-3 rounded-md border border-border p-3">
-      <Checkbox
-        id="pickerl-contact-revoke-consent"
-        checked={checked}
-        onCheckedChange={(value) => onCheckedChange(value === true)}
-      />
-      <div className="space-y-1 leading-none">
-        <Label htmlFor="pickerl-contact-revoke-consent" className="cursor-pointer">
-          {t('pickerlDue.contactDialog.revokeConsent')}
-        </Label>
-        <p className="text-xs text-muted-foreground">
-          {t('pickerlDue.contactDialog.revokeConsentHint')}
-        </p>
-      </div>
-    </div>
-  )
 }
 
 function contactChoiceFields(p: {

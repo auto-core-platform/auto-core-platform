@@ -359,6 +359,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
   ),
   'FollowUpController.record': op('vehicle.update', BACK_OFFICE, 'site'),
+  'FollowUpController.recordCallReason': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
   'VehicleStockController.detail': op(
     'vehicle_stock.read',
     BACK_OFFICE_DEMO,

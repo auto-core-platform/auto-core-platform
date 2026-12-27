@@ -16,6 +16,10 @@ import {
   VehicleOpenDueDateDto,
   VehiclePartyResponseDto,
 } from './vehicle-party.dto.js';
+import {
+  PHONE_CONTACT_STATES,
+  type PhoneContactState,
+} from '../../customer-consent/phone-call-permission.js';
 
 export class OpenPickerlOrderDto {
   @ApiProperty()
@@ -273,6 +277,13 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: Boolean, required: false })
   phone_consent_allowed?: boolean;
+
+  @ApiProperty({
+    enum: PHONE_CONTACT_STATES,
+    required: false,
+    description: 'UNKNOWN: never asked. BLOCKED: objected or restricted.',
+  })
+  phone_contact?: PhoneContactState;
 
   @ApiProperty({
     type: () => PickerlHiddenDto,

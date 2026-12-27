@@ -535,6 +535,110 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
     });
   });
 
+  describe('calls and consent without an earlier grant (AUT-3688)', () => {
+    let saleId: string;
+    let customerId: string;
+    const consent = {
+      grant_phone_consent: true,
+      phone_consent_text_version: 'pickerl-phone-v1',
+      phone_consent_text_snapshot: 'Synthetic consent wording',
+      phone_consent_text_language: 'de',
+    };
+
+    beforeAll(async () => {
+      saleId = await seedSale(tenantId, siteId, 21);
+      const scoped = createTenantAwarePrisma(prisma, tenantId);
+      ({ customer_id: customerId } = await scoped.vehicleSale.findFirstOrThrow({
+        where: { id: saleId },
+        select: { customer_id: true },
+      }));
+      await scoped.customer.update({
+        where: { id: customerId },
+        data: { phone: '+43 660 0000021' },
+      });
+    });
+
+    const contactOf = async () =>
+      (
+        (await list()).body.data as Array<Row & { phone_contact: string }>
+      ).find((r) => r.id === saleId)?.phone_contact;
+
+    const callReason = (body: object, bearer = salesToken) =>
+      request(app.getHttpServer())
+        .post('/api/follow-ups/call-reasons')
+        .set('Authorization', `Bearer ${bearer}`)
+        .send(body);
+
+    it('tells never asked, granted and withdrawn apart', async () => {
+      expect(await contactOf()).toBe('UNKNOWN');
+      await record(
+        { subject_id: saleId, outcome: 'REACHED', ...consent },
+        salesToken,
+      ).expect(201);
+      expect(await contactOf()).toBe('GRANTED');
+      await record(
+        { subject_id: saleId, outcome: 'REACHED', revoke_phone_consent: true },
+        salesToken,
+      ).expect(201);
+      expect(await contactOf()).toBe('BLOCKED');
+    });
+
+    it('stores the call reason as an audit entry of the sale', async () => {
+      await callReason({ sale_id: saleId, reason: 'SAFETY_RECALL' }).expect(
+        201,
+      );
+      const scoped = createTenantAwarePrisma(prisma, tenantId);
+      const entry = await scoped.auditLog.findFirstOrThrow({
+        where: {
+          tenant_id: tenantId,
+          entity_type: 'VehicleSale',
+          entity_id: saleId,
+          source: 'gewaehrleistung.call-reason',
+        },
+      });
+      expect(entry.after).toMatchObject({
+        call_reason: 'SAFETY_RECALL',
+        customer_id: customerId,
+      });
+    });
+
+    it('refuses an unknown reason, a foreign sale and the TECH role', async () => {
+      await callReason({ sale_id: saleId, reason: 'ADVERTISING' }).expect(400);
+      const foreign = await callReason({
+        sale_id: otherSaleId,
+        reason: 'SAFETY_RECALL',
+      }).expect(404);
+      expect(foreign.body.code).toBe('VEHICLE_SALE_NOT_FOUND');
+      await callReason(
+        { sale_id: saleId, reason: 'SAFETY_RECALL' },
+        techToken,
+      ).expect(403);
+    });
+
+    it('keeps granting locked while processing is restricted and saves no entry', async () => {
+      const scoped = createTenantAwarePrisma(prisma, tenantId);
+      await scoped.customer.update({
+        where: { id: customerId },
+        data: { legacy_restricted_at: new Date() },
+      });
+      const before = await scoped.followUpEntry.count({
+        where: { tenant_id: tenantId, vehicle_sale_id: saleId },
+      });
+
+      const refused = await record(
+        { subject_id: saleId, outcome: 'REACHED', ...consent },
+        salesToken,
+      ).expect(400);
+
+      expect(refused.body.code).toBe('PICKERL_CONSENT_BLOCKED');
+      expect(
+        await scoped.followUpEntry.count({
+          where: { tenant_id: tenantId, vehicle_sale_id: saleId },
+        }),
+      ).toBe(before);
+    });
+  });
+
   describe('across sites (AUT-3658)', () => {
     let grazSiteId: string;
     let grazSaleId: string;
