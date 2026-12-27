@@ -83,11 +83,7 @@ describe('part-import.logic', () => {
 
   it('reports an unknown unit with its field and keeps the value (AUT-3487)', () => {
     const { row, warnings } = normalizePartRow(
-      makePartRecord({
-        unit: '100',
-        vendor_external_id: '',
-        vendor_part_no: '',
-      }),
+      makePartRecord({ unit: '100', ean: '' }),
       IDENTITY_MAPPING,
       'test',
       emptyPartContext(),
