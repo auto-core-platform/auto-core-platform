@@ -207,7 +207,7 @@ export async function seedPurchaseOrder(
 
 /** A workshop order with a job tote and a requisition reservation on one purchase order line. */
 export async function seedReservedLine(
-  world: AcceptingWorld,
+  world: Pick<AcceptingWorld, 'tp' | 'tenant' | 'siteId'>,
   input: { partId: string; sku: string; orderItemId: string; quantity: number },
 ) {
   const tp = world.tp();

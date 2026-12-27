@@ -97,6 +97,8 @@ const STOCK_READ_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DE
 const STOCK_READ_ROUTES = ['/inventory', '/stock-transfers']
 /** Follows `purchase.order.read`: ACCOUNTING and TECH do not hold it (AUT-1554). */
 const PURCHASE_ORDERS = '/purchase-orders'
+/** AUT-3298: follows `purchase.order.read` like Bestellungen. */
+const SUPPLIER_RETURNS = '/supplier-returns'
 /** Follows `purchase.invoice.read`: back office, DEMO and ACCOUNTING hold it, TECH does not (AUT-1521). */
 const PURCHASE_BILLS = '/purchase-bills'
 /** Follows `parts.requisition.purchase`: ACCOUNTING, DEMO and TECH do not hold it (AUT-2783). */
@@ -201,7 +203,7 @@ describe('nav config: no route lost', () => {
     expect(ALL_ITEMS.map((item) => item.to)).toContain(route)
   })
 
-  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns, vehicle order, old payer, cash book dunning and stock value entries and keeps one entry per route', () => {
+  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns, vehicle order, old payer, cash book dunning, stock value and supplier return entries and keeps one entry per route', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
@@ -220,8 +222,9 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(routes).toContain(INVENTORY_VALUE)
     expect(routes).toContain('/finance/dunning')
+    expect(routes).toContain(SUPPLIER_RETURNS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 24)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 25)
   })
 })
 
@@ -318,8 +321,9 @@ describe('nav config: visibility per role (ticket table)', () => {
     const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
     const partsDemand = PARTS_DEMAND_ROLES.includes(roleCase.role) ? [PARTS_DEMAND] : []
     const stockRead = STOCK_READ_ROLES.includes(roleCase.role) ? STOCK_READ_ROUTES : []
+    const returns = roleCase.gated.includes(PURCHASE_ORDERS) ? [SUPPLIER_RETURNS] : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...arrival, ...vendors, ...orders, ...pick, ...partsDemand, ...stockRead, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...arrival, ...vendors, ...orders, ...pick, ...partsDemand, ...stockRead, ...returns, ...roleCase.gated].sort(),
     )
   })
 

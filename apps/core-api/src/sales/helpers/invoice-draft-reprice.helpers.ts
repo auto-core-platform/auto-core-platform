@@ -33,6 +33,9 @@ export async function repriceDraftItems(
         catalog_item_id: item.catalogItemId,
         unit_price: item.unitPrice,
         price_source: storedLine ? null : item.priceSource,
+        // AUT-3341: a line that keeps its own price also keeps the discount it was sent with.
+        line_discount_type: item.lineDiscountType,
+        line_discount_value: item.lineDiscountValue,
       };
     },
   );

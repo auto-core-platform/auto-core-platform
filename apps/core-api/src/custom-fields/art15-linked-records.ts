@@ -480,6 +480,24 @@ function fetchLinkedOrders(
   });
 }
 
+/** AUT-3337: sales orders of someone else that are invoiced to this customer: the link only. */
+function fetchBilledSalesOrders({
+  prisma,
+  tenantId,
+  customerId,
+  siteIds,
+}: Scope) {
+  return prisma.salesOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      bill_to_customer_id: customerId,
+      OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+    },
+    select: { id: true, order_number: true, status: true, createdAt: true },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
 async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
   const where = { tenant_id: tenantId, customer_id: customerId };
   const [
@@ -490,6 +508,7 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
     privacyReceipts,
     signatureRequests,
     eInvoiceRequirements,
+    invoiceDeliveries,
   ] = await Promise.all([
     prisma.customerCommunicationState.findMany({
       where,
@@ -577,8 +596,24 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
         updatedAt: true,
       },
     }),
+    // AUT-3332: the address may have been typed for one send and exists nowhere else.
+    prisma.invoiceDelivery.findMany({
+      where: {
+        tenant_id: tenantId,
+        invoice: { tenant_id: tenantId, customer_id: customerId },
+      },
+      select: {
+        invoice: { select: { invoice_number: true } },
+        channel: true,
+        state: true,
+        recipient_email: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'asc' },
+    }),
   ]);
   return {
+    invoice_deliveries: invoiceDeliveries,
     e_invoice_requirements: eInvoiceRequirements,
     communication_states: communicationStates,
     dunning_blocks: dunningBlocks,
@@ -662,6 +697,7 @@ export async function fetchArt15LinkedRecords(
     loanerBookings,
     ordersBilledTo,
     ordersApprovedBy,
+    salesOrdersBilledTo,
     booking,
     customerRecords,
     vehicleContactRecords,
@@ -684,6 +720,7 @@ export async function fetchArt15LinkedRecords(
     fetchLoanerBookings(scope),
     fetchLinkedOrders(scope, { bill_to_customer_id: scope.customerId }),
     fetchLinkedOrders(scope, { approver_customer_id: scope.customerId }),
+    fetchBilledSalesOrders(scope),
     fetchBookingRequests(scope, customer),
     fetchCustomerRecords(scope),
     fetchVehicleContactRecords(scope),
@@ -718,6 +755,7 @@ export async function fetchArt15LinkedRecords(
     loaner_bookings: loanerBookings,
     workshop_orders_billed_to: ordersBilledTo,
     workshop_orders_approved_by: ordersApprovedBy,
+    sales_orders_billed_to: salesOrdersBilledTo,
     booking_requests: booking.exported,
     emails,
     ...importRecords,

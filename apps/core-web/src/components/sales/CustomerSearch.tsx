@@ -17,11 +17,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { useCustomers } from "@/api/customers"
 import type { Customer } from "@/api/types"
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
-import { useCommandFirstHit } from '@/components/ui/use-search-hits'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
+import { customerHitDetail, newCustomerValues } from './customer-search-hits'
+import { CustomerCreateItem } from './CustomerCreateItem'
+import { useCustomerPickerHits } from './use-customer-picker-hits'
+import type { QuickCreateCustomerProps } from './QuickCreateCustomer'
 
 const CUSTOMER_NAMESPACES = ['customers'] as const
 
@@ -36,6 +38,11 @@ interface CustomerSearchProps {
     initialFocus?: boolean
     /** Called when the list closes after a choice; true if the caller moved the focus, else it returns to the button. */
     onSelectedFocus?: (customer: Customer) => boolean
+    /**
+     * Offers "create customer" below the hits (needs `customer.create`); the new customer is picked. Passed in so that
+     * only the pages that offer it load the customer dialog: imported here, it grows the startup bundle (AUT-1025).
+     */
+    quickCreate?: React.ComponentType<QuickCreateCustomerProps>
 }
 
 const getCustomerName = (customer: Customer) => {
@@ -81,13 +88,37 @@ function useClaimInitialFocus(triggerRef: React.RefObject<HTMLButtonElement | nu
   }, [initialFocus, triggerRef])
 }
 
-function customersOf(response: unknown): Customer[] {
-  if (Array.isArray(response)) return response
-  const data = (response as { data?: unknown } | undefined)?.data
-  return Array.isArray(data) ? data : []
+/** cmdk's own empty line hides as soon as the create item is listed, so say it here too. */
+function CustomerSearchNote({ similar, nobody }: { similar: boolean; nobody: boolean }) {
+  const { t } = useTranslation('customers')
+  if (!similar && !nobody) return null
+  return (
+    <p className="px-3 pt-2 text-xs text-muted-foreground">
+      {t('search.empty')}{similar ? ` ${t('search.similar')}` : null}
+    </p>
+  )
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false, onSelectedFocus }: CustomerSearchProps) {
+function CustomerHitItem({ customer, selected, onSelect }: { customer: Customer; selected: boolean; onSelect: () => void }) {
+  return (
+    <CommandItem value={customer.id} className="min-h-11" onSelect={onSelect}>
+      <Check className={cn('mr-2 h-4 w-4', selected ? 'opacity-100' : 'opacity-0')} />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="break-words">{getCustomerName(customer)}</span>
+          <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
+        </span>
+        <span className="block text-xs break-words text-muted-foreground empty:hidden">{customerHitDetail(customer)}</span>
+      </span>
+    </CommandItem>
+  )
+}
+
+function QuickCreateSlot({ dialog: Dialog, ...props }: QuickCreateCustomerProps & { dialog: CustomerSearchProps['quickCreate'] }) {
+  return Dialog ? <Dialog {...props} /> : null
+}
+
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false, quickCreate: QuickCreate, onSelectedFocus }: CustomerSearchProps) {
   const chosenRef = React.useRef<Customer | null>(null)
   const { t } = useTranslation('customers')
   const buttonId = React.useId()
@@ -100,18 +131,12 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
     // A reopened list starts empty, never with the last typed text.
     if (!next) setSearch('')
   }
-  const { data: customersResponse, isPlaceholderData } = useCustomers({
-    page: 1,
-    pageSize: 10,
-    search: search || undefined,
-    filters: [],
-  }, {
-    enabled: open,
-  })
-  const customers = customersOf(customersResponse)
-  const firstHit = useCommandFirstHit(customers.map((customer: Customer) => customer.id), !isPlaceholderData)
+  const { customers, total, similar, newName, firstHit } = useCustomerPickerHits(search, open, !!QuickCreate)
+  // Kept in state: the dialog resets its form whenever this object changes.
+  const [createValues, setCreateValues] = React.useState<Partial<Customer> | null>(null)
 
   return (
+    <>
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button
@@ -142,7 +167,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[300px] p-0"
+        className="w-(--radix-popover-trigger-width) min-w-60 p-0"
         onOpenAutoFocus={(event) => {
           // Radix selects the input text on focus, which would swallow a character typed on the trigger.
           const input = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector('input') : null
@@ -161,33 +186,38 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
           <CommandInput placeholder={t('search.searchPlaceholder')} value={search} onValueChange={setSearch} />
           <CommandList>
             <CommandEmpty>{t('search.empty')}</CommandEmpty>
+            <CustomerSearchNote similar={similar} nobody={newName !== '' && customers.length === 0} />
             <CommandGroup>
               {customers.map((customer: Customer) => (
-                <CommandItem
+                <CustomerHitItem
                   key={customer.id}
-                  value={customer.id}
+                  customer={customer}
+                  selected={value?.id === customer.id}
                   onSelect={() => {
                     chosenRef.current = customer
                     onChange(customer)
                     changeOpen(false)
                   }}
-                >
-                  <Check
-                    className={cn(
-                      "mr-2 h-4 w-4",
-                      value?.id === customer.id ? "opacity-100" : "opacity-0"
-                    )}
-                  />
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span>{getCustomerName(customer)}</span>
-                    <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
-                  </span>
-                </CommandItem>
+                />
               ))}
+              {newName ? (
+                <CustomerCreateItem
+                  name={newName}
+                  onSelect={() => {
+                    setCreateValues(newCustomerValues(newName))
+                    changeOpen(false)
+                  }}
+                />
+              ) : null}
             </CommandGroup>
+            {total > customers.length ? (
+              <p className="px-3 py-2 text-xs text-muted-foreground">{t('search.more', { shown: customers.length, total })}</p>
+            ) : null}
           </CommandList>
         </Command>
       </PopoverContent>
     </Popover>
+    <QuickCreateSlot dialog={QuickCreate} values={createValues} onClose={() => setCreateValues(null)} onCreated={onChange} />
+    </>
   )
 }

@@ -73,6 +73,23 @@ export class CatalogItemDefaultLocationService {
     return this.pickFromRows(scope, rows, warehouseRootId, db);
   }
 
+  /** Site-wide default bin of several articles in one query; articles without one are left out. */
+  async lookupSiteWide(
+    scope: Omit<DefaultLocationScope, 'itemId'>,
+    itemIds: string[],
+  ): Promise<Map<string, string>> {
+    const rows = await this.prisma.catalogItemDefaultLocation.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        catalog_item_id: { in: itemIds },
+        warehouse_root_id: null,
+      },
+      select: { catalog_item_id: true, location_id: true },
+    });
+    return new Map(rows.map((row) => [row.catalog_item_id, row.location_id]));
+  }
+
   private async pickFromRows(
     scope: DefaultLocationScope,
     rows: DefaultLocationRow[],

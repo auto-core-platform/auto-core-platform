@@ -32,6 +32,7 @@ import {
   LogIn,
   Package,
   PackageCheck,
+  PackageMinus,
   PackageSearch,
   ReceiptEuro,
   ReceiptText,
@@ -421,6 +422,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         // The shortage list has its own entry below.
         isActive: (pathname) =>
           pathname.startsWith('/purchase-orders') && !pathname.startsWith(APP_ROUTE_PATHS.purchaseOrderShortages),
+      },
+      {
+        id: 'supplier-returns',
+        labelKey: 'modules.supplierReturns',
+        to: APP_ROUTE_PATHS.supplierReturns,
+        icon: PackageMinus,
+        isVisible: (context) => hasPermission(context, 'purchase.order.read'),
+        isActive: prefixMatch(APP_ROUTE_PATHS.supplierReturns),
       },
       {
         id: 'parts-demand',

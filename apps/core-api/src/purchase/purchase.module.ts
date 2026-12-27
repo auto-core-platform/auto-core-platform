@@ -41,6 +41,13 @@ import { OrderFileService } from './order-file/order-file.service.js';
 import { OrderSetupService } from './order-file/order-setup.service.js';
 import { PartCancellationController } from './part-cancellation/part-cancellation.controller.js';
 import { PartCancellationService } from './part-cancellation/part-cancellation.service.js';
+import { SupplierReturnDispatchService } from './supplier-return/supplier-return-dispatch.service.js';
+import { SupplierReturnReceiptService } from './supplier-return/supplier-return-receipt.service.js';
+import { SupplierReturnRulesService } from './supplier-return/supplier-return-rules.service.js';
+import { SupplierReturnStockService } from './supplier-return/supplier-return-stock.service.js';
+import { SupplierReturnWriterService } from './supplier-return/supplier-return-writer.service.js';
+import { SupplierReturnController } from './supplier-return/supplier-return.controller.js';
+import { SupplierReturnService } from './supplier-return/supplier-return.service.js';
 import { PurchaseReplenishmentController } from './replenishment/replenishment.controller.js';
 import { ReplenishmentService } from './replenishment/replenishment.service.js';
 
@@ -70,6 +77,7 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
     OrderFileController,
     OrderSetupController,
     PartCancellationController,
+    SupplierReturnController,
   ],
   providers: [
     PurchaseService,
@@ -92,6 +100,12 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
     OrderFileService,
     OrderSetupService,
     PartCancellationService,
+    SupplierReturnService,
+    SupplierReturnDispatchService,
+    SupplierReturnRulesService,
+    SupplierReturnReceiptService,
+    SupplierReturnStockService,
+    SupplierReturnWriterService,
   ],
   exports: [
     PurchaseService,
