@@ -10,11 +10,14 @@ const mappings = deSettings.legalEntities.profile.mappings
 const updateMutateAsync = vi.fn()
 let profileFixture: AccountingProfileRecord
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => ({ permissions: new Set() }) }))
 vi.mock('@/api/site-admin', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/site-admin')>()
   return {
     ...actual,
     useAccountingProfile: () => ({ data: profileFixture, isLoading: false }),
+    useAccountingProfiles: () => [],
+    useLegalEntities: () => ({ data: [] }),
     useUpdateAccountingProfile: () => ({ mutateAsync: updateMutateAsync }),
   }
 })
@@ -62,6 +65,7 @@ function buildProfile(overrides: Partial<AccountingProfileRecord> = {}): Account
       category('labor', 'Arbeit', null),
     ],
     optional_source_categories: [],
+    issuance_unmapped_tax_rates: [],
     mapping_readiness: {
       is_ready: false,
       missing_fields: ['mapping_rules'],

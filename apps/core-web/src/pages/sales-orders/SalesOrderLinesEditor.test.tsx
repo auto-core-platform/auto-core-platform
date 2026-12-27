@@ -12,6 +12,10 @@ import { accessForRole } from '@/access/test-access'
 import { guardedNavigation } from '@/lib/navigation-guard'
 import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import type { SalesOrder } from '@/api/types'
+import { i18n } from '@/lib/i18n'
+import { executeEntityAction } from '@/features/actions/entity-action'
+import { createSalesOrderInvoiceAction } from '@/features/actions/sales-order-row-actions'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 
 let role: 'ADMIN' | 'ACCOUNTING' = 'ADMIN'
 vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: undefined, isError: false, refetch: vi.fn() }) }))
@@ -73,6 +77,7 @@ function renderDetail(data: SalesOrder, update = vi.fn().mockResolvedValue({ id:
         <Routes>
           <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
         </Routes>
+        <EntityActionConfirmHost />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -211,6 +216,67 @@ describe('SalesOrderDetail clearing a just typed discount (AUT-3353)', () => {
     fireEvent.change(discountInput(), { target: { value: '' } })
     await waitFor(() => expect(createInvoiceButton()).toBeEnabled(), wait)
     expect(update).not.toHaveBeenCalled()
+  })
+})
+
+describe('SalesOrderDetail price warnings (AUT-3378)', () => {
+  beforeEach(() => {
+    role = 'ADMIN'
+    vi.clearAllMocks()
+  })
+  afterEach(cleanup)
+
+  const cheap = { ...order.items[0], unit_price: '20', total: '20', below_cost: true }
+  const gift = { ...order.items[0], id: 'l2', description: 'Zugabe', unit_price: '0', total: '0', below_cost: false }
+  const withLines = (...items: unknown[]) => ({ ...order, items }) as SalesOrder
+  const warnings = () => screen.queryAllByTestId('sales-order-price-warning').map((node) => node.textContent)
+  const createInvoiceButton = () => document.querySelector('[data-action-id="salesOrder.createInvoice"]') as HTMLButtonElement
+
+  it('WHEN stored lines are under the minimum or free THEN each line says so', () => {
+    renderDetail(withLines(cheap, gift))
+    expect(warnings()).toEqual([deSales.orders.priceWarning.belowMinimum, deSales.orders.priceWarning.zero])
+  })
+
+  it('WHEN the lines are read-only THEN they carry the warning too', () => {
+    role = 'ACCOUNTING'
+    renderDetail(withLines(cheap))
+    expect(warnings()).toEqual([deSales.orders.priceWarning.belowMinimum])
+  })
+
+  it('WHEN typed input is not saved yet THEN no invoice is offered from the stored lines', async () => {
+    const update = renderDetail(order)
+    fireEvent.change(document.getElementById('line-0-discount') as HTMLInputElement, { target: { value: '70' } })
+    expect(createInvoiceButton()).toBeDisabled()
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  })
+
+  it('WHEN Cmd+K creates the invoice before the autosave THEN it saves first and names the lines', async () => {
+    asMock(salesOrdersApi.salesOrderDetailQueryOptions).mockReturnValue({
+      queryKey: ['saved-order'],
+      queryFn: async () => withLines(cheap),
+    })
+    const update = renderDetail(order)
+    fireEvent.change(document.getElementById('line-0-price') as HTMLInputElement, { target: { value: '20' } })
+    // What Cmd+K runs: the same action on the order as last read, which still has the old price.
+    const action = createSalesOrderInvoiceAction(i18n.getFixedT(null, 'sales'))
+    act(() => executeEntityAction(action, order, { navigate: vi.fn(), onCreateInvoice: vi.fn() }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(dialog).toHaveTextContent(`Bremsscheibe: ${deSales.orders.priceWarning.belowMinimum}`)
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  it('WHEN the invoice is created THEN it asks once and names the lines', async () => {
+    renderDetail(withLines(cheap, gift))
+    fireEvent.click(createInvoiceButton())
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(`Bremsscheibe: ${deSales.orders.priceWarning.belowMinimum}`)
+    expect(dialog).toHaveTextContent(`Zugabe: ${deSales.orders.priceWarning.zero}`)
+    // The open question lives outside the page: close it, or the next render still shows it.
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 })
 

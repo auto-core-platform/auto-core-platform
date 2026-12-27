@@ -702,6 +702,7 @@ export const ENTITY_ACTION_IDS = {
   dashboardAddCurrentList: 'dashboard.addCurrentList',
   dashboardWidgetRemove: 'dashboardWidget.remove',
   savedViewSaveCurrent: 'savedView.saveCurrent',
+  legalEntityCopyAccountingMappings: 'legalEntity.copyAccountingMappings',
   supplierReturnCreate: 'supplierReturn.create',
   supplierReturnApprove: 'supplierReturn.approve',
   supplierReturnSend: 'supplierReturn.send',

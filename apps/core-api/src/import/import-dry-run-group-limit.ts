@@ -1,3 +1,4 @@
+import { skuKey } from '../inventory/catalog-item-sku.js';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import { cell } from './canonical-csv-cell.util.js';
 import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
@@ -87,7 +88,7 @@ function trackPartGroup(
 ) {
   const sku = cell(record, mapping, 'sku');
   if (sku) {
-    trackKey(groups, `sku:${sku}`, rowNo);
+    trackKey(groups, `sku:${skuKey(sku)}`, rowNo);
   }
   const externalId = cell(record, mapping, 'external_id');
   if (externalId) {

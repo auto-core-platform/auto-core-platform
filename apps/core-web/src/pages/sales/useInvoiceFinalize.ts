@@ -15,6 +15,7 @@ import {
 import { translateSalesApiError } from "@/features/sales/sales-api-error-i18n"
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import { normalizeApiError } from "@/api/api-error"
+import { formatTaxRatePercent } from "@/lib/format"
 import { assertFinalizedInvoice } from "@/lib/invoice-finalize"
 import { unbilledLinesFromError, type UnbilledLine } from "@/lib/invoice-unbilled-lines"
 import { customerFixPath, isCustomerFixError } from "@/lib/invoice-customer-fix"
@@ -36,11 +37,11 @@ interface UseInvoiceFinalizeOptions {
 }
 
 /** AUT-2376: names the invoice line that lacks an accounting mapping for its tax rate. */
-function finalizeErrorText(t: TFunction<"sales">, error: unknown): string {
+function finalizeErrorText(t: TFunction<"sales">, language: string, error: unknown): string {
   const apiError = normalizeApiError(error)
   const { lineNumber, taxRate } = apiError?.params ?? {}
   if (apiError?.code === "ACCOUNTING_MAPPING_INCOMPLETE" && lineNumber && taxRate) {
-    return t("finalize.mappingIncompleteLine", { line: lineNumber, taxRate })
+    return t("finalize.mappingIncompleteLine", { line: lineNumber, taxRate: formatTaxRatePercent(String(taxRate), language) })
   }
   return translateSalesApiError(t, error, "errors.generic")
 }
@@ -69,7 +70,7 @@ export function useInvoiceFinalize({
   updateInvoiceMutation,
   confirmUnusualDates = false,
 }: UseInvoiceFinalizeOptions) {
-  const { t } = useTranslation("sales")
+  const { t, i18n } = useTranslation("sales")
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const finalizeInvoiceMutation = useFinalizeInvoice()
@@ -115,7 +116,7 @@ export function useInvoiceFinalize({
       setUnbilledLines(unbilled)
       return
     }
-    const message = finalizeErrorText(t, finalizeError)
+    const message = finalizeErrorText(t, i18n.language, finalizeError)
     setFinalizeErrorMessage(message)
     setNumberTaken(invoiceNumberTakenNotice(finalizeError))
     setNeedsCustomerFix(isCustomerFixError(finalizeError))

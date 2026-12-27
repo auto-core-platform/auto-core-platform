@@ -6,7 +6,7 @@ import type { SalesOrder } from '@/api/types'
 import { InfoHint } from '@/components/ui/info-hint'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
-import { registerOrderFlush } from './sales-order-edit-flush'
+import { useRegisterOrderFlush } from './useRegisterOrderFlush'
 import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
@@ -39,10 +39,12 @@ export function SalesOrderLinesEditor({
   // Line prices are previewed for the order's customer, who can change while the editor is open.
   useEffect(() => form.setValue('customer_id', order.customer.id), [form, order.customer.id])
   const draft = useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
-  const { saveStatus, flush, conflict, saveOwnChanges, keepsLineId } = draft
+  const { saveStatus, flush, conflict, saveOwnChanges, hasUnsavedEntries, keepsLineId } = draft
   const leaveDialog = useSalesOrderLeaveGuard(form, { ...draft, held: Boolean(conflict) })
-  const blocked = Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
-  useEffect(() => registerOrderFlush(order.id, flush))
+  // Unsaved input counts too: the invoice prompt names the price warnings of the stored lines.
+  const blocked =
+    Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid' || hasUnsavedEntries()
+  useRegisterOrderFlush(order.id, flush, hasUnsavedEntries)
   useEffect(() => {
     onBlockedChange(blocked)
     return () => onBlockedChange(false)
@@ -91,6 +93,7 @@ export function SalesOrderLinesEditor({
         initialSkus={initialSkus}
         siteId={order.site_id}
         storedReasons={storedReasons}
+        checkedLines={order.items}
         picks={{ storedItems, keepsLineId, ...lineHandlers }}
       />
     </div>

@@ -1,3 +1,4 @@
+import { hasValidImportRow } from './import-apply-button'
 import type { ImportPriceCheck } from './import-price-loss'
 import type { ImportJob, ImportWizardOptions } from '@/api/imports'
 
@@ -88,8 +89,7 @@ export function isJobRowsPurged(job: ImportJob | null | undefined): boolean {
 }
 
 /**
- * Open-item snapshots are all-or-nothing: error rows of a dry run block the apply, whatever the error
- * threshold says. Only a dry run counts: later error rows can be technical failures that a re-apply retries.
+ * Open-item snapshots are all-or-nothing: error rows of a dry run block the apply. Only a dry run counts: later error rows can be technical failures that a re-apply retries.
  */
 export function isOpenItemSnapshotBlocked(
   job: { entity_type?: string; status?: string; totals?: { error?: number } } | null,
@@ -115,7 +115,6 @@ export function isOpenItemSnapshotNotApplied(
 export function canApplyImport(params: {
   dryRunJob: ImportJob | null
   dryRunStale: boolean
-  errorThreshold: number
   isApplying: boolean
 }): boolean {
   if (!params.dryRunJob || params.isApplying) return false
@@ -136,8 +135,8 @@ export function canApplyImport(params: {
   }
   if (params.dryRunStale) return false
   if (params.dryRunJob.status !== 'DRY_RUN_DONE') return false
-  const errors = params.dryRunJob.totals?.error ?? 0
-  return errors <= params.errorThreshold
+  // Error rows are left out; the confirm dialog says how many.
+  return hasValidImportRow(params.dryRunJob)
 }
 
 export type ImportRowFilter =

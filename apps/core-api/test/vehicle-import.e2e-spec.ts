@@ -132,3 +132,59 @@ describe('Vehicle import rows outside the value range (e2e, AUT-3479)', () => {
     expect(await vehicleCount()).toBe(0);
   });
 });
+
+describe('Vehicle import of a plate that is taken (e2e, AUT-3490)', () => {
+  const suite = setupImportE2eSuite('vehicle-import-plate');
+  const client = createImportTestClient(suite, {
+    entityType: ImportEntityType.VEHICLE,
+    sourceSystem: 'legacy-dms',
+    headers: ['external_id', 'make', 'model', 'year', 'plate', 'vin'],
+    auditEntityTypes: ['Vehicle'],
+  });
+
+  const row = (external_id: string, plate: string, vin = '') => ({
+    external_id,
+    make: 'Audi',
+    model: 'A4',
+    year: '2020',
+    plate,
+    vin,
+  });
+  const dryRun = (rows: Record<string, string>[]) =>
+    client.dryRun(rows, { allow_missing_vin: true, update_existing: true });
+
+  it('warns about stock and file duplicates and still imports them', async () => {
+    const first = await dryRun([row('V-1', 'W-123UA')]);
+    await client.applyJob(first.id);
+    // Without a VIN the plate would match the stored vehicle, so that row brings one.
+    const second = await dryRun([
+      row('V-2', 'W-5555A'),
+      row('V-3', 'w5555a'),
+      row('V-4', 'w123ua', '1HGCM82633A004352'),
+    ]);
+
+    const rows = await client.rowsOf(second.id);
+    expect(rows[0].warnings).toEqual([]);
+    expect(rows[1].warnings).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_DUPLICATE_PLATE_IN_FILE',
+        params: { plate: 'W5555A', row: '1' },
+      }),
+    ]);
+    expect(rows[2]).toMatchObject({
+      action: 'CREATE',
+      warnings: [
+        {
+          code: 'IMPORT_PLATE_IN_USE_NO_VIN',
+          params: { plate: 'W123UA', vehicle: 'Audi A4' },
+        },
+      ],
+    });
+    await client.applyJob(second.id);
+    expect(
+      await suite.prisma.vehicle.count({
+        where: { tenant_id: suite.tenant.tenantId },
+      }),
+    ).toBe(4);
+  });
+});

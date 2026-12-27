@@ -222,6 +222,15 @@
     "de": "Die externe Nummer kommt in der Datei mehrfach vor. Bitte verwenden Sie jede externe Nummer nur einmal.",
     "public": true
   },
+  "IMPORT_DUPLICATE_PLATE_IN_FILE": {
+    "en": "License plate {{plate}} is also on row {{row}}.",
+    "de": "Kennzeichen {{plate}} steht auch in Zeile {{row}}.",
+    "public": true,
+    "params": [
+      "plate",
+      "row"
+    ]
+  },
   "IMPORT_DUPLICATE_SKU_IN_FILE": {
     "en": "The item number appears more than once in the file. Use each item number only once.",
     "de": "Die Artikelnummer kommt in der Datei mehrfach vor. Bitte verwenden Sie jede Artikelnummer nur einmal.",
@@ -574,6 +583,25 @@
     "public": true,
     "params": ["brand"]
   },
+  "IMPORT_PLATE_IN_USE": {
+    "en": "License plate {{plate}} already belongs to {{vehicle}} (VIN {{vin}}).",
+    "de": "Kennzeichen {{plate}} gehört schon zu {{vehicle}} (FIN {{vin}}).",
+    "public": true,
+    "params": [
+      "plate",
+      "vehicle",
+      "vin"
+    ]
+  },
+  "IMPORT_PLATE_IN_USE_NO_VIN": {
+    "en": "License plate {{plate}} already belongs to {{vehicle}} (no VIN).",
+    "de": "Kennzeichen {{plate}} gehört schon zu {{vehicle}} (ohne FIN).",
+    "public": true,
+    "params": [
+      "plate",
+      "vehicle"
+    ]
+  },
   "IMPORT_POSSIBLE_DUPLICATE": {
     "en": "A record with this name may already exist. Check for duplicates.",
     "de": "Ein Datensatz mit diesem Namen ist möglicherweise bereits vorhanden. Bitte prüfen Sie mögliche Duplikate.",
@@ -814,6 +842,11 @@
   "IMPORT_UNKNOWN_SUPERSESSION_TARGET": {
     "en": "The successor item was not found. Check the item number or import the item first.",
     "de": "Der Nachfolgeartikel wurde nicht gefunden. Bitte prüfen Sie die Artikelnummer oder importieren Sie den Artikel zuerst.",
+    "public": true
+  },
+  "IMPORT_UNKNOWN_UNIT": {
+    "en": "Unknown unit.",
+    "de": "Unbekannte Einheit.",
     "public": true
   },
   "IMPORT_UNKNOWN_VEHICLE": {
