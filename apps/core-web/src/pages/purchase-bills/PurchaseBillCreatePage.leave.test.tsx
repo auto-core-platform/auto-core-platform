@@ -280,6 +280,35 @@ describe('new purchase bill: automatic draft (AUT-3262)', () => {
     upload.mockRestore()
   })
 
+  it('WHEN a photo still waits on the automatic draft THEN leaving asks, until it is uploaded (AUT-3268)', async () => {
+    const mutate = vi.fn((_files: File[], options: { onSuccess: () => void }) => options.onSuccess())
+    const upload = vi
+      .spyOn(documentApi, 'useUploadPurchaseInvoiceDocument')
+      .mockReturnValue({ mutate, isPending: false } as never)
+    renderPage()
+    fireEvent.change(screen.getByTestId('purchase-bill-document-input'), {
+      target: { files: [new File(['x'], 'seite-1.jpg', { type: 'image/jpeg' })] },
+    })
+    await wait(100)
+    fireEvent.change(numberField(), { target: { value: 'RE-9' } })
+    await addPricedLine()
+    await wait(AUTO_CREATE_DELAY_MS + 100)
+    expect(address()).toBe('/purchase-bills/new?draft=bill-9')
+
+    expect(beforeUnloadBlocked()).toBe(true)
+    fireEvent.click(screen.getByRole('link', { name: 'Verkauf' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(text.leave.documentMessage)
+    fireEvent.click(within(dialog).getByRole('button', { name: text.leave.stay }))
+
+    fireEvent.click(screen.getByRole('button', { name: text.document.upload }))
+    await wait(100)
+    expect(beforeUnloadBlocked()).toBe(false)
+    fireEvent.click(screen.getByRole('link', { name: 'Verkauf' }))
+    expect(address()).toBe('/sales-invoices')
+    upload.mockRestore()
+  })
+
   it('WHEN a position has no price THEN no draft is created', async () => {
     renderPage()
     fireEvent.change(numberField(), { target: { value: 'RE-9' } })

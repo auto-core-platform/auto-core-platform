@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { PurchaseInvoice } from '@/api/types'
@@ -38,8 +39,10 @@ function Palette() {
 function renderPanel(invoice: PurchaseInvoice) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <PurchaseBillDocumentPanel invoice={invoice} />
-      <Palette />
+      <MemoryRouter>
+        <PurchaseBillDocumentPanel invoice={invoice} />
+        <Palette />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -76,6 +79,10 @@ describe('late purchase bill document (AUT-3266)', () => {
     expect(uploads).toHaveLength(2)
     for (const upload of uploads) expect(upload).toBeEnabled()
     expect(screen.getByText(DOC.onceOnly)).toBeInTheDocument()
+    // The waiting pages are not lost by leaving without a question.
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
   })
 
   it.each([

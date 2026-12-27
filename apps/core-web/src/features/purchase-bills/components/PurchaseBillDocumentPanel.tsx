@@ -18,6 +18,7 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { useBillDocumentDraft } from '../hooks/useBillDocumentDraft'
 import { BillDocumentPicker } from './BillDocumentPicker'
 import { PurchaseBillLateDocumentNote } from './PurchaseBillLateDocument'
+import { BillDocumentLeaveGuard } from './PurchaseBillLeaveGuard'
 
 type Props = {
     invoice: Pick<PurchaseInvoice, 'id' | 'document' | 'status' | 'vendor_invoice_number'>
@@ -133,7 +134,12 @@ function DocumentDropzone({
 function LateDropzone({ invoiceId, inputRef }: { invoiceId: string; inputRef: RefObject<HTMLInputElement | null> }) {
     const { documentFiles, setDocumentFiles, documentBusy, setDocumentBusy } = useBillDocumentDraft()
     const draft = { pages: documentFiles, onPagesChange: setDocumentFiles, busy: documentBusy, onBusyChange: setDocumentBusy }
-    return <DocumentDropzone hasDocument={false} invoiceId={invoiceId} draft={draft} inputRef={inputRef} />
+    return (
+        <>
+            <BillDocumentLeaveGuard waiting={documentFiles.length > 0 || documentBusy} />
+            <DocumentDropzone hasDocument={false} invoiceId={invoiceId} draft={draft} inputRef={inputRef} />
+        </>
+    )
 }
 
 /** A posted or paid bill without a document takes one once (AUT-3266). */
