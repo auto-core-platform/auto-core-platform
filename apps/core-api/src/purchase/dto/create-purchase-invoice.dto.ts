@@ -176,6 +176,7 @@ export class UpdatePurchaseInvoiceDto extends CreatePurchaseInvoiceDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   expectedRevision?: number;
 }
 

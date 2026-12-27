@@ -404,7 +404,7 @@ export function useDeletePurchaseInvoiceLine() {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}/lines/${lineId}${query}`, {
                 method: 'DELETE',
             })
-            if (!response.ok) return throwHttpError(response, 'Failed to delete bill line')
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.updateFailed'))
             return response.json() as Promise<{ draft_revision?: number }>
         },
         onSuccess: (_, variables) => {
