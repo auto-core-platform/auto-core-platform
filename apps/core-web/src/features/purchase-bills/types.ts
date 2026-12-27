@@ -59,6 +59,8 @@ export type PurchaseBillSnapshot = {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  /** The due date was not typed: the save takes it from the saved supplier's terms. */
+  dueFollows?: boolean
   /** AUT-4613: chosen posting date; null = default. */
   postingDate?: string | null
   documentTotal: string

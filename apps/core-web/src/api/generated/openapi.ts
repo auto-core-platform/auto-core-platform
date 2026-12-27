@@ -15028,6 +15028,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Intermediate report; changes nothing */
+        get: operations["CashClosingController_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/report/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Intermediate report to print */
+        get: operations["CashClosingController_reportPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the count: the register is locked */
+        post: operations["CashClosingController_startCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/count/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave the count; nothing is stored */
+        post: operations["CashClosingController_cancelCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/closings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Closed days */
+        get: operations["CashClosingController_list"];
+        put?: never;
+        /** Close the day */
+        post: operations["CashClosingController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/closings/{closingId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Closing report to print */
+        get: operations["CashClosingController_closingPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/closings/{closingId}/terminal-explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explain a card terminal difference */
+        post: operations["CashClosingController_explainTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/movements/{movementId}/payment-method": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Payment was booked with the wrong payment kind */
+        post: operations["CashClosingController_correctMethod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -24560,6 +24697,15 @@ export interface components {
             count?: number;
             total?: number;
         };
+        WorkshopSafetyDefectDto: {
+            id: string;
+            workshop_task_id: string;
+            finding_text: string;
+            /** @description Latest answer; null = never answered. */
+            customer_informed: boolean | null;
+            /** Format: date-time */
+            created_at: string;
+        };
         /** @enum {string} */
         WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
         WorkshopApprovalLimitCheckDto: {
@@ -24851,6 +24997,8 @@ export interface components {
             blocker?: components["schemas"]["WorkshopOrderBlockerDto"] | null;
             /** @description List rows only: a manufacturer approval of this order is past its last valid day. */
             warrantyApprovalExpired?: boolean;
+            /** @description AUT-3197: safety defects the customer is not yet recorded as informed of; set on list rows and the order detail. */
+            openSafetyDefects?: components["schemas"]["WorkshopSafetyDefectDto"][];
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             /**
@@ -25391,6 +25539,11 @@ export interface components {
             transferGroupId: string;
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
         };
+        SafetyDefectAnswerDto: {
+            customerInformed: boolean;
+            /** @description Person who was informed; required when customerInformed. */
+            informedName?: string;
+        };
         UpdateWorkshopTaskDto: {
             /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
             expectedMechanicNotes?: string | null;
@@ -25411,6 +25564,8 @@ export interface components {
             payerCustomerId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
+            /** @description AUT-3197: answer to "Kunde informiert?", required when this update completes an order with open safety defects. */
+            safetyDefectAnswer?: components["schemas"]["SafetyDefectAnswerDto"];
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
             /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
@@ -26273,6 +26428,10 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        HandOverVehicleDto: {
+            /** @description AUT-3197: answer to "Kunde informiert?", required for an order with open safety defects. */
+            safetyDefectAnswer?: components["schemas"]["SafetyDefectAnswerDto"];
         };
         WorkshopOrderHandoverDto: {
             orderId: string;
@@ -28947,6 +29106,8 @@ export interface components {
             voice_note_draft_id?: string;
             /** @description Optional short label for the advisor queue. Finding text comes from saved mechanic notes. */
             summary?: string;
+            /** @description AUT-3197: the mechanic marks this finding as a safety defect. The order shows it until the office records that the customer was informed. */
+            safety_defect?: boolean;
         };
         SubmitMechanicFindingResponseDto: {
             /** Format: uuid */
@@ -31247,11 +31408,23 @@ export interface components {
             bucket: "OVERDUE" | "TODAY" | "LATER";
             link: components["schemas"]["StaffTaskLinkDto"] | null;
         };
+        StaffTaskCashItemDto: {
+            /** @description The closing. */
+            id: string;
+            /** @enum {string} */
+            kind: "SECOND_PERSON" | "TERMINAL_DIFFERENCE";
+            register_name: string;
+            closing_number: number;
+            /** @description The difference in EUR, signed. */
+            amount: string;
+        };
         MyStaffTasksResponseDto: {
             tasks: components["schemas"]["StaffTaskResponseDto"][];
             follow_ups: components["schemas"]["StaffTaskFollowUpDto"][];
             /** @description Managers only: open tasks of people who left or are absent. */
             for_reassignment: components["schemas"]["StaffTaskResponseDto"][];
+            /** @description Open points of closed register days (AUT-4491). */
+            cash_items: components["schemas"]["StaffTaskCashItemDto"][];
         };
         StaffTaskAssigneeDto: {
             id: string;
@@ -35971,7 +36144,9 @@ export interface components {
             createdAt: string;
             state: string;
             /** @enum {string} */
-            kind: "INVOICE_PAYMENT" | "OLD_PAYMENT" | "REFUND" | "OLD_PAYOUT" | "TRANSIT" | "EXPENSE" | "PRIVATE_DEPOSIT" | "PRIVATE_WITHDRAWAL" | "OTHER_INCOME";
+            kind: "INVOICE_PAYMENT" | "OLD_PAYMENT" | "REFUND" | "OLD_PAYOUT" | "TRANSIT" | "EXPENSE" | "PRIVATE_DEPOSIT" | "PRIVATE_WITHDRAWAL" | "OTHER_INCOME" | "DIFFERENCE";
+            /** @description A payment whose payment kind can be corrected in one step. */
+            methodCorrectable: boolean;
             /** @enum {string|null} */
             counterparty: "BANK" | "SAFE" | "REGISTER" | null;
             /** @description Signed: negative is money out of the till. */
@@ -36120,6 +36295,105 @@ export interface components {
             counted: string;
             /** @description Required when there is a difference. */
             note?: string;
+        };
+        ClosingBusinessCaseDto: {
+            /** @enum {string} */
+            businessCase: "FORDERUNGSAUFLOESUNG" | "GELDTRANSIT" | "AUSZAHLUNG" | "PRIVATEINLAGE" | "PRIVATENTNAHME" | "EINZAHLUNG" | "DIFFERENZ_SOLL_IST" | "ANZAHLUNGSEINSTELLUNG";
+            amount: string;
+        };
+        ClosingUserTotalDto: {
+            userId: string;
+            name: string | null;
+            cash: string;
+            card: string;
+        };
+        ClosingTotalsDto: {
+            cash: string;
+            card: string;
+            businessCases: components["schemas"]["ClosingBusinessCaseDto"][];
+            users: components["schemas"]["ClosingUserTotalDto"][];
+            unsignedCount: number;
+            movementCount: number;
+            cancelledCount: number;
+        };
+        OpenPaymentDto: {
+            id: string;
+            number: number;
+            /** @description Started by the signed-in person. */
+            own: boolean;
+            userName: string | null;
+            /** @description Money is taken, the signature is still waiting. */
+            waiting: boolean;
+        };
+        CashReportDto: {
+            /** Format: date-time */
+            periodStart: string | null;
+            openingCash: string;
+            expectedCash: string;
+            /** @description What the card terminal should show. */
+            terminalExpected: string;
+            totals: components["schemas"]["ClosingTotalsDto"];
+            openPayments: components["schemas"]["OpenPaymentDto"][];
+            countingBy: string | null;
+            /** Format: date */
+            openDayBefore: string | null;
+            differenceLimit: number;
+            /** @description No second person is needed for this one. */
+            decidesAlone: boolean;
+        };
+        CloseCashDayDto: {
+            idempotencyKey: string;
+            /** @description The cash the count was made against. */
+            expected: string;
+            /** @description The counted cash. */
+            counted: string;
+            /** @description Required when the count differs. */
+            note?: string;
+            /** @description Daily total of the card terminal; required with card money. */
+            terminalTotal?: string;
+            /** @description Required when the terminal differs. */
+            terminalNote?: string;
+        };
+        CashClosingDto: {
+            id: string;
+            number: number;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            openingCash: string;
+            expectedCash: string;
+            countedCash: string;
+            difference: string;
+            differenceNote: string | null;
+            totals: components["schemas"]["ClosingTotalsDto"];
+            userName: string | null;
+            /** @enum {string} */
+            secondPerson: "NOT_NEEDED" | "OPEN" | "CONFIRMED";
+            confirmedByName: string | null;
+            approvalId: string | null;
+            terminalTotal: string | null;
+            terminalDifference: string | null;
+            terminalNote: string | null;
+            /** @description A terminal difference nobody explained yet. */
+            terminalOpen: boolean;
+            terminalResolutionNote: string | null;
+        };
+        CashClosingListDto: {
+            /** @description Newest first. */
+            data: components["schemas"]["CashClosingDto"][];
+            nextCursor: string | null;
+        };
+        ExplainTerminalDifferenceDto: {
+            note: string;
+        };
+        CorrectPaymentMethodDto: {
+            idempotencyKey: string;
+            /** @enum {string} */
+            kind: "CASH" | "CARD";
+            reason: string;
+            /** @description Cash of EUR 10,000 or more. */
+            amlConfirmed?: boolean;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -49305,7 +49579,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverVehicleDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -64952,6 +65230,218 @@ export interface operations {
                     "application/pdf": string;
                     "image/jpeg": string;
                     "image/png": string;
+                };
+            };
+        };
+    };
+    CashClosingController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashReportDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_reportPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    CashClosingController_startCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashReportDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_cancelCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CashClosingController_list: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClosingListDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseCashDayDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClosingDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_closingPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closingId: string;
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    CashClosingController_explainTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closingId: string;
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainTerminalDifferenceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClosingDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_correctMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectPaymentMethodDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMovementResultDto"];
                 };
             };
         };
