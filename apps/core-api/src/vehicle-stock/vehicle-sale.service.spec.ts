@@ -37,6 +37,7 @@ describe('VehicleSaleService', () => {
   let prisma: {
     vehicleSale: {
       findFirst: jest.Mock;
+      findMany: jest.Mock;
       updateMany: jest.Mock;
       update: jest.Mock;
       create: jest.Mock;
@@ -102,6 +103,7 @@ describe('VehicleSaleService', () => {
     prisma = {
       vehicleSale: {
         findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn(),
         update: jest.fn(),
         create: jest.fn(),
@@ -116,7 +118,10 @@ describe('VehicleSaleService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn(),
       },
-      vehicle: { findFirst: jest.fn(), updateMany: jest.fn() },
+      vehicle: {
+      findFirst: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
       // setOwnerInTx: a vehicle without an OWNER party yet.
       vehicleParty: {
         findMany: jest.fn().mockResolvedValue([]),

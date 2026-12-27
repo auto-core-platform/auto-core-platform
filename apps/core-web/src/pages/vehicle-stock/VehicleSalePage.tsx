@@ -53,6 +53,7 @@ import { VehicleSaleContractSection } from './VehicleSaleContractSection'
 import { VehicleSaleFinancingSection } from './VehicleSaleFinancingSection'
 import { privateParty } from './vehicle-sale-financing-form'
 import { VehicleSaleCancellation, useCancelDialog } from './VehicleSaleCancellation'
+import { SecondDraftDialog, useSecondDraftGate } from './open-sale-drafts'
 import {
   VehicleSaleDepositNotice,
   VehicleSaleNovaPreview,
@@ -276,12 +277,14 @@ function VehicleSaleView({
     invoicing.isFinalizing,
     canUpdateSale,
   )
+  const secondDraft = useSecondDraftGate(id, vehicle)
   const draft = useVehicleSaleAutosave({
     routeSaleId: id,
     existing,
     facts: form.facts,
-    enabled: !locked && form.hasRequiredFacts && form.garantie.valid,
+    enabled: secondDraft.autosave(!locked, form.hasRequiredFacts, form.garantie.valid),
     onCreated: form.adoptSale,
+    allowAdditionalDraft: secondDraft.confirmed,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const { onDownload } = kaufvertrag
@@ -371,6 +374,7 @@ function VehicleSaleView({
         onReload={onRefresh}
       />
 
+      <SecondDraftDialog gate={secondDraft} vehicleId={stockVehicleId} />
       <SaleChangedNotice show={saleChanged} />
       <VehicleSaleTaxControls sale={existing} locked={locked} block={taxBlock} />
       <VehicleNoticeBanner vehicleId={vehicleId} />

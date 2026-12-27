@@ -32,10 +32,7 @@ import { VehicleSaleService } from './vehicle-sale.service.js';
 import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
 import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
-import {
-  deleteDraftTradeInPurchase,
-  tradeInAuditSnapshot,
-} from './vehicle-sale-trade-in.service.js';
+import { removeDraftTradeIn } from './vehicle-sale-trade-in.service.js';
 import {
   reservationAuditParams,
   reservationColumns,
@@ -225,12 +222,7 @@ export class VehicleSaleCancelService {
     sale: DraftSale,
   ): Promise<Record<string, unknown> | null> {
     const id = sale.trade_in_purchase_id;
-    if (!id) return null;
-    const purchase = await tx.vehiclePurchase.findFirst({
-      where: { id, tenant_id: tenantId, site_id: siteId },
-    });
-    await deleteDraftTradeInPurchase(tx, { id, tenantId, siteId });
-    return purchase ? tradeInAuditSnapshot(purchase) : null;
+    return id ? removeDraftTradeIn(tx, { id, tenantId, siteId }) : null;
   }
 
   /** Ends the reservation for this buyer only; the journal keeps its deposit amount. */

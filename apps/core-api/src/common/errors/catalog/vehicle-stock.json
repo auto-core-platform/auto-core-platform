@@ -323,6 +323,12 @@
     "de": "Dieses Fahrzeug ist nicht differenzbesteuert.",
     "public": true
   },
+  "VEHICLE_SALE_DRAFT_EXISTS": {
+    "en": "The vehicle already has the sale draft {{saleNumber}} for {{customerName}}.",
+    "de": "Für das Fahrzeug gibt es schon den Verkaufsentwurf {{saleNumber}} für {{customerName}}.",
+    "params": ["saleNumber", "customerName"],
+    "public": true
+  },
   "VEHICLE_SALE_NOT_DRAFT": {
     "en": "Only a draft sale can be cancelled. An invoiced sale is taken back with a credit note.",
     "de": "Nur ein Verkaufsentwurf kann storniert werden. Einen abgerechneten Verkauf nimmt eine Gutschrift zurück.",

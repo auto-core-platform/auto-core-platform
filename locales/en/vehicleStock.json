@@ -51,7 +51,8 @@
     "draftAgeToday": "created today",
     "draftStale": "Clean up",
     "draftDelete": "Delete draft",
-    "reservationExpiredFilter": "Reservation expired"
+    "reservationExpiredFilter": "Reservation expired",
+    "saleDraftFilter": "Sale in progress"
   },
   "stockDetail": {
     "keyFigures": "Key figures",
@@ -158,6 +159,10 @@
       "reversed": "Cost cancelled.",
       "reverseFailed": "Could not cancel the cost.",
       "reversal": "Cancellation"
+    },
+    "saleDraft": {
+      "link": "Sale draft {{saleNumber}} for {{customer}}",
+      "another": "Another draft"
     }
   },
   "purchase": {
@@ -322,18 +327,20 @@
       "handoverReason": "Handover recorded after invoice"
     },
     "cancel": {
-      "action": "Cancel sale",
-      "title": "Cancel sale {{saleNumber}}",
-      "hintLabel": "Effects of cancelling",
+      "action": "Discard draft",
+      "title": "Discard draft {{saleNumber}}",
+      "hintLabel": "What happens",
       "effect": "The buyer's reservation ends and the trade-in is removed. The contract and internal orders stay. This is final.",
       "reasonLabel": "Reason",
-      "finalizeBlocked": "Sale is cancelled",
+      "finalizeBlocked": "Draft is discarded",
       "reasonRequired": "Enter a reason",
       "back": "Back",
-      "submit": "Cancel sale",
-      "done": "Sale cancelled",
-      "failed": "Cancelling failed",
-      "notice": "Cancelled on {{date}}: {{reason}}"
+      "submit": "Discard",
+      "done": "Draft discarded",
+      "failed": "Discarding failed",
+      "notice": "Discarded on {{date}}: {{reason}}",
+      "soldElsewhere": "Vehicle sold with {{saleNumber}}",
+      "badge": "Discarded"
     },
     "lines": {
       "add": "Position",
@@ -646,6 +653,12 @@
         "tariff_outside_taxable_event_date": "Tariff is outside the taxable event date.",
         "tariff_outside_registration_date": "Tariff is outside the first registration date."
       }
+    },
+    "otherDraft": {
+      "title": "A draft already exists",
+      "description": "This vehicle already has {{saleNumber}} for {{customer}}.",
+      "open": "Open draft",
+      "create": "Create new draft"
     }
   },
   "reports": {

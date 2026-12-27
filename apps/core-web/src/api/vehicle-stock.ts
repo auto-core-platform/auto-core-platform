@@ -1,6 +1,6 @@
 import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-timeout'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { throwHttpError } from '@/lib/error-utils'
+import { getErrorCode, throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import { refreshAfterOrderCancel, refreshReceivables } from '@/api/receivables-refresh'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
@@ -24,10 +24,12 @@ type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string
 /** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. SOLD is absent on purpose: finalizing a sale clears the status (sold vehicles live in the sales report, AUT-1696). */
 export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
 export const RESERVATION_EXPIRED_FILTER = 'RESERVATION_EXPIRED'
+export const SALE_DRAFT_FILTER = 'SALE_DRAFT'
 export const VEHICLE_STOCK_STATUS_OPTIONS = [
   'IN_STOCK',
   'RESERVED',
   RESERVATION_EXPIRED_FILTER,
+  SALE_DRAFT_FILTER,
   'IN_PREP',
   'ON_ORDER',
   'PURCHASE_DRAFT',
@@ -256,6 +258,8 @@ export type VehicleStockRow = {
   /** Gross asking price of the newest listing. */
   listing_price_gross_eur?: string | null
   draft_purchase_id?: string | null
+  /** AUT-3581: the newest open sale draft of the car. */
+  open_sale?: { id: string; sale_number: string; customer_name: string | null }
   /** Draft purchase rows only: VP number and creation time (null on vehicles). */
   purchase_number?: string | null
   created_at?: string | null
@@ -342,6 +346,13 @@ export type VehicleLoanerBooking = {
   customer: { id: string; first_name: string; last_name: string; company_name?: string | null }
 }
 
+export type VehicleStockSale = {
+  id: string
+  sale_number: string
+  status: string
+  customer?: { first_name: string; last_name: string; company_name?: string | null } | null
+}
+
 export type VehicleStockDetail = VehicleStockRow & {
   loaner_bookings?: VehicleLoanerBooking[]
   /** Absent without `vehicle_stock.cost.read`. */
@@ -375,7 +386,7 @@ export type VehicleStockDetail = VehicleStockRow & {
     vendor?: { id: string; name: string } | null
     customer?: { id: string; first_name: string; last_name: string; company_name?: string | null } | null
   }>
-  sales: Array<{ id: string; sale_number: string; status: string }>
+  sales: VehicleStockSale[]
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
 }
 
@@ -1039,6 +1050,12 @@ export function useCreateVehicleSale() {
       })
       if (!response.ok) await parseError(response, 'Failed to create vehicle sale')
       return response.json() as Promise<VehicleSale>
+    },
+    // AUT-3581: another draft appeared meanwhile; the refetched vehicle lets the page ask.
+    onError: (error) => {
+      if (getErrorCode(error) === 'VEHICLE_SALE_DRAFT_EXISTS') {
+        void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+      }
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })

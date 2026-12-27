@@ -24,6 +24,7 @@ import { NovaStatusPanel } from './NovaStatusPanel'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { StockDetailActions, StockUnavailableHint } from './StockDetailActions'
 import { StockKeyFigures, StockOriginPanel } from './stock-key-figures'
+import { OpenSaleDrafts } from './open-sale-drafts'
 
 export default function VehicleStockDetail() {
   const { vehicleId = '' } = useParams()
@@ -91,6 +92,8 @@ export default function VehicleStockDetail() {
       />
 
       <StockUnavailableHint vehicle={vehicle} detailActions={detailActions} />
+
+      <OpenSaleDrafts vehicle={vehicle} />
 
       <StockPrepHost vehicle={vehicle} />
 

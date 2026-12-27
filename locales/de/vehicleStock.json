@@ -51,7 +51,8 @@
     "draftAgeToday": "heute angelegt",
     "draftStale": "Aufräumen",
     "draftDelete": "Entwurf löschen",
-    "reservationExpiredFilter": "Reservierung abgelaufen"
+    "reservationExpiredFilter": "Reservierung abgelaufen",
+    "saleDraftFilter": "Verkauf in Arbeit"
   },
   "stockDetail": {
     "keyFigures": "Eckdaten",
@@ -158,6 +159,10 @@
       "reversed": "Kosten storniert.",
       "reverseFailed": "Kosten konnten nicht storniert werden.",
       "reversal": "Storno"
+    },
+    "saleDraft": {
+      "link": "Verkaufsentwurf {{saleNumber}} für {{customer}}",
+      "another": "Weiterer Entwurf"
     }
   },
   "purchase": {
@@ -322,18 +327,20 @@
       "handoverReason": "Übergabe nach Rechnung erfasst"
     },
     "cancel": {
-      "action": "Verkauf stornieren",
-      "title": "Verkauf {{saleNumber}} stornieren",
-      "hintLabel": "Folgen der Stornierung",
+      "action": "Entwurf verwerfen",
+      "title": "Entwurf {{saleNumber}} verwerfen",
+      "hintLabel": "Was passiert",
       "effect": "Die Reservierung des Käufers endet und die Inzahlungnahme wird entfernt. Kaufvertrag und interne Aufträge bleiben. Endgültig.",
       "reasonLabel": "Grund",
-      "finalizeBlocked": "Verkauf ist storniert",
+      "finalizeBlocked": "Entwurf ist verworfen",
       "reasonRequired": "Bitte einen Grund angeben",
       "back": "Zurück",
-      "submit": "Stornieren",
-      "done": "Verkauf storniert",
-      "failed": "Stornieren fehlgeschlagen",
-      "notice": "Storniert am {{date}}: {{reason}}"
+      "submit": "Verwerfen",
+      "done": "Entwurf verworfen",
+      "failed": "Verwerfen fehlgeschlagen",
+      "notice": "Verworfen am {{date}}: {{reason}}",
+      "soldElsewhere": "Fahrzeug verkauft mit {{saleNumber}}",
+      "badge": "Verworfen"
     },
     "lines": {
       "add": "Position",
@@ -646,6 +653,12 @@
         "tariff_outside_taxable_event_date": "Tarif liegt außerhalb des steuerlichen Ereignisses.",
         "tariff_outside_registration_date": "Tarif liegt außerhalb des Erstzulassungsdatums."
       }
+    },
+    "otherDraft": {
+      "title": "Schon ein Entwurf vorhanden",
+      "description": "Für dieses Fahrzeug gibt es schon {{saleNumber}} für {{customer}}.",
+      "open": "Entwurf öffnen",
+      "create": "Neuen Entwurf anlegen"
     }
   },
   "reports": {

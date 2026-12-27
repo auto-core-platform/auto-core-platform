@@ -639,6 +639,20 @@ describe('VehicleStockQueryService', () => {
       },
     );
 
+    it('the sale-in-progress filter asks for a draft of the tenant at the site, not a stock status', () => {
+      const { vehicleWhere } = buildVehicleListWhere(
+        'tenant-1',
+        'site-1',
+        undefined,
+        undefined,
+        'SALE_DRAFT',
+      );
+      expect(vehicleWhere.sales).toEqual({
+        some: { tenant_id: 'tenant-1', site_id: 'site-1', status: 'DRAFT' },
+      });
+      expect(vehicleWhere.stock_status).toBeUndefined();
+    });
+
     it('search of only separators adds no empty plate or VIN condition', () => {
       const { vehicleWhere } = buildVehicleListWhere(
         't',

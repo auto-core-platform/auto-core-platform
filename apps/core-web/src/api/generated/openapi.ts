@@ -29075,6 +29075,8 @@ export interface components {
             oral_promises?: string | null;
             vehicle_id: string;
             customer_id: string;
+            /** @description Create the draft although the vehicle already has an open one. Without it the request is refused. */
+            allow_additional_draft?: boolean;
             /**
              * Format: uuid
              * @description Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson.
@@ -55268,7 +55270,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED";
+                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED" | "SALE_DRAFT";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

@@ -7587,6 +7587,13 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DRAFT_EXISTS": {
+      "public": true,
+      "params": [
+        "saleNumber",
+        "customerName"
+      ]
+    },
     "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": {
       "public": true,
       "params": []

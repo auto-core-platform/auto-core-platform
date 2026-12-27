@@ -51,6 +51,8 @@ import { taxPurchasePrice } from './vehicle-cost.js';
 import { loadFinancingView } from './financing/vehicle-sale-financing.view.js';
 import { buildSalePreview, type PreviewSale } from './vehicle-sale-preview.js';
 import { writeVehicleLine } from './lines/vehicle-sale-line.store.js';
+import { assertNoOpenDraft } from './vehicle-sale-open-drafts.js';
+import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import { toSaleLineResponses } from './lines/vehicle-sale-line.response.js';
 import { buildSaleLineInvoice } from './lines/vehicle-sale-line.invoice.js';
 import { extraLines, type SaleLine } from './lines/vehicle-sale-line.rules.js';
@@ -144,6 +146,11 @@ export class VehicleSaleService {
     const saleNumber = await this.nextSaleNumber(tenantId);
     return this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+      if (!dto.allow_additional_draft) {
+        // The vehicle row lock makes two sellers saving at once take turns.
+        await lockVehicleForPartyWrite(tx, tenantId, dto.vehicle_id);
+        await assertNoOpenDraft(tx, tenantId, siteId, dto.vehicle_id);
+      }
 
       const created = await tx.vehicleSale.create({
         data: {

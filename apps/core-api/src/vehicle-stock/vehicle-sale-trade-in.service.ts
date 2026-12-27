@@ -321,6 +321,22 @@ export class VehicleSaleTradeInService {
   }
 }
 
+/** Removes the trade-in of a draft that is being closed; returns what it was, for the audit log. */
+export async function removeDraftTradeIn(
+  tx: Prisma.TransactionClient,
+  scope: { id: string; tenantId: string; siteId: string },
+): Promise<Record<string, unknown> | null> {
+  const purchase = await tx.vehiclePurchase.findFirst({
+    where: {
+      id: scope.id,
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+    },
+  });
+  await deleteDraftTradeInPurchase(tx, scope);
+  return purchase ? tradeInAuditSnapshot(purchase) : null;
+}
+
 /** Deletes the trade-in purchase of a draft sale; the sale must be unlinked first. */
 export async function deleteDraftTradeInPurchase(
   tx: Prisma.TransactionClient,
