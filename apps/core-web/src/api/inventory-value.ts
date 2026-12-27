@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady } from '@/auth/use-scope-context-digest'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
@@ -14,13 +13,14 @@ export type InventoryValueFilter = {
   siteId?: string
 }
 
+export const inventoryValueKeys = {
+  all: ['inventory-value'] as const,
+  report: (filter: InventoryValueFilter) => [...inventoryValueKeys.all, filter] as const,
+}
+
 export function useInventoryValue(filter: InventoryValueFilter) {
-  const digest = useScopeContextDigest()
-  const ready = useScopeContextReady()
-  const quarantined = useScopeContextQuarantined()
   return useQuery<InventoryValueReport>({
-    queryKey: ['inventory-value', filter, digest ?? 'default'],
-    enabled: ready && !quarantined,
+    queryKey: inventoryValueKeys.report(filter),
     // Stock moves all day: a re-opened report must not show an older sum.
     refetchOnMount: 'always',
     queryFn: async ({ signal }) => {

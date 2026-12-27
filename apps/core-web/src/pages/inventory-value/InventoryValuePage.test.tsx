@@ -23,11 +23,6 @@ vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(session.role),
   useRetryAccess: vi.fn(),
 }))
-vi.mock('@/auth/use-scope-context-digest', () => ({
-  useScopeContextDigest: () => 'tenant-a',
-  useScopeContextReady: () => true,
-  useScopeContextQuarantined: () => false,
-}))
 
 const t = deInventory.value
 
