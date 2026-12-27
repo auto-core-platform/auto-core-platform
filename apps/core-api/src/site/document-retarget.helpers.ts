@@ -119,13 +119,13 @@ export async function lockLegalEntityAndAssertActive(
   throw new NotFoundException('Legal entity not found');
 }
 
-/** Locks the site rows until the transaction ends, in one global order. */
 /**
  * `FOR NO KEY UPDATE` still queues behind every other site lock, but lets foreign key checks through. A holder
  * that goes on to lock stock needs that: a booking holding the stock re-checks its site key (AUT-3363).
  */
 export type SiteLockStrength = 'FOR UPDATE' | 'FOR NO KEY UPDATE';
 
+/** Locks the site rows until the transaction ends, in one global order. */
 export async function lockSites(
   tx: Prisma.TransactionClient,
   tenantId: string,

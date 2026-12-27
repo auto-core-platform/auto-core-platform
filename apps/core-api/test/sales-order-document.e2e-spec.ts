@@ -40,6 +40,7 @@ describe('Sales order documents (AUT-3371, e2e)', () => {
   let siteId: string;
   let orderId: string;
   let sellerName: string;
+  let customerId: string;
 
   const get = (path: string, bearer = token) =>
     request(app.getHttpServer())
@@ -80,6 +81,7 @@ describe('Sales order documents (AUT-3371, e2e)', () => {
         type: 'PRIVATE',
       },
     });
+    customerId = customer.id;
     const items: Record<string, unknown>[] = [];
     // Created in the opposite order of the walk: R-12 first, A-01 second.
     for (const code of ['R-12', 'A-01']) {
@@ -130,6 +132,49 @@ describe('Sales order documents (AUT-3371, e2e)', () => {
     );
     const confirmation = await textOf('order-confirmation');
     expect(confirmation).toContain('240,00');
+  });
+
+  it('names the bin on the pick list of a confirmed order that reserved all of it (AUT-3363)', async () => {
+    const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const binId = await createPickBin(db, tenant.tenantId, siteId, 'B-07');
+    const catalogItemId = await createStockedPart({
+      tenantPrisma: db,
+      tenantId: tenant.tenantId,
+      ledger: app.get(LedgerService),
+      inSession: (fn) => runInTestSession(tenant, siteId, fn),
+      binId,
+      skuPrefix: 'AUT3363-B-07',
+    });
+    const created = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        customer_id: customerId,
+        items: [
+          {
+            catalog_item_id: catalogItemId,
+            description: 'Reserved part',
+            quantity: 5,
+            unit_price: 50,
+            tax_rate: 20,
+          },
+        ],
+      })
+      .expect(201);
+    await request(app.getHttpServer())
+      .patch(`/api/sales-orders/${created.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ status: 'CONFIRMED' })
+      .expect(200);
+
+    const res = await document(
+      'pick-list',
+      token,
+      created.body.id as string,
+    ).expect(200);
+    const { pages } = await inspectPdf(res.body as Buffer);
+
+    expect(pages.map((page) => page.text).join(' ')).toContain('B-07');
   });
 
   it('answers 403 for a mechanic and 401 without a session', async () => {
