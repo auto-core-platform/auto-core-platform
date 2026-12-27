@@ -130,6 +130,7 @@ describe('VehiclePurchaseService', () => {
       await expect(service.checkVin('zfa31200000ua0203')).resolves.toEqual({
         inStock: true,
         vehicleId,
+        knownVehicleId: vehicleId,
       });
       expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -144,6 +145,7 @@ describe('VehiclePurchaseService', () => {
       await expect(service.checkVin('ZFA31200000UA0203')).resolves.toEqual({
         inStock: false,
         vehicleId: null,
+        knownVehicleId: null,
       });
     });
   });

@@ -6,6 +6,8 @@ import { VehicleNovaController } from './vehicle-nova.controller.js';
 import { VehicleInspectionRecordController } from './vehicle-inspection-record.controller.js';
 import { VehiclePartyController } from './vehicle-party.controller.js';
 import { VehiclePartyService } from './vehicle-party.service.js';
+import { VehicleOldPayerController } from './vehicle-old-payer.controller.js';
+import { VehicleOldPayerService } from './vehicle-old-payer.service.js';
 import { VehicleNoticeController } from './vehicle-notice.controller.js';
 import { VehicleNoticeService } from './vehicle-notice.service.js';
 import { VehicleNoticeContactService } from './vehicle-notice-contact.service.js';
@@ -53,6 +55,7 @@ import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js'
     VehicleController,
     VehicleInspectionRecordController,
     VehiclePartyController,
+    VehicleOldPayerController,
     VehicleNoticeController,
   ],
   providers: [
@@ -66,6 +69,7 @@ import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js'
     NovaCalculationService,
     VehicleInspectionRecordService,
     VehiclePartyService,
+    VehicleOldPayerService,
     VehicleNoticeService,
     VehicleNoticeContactService,
     VehicleIdentityService,

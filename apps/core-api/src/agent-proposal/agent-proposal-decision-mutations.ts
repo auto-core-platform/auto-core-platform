@@ -1,5 +1,9 @@
 import { NotFoundException } from '@nestjs/common';
-import { AgentProposalStatus, type AgentProposal } from '@prisma/client';
+import {
+  AgentProposalStatus,
+  type AgentProposal,
+  type Prisma,
+} from '@prisma/client';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { PendingActionExecutorService } from '../pending-action-executor/pending-action-executor.service.js';
@@ -48,6 +52,8 @@ export type RecordRejectionParams = {
   deciderId: string;
   dto?: RejectAgentProposalDto;
   now: Date;
+  /** Runs inside the decision transaction, after the claim succeeded. */
+  onDecided?: (tx: Prisma.TransactionClient) => Promise<void>;
 };
 
 /** Claims a PENDING proposal as REJECTED. Returns null when another request decided it first. */
@@ -87,6 +93,7 @@ export async function recordProposalRejection(
       },
       tx,
     );
+    await params.onDecided?.(tx);
 
     return tx.agentProposal.findFirst({
       where: { id: proposal.id, tenant_id: tenantId },

@@ -46,6 +46,7 @@ async function mockNewSale(page: Page, listing: unknown | null) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     fulfillJson(route, { data: [], open_count: 0 }),
   );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) => fulfillJson(route, { data: [], suggested_bill_to: null }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
     listing
       ? fulfillJson(route, listing)

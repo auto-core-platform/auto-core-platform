@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsInt,
   IsOptional,
   IsString,
@@ -41,6 +43,18 @@ class OwnershipCorrectionDto {
   @ApiProperty()
   @IsUUID()
   nextCustomerId!: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Payer, leasing and driver rows that stay with the corrected holder. All others end that day.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  keepPartyIds?: string[];
 }
 
 export class ApplyRegistrationIntakeDto {

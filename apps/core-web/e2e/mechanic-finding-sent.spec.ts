@@ -64,6 +64,8 @@ test.describe('Mechanic finding sent state', () => {
       },
     )
 
+    // The finding is sent on this day; on any other day the note also names the date.
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00.000Z'))
     await corePage.navigate(`/mechanic/tasks/${TASK_ID}`)
 
     const diag = DE_WORKSHOP.mechanic.taskDetail.diagnostics

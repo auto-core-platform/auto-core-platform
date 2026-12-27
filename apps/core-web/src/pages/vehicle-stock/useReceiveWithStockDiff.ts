@@ -12,6 +12,8 @@ export function useReceiveWithStockDiff(
   purchaseId: string,
   onVinInStock?: (error: unknown) => boolean,
   purchase?: VehiclePurchase,
+  /** Parties of the known car that stay; all others end with the intake. */
+  keepPartyIds: string[] = [],
 ) {
   const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
@@ -23,7 +25,11 @@ export function useReceiveWithStockDiff(
     async (targetId = purchaseId, confirmStockDataOverwrite = false) => {
       if (!targetId) return
       try {
-        const received = await receivePurchase.mutateAsync({ id: targetId, confirmStockDataOverwrite })
+        const received = await receivePurchase.mutateAsync({
+          id: targetId,
+          confirmStockDataOverwrite,
+          ...(keepPartyIds.length > 0 && { keepPartyIds }),
+        })
         setStockWarning(null)
         toast.success(t('purchase.receivedSuccess'))
         if (signedCopyMissing) toast.warning(t('purchaseContract.signed.receivedWithout'))
@@ -40,7 +46,7 @@ export function useReceiveWithStockDiff(
         toast.error(getErrorMessage(error, t('purchase.receiveFailed')))
       }
     },
-    [navigate, onVinInStock, purchaseId, receivePurchase, signedCopyMissing, t],
+    [keepPartyIds, navigate, onVinInStock, purchaseId, receivePurchase, signedCopyMissing, t],
   )
 
   return { receive, stockWarning, signedCopyMissing, dismissStockWarning: () => setStockWarning(null) }

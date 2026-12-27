@@ -6,7 +6,9 @@ import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 
 /** AUT-2213: the push settings name who gets each event and lock events the user's role never receives. */
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const EVENTS = ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_TASK_WAITING_CUSTOMER', 'WORKSHOP_PART_REQUESTED', 'WORKSHOP_PARTS_READY'] as const;
+const ADVISOR_EVENTS = ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_TASK_WAITING_CUSTOMER', 'WORKSHOP_PART_REQUESTED', 'WORKSHOP_PARTS_READY'] as const;
+// AUT-3196: the finding answer goes to the mechanic who sent the finding, never to a service advisor.
+const EVENTS = [...ADVISOR_EVENTS, 'WORKSHOP_FINDING_DECIDED'] as const;
 
 async function mockPush(page: Page, receivableEvents: readonly string[], enabledEvents: string[] = []) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
@@ -64,19 +66,20 @@ test.describe('Notification recipients (AUT-2213)', () => {
     expect(problems).toEqual([]);
   });
 
-  test('service advisor: every event names its recipients and can be switched on', async ({ page }, testInfo) => {
-    await mockPush(page, EVENTS);
+  test('service advisor: own events can be switched on, the finding answer is locked', async ({ page }, testInfo) => {
+    await mockPush(page, ADVISOR_EVENTS);
     await new AutoCorePage(page, '').navigate('/settings/notifications');
 
     const t = deSettings.notifications;
-    await expect(page.getByText(t.events.notRecipient)).toHaveCount(0);
+    await expect(page.getByText(t.events.notRecipient)).toHaveCount(1);
     const hints = page.getByRole('button', { name: t.infoLabel });
     await hints.first().click();
     await expect(page.getByText(t.events.info)).toBeVisible();
     await page.keyboard.press('Escape');
-    for (const event of EVENTS) {
+    for (const event of ADVISOR_EVENTS) {
       await expect(page.getByRole('checkbox', { name: new RegExp(t.events[event].label) })).toBeEnabled();
     }
+    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_FINDING_DECIDED.label) })).toBeDisabled();
     await testInfo.attach('notification-recipients-advisor-de', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
@@ -109,7 +112,7 @@ test.describe('Notification recipients (AUT-2213)', () => {
 
   test('parts clerk: the waiting-customer event is locked, at phone width', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await mockPush(page, ['WORKSHOP_PART_REQUESTED', 'CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']);
+    await mockPush(page, ['WORKSHOP_PART_REQUESTED', 'CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY', 'WORKSHOP_FINDING_DECIDED']);
     await new AutoCorePage(page, '').navigate('/settings/notifications');
 
     const t = deSettings.notifications;

@@ -21,7 +21,13 @@ type UseSubmitMechanicFindingOptions = {
   flushAndSaveNotes: (replacement?: string) => Promise<void>
 }
 
-export type SentFinding = { text: string; sentAt: string; status: string }
+export type SentFinding = {
+  text: string
+  sentAt: string
+  status: string
+  reason?: string | null
+  customerApproved?: boolean
+}
 
 /** The newer of the just-sent finding and the one the server reports. */
 function pickCurrentFinding(
@@ -129,7 +135,14 @@ export function useSubmitMechanicFinding({
     submitFinding: submit,
     submitFindingPending: mutation.isPending,
     canSubmitFinding: canSubmit,
-    sentFinding: current ? { sentAt: current.sentAt, status: current.status } : null,
+    sentFinding: current
+      ? {
+          sentAt: current.sentAt,
+          status: current.status,
+          reason: current.reason,
+          customerApproved: current.customerApproved,
+        }
+      : null,
     submitFindingError: mutation.error,
     // None on a finished task: it has no safety mark to set (AUT-3197).
     safety: disabled

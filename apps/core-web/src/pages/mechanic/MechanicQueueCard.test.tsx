@@ -41,6 +41,20 @@ describe('MechanicQueueCard resume (AUT-2319)', () => {
   })
 })
 
+describe('MechanicQueueCard finding answer (AUT-3196)', () => {
+  it('shows "Befund beantwortet" only once the advisor answered', () => {
+    const { rerender } = render(<MemoryRouter><MechanicQueueCard item={item('IN_PROGRESS')} /></MemoryRouter>)
+    expect(screen.queryByText('Befund beantwortet')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <MechanicQueueCard item={{ ...item('IN_PROGRESS'), findingAnswered: true }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Befund beantwortet')).toBeInTheDocument()
+  })
+})
+
 describe('MechanicQueueCard site (AUT-3193)', () => {
   const renderCard = (siteName: string | null) =>
     render(

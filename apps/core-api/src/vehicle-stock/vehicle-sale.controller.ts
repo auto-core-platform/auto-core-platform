@@ -231,7 +231,7 @@ export class VehicleSaleController {
   @Post(':id/finalize')
   finalize(@Param('id') id: string, @Body() dto: FinalizeVehicleSaleDto) {
     return this.costVisibility.project(
-      this.finalizer.finalize(id, dto.confirmed),
+      this.finalizer.finalize(id, dto.confirmed, dto.keep_party_ids),
     );
   }
 

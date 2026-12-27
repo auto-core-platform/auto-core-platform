@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { checkPurchaseVin } from '@/api/vehicle-stock'
+import { checkPurchaseVin, type VehiclePurchase } from '@/api/vehicle-stock'
+import { useHandOver } from '@/pages/vehicles/use-hand-over'
+import { usePurchaseKnownVehicle } from './use-purchase-known-vehicle'
 import { Input } from '@/components/ui/input'
 import { PurchaseFieldError } from './PurchaseFieldError'
 import { purchaseFieldA11y, type PurchaseIdentityErrors } from './purchase-validation'
@@ -13,8 +15,13 @@ type VinInStock = { vin: string; vehicleId: string }
 
 const normalizeVin = (vin: string) => vin.trim().toUpperCase()
 
-/** Tracks whether the entered VIN already is dealer stock: checked on blur, or learned from a 409 on save or receive. */
-export function usePurchaseVinInStock(vin: string) {
+/**
+ * Tracks whether the entered VIN already is dealer stock: checked on blur, or learned from a 409 on save or receive.
+ * For a stored car that receiving takes into stock it also names what ends with that handover (AUT-4697).
+ */
+export function usePurchaseVinInStock(vin: string, purchase?: Pick<VehiclePurchase, 'status'>) {
+  const knownVehicleId = usePurchaseKnownVehicle(vin, purchase)
+  const handOver = useHandOver(knownVehicleId)
   const [found, setFound] = useState<VinInStock | null>(null)
   const lastChecked = useRef<string | null>(null)
 
@@ -53,7 +60,7 @@ export function usePurchaseVinInStock(vin: string) {
   )
 
   const vehicleId = found && found.vin === normalizeVin(vin) ? found.vehicleId : null
-  return { vehicleId, checkVin, learnFromError }
+  return { vehicleId, checkVin, learnFromError, knownVehicleId, handOver }
 }
 
 export function PurchaseVinField({
