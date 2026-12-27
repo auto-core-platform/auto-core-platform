@@ -191,7 +191,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       await expect(page.getByText('Batterie schwach')).toBeInViewport({ ratio: 1 })
       const order = page.getByRole('link', { name: /WO-2026-3650/ })
       await expect(order).toBeVisible()
-      expect((await order.boundingBox())!.y).toBeLessThan(height * 2)
+      await expect.poll(async () => Math.round((await order.boundingBox())?.y ?? Infinity)).toBeLessThan(height * 2)
       await expectNoPageScroll(page)
       await testInfo.attach(`aut-3650-vehicle-first-screen-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
