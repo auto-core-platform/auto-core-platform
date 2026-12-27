@@ -473,6 +473,7 @@ export default function VehiclePurchasePage() {
           onChange={(contained_nova_amount) => setForm((current) => ({ ...current, contained_nova_amount }))}
         />
         <PurchaseRegistrationFields
+          knownVehicleId={knownVehicleId}
           form={form}
           disabled={!isDraft}
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}

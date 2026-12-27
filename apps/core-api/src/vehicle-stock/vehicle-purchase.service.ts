@@ -12,6 +12,7 @@ import {
   recordPurchaseNova,
 } from './nova-status/vehicle-nova-status.helpers.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
+import { recordPurchasePickerl } from './vehicle-purchase.pickerl.js';
 import type { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import type { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 
@@ -144,6 +145,17 @@ export class VehiclePurchaseService {
           purchaseId: received.id,
           amount: received.contained_nova_amount,
           userId: await findAuditActorId(tx, this.tenantContext, tenantId),
+        });
+      }
+      if (received.pickerl_valid_until && received.vehicle_id) {
+        await recordPurchasePickerl({
+          tx,
+          tenantId,
+          vehicleId: received.vehicle_id,
+          stickerMonth: received.pickerl_valid_until,
+          purchaseNumber: received.purchase_number,
+          receivedAt: new Date(),
+          userId: this.tenantContext.getAuthenticatedUser()?.userId,
         });
       }
       return received;

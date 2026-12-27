@@ -349,6 +349,8 @@ export type VehicleStockDetail = VehicleStockRow & {
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date?: string | null
+  /** AUT-3604: §57a state computed from the vehicle's inspection records (stock detail only). */
+  pickerl_due?: { due_month: string | null; status: string }
   co2_wltp_g_km?: number | null
   co2_nedc_g_km?: number | null
   typenschein_no?: string | null
@@ -401,6 +403,7 @@ export type VehiclePurchase = {
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date: string | null
+  pickerl_valid_until?: string | null
   fuel_type: string | null
   power_kw: number | null
   /** Absent without `vehicle_stock.cost.read` once the purchase is no longer a draft. */
@@ -593,6 +596,7 @@ export type CreateVehiclePurchaseInput = {
   key_number?: string
   registration_certificate_no?: string
   first_registration_date?: string
+  pickerl_valid_until?: string | null
   fuel_type?: string
   power_kw?: number
   purchase_price: number

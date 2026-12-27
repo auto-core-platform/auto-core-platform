@@ -89805,6 +89805,11 @@
             "type": "string",
             "format": "date"
           },
+          "pickerl_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-3604: §57a sticker month as YYYY-MM."
+          },
           "fuel_type": {
             "type": "string"
           },
@@ -89924,6 +89929,11 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "pickerl_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-3604: §57a sticker month as YYYY-MM."
           },
           "fuel_type": {
             "type": "string",

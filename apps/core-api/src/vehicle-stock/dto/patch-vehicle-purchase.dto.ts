@@ -12,6 +12,7 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  Matches,
 } from 'class-validator';
 import { MaxVehiclePrice } from './vehicle-price-limit.js';
 import { Transform, Type } from 'class-transformer';
@@ -20,6 +21,7 @@ import {
   VehiclePurchaseSellerType,
   VehiclePurchaseTaxBasis,
 } from '@prisma/client';
+import { PICKERL_MONTH_PATTERN } from '../vehicle-purchase.pickerl.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -110,6 +112,15 @@ export class PatchVehiclePurchaseDto {
   @IsOptional()
   @IsDateString()
   first_registration_date?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'AUT-3604: §57a sticker month as YYYY-MM.',
+  })
+  @IsOptional()
+  @Matches(PICKERL_MONTH_PATTERN)
+  pickerl_valid_until?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()

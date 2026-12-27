@@ -302,7 +302,13 @@
       "priceSaved": "Einkaufspreis gespeichert",
       "priceFailed": "Der Einkaufspreis konnte nicht gespeichert werden"
     },
-    "containedNova": "Enthaltene NoVA (optional)"
+    "containedNova": "Enthaltene NoVA (optional)",
+    "pickerl": {
+      "label": "Pickerl bis (MM/JJJJ)",
+      "placeholder": "MM/JJJJ",
+      "invalid": "Monat als MM/JJJJ eingeben",
+      "onRecord": "Laut Fahrzeugakte: {{month}}"
+    }
   },
   "seller": {
     "label": "Verkäufer",
@@ -1557,5 +1563,11 @@
       "inMarginVat": "Die Differenz-USt der Rechnung hängt an diesem Wert. Zum Ändern Rechnung gutschreiben und Verkauf zurücknehmen.",
       "notChangeable": "Der Wert kann hier nicht mehr geändert werden."
     }
+  },
+  "pickerl": {
+    "until": "Pickerl bis",
+    "expiredValue": "{{month}} – abgelaufen",
+    "unknown": "Unbekannt",
+    "saleExpired": "Pickerl abgelaufen (bis {{month}})"
   }
 }

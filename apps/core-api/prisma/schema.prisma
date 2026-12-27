@@ -5006,6 +5006,8 @@ model VehiclePurchase {
   key_number                  String?
   registration_certificate_no String?
   first_registration_date     DateTime?                      @map("first_registration_date") @db.Date
+  /// AUT-3604: §57a sticker month (YYYY-MM) read at the purchase; the receipt writes it to the vehicle's records.
+  pickerl_valid_until         String?                        @db.VarChar(7)
   fuel_type                   String?                        @map("fuel_type")
   power_kw                    Int?                           @map("power_kw")
   purchase_price              Decimal                        @db.Decimal(12, 2)

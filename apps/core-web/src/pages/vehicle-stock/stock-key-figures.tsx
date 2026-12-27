@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useVehicleListing } from '@/api/vehicle-listing'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { formatCurrency, formatDate, formatLocalDateInZone } from '@/lib/format'
+import { PickerlFigure } from './VehiclePickerlStatus'
 
 const VIENNA = 'Europe/Vienna'
 const DAY_MS = 86_400_000
@@ -138,6 +139,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
         <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
           <KindLabel role={vehicle.inventory_role} />
         </Figure>
+        <PickerlFigure due={vehicle.pickerl_due} />
       </div>
     </section>
   )
