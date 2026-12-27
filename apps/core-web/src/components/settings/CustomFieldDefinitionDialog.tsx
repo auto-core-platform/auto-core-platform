@@ -8,7 +8,6 @@ import {
   type CustomFieldEntity,
   type CustomFieldType,
 } from '@/api/custom-fields'
-import { getErrorBody, getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -30,8 +29,8 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { CustomFieldKeyField } from './CustomFieldKeyField'
-import { isTypedKeyError } from './custom-field-key-error'
 import { OptionRemovalQuestion } from './OptionRemovalQuestion'
+import { useCustomFieldSaveErrors } from './use-custom-field-save-errors'
 import { useDefinitionUpdate } from './use-option-removal'
 
 const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN']
@@ -68,10 +67,9 @@ export function CustomFieldDefinitionDialog({
   const [personalData, setPersonalData] = React.useState(true)
   const [searchable, setSearchable] = React.useState(false)
   const [showAsColumn, setShowAsColumn] = React.useState(false)
-  const [needsArt9Confirm, setNeedsArt9Confirm] = React.useState(false)
   const [confirmNoArt9, setConfirmNoArt9] = React.useState(false)
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
-  const [keyError, setKeyError] = React.useState<string | null>(null)
+  const errors = useCustomFieldSaveErrors()
+  const resetErrors = errors.reset
   const update = useDefinitionUpdate()
   const resetUpdate = update.reset
 
@@ -96,12 +94,10 @@ export function CustomFieldDefinitionDialog({
       setSearchable(false)
       setShowAsColumn(false)
     }
-    setNeedsArt9Confirm(false)
     setConfirmNoArt9(false)
-    setErrorMessage(null)
-    setKeyError(null)
+    resetErrors()
     resetUpdate()
-  }, [open, editing, resetUpdate])
+  }, [open, editing, resetErrors, resetUpdate])
 
   const effectiveType = editing ? editing.type : type
   const searchableAllowed = canSearchType(effectiveType)
@@ -117,8 +113,7 @@ export function CustomFieldDefinitionDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    setErrorMessage(null)
-    setKeyError(null)
+    errors.clearMessages()
 
     try {
       if (editing) {
@@ -152,12 +147,7 @@ export function CustomFieldDefinitionDialog({
       }
       onOpenChange(false)
     } catch (error: unknown) {
-      const body = getErrorBody(error)
-      if (body?.code === 'CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED') {
-        setNeedsArt9Confirm(true)
-      }
-      const showError = isTypedKeyError(body?.code, key) ? setKeyError : setErrorMessage
-      showError(getErrorMessage(error, t('settings:customFields.saveFailed')))
+      errors.report(error, key)
     }
   }
 
@@ -294,13 +284,13 @@ export function CustomFieldDefinitionDialog({
               value={key}
               onChange={(value) => {
                 setKey(value)
-                setKeyError(null)
+                errors.clearKeyError()
               }}
-              error={keyError}
+              error={errors.key}
             />
           )}
 
-          {needsArt9Confirm && (
+          {errors.needsArt9Confirm && (
             <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-muted/50 p-3">
               <Checkbox
                 id="cf-art9-confirm"
@@ -313,9 +303,9 @@ export function CustomFieldDefinitionDialog({
             </div>
           )}
 
-          {errorMessage && (
+          {errors.form && (
             <p className="text-sm text-destructive" role="alert">
-              {errorMessage}
+              {errors.form}
             </p>
           )}
 
