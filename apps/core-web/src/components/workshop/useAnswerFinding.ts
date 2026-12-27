@@ -11,8 +11,9 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { buildAdoptPayload, missingFindingLines, parseFindingLines } from '@/lib/mechanic-finding-lines'
 
 /**
- * The advisor's answer to an open finding. Accepting adds proposed lines that are not on the task yet and then approves
- * the proposal; a retry after a failed approval does not add the lines twice.
+ * The advisor's answer to an open finding. Accepting approves the proposal first and then adds the proposed lines that
+ * are not on the task yet: the approval refuses a task whose lines changed since the finding was sent. When only the
+ * line save fails, the finding is in the context column, where its lines can still be adopted.
  */
 export function useAnswerFinding(orderId: string, tasks: WorkshopTask[] | undefined, onAccepted: () => void) {
   const { t } = useTranslation('workshop')
@@ -28,23 +29,29 @@ export function useAnswerFinding(orderId: string, tasks: WorkshopTask[] | undefi
 
   const accept = useCallback(
     async (finding: WorkshopMechanicFinding) => {
+      const task = tasks?.find((entry) => entry.id === finding.workshop_task_id)
+      const missing = task ? missingFindingLines(task, parseFindingLines(finding.proposed_line_items)) : []
       try {
-        const task = tasks?.find((entry) => entry.id === finding.workshop_task_id)
-        const missing = task ? missingFindingLines(task, parseFindingLines(finding.proposed_line_items)) : []
-        if (task && missing.length > 0) {
+        await approve.mutateAsync(finding.proposal_id)
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, t('openFindings.banner.acceptFailed')))
+        return
+      }
+      if (task && missing.length > 0) {
+        try {
           await replace.mutateAsync({
             orderId,
             taskId: task.id,
             expectedLineItemsVersion: task.lineItemsVersion,
             items: buildAdoptPayload(task, missing),
           })
+        } catch {
+          toast.error(t('openFindings.banner.linesFailed'))
+          return
         }
-        await approve.mutateAsync(finding.proposal_id)
-        toast.success(t('openFindings.banner.accepted'))
-        onAccepted()
-      } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t('openFindings.banner.acceptFailed')))
       }
+      toast.success(t('openFindings.banner.accepted'))
+      onAccepted()
     },
     [tasks, replace, approve, orderId, onAccepted, t],
   )

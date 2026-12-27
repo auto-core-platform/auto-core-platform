@@ -1867,6 +1867,9 @@
       "acceptFailed": "Befund nicht übernommen",
       "rejectFailed": "Befund nicht abgelehnt",
       "closed": "Kostenvoranschlag ist abgeschlossen",
+      "linesFailed": "Befund angenommen, Positionen fehlen",
+      "taskGone": "Aufgabe nicht mehr vorhanden",
+      "taskDone": "Aufgabe ist schon erledigt",
       "linesBlocked": "Positionen hier nicht übernehmbar",
       "acceptChoice": "Befund übernehmen: {{task}}",
       "rejectChoice": "Befund ablehnen: {{task}}"

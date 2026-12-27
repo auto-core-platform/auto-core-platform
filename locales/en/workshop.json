@@ -1867,6 +1867,9 @@
       "acceptFailed": "Finding not accepted",
       "rejectFailed": "Finding not rejected",
       "closed": "The estimate is closed",
+      "linesFailed": "Finding accepted, lines not added",
+      "taskGone": "The task no longer exists",
+      "taskDone": "The task is already done",
       "linesBlocked": "Lines cannot be added here",
       "acceptChoice": "Accept finding: {{task}}",
       "rejectChoice": "Reject finding: {{task}}"

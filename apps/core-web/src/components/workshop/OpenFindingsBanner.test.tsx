@@ -49,6 +49,7 @@ const order = (over: Record<string, unknown> = {}) =>
 const ok = (body: unknown) => ({ ok: true, json: async () => body })
 let findings: unknown[] = []
 let approveStatus = 200
+let linesStatus = 200
 const posted = () =>
   mocks.fetchWithAuth.mock.calls
     .filter(([, init]) => init?.method && init.method !== 'GET')
@@ -59,10 +60,14 @@ beforeEach(async () => {
   mocks.role = 'SALES'
   findings = [finding()]
   approveStatus = 200
+  linesStatus = 200
   mocks.fetchWithAuth.mockImplementation(async (url: string) => {
     if (url.endsWith('/mechanic-findings')) return ok({ data: findings })
     if (url.endsWith('/approve') && approveStatus !== 200) {
       return { ok: false, status: approveStatus, json: async () => ({}), text: async () => '' }
+    }
+    if (url.endsWith('/line-items') && linesStatus !== 200) {
+      return { ok: false, status: linesStatus, json: async () => ({}), text: async () => '' }
     }
     return ok({ id: 'order-1', tasks: [] })
   })
@@ -121,15 +126,44 @@ describe('OpenFindingsBanner', () => {
     expect(posted()).toEqual([['POST', '/api/agent-proposals/p1/approve']])
   })
 
-  it('adds the proposed lines to the task before it approves', async () => {
+  it('approves first and then adds the proposed lines to the task', async () => {
     findings = [finding({ proposed_line_items: [LINE] })]
     renderBanner()
     fireEvent.click(await screen.findByRole('button', { name: copy.accept }))
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith(copy.accepted))
     expect(posted().map(([, url]) => url)).toEqual([
-      '/api/workshop/orders/order-1/tasks/task-1/line-items',
       '/api/agent-proposals/p1/approve',
+      '/api/workshop/orders/order-1/tasks/task-1/line-items',
     ])
+  })
+
+  it('says the lines are missing when the finding is approved but the line save fails', async () => {
+    findings = [finding({ proposed_line_items: [LINE] })]
+    linesStatus = 409
+    renderBanner()
+    fireEvent.click(await screen.findByRole('button', { name: copy.accept }))
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith(copy.linesFailed))
+    expect(mocks.toast.success).not.toHaveBeenCalledWith(copy.accepted)
+  })
+
+  it('changes no task when the approval fails', async () => {
+    findings = [finding({ proposed_line_items: [LINE] })]
+    approveStatus = 409
+    renderBanner()
+    fireEvent.click(await screen.findByRole('button', { name: copy.accept }))
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalled())
+    expect(posted()).toEqual([['POST', '/api/agent-proposals/p1/approve']])
+  })
+
+  it('does not offer to accept a finding whose task is done, also not in Cmd+K, rejecting stays possible', async () => {
+    renderBanner(order({ tasks: [{ id: 'task-1', title: 'Fahrwerk prüfen', status: 'DONE', lineItems: [] }] }))
+    expect(await screen.findByRole('button', { name: copy.accept })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(copy.taskDone)
+    expect(screen.getByRole('button', { name: copy.reject })).toBeEnabled()
+    const palette = renderHook(() => useMountedPageActions())
+    await waitFor(() =>
+      expect(palette.result.current.find((item) => item.id === 'workshopFinding.accept')?.disabled).toBe(true),
+    )
   })
 
   it('shows the localized error when the approval conflicts', async () => {
@@ -158,11 +192,10 @@ describe('OpenFindingsBanner', () => {
     expect(screen.getByRole('button', { name: copy.reject })).toBeEnabled()
   })
 
-  it('does not drop proposed lines whose task is gone', async () => {
-    findings = [finding({ proposed_line_items: [LINE] })]
+  it('does not offer to accept a finding whose task is gone', async () => {
     renderBanner(order({ tasks: [] }))
     expect(await screen.findByRole('button', { name: copy.accept })).toBeDisabled()
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(copy.linesBlocked)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(copy.taskGone)
   })
 
   it('offers no answer to a member without the supervision rights', async () => {

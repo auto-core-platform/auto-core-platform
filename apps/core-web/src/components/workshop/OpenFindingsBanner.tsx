@@ -35,14 +35,19 @@ function showEstimate() {
   document.getElementById(ORDER_ESTIMATE_ANCHOR_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-type BlockedKey = 'openFindings.banner.closed' | 'openFindings.banner.linesBlocked'
+type BlockedKey = `openFindings.banner.${'closed' | 'taskGone' | 'taskDone' | 'linesBlocked'}`
 
-/** Why a finding cannot go into the estimate right now; proposed lines are never dropped silently. */
+/**
+ * Why a finding cannot go into the estimate right now. The approval refuses a done or removed task and closes the
+ * finding as failed, so it is never offered then; proposed lines are never dropped silently.
+ */
 function acceptBlockedKey(finding: WorkshopMechanicFinding, order: WorkshopOrder, canEditLines: boolean): BlockedKey | null {
   if (!isWorkshopEstimateOrderOpen(order.status)) return 'openFindings.banner.closed'
+  const task = order.tasks?.find((entry) => entry.id === finding.workshop_task_id)
+  if (!task) return 'openFindings.banner.taskGone'
+  if (task.status === 'DONE') return 'openFindings.banner.taskDone'
   if (parseFindingLines(finding.proposed_line_items).length === 0) return null
-  const hasTask = order.tasks?.some((task) => task.id === finding.workshop_task_id)
-  return canEditLines && hasTask ? null : 'openFindings.banner.linesBlocked'
+  return canEditLines ? null : 'openFindings.banner.linesBlocked'
 }
 
 /** The open (unanswered) mechanic findings at the top of the order, with the advisor's answers. */
@@ -112,7 +117,11 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
               </p>
               <p className='whitespace-pre-wrap break-words text-sm font-medium text-foreground'>{finding.finding_text}</p>
               {lines.length > 0 && (
-                <MechanicFindingLines lines={lines} testId={`open-finding-lines-${finding.proposal_id}`} />
+                <MechanicFindingLines
+                  lines={lines}
+                  testId={`open-finding-lines-${finding.proposal_id}`}
+                  showApproveNote={false}
+                />
               )}
               <FindingMediaList media={finding.media} />
               <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start'>
