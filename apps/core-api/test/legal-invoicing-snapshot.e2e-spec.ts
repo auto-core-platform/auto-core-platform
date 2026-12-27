@@ -1100,9 +1100,12 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
           .set('Authorization', `Bearer ${authToken}`)
           .send(body);
 
-      const refused = await patch({ dueDate: '2126-12-01' }).expect(400);
+      const inACentury = dayOf(daysFromToday(36_525));
+      const refused = await patch({ dueDate: inACentury }).expect(400);
       expect(refused.body.code).toBe('INVOICE_DATE_OUT_OF_RANGE');
-      await patch({ supplyDateFrom: '0026-12-01' }).expect(400);
+      // The year 26, as a mistyped two-digit year arrives.
+      const yearTwentySix = `0026${dayOf(daysFromToday(0)).slice(4)}`;
+      await patch({ supplyDateFrom: yearTwentySix }).expect(400);
 
       await patch({ dueDate: dayOf(daysFromToday(200)) }).expect(200);
       const unconfirmed = await put({}).expect(409);
