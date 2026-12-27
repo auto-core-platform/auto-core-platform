@@ -35,7 +35,7 @@ const row: WorkshopKpiReportRow = {
   average_net_revenue_per_order: '125.50', effective_hourly_rate: '16.67', revenue_per_clocked_hour: '13.33', open_labor_entry_count: 0,
 }
 
-const reportData: WorkshopKpiReport = {
+const reportData: WorkshopKpiReport & { parts_turnover: NonNullable<WorkshopKpiReport['parts_turnover']> } = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
   meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', effective_at: '2026-01-31T08:00', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_mechanics: [], unassigned_orders: [] },
@@ -861,5 +861,32 @@ describe('KPI mechanic x period matrix (AUT-1981)', () => {
     expect(csv[1]).toBe('Müller;24,00;16,00;40,00')
     expect(csv[2]).toBe('Weber;40,00;;40,00')
     expect(csv[3]).toBe('Summe;64,00;16,00;80,00')
+  })
+})
+
+describe('WorkshopKpiReportsPage without purchase prices (AUT-3137)', () => {
+  const withoutStock = { ...reportData, parts_turnover: undefined }
+  const openExportMenu = () => fireEvent.pointerDown(screen.getByRole('button', { name: deReports.workshopKpi.exportCsv }), { button: 0, pointerType: 'mouse' })
+
+  it('WHEN a sales member opens the KPIs THEN there is no stock card and no stock CSV', () => {
+    accessRole.current = 'SALES'
+    try {
+      mockReport({ isLoading: false, isError: false, data: withoutStock })
+      render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+      expect(screen.queryByTestId('kpi-parts-turnover')).not.toBeInTheDocument()
+      openExportMenu()
+      expect(screen.getByRole('menuitem', { name: deReports.workshopKpi.exportWork })).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: deReports.workshopKpi.exportStock })).not.toBeInTheDocument()
+    } finally {
+      accessRole.current = 'ADMIN'
+    }
+  })
+
+  it('WHEN an admin opens the KPIs THEN the stock card and the stock CSV are there', () => {
+    mockReport({ isLoading: false, isError: false, data: reportData })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-parts-turnover')).toBeInTheDocument()
+    openExportMenu()
+    expect(screen.getByRole('menuitem', { name: deReports.workshopKpi.exportStock })).toBeInTheDocument()
   })
 })

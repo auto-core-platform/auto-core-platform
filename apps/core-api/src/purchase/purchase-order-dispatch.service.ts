@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   HttpException,
   Injectable,
@@ -26,6 +27,10 @@ import {
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.data.js';
 import { loadSupplierNumbers } from './purchase-order-supplier-numbers.js';
+import {
+  claimPurchaseOrderSend,
+  releasePurchaseOrderSend,
+} from './purchase-order-send-claim.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
 import { deliverPurchaseEmail } from './purchase-email.js';
 import { PurchaseService } from './purchase.service.js';
@@ -71,12 +76,50 @@ export class PurchaseOrderDispatchService {
 
   async send(id: string, dto: SendPurchaseOrderDto) {
     const language = dto.language ?? 'de';
-    const status = await this.currentStatus(id);
-    if (status !== PurchaseOrderStatus.DRAFT) {
-      throw new BadRequestException(
-        'Only DRAFT purchase orders can be marked as sent',
-      );
+    await this.assertDraft(id);
+    const [tenantId, siteId] = await this.scope();
+    // The reservation comes before the e-mail; a second request stops here.
+    const claim = await claimPurchaseOrderSend(this.prisma, {
+      id,
+      tenantId,
+      siteId,
+    });
+    if (!claim) {
+      await this.assertDraft(id);
+      throw new ConflictException({
+        code: CODES.PURCHASE_ORDER_SEND_IN_PROGRESS,
+        message: 'This purchase order is being sent.',
+      });
     }
+
+    let emailed: { orderNumber: string; recipient: string };
+    try {
+      emailed = await this.emailOrder(id, dto, language);
+    } catch (error) {
+      await releasePurchaseOrderSend(this.prisma, claim);
+      throw error;
+    }
+
+    // From here the e-mail has left: if this fails the reservation stays, so a retry cannot send it again.
+    const updated = await this.purchaseService.markAsSent(id);
+    await this.audit.recordTenantMutation({
+      entityType: 'PurchaseOrder',
+      entityId: id,
+      action: AuditLogAction.UPDATE,
+      after: {
+        event: 'PURCHASE_ORDER_EMAILED',
+        ...emailed,
+        sentAt: new Date().toISOString(),
+      },
+    });
+    return updated;
+  }
+
+  private async emailOrder(
+    id: string,
+    dto: SendPurchaseOrderDto,
+    language: DisplayLanguage,
+  ) {
     await this.assertVendorActive(id);
     const loaded = await this.loadDocumentData(id);
     if (loaded.lines.length === 0) {
@@ -103,29 +146,21 @@ export class PurchaseOrderDispatchService {
       idempotencyKey: `purchase-order-${data.orderNumber}-${Date.now()}`,
     });
 
-    const updated = await this.purchaseService.markAsSent(id);
-    await this.audit.recordTenantMutation({
-      entityType: 'PurchaseOrder',
-      entityId: id,
-      action: AuditLogAction.UPDATE,
-      after: {
-        event: 'PURCHASE_ORDER_EMAILED',
-        orderNumber: data.orderNumber,
-        recipient,
-        sentAt: new Date().toISOString(),
-      },
-    });
-    return updated;
+    return { orderNumber: data.orderNumber, recipient };
   }
 
-  private async currentStatus(id: string): Promise<PurchaseOrderStatus> {
+  private async assertDraft(id: string): Promise<void> {
     const [tenantId, siteId] = await this.scope();
     const order = await this.prisma.purchaseOrder.findFirst({
       where: { id, tenant_id: tenantId, site_id: siteId },
       select: { status: true },
     });
     if (!order) throw new NotFoundException('Purchase Order not found');
-    return order.status;
+    if (order.status !== PurchaseOrderStatus.DRAFT) {
+      throw new BadRequestException(
+        'Only DRAFT purchase orders can be marked as sent',
+      );
+    }
   }
 
   private async scope(): Promise<[string, string]> {

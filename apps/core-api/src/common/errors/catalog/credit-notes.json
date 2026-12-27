@@ -178,5 +178,15 @@
     "en": "Margin-scheme invoices only support a full credit or a price reduction.",
     "de": "Differenzbesteuerte Rechnungen erlauben nur die volle Gutschrift oder einen Preisnachlass.",
     "public": true
+  },
+  "DOWN_PAYMENT_RESOLUTION_REQUIRED": {
+    "en": "Say whether the down payment is paid back or kept as credit.",
+    "de": "Bitte angeben, ob die Anzahlung zurückgezahlt wird oder als Guthaben bleibt.",
+    "public": true
+  },
+  "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": {
+    "en": "This order has a down payment. Only an owner or admin can cancel it.",
+    "de": "Dieser Auftrag hat eine Anzahlung. Stornieren dürfen ihn nur Inhaber oder Admin.",
+    "public": true
   }
 }

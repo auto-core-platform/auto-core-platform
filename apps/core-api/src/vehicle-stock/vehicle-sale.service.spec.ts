@@ -615,6 +615,35 @@ describe('VehicleSaleService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it.each([
+    ['held', { id: 'dep-1' }, true],
+    ['taken over by a down payment invoice', null, false],
+  ])(
+    'says whether the deposit of a draft is still held: %s (AUT-4689)',
+    async (_name, held, expected) => {
+      prisma.vehicleSale.findFirst.mockResolvedValue({
+        id: saleId,
+        vehicle_id: vehicleId,
+        customer_id: customerId,
+        status: VehicleSaleStatus.DRAFT,
+        sale_price: new Prisma.Decimal(9000),
+        vehicle: {
+          id: vehicleId,
+          reserved_for_customer_id: customerId,
+          reservation_deposit: new Prisma.Decimal(300),
+        },
+        customer: { id: customerId },
+        invoice: null,
+        lines: [],
+      });
+      prisma.vehicleDeposit.findFirst.mockResolvedValue(held);
+
+      await expect(service.findOne(saleId)).resolves.toMatchObject({
+        reservation_deposit_held: expected,
+      });
+    },
+  );
+
   it('preserves finalized-sale privacy and lock order', async () => {
     const stockReceivedAt = new Date();
     stockReceivedAt.setDate(stockReceivedAt.getDate() - 30);

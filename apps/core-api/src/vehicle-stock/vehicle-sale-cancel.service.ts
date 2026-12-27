@@ -46,6 +46,10 @@ import {
   type PayBackMethod,
   type DepositResolution,
 } from './vehicle-deposit.js';
+import {
+  DownPaymentCancellationService,
+  type DownPaymentResolution,
+} from '../credit-notes/down-payment-cancellation.service.js';
 
 export const VEHICLE_SALE_NOT_DRAFT = 'VEHICLE_SALE_NOT_DRAFT';
 
@@ -67,7 +71,8 @@ type DraftSale = {
  * Cancels a DRAFT vehicle sale (AUT-4543). In one transaction the buyer's reservation ends and the
  * draft trade-in is removed. A stored contract PDF and open internal orders on the car stay; the sale's own
  * positions on such an order are removed there or kept on the car, as the user says (AUT-4551).
- * A held deposit needs the decision what happens to the money (AUT-4444).
+ * A held deposit needs the decision what happens to the money (AUT-4444), a paid down payment invoice too;
+ * open down payment invoices are credited (AUT-4689).
  */
 @Injectable()
 export class VehicleSaleCancelService {
@@ -80,6 +85,7 @@ export class VehicleSaleCancelService {
     private readonly requestContext: RequestContextService,
     private readonly atp: AtpService,
     private readonly ledger: LedgerService,
+    private readonly downPayments: DownPaymentCancellationService,
   ) {}
 
   async cancel(
@@ -88,6 +94,7 @@ export class VehicleSaleCancelService {
     depositResolution?: DepositResolution,
     internalOrder?: InternalOrderResolution,
     paybackMethod?: PayBackMethod,
+    downPaymentResolution?: DownPaymentResolution,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const sale = await this.findDraftSale(tenantId, id);
@@ -96,7 +103,7 @@ export class VehicleSaleCancelService {
       'Vehicle sale site ownership is required',
     );
 
-    await this.prisma.$transaction(async (tx) => {
+    const creditNoteIds = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const actorUserId = await findAuditActorId(
         tx,
@@ -112,6 +119,12 @@ export class VehicleSaleCancelService {
         resolution: depositResolution,
         paybackMethod,
       });
+      const credited = await this.downPayments.creditOpenDownPayments(tx, {
+        tenantId,
+        source: { vehicle_sale_id: sale.id },
+        resolution: downPaymentResolution,
+        reason,
+      });
       await this.auditService.recordTenantMutation(
         {
           entityType: 'VehicleSale',
@@ -125,7 +138,9 @@ export class VehicleSaleCancelService {
         },
         tx,
       );
+      return credited;
     });
+    await this.downPayments.requestPdfs(creditNoteIds);
 
     return this.sales.findOne(id);
   }

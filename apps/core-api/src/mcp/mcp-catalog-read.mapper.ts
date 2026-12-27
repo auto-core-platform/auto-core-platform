@@ -382,3 +382,22 @@ export function toMcpMarginRuleRow(
     rounding: record.rounding,
   };
 }
+
+/** AUT-3137: the detail without purchase prices. The keys stay (the output schema requires them). */
+export function withoutPurchasePrices(
+  detail: ReturnType<typeof toMcpCatalogItemDetail>,
+) {
+  return {
+    ...detail,
+    cost_price: null,
+    default_vendor: detail.default_vendor && {
+      ...detail.default_vendor,
+      last_cost: null,
+    },
+    price_history: detail.price_history.map((row) => ({
+      ...row,
+      old_cost: null,
+      new_cost: null,
+    })),
+  };
+}
