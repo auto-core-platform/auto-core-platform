@@ -5279,6 +5279,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/part-supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartSupplyController_workshopOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-orders/{id}/part-supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartSupplyController_salesOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/estimate-approvals/{token}": {
         parameters: {
             query?: never;
@@ -23942,6 +23974,35 @@ export interface components {
         DecideCounterCancellationDto: {
             /** @enum {string} */
             decision: "CANCEL_ORDER" | "KEEP_STOCK" | "RETURN_TO_VENDOR";
+        };
+        PartSupplyOrderDto: {
+            purchaseOrderId: string;
+            orderNumber: string;
+            vendorName: string;
+            /**
+             * Format: date
+             * @description Expected delivery day of the purchase order.
+             */
+            expectedDate: string | null;
+            /** @description The expected delivery day has passed. */
+            overdue: boolean;
+        };
+        PartSupplyTransferDto: {
+            transferId: string;
+            transferNumber: string;
+            fromSiteName: string;
+            /** Format: date */
+            neededBy: string | null;
+        };
+        PartSupplyLineDto: {
+            /** @description Work order line or sales order item. */
+            lineId: string;
+            orders: components["schemas"]["PartSupplyOrderDto"][];
+            transfers: components["schemas"]["PartSupplyTransferDto"][];
+        };
+        PartSupplyDto: {
+            /** @description Only lines with something on the way. */
+            lines: components["schemas"]["PartSupplyLineDto"][];
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -47948,6 +48009,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    PartSupplyController_workshopOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartSupplyDto"];
+                };
+            };
+        };
+    };
+    PartSupplyController_salesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartSupplyDto"];
+                };
             };
         };
     };

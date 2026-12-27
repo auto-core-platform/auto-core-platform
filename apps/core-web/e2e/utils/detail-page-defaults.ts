@@ -20,7 +20,12 @@ const DETAIL_PAGES: Defaults[] = [
       [/\/api\/tyre-sets\/by-vehicle\/[^/?]+(\?.*)?$/, []],
       [/\/api\/(finance\/settings|settings\/catalog-providers)(\?.*)?$/, empty],
       [/\/api\/workshop\/resources(\?.*)?$/, { mechanics: [], bays: [] }],
+      [/\/api\/workshop\/orders\/[^/?]+\/part-supply$/, { lines: [] }],
     ],
+  },
+  {
+    page: /^\/sales-orders\/[^/?]+/,
+    answers: [[/\/api\/sales-orders\/[^/?]+\/part-supply$/, { lines: [] }]],
   },
   {
     page: /^\/customers\/[^/?]+/,
