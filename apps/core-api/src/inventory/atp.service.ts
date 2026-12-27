@@ -171,6 +171,50 @@ export class AtpService {
     }
   }
 
+  /**
+   * AUT-3548: reserves or releases several bins of one site in one statement, so
+   * a stock transfer costs the same for 2 and for 10 lines. All or nothing.
+   */
+  async changeReservedMany(
+    direction: 'reserve' | 'release',
+    changes: ReadonlyArray<{ stockId: string; quantity: DecimalQuantity }>,
+    siteId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (changes.length === 0) {
+      return;
+    }
+    const context = await this.getRequestContext(siteId);
+    const sign = direction === 'reserve' ? 1 : -1;
+    const rows = changes.map((change) => {
+      const delta = this.parsePositiveQuantity(change.quantity).mul(sign);
+      return Prisma.sql`(${change.stockId}, ${delta}::numeric)`;
+    });
+
+    // eslint-disable-next-line no-restricted-syntax -- ADR-locked parameterized ATP mutation; every predicate is tenant and site qualified.
+    const affectedRows = await tx.$executeRaw`
+      UPDATE inventory_stocks AS stock
+      SET quantity_reserved = stock.quantity_reserved + change.delta
+      FROM storage_locations AS location, (VALUES ${Prisma.join(rows)}) AS change(id, delta)
+      WHERE stock.id = change.id
+        AND stock.tenant_id = ${context.tenantId}
+        AND stock.location_id = location.id
+        AND location.tenant_id = ${context.tenantId}
+        AND location.site_id = ${context.siteId}
+        AND location.type NOT IN (${LocationType.staging_tote}::"LocationType", ${LocationType.in_transit}::"LocationType", ${LocationType.blocked}::"LocationType")
+        AND stock.quantity_reserved + change.delta >= 0
+        AND (change.delta < 0 OR stock.quantity_on_hand - stock.quantity_reserved >= change.delta)
+    `;
+
+    if (affectedRows !== changes.length) {
+      throw new ConflictException(
+        direction === 'reserve'
+          ? 'Insufficient ATP for the stock to reserve'
+          : 'Cannot release more than reserved quantity',
+      );
+    }
+  }
+
   async deductOnHandForSale(
     params: SaleAtpMutationParams,
     prismaVal?: Prisma.TransactionClient,
@@ -267,9 +311,9 @@ export class AtpService {
         sum.add(this.getRemainingReservationCommitment(reservation)),
       new Prisma.Decimal(0),
     );
-    const reservedBySlices = reservedByWorkshop.add(
-      await this.sumOpenSalesPicks(tx, context, stock),
-    );
+    const reservedBySlices = reservedByWorkshop
+      .add(await this.sumOpenSalesPicks(tx, context, stock))
+      .add(await this.sumOpenTransferReservations(tx, context, stock));
     const cachedReserved = new Prisma.Decimal(stock.quantity_reserved);
 
     if (!cachedReserved.equals(reservedBySlices)) {
@@ -310,6 +354,25 @@ export class AtpService {
     return new Prisma.Decimal(totals._sum.quantity ?? 0)
       .sub(totals._sum.released_quantity ?? 0)
       .sub(totals._sum.consumed_quantity ?? 0);
+  }
+
+  /** AUT-3548: approved, not yet shipped stock transfers hold their source bins. */
+  private async sumOpenTransferReservations(
+    tx: AtpTransactionClient,
+    context: AtpRequestContext,
+    stock: { location_id: string; catalog_item_id: string },
+  ): Promise<Prisma.Decimal> {
+    const totals = await tx.stockTransferReservation.aggregate({
+      where: {
+        tenant_id: context.tenantId,
+        site_id: context.siteId,
+        location_id: stock.location_id,
+        catalog_item_id: stock.catalog_item_id,
+        released_at: null,
+      },
+      _sum: { quantity: true },
+    });
+    return new Prisma.Decimal(totals._sum.quantity ?? 0);
   }
 
   calculateAtp(stock: AtpStockInput, context: AtpContext): AtpTotals {

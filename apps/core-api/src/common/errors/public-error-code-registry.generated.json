@@ -6472,6 +6472,15 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_RESERVED_ELSEWHERE": {
+      "public": true,
+      "params": [
+        "sku",
+        "transferNumber",
+        "available",
+        "requested"
+      ]
+    },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
       "params": [

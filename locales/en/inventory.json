@@ -270,6 +270,7 @@
       "reserved": "Reserved",
       "lastMovement": "Last movement"
     },
+    "reservedFor": "Reserved for {{number}}: {{quantity}}",
     "move": "Move",
     "moveAria": "Move from {{location}}",
     "empty": "No stock in any bin",

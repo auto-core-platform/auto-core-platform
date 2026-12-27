@@ -36,6 +36,10 @@ import {
   assertUniqueLineIds,
 } from './stock-transfer-line-validation.helpers.js';
 import {
+  releaseReservations,
+  reserveForTransfer,
+} from './stock-transfer-reservation.js';
+import {
   assertLineQuantityWhole,
   lineSku,
   loadLocationCodes,
@@ -53,6 +57,7 @@ import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 import { updateTransferLines } from './stock-transfer-line-updates.js';
 import { unreceivedQty } from './stock-transfer-outstanding.js';
 
+import type { AtpService } from '../inventory/atp.service.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import Decimal = Prisma.Decimal;
 
@@ -65,6 +70,7 @@ export class StockTransferMutationService {
     private readonly ledgerPostingService: StockTransferLedgerPostingService,
     private readonly commandService: StockTransferCommandService,
     private readonly commitService: StockTransferCommitService,
+    private readonly atpService: AtpService,
   ) {}
 
   async create(dto: CreateStockTransferDto): Promise<SerializedStockTransfer> {
@@ -291,6 +297,28 @@ export class StockTransferMutationService {
           'Transfer changed during approval. Refresh and retry.',
         );
 
+        await reserveForTransfer(
+          tx,
+          this.atpService,
+          {
+            tenantId: access.tenantId,
+            siteId: transfer.from_site_id,
+            transferId: id,
+          },
+          updates.map((update) => {
+            const line = linesById.get(update.id)!;
+            return {
+              catalogItemId: line.catalog_item_id,
+              sku: lineSku(line),
+              quantity: new Decimal(
+                update.approvedQty ?? line.requested_qty.toNumber(),
+              ),
+              presetLocationId:
+                line.source_location_id ?? update.sourceLocationId ?? null,
+            };
+          }),
+        );
+
         return this.loadTransferForResponse(tx, access, id);
       },
       'APPROVED',
@@ -398,6 +426,10 @@ export class StockTransferMutationService {
         guarded,
         'Transfer changed during cancellation. Refresh and retry.',
       );
+      await releaseReservations(tx, this.atpService, {
+        tenant_id: access.tenantId,
+        transfer_id: id,
+      });
 
       return this.loadTransferForResponse(tx, access, id);
     });
@@ -455,6 +487,12 @@ export class StockTransferMutationService {
           transfer.from_site_id,
           sourceLocationIds,
         );
+
+        // The transfer ships its own reserved stock; a failed check rolls the release back.
+        await releaseReservations(tx, this.atpService, {
+          tenant_id: access.tenantId,
+          transfer_id: id,
+        });
 
         await assertShipAvailability(
           tx,

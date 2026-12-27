@@ -486,6 +486,17 @@ export class CatalogItemResponseDto {
   revision!: number;
 }
 
+export class InventoryTransferReservationDto {
+  @ApiProperty()
+  transfer_id!: string;
+
+  @ApiProperty()
+  transfer_number!: string;
+
+  @ApiProperty()
+  quantity!: number;
+}
+
 export class InventoryStockByLocationDto {
   @ApiProperty()
   location_id!: string;
@@ -504,6 +515,13 @@ export class InventoryStockByLocationDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   last_movement_at!: string | null;
+
+  @ApiProperty({
+    type: [InventoryTransferReservationDto],
+    description:
+      'Part of the reserved quantity held by approved stock transfers',
+  })
+  transfer_reservations!: InventoryTransferReservationDto[];
 }
 
 export class InventoryOtherSiteStockDto {

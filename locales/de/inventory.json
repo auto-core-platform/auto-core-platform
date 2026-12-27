@@ -270,6 +270,7 @@
       "reserved": "Reserviert",
       "lastMovement": "Letzte Bewegung"
     },
+    "reservedFor": "Reserviert für {{number}}: {{quantity}}",
     "move": "Umlagern",
     "moveAria": "Umlagern ab {{location}}",
     "empty": "Kein Bestand auf Lagerplätzen",
