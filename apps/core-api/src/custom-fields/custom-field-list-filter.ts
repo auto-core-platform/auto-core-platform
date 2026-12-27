@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CustomFieldType, type Prisma } from '@prisma/client';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
   MAX_CUSTOM_FIELD_SELECT_OPTIONS,
@@ -95,11 +96,12 @@ function buildClause(
   const value = filterValue(def, raw);
   switch (operator) {
     case 'contains':
-      // Prisma emits LIKE for JSON text. Match the literal input, including LIKE metacharacters.
+      // Prisma emits (I)LIKE for JSON text. Match the literal input, including LIKE metacharacters.
       return {
         custom_fields: {
           path,
-          string_contains: raw.replace(/[\\%_]/g, '\\$&'),
+          string_contains: escapeLike(raw),
+          mode: 'insensitive',
         },
       };
     case 'gte':
