@@ -110,4 +110,21 @@ describe('InvoiceDraftParties', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)
   })
+
+  it('AUT-3328: refuses an impossible year at each date field', () => {
+    render(<InvoiceDraftParties editor={editorWith({ dueDate: new Date(2126, 11, 1), supplyDate: new Date(1926, 0, 1) })} />)
+
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      deSales.invoices.draft.dateNotes.outOfRange,
+      deSales.invoices.draft.dateNotes.outOfRange,
+    ])
+  })
+
+  it('AUT-3328: hints at unusual dates without refusing them', () => {
+    render(<InvoiceDraftParties editor={editorWith({ dueDate: inDays(200), supplyDate: inDays(3) })} />)
+
+    expect(screen.getByText(deSales.invoices.draft.dateNotes.dueFar)).toBeInTheDocument()
+    expect(screen.getByText(deSales.invoices.draft.dateNotes.supplyFuture)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

@@ -86,7 +86,8 @@ const mockInvoice = {
     last_name: 'Lovelace',
     email: 'ada@example.com',
   },
-  date: '2026-09-21T00:00:00.000Z',
+  // Today, so the default supply date never counts as unusual (AUT-3328).
+  date: new Date().toISOString(),
   due_date: '2026-10-05T00:00:00.000Z',
   total_net: '1',
   total_tax: '0.2',
@@ -1192,7 +1193,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       renderPage()
 
       fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.supplyDateTo), {
-        target: { value: '01.01.2020' },
+        target: { value: '20.09.2025' },
       })
 
       expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)

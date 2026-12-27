@@ -3506,6 +3506,17 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DATES_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "INVOICE_DISCOUNT_INVALID": {
       "public": true,
       "params": []

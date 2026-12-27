@@ -20242,6 +20242,8 @@ export interface components {
             blockOverrideReason?: string;
             /** @description Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED. */
             dropUnbilledQuantity?: boolean;
+            /** @description Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED. */
+            confirmUnusualDates?: boolean;
         };
         BillableOrderDto: {
             id: string;

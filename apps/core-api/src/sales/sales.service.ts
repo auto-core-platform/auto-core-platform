@@ -27,6 +27,7 @@ import {
   draftCustomerPaysImmediately,
   resolveDueDateUpdate,
 } from './helpers/invoice-due-date.helpers.js';
+import { assertInvoiceDaysInRange } from './helpers/invoice-date-plausibility.js';
 import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
 import {
   lockDraftInvoice,
@@ -106,6 +107,7 @@ export class SalesService {
       );
     }
 
+    assertInvoiceDaysInRange(invoiceData);
     assertInvoiceItemsValid(
       items,
       allowedInvoiceTaxRates(
@@ -205,6 +207,7 @@ export class SalesService {
             invoice,
             {
               override: options,
+              confirmUnusualDates: options?.confirmUnusualDates,
               dropUnbilledQuantity: options?.dropUnbilledQuantity,
               userRole: authUser?.role,
               userId: authUser?.userId,

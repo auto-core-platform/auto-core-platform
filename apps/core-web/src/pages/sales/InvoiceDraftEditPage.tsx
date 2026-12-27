@@ -32,6 +32,7 @@ import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
 import { invoiceFinalizeBlockReason } from "./invoice-draft-finalize-block"
+import { unusualInvoiceDates } from "@/lib/invoice-date-plausibility"
 import { dueDatePayload } from "@/lib/invoice-due-date"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
@@ -174,7 +175,9 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
     paused: hasPendingUndo,
     readOnly,
   })
+  const unusualDates = unusualInvoiceDates(editor)
   const finalize = useInvoiceFinalize({
+    confirmUnusualDates: unusualDates.length > 0,
     invoiceId,
     hasCustomer: Boolean(editor.customer),
     autosave,
@@ -272,6 +275,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         errorSettingsPath={finalize.errorSettingsPath}
         onConfirm={finalize.confirm}
         unbilledLines={finalize.unbilledLines}
+        unusualDates={unusualDates}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}
         isOwner={isLegacyOwner(activeRole)}

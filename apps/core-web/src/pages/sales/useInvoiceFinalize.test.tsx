@@ -45,7 +45,9 @@ const renderFinalize = ({
   hasCustomer = true,
   autosave = autosaveWith(),
   updateMutateAsync = vi.fn(),
+  confirmUnusualDates,
 }: {
+  confirmUnusualDates?: boolean
   hasCustomer?: boolean
   autosave?: Autosave
   updateMutateAsync?: ReturnType<typeof vi.fn>
@@ -64,6 +66,7 @@ const renderFinalize = ({
         autosave,
         buildPayload: () => ({ customerId: 'cust-1', items: [], notes: undefined }),
         updateInvoiceMutation: { mutateAsync: updateMutateAsync } as unknown as UpdateMutation,
+        confirmUnusualDates,
       }),
     { wrapper },
   )
@@ -73,6 +76,18 @@ describe('useInvoiceFinalize', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockFinalize(vi.fn())
+  })
+
+  it('AUT-3328: confirms the unusual dates the dialog named', async () => {
+    const finalizeMutateAsync = vi.fn().mockResolvedValue({ id: 'inv-1', status: 'FINALIZED', invoice_number: 'RE-1' })
+    mockFinalize(finalizeMutateAsync)
+    const { result } = renderFinalize({ confirmUnusualDates: true })
+
+    act(() => result.current.confirm())
+
+    await waitFor(() =>
+      expect(finalizeMutateAsync).toHaveBeenCalledWith({ invoiceId: 'inv-1', confirmUnusualDates: true }),
+    )
   })
 
   it('opens the dialog and closes it again when it is dismissed', () => {

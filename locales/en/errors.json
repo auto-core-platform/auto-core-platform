@@ -815,6 +815,8 @@
     "INVOICE_ALREADY_PAID": "Invoice already paid.",
     "INVOICE_BILL_TO_CHANGED": "The bill-to customer of the order changed after the draft was created. Create the draft again.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Branded invoice issuance is disabled in this environment. Finalize will work after operations enable the invoice branding writer.",
+    "INVOICE_DATES_UNCONFIRMED": "Unusual dates. Check them and issue again.",
+    "INVOICE_DATE_OUT_OF_RANGE": "A date is more than 5 years back or 1 year ahead. Check the year.",
     "INVOICE_DISCOUNT_INVALID": "The discount type or value is invalid.",
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Discount line item does not belong to this invoice.",
     "INVOICE_DRAFT_COST_BEARER_MISSING": "Other cost bearers have no draft. Discard and recreate.",
