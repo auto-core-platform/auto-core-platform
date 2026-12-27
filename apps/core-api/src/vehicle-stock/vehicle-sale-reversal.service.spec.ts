@@ -64,6 +64,7 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
     vehiclePurchaseBill: { findMany: jest.fn<AnyFn>().mockResolvedValue([]) },
     vehicleLedgerEntry: {
       findFirst: jest.fn<AnyFn>().mockResolvedValue({ id: 'ledger-sale-1' }),
+      findMany: jest.fn<AnyFn>().mockResolvedValue([]),
     },
   };
   const prisma = {

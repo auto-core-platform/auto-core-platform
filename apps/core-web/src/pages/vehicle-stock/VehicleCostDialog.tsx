@@ -7,7 +7,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { guardDateTextSubmit } from '@/components/ui/date-guard'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -29,6 +29,7 @@ export function useCostCategoryLabel(): (category: VehicleCostCategory | 'DEPREC
 }
 
 const EMPTY: VehicleCostFormValues = {
+  kind: 'COST',
   amount: '',
   category: 'REPAIR',
   supplier: '',
@@ -42,8 +43,11 @@ export function VehicleCostDialog({
   vehicleId,
   open,
   onOpenChange,
+  sold = false,
 }: {
   vehicleId: string
+  /** The entry is booked after the sale and counts against it (AUT-3589). */
+  sold?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -72,7 +76,7 @@ export function VehicleCostDialog({
     }
     try {
       await create.mutateAsync(input)
-      toast.success(t('stockDetail.cost.booked'))
+      toast.success(t(input.kind === 'CREDIT' ? 'stockDetail.cost.creditBooked' : 'stockDetail.cost.booked'))
       close(false)
     } catch (error) {
       toast.error(getErrorMessage(error, t('stockDetail.cost.bookFailed')))
@@ -84,8 +88,21 @@ export function VehicleCostDialog({
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>{t('stockDetail.cost.title')}</DialogTitle>
+          {sold ? <DialogDescription>{t('stockDetail.cost.lateHint')}</DialogDescription> : null}
         </DialogHeader>
         <form onSubmit={guardDateTextSubmit(submit)} className="grid gap-4" noValidate>
+          <div className="grid gap-2">
+            <Label htmlFor="cost-kind">{t('stockDetail.cost.kind')}</Label>
+            <Select value={values.kind} onValueChange={(value) => set('kind', value as VehicleCostFormValues['kind'])}>
+              <SelectTrigger id="cost-kind" className="max-sm:min-h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="COST">{t('stockDetail.cost.kinds.COST')}</SelectItem>
+                <SelectItem value="CREDIT">{t('stockDetail.cost.kinds.CREDIT')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="grid gap-2">
             <Label htmlFor="cost-amount">{t('stockDetail.cost.amount')}</Label>
             <Input

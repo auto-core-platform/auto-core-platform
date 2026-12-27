@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import * as vehicleStockApi from '@/api/vehicle-stock'
@@ -213,5 +214,79 @@ describe('StockLedgerPanel buy-back (AUT-3580)', () => {
     )
     expect(screen.queryByText(/^Ankauf /)).toBeNull()
     expect(screen.getAllByText(types.PURCHASE)).toHaveLength(3)
+  })
+})
+
+describe('StockLedgerPanel cost after the sale and credits (AUT-3589)', () => {
+  const createMutate = vi.fn()
+  afterEach(cleanup)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    role.current = 'ADMIN'
+    createMutate.mockResolvedValue({})
+    vi.mocked(vehicleStockApi.useCreateVehicleCost).mockReturnValue({ mutateAsync: createMutate, isPending: false } as never)
+    vi.mocked(vehicleStockApi.useReverseVehicleCost).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+  })
+  const sold = (entries: unknown[] = baseEntries) =>
+    vehicle({ stock_status: null, sales: [{ id: 's1', sale_number: 'VS-2026-0001', status: 'INVOICED' }], ledger_entries: entries })
+  const openDialog = () => fireEvent.click(screen.getByRole('button', { name: cost.add }))
+  const chooseCredit = () => {
+    fireEvent.click(screen.getByRole('combobox', { name: cost.kind }))
+    fireEvent.click(screen.getByRole('option', { name: cost.kinds.CREDIT }))
+  }
+  const submit = async (amount: string) => {
+    fireEvent.change(screen.getByLabelText(cost.amount), { target: { value: amount } })
+    fireEvent.click(screen.getByRole('button', { name: cost.save }))
+  }
+
+  it('WHEN the car is sold THEN a cost can still be added, with the hint that it counts to the sale, but not cancelled', async () => {
+    renderPanel(sold())
+    expect(screen.queryByRole('button', { name: cost.reverse })).toBeNull()
+    openDialog()
+    expect(screen.getByText(cost.lateHint)).toBeInTheDocument()
+    await submit('250')
+    await waitFor(() => expect(createMutate).toHaveBeenCalledWith(expect.objectContaining({ amount: 250, kind: undefined })))
+  })
+
+  it('WHEN the car is in stock THEN the dialog shows no late hint', () => {
+    renderPanel()
+    openDialog()
+    expect(screen.queryByText(cost.lateHint)).toBeNull()
+  })
+
+  it('WHEN "Gutschrift" is chosen THEN a positive amount is sent as a credit and confirmed as such', async () => {
+    renderPanel()
+    openDialog()
+    chooseCredit()
+    await submit('200')
+    await waitFor(() => expect(createMutate).toHaveBeenCalledWith(expect.objectContaining({ amount: 200, kind: 'CREDIT' })))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(cost.creditBooked))
+  })
+
+  it('WHEN booking the late cost fails (locked period) THEN the dialog stays open and says why', async () => {
+    createMutate.mockRejectedValue(new Error('Periode gesperrt'))
+    renderPanel(sold())
+    openDialog()
+    await submit('250')
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('WHEN costs were booked after the sale THEN they are marked late, with the credit and the sale result named', () => {
+    const row = (id: string, entry_type: string, amount: string, over: Record<string, unknown> = {}) =>
+      ({ id, entry_type, amount, posting_date: '2026-12-05', notes: null, ...over })
+    renderPanel(
+      sold([
+        ...baseEntries,
+        row('sale', 'SALE', '-15000.00'),
+        row('late', 'ADJUSTMENT', '250.00', { cost_category: 'PAINT' }),
+        row('corr', 'COST_OF_SALE_CORRECTION', '250.00', { cost_category: 'PAINT' }),
+        row('credit', 'ADJUSTMENT', '-200.00', { cost_category: 'TRANSPORT' }),
+      ]),
+    )
+    expect(screen.getByText(`${cost.late}: ${cost.categories.PAINT}`)).toBeInTheDocument()
+    expect(screen.getByText(`${cost.saleResult}: ${cost.categories.PAINT}`)).toBeInTheDocument()
+    expect(screen.getByText(`${cost.late}: ${cost.kinds.CREDIT}: ${cost.categories.TRANSPORT}`)).toBeInTheDocument()
+    expect(screen.getByText(cost.categories.REPAIR)).toBeInTheDocument()
   })
 })

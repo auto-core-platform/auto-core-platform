@@ -29609,6 +29609,7 @@ export interface components {
             credit_note_number: string | null;
             credit_note_reversal?: boolean;
             supplier_bill_correction?: boolean;
+            late_cost?: boolean;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -29723,8 +29724,11 @@ export interface components {
             expectedLocationId: string;
         };
         /** @enum {string} */
+        VehicleCostKind: "COST" | "CREDIT";
+        /** @enum {string} */
         BookableVehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
         CreateVehicleCostDto: {
+            kind?: components["schemas"]["VehicleCostKind"];
             /** @description Net amount in EUR, at most two decimals */
             amount: number;
             category: components["schemas"]["BookableVehicleCostCategory"];

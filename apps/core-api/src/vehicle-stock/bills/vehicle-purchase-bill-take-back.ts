@@ -2,8 +2,8 @@ import { Prisma, VehicleLedgerEntryType } from '@prisma/client';
 import type { VehicleLedgerService } from '../vehicle-ledger.service.js';
 
 /**
- * AUT-4605: a sale with a supplier bill entered afterwards is taken back. Its result correction is
- * reversed, and the returned gross difference belongs to the cost of the car again.
+ * AUT-4605, AUT-3589: a sale with a supplier bill or a late cost entered afterwards is taken back. Its
+ * result corrections are reversed, and the returned difference belongs to the cost of the car again.
  */
 export async function reverseSoldBillDifference(
   tx: Prisma.TransactionClient,
@@ -19,7 +19,6 @@ export async function reverseSoldBillDifference(
     where: { tenant_id: tenantId, vehicle_sale_id: sale.id },
     select: { difference: true },
   });
-  if (bills.length === 0) return new Prisma.Decimal(0);
   const rows = await tx.vehicleLedgerEntry.findMany({
     where: {
       tenant_id: tenantId,
@@ -27,7 +26,7 @@ export async function reverseSoldBillDifference(
       entry_type: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
       reversal_of_id: null,
     },
-    select: { id: true, amount: true },
+    select: { id: true, amount: true, cost_category: true },
   });
   for (const row of rows) {
     await ledger.append(
@@ -37,14 +36,17 @@ export async function reverseSoldBillDifference(
         amount: row.amount.negated(),
         vehicleSaleId: sale.id,
         reversalOfId: row.id,
+        costCategory: row.cost_category ?? undefined,
         postingDate: takenBackAt,
         notes: 'Reversed by full credit note (AUT-4605)',
       },
       tx,
     );
   }
-  return bills.reduce(
-    (sum, bill) => sum.add(bill.difference),
-    new Prisma.Decimal(0),
-  );
+  // A bill comes back with its gross difference, a late cost (it has a category) with its amount.
+  const lateCosts = rows.filter((row) => row.cost_category);
+  return [
+    ...bills.map((bill) => bill.difference),
+    ...lateCosts.map((row) => row.amount),
+  ].reduce((sum, value) => sum.add(value), new Prisma.Decimal(0));
 }
