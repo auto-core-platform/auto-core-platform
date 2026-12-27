@@ -29,6 +29,10 @@ import {
   type ImportJobView,
   type SerializedImportJob,
 } from './import-job.serializer.js';
+import {
+  buildImportRowPreviews,
+  type PreviewRow,
+} from './import-row-preview.js';
 import { canOfferUndo, findUndoableJobIds } from './import-undo.helpers.js';
 import { findCurrentOpenItemJobIds } from './legacy-open-item-current.js';
 import { ImportJobStore } from './import-job.store.js';
@@ -256,7 +260,7 @@ export class ImportService {
   ) {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    await this.getJob(jobId);
+    const job = await this.getJob(jobId);
 
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(200, Math.max(1, query.limit ?? 50));
@@ -264,8 +268,20 @@ export class ImportService {
     const where = buildRowsWhere(tenantId, jobId, query);
 
     const [rows, total] = await this.jobStore.findRowsPage(where, skip, limit);
+    const data = rows.map((row) => serializeImportRow(row));
+    const previews = await buildImportRowPreviews(
+      this.prisma,
+      tenantId,
+      {
+        entity_type: job.entity_type,
+        source_system: job.source_system,
+        options: job.options,
+        showChanges: job.status === ImportJobStatus.DRY_RUN_DONE,
+      },
+      data as PreviewRow[],
+    );
     return {
-      data: rows.map((row) => serializeImportRow(row)),
+      data: data.map((row) => ({ ...row, ...previews.get(row.row_no)! })),
       meta: { total, page, limit },
     };
   }

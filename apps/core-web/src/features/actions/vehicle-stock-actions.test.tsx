@@ -6,7 +6,11 @@ import { accessForRole } from '@/access/test-access'
 import { buildPaletteContextSection } from '@/components/global-search/build-palette-context-section'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import type { PaletteContextTranslations } from '@/components/global-search/use-palette-context-translations'
+import { getErrorMessage } from '@/api/api-error'
+import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import errorsDe from '../../../../../locales/de/errors.json'
+import errorsEn from '../../../../../locales/en/errors.json'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { executeEntityAction, filterEntityActions } from './entity-action'
@@ -301,5 +305,19 @@ describe('vehicle stock site change (AUT-3590)', () => {
   it('WHEN the role may not move vehicles THEN the action is not allowed', () => {
     expect(moveSite.isAllowed(accessForRole('TECH'))).toBe(false)
     expect(moveSite.isAllowed(accessForRole('SALES'))).toBe(true)
+  })
+})
+
+describe('AUT-3585: Kaufvertrag without a contract date', () => {
+  it.each([
+    ['de', errorsDe],
+    ['en', errorsEn],
+  ])('names the missing field in %s', async (language, errors) => {
+    i18n.addResourceBundle(language, 'errors', errors, true, true)
+    await i18n.changeLanguage(language)
+    const refusal = { status: 422, data: { code: 'KAUFVERTRAG_CONTRACT_DATE_REQUIRED' } }
+
+    expect(getErrorMessage(refusal)).toBe(errors.codes.KAUFVERTRAG_CONTRACT_DATE_REQUIRED)
+    await i18n.changeLanguage('de')
   })
 })

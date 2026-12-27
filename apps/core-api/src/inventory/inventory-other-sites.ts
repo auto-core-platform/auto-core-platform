@@ -12,40 +12,38 @@ export interface OtherSiteStock {
 interface OtherSitesScope {
   tenantId: string;
   activeSiteId: string;
-  firebaseUid: string | undefined;
   itemId: string;
 }
 
 /**
- * Sellable stock of one item at the user's OTHER member sites (active membership, active site).
- * Staging totes and in-transit locations are excluded; only sites with stock above zero are returned.
- * Display only: it never feeds the availability of the active site.
+ * Sellable stock of one item at the OTHER active sites of the active site's company (legal entity).
+ * Staging totes, in-transit and blocked locations are excluded; only sites with stock above zero are returned.
+ * Only the sum per site leaves this function: no bins, no prices. It never feeds the availability of the active site.
+ * AUT-3563: access is the role gate of the route (`stock.read`), not site membership, so the figure matches the
+ * transfer dialog (`findStockAtSite`). Another company is left out because a transfer cannot cross it.
  */
-export async function findStockAtOtherMemberSites(
+export async function findStockAtOtherCompanySites(
   prisma: PrismaService,
   atpService: AtpService,
   scope: OtherSitesScope,
 ): Promise<OtherSiteStock[]> {
-  if (!scope.firebaseUid) return [];
-  const memberships = await prisma.siteMembership.findMany({
+  const sites = await prisma.site.findMany({
     where: {
       tenant_id: scope.tenantId,
       is_active: true,
-      site_id: { not: scope.activeSiteId },
-      site: { is_active: true },
-      tenantMember: { is_active: true },
-      user: { firebaseUid: scope.firebaseUid },
+      id: { not: scope.activeSiteId },
+      legal_entity: { sites: { some: { id: scope.activeSiteId } } },
     },
-    select: { site: { select: { id: true, code: true, name: true } } },
-    orderBy: { site: { code: 'asc' } },
+    select: { id: true, code: true, name: true },
+    orderBy: { code: 'asc' },
   });
-  if (memberships.length === 0) return [];
+  if (sites.length === 0) return [];
 
   const stocks = await prisma.inventoryStock.findMany({
     where: {
       tenant_id: scope.tenantId,
       catalog_item_id: scope.itemId,
-      site_id: { in: memberships.map((entry) => entry.site.id) },
+      site_id: { in: sites.map((site) => site.id) },
       location: {
         type: {
           notIn: [
@@ -66,7 +64,7 @@ export async function findStockAtOtherMemberSites(
   });
 
   const result: OtherSiteStock[] = [];
-  for (const { site } of memberships) {
+  for (const site of sites) {
     const available = availableAtSite(
       atpService,
       scope.tenantId,

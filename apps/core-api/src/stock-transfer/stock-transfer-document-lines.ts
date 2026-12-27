@@ -54,7 +54,10 @@ export function suggestSplit(
 
 /** Bins to pick from for approved lines that no single bin covers; only the pick list of an approved transfer. */
 export async function suggestPickSplits(
-  client: Pick<Prisma.TransactionClient, 'inventoryStock'>,
+  client: Pick<
+    Prisma.TransactionClient,
+    'inventoryStock' | 'stockTransferReservation'
+  >,
   tenantId: string,
   transfer: StockTransferWithSitesAndLines,
   kind: StockTransferDocumentKind,
@@ -72,6 +75,7 @@ export async function suggestPickSplits(
     tenantId,
     transfer.from_site_id,
     [...new Set(lines.map((line) => line.catalog_item_id))],
+    transfer.id,
   );
   for (const line of lines) {
     const shares = suggestSplit(

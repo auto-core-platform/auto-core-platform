@@ -1,4 +1,8 @@
-import { Prisma, VehicleLedgerEntryType } from '@prisma/client';
+import {
+  Prisma,
+  VehicleCostCategory,
+  VehicleLedgerEntryType,
+} from '@prisma/client';
 import { DATEV_ALLOCATION_RULES } from './accounting-export-allocation-rules.js';
 import {
   buildVehicleCostCandidate,
@@ -30,6 +34,7 @@ function entry(
     vehicle_id: 'vehicle-1',
     vehicle: { vin: 'VIN1', site_id: 'site-1' },
     vehicle_sale: null,
+    cost_category: null,
     ...extra,
   };
 }
@@ -53,6 +58,21 @@ const booking = (candidate: ReturnType<typeof buildVehicleCostCandidate>) =>
   ]);
 
 describe('buildVehicleCostCandidate (AUT-4528)', () => {
+  it.each([
+    ['a late cost (AUT-3589)', VehicleCostCategory.PAINT, 'Nachtrag'],
+    ['a supplier bill', null, 'Abgleich'],
+  ])('names the result correction of %s', (_case, category, word) => {
+    const candidate = buildVehicleCostCandidate(
+      entry(VehicleLedgerEntryType.COST_OF_SALE_CORRECTION, 250, {
+        ...sale(1000),
+        cost_category: category,
+      }),
+      CYCLE,
+      RULES,
+    );
+    expect(candidate.rows[0].bookingText).toBe(`FZ FA-1 Verkauf FV-1 ${word}`);
+  });
+
   it('debits the stock account for own work and external cost against their contra accounts', () => {
     expect(
       booking(

@@ -20,6 +20,7 @@ import {
   createCounterPartReturnAction,
 } from '../counter-part-actions'
 import {
+  createSalesOrderDiscountAllAction,
   createSalesOrderFinishAction,
   createSalesOrderRemoveLineAction,
   createSalesOrderChangeCustomerAction,
@@ -31,6 +32,7 @@ import {
   createSalesOrderReturnAction,
   createSalesOrderRowActions,
 } from '../sales-order-row-actions'
+import { createSalesQuoteActions } from '../sales-quote-actions'
 import { createSalesOrderPrintActions } from '../sales-order-print-actions'
 
 const t = ((key: string) => key) as TFunction<'sales'>
@@ -54,7 +56,9 @@ export const registeredSalesActions = () => [
   createSalesOrderRemoveLineAction(t),
   createSalesOrderChangeCustomerAction(t),
   createSalesOrderRetrySaveAction(t),
+  createSalesOrderDiscountAllAction(t),
   ...createSalesOrderRowActions(t),
+  ...createSalesQuoteActions(t),
   ...createSalesOrderPrintActions(t),
   createSalesOrderSaveOwnChangesAction(t),
   ...Object.values(invoiceDetailActions(t)),

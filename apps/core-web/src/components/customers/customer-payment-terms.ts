@@ -33,3 +33,15 @@ export function isValidCreditLimit(value: unknown): boolean {
   if (value === null || value === undefined || value === '') return true
   return /^\d{1,10}([.,]\d{1,2})?$/.test(String(value).trim())
 }
+
+/** Form value of the parts discount: blank is none; comma and point both separate the decimals. */
+export function toDiscountPercent(value: unknown, isEdit: boolean): number | null | undefined {
+  return toCreditLimit(value, isEdit)
+}
+
+/** 0 to 100 percent with up to two decimals, or blank. */
+export function isValidDiscountPercent(value: unknown): boolean {
+  if (value === null || value === undefined || value === '') return true
+  const text = String(value).trim().replace(',', '.')
+  return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 100
+}

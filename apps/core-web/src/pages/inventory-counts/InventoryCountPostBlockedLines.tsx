@@ -7,10 +7,11 @@ import { formatSignedCurrency } from './InventoryCountDifferenceSummary'
 
 type BlockingOrder = InventoryCountPostingPreview['blocked'][number]['orders'][number]
 
-/** Page and label per kind of order holding the stock. */
+/** Page and label per kind of order or transfer holding the stock. */
 const ORDER_KINDS = {
   WORKSHOP: { path: APP_ROUTE_PATHS.workshopOrderDetail, label: 'inventoryCounts.post.orderWorkshop' },
   SALES: { path: APP_ROUTE_PATHS.salesOrderDetail, label: 'inventoryCounts.post.orderSales' },
+  TRANSFER: { path: APP_ROUTE_PATHS.stockTransferDetail, label: 'inventoryCounts.post.orderTransfer' },
 } as const
 
 function OrderLink({ order }: { order: BlockingOrder }) {

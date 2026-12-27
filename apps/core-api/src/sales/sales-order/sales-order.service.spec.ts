@@ -44,6 +44,7 @@ function foundSalesOrder(
     notes: null,
     cancel_reason: null,
     cancelled_at: null,
+    quote_valid_until: null,
     follow_up_of_id: null,
     follow_up_of: null,
     follow_ups: [],
@@ -72,6 +73,7 @@ function foundSalesOrder(
       contact_email_ok: false,
       preferred_language: null,
       vat_flat_rate_farmer: false,
+      parts_discount_percent: null,
       legacy_restricted_at: null,
       legacy_restricted_reason: null,
       block_level: 'NONE',
@@ -1278,7 +1280,7 @@ describe('SalesOrderService', () => {
     },
   );
 
-  it('deletes sales order only when it is DRAFT and has no invoice, after releasing its picks', async () => {
+  it('deletes a draft or an open quote without invoice, after releasing its picks', async () => {
     mockPrisma.$transaction.mockImplementation(async (callback: any) =>
       callback(transactionContext),
     );
@@ -1294,7 +1296,7 @@ describe('SalesOrderService', () => {
       where: {
         id: 'so-1',
         tenant_id: 'tenant-1',
-        status: SalesOrderStatus.DRAFT,
+        status: { in: [SalesOrderStatus.DRAFT, SalesOrderStatus.QUOTE] },
         invoice: null,
       },
     });

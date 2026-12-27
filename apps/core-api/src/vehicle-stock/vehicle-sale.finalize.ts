@@ -4,7 +4,6 @@ import {
   type DefaultRevenueGroups,
   type RevenueGroupRef,
 } from '../finance/default-revenue-groups.helpers.js';
-import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import {
   ConflictException,
   NotFoundException,
@@ -33,6 +32,8 @@ import {
   assertFinalizableTradeIn,
 } from './vehicle-sale.guards.js';
 import { buildMarginSaleInvoiceLines } from './vehicle-trade-in.js';
+import type { DisplayLanguage } from '../common/i18n/display-language.js';
+import { vehicleInvoiceDescription } from './vehicle-sale-invoice-texts.js';
 import { buildSaleLineInvoice } from './lines/vehicle-sale-line.invoice.js';
 import { extraLines, type SaleLine } from './lines/vehicle-sale-line.rules.js';
 
@@ -85,7 +86,10 @@ export async function findSaleForFinalize(
     },
   });
   if (!sale) {
-    throw new NotFoundException(`Vehicle sale ${id} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_SALE_NOT_FOUND',
+      message: `Vehicle sale ${id} not found`,
+    });
   }
   return sale;
 }
@@ -129,7 +133,10 @@ export async function findLockedDraftForFinalize(
     },
   });
   if (!lockedSale) {
-    throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_STATE_CHANGED',
+      message: SALE_STATE_CHANGED_MESSAGE,
+    });
   }
   return lockedSale;
 }
@@ -193,9 +200,10 @@ export async function assignInvoiceNumber(
     data: { invoice_number: invoiceNumber },
   });
   if (invoiceNumberUpdate.count !== 1) {
-    throw new ConflictException(
-      'Invoice was already transitioned by another request',
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_INVOICE_CHANGED',
+      message: 'Invoice was already transitioned by another request',
+    });
   }
   return invoiceNumber;
 }
@@ -241,17 +249,6 @@ export function buildFinalizeFigures(
     taxRate: salesTaxRate,
     vat,
     net: sale.sale_price.sub(vat),
-    // An unknown model year is left out, never printed as 0 (AUT-4384).
-    description: [
-      knownVehicleYear(sale.vehicle.year),
-      sale.vehicle.make,
-      sale.vehicle.model,
-      'VIN',
-      sale.vehicle.vin ?? '',
-    ]
-      .filter((part) => part !== null)
-      .join(' ')
-      .trim(),
     margin: tax.standard
       ? undefined
       : {
@@ -304,31 +301,32 @@ function buildSaleItems(input: {
     standard: boolean;
     net: Prisma.Decimal;
     taxRate: Prisma.Decimal;
-    description: string;
   };
+  /** The car as the invoice names it. */
+  description: string;
   salePrice: Prisma.Decimal;
   groups: DefaultRevenueGroups;
   lines: readonly SaleLine[];
 }) {
-  const { figures, salePrice, groups } = input;
+  const { figures, description, salePrice, groups } = input;
   if (figures.standard && extraLines(input.lines).length > 0) {
     return buildSaleLineInvoice({
       lines: input.lines,
-      vehicleDescription: figures.description,
+      vehicleDescription: description,
       taxRate: figures.taxRate,
       groups,
     });
   }
   const items = figures.standard
     ? standardSaleLines({
-        description: figures.description,
+        description,
         net: figures.net,
         gross: salePrice,
         taxRate: figures.taxRate,
         revenueGroup: groups.vehicle_standard ?? null,
       })
     : buildMarginSaleInvoiceLines({
-        vehicleDescription: figures.description,
+        vehicleDescription: description,
         salePrice,
         taxRate: figures.taxRate,
         revenueGroup: groups.vehicle_margin ?? null,
@@ -340,7 +338,7 @@ export function buildVehicleSaleInvoiceData(input: {
   tenantId: string;
   posted: Pick<
     FinalizeSale,
-    'customer_id' | 'vehicle_id' | 'id' | 'handed_over_at'
+    'customer_id' | 'vehicle_id' | 'id' | 'handed_over_at' | 'vehicle'
   > &
     Partial<Pick<FinalizeSale, 'tax_case' | 'tax_case_evidence'>>;
   ownership: { siteId: string; legalEntityId: string };
@@ -351,15 +349,22 @@ export function buildVehicleSaleInvoiceData(input: {
     net: Prisma.Decimal;
     vat: Prisma.Decimal;
     taxRate: Prisma.Decimal;
-    description: string;
   };
+  /** The language of the invoice document (AUT-3584). */
+  language: DisplayLanguage;
   salePrice: Prisma.Decimal;
   /** AUT-2595: default revenue groups of the finance settings; empty without one. */
   groups: DefaultRevenueGroups;
   /** AUT-4545: lines of a standard sale; without further lines the sale is one price. */
   lines: readonly SaleLine[];
 }) {
-  const { items, totals, nonRevenueTotal } = buildSaleItems(input);
+  const { items, totals, nonRevenueTotal } = buildSaleItems({
+    ...input,
+    description: vehicleInvoiceDescription(
+      input.posted.vehicle,
+      input.language,
+    ),
+  });
   const supplyDate = handoverSupplyDate(input.posted.handed_over_at);
   return {
     tenant_id: input.tenantId,

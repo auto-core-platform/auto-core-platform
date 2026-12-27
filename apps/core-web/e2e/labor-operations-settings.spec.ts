@@ -151,6 +151,8 @@ async function mockOperations(
     async (route) => {
       const body = route.request().postDataJSON() as {
         hourlyRate: number;
+        includeRates?: number[];
+        validFrom: string;
         search?: string;
         dryRun?: boolean;
       };
@@ -158,9 +160,24 @@ async function mockOperations(
         (entry) =>
           entry.isActive && (!body.search || entry.code.includes(body.search)),
       );
+      // Like the API: without includeRates only the most frequent rate changes.
+      const rates = [...new Set(hits.map((entry) => entry.hourlyRate))];
+      const countOf = (rate: number) =>
+        hits.filter((entry) => entry.hourlyRate === rate).length;
+      const standardRate = [...rates].sort((a, b) => countOf(b) - countOf(a))[0];
+      const included = body.includeRates ?? [standardRate];
       const changed = hits.filter(
-        (entry) => entry.hourlyRate !== body.hourlyRate,
+        (entry) =>
+          included.includes(entry.hourlyRate) &&
+          entry.hourlyRate !== body.hourlyRate,
       );
+      const groups = rates.sort().map((oldRate) => ({
+        oldRate,
+        newRate: body.hourlyRate,
+        operationCount: countOf(oldRate),
+        categoryCount: 0,
+        selected: included.includes(oldRate),
+      }));
       if (!body.dryRun)
         changed.forEach((entry) => (entry.hourlyRate = body.hourlyRate));
       await route.fulfill({
@@ -169,6 +186,12 @@ async function mockOperations(
         body: JSON.stringify({
           count: hits.length,
           changedCount: changed.length,
+          skippedFixedPriceCount: 0,
+          categoryCount: 0,
+          plannedCount: 0,
+          validFrom: body.validFrom,
+          standardRate,
+          groups,
           applied: !body.dryRun,
         }),
       });
@@ -198,7 +221,8 @@ async function expectDialogControlsTouchSized(page: Page, width: number) {
     .click();
   const dialog = page.getByRole('dialog', { name: t.bulk.title });
   await expect(dialog).toBeVisible();
-  const controls = dialog.locator('button:visible, input:visible');
+  // Checkboxes keep a 16px box with a 44px hit area (AUT-2341), so their label rows are measured instead.
+  const controls = dialog.locator('button:visible:not([role="checkbox"]), input:visible, select:visible');
   const count = await controls.count();
   expect(count).toBeGreaterThan(2);
   for (let index = 0; index < count; index += 1) {
@@ -289,32 +313,36 @@ test.describe('AUT-2143: labor operations settings', () => {
     });
   });
 
-  test('WHEN the bulk rate is entered THEN the preview shows the count; applying updates all', async ({
+  test('WHEN the bulk rate is entered THEN old and new rates show; applying keeps the special rate', async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 375, height: 812 });
     const errors = trackErrors(page);
     await mockSettings(page);
-    await mockOperations(page, seeded);
+    await mockOperations(page, [...seeded, op('o4', 'ELE-001', 'Elektrikdiagnose', 140)]);
     await openSection(page);
     const section = page.getByTestId('labor-operations-section');
 
     await section.getByRole('button', { name: t.bulk.open }).click();
     const dialog = page.getByRole('dialog', { name: t.bulk.title });
     await dialog.getByLabel(t.bulk.rate).fill('105');
-    await expect(dialog.getByTestId('labor-bulk-preview')).toContainText(
-      '2 Positionen, 2 ändern sich auf € 105,00',
-    );
-    await testInfo.attach('aut-2143-bulk-rate-preview-de-1280', {
+    const preview = dialog.getByTestId('labor-bulk-preview');
+    await expect(preview).toContainText('3 Positionen, 2 ändern sich');
+    await expect(preview).toContainText('€ 95,00 → € 105,00');
+    await expect(preview).toContainText('€ 140,00 bleibt');
+    await expectNoPageScroll(page);
+    await preview.scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-3443-bulk-rate-preview-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
     await dialog.getByRole('button', { name: t.bulk.apply }).click();
     await expect(dialog).toBeHidden();
-    for (const row of await section.getByTestId('labor-operation-row').all())
-      await expect(row).toContainText('105,00');
+    const rows = section.getByTestId('labor-operation-row');
+    await expect(rows.filter({ hasText: 'BRK-003' })).toContainText('105,00');
+    await expect(rows.filter({ hasText: 'ELE-001' })).toContainText('140,00');
     expect(errors).toEqual([]);
-    await testInfo.attach('aut-2143-bulk-rate-applied-de-1280', {
+    await testInfo.attach('aut-3443-special-rate-kept-de-375', {
       body: await section.screenshot(),
       contentType: 'image/png',
     });

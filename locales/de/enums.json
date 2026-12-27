@@ -165,7 +165,10 @@
     "COUNTING": "In Zählung",
     "ALL": "Alle",
     "PURCHASE_DRAFT": "Ankauf-Entwurf",
-    "DISPOSAL_REVERTED": "Wieder aufgenommen"
+    "DISPOSAL_REVERTED": "Wieder aufgenommen",
+    "QUOTE": "Angebot",
+    "QUOTE_EXPIRED": "Abgelaufen",
+    "QUOTE_REJECTED": "Abgelehnt"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"
@@ -826,6 +829,48 @@
     "no": "Nein"
   },
   "auditFieldByEntity": {
+    "marginrule": {
+      "name": "Name",
+      "priority": "Priorität",
+      "brand_id": "Marke",
+      "revenue_group_id": "Erlösgruppe",
+      "cost_min": "EK ab",
+      "cost_max": "EK bis",
+      "markup_percent": "Aufschlag (%)",
+      "use_supplier_rrp": "UVP des Lieferanten",
+      "rounding": "Rundung",
+      "is_active": "Aktiv"
+    },
+    "revenuegroup": {
+      "name": "Name",
+      "tax_rate": "Steuersatz (%)",
+      "account_number": "Konto",
+      "is_default": "Standard",
+      "is_active": "Aktiv"
+    },
+    "laborcategory": {
+      "name": "Name",
+      "description": "Beschreibung",
+      "sort_order": "Reihenfolge",
+      "parent_id": "Übergeordnet",
+      "default_hourly_rate": "Stundensatz",
+      "default_internal_cost_rate": "Interner Kostensatz",
+      "is_active": "Aktiv"
+    },
+    "legalentityaccountingprofile": {
+      "version": "Version",
+      "is_enabled": "Aktiv",
+      "profile_code": "Profil",
+      "format_version": "Formatversion",
+      "chart": "Kontenrahmen",
+      "account_length": "Kontenlänge",
+      "advisor_number": "Beraternummer",
+      "client_number": "Mandantennummer",
+      "fiscal_year_start_month": "Beginn Wirtschaftsjahr",
+      "default_debtor_account": "Sammelkonto Debitoren",
+      "serializer_params": "Exportparameter",
+      "mapping_rules": "Kontozuordnung"
+    },
     "customer": {
       "type": "Kundentyp"
     },
@@ -921,6 +966,12 @@
     "DIRECTION": "Soll/Haben"
   },
   "auditValueByField": {
+    "rounding": {
+      "NONE": "Keine Rundung",
+      "ROUND_90": "Auf .90",
+      "ROUND_99": "Auf .99",
+      "WHOLE_EURO": "Voller Euro"
+    },
     "moved_to_cost_bearer": {
       "GOODWILL": "Kulanz",
       "INTERNAL": "Intern"

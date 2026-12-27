@@ -26,10 +26,12 @@ export function useMoveVehicleSite(vehicleId: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       }),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all }),
-        queryClient.invalidateQueries({ queryKey: vehicleKeys.all }),
-      ]),
+    onSuccess: () => {
+      // The detail endpoint answers for the active site only, so the old record would survive a failed refetch.
+      queryClient.removeQueries({ queryKey: vehicleStockKeys.detail(vehicleId) })
+      // Not awaited: queries of the car that now 404 must not hold up leaving the page.
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+      void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
+    },
   })
 }

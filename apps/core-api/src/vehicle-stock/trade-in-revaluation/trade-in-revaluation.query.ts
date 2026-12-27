@@ -37,7 +37,10 @@ export async function loadTradeInSale(
     },
   });
   if (!sale) {
-    throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_SALE_NOT_FOUND',
+      message: `Vehicle sale ${saleId} not found`,
+    });
   }
   const purchase = sale.trade_in_purchase_id
     ? await db.vehiclePurchase.findFirst({

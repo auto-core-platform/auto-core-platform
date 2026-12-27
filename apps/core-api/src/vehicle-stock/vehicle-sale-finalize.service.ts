@@ -25,6 +25,7 @@ import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commi
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { netAmountDue, tradeInOffset } from './vehicle-trade-in.js';
+import { loadSaleDocumentLanguage } from './vehicle-sale-invoice-texts.js';
 import { settleWithTradeIn } from './vehicle-sale-trade-in-settlement.js';
 import { loadTradeInCredit } from './loan/vehicle-loan.queries.js';
 import {
@@ -427,6 +428,12 @@ export class VehicleSaleFinalizeService {
     // AUT-4601: only the seller's part of the trade-in value lowers what is still open.
     const credit = await loadTradeInCredit(tx, tenantId, tradeIn);
 
+    const language = await loadSaleDocumentLanguage(
+      tx,
+      tenantId,
+      posted.customer,
+    );
+
     // Money paid for the customer is owed too, although it is no part of the price (AUT-4550).
     const amountDue = netAmountDue(amountToPay(sale), credit);
     const invoice = await tx.invoice.create({
@@ -437,6 +444,7 @@ export class VehicleSaleFinalizeService {
         invoiceDate,
         dueDate,
         figures,
+        language,
         salePrice: sale.sale_price,
         groups: await loadDefaultRevenueGroups(tx, tenantId),
         lines: locked.lines,
@@ -462,7 +470,7 @@ export class VehicleSaleFinalizeService {
       lockInvoiceRow: false,
       inKindOffset:
         tradeIn && credit
-          ? tradeInOffset({ ...tradeIn, purchase_price: credit })
+          ? tradeInOffset({ ...tradeIn, purchase_price: credit }, language)
           : undefined,
       depositPaid: deposit ? depositPaidLine(deposit) : undefined,
     });
@@ -664,7 +672,10 @@ export class VehicleSaleFinalizeService {
       },
     });
     if (stockGuard.count === 0) {
-      throw new ConflictException('Vehicle is no longer sellable');
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_VEHICLE_NOT_SELLABLE',
+        message: 'Vehicle is no longer sellable',
+      });
     }
     // The buyer becomes the OWNER; on a leasing sale the driver is the main contact, so reminders reach them.
     // The parties of the previous holder end with the sale unless kept (AUT-4697).

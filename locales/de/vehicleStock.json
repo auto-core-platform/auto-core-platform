@@ -169,11 +169,18 @@
       "bookFailed": "Kosten konnten nicht gebucht werden.",
       "reverse": "Stornieren",
       "reverseTitle": "Kostenbuchung stornieren?",
-      "reverseDescription": "Die Kostenbasis sinkt wieder um diesen Betrag. Es entsteht eine Gegenbuchung im Journal.",
+      "reverseDescription": "Die Kostenbasis wird um diese Buchung berichtigt. Es entsteht eine Gegenbuchung im Journal.",
       "keep": "Behalten",
       "reversed": "Kosten storniert.",
       "reverseFailed": "Kosten konnten nicht storniert werden.",
-      "reversal": "Storno"
+      "reversal": "Storno",
+      "kind": "Buchung",
+      "late": "Nachträglich",
+      "saleResult": "Verkaufsergebnis",
+      "lateHintLabel": "Nachträglich erfasste Kosten",
+      "lateHint": "Zählt zum Verkauf. Rechnung und USt bleiben.",
+      "creditBooked": "Gutschrift gebucht.",
+      "kinds": { "COST": "Kosten", "CREDIT": "Gutschrift" }
     }
   },
   "purchase": {
@@ -509,6 +516,17 @@
       "actualValueHintAria": "Hinweis zum tatsächlichen Wert",
       "actualValueHint": "Nur ändern, wenn der Gebrauchte weniger wert ist als die Anrechnung. Der Kunde zahlt gleich viel; die Differenz-USt rechnet mit diesem Wert.",
       "actualValueInvalid": "Tatsächlicher Wert: mehr als 0, höchstens die Anrechnung.",
+      "validation": {
+        "allowanceRequired": "Anrechnung größer als 0 eingeben.",
+        "allowanceDecimals": "Anrechnung: höchstens zwei Nachkommastellen.",
+        "allowanceAbovePrice": "Die Anrechnung darf den Verkaufspreis nicht übersteigen.",
+        "vinInvalid": "Die FIN braucht 17 Zeichen, ohne I, O oder Q.",
+        "makeModelRequired": "Marke und Modell der Inzahlungnahme eingeben.",
+        "yearInvalid": "Gültiges Baujahr eingeben.",
+        "mileageInvalid": "Kilometerstand: ganze Zahl ab 0 eingeben.",
+        "firstRegistrationFuture": "Die Erstzulassung darf nicht in der Zukunft liegen."
+      },
+      "finalizeBlocked": "Inzahlungnahme unvollständig: korrigieren oder entfernen.",
       "vin": "FIN",
       "make": "Marke",
       "model": "Modell",
@@ -833,7 +851,8 @@
     },
     "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}",
     "creditReversalRow": "Storno {{credit}} zu {{invoice}}",
-    "supplierBillRow": "Lieferantenrechnung zu {{invoice}}"
+    "supplierBillRow": "Lieferantenrechnung zu {{invoice}}",
+    "lateCostRow": "Kosten-Nachtrag zu {{invoice}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",

@@ -64,6 +64,8 @@ export type ResolvePartsPriceInput = {
   group: PriceGroup | null;
   day: string;
   costBearer?: CostBearer | null;
+  /** AUT-3381: fixed percentage of the deciding customer; applies when no group rule matches. */
+  customerDiscountPercent?: Prisma.Decimal | null;
   manualPrice?: Prisma.Decimal | null;
   packagePrice?: Prisma.Decimal | null;
 };
@@ -160,6 +162,28 @@ function result(
   };
 }
 
+/** Somebody else pays warranty, goodwill and internal lines: the customer's discount does not apply. */
+function fixedDiscount(input: ResolvePartsPriceInput) {
+  const ownBill = !input.costBearer || input.costBearer === CostBearer.CUSTOMER;
+  return ownBill ? positive(input.customerDiscountPercent) : null;
+}
+
+/** No rule matched: the sales price, less the customer's fixed discount. A missing price gets no discount. */
+function commonPrice(
+  input: ResolvePartsPriceInput,
+  skipped: ResolvedPartsPrice['skipped'],
+): ResolvedPartsPrice {
+  const salesPrice = positive(input.part.salesPrice);
+  const discount = salesPrice ? fixedDiscount(input) : null;
+  return result(input.part, {
+    unitPrice: salesPrice ?? ZERO,
+    discountPercent: discount ?? ZERO,
+    source: discount ? 'CUSTOMER_DISCOUNT' : 'COMMON_PRICE',
+    noPrice: !salesPrice,
+    skipped,
+  });
+}
+
 /** The first rule by sequence that matches and can calculate wins; goodwill and no group give the sales price. */
 export function resolvePartsPrice(
   input: ResolvePartsPriceInput,
@@ -198,11 +222,5 @@ export function resolvePartsPrice(
       skipped,
     });
   }
-  const salesPrice = positive(part.salesPrice);
-  return result(part, {
-    unitPrice: salesPrice ?? ZERO,
-    source: 'COMMON_PRICE',
-    noPrice: !salesPrice,
-    skipped,
-  });
+  return commonPrice(input, skipped);
 }

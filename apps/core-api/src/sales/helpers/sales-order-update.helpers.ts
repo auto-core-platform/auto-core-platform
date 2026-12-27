@@ -30,12 +30,16 @@ import {
   SALES_ORDER_CANCELLED_MESSAGE,
   SALES_ORDER_CLOSED_STATUSES,
 } from './sales-order-cancel.helpers.js';
+import { salesQuoteNotOpen } from './sales-quote.helpers.js';
 import { assertSalesOrderVersionCurrent } from './sales-order-stale.helpers.js';
 
 export const SALES_ORDER_NEXT_STATUS: Record<
   SalesOrderStatus,
   SalesOrderStatus[]
 > = {
+  // Left only through the quote endpoints (AUT-3370).
+  [SalesOrderStatus.QUOTE]: [],
+  [SalesOrderStatus.QUOTE_REJECTED]: [],
   [SalesOrderStatus.DRAFT]: [SalesOrderStatus.CONFIRMED],
   [SalesOrderStatus.CONFIRMED]: [SalesOrderStatus.IN_PROGRESS],
   [SalesOrderStatus.IN_PROGRESS]: [SalesOrderStatus.COMPLETED],
@@ -146,6 +150,9 @@ export function assertSalesOrderContentEditable(
   if (!touchesSalesOrderContent(order, dto)) return;
   if (order.status === SalesOrderStatus.CANCELLED) {
     throw cancelledLockedConflict();
+  }
+  if (order.status === SalesOrderStatus.QUOTE_REJECTED) {
+    throw salesQuoteNotOpen();
   }
   if (order.status === SalesOrderStatus.INVOICED || !!order.invoice) {
     throw invoicedLockedConflict();

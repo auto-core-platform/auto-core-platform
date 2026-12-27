@@ -2,7 +2,7 @@ import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { salesOrderMobileDetail, useSalesOrderListState } from '@/api/sales-order-list'
 import { Button } from '@/components/ui/button'
-import { Plus } from 'lucide-react'
+import { FileText, Plus } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import { canCreateSalesOrder } from '@/features/actions/action-role-predicates'
 import { Link } from 'react-router-dom'
@@ -29,14 +29,26 @@ import { DASHBOARD_WIDGET_SOURCE_SALES_ORDERS } from '@/features/dashboard-widge
 import { formatDate } from '@/lib/format'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PageLoader } from '@/components/ui/PageLoader'
+import { salesOrderDisplayStatus } from './sales-quote'
 import { vehicleOptionLabel } from './sales-order-form'
 import { useSalesLocaleReady } from './useSalesOrderActions'
 import { useSalesOrderListRowBehaviour } from './useSalesOrderListRowBehaviour'
 
-const OPEN_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'] as const
-const SINGLE_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED'] as const
+// `QUOTE` means a still valid quote; the server finds expired ones only by `QUOTE_EXPIRED`.
+const OPEN_STATUSES = ['QUOTE', 'DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'] as const
+const SINGLE_STATUSES = [
+  'QUOTE',
+  'QUOTE_EXPIRED',
+  'QUOTE_REJECTED',
+  'DRAFT',
+  'CONFIRMED',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'INVOICED',
+  'CANCELLED',
+] as const
 
-/** "Open" is every status except INVOICED and CANCELLED; the single statuses combine freely (multi-select, `filter_status` in the URL). */
+/** "Open" is every status except invoiced, cancelled, rejected and expired quotes; the single statuses combine freely (multi-select, `filter_status` in the URL). */
 function salesOrderQuickFilterOptions(openLabel: string): StatusQuickFilterOption[] {
   return [
     { key: 'open', label: openLabel, statuses: OPEN_STATUSES },
@@ -116,7 +128,7 @@ function SalesOrderListContent() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('orders.list.columns.status')} />
       ),
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      cell: ({ row }) => <StatusBadge status={salesOrderDisplayStatus(row.original)} />,
     },
     {
       accessorKey: 'total_amount',
@@ -150,11 +162,18 @@ function SalesOrderListContent() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('orders.list.title')}</h1>
         </div>
         {canCreateSalesOrder(access) && (
-          <Button asChild>
-            <Link to="/sales-orders/new">
-              <Plus className="mr-2 h-4 w-4" /> {t('orders.list.newOrder')}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="max-sm:min-h-11" asChild>
+              <Link to="/sales-orders/new?quote=1">
+                <FileText className="mr-2 h-4 w-4" /> {t('orders.list.newQuote')}
+              </Link>
+            </Button>
+            <Button className="max-sm:min-h-11" asChild>
+              <Link to="/sales-orders/new">
+                <Plus className="mr-2 h-4 w-4" /> {t('orders.list.newOrder')}
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
 

@@ -24,6 +24,9 @@ const LABEL_FIELDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   Bay: [['name']],
   StorageLocation: [['name']],
   LoanerVehicle: [['display_name']],
+  MarginRule: [['name']],
+  RevenueGroup: [['name']],
+  LaborCategory: [['name']],
 };
 
 const asRecord = (value: unknown): LabelRecord | undefined =>

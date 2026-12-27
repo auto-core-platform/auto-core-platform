@@ -20,6 +20,7 @@ import {
   toSupplyLine,
   toSupplyOrders,
 } from './part-supply.mapper.js';
+import { isSalesQuote } from '../sales/helpers/sales-quote.helpers.js';
 
 function workshopSelect(tenantId: string) {
   return {
@@ -169,9 +170,11 @@ export class PartSupplyService {
       },
     });
     if (!order) throw new NotFoundException(`Sales Order ${orderId} not found`);
+    // A quote has no parts on order either (AUT-3370).
     const closed =
+      order.status === SalesOrderStatus.INVOICED ||
       order.status === SalesOrderStatus.CANCELLED ||
-      order.status === SalesOrderStatus.INVOICED;
+      isSalesQuote(order.status);
     const lines = closed
       ? []
       : order.items.flatMap((item) =>

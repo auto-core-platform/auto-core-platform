@@ -182,7 +182,10 @@ export class KaufvertragPdfArchiveService {
       },
     });
     if (updated.count !== 1) {
-      throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${saleId} not found`,
+      });
     }
   }
 

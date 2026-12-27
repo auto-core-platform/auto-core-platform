@@ -66,6 +66,7 @@ describe('VehicleStockDetail (AUT-659)', () => {
   afterEach(cleanup)
   beforeEach(() => {
     vi.clearAllMocks()
+    mySites.data = [{ id: 'site-wien' }]
     mockPrepOrders({ data: { data: [] } })
     vi.mocked(vehicleStockApi.useCreateVehicleCost).mockReturnValue(
       { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof vehicleStockApi.useCreateVehicleCost>,
@@ -78,7 +79,6 @@ describe('VehicleStockDetail (AUT-659)', () => {
     )
   })
 
-  // Regression (AUT-883 validation): a failed load (404/500) kept the loading skeleton on screen for ever.
   it('WHEN the user works at one site only THEN no site change is offered (AUT-3590)', () => {
     mockDetail({ data: stockVehicle })
     renderPage()
@@ -94,9 +94,9 @@ describe('VehicleStockDetail (AUT-659)', () => {
     fireEvent.click(screen.getByRole('button', { name: deVehicleStock.moveSite.action }))
 
     expect(await screen.findByRole('dialog')).toHaveTextContent(deVehicleStock.moveSite.noSites)
-    mySites.data = [{ id: 'site-wien' }]
   })
 
+  // Regression (AUT-883 validation): a failed load (404/500) kept the loading skeleton on screen for ever.
   it('WHEN the stock vehicle cannot be loaded THEN the error is shown instead of the loading state', () => {
     mockDetail({ data: undefined, isLoading: false, error: new Error('Failed to fetch vehicle') })
     renderPage()

@@ -1123,12 +1123,26 @@ export class InventoryItemMutationsService {
       const order = row.workshop_task_line_item.workshop_task.workshop_order;
       orders.set(order.id, order.order_number);
     }
+    const holds = await tx.stockTransferReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        catalog_item_id: itemId,
+        location_id: locationId,
+        released_at: null,
+      },
+      select: { transfer: { select: { transfer_number: true } } },
+    });
+    // Transfer numbers come last: the web pairs the leading numbers with orderIds.
+    const holders = [
+      ...orders.values(),
+      ...new Set(holds.map((row) => row.transfer.transfer_number)),
+    ];
     return new BadRequestException({
       code: 'STOCK_ADJUST_BELOW_RESERVED',
       message: 'Adjustment would take the bin below its reserved quantity.',
       locationName: bin.locationName,
       reserved: bin.reserved.toString(),
-      orderNumbers: [...orders.values()].join(', '),
+      orderNumbers: holders.join(', '),
       orderIds: [...orders.keys()].join(','),
     });
   }

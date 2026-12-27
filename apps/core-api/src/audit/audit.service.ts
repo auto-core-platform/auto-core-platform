@@ -34,6 +34,7 @@ import {
   findErasedCustomerIds,
   withLoanerBookingReadPolicy,
 } from './audit-erased-customers.js';
+import { withLegalEntityLabels } from './audit-legal-entity-label.js';
 import { resolveAuditEntityLabels } from './audit-entity-label.resolver.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
@@ -137,8 +138,13 @@ export class AuditService {
       await this.siteContext.listAuthorizedSiteIds(),
       records,
     );
+    const labelled = await withLegalEntityLabels(
+      this.prisma,
+      tenantId,
+      records,
+    );
     const response = AuditQueryBuilder.buildPaginatedResponse(
-      records.map(withLoanerBookingReadPolicy),
+      labelled.map(withLoanerBookingReadPolicy),
       total,
       pagination,
       deleted,

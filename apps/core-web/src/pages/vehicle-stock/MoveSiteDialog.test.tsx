@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { deVehicleStock } from '@/test/de-vehicleStock'
+import deCommon from '../../../../../locales/de/common.json'
 import { MoveSiteDialog } from './MoveSiteDialog'
 
 vi.mock('@/api/client', async (original) => ({
@@ -33,12 +34,13 @@ const sentBodies = () =>
 
 function renderDialog() {
   const onOpenChange = vi.fn()
+  const onMoved = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MoveSiteDialog vehicle={vehicle} open onOpenChange={onOpenChange} />
+      <MoveSiteDialog vehicle={vehicle} open onOpenChange={onOpenChange} onMoved={onMoved} />
     </QueryClientProvider>,
   )
-  return onOpenChange
+  return { onOpenChange, onMoved }
 }
 
 async function chooseGraz() {
@@ -50,9 +52,9 @@ describe('MoveSiteDialog (AUT-3590)', () => {
   beforeEach(() => vi.clearAllMocks())
   afterEach(cleanup)
 
-  it('WHEN a site and lot are chosen THEN the vehicle is moved and the dialog closes', async () => {
+  it('WHEN a site and lot are chosen THEN the vehicle is moved and the page is told', async () => {
     mockApi([graz], json({}, 201))
-    const onOpenChange = renderDialog()
+    const { onMoved } = renderDialog()
 
     await screen.findByRole('combobox', { name: text.site })
     expect(screen.getByRole('button', { name: text.submit })).toBeDisabled()
@@ -60,7 +62,7 @@ describe('MoveSiteDialog (AUT-3590)', () => {
     await chooseGraz()
     fireEvent.click(screen.getByRole('button', { name: text.submit }))
 
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    await waitFor(() => expect(onMoved).toHaveBeenCalled())
     expect(sentBodies()).toEqual([
       { toSiteId: graz.id, toLocationId: 'lot-graz', expectedLocationId: 'lot-wien' },
     ])
@@ -70,7 +72,7 @@ describe('MoveSiteDialog (AUT-3590)', () => {
   it('WHEN a sale draft is open THEN the move is only repeated with the draft after confirming', async () => {
     const refusal = { code: 'VEHICLE_MOVE_OPEN_SALE_DRAFT', saleNumber: 'VS-7', params: { saleNumber: 'VS-7' } }
     mockApi([graz], json(refusal, 409), json({}, 201))
-    const onOpenChange = renderDialog()
+    const { onOpenChange, onMoved } = renderDialog()
 
     await chooseGraz()
     fireEvent.click(screen.getByRole('button', { name: text.submit }))
@@ -78,7 +80,7 @@ describe('MoveSiteDialog (AUT-3590)', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: text.submitWithDraft }))
 
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    await waitFor(() => expect(onMoved).toHaveBeenCalled())
     expect(sentBodies()[1]).toMatchObject({ moveDraftSales: true })
     expect(toast.success).toHaveBeenCalledWith(text.done, {
       description: text.invoiceAt.replace('{{site}}', 'Graz'),
@@ -87,7 +89,7 @@ describe('MoveSiteDialog (AUT-3590)', () => {
 
   it('WHEN the move is refused THEN the reason is shown and the dialog stays open', async () => {
     mockApi([graz], json({ code: 'VEHICLE_MOVE_PREP_OPEN' }, 409))
-    const onOpenChange = renderDialog()
+    const { onOpenChange } = renderDialog()
 
     await chooseGraz()
     fireEvent.click(screen.getByRole('button', { name: text.submit }))
@@ -95,6 +97,20 @@ describe('MoveSiteDialog (AUT-3590)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Eine Aufbereitung läuft. Erst abschließen.')
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: text.submit })).toBeEnabled()
+  })
+
+  it('WHEN the move is still running THEN the dialog cannot be closed', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((input) =>
+      String(input).endsWith('/move-targets') ? Promise.resolve(json({ sites: [graz] })) : new Promise(() => {}),
+    )
+    const { onOpenChange } = renderDialog()
+
+    await chooseGraz()
+    fireEvent.click(screen.getByRole('button', { name: text.submit }))
+    await waitFor(() => expect(screen.getByRole('button', { name: deCommon.actions.cancel })).toBeDisabled())
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 
   it('WHEN no other site exists THEN the dialog says so', async () => {

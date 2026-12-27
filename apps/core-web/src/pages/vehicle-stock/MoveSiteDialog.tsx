@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useMoveVehicleSite, useVehicleMoveTargets } from '@/api/vehicle-stock-move'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { MOVE_SITE_PARAM } from '@/features/actions/vehicle-stock-actions'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { moveDisabledReasonKey, needsDraftConfirmation } from './move-site'
@@ -17,14 +18,17 @@ type Props = {
   vehicle: { id: string; location_id: string | null }
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The car now stands at another site than the page shows. */
+  onMoved: () => void
 }
 
 const REASON_ID = 'move-site-reason'
 
-function useMoveSiteForm(vehicle: Props['vehicle'], onDone: () => void) {
+type MoveMutation = ReturnType<typeof useMoveVehicleSite>
+
+function useMoveSiteForm(vehicle: Props['vehicle'], move: MoveMutation, onMoved: () => void) {
   const { t } = useTranslation('vehicleStock')
   const targets = useVehicleMoveTargets(vehicle.id, true)
-  const move = useMoveVehicleSite(vehicle.id)
   const [siteId, setSiteId] = useState('')
   const [lotId, setLotId] = useState('')
   const sites = targets.data?.sites ?? []
@@ -52,7 +56,7 @@ function useMoveSiteForm(vehicle: Props['vehicle'], onDone: () => void) {
           toast.success(t('moveSite.done'), {
             description: confirming ? t('moveSite.invoiceAt', { site: site.name }) : undefined,
           })
-          onDone()
+          onMoved()
         },
       },
     )
@@ -69,6 +73,7 @@ function useMoveSiteForm(vehicle: Props['vehicle'], onDone: () => void) {
     confirming,
     error: move.error,
     canSubmit: Boolean(site && lotId) && !move.isPending,
+    pending: move.isPending,
     reason: sites.length > 0 && reasonKey ? t(reasonKey) : null,
   }
 }
@@ -143,10 +148,15 @@ function MoveSiteError({ error, confirming }: { error: Error | null; confirming:
   )
 }
 
-function MoveSiteForm({ vehicle, onClose }: { vehicle: Props['vehicle']; onClose: () => void }) {
+function MoveSiteForm({ vehicle, move, onClose, onMoved }: {
+  vehicle: Props['vehicle']
+  move: MoveMutation
+  onClose: () => void
+  onMoved: () => void
+}) {
   const { t } = useTranslation('vehicleStock')
   const { t: tCommon } = useTranslation('common')
-  const form = useMoveSiteForm(vehicle, onClose)
+  const form = useMoveSiteForm(vehicle, move, onMoved)
 
   return (
     <>
@@ -155,7 +165,7 @@ function MoveSiteForm({ vehicle, onClose }: { vehicle: Props['vehicle']; onClose
         <MoveSiteError error={form.error} confirming={form.confirming} />
       </div>
       <DialogFooter>
-        <Button variant="outline" className="max-sm:min-h-11" onClick={onClose}>
+        <Button variant="outline" className="max-sm:min-h-11" disabled={form.pending} onClick={onClose}>
           {tCommon('actions.cancel')}
         </Button>
         <div className="grid gap-1">
@@ -175,16 +185,25 @@ function MoveSiteForm({ vehicle, onClose }: { vehicle: Props['vehicle']; onClose
   )
 }
 
-export function MoveSiteDialog({ vehicle, open, onOpenChange }: Props) {
+export function MoveSiteDialog({ vehicle, open, onOpenChange, onMoved }: Props) {
   const { t } = useTranslation('vehicleStock')
+  const move = useMoveVehicleSite(vehicle.id)
+
+  // A running move cannot be closed away: its result decides what the page may still show.
+  function handleOpenChange(next: boolean) {
+    if (move.isPending) return
+    if (!next) move.reset()
+    onOpenChange(next)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('moveSite.title')}</DialogTitle>
         </DialogHeader>
         {/* Mounted per opening, so a new attempt starts empty. */}
-        <MoveSiteForm vehicle={vehicle} onClose={() => onOpenChange(false)} />
+        <MoveSiteForm vehicle={vehicle} move={move} onClose={() => handleOpenChange(false)} onMoved={onMoved} />
       </DialogContent>
     </Dialog>
   )
@@ -192,6 +211,7 @@ export function MoveSiteDialog({ vehicle, open, onOpenChange }: Props) {
 
 /** Opens the dialog from `?move=1` (page button and Cmd+K). */
 export function MoveSiteHost({ vehicle }: { vehicle: Props['vehicle'] }) {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   return (
     <MoveSiteDialog
@@ -203,6 +223,8 @@ export function MoveSiteHost({ vehicle }: { vehicle: Props['vehicle'] }) {
         next.delete(MOVE_SITE_PARAM)
         setSearchParams(next, { replace: true })
       }}
+      // This page only loads at the source site; `replace` keeps "back" from returning to it.
+      onMoved={() => navigate(APP_ROUTE_PATHS.vehicleStock, { replace: true })}
     />
   )
 }

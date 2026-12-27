@@ -11,11 +11,9 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
-  VehicleAcquisitionKind,
   VehicleInventoryRole,
   VehicleNoticeStatus,
   VehicleNoticeType,
-  VehiclePurchaseStatus,
   VehicleStockStatus,
 } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
@@ -38,10 +36,6 @@ import {
   reverseSortDirection,
   VEHICLE_STOCK_CURSOR_ENDPOINT,
 } from './vehicle-stock-list-cursor.js';
-import {
-  customerNameTermWhere,
-  splitSearchTerms,
-} from '../workshop/workshop-customer-name-search.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
 import {
@@ -68,6 +62,14 @@ import {
   reservationSnapshot,
   type ExpectedReservation,
 } from './vehicle-reservation.js';
+import {
+  loadStockDraftSearchValues,
+  loadStockSearchValues,
+  stockDraftSearchWhere,
+  stockDraftWhere,
+  stockVehicleSearchWhere,
+  type StockSearchValues,
+} from './vehicle-stock-search.js';
 import {
   findHeldDeposit,
   heldDepositFields,
@@ -169,7 +171,10 @@ function parseStockStatus(value?: string): VehicleStockStatus | undefined {
   if (!value || value === PURCHASE_DRAFT_FILTER) return undefined;
   if (value === RESERVATION_EXPIRED_FILTER) return VehicleStockStatus.RESERVED;
   if (!isVehicleStockStatus(value)) {
-    throw new BadRequestException('Invalid stock_status');
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_STATUS_INVALID',
+      message: 'Invalid stock_status',
+    });
   }
   return value;
 }
@@ -177,59 +182,6 @@ function parseStockStatus(value?: string): VehicleStockStatus | undefined {
 /** Drafts are not stock: only the explicit draft filter lists them (AUT-1694). */
 function isDraftFilter(value?: string): boolean {
   return value === PURCHASE_DRAFT_FILTER;
-}
-
-const TEXT_SEARCH_FIELDS = ['make', 'model', 'color'] as const;
-
-/** Strips whitespace and separators so "E12 5", "e125" and "E12-5" are one key. */
-function compactSearchKey(search: string): string {
-  return search.replace(/[\s.-]+/g, '');
-}
-
-/**
- * Vehicles match the plate through `plate_normalized` and the VIN without separators; drafts have no
- * normalized plate column, so they match the typed text and the compact form on `plate`.
- */
-function searchClause(
-  search: string | undefined,
-  normalizedPlate: boolean,
-): Prisma.VehicleWhereInput & Prisma.VehiclePurchaseWhereInput {
-  if (!search) return {};
-  const compact = compactSearchKey(search);
-  const plateTerms = normalizedPlate
-    ? compact
-      ? [{ plate_normalized: { contains: compact.toUpperCase() } }]
-      : []
-    : [search, compact]
-        .filter((term, i, all) => term && all.indexOf(term) === i)
-        .map((term) => ({
-          plate: { contains: term, mode: 'insensitive' as const },
-        }));
-  return {
-    OR: [
-      { vin: { contains: search, mode: 'insensitive' as const } },
-      ...(compact && compact !== search
-        ? [{ vin: { contains: compact, mode: 'insensitive' as const } }]
-        : []),
-      ...plateTerms,
-      ...TEXT_SEARCH_FIELDS.map((field) => ({
-        [field]: { contains: search, mode: 'insensitive' as const },
-      })),
-    ],
-  };
-}
-
-/** Stock vehicles are also found by the reserving customer: every word must match a name column. */
-function vehicleSearchClause(search?: string): Prisma.VehicleWhereInput {
-  const base = searchClause(search, true);
-  const terms = splitSearchTerms(search ?? '');
-  if (!base.OR || terms.length === 0) return base;
-  return {
-    OR: [
-      ...base.OR,
-      { reserved_for_customer: { AND: terms.map(customerNameTermWhere) } },
-    ],
-  };
 }
 
 function concatPageWindow(
@@ -333,6 +285,7 @@ export function buildVehicleListWhere(
   stockStatus?: VehicleStockStatus,
   search?: string,
   reservationExpired = false,
+  searchValues: StockSearchValues = [],
 ): {
   vehicleWhere: Prisma.VehicleWhereInput;
   draftWhere: Prisma.VehiclePurchaseWhereInput;
@@ -344,15 +297,11 @@ export function buildVehicleListWhere(
     inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
     ...(stockStatus ? { stock_status: stockStatus } : {}),
     ...(reservationExpired ? expiredReservationWhere() : {}),
-    ...vehicleSearchClause(search),
+    ...stockVehicleSearchWhere(search, searchValues),
   };
-  // Trade-in drafts are the customer's car, not ordered stock: keep them off the ON_ORDER rows.
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
-    tenant_id: tenantId,
-    site_id: siteId,
-    status: VehiclePurchaseStatus.DRAFT,
-    acquisition_kind: VehicleAcquisitionKind.DIRECT,
-    ...searchClause(search, false),
+    ...stockDraftWhere(tenantId, siteId),
+    ...stockDraftSearchWhere(search, searchValues),
   };
   return { vehicleWhere, draftWhere };
 }
@@ -361,6 +310,7 @@ function vehicleStockCursorWhere(
   params: { search?: string; stock_status?: string },
   tenantId: string,
   siteId: string,
+  searchValues: StockSearchValues,
 ) {
   const stockStatus = parseStockStatus(params.stock_status);
   if (isDraftFilter(params.stock_status)) {
@@ -372,6 +322,7 @@ function vehicleStockCursorWhere(
     stockStatus,
     params.search,
     params.stock_status === RESERVATION_EXPIRED_FILTER,
+    searchValues,
   ).vehicleWhere;
 }
 
@@ -435,20 +386,25 @@ export function validatePatchTransitions(
   stock_status: VehicleStockStatus | null;
 } {
   if (!vehicle) {
-    throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_NOT_FOUND',
+      message: `Vehicle ${vehicleId} not found`,
+    });
   }
   if (!DEALER_INVENTORY_ROLES.includes(vehicle.inventory_role)) {
-    throw new ConflictException(
-      'Only dealer stock vehicles can be patched here',
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_NOT_DEALER_STOCK',
+      message: 'Only dealer stock vehicles can be patched here',
+    });
   }
 }
 
 function validateLotInput(dto: PatchVehicleStockDto): void {
   if (dto.location_id === null) {
-    throw new UnprocessableEntityException(
-      'A parked dealer vehicle must have a vehicle lot',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_PARKING_LOT_MISSING',
+      message: 'A parked dealer vehicle must have a vehicle lot',
+    });
   }
 }
 
@@ -564,6 +520,15 @@ export class VehicleStockQueryService {
       stockStatus,
       params.search,
       params.stock_status === RESERVATION_EXPIRED_FILTER,
+      // Only one of the two lists is read, so its own stored names are compared.
+      includeDrafts
+        ? await loadStockDraftSearchValues(
+            this.prisma,
+            params.search,
+            tenantId,
+            siteId,
+          )
+        : await this.searchValues(this.prisma, params.search, tenantId, siteId),
     );
 
     const [vehicleTotal, draftTotal] = await Promise.all([
@@ -603,8 +568,13 @@ export class VehicleStockQueryService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'VehicleStockController.list' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
-        const baseWhere = vehicleStockCursorWhere(params, tenantId, siteId);
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
+        const baseWhere = vehicleStockCursorWhere(
+          params,
+          tenantId,
+          siteId,
+          await this.searchValues(tx, params.search, tenantId, siteId),
+        );
         const { field, direction, config } = resolveVehicleStockCursorSort(
           params.sortField,
           params.sortDirection,
@@ -647,12 +617,30 @@ export class VehicleStockQueryService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'VehicleStockController.cappedCount' },
-      ({ tx, tenantId, siteId }) =>
+      async ({ tx, tenantId, siteId }) =>
         cappedVehicleListCount(
           tx,
-          vehicleStockCursorWhere(params, tenantId, siteId),
+          vehicleStockCursorWhere(
+            params,
+            tenantId,
+            siteId,
+            await this.searchValues(tx, params.search, tenantId, siteId),
+          ),
         ),
     );
+  }
+
+  private searchValues(
+    db: { vehicle: Pick<Prisma.TransactionClient['vehicle'], 'findMany'> },
+    search: string | undefined,
+    tenantId: string,
+    siteId: string,
+  ) {
+    return loadStockSearchValues(db, search, {
+      tenant_id: tenantId,
+      site_id: siteId,
+      inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
+    });
   }
 
   private async countDrafts(
@@ -729,7 +717,10 @@ export class VehicleStockQueryService {
       },
     });
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     // Open loans of the car (out now or reserved), so the sale can name them first (AUT-3982).
     const loanerBookings = await this.prisma.loanerBooking.findMany({
@@ -958,9 +949,10 @@ export class VehicleStockQueryService {
 
     if (updated.count === 0) {
       await this.assertReservationUnchanged(tenantId, vehicleId, dto);
-      throw new ConflictException(
-        'Vehicle status changed concurrently and cannot be patched',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_LOCATION_CHANGED',
+        message: 'Vehicle status changed concurrently and cannot be patched',
+      });
     }
 
     return this.detail(vehicleId);
@@ -1016,22 +1008,28 @@ export class VehicleStockQueryService {
     dto: PatchVehicleStockDto,
   ): Promise<string> {
     if (vehicle.stock_status === VehicleStockStatus.SOLD) {
-      throw new ConflictException('SOLD vehicles cannot be moved');
+      throw new ConflictException({
+        code: 'VEHICLE_SOLD_NOT_MOVABLE',
+        message: 'SOLD vehicles cannot be moved',
+      });
     }
     if (!vehicle.location || vehicle.location.site_id !== siteId) {
-      throw new UnprocessableEntityException(
-        'Vehicle lot does not belong to the active site',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_MOVE_LOT_INVALID',
+        message: 'Vehicle lot does not belong to the active site',
+      });
     }
     if (!dto.expectedLocationId) {
-      throw new UnprocessableEntityException(
-        'expectedLocationId is required when changing a vehicle lot',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_EXPECTED_LOCATION_REQUIRED',
+        message: 'expectedLocationId is required when changing a vehicle lot',
+      });
     }
     if (dto.expectedLocationId !== vehicle.location_id) {
-      throw new ConflictException(
-        'Vehicle location changed concurrently. Please refresh.',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_LOCATION_CHANGED',
+        message: 'Vehicle location changed concurrently. Please refresh.',
+      });
     }
     const destination = await this.prisma.storageLocation.findFirst({
       where: {
@@ -1045,9 +1043,10 @@ export class VehicleStockQueryService {
       select: { id: true },
     });
     if (!destination) {
-      throw new UnprocessableEntityException(
-        'Destination must be an active vehicle lot on the active site',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_MOVE_LOT_INVALID',
+        message: 'Destination must be an active vehicle lot on the active site',
+      });
     }
     return destination.id;
   }

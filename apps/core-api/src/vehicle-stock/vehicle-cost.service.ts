@@ -15,6 +15,8 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { currentPurchaseReceivedAt } from './vehicle-cost.js';
+import { findSaleForLateCost } from './vehicle-cost-sale.js';
+import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type { CreateVehicleCostDto } from './dto/vehicle-cost.dto.js';
 
 const DEALER_ROLES: VehicleInventoryRole[] = [
@@ -39,24 +41,66 @@ export class VehicleCostService {
     private readonly ledger: VehicleLedgerService,
   ) {}
 
+  /**
+   * On a car in stock the cost joins its cost basis. On a sold car (AUT-3589) it is also booked
+   * against that sale's result; invoice and VAT stay as issued.
+   */
   async create(vehicleId: string, dto: CreateVehicleCostDto) {
     const tenantId = await this.tenantContext.getTenantId();
     return this.prisma.$transaction(async (tx) => {
-      await this.assertBookableVehicle(tx, tenantId, vehicleId);
-      return this.ledger.append(
-        {
-          vehicleId,
-          entryType: VehicleLedgerEntryType.ADJUSTMENT,
-          amount: new Prisma.Decimal(dto.amount),
-          postingDate: dto.postingDate ? new Date(dto.postingDate) : undefined,
-          costCategory: dto.category,
-          supplier: dto.supplier?.trim() || undefined,
-          documentReference: dto.documentReference?.trim() || undefined,
-          notes: dto.notes?.trim() || undefined,
-        },
+      const sale = await this.findSaleIfSold(tx, tenantId, vehicleId);
+      const amount = new Prisma.Decimal(dto.amount);
+      const row = {
+        vehicleId,
+        amount: dto.kind === 'CREDIT' ? amount.neg() : amount,
+        postingDate: dto.postingDate ? new Date(dto.postingDate) : new Date(),
+        costCategory: dto.category,
+        supplier: dto.supplier?.trim() || undefined,
+        documentReference: dto.documentReference?.trim() || undefined,
+        notes: dto.notes?.trim() || undefined,
+        // Right after the sale: part of that stock cycle, never of the sale's frozen tax.
+        createdAt: sale ? new Date(sale.soldAt.getTime() + 1) : undefined,
+      };
+      const entry = await this.ledger.append(
+        { ...row, entryType: VehicleLedgerEntryType.ADJUSTMENT },
         tx,
       );
+      if (sale) {
+        await this.ledger.append(
+          {
+            ...row,
+            entryType: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+            vehicleSaleId: sale.id,
+          },
+          tx,
+        );
+      }
+      return entry;
     });
+  }
+
+  /** Null for a car in stock; the sale for a sold one; throws when no cost can be booked. */
+  private async findSaleIfSold(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string,
+  ) {
+    const siteId = await this.siteContext.getSiteId();
+    const stock = await this.findDealerStock(tx, tenantId, siteId, vehicleId);
+    if (stock) {
+      this.assertBookableStatus(stock.stock_status);
+      return null;
+    }
+    // A take-back of the sale locks the site too, so it cannot slip in between.
+    await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+    const sale = await findSaleForLateCost(tx, tenantId, siteId, vehicleId);
+    if (!sale) {
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
+    }
+    return sale;
   }
 
   async reverse(vehicleId: string, entryId: string) {
@@ -146,14 +190,30 @@ export class VehicleCostService {
     });
   }
 
-  /** Tenant and site scoped; sold vehicles are closed for new cost (the margin is already invoiced). */
+  /** Tenant and site scoped; a cancel needs the car in stock, a sold car is corrected by a credit. */
   private async assertBookableVehicle(
     tx: Prisma.TransactionClient,
     tenantId: string,
     vehicleId: string,
   ) {
     const siteId = await this.siteContext.getSiteId();
-    const vehicle = await tx.vehicle.findFirst({
+    const vehicle = await this.findDealerStock(tx, tenantId, siteId, vehicleId);
+    if (!vehicle) {
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
+    }
+    this.assertBookableStatus(vehicle.stock_status);
+  }
+
+  private findDealerStock(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    vehicleId: string,
+  ) {
+    return tx.vehicle.findFirst({
       where: {
         id: vehicleId,
         tenant_id: tenantId,
@@ -163,13 +223,10 @@ export class VehicleCostService {
       },
       select: { stock_status: true },
     });
-    if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
-    }
-    if (
-      !vehicle.stock_status ||
-      !BOOKABLE_STATUSES.includes(vehicle.stock_status)
-    ) {
+  }
+
+  private assertBookableStatus(status: VehicleStockStatus | null) {
+    if (!status || !BOOKABLE_STATUSES.includes(status)) {
       throw new UnprocessableEntityException({
         code: 'VEHICLE_COST_NOT_ALLOWED',
         message: 'Cost cannot be booked on a vehicle that is not in stock',

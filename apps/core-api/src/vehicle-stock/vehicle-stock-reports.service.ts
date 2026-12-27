@@ -36,6 +36,10 @@ import {
   averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
+import {
+  loadStockSearchValues,
+  stockVehicleSearchWhere,
+} from './vehicle-stock-search.js';
 import { deductibleInputVat, isNewOrDemo } from './vehicle-tax.js';
 import { summarizeBySeller } from './vehicle-stock-reports.sellers.js';
 import {
@@ -107,7 +111,10 @@ function pageWindow(page?: number, limit?: number, offset?: number) {
   const skip =
     offset === undefined ? (safePage - 1) * safeLimit : Math.floor(offset);
   if (!Number.isSafeInteger(skip) || skip < 0) {
-    throw new BadRequestException('page is too large for a safe report offset');
+    throw new BadRequestException({
+      code: 'VEHICLE_REPORT_PAGE_TOO_LARGE',
+      message: 'page is too large for a safe report offset',
+    });
   }
   return {
     page: Math.floor(skip / safeLimit) + 1,
@@ -161,9 +168,10 @@ function validatePeriod(from: string, to: string) {
     !Number.isNaN(date.valueOf()) &&
     date.toISOString().slice(0, 10) === value;
   if (!isCalendarDate(from, start) || !isCalendarDate(to, end) || start > end) {
-    throw new BadRequestException(
-      'from and to must be valid ISO dates with from <= to',
-    );
+    throw new BadRequestException({
+      code: 'VEHICLE_REPORT_PERIOD_INVALID',
+      message: 'from and to must be valid ISO dates with from <= to',
+    });
   }
   return { start, end };
 }
@@ -175,7 +183,10 @@ function stockReceivedWindow(
 ): Prisma.VehicleWhereInput {
   if (from === undefined && to === undefined) return {};
   if (from === undefined || to === undefined) {
-    throw new BadRequestException('from and to must be given together');
+    throw new BadRequestException({
+      code: 'VEHICLE_REPORT_PERIOD_INCOMPLETE',
+      message: 'from and to must be given together',
+    });
   }
   const { start, end } = validatePeriod(from, to);
   return { AND: [{ stock_received_at: { gte: start, lte: end } }] };
@@ -186,33 +197,6 @@ type SiteFilter = string | { in: string[] };
 
 function siteFilter(siteIds: string[]): SiteFilter {
   return siteIds.length === 1 ? siteIds[0] : { in: siteIds };
-}
-
-/** Strips whitespace and separators so "W 123-AB", "w123ab" and "W-123AB" are one key (same as the stock list). */
-function compactSearchKey(term: string): string {
-  return term.replace(/[\s.-]+/g, '');
-}
-
-/** Case-insensitive search in plate (via `plate_normalized`), VIN, make and model. */
-function vehicleSearchFilter(q?: string): Prisma.VehicleWhereInput {
-  const term = q?.trim();
-  if (!term) return {};
-  const compact = compactSearchKey(term);
-  const contains = (value: string) => ({
-    contains: value,
-    mode: 'insensitive' as const,
-  });
-  return {
-    OR: [
-      ...(compact
-        ? [{ plate_normalized: { contains: compact.toUpperCase() } }]
-        : []),
-      { vin: contains(term) },
-      ...(compact && compact !== term ? [{ vin: contains(compact) }] : []),
-      { make: contains(term) },
-      { model: contains(term) },
-    ],
-  };
 }
 
 function ageOrderBy(
@@ -393,7 +377,10 @@ export class VehicleStockReportsService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     if (siteId === ALL_REPORT_SITES) return authorizedSiteIds;
     if (!authorizedSiteIds.includes(siteId)) {
-      throw new NotFoundException('Vehicle stock report site not found');
+      throw new NotFoundException({
+        code: 'VEHICLE_REPORT_SITE_NOT_FOUND',
+        message: 'Vehicle stock report site not found',
+      });
     }
     return [siteId];
   }
@@ -499,6 +486,11 @@ export class VehicleStockReportsService {
       params.limit,
       params.offset,
     );
+    const searchValues = await loadStockSearchValues(this.prisma, params.q, {
+      tenant_id: tenantId,
+      site_id: siteId,
+      inventory_role: { in: [...DEALER_ROLES] },
+    });
     const baseWhere: Prisma.VehicleWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
@@ -509,7 +501,7 @@ export class VehicleStockReportsService {
         : {}),
       ...(params.stock_status ? { stock_status: params.stock_status } : {}),
       ...stockReceivedWindow(params.stockReceivedFrom, params.stockReceivedTo),
-      ...vehicleSearchFilter(params.q),
+      ...stockVehicleSearchWhere(params.q, searchValues),
     };
     const where: Prisma.VehicleWhereInput = {
       ...baseWhere,
@@ -1142,15 +1134,17 @@ function toCreditReportRow(
   entry: MarginCreditEntry,
 ): ReturnType<typeof toSaleRow> {
   const invoice = entry.note.original_invoice;
+  const isCorrection = entry.billCorrection || entry.lateCost;
   return {
     ...rowIdentity(entry.sale),
     invoice_id: invoice.id,
     invoice_number: invoice.invoice_number,
     invoice_date: entry.note.date.toISOString(),
-    credit_note_id: entry.billCorrection ? null : entry.note.id,
-    credit_note_number: entry.billCorrection ? null : entry.note.credit_number,
+    credit_note_id: isCorrection ? null : entry.note.id,
+    credit_note_number: isCorrection ? null : entry.note.credit_number,
     ...(entry.reversal ? { credit_note_reversal: true } : {}),
     ...(entry.billCorrection ? { supplier_bill_correction: true } : {}),
+    ...(entry.lateCost ? { late_cost: true } : {}),
     sale_price: entry.net.toFixed(2),
     cost_basis_snapshot: entry.cost?.toFixed(2) ?? null,
     gross_margin_eur: creditEntryMargin(entry)?.toFixed(2) ?? null,

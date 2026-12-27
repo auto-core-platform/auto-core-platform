@@ -49,6 +49,15 @@ export interface SerializedTransferLine {
   }> | null;
 }
 
+/** AUT-3546: what a receive reserved for the transfer's workshop order. */
+export interface TransferJobReservation {
+  workshopOrderId: string;
+  workshopOrderNumber: string;
+  reservedQty: string;
+  /** Set when the order takes no parts any more; nothing was reserved then. */
+  skipped: 'CANCELLED' | 'INVOICED' | null;
+}
+
 export interface SerializedStockTransfer {
   id: string;
   transferNumber: string;
@@ -72,6 +81,8 @@ export interface SerializedStockTransfer {
   neededBy: string | null;
   workshopOrderId: string | null;
   workshopOrderNumber: string | null;
+  /** Only in the answer of a receive. */
+  jobReservation: TransferJobReservation | null;
   createdAt: Date;
   updatedAt: Date;
   lines: SerializedTransferLine[];
@@ -157,6 +168,7 @@ export function serializeStockTransfer(
     neededBy: transfer.needed_by?.toISOString().slice(0, 10) ?? null,
     workshopOrderId: transfer.workshop_order_id,
     workshopOrderNumber: transfer.workshop_order?.order_number ?? null,
+    jobReservation: transfer.job_reservation ?? null,
     createdAt: transfer.createdAt,
     updatedAt: transfer.updatedAt,
     lines: transfer.lines.map((line) => ({
@@ -201,6 +213,7 @@ type TransferRow = {
   needed_by: Date | null;
   workshop_order_id: string | null;
   workshop_order?: { order_number: string } | null;
+  job_reservation?: TransferJobReservation | null;
   createdAt: Date;
   updatedAt: Date;
   from_site: { name: string } | null;
