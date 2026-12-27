@@ -1,6 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import type { PurchaseBillFormModel } from '../form-model'
-import { isPlainEnter } from './useBillKeyboardFlow'
+import { isPlainEnter, useNewLineCostFocus } from './useBillKeyboardFlow'
 
 export const FREE_TEXT_OPTION = 'free-text-line'
 
@@ -22,7 +22,8 @@ export function stepOption(options: string[], current: string, step: 1 | -1): st
 }
 
 /** Arrow keys move the highlighted suggestion, Enter takes it (first one by default). */
-export function useSuggestionKeyboard(form: PurchaseBillFormModel, open: boolean, onStaged: () => void, onFreeLine?: () => void) {
+export function useSuggestionKeyboard(form: PurchaseBillFormModel, open: boolean, onStaged: () => void) {
+  const focusNewLineCost = useNewLineCostFocus(form.lines)
   const options = open ? getSuggestionOptions(form) : []
   const optionsKey = options.join('|')
   const [active, setActive] = useState('')
@@ -42,7 +43,7 @@ export function useSuggestionKeyboard(form: PurchaseBillFormModel, open: boolean
     if (!isSearchSettled(form)) return
     if (current === FREE_TEXT_OPTION && form.freeTextCandidate) {
       form.addFreeTextLine(form.freeTextCandidate)
-      onFreeLine?.()
+      focusNewLineCost()
       return
     }
     const item = [...form.filteredInventory, ...form.otherInventory].find((part) => part.id === current)

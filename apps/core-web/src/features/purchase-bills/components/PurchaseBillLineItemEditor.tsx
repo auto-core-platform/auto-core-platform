@@ -17,7 +17,7 @@ import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { useSuggestionKeyboard } from '../hooks/useSuggestionKeyboard'
-import { isPlainEnter, useNewLineCostFocus } from '../hooks/useBillKeyboardFlow'
+import { isPlainEnter } from '../hooks/useBillKeyboardFlow'
 import { formatCurrency } from '@/lib/utils'
 import { missingByLine } from '../billed-goods'
 import { formatNumber } from '@/lib/format'
@@ -50,8 +50,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
       qtyInputRef.current?.select()
     })
   }
-  const focusNewLineCost = useNewLineCostFocus(form.lines)
-  const keyboard = useSuggestionKeyboard(form, suggestionsOpen, focusQty, focusNewLineCost)
+  const keyboard = useSuggestionKeyboard(form, suggestionsOpen, focusQty)
   const addStaged = () => {
     if (form.confirmAddItem()) {
       requestAnimationFrame(() => itemInputRef.current?.focus())
