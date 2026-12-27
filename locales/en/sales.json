@@ -226,7 +226,6 @@
       "saveEmailFailed": "Address was not saved to the customer",
       "dialog": {
         "title": "Send invoice {{number}}",
-        "description": "Send by e-mail or record the handover",
         "email": "E-mail",
         "saveEmail": "Save to customer",
         "message": "Message",

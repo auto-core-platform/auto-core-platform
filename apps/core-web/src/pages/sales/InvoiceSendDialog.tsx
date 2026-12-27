@@ -6,7 +6,7 @@ import type { Invoice } from '@/api/types'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -132,10 +132,9 @@ export function InvoiceSendDialog({
   const { t } = useTranslation('sales')
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('invoices.delivery.dialog.title', { number: invoice.invoice_number ?? '' })}</DialogTitle>
-          <DialogDescription className="sr-only">{t('invoices.delivery.dialog.description')}</DialogDescription>
         </DialogHeader>
         <SendBody invoice={invoice} access={access} onClose={onClose} />
       </DialogContent>

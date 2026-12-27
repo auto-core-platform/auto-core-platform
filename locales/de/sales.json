@@ -226,7 +226,6 @@
       "saveEmailFailed": "Adresse wurde nicht beim Kunden gespeichert",
       "dialog": {
         "title": "Rechnung {{number}} senden",
-        "description": "Per E-Mail senden oder Übergabe festhalten",
         "email": "E-Mail",
         "saveEmail": "Beim Kunden speichern",
         "message": "Nachricht",
