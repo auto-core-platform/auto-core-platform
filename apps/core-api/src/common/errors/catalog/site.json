@@ -74,6 +74,11 @@
     "public": true,
     "note": "Legal entity master data (AUT-1638). The settings form shows each field issue at its field."
   },
+  "SHOP_SUPPLIES_REVENUE_GROUP_INVALID": {
+    "en": "This revenue group does not exist or is inactive.",
+    "de": "Diese Erlösgruppe gibt es nicht oder sie ist inaktiv.",
+    "public": true
+  },
   "SITE_CODE_TAKEN": {
     "en": "This site code is already in use.",
     "de": "Dieser Standortcode ist bereits vergeben.",

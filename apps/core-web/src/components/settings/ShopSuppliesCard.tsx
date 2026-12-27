@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { SettingsSubsectionHeading } from './SettingsSectionHeading'
+import { ShopSuppliesRevenueGroupField } from './ShopSuppliesRevenueGroupField'
 import {
   buildShopSuppliesPayload,
   toShopSuppliesForm,
@@ -52,7 +53,9 @@ export function ShopSuppliesCard({
     event.preventDefault()
     if (hasErrors) return
     try {
-      const updated = await updateMutation.mutateAsync(buildShopSuppliesPayload(entity.id, form, language))
+      const updated = await updateMutation.mutateAsync(
+        buildShopSuppliesPayload(entity.id, form, language, entity.shop_supplies_revenue_group),
+      )
       onSaved(updated)
       setDraft(null)
       toast.success(t('legalEntities.shopSupplies.saved'))
@@ -129,15 +132,10 @@ export function ShopSuppliesCard({
             </p>
           ) : null}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="shop-supplies-revenue-group">{t('legalEntities.shopSupplies.revenueGroup')}</Label>
-          <Input
-            id="shop-supplies-revenue-group"
-            value={form.revenueGroup}
-            maxLength={80}
-            onChange={(event) => update('revenueGroup', event.target.value)}
-          />
-        </div>
+        <ShopSuppliesRevenueGroupField
+          value={form.revenueGroup}
+          onChange={(value) => update('revenueGroup', value)}
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

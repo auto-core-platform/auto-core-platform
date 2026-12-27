@@ -6075,6 +6075,10 @@
         "field_issues"
       ]
     },
+    "SHOP_SUPPLIES_REVENUE_GROUP_INVALID": {
+      "public": true,
+      "params": []
+    },
     "SHORTAGE_ALREADY_ORDERED": {
       "public": true,
       "params": [
