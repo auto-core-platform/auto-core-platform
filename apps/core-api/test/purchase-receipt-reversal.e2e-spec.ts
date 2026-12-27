@@ -239,6 +239,57 @@ describe('goods receipt reversal and correction (e2e, AUT-3287)', () => {
     expect(Number(line.quantity_received)).toBe(0);
   });
 
+  it('AUT-3292: 5 of 4 for a job fill the tote and free stock, stay unbilled and are taken back together', async () => {
+    const part = await seedArticle(world);
+    const order = await seedPurchaseOrder(world, [
+      { itemId: part.id, quantity: 4 },
+    ]);
+    const { reservation, tote } = await seedReservedLine(world, {
+      partId: part.id,
+      sku: part.sku,
+      orderItemId: order.itemIds[0],
+      quantity: 4,
+    });
+
+    await receive(order.id, [
+      { itemId: order.itemIds[0], quantity: 5, overDelivery: 'ACCEPT' },
+    ]);
+
+    expect(await stockOf(part.id)).toEqual({ onHand: 5, reserved: 0 });
+    const inTote = await world.tp().inventoryStock.findFirstOrThrow({
+      where: { catalog_item_id: part.id, location_id: tote.id },
+    });
+    expect(Number(inTote.quantity_on_hand)).toBe(4);
+    const line = await lineOf(order.itemIds[0]);
+    expect(Number(line.quantity_received)).toBe(5);
+    expect(Number(line.quantity_over_accepted)).toBe(1);
+    const vendorId = (
+      await world.tp().purchaseOrder.findFirstOrThrow({
+        where: { id: order.id },
+      })
+    ).vendor_id;
+    const unbilled = await api()
+      .get(`/api/vendors/${vendorId}/unbilled-receipts`)
+      .query({ purchaseOrderId: order.id })
+      .set(auth())
+      .expect(200);
+    expect(unbilled.body).toEqual([
+      expect.objectContaining({ quantityPending: 5 }),
+    ]);
+    const [receipt] = await receiptsOf(order.id);
+
+    await reverse(order.id, receipt.id).expect(204);
+
+    expect((await stockOf(part.id)).onHand).toBe(0);
+    const reversed = await lineOf(order.itemIds[0]);
+    expect(Number(reversed.quantity)).toBe(4);
+    expect(Number(reversed.quantity_received)).toBe(0);
+    const reopened = await world.tp().partsReservation.findFirstOrThrow({
+      where: { id: reservation.id },
+    });
+    expect(Number(reopened.quantity_received)).toBe(0);
+  });
+
   it('keeps a line whose receipt was reversed: it cannot be deleted', async () => {
     const first = await seedArticle(world);
     const second = await seedArticle(world);

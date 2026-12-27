@@ -141,7 +141,11 @@ export function useUpdateInvoice() {
                 return response.json() as Promise<Invoice>
             }),
         onSuccess: (data, variables) => {
-            queryClient.setQueryData(invoiceKeys.detail(data.id), data)
+            // The save answer has no UID threshold; only the detail read does, and a draft keeps its seller.
+            queryClient.setQueryData(invoiceKeys.detail(data.id), (previous: Invoice | undefined) => ({
+                recipient_uid_threshold_gross: previous?.recipient_uid_threshold_gross,
+                ...data,
+            }))
             if (!isInvoiceUpdateOptimisticEligible(variables)) {
                 queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
             }

@@ -589,8 +589,11 @@
           "estimateNotApproved": "Estimate not approved yet – service advisor informed",
           "taskSwitched": "Switched to task — punch-in recorded",
           "taskSwitchFailed": "Failed to switch task",
-          "taskAlreadyInProgress": "This task is already being worked on. Please refresh."
-        }
+          "taskAlreadyInProgress": "This task is already being worked on. Please refresh.",
+          "undone": "Undone",
+          "undoFailed": "Could not undo"
+        },
+        "undo": "Undo"
       },
       "partRequest": {
         "validation": {
@@ -3144,6 +3147,17 @@
   },
   "orderProgress": {
     "label": "Order progress"
+  },
+  "partSupply": {
+    "orderedFrom": "Ordered from {{vendor}}",
+    "arrives": "due {{date}}",
+    "noDate": "no date",
+    "overdue": "overdue",
+    "afterPromised": "after promise",
+    "inTransit": "In transit from {{site}}",
+    "neededBy": "needed by {{date}}",
+    "loadFailed": "Delivery dates not loaded.",
+    "retry": "Reload"
   },
   "nextStep": {
     "label": "Next step",

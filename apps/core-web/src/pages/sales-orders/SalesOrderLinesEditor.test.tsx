@@ -12,6 +12,7 @@ import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import type { SalesOrder } from '@/api/types'
 
 let role: 'ADMIN' | 'ACCOUNTING' = 'ADMIN'
+vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: undefined, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/api/sales-orders')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
