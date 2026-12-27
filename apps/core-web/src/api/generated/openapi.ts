@@ -20095,6 +20095,19 @@ export interface components {
          * @enum {string}
          */
         InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED";
+        InvoiceDiscountShareDto: {
+            /** @example 20.00 */
+            rate: string;
+            /** @example 33.33 */
+            amount: string;
+        };
+        InvoiceDiscountSummaryDto: {
+            /** @example 521.04 */
+            subtotal: string;
+            /** @example 33.34 */
+            amount: string;
+            rates: components["schemas"]["InvoiceDiscountShareDto"][];
+        };
         InvoiceTaxBucketDto: {
             /** @example 20.00 */
             rate: string;
@@ -20144,6 +20157,11 @@ export interface components {
              * @example 144.50
              */
             net_amount?: string;
+            /**
+             * @description Line net after the line discount only (AUT-3334); set where the invoice discount reduced the line.
+             * @example 144.50
+             */
+            net_before_invoice_discount?: string;
             revenue_group_name?: string | null;
             /** @description The automatic shop supplies surcharge line. */
             is_shop_supplies?: boolean;
@@ -20239,6 +20257,8 @@ export interface components {
              * @example 0.01
              */
             rounding_amount?: string;
+            /** @description Discount on the whole invoice, shown as its own row (AUT-3334). */
+            invoice_discount?: components["schemas"]["InvoiceDiscountSummaryDto"];
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             /**
              * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.
@@ -20433,6 +20453,8 @@ export interface components {
              * @example 0.01
              */
             rounding_amount?: string;
+            /** @description Discount on the whole invoice, shown as its own row (AUT-3334). */
+            invoice_discount?: components["schemas"]["InvoiceDiscountSummaryDto"];
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             /**
              * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.
@@ -20613,6 +20635,8 @@ export interface components {
              * @example 0.01
              */
             rounding_amount?: string;
+            /** @description Discount on the whole invoice, shown as its own row (AUT-3334). */
+            invoice_discount?: components["schemas"]["InvoiceDiscountSummaryDto"];
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             /**
              * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.

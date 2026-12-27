@@ -94,6 +94,14 @@ export class InvoiceItemResponseDto {
   })
   net_amount?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    example: '144.50',
+    description:
+      'Line net after the line discount only (AUT-3334); set where the invoice discount reduced the line.',
+  })
+  net_before_invoice_discount?: string;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
 
@@ -137,6 +145,25 @@ export class InvoiceOrderRefDto {
 export class InvoiceSiteRefDto {
   @ApiProperty({ example: 'Graz' })
   name!: string;
+}
+
+export class InvoiceDiscountShareDto {
+  @ApiProperty({ type: String, example: '20.00' })
+  rate!: string;
+
+  @ApiProperty({ type: String, example: '33.33' })
+  amount!: string;
+}
+
+export class InvoiceDiscountSummaryDto {
+  @ApiProperty({ type: String, example: '521.04' })
+  subtotal!: string;
+
+  @ApiProperty({ type: String, example: '33.34' })
+  amount!: string;
+
+  @ApiProperty({ type: [InvoiceDiscountShareDto] })
+  rates!: InvoiceDiscountShareDto[];
 }
 
 export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
@@ -317,6 +344,13 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'Frozen rounding adjustment included in the issued gross total.',
   })
   rounding_amount?: string;
+
+  @ApiPropertyOptional({
+    type: () => InvoiceDiscountSummaryDto,
+    description:
+      'Discount on the whole invoice, shown as its own row (AUT-3334).',
+  })
+  invoice_discount?: InvoiceDiscountSummaryDto;
 
   @ApiPropertyOptional({ type: [InvoiceTaxBucketDto] })
   tax_breakdown?: InvoiceTaxBucketDto[];

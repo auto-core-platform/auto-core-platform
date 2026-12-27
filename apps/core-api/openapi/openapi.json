@@ -62155,6 +62155,47 @@
         ],
         "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices)."
       },
+      "InvoiceDiscountShareDto": {
+        "type": "object",
+        "properties": {
+          "rate": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "amount": {
+            "type": "string",
+            "example": "33.33"
+          }
+        },
+        "required": [
+          "rate",
+          "amount"
+        ]
+      },
+      "InvoiceDiscountSummaryDto": {
+        "type": "object",
+        "properties": {
+          "subtotal": {
+            "type": "string",
+            "example": "521.04"
+          },
+          "amount": {
+            "type": "string",
+            "example": "33.34"
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceDiscountShareDto"
+            }
+          }
+        },
+        "required": [
+          "subtotal",
+          "amount",
+          "rates"
+        ]
+      },
       "InvoiceTaxBucketDto": {
         "type": "object",
         "properties": {
@@ -62295,6 +62336,11 @@
             "type": "string",
             "example": "144.50",
             "description": "Line net after line and global discount, rounded half-up. The lines add up to total_net."
+          },
+          "net_before_invoice_discount": {
+            "type": "string",
+            "example": "144.50",
+            "description": "Line net after the line discount only (AUT-3334); set where the invoice discount reduced the line."
           },
           "revenue_group_name": {
             "type": "string",
@@ -62503,6 +62549,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",
@@ -62983,6 +63037,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",
@@ -63490,6 +63552,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",

@@ -129,6 +129,9 @@
       "totals": {
         "taxBreakdownTitle": "VAT breakdown",
         "taxRateRow": "{{rate}}% VAT (net {{net}})",
+        "taxRateRowDiscounted": "{{rate}}% VAT (net {{net}}, discount {{discount}})",
+        "subtotal": "Subtotal",
+        "invoiceDiscount": "Invoice discount",
         "passThrough": "Paid in your name (no VAT)",
         "net": "Net",
         "tax": "Tax",
