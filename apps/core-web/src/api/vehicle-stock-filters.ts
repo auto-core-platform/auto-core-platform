@@ -39,3 +39,19 @@ export function withUsableVehicleStockFilters(queryParams?: DataTableQueryParams
     ),
   }
 }
+
+/**
+ * Identity of one list request. The cursor list latches its offset fallback under this key and the offset
+ * list reads it back, so both must build it here.
+ */
+export function vehicleStockEpisodeKey(params: Record<string, string | undefined>) {
+  return JSON.stringify({
+    search: params.search ?? '',
+    stock_status: params.stock_status ?? '',
+    make: params.make ?? '',
+    price_max: params.price_max ?? '',
+    standing_days_over: params.standing_days_over ?? '',
+    sortField: params.sortField ?? '',
+    sortDirection: params.sortDirection ?? '',
+  })
+}

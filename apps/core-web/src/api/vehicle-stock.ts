@@ -9,7 +9,12 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { buildDataTableUrl, resolveListSearch } from './data-table-query'
-import { VEHICLE_STOCK_FILTER_PARAMS, vehicleStockFilterParams, withUsableVehicleStockFilters } from './vehicle-stock-filters'
+import {
+  VEHICLE_STOCK_FILTER_PARAMS,
+  vehicleStockEpisodeKey,
+  vehicleStockFilterParams,
+  withUsableVehicleStockFilters,
+} from './vehicle-stock-filters'
 import type { components } from './generated/openapi'
 import { vehicleKeys } from './vehicles'
 import type { VehicleSaleFinancing } from './vehicle-sale-financing'
@@ -672,18 +677,6 @@ export function useVehicleStock(
   })
 }
 
-function vehicleStockCursorEpisodeKey(params: Record<string, string | undefined>) {
-  return JSON.stringify({
-    search: params.search ?? '',
-    stock_status: params.stock_status ?? '',
-    make: params.make ?? '',
-    price_max: params.price_max ?? '',
-    standing_days_over: params.standing_days_over ?? '',
-    sortField: params.sortField ?? '',
-    sortDirection: params.sortDirection ?? '',
-  })
-}
-
 /** Infinite dealer-stock list (cap 2,000 rows) with its capped count; idle while the offset list is in charge. */
 export function useVehicleStockCursorList(queryParams: DataTableQueryParams, enabled: boolean) {
   const filters = {
@@ -696,7 +689,7 @@ export function useVehicleStockCursorList(queryParams: DataTableQueryParams, ena
     enabled,
     path: '/api/vehicle-stock',
     countPath: '/api/vehicle-stock/capped-count',
-    semanticEpisodeKey: vehicleStockCursorEpisodeKey(params),
+    semanticEpisodeKey: vehicleStockEpisodeKey(params),
     listKey: vehicleStockKeys.cursorList(params),
     countKey: vehicleStockKeys.cappedCount(filters),
     params,
