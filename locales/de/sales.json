@@ -282,6 +282,11 @@
     "tooLarge": "Zahl zu groß"
   },
   "orders": {
+    "priceWarning": {
+      "zero": "Preis € 0,00",
+      "belowMinimum": "Preis unter Mindestpreis",
+      "check": "Preise prüfen:"
+    },
     "list": {
       "title": "Kundenaufträge",
       "description": "Kundenaufträge anlegen, verfolgen und verrechnen.",
@@ -502,6 +507,7 @@
         "none": "nicht auf Lager",
         "short_one": "verfügbar {{available}}, {{missing}} fehlt",
         "short_other": "verfügbar {{available}}, {{missing}} fehlen",
+        "reserved": "{{quantity}} reserviert für {{orders}}",
         "location": "Lagerplatz {{location}}"
       },
       "supersededBy": "Ersetzt durch {{sku}},",
@@ -556,6 +562,16 @@
       "reasonRequired": "Bitte eine Begründung eingeben.",
       "back": "Zurück",
       "submit": "Trotzdem fortfahren"
+    },
+    "discounts": {
+      "allLabel": "Rabatt auf alle Zeilen (%)",
+      "apply": "Übernehmen",
+      "changeTitle": "Rabatte anpassen?",
+      "changeText": "Neuer Kunde: {{percent}} Rabatt.",
+      "changeTextPrices": "Für den neuen Kunden gelten andere Preise.",
+      "failed": "Preise für den Kunden nicht geladen",
+      "keep": "Behalten",
+      "adjust": "Anpassen"
     },
     "walkIn": {
       "toggle": "Laufkundschaft",

@@ -486,6 +486,17 @@ export class CatalogItemResponseDto {
   revision!: number;
 }
 
+export class InventoryTransferReservationDto {
+  @ApiProperty()
+  transfer_id!: string;
+
+  @ApiProperty()
+  transfer_number!: string;
+
+  @ApiProperty()
+  quantity!: number;
+}
+
 export class InventoryStockByLocationDto {
   @ApiProperty()
   location_id!: string;
@@ -504,6 +515,13 @@ export class InventoryStockByLocationDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   last_movement_at!: string | null;
+
+  @ApiProperty({
+    type: [InventoryTransferReservationDto],
+    description:
+      'Part of the reserved quantity held by approved stock transfers',
+  })
+  transfer_reservations!: InventoryTransferReservationDto[];
 }
 
 export class InventoryOtherSiteStockDto {
@@ -522,6 +540,17 @@ export class InventoryOtherSiteStockDto {
   quantity_available!: number;
 }
 
+export class InventorySiteItemSalesHoldDto {
+  @ApiProperty()
+  order_id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty()
+  quantity!: number;
+}
+
 export class InventorySiteItemStockDto {
   @ApiProperty()
   catalog_item_id!: string;
@@ -531,4 +560,10 @@ export class InventorySiteItemStockDto {
       'Available quantity at the requested site (staging/transit excluded); 0 when none',
   })
   quantity_available!: number;
+
+  @ApiProperty({
+    type: [InventorySiteItemSalesHoldDto],
+    description: 'Sales orders holding the part at the requested site',
+  })
+  sales_holds!: InventorySiteItemSalesHoldDto[];
 }

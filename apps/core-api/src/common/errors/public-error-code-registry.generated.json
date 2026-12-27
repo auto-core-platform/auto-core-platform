@@ -1445,6 +1445,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_KEY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_KEY_RESERVED": {
       "public": true,
       "params": []
@@ -3199,6 +3203,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_UNIT": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNKNOWN_VEHICLE": {
       "public": true,
       "params": []
@@ -3708,6 +3716,14 @@
       "public": true,
       "params": []
     },
+    "LABOR_BULK_RATE_DATE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "LABOR_BULK_RATE_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
     "LABOR_CATEGORY_UNKNOWN": {
       "public": false,
       "params": []
@@ -3730,7 +3746,15 @@
       "public": false,
       "params": []
     },
+    "LABOR_FITMENT_YEAR_ORDER": {
+      "public": false,
+      "params": []
+    },
     "LABOR_FIXED_PRICE_DIFFERS": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_HOURLY_RATE_ZERO": {
       "public": false,
       "params": []
     },
@@ -3777,6 +3801,10 @@
       "params": []
     },
     "LABOR_TIME_UNLIKELY": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_TIME_ZERO": {
       "public": false,
       "params": []
     },
@@ -6502,6 +6530,15 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_RESERVED_ELSEWHERE": {
+      "public": true,
+      "params": [
+        "sku",
+        "transferNumber",
+        "available",
+        "requested"
+      ]
+    },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
       "params": [
@@ -6681,6 +6718,18 @@
     },
     "TRADE_IN_ACCOUNT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "TRADE_IN_ALLOWANCE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRADE_IN_FIRST_REGISTRATION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRADE_IN_VIN_IS_SOLD_VEHICLE": {
+      "public": true,
       "params": []
     },
     "TRANSCRIPT_EMPTY": {

@@ -157,6 +157,7 @@ function stockRow(id: string, code: string, name: string, onHand: number, reserv
     quantity_on_hand: onHand,
     quantity_reserved: reserved,
     last_movement_at: null,
+    transfer_reservations: [],
   }
 }
 

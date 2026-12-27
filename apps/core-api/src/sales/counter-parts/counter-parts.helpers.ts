@@ -47,6 +47,8 @@ export interface CounterLine {
   catalog_item_id: string | null;
   quantity: Decimal;
   picks: CounterPick[];
+  /** AUT-3363: held on a bin for this line, not yet set aside. */
+  reservations?: { quantity: Decimal }[];
   purchase_order_items: CounterSupplierLine[];
 }
 
@@ -157,7 +159,11 @@ export function planShortages(
   for (const line of lines) {
     if (!line.catalog_item_id) continue;
     const progress = lineProgress(line);
-    const open = Decimal.max(progress.missing.sub(progress.onOrder), 0);
+    const held = sum((line.reservations ?? []).map((row) => row.quantity));
+    const open = Decimal.max(
+      progress.missing.sub(progress.onOrder).sub(held),
+      0,
+    );
     const available = free.get(line.catalog_item_id) ?? new Decimal(0);
     const fromStock = Decimal.min(open, available);
     free.set(line.catalog_item_id, available.sub(fromStock));

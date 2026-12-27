@@ -10,7 +10,7 @@ import type { TransferLineInputs } from './use-stock-transfer-detail'
 
 interface ShipLineFieldsProps {
   line: StockTransfer['lines'][number]
-  ctx: { bins: StorageLocation[]; inputs: TransferLineInputs }
+  ctx: { transfer: Pick<StockTransfer, 'id'>; bins: StorageLocation[]; inputs: TransferLineInputs }
 }
 
 /** Ship quantity of a position (AUT-3553), the choice for the rest and the source bin of what ships. */

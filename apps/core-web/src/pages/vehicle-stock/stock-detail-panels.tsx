@@ -9,7 +9,7 @@ import { useAccess } from '@/access/use-access'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createVehicleCostActions, type VehicleCostActionContext } from '@/features/actions/vehicle-stock-actions'
+import { createVehicleCostActions, isVehicleSold, type VehicleCostActionContext } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,7 @@ import { StockReservation } from './stock-reservation-panel'
 import { useVehicleStockFieldSaves } from './useVehicleStockFieldSaves'
 import { VehicleCostDialog, useCostCategoryLabel } from './VehicleCostDialog'
 import { isReversibleCost } from './vehicle-cost-form'
-import { groupLedgerByPurchase, ledgerReceipt } from './stock-ledger'
+import { groupLedgerByPurchase, isCostCredit, lateCostIds, ledgerReceipt } from './stock-ledger'
 
 function RegistrationCertificateField({
   value,
@@ -146,9 +146,21 @@ function LedgerReceiptCell({ entry, vehicle }: { entry: VehicleLedgerEntry; vehi
   )
 }
 
-function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
+function useCostRowPrefix(entry: VehicleLedgerEntry, late: boolean): string {
+  const { t } = useTranslation('vehicleStock')
+  const parts = [
+    entry.entry_type === 'COST_OF_SALE_CORRECTION' ? t('stockDetail.cost.saleResult') : null,
+    late ? t('stockDetail.cost.late') : null,
+    entry.reversal_of_id ? t('stockDetail.cost.reversal') : null,
+    isCostCredit(entry) ? t('stockDetail.cost.kinds.CREDIT') : null,
+  ]
+  return parts.map((part) => (part ? `${part}: ` : '')).join('')
+}
+
+function LedgerEntryLabel({ entry, late }: { entry: VehicleLedgerEntry; late: boolean }) {
   const { t } = useTranslation('vehicleStock')
   const categoryLabel = useCostCategoryLabel()
+  const prefix = useCostRowPrefix(entry, late)
   if (!entry.cost_category) {
     const labels: Record<string, string> = {
       PURCHASE: t('stockDetail.ledgerTypes.PURCHASE'),
@@ -166,7 +178,7 @@ function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
   return (
     <>
       <div>
-        {entry.reversal_of_id ? t('stockDetail.cost.reversal') + ': ' : ''}
+        {prefix}
         {categoryLabel(entry.cost_category)}
       </div>
       {detail ? <div className="text-xs text-muted-foreground">{detail}</div> : null}
@@ -174,12 +186,12 @@ function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
   )
 }
 
-function LedgerRow({ entry, vehicle, children }: { entry: VehicleLedgerEntry; vehicle: VehicleStockDetail; children: ReactNode }) {
+function LedgerRow({ entry, late, vehicle, children }: { entry: VehicleLedgerEntry; late: boolean; vehicle: VehicleStockDetail; children: ReactNode }) {
   return (
     <TableRow>
       <TableCell>{formatDate(entry.posting_date)}</TableCell>
       <TableCell>
-        <LedgerEntryLabel entry={entry} />
+        <LedgerEntryLabel entry={entry} late={late} />
       </TableCell>
       <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
       <TableCell>
@@ -279,6 +291,7 @@ function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: s
     [openCost, reverse, t],
   )
   const canReverse = actions.reverse.isAllowed(access) && actions.reverse.isEnabled({ ...vehicle, entryId: 'any' })
+  const late = lateCostIds(entries)
 
   return (
     <div className="rounded-lg border p-4 space-y-3">
@@ -319,7 +332,7 @@ function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: s
               vehicle={vehicle}
               canReverse={canReverse}
               renderRow={(entry, current) => (
-                <LedgerRow key={entry.id} entry={entry} vehicle={vehicle}>
+                <LedgerRow key={entry.id} entry={entry} late={late.has(entry.id)} vehicle={vehicle}>
                   {canReverse ? (
                     <TableCell className="text-right">
                       {current && isReversibleCost(entry, entries) ? (
@@ -351,7 +364,7 @@ function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: s
           </TableFooter>
         </Table>
       )}
-      <VehicleCostDialog vehicleId={vehicleId} open={costOpen} onOpenChange={setCostOpen} />
+      <VehicleCostDialog vehicleId={vehicleId} open={costOpen} onOpenChange={setCostOpen} sold={isVehicleSold(vehicle)} />
     </div>
   )
 }

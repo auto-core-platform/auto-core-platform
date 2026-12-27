@@ -10,6 +10,7 @@ export const MORE_DETAILS_FIELDS = [
   'address_country',
   'payment_terms_days',
   'payment_terms_text',
+  'parts_discount_percent',
   'labor_price_group_id',
   'parts_price_group_id',
   'is_warranty_payer',
@@ -28,7 +29,7 @@ export function hasMoreDetails(
   if (!customer) return false
   const country = customer.address_country
   // Without the permission the section shows no payment-terms fields (AUT-2827).
-  const shown = paymentTerms ? MORE_DETAILS_FIELDS : MORE_DETAILS_FIELDS.filter((name) => !name.startsWith('payment_terms_'))
+  const shown = paymentTerms ? MORE_DETAILS_FIELDS : MORE_DETAILS_FIELDS.filter((name) => !name.startsWith('payment_terms_') && name !== 'parts_discount_percent')
   return (
     shown.some((name) => {
       if (name === 'address_country') return hasText(country) && country !== companyCountry

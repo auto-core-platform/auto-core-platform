@@ -27,6 +27,8 @@ import { parseSmallAmountLimit } from './small-amount-limit'
 import { SmallAmountLimitField } from './small-amount-limit-field'
 import { FiscalModeFields } from './fiscal-mode-fields'
 import { SellerReadinessBox } from './readiness-boxes'
+import { SellerPaymentTermsTextField } from './seller-payment-terms-text-field'
+import { invoiceFieldMarker, taxIdentifierMarkers } from './seller-required-field'
 import { RegistrationFields } from './registration-fields'
 import {
   SERVER_NORMALIZED_FIELDS,
@@ -202,6 +204,8 @@ export function LegalEntitySellerForm({
   }
 
   const readiness = entity.seller_readiness
+  const address = invoiceFieldMarker(true)
+  const taxMarkers = taxIdentifierMarkers(entity.country_iso, form)
 
   return (
     <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
@@ -238,9 +242,10 @@ export function LegalEntitySellerForm({
         />
 
         <div className="grid gap-2">
-          <Label htmlFor="seller-street">{t('legalEntities.seller.fields.street')}</Label>
+          <Label htmlFor="seller-street" className={address.label}>{t('legalEntities.seller.fields.street')}</Label>
           <Input
             id="seller-street"
+            {...address.input}
             value={form.addressStreet}
             onChange={(event) => updateField('addressStreet', event.target.value)}
           />
@@ -254,24 +259,26 @@ export function LegalEntitySellerForm({
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="seller-zip">{t('legalEntities.seller.fields.zip')}</Label>
+          <Label htmlFor="seller-zip" className={address.label}>{t('legalEntities.seller.fields.zip')}</Label>
           <Input
             id="seller-zip"
+            {...address.input}
             value={form.addressZip}
             onChange={(event) => updateField('addressZip', event.target.value)}
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="seller-city">{t('legalEntities.seller.fields.city')}</Label>
+          <Label htmlFor="seller-city" className={address.label}>{t('legalEntities.seller.fields.city')}</Label>
           <Input
             id="seller-city"
+            {...address.input}
             value={form.addressCity}
             onChange={(event) => updateField('addressCity', event.target.value)}
           />
         </div>
 
         <div className="grid gap-2">
-          <Label htmlFor="seller-tax-number">
+          <Label htmlFor="seller-tax-number" className={taxMarkers.taxNumber.label}>
             {entity.country_iso === 'DE'
               ? t('legalEntities.seller.fields.taxNumberDe')
               : t('legalEntities.seller.fields.taxNumber')}
@@ -281,11 +288,12 @@ export function LegalEntitySellerForm({
             value={form.taxNumber}
             onChange={(event) => updateField('taxNumber', event.target.value)}
             {...sellerFieldA11y('taxNumber', fieldErrors)}
+            {...taxMarkers.taxNumber.input}
           />
           <SellerFieldError field="taxNumber" errors={fieldErrors} />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="seller-vat-id">
+          <Label htmlFor="seller-vat-id" className={taxMarkers.vatId.label}>
             {entity.country_iso === 'AT'
               ? t('legalEntities.seller.fields.vatIdAt')
               : t('legalEntities.seller.fields.vatIdDe')}
@@ -295,8 +303,12 @@ export function LegalEntitySellerForm({
             value={form.vatId}
             onChange={(event) => updateField('vatId', event.target.value)}
             {...sellerFieldA11y('vatId', fieldErrors)}
+            {...taxMarkers.vatId.input}
           />
           <SellerFieldError field="vatId" errors={fieldErrors} />
+          {entity.country_iso === 'DE' ? (
+            <p className="text-xs text-muted-foreground">{t('legalEntities.seller.oneTaxIdentifier')}</p>
+          ) : null}
         </div>
 
         <div className="grid gap-2">
@@ -401,15 +413,11 @@ export function LegalEntitySellerForm({
             </p>
           ) : null}
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-payment-text">{t('legalEntities.seller.fields.paymentTermsText')}</Label>
-          <Textarea
-            id="seller-payment-text"
-            className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            value={form.paymentTermsText}
-            onChange={(event) => updateField('paymentTermsText', event.target.value)}
-          />
-        </div>
+        <SellerPaymentTermsTextField
+          value={form.paymentTermsText}
+          termDays={form.paymentTermsDays}
+          onChange={(value) => updateField('paymentTermsText', value)}
+        />
       </div>
     </div>
   )

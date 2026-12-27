@@ -34,6 +34,12 @@
     "public": true,
     "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
   },
+  "CUSTOM_FIELD_KEY_INVALID": {
+    "en": "Key: use only a–z, 0–9 and _, starting with a letter (max. 64 characters).",
+    "de": "Schlüssel: nur a–z, 0–9 und _, beginnend mit einem Buchstaben (max. 64 Zeichen).",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
   "CUSTOM_FIELD_KEY_RESERVED": {
     "en": "This field name is reserved by the system. Choose another name.",
     "de": "Dieser Feldname ist für das System reserviert. Wählen Sie einen anderen Namen.",

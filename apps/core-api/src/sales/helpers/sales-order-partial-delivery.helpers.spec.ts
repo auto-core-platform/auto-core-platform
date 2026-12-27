@@ -1,7 +1,8 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { DiscountType, Prisma } from '@prisma/client';
 import {
   deliverableQuantities,
+  splitOffMissingQuantities,
   splitSalesOrderLine,
 } from './sales-order-partial-delivery.helpers.js';
 
@@ -88,5 +89,142 @@ describe('deliverableQuantities (AUT-3373)', () => {
 
   it('keeps what was picked for a line on that line', () => {
     expect(result([['b', 2]], [['filter', 1]])).toEqual([1, 2, 0, 4]);
+  });
+});
+
+describe('splitOffMissingQuantities with a reservation (AUT-3363)', () => {
+  it.each([
+    { ordered: 2, followUps: 0, does: 'counts its own hold as deliverable' },
+    { ordered: 3, followUps: 1, does: 'keeps the stock from the follow-up' },
+  ])('$does and holds it again', async ({ ordered, followUps }) => {
+    const stock = {
+      id: 'stock-1',
+      site_id: 'site-1',
+      catalog_item_id: 'part',
+      location_id: 'bin-1',
+      quantity_on_hand: d(2),
+      quantity_reserved: d(2),
+      location: { code: 'R-12' },
+    };
+    const held = {
+      id: 'res-1',
+      sales_order_item_id: 'line-1',
+      site_id: 'site-1',
+      catalog_item_id: 'part',
+      location_id: 'bin-1',
+      quantity: d(2),
+    };
+    let reservations = [held];
+    const order = {
+      status: 'CONFIRMED',
+      invoice: null,
+      items: [
+        {
+          id: 'line-1',
+          catalog_item_id: 'part',
+          ...line(String(ordered), '10', String(ordered * 10)),
+          tax_rate: d(20),
+          picks: [],
+        },
+      ],
+    };
+    const followUp = {
+      status: 'CONFIRMED',
+      items: [
+        { id: 'line-2', catalog_item_id: 'part', quantity: d(1), picks: [] },
+      ],
+    };
+    // Which order each line belongs to: a release frees only the rows of the order it names.
+    const lineOf: Record<string, string> = {
+      'order-1': 'line-1',
+      'order-2': 'line-2',
+    };
+    const tx = {
+      $queryRaw: jest.fn(async () => []),
+      salesOrder: {
+        findFirstOrThrow: jest.fn(async () => order),
+        findFirst: jest.fn(async ({ where }: { where: { id: string } }) =>
+          where.id === 'order-2' ? followUp : order,
+        ),
+        create: jest.fn(async () => ({
+          id: 'order-2',
+          order_number: 'SO-2',
+          items: [{ id: 'line-2' }],
+        })),
+        updateMany: jest.fn(),
+      },
+      financeSettings: {
+        upsert: jest.fn(),
+        update: jest.fn(async () => ({
+          sales_order_prefix: 'SO-',
+          next_sales_order_number: 2,
+        })),
+      },
+      invoiceDownPayment: { findMany: jest.fn(async () => []) },
+      purchaseOrderItem: { updateMany: jest.fn(), fields: { quantity: 0 } },
+      salesOrderItem: {
+        findMany: jest.fn(async () => [
+          { catalog_item_id: 'part', sales_order: { site_id: 'site-1' } },
+        ]),
+        updateMany: jest.fn(async () => ({ count: 1 })),
+        aggregate: jest.fn(async () => ({ _sum: { total: d(20) } })),
+      },
+      salesOrderItemPick: { findMany: jest.fn(async () => []) },
+      salesOrderItemReservation: {
+        findMany: jest.fn(
+          async ({
+            where,
+          }: {
+            where: { sales_order_item: { sales_order_id: string } };
+          }) =>
+            reservations.filter(
+              (row) =>
+                row.sales_order_item_id ===
+                lineOf[where.sales_order_item.sales_order_id],
+            ),
+        ),
+        deleteMany: jest.fn(
+          async ({ where }: { where: { id: { in: string[] } } }) => {
+            reservations = reservations.filter(
+              (row) => !where.id.in.includes(row.id),
+            );
+          },
+        ),
+        create: jest.fn(async ({ data }: { data: typeof held }) => {
+          reservations.push(data);
+        }),
+      },
+      inventoryStock: {
+        findMany: jest.fn(async () => [{ ...stock }]),
+        updateMany: jest.fn(
+          async ({
+            data,
+          }: {
+            data: { quantity_reserved: { increment: Prisma.Decimal } };
+          }) => {
+            stock.quantity_reserved = stock.quantity_reserved.add(
+              data.quantity_reserved.increment,
+            );
+            return { count: 1 };
+          },
+        ),
+      },
+    };
+
+    await splitOffMissingQuantities(tx as unknown as Prisma.TransactionClient, {
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      orderId: 'order-1',
+      auditService: { recordTenantMutation: jest.fn() } as never,
+    });
+
+    expect(tx.salesOrder.create).toHaveBeenCalledTimes(followUps);
+    expect(stock.quantity_reserved.toNumber()).toBe(2);
+    expect(reservations).toEqual([
+      expect.objectContaining({
+        sales_order_item_id: 'line-1',
+        quantity: d(2),
+      }),
+    ]);
   });
 });

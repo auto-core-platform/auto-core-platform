@@ -153,11 +153,18 @@
       "bookFailed": "Could not book the cost.",
       "reverse": "Cancel",
       "reverseTitle": "Cancel this cost entry?",
-      "reverseDescription": "The cost basis drops by this amount again. A counter entry is added to the ledger.",
+      "reverseDescription": "The cost basis is adjusted by this entry again. A counter entry is added to the ledger.",
       "keep": "Keep",
       "reversed": "Cost cancelled.",
       "reverseFailed": "Could not cancel the cost.",
-      "reversal": "Cancellation"
+      "reversal": "Cancellation",
+      "kind": "Entry",
+      "late": "Late",
+      "saleResult": "Sale result",
+      "lateHintLabel": "Cost entered after the sale",
+      "lateHint": "Counts towards the sale. Invoice and VAT stay.",
+      "creditBooked": "Credit booked.",
+      "kinds": { "COST": "Cost", "CREDIT": "Credit" }
     }
   },
   "purchase": {
@@ -493,6 +500,17 @@
       "actualValueHintAria": "About the actual value",
       "actualValueHint": "Change only if the trade-in is worth less than the allowance. The customer pays the same; margin VAT uses this value.",
       "actualValueInvalid": "Actual value: more than 0, at most the allowance.",
+      "validation": {
+        "allowanceRequired": "Enter a trade-in allowance greater than zero.",
+        "allowanceDecimals": "The allowance can have at most two decimal places.",
+        "allowanceAbovePrice": "The allowance cannot exceed the sale price.",
+        "vinInvalid": "The VIN must have 17 characters and no I, O or Q.",
+        "makeModelRequired": "Enter the make and model of the trade-in vehicle.",
+        "yearInvalid": "Enter a valid model year.",
+        "mileageInvalid": "Mileage must be a whole number of zero or more.",
+        "firstRegistrationFuture": "First registration cannot be in the future."
+      },
+      "finalizeBlocked": "Trade-in incomplete: fix or remove it.",
       "vin": "VIN",
       "make": "Make",
       "model": "Model",
@@ -817,7 +835,8 @@
     },
     "creditNoteRow": "Credit note {{credit}} for {{invoice}}",
     "creditReversalRow": "Reversal {{credit}} for {{invoice}}",
-    "supplierBillRow": "Supplier bill for {{invoice}}"
+    "supplierBillRow": "Supplier bill for {{invoice}}",
+    "lateCostRow": "Late cost booking for {{invoice}}"
   },
   "listing": {
     "title": "Edit listing",

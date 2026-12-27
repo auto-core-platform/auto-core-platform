@@ -70,7 +70,11 @@ function build() {
     site: {
       findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
-    brand: { findFirst: jest.fn() },
+    brand: {
+      findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -344,6 +348,30 @@ describe('LaborPackageService', () => {
         fixed_price_net: '149.00',
       },
     ]);
+  });
+
+  it('offers a "VW" package for a vehicle stored as Volkswagen', async () => {
+    const { service, prisma } = build();
+    prisma.brand.findMany.mockResolvedValue([
+      { id: 1, name: 'Volkswagen', normalized_name: 'VOLKSWAGEN' },
+    ]);
+    prisma.vehicleMakeAlias.findMany.mockResolvedValue([
+      { alias_normalized: 'VW', brand_id: 1 },
+    ]);
+    prisma.vehicle.findFirst.mockResolvedValue({
+      make: 'Volkswagen',
+      model: 'Golf',
+      year: 2019,
+      make_brand_id: 1,
+    });
+    const [row] = fittingRows(['A']);
+    prisma.laborPackage.findMany.mockResolvedValue([
+      { ...row, versions: [{ ...row.versions[0], fit_make: 'VW' }] },
+    ]);
+
+    const result = await service.applicable('veh-1');
+
+    expect(result.items.map((item) => item.code)).toEqual(['A']);
   });
 
   const fittingRows = (codes: string[]) =>

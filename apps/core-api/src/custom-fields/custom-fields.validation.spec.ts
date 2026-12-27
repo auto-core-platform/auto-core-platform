@@ -6,6 +6,7 @@ import {
 } from './custom-fields.constants.js';
 import {
   filterVisibleCustomFieldValues,
+  deriveCustomFieldKey,
   normalizeCustomFieldKey,
   validateAndMergeCustomFieldValues,
   validateSelectOptions,
@@ -58,6 +59,47 @@ describe('custom-fields.validation', () => {
     expect(() => normalizeCustomFieldKey('123invalid')).toThrow(
       UnprocessableEntityException,
     );
+  });
+
+  it('WHEN a hand-typed key is invalid THEN the code is CUSTOM_FIELD_KEY_INVALID', () => {
+    for (const key of ['2_schluessel', 'reifen_(winter)', 'a'.repeat(65)]) {
+      expect(() => normalizeCustomFieldKey(key)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'CUSTOM_FIELD_KEY_INVALID',
+          }),
+        }),
+      );
+    }
+  });
+
+  it.each([
+    ['Reifen (Winter)', 'reifen_winter'],
+    ['2. Schlüssel', 'feld_2_schluessel'],
+    ['Größe/Maß', 'groesse_mass'],
+    ['ÖBB Nr.', 'oebb_nr'],
+    ['Señor-Code', 'senor_code'],
+    ['123', 'feld_123'],
+    ['Gro\u0308ße', 'groesse'],
+    ['???', 'feld'],
+  ])('derives a valid key from the label %s', (label, expected) => {
+    expect(deriveCustomFieldKey(label, new Set())).toBe(expected);
+    expect(normalizeCustomFieldKey(expected)).toBe(expected);
+  });
+
+  it('appends a number when the derived key is taken and stays within 64 characters', () => {
+    expect(
+      deriveCustomFieldKey(
+        'Reifen (Winter)',
+        new Set(['reifen_winter', 'reifen_winter_2']),
+      ),
+    ).toBe('reifen_winter_3');
+
+    const long = 'ü'.repeat(60);
+    const first = deriveCustomFieldKey(long, new Set());
+    expect(first).toHaveLength(64);
+    const second = deriveCustomFieldKey(long, new Set([first]));
+    expect(second).toBe(`${first.slice(0, 62)}_2`);
   });
 
   it('validates SELECT options and rejects > 50 options', () => {

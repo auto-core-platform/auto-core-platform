@@ -182,6 +182,18 @@
     "public": true,
     "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
   },
+  "STOCK_TRANSFER_RESERVED_ELSEWHERE": {
+    "en": "{{sku}}: reserved for transfer {{transferNumber}} ({{available}} of {{requested}} available).",
+    "de": "{{sku}}: reserviert für Umlagerung {{transferNumber}} ({{available}} von {{requested}} verfügbar).",
+    "public": true,
+    "params": [
+      "sku",
+      "transferNumber",
+      "available",
+      "requested"
+    ],
+    "note": "AUT-3548: approval refused because another transfer's reservation holds the stock."
+  },
   "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
     "en": "{{sku}}: only {{outstanding}} pcs can still be returned.",
     "de": "{{sku}}: Es können nur noch {{outstanding}} Stk. zurückgebucht werden.",

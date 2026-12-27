@@ -599,6 +599,29 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     ).not.toBe('Changed Seller Name GmbH');
   });
 
+  it('AUT-3404: finalizes without an own payment text and freezes the standard text', async () => {
+    await tenantPrisma.legalEntity.updateMany({
+      where: { tenant_id: tenant.tenantId },
+      data: { payment_terms_text: null },
+    });
+    const draft = await createSalesOrderInvoice();
+
+    await request(app.getHttpServer())
+      .put(`/api/sales/invoices/${draft.id}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const issued = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: draft.id },
+    });
+    const terms = (
+      issued.snapshot as { payment_terms: { days: number; text: string } }
+    ).payment_terms;
+    expect(terms.text).toBe(
+      `Zahlbar innerhalb von ${terms.days} Tagen ohne Abzug.`,
+    );
+  });
+
   it('LI-03: returns ACCOUNTING_MAPPING_INCOMPLETE when mapping is missing', async () => {
     const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
       where: { tenant_id: tenant.tenantId },

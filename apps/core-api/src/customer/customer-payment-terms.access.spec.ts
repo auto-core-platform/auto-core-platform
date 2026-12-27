@@ -85,3 +85,42 @@ describe('withImpliedPaymentMode', () => {
     expect(withImpliedPaymentMode(write, stored)).toBe(write);
   });
 });
+
+describe('parts discount (AUT-3381)', () => {
+  const stored = { parts_discount_percent: '15' };
+
+  it('refuses a change without the payment-terms permission', () => {
+    for (const parts_discount_percent of [10, null]) {
+      expect(() =>
+        assertCanChangeCustomerPaymentTerms(
+          { parts_discount_percent },
+          stored,
+          'SALES',
+        ),
+      ).toThrow(ForbiddenException);
+    }
+  });
+
+  it('lets an unchanged value pass and drops it from the write', () => {
+    expect(() =>
+      assertCanChangeCustomerPaymentTerms(
+        { parts_discount_percent: 15 },
+        stored,
+        'SALES',
+      ),
+    ).not.toThrow();
+    expect(
+      withoutUnpermittedPaymentTerms({ parts_discount_percent: 15 }, 'SALES'),
+    ).toEqual({});
+  });
+
+  it('lets an administrator change it', () => {
+    expect(() =>
+      assertCanChangeCustomerPaymentTerms(
+        { parts_discount_percent: 20 },
+        stored,
+        'ADMIN',
+      ),
+    ).not.toThrow();
+  });
+});

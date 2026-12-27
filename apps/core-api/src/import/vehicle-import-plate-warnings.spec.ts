@@ -46,6 +46,8 @@ function setup(
   const prisma = {
     externalIdMapping: { findMany: () => Promise.resolve(mappings) },
     vehicle: { findMany: findVehicles },
+    brand: { findMany: () => Promise.resolve([]) },
+    vehicleMakeAlias: { findMany: () => Promise.resolve([]) },
   } as unknown as PrismaService;
   const plan = (
     rows: [string, string][],

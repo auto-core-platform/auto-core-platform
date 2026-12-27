@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import deSettings from '../../../../../../locales/de/settings.json'
+import enSettings from '../../../../../../locales/en/settings.json'
+import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { NotificationsSettingsTab } from './NotificationsSettingsTab'
 
 const mocks = vi.hoisted(() => ({
@@ -153,6 +155,20 @@ describe('NotificationsSettingsTab', () => {
     renderTab()
 
     expect(screen.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).toBeEnabled()
+  })
+
+  it.each([
+    ['de', deSettings.notifications],
+    ['en', enSettings.notifications],
+  ] as const)('says in %s that quiet-hour messages arrive afterwards as one summary', async (language, texts) => {
+    await i18n.changeLanguage(language)
+    await ensureNamespaceLoaded('settings')
+    renderTab()
+
+    fireEvent.click(screen.getAllByRole('button', { name: texts.infoLabel })[1])
+
+    expect((await screen.findAllByText(texts.quietHours.info)).length).toBeGreaterThan(0)
+    await i18n.changeLanguage('de')
   })
 
   it('saves quiet hours as minutes after midnight', async () => {

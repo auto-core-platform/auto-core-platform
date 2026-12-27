@@ -21,7 +21,18 @@ const BOOKABLE_COST_CATEGORIES = [
   VehicleCostCategory.OTHER,
 ] as const;
 
+/** A credit of a supplier lowers the cost; the amount itself stays positive (AUT-3589). */
+export const VEHICLE_COST_KINDS = ['COST', 'CREDIT'] as const;
+
 export class CreateVehicleCostDto {
+  @ApiPropertyOptional({
+    enum: VEHICLE_COST_KINDS,
+    enumName: 'VehicleCostKind',
+  })
+  @IsOptional()
+  @IsIn(VEHICLE_COST_KINDS)
+  kind?: (typeof VEHICLE_COST_KINDS)[number];
+
   @ApiProperty({ description: 'Net amount in EUR, at most two decimals' })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })

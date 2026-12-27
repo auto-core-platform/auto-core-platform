@@ -1,6 +1,7 @@
 import { CustomFieldType } from '@prisma/client';
 import {
   buildCustomFieldSearchClauses,
+  customFieldHit,
   searchableFor,
 } from './custom-field-search.js';
 
@@ -63,5 +64,20 @@ describe('custom field search', () => {
     expect(buildCustomFieldSearchClauses(defs, '  ')).toEqual([]);
     expect(buildCustomFieldSearchClauses(defs, undefined)).toEqual([]);
     expect(buildCustomFieldSearchClauses(null, 'x')).toEqual([]);
+  });
+
+  it.each([
+    ['fuhrpark', 'Flotte: Fuhrpark West'],
+    ['Nord', null],
+    ['  ', null],
+  ])('names the searchable field that matches "%s"', (term, expected) => {
+    const defs = [
+      { ...def('notiz', CustomFieldType.TEXT, false), label: 'Notiz' },
+      { ...def('flotte', CustomFieldType.TEXT, true), label: 'Flotte' },
+    ];
+    expect(
+      customFieldHit(defs, { notiz: 'Nord', flotte: 'Fuhrpark West' }, term),
+    ).toBe(expected);
+    expect(customFieldHit(defs, null, term)).toBeNull();
   });
 });

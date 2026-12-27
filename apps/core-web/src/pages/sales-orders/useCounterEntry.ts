@@ -19,6 +19,7 @@ export function useCounterEntry({
   initialSkus,
   siteId,
   storedItems,
+  orderId,
   searchRef,
 }: {
   form: UseFormReturn<SalesOrderForm>
@@ -27,6 +28,8 @@ export function useCounterEntry({
   initialSkus?: Record<string, string>
   siteId?: string | null
   storedItems?: Record<string, SalesOrderItem>
+  /** Set for a stored order: its own hold does not count as taken. */
+  orderId?: string
   /** Set by a page that opens the search itself, e.g. after the customer is chosen. */
   searchRef?: RefObject<PartSearchHandle | null>
 }) {
@@ -36,7 +39,7 @@ export function useCounterEntry({
   const [addedSkus, setSkus] = useState<Record<string, string>>({})
   // Stored part numbers follow the order: another person's new line brings its own.
   const skus = { ...initialSkus, ...addedSkus }
-  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, form.watch('items'), storedItems)
+  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, form.watch('items'), storedItems, orderId)
 
   /** Adds the part, or raises the line that already has it; returns that line. */
   const addPart = (item: InventoryItem) => {

@@ -17,6 +17,10 @@ import { openPickQuantity } from '../sales-order/sales-pick.helpers.js';
 import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
 import { orderIsCancelled } from './sales-order-cancel.helpers.js';
 import {
+  releaseOrderReservations,
+  syncOrderReservations,
+} from './sales-order-reservation.helpers.js';
+import {
   orderAlreadyHasInvoice,
   salesOrderTotals,
 } from './sales-order-invoice.helpers.js';
@@ -385,6 +389,18 @@ async function writeDeliveredLines(
  * and order locks of the invoice creation, in its transaction. With nothing missing it changes nothing.
  */
 export async function splitOffMissingQuantities(
+  tx: Prisma.TransactionClient,
+  params: OrderScope & { auditService: AuditService },
+): Promise<void> {
+  // AUT-3363: the order's own hold is free for its delivery, and no line may be removed while it holds stock.
+  await releaseOrderReservations(tx, params.tenantId, params.orderId);
+  await splitOrder(tx, params);
+  // Only the delivered order holds again. The follow-up takes what is missing, so nothing is free for it; holding
+  // for it here would take stock from the delivery, above all for a draft that only reserves with its invoice.
+  await syncOrderReservations(tx, params);
+}
+
+async function splitOrder(
   tx: Prisma.TransactionClient,
   params: OrderScope & { auditService: AuditService },
 ): Promise<void> {

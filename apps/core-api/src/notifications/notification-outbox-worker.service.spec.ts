@@ -175,6 +175,56 @@ describe('NotificationOutboxWorkerService', () => {
       });
       expect(wakeUps.enqueueWakeUp).not.toHaveBeenCalled();
     });
+
+    it('closes a push of the quiet hours as held and queues the digest for their end', async () => {
+      arrange(pushRow());
+      const createMany = jest.fn().mockResolvedValue({ count: 1 });
+      Object.assign(prisma, {
+        $transaction: jest.fn((run: (tx: unknown) => unknown) =>
+          run({
+            notificationOutbox: {
+              updateMany: prisma.notificationOutbox.updateMany,
+              createMany,
+            },
+          }),
+        ),
+      });
+      push.deliver.mockResolvedValue({
+        kind: 'held',
+        until: new Date(NOW.getTime() + 3_600_000),
+        timeZone: 'Europe/Vienna',
+      });
+
+      await service.deliver('outbox-1', 'tenant-1', NOW, LIVE_OFF);
+
+      expect(outcome()).toMatchObject({
+        status: 'SUPPRESSED',
+        suppressed_reason: 'QUIET_HOURS_HELD',
+      });
+      expect(createMany).toHaveBeenCalledTimes(1);
+      expect(wakeUps.enqueueWakeUp).toHaveBeenCalledWith(
+        expect.objectContaining({ delaySeconds: 3600 }),
+      );
+    });
+
+    it('puts an early digest back to waiting without using an attempt', async () => {
+      arrange(pushRow());
+      const until = new Date(NOW.getTime() + 60_000);
+      push.deliver.mockResolvedValue({ kind: 'deferred', until });
+
+      await service.deliver('outbox-1', 'tenant-1', NOW, LIVE_OFF);
+
+      expect(outcome()).toMatchObject({
+        status: 'PENDING',
+        next_attempt_at: until,
+        attempts: { decrement: 1 },
+      });
+      expect(wakeUps.enqueueWakeUp).toHaveBeenCalledWith({
+        outboxId: 'outbox-1',
+        tenantId: 'tenant-1',
+        delaySeconds: 60,
+      });
+    });
   });
 
   it('records ACCEPTED with the provider id and clears the previous error', async () => {

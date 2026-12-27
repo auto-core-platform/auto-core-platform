@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuditLog } from '@/api/audit'
 import deSettings from '../../../../../locales/de/settings.json'
+import enSettings from '../../../../../locales/en/settings.json'
+import { i18n } from '@/lib/i18n'
 import { AuditLogsTab } from './AuditLogsTab'
 import { auditHistoryHref } from './audit-entity-target'
 
@@ -238,6 +240,121 @@ describe('AuditLogsTab', () => {
     expect(screen.getByText('Vorname')).toBeInTheDocument()
     expect(screen.getByText('Johnny')).toBeInTheDocument()
     expect(screen.queryByText('first_name')).not.toBeInTheDocument()
+  })
+
+  const openSheetFor = async (log: Partial<AuditLog> & Pick<AuditLog, 'entityType'>) => {
+    useAuditLogsMock.mockImplementation(() => ({
+      ...defaultAuditResponse(),
+      data: {
+        data: [{ ...mockAuditLogs[0]!, redactedFields: [], ...log }],
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      },
+    }))
+    renderAt('/settings/audit-logs')
+    fireEvent.click(screen.getByText(`${log.entityType} - cust-uuid-1`))
+    await screen.findByText(deSettings.auditLogs.sheet.title)
+  }
+
+  const cellsOfRow = (name: string) =>
+    screen
+      .getByRole('cell', { name })
+      .closest('tr')!
+      .querySelectorAll('td')
+
+  it('AUT-3498: lists each changed account mapping of the accounting profile as category, rate, old and new account', async () => {
+    const rule = (sourceCategoryKey: string, sourceCategoryLabel: string, revenueAccount: string, buKey?: string) => ({
+      sourceCategoryKey,
+      sourceCategoryLabel,
+      taxMode: 'STANDARD',
+      taxRate: '20',
+      revenueAccount,
+      buKey,
+    })
+    const unchanged = rule('labor', 'Arbeit', '4000')
+    await openSheetFor({
+      entityType: 'LegalEntityAccountingProfile',
+      diff: {
+        mapping_rules: {
+          before: [rule('tyres', 'Reifen', '4005'), unchanged],
+          after: [rule('tyres', 'Reifen', '4006'), unchanged, rule('fees', 'Gebühren', '4100', '9')],
+        },
+      },
+      changedFields: ['mapping_rules'],
+    })
+
+    expect([...cellsOfRow('Reifen 20 %')].map((cell) => cell.textContent)).toEqual(['Reifen 20 %', '4005', '4006'])
+    expect([...cellsOfRow('Gebühren 20 %')].map((cell) => cell.textContent)).toEqual(['Gebühren 20 %', '—', '4100 · BU 9'])
+    expect(screen.queryByRole('cell', { name: 'Arbeit 20 %' })).not.toBeInTheDocument()
+  })
+
+  it('AUT-3498: shows one row when an old profile stores the rate as "20" and the save writes "20.00"', async () => {
+    const rule = (sourceCategoryKey: string, revenueAccount: string, taxRate: string) => ({
+      sourceCategoryKey,
+      sourceCategoryLabel: sourceCategoryKey,
+      taxMode: 'STANDARD',
+      taxRate,
+      revenueAccount,
+    })
+    await openSheetFor({
+      entityType: 'LegalEntityAccountingProfile',
+      diff: {
+        mapping_rules: {
+          before: [rule('Reifen', '4005', '20'), rule('Zubehör', '4000', '20')],
+          after: [rule('Reifen', '4006', '20.00'), rule('Zubehör', '4000', '20.00')],
+        },
+      },
+      changedFields: ['mapping_rules'],
+    })
+
+    expect([...cellsOfRow('Reifen 20 %')].map((cell) => cell.textContent)).toEqual(['Reifen 20 %', '4005', '4006'])
+    expect(screen.queryByRole('cell', { name: /Zubehör/ })).not.toBeInTheDocument()
+  })
+
+  it('AUT-3498: names a fixed account category in the UI language, as the profile page does', async () => {
+    const rule = (revenueAccount: string) => ({
+      sourceCategoryKey: 'manual_line',
+      sourceCategoryLabel: 'Manuelle Positionen',
+      taxMode: 'STANDARD',
+      taxRate: '20.00',
+      revenueAccount,
+    })
+    i18n.addResourceBundle('en', 'settings', enSettings, true, true)
+    await i18n.changeLanguage('en')
+    try {
+      useAuditLogsMock.mockImplementation(() => ({
+        ...defaultAuditResponse(),
+        data: {
+          data: [
+            {
+              ...mockAuditLogs[0]!,
+              entityType: 'LegalEntityAccountingProfile',
+              redactedFields: [],
+              diff: { mapping_rules: { before: [rule('4005')], after: [rule('4006')] } },
+              changedFields: ['mapping_rules'],
+            },
+          ],
+          meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        },
+      }))
+      renderAt('/settings/audit-logs')
+      fireEvent.click(screen.getByText('LegalEntityAccountingProfile - cust-uuid-1'))
+
+      expect(await screen.findByRole('cell', { name: 'Manual invoice lines 20%' })).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+
+  it('AUT-3498: shows the values of a created and of a deleted margin rule', async () => {
+    const snapshot = { id: 'rule-1', tenant_id: 'tenant-123', name: 'Reifen Aufschlag', markup_percent: '20', cost_min: null, rounding: 'NONE' }
+    await openSheetFor({ entityType: 'MarginRule', action: 'CREATE', before: null, after: snapshot, diff: null, changedFields: [] })
+    expect([...cellsOfRow('Aufschlag (%)')].map((cell) => cell.textContent)).toEqual(['Aufschlag (%)', '—', '20'])
+    expect([...cellsOfRow('Rundung')].map((cell) => cell.textContent)).toEqual(['Rundung', '—', 'Keine Rundung'])
+    expect(screen.queryByRole('cell', { name: 'EK ab' })).not.toBeInTheDocument()
+
+    cleanup()
+    await openSheetFor({ entityType: 'MarginRule', action: 'DELETE', before: snapshot, after: null, diff: null, changedFields: [] })
+    expect([...cellsOfRow('Aufschlag (%)')].map((cell) => cell.textContent)).toEqual(['Aufschlag (%)', '20', '—'])
   })
 
   it('folds technical fields and raw data away instead of listing them as changes', async () => {

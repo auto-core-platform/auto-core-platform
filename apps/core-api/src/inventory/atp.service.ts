@@ -86,6 +86,31 @@ const RECONCILIATION_STOCK_SELECT = {
   catalog_item_id: true,
 } as const;
 
+/**
+ * AUT-3363: moves the reserved quantity of one stock row for a sales order reservation. The caller holds the row
+ * lock and has read the free quantity under it.
+ */
+export async function shiftReservedQuantity(
+  tx: Prisma.TransactionClient,
+  change: { tenantId: string; stockId: string; delta: Prisma.Decimal },
+): Promise<void> {
+  const { count } = await tx.inventoryStock.updateMany({
+    where: {
+      id: change.stockId,
+      tenant_id: change.tenantId,
+      ...(change.delta.lt(0)
+        ? { quantity_reserved: { gte: change.delta.neg() } }
+        : {}),
+    },
+    data: { quantity_reserved: { increment: change.delta } },
+  });
+  if (count === 0) {
+    throw new ConflictException(
+      `Reserved quantity of inventory stock ${change.stockId} changed concurrently`,
+    );
+  }
+}
+
 @Injectable()
 export class AtpService {
   private readonly logger = new Logger(AtpService.name);
@@ -168,6 +193,49 @@ export class AtpService {
       throw new ConflictException(
         `Cannot release more than reserved quantity for inventory stock ${params.stockId}`,
       );
+    }
+  }
+
+  /**
+   * AUT-3548: reserves or releases several bins of one site, one write per
+   * distinct quantity, so a stock transfer costs the same for 2 and for 10 lines.
+   * Callers hold the stock-row locks and have checked the free quantity under them.
+   */
+  async changeReservedMany(
+    direction: 'reserve' | 'release',
+    changes: ReadonlyArray<{ stockId: string; quantity: DecimalQuantity }>,
+    siteId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    const { tenantId } = await this.getRequestContext(siteId);
+    const stockIdsByQuantity = new Map<string, string[]>();
+    for (const change of changes) {
+      const quantity = this.parsePositiveQuantity(change.quantity).toString();
+      const ids = stockIdsByQuantity.get(quantity) ?? [];
+      stockIdsByQuantity.set(quantity, [...ids, change.stockId]);
+    }
+    for (const [quantity, ids] of stockIdsByQuantity) {
+      const { count } = await tx.inventoryStock.updateMany({
+        where: {
+          id: { in: ids },
+          tenant_id: tenantId,
+          site_id: siteId,
+          ...(direction === 'release'
+            ? { quantity_reserved: { gte: quantity } }
+            : {}),
+        },
+        data: {
+          quantity_reserved:
+            direction === 'reserve'
+              ? { increment: quantity }
+              : { decrement: quantity },
+        },
+      });
+      if (count !== ids.length) {
+        throw new ConflictException(
+          `Cannot ${direction} the reserved quantity of the stock`,
+        );
+      }
     }
   }
 
@@ -267,9 +335,10 @@ export class AtpService {
         sum.add(this.getRemainingReservationCommitment(reservation)),
       new Prisma.Decimal(0),
     );
-    const reservedBySlices = reservedByWorkshop.add(
-      await this.sumOpenSalesPicks(tx, context, stock),
-    );
+    const reservedBySlices = reservedByWorkshop
+      .add(await this.sumOpenSalesPicks(tx, context, stock))
+      .add(await this.sumSalesReservations(tx, context, stock))
+      .add(await this.sumOpenTransferReservations(tx, context, stock));
     const cachedReserved = new Prisma.Decimal(stock.quantity_reserved);
 
     if (!cachedReserved.equals(reservedBySlices)) {
@@ -310,6 +379,43 @@ export class AtpService {
     return new Prisma.Decimal(totals._sum.quantity ?? 0)
       .sub(totals._sum.released_quantity ?? 0)
       .sub(totals._sum.consumed_quantity ?? 0);
+  }
+
+  /** AUT-3548: approved, not yet shipped stock transfers hold their source bins. */
+  private async sumOpenTransferReservations(
+    tx: AtpTransactionClient,
+    context: AtpRequestContext,
+    stock: { location_id: string; catalog_item_id: string },
+  ): Promise<Prisma.Decimal> {
+    const totals = await tx.stockTransferReservation.aggregate({
+      where: {
+        tenant_id: context.tenantId,
+        site_id: context.siteId,
+        location_id: stock.location_id,
+        catalog_item_id: stock.catalog_item_id,
+        released_at: null,
+      },
+      _sum: { quantity: true },
+    });
+    return new Prisma.Decimal(totals._sum.quantity ?? 0);
+  }
+
+  /** Confirmed sales order lines hold stock on their bin (AUT-3363). */
+  private async sumSalesReservations(
+    tx: AtpTransactionClient,
+    context: AtpRequestContext,
+    stock: { location_id: string; catalog_item_id: string },
+  ): Promise<Prisma.Decimal> {
+    const totals = await tx.salesOrderItemReservation.aggregate({
+      where: {
+        tenant_id: context.tenantId,
+        site_id: context.siteId,
+        location_id: stock.location_id,
+        catalog_item_id: stock.catalog_item_id,
+      },
+      _sum: { quantity: true },
+    });
+    return new Prisma.Decimal(totals._sum.quantity ?? 0);
   }
 
   calculateAtp(stock: AtpStockInput, context: AtpContext): AtpTotals {

@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, StockTransferStatus } from '@prisma/client';
+import type { AtpService } from '../inventory/atp.service.js';
+import { lineSku } from './stock-transfer-errors.js';
+import { reserveForTransfer } from './stock-transfer-reservation.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { ShipRemainder } from './dto/stock-transfer.dto.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
@@ -35,6 +38,7 @@ export class StockTransferRemainderService {
     private readonly tenantContext: TenantContextService,
     private readonly queryService: StockTransferQueryService,
     private readonly commitService: StockTransferCommitService,
+    private readonly atpService: AtpService,
   ) {}
 
   /** Runs in the ship transaction; returns the follow-up transfer when something ships later. */
@@ -95,6 +99,24 @@ export class StockTransferRemainderService {
       },
       include: TRANSFER_INCLUDE,
     });
+    // AUT-3548: an approved transfer holds its stock. What another transfer already holds is left to it:
+    // that must not stop the shipment that is leaving now.
+    await reserveForTransfer(
+      tx,
+      this.atpService,
+      {
+        tenantId: access.tenantId,
+        siteId: transfer.from_site_id,
+        transferId: created.id,
+      },
+      later.map(({ line, rest }) => ({
+        catalogItemId: line.catalog_item_id,
+        sku: lineSku(line),
+        quantity: rest,
+        presetLocationId: null,
+      })),
+      { refuseHeldElsewhere: false },
+    );
     const lines = eventLines(later);
     await this.record(tx, access, transfer.id, {
       kind: 'REMAINDER_LATER',

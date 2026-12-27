@@ -329,10 +329,10 @@ async function persistSaleTransactionsWithValuation(
   await preparedValuation.commit(maxSeqByIndex);
 }
 
-async function lockSaleStockRows(
+export async function lockSaleStockRows(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  stockUpdates: readonly StockUpdate[],
+  stockUpdates: ReadonlyArray<{ stockId: string }>,
 ): Promise<void> {
   const stockIds = [
     ...new Set(stockUpdates.map((update) => update.stockId)),

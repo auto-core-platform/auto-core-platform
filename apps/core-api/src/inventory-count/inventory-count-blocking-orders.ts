@@ -8,9 +8,9 @@ import type { CountAccess } from './inventory-count-transitions.js';
 
 import Decimal = Prisma.Decimal;
 
-export type BlockingOrderKind = 'WORKSHOP' | 'SALES';
+export type BlockingOrderKind = 'WORKSHOP' | 'SALES' | 'TRANSFER';
 
-/** An order that holds stock of an item/bin, so posting a shortage there is refused. */
+/** An order or stock transfer that holds stock of an item/bin, so posting a shortage there is refused. */
 export interface BlockingOrder {
   kind: BlockingOrderKind;
   orderId: string;
@@ -174,8 +174,73 @@ async function addSalesHolds(
   }
 }
 
+/** Confirmed sales orders hold stock on its bin (AUT-3363). */
+async function addSalesReservationHolds(
+  db: PrismaService,
+  { tenantId, siteId }: CountAccess,
+  itemIds: string[],
+  locationIds: string[],
+  holds: BlockingOrders,
+): Promise<void> {
+  const reservations = await db.salesOrderItemReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      catalog_item_id: { in: itemIds },
+      location_id: { in: locationIds },
+    },
+    select: {
+      catalog_item_id: true,
+      location_id: true,
+      quantity: true,
+      sales_order_item: { select: { sales_order: orderSelect } },
+    },
+  });
+  for (const row of reservations) {
+    holds.add(
+      key(row.catalog_item_id, row.location_id),
+      'SALES',
+      row.sales_order_item.sales_order,
+      row.quantity,
+    );
+  }
+}
+
+/** Approved stock transfers hold their source bins until ship, cancel or expiry (AUT-3548). */
+async function addTransferHolds(
+  db: PrismaService,
+  { tenantId, siteId }: CountAccess,
+  itemIds: string[],
+  locationIds: string[],
+  holds: BlockingOrders,
+): Promise<void> {
+  const reservations = await db.stockTransferReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      catalog_item_id: { in: itemIds },
+      location_id: { in: locationIds },
+      released_at: null,
+    },
+    select: {
+      catalog_item_id: true,
+      location_id: true,
+      quantity: true,
+      transfer: { select: { id: true, transfer_number: true } },
+    },
+  });
+  for (const { transfer, ...row } of reservations) {
+    holds.add(
+      key(row.catalog_item_id, row.location_id),
+      'TRANSFER',
+      { id: transfer.id, order_number: transfer.transfer_number },
+      row.quantity,
+    );
+  }
+}
+
 /**
- * The orders holding stock of the blocked item/bin pairs, per `itemId|locationId`;
+ * The orders and transfers holding stock of the blocked item/bin pairs, per `itemId|locationId`;
  * only orders of the caller's tenant and site.
  */
 export async function loadBlockingOrders(
@@ -189,6 +254,8 @@ export async function loadBlockingOrders(
     const locationIds = [...new Set(blocked.map((line) => line.locationId))];
     await addWorkshopHolds(db, access, itemIds, locationIds, holds);
     await addSalesHolds(db, access, itemIds, locationIds, holds);
+    await addSalesReservationHolds(db, access, itemIds, locationIds, holds);
+    await addTransferHolds(db, access, itemIds, locationIds, holds);
   }
   return (line) => holds.get(key(line.itemId, line.locationId));
 }

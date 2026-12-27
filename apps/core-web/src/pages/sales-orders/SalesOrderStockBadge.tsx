@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { formatQuantityLocalized } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
-import { missingQuantity } from './sales-order-stock'
+import { salesHoldText } from './sales-order-hold-text'
+import { missingQuantity, type SalesHold } from './sales-order-stock'
 
 /**
  * Available stock of a part: green when it covers the order, red with the missing quantity when the lines need more
@@ -10,19 +11,26 @@ import { missingQuantity } from './sales-order-stock'
 export function SalesOrderStockBadge({
   available,
   required,
+  heldBy,
   className,
 }: {
   available: number | null | undefined
   /** Quantity of all lines of the part together. */
   required?: number
+  /** Other orders holding the part, named after the figure. */
+  heldBy?: SalesHold[]
   className?: string
 }) {
   const { t, i18n } = useTranslation('sales')
   const quantity = Number(available ?? 0)
   const missing = required === undefined ? 0 : missingQuantity({ available: quantity, required })
   const state = missing > 0 ? 'short' : quantity > 0 ? 'in-stock' : 'out-of-stock'
+  const held = salesHoldText(heldBy, t, i18n.language)
   const text = () => {
-    if (state === 'in-stock') return t('orders.create.stock.available', { count: quantity })
+    // Held stock is not "no stock": the figure stays a number so the reason can follow it.
+    if (state === 'in-stock' || (state === 'out-of-stock' && held)) {
+      return t('orders.create.stock.available', { count: quantity })
+    }
     if (state === 'out-of-stock') return t('orders.create.stock.none')
     return t('orders.create.stock.short', {
       count: missing,
@@ -35,7 +43,7 @@ export function SalesOrderStockBadge({
       data-stock-state={state}
       className={cn('text-xs font-medium', state === 'in-stock' ? 'text-success' : 'text-destructive', className)}
     >
-      {text()}
+      {[text(), held].filter(Boolean).join(', ')}
     </span>
   )
 }

@@ -19,6 +19,7 @@ describe('DocumentBrandingController quota headers', () => {
     branding,
     uploads,
     extractions,
+    {} as never,
   );
 
   beforeEach(() => {

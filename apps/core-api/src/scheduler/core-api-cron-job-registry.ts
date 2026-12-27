@@ -26,6 +26,7 @@ import { OnlineBookingRequestExpiryService } from '../online-booking/online-book
 import { OnlineBookingRetentionService } from '../online-booking/online-booking-retention.service.js';
 import { PushDeviceCleanupService } from '../push/push-device-cleanup.service.js';
 import { RegistrationIntakeBytePurgeService } from '../registration-intake/registration-intake-byte-purge.service.js';
+import { StockTransferReservationExpiryService } from '../stock-transfer/stock-transfer-reservation-expiry.service.js';
 import { RegistrationIntakeExpiryService } from '../registration-intake/registration-intake-expiry.service.js';
 import { WorkshopCheckInOrphanUploadCleanupService } from '../workshop/workshop-check-in-orphan-upload-cleanup.service.js';
 import { WorkshopCommandSessionRetentionService } from '../workshop-command/workshop-command-session-retention.service.js';
@@ -62,6 +63,7 @@ export const CORE_API_CRON_JOB_RUNNER_TYPES = {
   'push-device-cleanup': PushDeviceCleanupService,
   'registration-intake-byte-purge': RegistrationIntakeBytePurgeService,
   'registration-intake-expiry': RegistrationIntakeExpiryService,
+  'stock-transfer-reservation-expiry': StockTransferReservationExpiryService,
   'webhook-delivery-runner': WebhookDeliveryRunnerService,
   'workshop-check-in-orphan-upload-cleanup':
     WorkshopCheckInOrphanUploadCleanupService,
