@@ -77,10 +77,18 @@ type VehicleSaleTradeInSectionProps = {
   ref?: Ref<VehicleSaleTradeInHandle>
 }
 
-/** Reports the trade-in on the form whenever one of the reported values changes. */
+/**
+ * Reports the trade-in on the form whenever one of the reported values changes, and whether it keeps the sale
+ * from being invoiced (AUT-3584): the refusals of `flush`, an invalid form or an emptied stored trade-in.
+ */
 function useReportCurrentTradeIn(
   result: ReturnType<typeof buildTradeInInput>,
-  onCurrentChange: VehicleSaleTradeInSectionProps['onCurrentChange'],
+  {
+    editable,
+    purchase,
+    onCurrentChange,
+    onBlockedChange,
+  }: Pick<VehicleSaleTradeInSectionProps, 'editable' | 'purchase' | 'onCurrentChange' | 'onBlockedChange'>,
 ) {
   const input = result.status === 'valid' ? result.input : null
   const make = input?.make
@@ -91,13 +99,6 @@ function useReportCurrentTradeIn(
     const complete = make !== undefined && model !== undefined && vin !== undefined && allowance !== undefined
     onCurrentChange?.(complete ? { make, model, vin, purchase_price: allowance } : null)
   }, [make, model, vin, allowance, onCurrentChange])
-}
-
-/** Mirrors the refusals of `flush`: an invalid form, or a stored trade-in whose form was emptied. */
-function useReportTradeInBlocked(
-  result: ReturnType<typeof buildTradeInInput>,
-  { editable, purchase, onBlockedChange }: Pick<VehicleSaleTradeInSectionProps, 'editable' | 'purchase' | 'onBlockedChange'>,
-) {
   const blocked = editable && (result.status === 'invalid' || (result.status === 'empty' && purchase !== null))
   useEffect(() => {
     onBlockedChange?.(blocked)
@@ -158,8 +159,7 @@ export function VehicleSaleTradeInSection({
   // Read-only once invoiced: show what the sale was taxed with.
   const showActualValue = editable ? actualValueApplies : purchase?.trade_in_actual_value != null
   const canEdit = editable && saleId !== '' && !isRemoving
-  useReportCurrentTradeIn(result, onCurrentChange)
-  useReportTradeInBlocked(result, { editable, purchase, onBlockedChange })
+  useReportCurrentTradeIn(result, { editable, purchase, onCurrentChange, onBlockedChange })
 
   const saveTradeIn = (snapshot: TradeInSnapshot) => {
     savingCount.current += 1

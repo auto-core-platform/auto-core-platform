@@ -248,6 +248,13 @@ function SaleChangedNotice({ show }: { show: boolean }) {
   )
 }
 
+/** The trade-in form as typed, not the saved one: finalize flushes the form before invoicing. */
+function useTradeInOnForm() {
+  const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const [tradeInBlocked, setTradeInBlocked] = useState(false)
+  return { currentTradeIn, setCurrentTradeIn, tradeInBlocked, setTradeInBlocked }
+}
+
 /** A sale refused as changed is shown afresh: the remount fills every field from the reloaded sale. */
 export default function VehicleSalePage() {
   const { id = 'new' } = useParams()
@@ -291,9 +298,7 @@ function VehicleSaleView({
   const loan = selectSaleLoan(vehicle)
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
-  // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
-  const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
-  const [tradeInBlocked, setTradeInBlocked] = useState(false)
+  const { currentTradeIn, setCurrentTradeIn, tradeInBlocked, setTradeInBlocked } = useTradeInOnForm()
   const cancelDialog = useCancelDialog()
   const { onFinalize, handOver } = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, existing, reloadSale, onReloaded, vehicleId, isDraft })
   // The car as typed plus the stored further positions: what the buyer pays.
