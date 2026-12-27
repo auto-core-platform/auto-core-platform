@@ -81,6 +81,8 @@ export function MechanicTaskDetailView({
           text: task.latestFinding.text,
           sentAt: task.latestFinding.createdAt,
           status: task.latestFinding.status,
+          reason: task.latestFinding.reason,
+          customerApproved: task.latestFinding.customerApproved,
         }
       : null,
     refetchTask: refetch,

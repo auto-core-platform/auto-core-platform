@@ -102,6 +102,23 @@ describe('push message', () => {
     });
   });
 
+  it('tells a mechanic whether the finding was accepted or rejected and links the task (AUT-3196)', () => {
+    const finding = {
+      ...base,
+      eventType: NotificationEventType.WORKSHOP_FINDING_DECIDED,
+      taskId: 'task-1',
+    };
+    expect(buildPushMessage(finding)).toMatchObject({
+      title: 'Befund übernommen',
+      body: 'Auftrag WO-2026-0007',
+      url: '/mechanic/tasks/task-1?pushTenant=tenant-1&pushSite=site-1',
+    });
+    expect(
+      buildPushMessage({ ...finding, locale: 'en', decision: 'DECLINED' })
+        ?.title,
+    ).toBe('Finding rejected');
+  });
+
   it('has no text for an event that is not pushed', () => {
     expect(
       buildPushMessage({
@@ -118,6 +135,7 @@ describe('push message', () => {
       NotificationEventType.WORKSHOP_ORDER_READY,
       NotificationEventType.WORKSHOP_PART_REQUESTED,
       NotificationEventType.WORKSHOP_PARTS_READY,
+      NotificationEventType.WORKSHOP_FINDING_DECIDED,
       NotificationEventType.PUSH_TEST,
     ]) {
       for (const locale of ['de', 'en'] as const) {
