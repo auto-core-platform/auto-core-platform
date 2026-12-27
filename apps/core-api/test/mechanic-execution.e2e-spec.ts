@@ -1347,6 +1347,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
 
   it('GET /tasks/:taskId/vehicle-file returns technical data and own-site visits without prices or contacts (AUT-3641)', async () => {
     const stamp = Date.now();
+    const firstRegistration = new Date(Date.UTC(2016, 2, 15));
     const seeded = await runWithTenantContext(tenantId, async () => {
       const customer = await basePrisma.customer.create({
         data: {
@@ -1367,7 +1368,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
           engine_code: 'CHZB',
           fuel_type: 'PETROL',
           power_kw: 66,
-          first_registration_date: new Date('2016-03-15'),
+          first_registration_date: firstRegistration,
           customer_id: customer.id,
         },
       });
@@ -1431,7 +1432,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
 
     expect(res.body).toMatchObject({
       engineCode: 'CHZB',
-      firstRegistrationDate: '2016-03-15',
+      firstRegistrationDate: firstRegistration.toISOString().slice(0, 10),
       fuelType: 'PETROL',
       powerKw: 66,
       visits: [{ odometer: 61000, work: ['Timing belt', 'Timing belt labor'] }],
