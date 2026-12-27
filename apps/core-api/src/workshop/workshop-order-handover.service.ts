@@ -9,12 +9,14 @@ import { AuditService } from '../audit/audit.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { SafetyDefectAnswerDto } from './dto/safety-defect.dto.js';
 import type { WorkshopOrderHandoverDto } from './dto/workshop-order-handover.dto.js';
 import {
   assertBackOfficeRole,
   resolveActorUserId,
   resolveEstimateScope,
 } from './workshop-estimate-scope.js';
+import { requireSafetyDefectAnswer } from './workshop-safety-defect.js';
 
 export const VEHICLE_HANDOVER_AUDIT_SOURCE = 'workshop-order-vehicle-handover';
 
@@ -66,7 +68,10 @@ export class WorkshopOrderHandoverService {
   ) {}
 
   /** Idempotent: a repeated call returns the first handover and writes no second audit entry. */
-  async handOver(orderId: string): Promise<WorkshopOrderHandoverDto> {
+  async handOver(
+    orderId: string,
+    safetyDefectAnswer?: SafetyDefectAnswerDto,
+  ): Promise<WorkshopOrderHandoverDto> {
     assertBackOfficeRole(this.tenantContext, 'Recording the vehicle handover');
     const scope = await resolveEstimateScope({
       prisma: this.prisma,
@@ -102,6 +107,13 @@ export class WorkshopOrderHandoverService {
           vehicle_handed_over_by: order.vehicle_handed_over_by,
         });
       }
+      // AUT-3197: rolls back with the transaction when the handover does not happen.
+      await requireSafetyDefectAnswer(tx, {
+        tenantId: scope.tenantId,
+        orderId,
+        answer: safetyDefectAnswer,
+        actorUserId: () => Promise.resolve(actorUserId),
+      });
       const handedOverAt = new Date();
       const claimed = await tx.workshopOrder.updateMany({
         where: {

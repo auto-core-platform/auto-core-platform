@@ -19,7 +19,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 
 const T = dePlatform.tenants
 const onInviteResult = vi.fn()
-const tenant = { id: 'tenant-1', isActive: true, memberCount: 1 } as PlatformTenant
+const tenant = { id: 'tenant-1', isActive: true, memberCount: 1, hasOwner: true } as PlatformTenant
 
 const conflict = (role: string, isActive: string) => ({
   status: 409,
@@ -70,5 +70,23 @@ describe('PlatformTenantInviteSection with an existing member (AUT-3222)', () =>
     expect(mutations.reactivate).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText(T.invite.email), { target: { value: 'neu@gruber.example' } })
     expect(screen.queryByTestId('platform-tenant-existing-member')).toBeNull()
+  })
+})
+
+describe('PlatformTenantInviteSection without an owner (AUT-3230)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('invites as Inhaber without touching the role', async () => {
+    mutations.invite.mockResolvedValueOnce({ email: 'chef@gruber.example', emailSent: true })
+    render(<PlatformTenantInviteSection tenant={{ ...tenant, hasOwner: false }} onInviteResult={onInviteResult} />)
+    fireEvent.change(screen.getByLabelText(T.invite.email), { target: { value: 'chef@gruber.example' } })
+    fireEvent.click(screen.getByRole('button', { name: T.invite.submit }))
+
+    await vi.waitFor(() =>
+      expect(mutations.invite).toHaveBeenCalledWith({
+        id: 'tenant-1',
+        data: { email: 'chef@gruber.example', role: 'OWNER' },
+      }),
+    )
   })
 })

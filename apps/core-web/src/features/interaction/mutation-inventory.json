@@ -2379,6 +2379,48 @@
       "serverConfirmedReason": "A second person confirms; the server checks that it is not the requester."
     },
     {
+      "operationId": "register.closing.count",
+      "owningHook": "useStartCount",
+      "sourceFile": "api/cash-closing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Locks the register for the count; the server answers what the count is made against."
+    },
+    {
+      "operationId": "register.closing.countCancel",
+      "owningHook": "useCancelCount",
+      "sourceFile": "api/cash-closing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server holds the count lock."
+    },
+    {
+      "operationId": "register.closing.close",
+      "owningHook": "useCloseCashDay",
+      "sourceFile": "api/cash-closing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A closing is numbered and frozen by the server, which checks the till again and books the difference."
+    },
+    {
+      "operationId": "register.closing.cancelOpenPayment",
+      "owningHook": "useCancelOpenPayment",
+      "sourceFile": "api/cash-closing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server ends the open transaction at the TSE before the draft counts as cancelled."
+    },
+    {
+      "operationId": "register.closing.explainTerminal",
+      "owningHook": "useExplainTerminal",
+      "sourceFile": "api/cash-closing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Stored once with the name of the person; the server refuses a second explanation."
+    },
+    {
+      "operationId": "register.closing.correctPaymentMethod",
+      "owningHook": "useCorrectPaymentMethod",
+      "sourceFile": "api/cash-closing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Signed counter entries move money. The server checks role, state and the till after all of them."
+    },
+    {
       "operationId": "hr.leave.sickInterruption",
       "owningHook": "useCreateSickInterruption",
       "sourceFile": "api/hr.ts",

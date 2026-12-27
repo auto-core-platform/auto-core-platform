@@ -93,5 +93,10 @@
     "notReached": "Callback: not reached",
     "done": "Complete task",
     "reassign": "Reassign task"
+  },
+  "cash": {
+    "title": "Cash register",
+    "SECOND_PERSON": "{{register}}, closing no. {{number}}: confirm difference {{amount}}",
+    "TERMINAL_DIFFERENCE": "{{register}}, closing no. {{number}}: explain terminal difference {{amount}}"
   }
 }

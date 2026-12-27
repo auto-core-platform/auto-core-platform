@@ -122,6 +122,7 @@ function basicOrderUpdateData(dto: UpdateWorkshopOrderDto) {
     reported_issue: dto.reportedIssue,
     priority: dto.priority,
     notes: dto.notes,
+    workshop_note: dto.workshopNote,
     ...pickupPromisedData(dto),
     ...payerUpdateData(dto),
   };
@@ -143,6 +144,7 @@ export function buildWorkshopOrderScheduleUpdateData(
     reported_issue: dto.reportedIssue,
     priority: dto.priority,
     notes: dto.notes,
+    workshop_note: dto.workshopNote,
     ...pickupPromisedData(dto),
     ...payerUpdateData(dto),
     bay_id: scheduleData.bayId,

@@ -42,3 +42,22 @@ describe('useWorkshopOrderListColumns status column (AUT-4582)', () => {
     expect(screen.queryByText('orders.list.approvalExpired')).not.toBeInTheDocument()
   })
 })
+
+describe('useWorkshopOrderListColumns safety defect mark (AUT-3197)', () => {
+  function renderOrderCell(safetyDefectCount: number) {
+    const { result } = renderHook(() => useWorkshopOrderListColumns(t, t as unknown as never, null))
+    const column = result.current.find((c) => 'accessorKey' in c && c.accessorKey === 'orderNo')
+    const cell = column?.cell as (context: unknown) => React.ReactNode
+    render(<>{cell({ row: { original: { orderNo: 'WO-1', safetyDefectCount } } })}</>)
+  }
+
+  it('marks an order with an open safety defect', () => {
+    renderOrderCell(1)
+    expect(screen.getByText('safetyDefect.badge')).toBeInTheDocument()
+  })
+
+  it('shows only the order number without one', () => {
+    renderOrderCell(0)
+    expect(screen.queryByText('safetyDefect.badge')).not.toBeInTheDocument()
+  })
+})

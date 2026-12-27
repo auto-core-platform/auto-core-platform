@@ -1,7 +1,11 @@
 import type { TFunction } from 'i18next'
 
 import { ENTITY_ACTION_IDS } from '../entity-action'
-import { createPurchaseBillFormActions, createPurchaseBillRemoveLineAction } from '../page-control-actions'
+import {
+  createPurchaseBillApplyPaymentTermAction,
+  createPurchaseBillFormActions,
+  createPurchaseBillRemoveLineAction,
+} from '../page-control-actions'
 import {
   createPartCancellationConfirmedAction,
   createPartCancellationDoneAction,
@@ -41,6 +45,7 @@ export const registeredPurchasingActions = () => [
   ...Object.values(createPurchaseBillFormActions(t)),
   ...createPurchaseBillQuickCostActions(t),
   createPurchaseBillRemoveLineAction(t),
+  createPurchaseBillApplyPaymentTermAction(t),
   ...Object.values(createPurchaseInvoiceCancelActions(t)),
   createPurchaseInvoiceDeleteDraftAction(t),
   ...Object.values(createPurchaseInvoicePaymentActions(t)),

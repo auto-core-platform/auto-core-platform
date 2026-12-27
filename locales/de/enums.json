@@ -830,6 +830,7 @@
       "type": "Kundentyp"
     },
     "workshoporder": {
+      "workshop_note": "Hinweis an die Werkstatt",
       "part_quantity": "Teilemenge",
       "part_returned": "Zurück ins Lager",
       "part_still_needed": "Teil noch benötigt",

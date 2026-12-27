@@ -22,10 +22,7 @@ import {
   loadVehicleOpenOrdersAndTotals,
   vehicleHistoryIncludes,
 } from './vehicle-detail-history.query.js';
-import {
-  PICKERL_TASK_TITLE,
-  pickerlOrderMatch,
-} from '../workshop/workshop-pickerl.helpers.js';
+import { pickerlOrderMatch } from '../workshop/workshop-pickerl.helpers.js';
 import type { ExistingVehicleIdentity } from './vehicle-write.mapper.js';
 import { buildVehicleIdentityGuard } from './vehicle-write.mapper.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
@@ -627,7 +624,7 @@ export class VehiclePersistenceService {
         site: { select: { name: true } },
         scheduled_start_at: true,
         tasks: {
-          where: { tenant_id: tenantId, title: PICKERL_TASK_TITLE },
+          where: { tenant_id: tenantId, is_pickerl: true },
           orderBy: { createdAt: 'asc' },
           take: 1,
           select: { id: true, status: true },

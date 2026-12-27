@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsEnum,
   IsIn,
+  IsInt,
   IsBoolean,
   Min,
   Max,
@@ -166,6 +167,19 @@ export class CreatePurchaseInvoiceDto {
   items!: CreatePurchaseInvoiceLineDto[];
 }
 
+export class UpdatePurchaseInvoiceDto extends CreatePurchaseInvoiceDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      'AUT-3259: `draft_revision` the change is based on; an older one is rejected with 409.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  expectedRevision?: number;
+}
+
 export class PurchaseInvoiceDifferenceChoiceDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
@@ -207,6 +221,14 @@ export class PostPurchaseInvoiceDto {
   @IsOptional()
   @IsBoolean()
   acknowledgeTotalDifference?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Adds a rounding line so the total equals the document total (difference up to 0.05).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  roundToDocumentTotal?: boolean;
 
   @ApiPropertyOptional({ type: () => [PurchaseInvoiceDifferenceChoiceDto] })
   @IsOptional()

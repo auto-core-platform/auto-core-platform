@@ -325,6 +325,7 @@
       "notifications": "Benachrichtigungen",
       "title": "Meine Warteschlange",
       "refreshAria": "Warteschlange aktualisieren",
+      "workshopNote": "Hinweis an die Werkstatt",
       "searchPlaceholder": "Aufgaben, Kennzeichen, Auftragsnr.…",
       "searchAria": "Mechaniker-Warteschlange durchsuchen",
       "loading": "Aufgaben werden geladen…",
@@ -403,8 +404,12 @@
         "title": "Diagnose & Notizen",
         "placeholder": "Befunde, Messwerte oder Notizen hier festhalten…",
         "sending": "Wird gesendet …",
+        "safetyDefect": "Sicherheitsmangel",
         "sendFinding": "Befund an Berater senden",
         "sendAddition": "Ergänzung senden"
+      },
+      "workshopNote": {
+        "title": "Hinweis an die Werkstatt"
       },
       "complaint": {
         "title": "Kundenanliegen"
@@ -420,6 +425,9 @@
         "startNext": "Jetzt starten",
         "toQueue": "Zur Warteschlange",
         "noMoreTasks": "Keine weiteren Aufgaben für Sie an diesem Fahrzeug"
+      },
+      "stickyBar": {
+        "aria": "Aktuelle Aufgabe"
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",
@@ -556,7 +564,10 @@
       },
       "checklist": {
         "saveError": "Checkliste konnte nicht gespeichert werden",
-        "loading": "Checkliste wird geladen…"
+        "loading": "Checkliste wird geladen…",
+        "add": "Checkliste hinzufügen",
+        "missing": "Keine §57a-Checkliste",
+        "addError": "Checkliste konnte nicht hinzugefügt werden"
       },
       "lifecycle": {
         "toast": {
@@ -1612,6 +1623,7 @@
     "deleting": "Wird gelöscht…",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
     "fieldLabels": {
+      "workshopNote": "Hinweis an die Werkstatt",
       "notes": "Interne Notizen",
       "reportedIssue": "Gemeldetes Problem",
       "priority": "Priorität",
@@ -1632,6 +1644,8 @@
       "notesUndoSuccess": "Interne Notizen zurückgesetzt",
       "notesUndoFailed": "Rückgängig nicht möglich",
       "reportedIssueSaved": "Gemeldetes Problem gespeichert",
+      "workshopNoteSaved": "Hinweis gespeichert",
+      "workshopNoteSaveFailed": "Hinweis konnte nicht gespeichert werden",
       "prioritySaved": "Priorität gespeichert",
       "prioritySaveFailed": "Priorität konnte nicht gespeichert werden",
       "reportedIssueSaveFailed": "Gemeldetes Problem konnte nicht gespeichert werden",
@@ -1874,6 +1888,20 @@
       "notSent": "Nicht gesendet"
     },
     "loadFailed": "Befunde und Fotos nicht geladen. Seite neu laden."
+  },
+  "safetyDefect": {
+    "badge": "Sicherheitsmangel",
+    "title_one": "Sicherheitsmangel",
+    "title_other": "{{count}} Sicherheitsmängel",
+    "question": "Kunde informiert?",
+    "yes": "Ja",
+    "no": "Nein",
+    "nameLabel": "Informierte Person",
+    "choiceRequired": "Bitte Ja oder Nein wählen",
+    "nameRequired": "Bitte Namen eintragen",
+    "notInformed": "Kunde nicht informiert",
+    "handoverTitle": "Fahrzeug übergeben?",
+    "handoverConfirm": "Übergeben"
   },
   "openFindings": {
     "banner": {
@@ -2836,10 +2864,16 @@
     "addTask": "Aufgabe",
     "noTasks": "Noch keine Aufgaben.",
     "internalNotes": "Interne Notizen",
-    "internalNotesPlaceholder": "Notizen für Serviceberater und Mechaniker…",
+    "internalNotesPlaceholder": "Notizen fürs Büro…",
     "internalNotesEmpty": "Interne Notizen hinzufügen",
     "internalNotesNone": "Keine internen Notizen",
     "internalNotesAria": "Interne Werkstattnotizen",
+    "internalNotesVisibility": "Nur im Büro sichtbar",
+    "workshopNote": "Hinweis an die Werkstatt",
+    "workshopNoteVisibility": "Für Mechaniker, auch auf der Werkstattkarte",
+    "workshopNotePlaceholder": "z. B. Radschloss im Handschuhfach",
+    "workshopNoteEmpty": "Hinweis hinzufügen",
+    "workshopNoteNone": "Kein Hinweis",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",
     "fitmentSearch": "Passende Teile suchen",
@@ -2852,6 +2886,7 @@
     "costBearer": "Kostenträger",
     "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger.",
     "addTaskNeedsTitle": "Titel der Aufgabe eingeben",
+    "pickerlOption": "§57a Begutachtung mit Checkliste",
     "columns": {
       "task": "Aufgabe",
       "hours": "Soll-Zeit",

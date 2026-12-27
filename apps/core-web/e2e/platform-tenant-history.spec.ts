@@ -16,6 +16,7 @@ type MockTenant = {
   slug: string;
   isActive: boolean;
   memberCount: number;
+  hasOwner: boolean;
   onboarding: ReturnType<typeof mockOnboarding>;
   createdAt: string;
   updatedAt: string;
@@ -28,6 +29,7 @@ function newTenant(): MockTenant {
     slug: "default-workshop",
     isActive: true,
     memberCount: 5,
+    hasOwner: true,
     onboarding: mockOnboarding(),
     createdAt: "2026-04-23T10:00:00.000Z",
     updatedAt: "2026-04-23T10:00:00.000Z",

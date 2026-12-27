@@ -619,6 +619,20 @@ describe('WorkshopTaskService', () => {
       id: 'wo-1',
     });
 
+    // AUT-3204: the task's checklist goes first; the foreign key cannot detach it.
+    expect(mockPrisma.workshopInspection.deleteMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: '00000000-0000-0000-0000-000000000001',
+        workshop_task_id: 't-1',
+        workshop_order_id: 'wo-1',
+        workshop_order: { site_id: 'site-1' },
+      },
+    });
+    expect(
+      mockPrisma.workshopInspection.deleteMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      mockPrisma.workshopTask.deleteMany.mock.invocationCallOrder[0],
+    );
     expect(mockPrisma.workshopTask.deleteMany).toHaveBeenCalledWith({
       where: {
         id: 't-1',
