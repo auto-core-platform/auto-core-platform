@@ -15,6 +15,8 @@ export interface IncomingReceiptItem {
   overDelivery?: 'ACCEPT' | 'REJECT';
   /** AUT-4595: cost from the delivery note, stored on an order line that has none before it is booked. */
   unitCostIfMissing?: number;
+  /** AUT-3291: price of this delivery; also prices an order line that has none. */
+  unitCost?: number;
 }
 
 export interface PoItemSummary {

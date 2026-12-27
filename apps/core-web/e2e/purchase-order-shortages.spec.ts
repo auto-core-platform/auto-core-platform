@@ -361,7 +361,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       const other = page.getByRole('textbox', { name: 'Stückkosten BP-1' })
       const order = page.getByRole('button', { name: text.order })
 
-      for (const value of ['', 'abc', '-3', '12,345', '99999999999']) {
+      for (const value of ['', 'abc', '-3', '99999999999']) {
         await field.fill(value)
         await expect(field).toHaveAttribute('aria-invalid', 'true')
         await expect(field).toHaveAccessibleDescription(text.unitCostError)

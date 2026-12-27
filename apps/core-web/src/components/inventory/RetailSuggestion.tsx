@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRetailSuggestion } from '@/api/margin-rules'
 import { Button } from '@/components/ui/button'
-import { parseEuroInput } from '@/lib/euro-input'
+import { parseUnitPrice } from '@/lib/unit-price'
 import { formatCurrency } from '@/lib/format'
 
 const DEBOUNCE_MS = 300
@@ -19,7 +19,7 @@ export function useDebouncedValue<T>(value: T): T {
 
 /** Cost typed by the user (euro text), settled after a short pause. */
 export function useDebouncedCost(costText: string): number | null {
-  return useDebouncedValue(parseEuroInput(costText))
+  return useDebouncedValue(parseUnitPrice(costText))
 }
 
 type RetailSuggestionProps = {

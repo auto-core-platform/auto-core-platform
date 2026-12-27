@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { fetchPurchaseOrderPdf, useSendPurchaseOrder } from "@/api/purchase-orders";
@@ -58,7 +58,9 @@ export function PurchaseOrderSendDialog({
     }
   };
 
-  const submit = async () => {
+  const submit = async (event: MouseEvent) => {
+    // The second click of a double click: a fast failure has already re-enabled the button.
+    if (event.detail > 1) return;
     const email = recipient.trim();
     setIsSubmitting(true);
     try {

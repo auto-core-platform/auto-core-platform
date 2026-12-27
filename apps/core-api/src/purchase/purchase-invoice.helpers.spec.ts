@@ -551,8 +551,8 @@ describe('purchase-invoice.helpers', () => {
 
     it.each([
       [
-        'unit price 1.005',
-        item(3, 1.005),
+        'unit price 1.00005',
+        item(3, 1.00005),
         'PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS',
       ],
       [
@@ -562,6 +562,28 @@ describe('purchase-invoice.helpers', () => {
       ],
     ])('rejects %s instead of rounding silently', (_n, line, code) => {
       expect(codeOf(() => calculateLineAmounts([line], 't'))).toBe(code);
+    });
+
+    it('AUT-3264: 500 x 0.034 is 17.00 net', () => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        [item(500, 0.034, 0)],
+        't',
+      );
+      expect(linesData[0].unit_price).toBe(0.034);
+      expect(linesData[0].line_total.toFixed(2)).toBe('17.00');
+      expect(totalAmount.toFixed(2)).toBe('17.00');
+    });
+
+    it('AUT-3264: rounds each line to the cent and sums the rounded lines', () => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        [item(1, 0.335, 0), item(1, 0.335, 0)],
+        't',
+      );
+      expect(linesData.map((line) => line.line_total.toFixed(2))).toEqual([
+        '0.34',
+        '0.34',
+      ]);
+      expect(totalAmount.toFixed(2)).toBe('0.68');
     });
 
     it('accepts 3 decimals of quantity and 2 of price', () => {

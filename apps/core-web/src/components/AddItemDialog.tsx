@@ -38,7 +38,8 @@ import { useAddItemNumbers } from "@/components/inventory/useAddItemNumbers"
 import { ItemNumbersFields } from "@/components/inventory/ItemNumbersFields"
 import { StockLevelFields } from "@/components/inventory/StockLevelFields"
 import { useAddStockLevel } from "@/components/inventory/useAddStockLevel"
-import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
+import { validateAddItem, liveAddItemErrors, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
+import { storedUnitPriceText } from '@/lib/unit-price'
 
 type Values = { sku: string; name: string; cost_price: string; retail_price: string }
 const EMPTY: Values = { sku: '', name: '', cost_price: '', retail_price: '' }
@@ -137,17 +138,18 @@ export function AddItemDialog({
         handleOpenChange(false)
     }
 
+    const shownErrors = liveAddItemErrors(errors, values.cost_price)
     const fieldError = (field: AddItemField) => {
-        const kind = errors[field]
+        const kind = shownErrors[field]
         return kind ? t(`inventory:addItemDialog.errors.${kind}`) : undefined
     }
     const fieldProps = (field: AddItemField) => ({
         defaultValue: values[field],
-        'aria-invalid': errors[field] ? true : undefined,
-        'aria-describedby': errors[field] ? `${field}-error` : undefined,
+        'aria-invalid': shownErrors[field] ? true : undefined,
+        'aria-describedby': shownErrors[field] ? `${field}-error` : undefined,
     })
     const renderError = (field: AddItemField) =>
-        errors[field] ? (
+        shownErrors[field] ? (
             <p id={`${field}-error`} role="alert" className="text-sm text-destructive">
                 {fieldError(field)}
             </p>
@@ -202,7 +204,7 @@ export function AddItemDialog({
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>
-                                <Input id="cost_price" name="cost_price" type="number" step="0.01" min="0" required {...fieldProps('cost_price')} defaultValue={undefined} value={values.cost_price} onChange={(e) => setValues((prev) => ({ ...prev, cost_price: e.target.value }))} />
+                                <Input id="cost_price" name="cost_price" type="number" step="0.0001" min="0" required {...fieldProps('cost_price')} defaultValue={undefined} value={values.cost_price} onChange={(e) => setValues((prev) => ({ ...prev, cost_price: e.target.value }))} />
                                 {renderError("cost_price")}
                             </div>
                             <div className="grid min-w-0 gap-2">
@@ -211,9 +213,9 @@ export function AddItemDialog({
                                 {renderError("retail_price")}
                             </div>
                         </div>
-                        <PriceMarginHint costText={values.cost_price} retailText={values.retail_price} />
+                        <PriceMarginHint costText={storedUnitPriceText(values.cost_price)} retailText={values.retail_price} />
                         <RetailSuggestion
-                            costText={values.cost_price}
+                            costText={storedUnitPriceText(values.cost_price)}
                             brandId={selectedBrandId}
                             revenueGroupId={revenueGroup.value}
                             currentRetail={parseDecimalInput(values.retail_price)}

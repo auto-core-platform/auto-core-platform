@@ -22,6 +22,12 @@ function trackErrors(page: Page): string[] {
   });
   return errors;
 }
+const storedPhoto = (id: string, sent: boolean) => ({
+  id,
+  mimeType: 'image/png',
+  url: `data:image/png;base64,${PNG.toString('base64')}`,
+  sent,
+});
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 const taskDetail = {
@@ -66,9 +72,10 @@ async function mockApis(
     ),
   );
   await page.route('https://storage.test/upload', (route) => route.fulfill({ status: uploadStatus, body: '' }));
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/media`), (route) =>
-    route.fulfill(json({ id: MEDIA_ID }, 201)),
-  );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/media`), (route) => {
+    if (route.request().method() === 'POST') return route.fulfill(json({ id: MEDIA_ID }, 201));
+    return route.fulfill(json({ data: [...existingMediaIds, ...sentMediaIds].map((id) => storedPhoto(id, sentMediaIds.includes(id))) }));
+  });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/findings`), (route) => {
     findingBodies.push(route.request().postDataJSON());
     return route.fulfill(json({ proposalId: 'p1', traceId: 't1', actionType: 'workshop_order.mechanic_finding' }, 201));
@@ -108,8 +115,10 @@ for (const viewport of [
       await page.getByRole('button', { name: t.diagnostics.sendFinding }).click();
       await expect(page.getByText(t.finding.toast.sentToAdvisor)).toBeVisible();
       expect(bodies).toEqual([{ command_id: expect.any(String), media_ids: [MEDIA_ID] }]);
-      // Sent photos are not attached to the next finding.
-      await expect(page.getByRole('list', { name: t.media.attachedList })).toHaveCount(0);
+      // Sent photos stay visible, cannot be removed and are not attached to the next finding.
+      await expect(preview).toBeVisible();
+      await expect(page.getByText(t.media.sent, { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: new RegExp(`^${t.media.remove}:`) })).toHaveCount(0);
       await expect(page.getByText('1 Datei wird mit dem Befund gesendet')).toHaveCount(0);
       expect(errors).toEqual([]);
       await testInfo.attach(`mechanic-finding-photo-sent-de-${viewport.width}`, {
@@ -136,6 +145,7 @@ test.describe('Finding photos after reload', () => {
 
     await expect(page.getByText('1 Datei bereits gesendet')).toBeVisible();
     await expect(page.getByText('1 Datei wird mit dem Befund gesendet')).toHaveCount(0);
+    await expect(page.getByRole('img', { name: 'Foto 1' })).toBeVisible();
     await testInfo.attach('mechanic-finding-photo-already-sent-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
@@ -159,7 +169,9 @@ test.describe('Finding photos states', () => {
 
     await takePhoto(page);
     await expect(page.getByText(t.media.failed)).toBeVisible();
-    await expect(page.getByRole('img', { name: 'bremsscheibe.png' })).toHaveCount(0);
+    // The photo stays on the page and can be sent again without picking the file again.
+    await expect(page.getByRole('button', { name: t.media.retry })).toBeVisible();
+    await expect(page.getByText('1 Datei wird mit dem Befund gesendet')).toHaveCount(0);
     // AUT-2611: the allowed file types appear only after the failure.
     const types = page.getByText(t.media.acceptedTypes, { exact: true });
     await expect(types).toBeVisible();
@@ -171,5 +183,57 @@ test.describe('Finding photos states', () => {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     });
+  });
+});
+
+test.describe('Finding photos, several at once', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN two photos are picked and one removed THEN the other survives a reload and goes out', async ({ page }, testInfo) => {
+    const bodies: unknown[] = [];
+    const errors = trackErrors(page);
+    await mockApis(page, bodies);
+    const stored: string[] = [];
+    let uploads = 0;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) =>
+      route.fulfill(json({ ...taskDetail, mediaIds: [...stored], sentMediaIds: [], latestFinding: null })),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/media`), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill(json({ data: stored.map((id) => storedPhoto(id, false)) }));
+      uploads += 1;
+      const id = `11111111-1111-4111-8111-11111111111${uploads}`;
+      stored.push(id);
+      return route.fulfill(json({ id }, 201));
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/media/11111111-1111-4111-8111-111111111111`), (route) => {
+      stored.splice(0, 1);
+      return route.fulfill({ status: 204, body: '' });
+    });
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: t.media.upload }).click(),
+    ]);
+    expect(chooser.isMultiple()).toBe(true);
+    await chooser.setFiles(['vorne.png', 'hinten.png'].map((name) => ({ name, mimeType: 'image/png', buffer: PNG })));
+    await expect(page.getByText('2 Dateien werden mit dem Befund gesendet')).toBeVisible();
+
+    await page.getByRole('button', { name: `${t.media.remove}: vorne.png` }).click();
+    await expect(page.getByText('1 Datei wird mit dem Befund gesendet')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('img', { name: 'Foto 1' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Foto 2' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await testInfo.attach('mechanic-task-photos-after-reload-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: t.diagnostics.sendFinding }).click();
+    await expect(page.getByText(t.finding.toast.sentToAdvisor)).toBeVisible();
+    expect(bodies).toEqual([{ command_id: expect.any(String), media_ids: ['11111111-1111-4111-8111-111111111112'] }]);
+    expect(errors).toEqual([]);
   });
 });

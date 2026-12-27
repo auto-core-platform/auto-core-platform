@@ -2,6 +2,7 @@ import { parseQuantityText } from '@/components/inventory/quantity-field'
 import { formatNumber } from '@/lib/format'
 import { parseEuroInput } from '@/lib/euro-input'
 import type { BillLine } from './types'
+import { lineNetCents } from '@/lib/unit-price'
 
 /** Return, discount and deposit lines carry a negative quantity; the unit price stays positive (AUT-3263). */
 
@@ -51,9 +52,9 @@ function roundAwayFromZero(value: number): number {
   return Math.sign(value) * Math.round(Math.abs(value))
 }
 
-/** Line net like the server: exact product of quantity (3 decimals) and price (2 decimals), rounded once. */
+/** Line net like the server: exact product of quantity (3 decimals) and price (4 decimals), rounded once. */
 export function netCents(line: Pick<BillLine, 'quantity' | 'unitCost'>): number {
-  return roundAwayFromZero((Math.round(line.quantity * 1000) * Math.round(line.unitCost * 100)) / 1000)
+  return lineNetCents(line.quantity, line.unitCost)
 }
 
 /** True when minus lines bring a fully priced bill to 0 or below; the server rejects that. */

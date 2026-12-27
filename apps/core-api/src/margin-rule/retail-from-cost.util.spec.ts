@@ -353,13 +353,14 @@ describe('calculateRetail', () => {
     expect(calc.retail).toBe(49.5);
   });
 
-  it('rounds the cost to cents first, like the import (3-4 decimals)', () => {
+  it('matches rules on whole cents and prices from the 4 decimal cost', () => {
     // 19.996 -> 20.00 is outside the half-open range below cost_max 20; 19.994 -> 19.99 is inside.
     expect(calculateRetail(19.996, null, rules).rule).toBeNull();
     expect(calculateRetail(19.994, null, rules).rule?.id).toBe('small');
-    // 12.345 -> 12.35 -> 19.76
+    // AUT-3264: 12.345 stays 12.345 -> 19.752
     const calc = calculateRetail(12.345, null, rules);
-    expect(calc.rawPrice).toBeCloseTo(19.76, 2);
+    expect(calc.cost).toBe(12.345);
+    expect(calc.rawPrice).toBeCloseTo(19.752, 4);
     expect(calc.retail).toBe(19.9);
   });
 

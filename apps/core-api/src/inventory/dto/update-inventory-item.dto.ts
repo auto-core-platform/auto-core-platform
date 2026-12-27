@@ -23,6 +23,7 @@ import {
 
 import { INVENTORY_UNITS } from '../inventory-unit.js';
 import { InventoryPrice } from './inventory-price.js';
+import { UNIT_PRICE_DECIMALS } from '../../common/utils/unit-price.js';
 import { StockLevelQuantity } from './stock-level-quantity.js';
 import {
   CATALOG_ITEM_EAN_MAX_LENGTH,
@@ -46,7 +47,7 @@ export class UpdateInventoryItemDto {
   name!: string;
 
   @ApiProperty()
-  @InventoryPrice()
+  @InventoryPrice(UNIT_PRICE_DECIMALS)
   cost_price!: number;
 
   @ApiProperty()
