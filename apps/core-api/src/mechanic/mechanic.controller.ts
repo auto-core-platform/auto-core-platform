@@ -131,6 +131,22 @@ export class MechanicController {
     );
   }
 
+  @Post('tasks/:taskId/checklist')
+  @ApiOkResponse({ type: WorkshopInspectionResponseDto })
+  @HttpCode(200)
+  async addTaskChecklist(@Param('taskId', ResourceIdPipe) taskId: string) {
+    const mechanicId = await this.identity.resolveMechanic();
+    const { orderId, siteId } = await this.execution.getMechanicTaskScope(
+      mechanicId,
+      taskId,
+    );
+    return this.inspections.addTaskChecklistForMechanic(
+      orderId,
+      taskId,
+      siteId,
+    );
+  }
+
   @Patch('tasks/:taskId/checklist')
   @ApiOkResponse({ type: WorkshopInspectionResponseDto })
   async updateTaskChecklist(

@@ -12,7 +12,6 @@ import { assertVehicleInspectionWriteAccess } from './vehicle-inspection.authori
 import type { CreateVehicleInspectionRecordDto } from './dto/vehicle-inspection-record.dto.js';
 import type { UpdateVehicleInspectionRecordDto } from './dto/vehicle-inspection-record.dto.js';
 import { assertVehicleInspectionRecordFields } from './vehicle-inspection-record.validation.js';
-import { PICKERL_TASK_TITLE } from '../workshop/workshop-pickerl.helpers.js';
 
 @Injectable()
 export class VehicleInspectionRecordService {
@@ -148,7 +147,7 @@ export class VehicleInspectionRecordService {
       where: {
         id: taskId,
         tenant_id: tenantId,
-        title: PICKERL_TASK_TITLE,
+        is_pickerl: true,
         workshop_order: { vehicle_id: vehicleId },
       },
       select: { id: true },

@@ -53,6 +53,7 @@ describe('workshop-pickerl.helpers', () => {
         tenant_id: 'tenant-1',
         workshop_order_id: 'order-1',
         title: '§57a Begutachtung',
+        is_pickerl: true,
       },
     });
     expect(workshopInspectionCreate).toHaveBeenCalledWith({

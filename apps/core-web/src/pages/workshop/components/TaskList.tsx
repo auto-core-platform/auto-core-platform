@@ -18,7 +18,6 @@ import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
-import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
@@ -79,6 +78,8 @@ function TaskStatusPicker({
 
 type WorkshopOrderWithLegacyReportedIssue = WorkshopOrder & { reported_issue?: string | null }
 
+export type PickerlTaskOption = { checked: boolean; onChange: (checked: boolean) => void }
+
 export interface TaskListProps {
   order: WorkshopOrderWithLegacyReportedIssue
   tasks: WorkshopTask[]
@@ -89,6 +90,8 @@ export interface TaskListProps {
   expandedTaskId: string | null
   onNewTaskTitleChange: (value: string) => void
   onAddTask: () => void
+  /** AUT-3204: add the new task as §57a with its checklist; absent where the tenant has no §57a. */
+  pickerlOption?: PickerlTaskOption
   onToggleTask: (taskId: string, checked: boolean) => void
   onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
   onExpandedTaskIdChange: (taskId: string | null) => void
@@ -185,6 +188,7 @@ function RepairTasksCard({
   expandedTaskId,
   onNewTaskTitleChange,
   onAddTask,
+  pickerlOption,
   canDeleteTask,
   isDeletingTask,
   actions,
@@ -262,6 +266,7 @@ function RepairTasksCard({
             isAddingTask={isAddingTask}
             onNewTaskTitleChange={onNewTaskTitleChange}
             onAddTask={onAddTask}
+            pickerlOption={pickerlOption}
             actionBinding={actionBinding}
             inputRef={newTaskInputRef}
           />
@@ -498,6 +503,7 @@ interface TaskQuickAddFormProps {
   isAddingTask: boolean
   onNewTaskTitleChange: (value: string) => void
   onAddTask: () => void
+  pickerlOption?: PickerlTaskOption
   actionBinding: WorkOrderDetailActionBinding
   inputRef?: React.Ref<HTMLInputElement>
 }
@@ -508,6 +514,7 @@ function TaskQuickAddForm({
   isAddingTask,
   onNewTaskTitleChange,
   onAddTask,
+  pickerlOption,
   actionBinding,
   inputRef,
 }: TaskQuickAddFormProps) {
@@ -554,6 +561,16 @@ function TaskQuickAddForm({
         />
       </div>
       <DisabledReason id={ADD_TASK_REASON_ID} reason={addReason} />
+      {pickerlOption && (
+        <label className='flex min-h-11 sm:min-h-8 items-center gap-2 text-sm'>
+          <Checkbox
+            checked={pickerlOption.checked}
+            disabled={isLocked || isAddingTask}
+            onCheckedChange={(checked) => pickerlOption.onChange(checked === true)}
+          />
+          {t('taskList.pickerlOption')}
+        </label>
+      )}
     </div>
   )
 }
@@ -709,7 +726,7 @@ function TaskRowDetails({
         />
       </div>
 
-      {task.title === PICKERL_TASK_TITLE ? (
+      {task.is_pickerl && task.has_pickerl_checklist !== false ? (
         <WorkshopTaskInspectionChecklist
           orderId={workshopOrderId}
           taskId={task.id}

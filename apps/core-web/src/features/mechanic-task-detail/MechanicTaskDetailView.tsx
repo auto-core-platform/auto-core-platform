@@ -31,7 +31,7 @@ import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
 import { useFindingSendSequence } from "./hooks/useFindingSendSequence";
 import { buildTaskHeaderActionState, hasStagedBlocker, getTaskCapabilities } from "./task-capabilities";
-import { MechanicTaskInspectionChecklist } from "./components/MechanicTaskInspectionChecklist";
+import { MechanicPickerlChecklist } from "./components/MechanicPickerlChecklist";
 
 type MechanicTaskDetailViewProps = {
   task: MechanicTaskDetail;
@@ -131,12 +131,7 @@ export function MechanicTaskDetailView({
 
       <VehicleNoticeBanner vehicleId={task.vehicle.id} />
 
-      {hasChecklist && (
-        <MechanicTaskInspectionChecklist
-          taskId={task.taskId}
-          readOnly={capabilities.isDone}
-        />
-      )}
+      <MechanicPickerlChecklist task={task} readOnly={capabilities.isDone} />
 
       {task.reportedComplaint && (
         <Card>

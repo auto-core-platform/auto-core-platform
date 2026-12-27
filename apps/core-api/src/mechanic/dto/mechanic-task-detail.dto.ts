@@ -213,6 +213,13 @@ export class MechanicTaskDetailDto {
   hasPickerlChecklist?: boolean;
 
   @ApiProperty({
+    required: false,
+    description:
+      'True for a §57a task (flag, not title); without a checklist the page offers to add it.',
+  })
+  isPickerlTask?: boolean;
+
+  @ApiProperty({
     type: [String],
     required: false,
     description:

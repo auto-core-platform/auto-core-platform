@@ -211,6 +211,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             expandedTaskId={expandedTaskId}
             onNewTaskTitleChange={taskActions.setNewTaskTitle}
             onAddTask={() => void taskActions.addTask()}
+            pickerlOption={taskActions.pickerlOption}
             onToggleTask={(taskId, checked) => void taskActions.toggleTask(taskId, checked)}
             onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
             onExpandedTaskIdChange={setExpandedTaskId}

@@ -62,6 +62,7 @@ vi.mock("@/api/workshop", async (importOriginal) => {
     useUpdateWorkshopOrder: vi.fn(),
     useUpdateWorkshopOrderNotes: vi.fn(),
     useCreateWorkshopTask: vi.fn(),
+    useWorkshopTaskChecklist: vi.fn(),
     useDeleteWorkshopTask: vi.fn(),
     useUpdateWorkshopTask: vi.fn(),
     useReplaceWorkshopTaskLineItems: vi.fn(),
@@ -253,6 +254,11 @@ function createMutationMock(overrides: Record<string, unknown> = {}) {
     isPending: false,
     ...overrides,
   };
+}
+
+/** The done checkbox of the first task row; the add-task form has a checkbox of its own. */
+function firstTaskCheckbox() {
+  return within(screen.getByRole("table", { name: taskListCopy.tableLabel })).getAllByRole("checkbox")[0]!;
 }
 
 function setupDefaultMocks(orderOverride?: unknown) {
@@ -1461,6 +1467,60 @@ describe("WorkshopOrderDetails Characterization", () => {
   // P0: Mutation Handler Tests
   // =====================================================================
 
+  describe("§57a task (AUT-3204)", () => {
+    const withPickerl = () =>
+      asMock(authSessionApi.useAuthSession).mockReturnValue({ data: { effectiveCapabilities: { pickerl57a: true } } });
+    const optionName = taskListCopy.pickerlOption;
+    afterEach(() => asMock(authSessionApi.useAuthSession).mockReturnValue({ data: {} }));
+
+    it("adds a task with the §57a checklist and proposes its title", async () => {
+      withPickerl();
+      const mutateAsync = vi.fn().mockResolvedValue({ id: "task-new" });
+      asMock(workshopApi.useCreateWorkshopTask).mockReturnValue(createMutationMock({ mutateAsync }));
+      renderComponent();
+
+      fireEvent.click(screen.getAllByRole("checkbox", { name: optionName })[0]!);
+      expect(screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder)[0]).toHaveValue("§57a Begutachtung");
+      fireEvent.click(screen.getAllByRole("button", { name: taskListCopy.addTask })[0]!);
+
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith({ orderId: "order-1", title: "§57a Begutachtung", isPickerl: true }),
+      );
+    });
+
+    it("takes the proposed title back when the option is cleared", () => {
+      withPickerl();
+      renderComponent();
+      const option = screen.getAllByRole("checkbox", { name: optionName })[0]!;
+
+      fireEvent.click(option);
+      fireEvent.click(option);
+
+      expect(screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder)[0]).toHaveValue("");
+    });
+
+    it.each([
+      ["a §57a task with its checklist", { is_pickerl: true }, 1],
+      ["a §57a task without a checklist", { is_pickerl: true, has_pickerl_checklist: false }, 0],
+      ["another task titled like a §57a task", { title: "§57a-Begutachtung" }, 0],
+    ])("requests the checklist only for %s", (_case, task, requests) => {
+      setupDefaultMocks({ ...baseOrder, tasks: [{ ...baseOrder.tasks[0]!, ...task }] });
+      const checklist = asMock(workshopApi.useWorkshopTaskChecklist).mockReturnValue({ isLoading: true });
+      renderComponent();
+
+      fireEvent.click(within(screen.getByRole("table", { name: taskListCopy.tableLabel })).getByRole("button", { expanded: false, name: /Oil Change|§57a/ }));
+
+      expect(checklist.mock.calls.length > 0).toBe(requests === 1);
+    });
+
+    it("offers no §57a option without the capability", () => {
+      asMock(authSessionApi.selectEffectiveCapabilities).mockReturnValue({ nova: true });
+      renderComponent();
+
+      expect(screen.queryByRole("checkbox", { name: optionName })).not.toBeInTheDocument();
+    });
+  });
+
   describe("handleAddTask", () => {
     it("creates a task and clears input on success", async () => {
       const mockMutateAsync = vi.fn().mockResolvedValue({ id: "task-new" });
@@ -1749,8 +1809,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      const checkboxes = screen.getAllByRole("checkbox");
-      fireEvent.click(checkboxes[0]);
+      fireEvent.click(firstTaskCheckbox());
       fireEvent.click(
         await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
       );
@@ -1774,7 +1833,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
       renderComponent();
 
-      fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+      fireEvent.click(firstTaskCheckbox());
 
       const dialog = await screen.findByRole("alertdialog");
       expect(within(dialog).getByText(/WO-001/)).toBeInTheDocument();
@@ -1793,7 +1852,7 @@ describe("WorkshopOrderDetails Characterization", () => {
     it("does not offer Pickerl recording to TECH when the §57a task is completed", async () => {
       setupDefaultMocks({
         ...baseOrder,
-        tasks: [{ ...baseOrder.tasks[0]!, title: "§57a Begutachtung" }],
+        tasks: [{ ...baseOrder.tasks[0]!, title: "§57a Begutachtung", is_pickerl: true }],
       });
       accessRole.role = "TECH";
       asMock(workshopApi.useUpdateWorkshopTask).mockReturnValue(
@@ -1801,7 +1860,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
 
       renderComponent();
-      fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+      fireEvent.click(firstTaskCheckbox());
 
       await waitFor(() => {
         expect(workshopApi.useUpdateWorkshopTask).toHaveBeenCalled();
@@ -1813,7 +1872,7 @@ describe("WorkshopOrderDetails Characterization", () => {
     it("offers the Pickerl recording dialog when the §57a task is completed", async () => {
       setupDefaultMocks({
         ...baseOrder,
-        tasks: [{ ...baseOrder.tasks[0]!, title: "§57a Begutachtung" }],
+        tasks: [{ ...baseOrder.tasks[0]!, title: "§57a Begutachtung", is_pickerl: true }],
       });
       asMock(workshopApi.useUpdateWorkshopTask).mockReturnValue(
         createMutationMock({
@@ -1825,7 +1884,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       ).mockReturnValue(createMutationMock() as never);
 
       renderComponent();
-      fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+      fireEvent.click(firstTaskCheckbox());
       fireEvent.click(
         await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
       );
@@ -1844,7 +1903,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         tasks: [
           {
             ...baseOrder.tasks[0]!,
-            title: "§57a Begutachtung",
+            title: "§57a Begutachtung", is_pickerl: true,
             status: "DONE",
             done: true,
           },
@@ -1863,7 +1922,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         ...baseOrder,
         tasks: [{
           ...baseOrder.tasks[0]!,
-          title: "§57a Begutachtung",
+          title: "§57a Begutachtung", is_pickerl: true,
           status: "DONE",
           done: true,
           updatedAt: "2026-10-07T12:00:00.000Z",
@@ -1884,7 +1943,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         ...baseOrder,
         tasks: [{
           ...baseOrder.tasks[0]!,
-          title: "§57a Begutachtung",
+          title: "§57a Begutachtung", is_pickerl: true,
           status: "DONE",
           done: true,
           updatedAt: "2026-10-07T12:00:00.000Z",
@@ -2997,7 +3056,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+        fireEvent.click(firstTaskCheckbox());
 
         await waitFor(() =>
           expect(mutateAsync).toHaveBeenCalledWith({
@@ -3014,7 +3073,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+        fireEvent.click(firstTaskCheckbox());
         fireEvent.click(
           await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
         );
@@ -3569,7 +3628,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       const pickerlOrder = {
         ...baseOrder,
         tasks: [
-          { ...baseOrder.tasks[0]!, title: "§57a Begutachtung", status: "DONE" as const, done: true },
+          { ...baseOrder.tasks[0]!, title: "§57a Begutachtung", is_pickerl: true, status: "DONE" as const, done: true },
         ],
       };
 

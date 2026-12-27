@@ -39,6 +39,8 @@ export async function createAppointmentTypeTask(
       workshop_order_id: orderId,
       title: type.name,
       mechanic_notes: duration,
+      // Without a template the flag stays, so the checklist can be added later (AUT-3204).
+      ...(type.seed_key === INSPECTION_57A_KEY && { is_pickerl: true }),
     },
   });
 }

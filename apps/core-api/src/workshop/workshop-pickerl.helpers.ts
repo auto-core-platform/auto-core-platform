@@ -31,11 +31,32 @@ export function assertCanCreatePickerlOrder(role: string | undefined): void {
   }
 }
 
-export async function createPickerlTaskAndInspection(
+/** The tenant's §57a checklist of the task, as the flag `has_pickerl_checklist` needs it. */
+export function pickerlChecklistSelect(tenantId: string) {
+  return {
+    where: {
+      tenant_id: tenantId,
+      inspection_template: {
+        tenant_id: tenantId,
+        code: PICKERL_TEMPLATE_CODE,
+      },
+    },
+    select: { id: true },
+  } satisfies Prisma.WorkshopTask$inspectionsArgs;
+}
+
+export function withPickerlChecklistFlag<T extends { inspections?: unknown[] }>(
+  tasks: T[],
+) {
+  return tasks.map(({ inspections, ...task }) => ({
+    ...task,
+    has_pickerl_checklist: Boolean(inspections?.length),
+  }));
+}
+
+async function findPickerlTemplate(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  orderId: string,
-  mechanicNotes?: string,
 ) {
   const template = await tx.inspectionTemplate.findFirst({
     where: {
@@ -56,21 +77,21 @@ export async function createPickerlTaskAndInspection(
       'The tenant has no active §57a preparation checklist template.',
     );
   }
+  return template;
+}
 
-  const task = await tx.workshopTask.create({
-    data: {
-      tenant_id: tenantId,
-      workshop_order_id: orderId,
-      title: PICKERL_TASK_TITLE,
-      ...(mechanicNotes ? { mechanic_notes: mechanicNotes } : {}),
-    },
-  });
+type PickerlTemplate = Awaited<ReturnType<typeof findPickerlTemplate>>;
 
+async function createInspectionFromTemplate(
+  tx: Prisma.TransactionClient,
+  template: PickerlTemplate,
+  task: { tenantId: string; orderId: string; taskId: string },
+) {
   await tx.workshopInspection.create({
     data: {
-      tenant_id: tenantId,
-      workshop_order_id: orderId,
-      workshop_task_id: task.id,
+      tenant_id: task.tenantId,
+      workshop_order_id: task.orderId,
+      workshop_task_id: task.taskId,
       inspection_template_id: template.id,
       title: template.title,
       items: {
@@ -81,6 +102,41 @@ export async function createPickerlTaskAndInspection(
         })),
       },
     },
+  });
+}
+
+/** Adds the tenant's §57a checklist to an existing task. */
+export async function createPickerlInspection(
+  tx: Prisma.TransactionClient,
+  task: { tenantId: string; orderId: string; taskId: string },
+) {
+  const template = await findPickerlTemplate(tx, task.tenantId);
+  await createInspectionFromTemplate(tx, template, task);
+}
+
+export async function createPickerlTaskAndInspection(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  mechanicNotes?: string,
+) {
+  // Before the task: a tenant without template must not be left with a task.
+  const template = await findPickerlTemplate(tx, tenantId);
+
+  const task = await tx.workshopTask.create({
+    data: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      title: PICKERL_TASK_TITLE,
+      is_pickerl: true,
+      ...(mechanicNotes ? { mechanic_notes: mechanicNotes } : {}),
+    },
+  });
+
+  await createInspectionFromTemplate(tx, template, {
+    tenantId,
+    orderId,
+    taskId: task.id,
   });
 
   return task;
