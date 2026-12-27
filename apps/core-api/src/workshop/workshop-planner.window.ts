@@ -145,6 +145,24 @@ export function breakWindow(
   };
 }
 
+/**
+ * When work of `durationMinutes` starting at `start` ends on the day: it may run over the break, which moves the end
+ * by the break's length (AUT-3440). Null when the start lies in the break; the end never does.
+ */
+export function workEnd(
+  start: Date,
+  durationMinutes: number,
+  pause: TimeWindow | null,
+): Date | null {
+  const end = new Date(start.getTime() + durationMinutes * 60_000);
+  if (!pause || start >= pause.end || end <= pause.start) {
+    return end;
+  }
+  return start >= pause.start
+    ? null
+    : new Date(end.getTime() + pause.end.getTime() - pause.start.getTime());
+}
+
 /** The parts of `span` inside the day's opening hours, without the break; none on a closed day. */
 export function openSegments(
   timeZone: string,

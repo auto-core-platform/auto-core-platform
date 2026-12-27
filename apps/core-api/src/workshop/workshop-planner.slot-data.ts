@@ -8,7 +8,13 @@ import {
   plannerOrderFilter,
 } from './workshop-planner.queries.js';
 import type { FindWorkshopSlotsInput } from './workshop-planner.slots.js';
-import type { PlannerRange } from './workshop-planner.window.js';
+import { effectiveHours } from './workshop-planner.hours.js';
+import { formatLocalDate } from './workshop-planner.time.js';
+import {
+  breakWindow,
+  workEnd,
+  type PlannerRange,
+} from './workshop-planner.window.js';
 import type { WorkshopSettingsService } from './workshop-settings.service.js';
 
 /** Everything the slot engine needs for one site, except the range and the duration. */
@@ -23,6 +29,27 @@ export function roundUpToSlotGrid(
   slotMinutes: number,
 ): number {
   return Math.ceil(durationMinutes / slotMinutes) * slotMinutes;
+}
+
+/**
+ * End of `durationMinutes` of work from `start` by the site calendar; later than start plus duration when the work
+ * runs over the break (AUT-3440). Null when the start lies in the break.
+ */
+export function appointmentEnd(
+  start: Date,
+  durationMinutes: number,
+  calendar: Pick<
+    FindWorkshopSlotsInput,
+    'timeZone' | 'holidays' | 'openingHours'
+  >,
+): Date | null {
+  const isoDate = formatLocalDate(start, calendar.timeZone);
+  const pause = breakWindow(
+    calendar.timeZone,
+    isoDate,
+    effectiveHours(isoDate, calendar.holidays, calendar.openingHours),
+  );
+  return workEnd(start, durationMinutes, pause);
 }
 
 /**

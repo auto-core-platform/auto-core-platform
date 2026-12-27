@@ -13,6 +13,7 @@ import {
   breakWindow,
   syntheticWindow,
   windowOverlaps,
+  workEnd,
   type PlannerRange,
   type TimeWindow,
 } from './workshop-planner.window.js';
@@ -135,32 +136,21 @@ function intersectWindow(
   return { start, end };
 }
 
-function slotFits(
+/** The slot's end when it fits the day: not after closing and not over another occupancy; otherwise null. */
+function fittingEnd(
   start: Date,
-  durationMs: number,
-  opening: TimeWindow,
+  durationMinutes: number,
+  day: { opening: TimeWindow; pause: TimeWindow | null },
   occupancies: TimeWindow[],
-): boolean {
-  const end = new Date(start.getTime() + durationMs);
-  if (end.getTime() > opening.end.getTime()) {
-    return false;
+): Date | null {
+  const end = workEnd(start, durationMinutes, day.pause);
+  if (!end || end > day.opening.end) {
+    return null;
   }
   const candidate = { start, end };
-  return !occupancies.some((occupied) => halfOpenOverlaps(candidate, occupied));
-}
-
-/** The bay's occupancies plus the day's break, which no slot may overlap. */
-function withBreak(
-  occupancies: TimeWindow[],
-  input: FindWorkshopSlotsInput,
-  isoDate: string,
-): TimeWindow[] {
-  const pause = breakWindow(
-    input.timeZone,
-    isoDate,
-    effectiveHours(isoDate, input.holidays, input.openingHours),
-  );
-  return pause ? [...occupancies, pause] : occupancies;
+  return occupancies.some((occupied) => halfOpenOverlaps(candidate, occupied))
+    ? null
+    : end;
 }
 
 function addHoldOccupancies(
@@ -184,7 +174,7 @@ function staffedDates(input: FindWorkshopSlotsInput): string[] {
 }
 
 /**
- * Lists free bay windows of at least `durationMinutes` inside site opening hours,
+ * Lists free bay windows of at least `durationMinutes` of work inside site opening hours (the break is not work),
  * aligned to `slotMinutes`, using the same occupancy rules as the planner grid.
  */
 export function findWorkshopSlots(
@@ -243,22 +233,24 @@ export function findWorkshopSlots(
       if (!searchable) {
         continue;
       }
-      const dayOccupancies = withBreak(occupancies, input, isoDate);
+      const pause = breakWindow(
+        input.timeZone,
+        isoDate,
+        effectiveHours(isoDate, input.holidays, input.openingHours),
+      );
+      const day = { opening: dayOpening, pause };
       let cursor = firstGridAlignedSlotStart(dayOpening, searchable, stepMs);
       const lastStart = searchable.end.getTime() - durationMs;
       while (cursor <= lastStart) {
         const start = new Date(cursor);
+        const end = fittingEnd(start, input.durationMinutes, day, occupancies);
         if (
-          slotFits(start, durationMs, dayOpening, dayOccupancies) &&
+          end &&
           start >= input.range.from &&
           start >= input.now &&
-          new Date(cursor + durationMs) <= input.range.to
+          end <= input.range.to
         ) {
-          slots.push({
-            bayId: bay.id,
-            startAt: start,
-            endAt: new Date(cursor + durationMs),
-          });
+          slots.push({ bayId: bay.id, startAt: start, endAt: end });
         }
         cursor += stepMs;
       }
