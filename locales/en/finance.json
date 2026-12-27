@@ -1695,7 +1695,6 @@
         "netDaysHint": "Empty = 30 days",
         "skontoDays": "Skonto days",
         "skontoPercent": "Skonto %",
-        "save": "Save",
         "saved": "Payment terms saved",
         "saveFailed": "Payment terms not saved",
         "errors": {
@@ -1751,7 +1750,6 @@
         "city": "City",
         "country": "Country (ISO)",
         "vatId": "VAT ID",
-        "save": "Save",
         "saved": "Address saved",
         "saveFailed": "Address not saved"
       },
@@ -1761,7 +1759,6 @@
         "bic": "BIC",
         "bicHint": "Optional",
         "ibanPlaceholder": "AT61 1904 3002 3457 3201",
-        "save": "Save",
         "saved": "Bank details saved",
         "saveFailed": "Bank details not saved",
         "auditInfo": "Bank details are fraud-relevant. Every change is logged with user and time.",
@@ -1794,9 +1791,12 @@
       },
       "costType": {
         "title": "Default cost type",
-        "save": "Save",
         "saved": "Cost type saved",
         "saveFailed": "Cost type not saved"
+      },
+      "saveBar": {
+        "save": "Save",
+        "unsaved": "Not saved: {{sections}}"
       }
     },
     "dialog": {
@@ -1814,13 +1814,16 @@
         "nameRequired": "Name must not be blank",
         "accountNumberRequired": "Account number must not be blank",
         "nameTooLong": "Name must be at most {{max}} characters",
-        "accountNumberTooLong": "Account number must be at most {{max}} characters"
+        "accountNumberTooLong": "Account number must be at most {{max}} characters",
+        "phoneInvalid": "Not a valid phone number"
       },
       "duplicateHint": "Vendor “{{name}}” already exists (creditor number {{accountNumber}}):",
       "duplicateHintNoAccount": "Vendor “{{name}}” already exists:",
       "duplicateMatchName": "same name",
       "duplicateMatchEmail": "same email",
-      "openExisting": "Open"
+      "openExisting": "Open",
+      "moreDetails": "More details",
+      "ownCustomerNumber": "Our customer number"
     }
   },
   "purchaseInvoices": {

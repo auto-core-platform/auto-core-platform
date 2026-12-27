@@ -1,15 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
+import { useVendorSaveEntry } from './vendor-save-bar-context'
 import {
   ADDRESS_FIELD_BY_PAYLOAD_KEY,
   addressFieldForErrorCode,
@@ -72,15 +72,10 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
 
   const errorFor = (field: VendorAddressField) => (fieldError?.field === field ? fieldError.text : null)
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
+  const changes = diffVendorFields(toAddressPayload(draft), toAddressPayload(base))
+  const save = async () => {
     setFieldError(null)
     conflicts.clear()
-    const changes = diffVendorFields(toAddressPayload(draft), toAddressPayload(base))
-    if (changes.isEmpty) {
-      toast.info(t('vendors.detail.conflict.noChanges'))
-      return
-    }
     try {
       const saved = await updateVendor.mutateAsync({ id: vendor.id, data: { ...changes.data, expected: changes.expected } })
       reset(toAddressDraft(saved as Vendor))
@@ -95,6 +90,12 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
       toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.address.saveFailed')))
     }
   }
+
+  const submit = useVendorSaveEntry('address', {
+    label: t('vendors.detail.address.title'),
+    dirty: canEdit && !changes.isEmpty,
+    save,
+  })
 
   const shared = { draft, onChange: setField, readOnly: !canEdit }
   return (
@@ -142,11 +143,8 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
               hint={t('vendors.detail.conflict.resaveHint')}
             />
           )}
-          {canEdit && (
-            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-              {t('vendors.detail.address.save')}
-            </Button>
-          )}
+          {/* Enter saves: the visible button is in the shared save bar. */}
+          {canEdit && <input type='submit' hidden />}
         </form>
       </CardContent>
     </Card>

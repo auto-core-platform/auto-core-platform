@@ -86,7 +86,7 @@ test.describe('Vendor bank details (AUT-1828)', () => {
 
       await page.getByLabel(bank.iban, { exact: true }).fill(IBAN_INPUT)
       await page.getByLabel(bank.bic, { exact: true }).fill('bkauatww')
-      await page.getByTestId('vendor-bank-form').getByRole('button', { name: bank.save }).click()
+      await page.getByTestId('vendor-save-bar').getByRole('button', { name: deFinance.vendors.detail.saveBar.save }).click()
       await expect.poll(() => puts.length).toBe(1)
       await expect(page.getByTestId('vendor-bank-history')).toContainText('IBAN geändert am')
       await expect(page.getByTestId('vendor-bank-history')).toContainText('buchhaltung@example.test')
@@ -137,7 +137,7 @@ test.describe('Vendor bank confirmation and right (AUT-3702)', () => {
       await open(page)
 
       await page.getByLabel(bank.iban, { exact: true }).fill(NEW_IBAN)
-      const save = page.getByTestId('vendor-bank-form').getByRole('button', { name: bank.save })
+      const save = page.getByTestId('vendor-save-bar').getByRole('button', { name: deFinance.vendors.detail.saveBar.save })
       await expect(save).toBeDisabled()
       await expect(page.getByTestId('disabled-reason')).toHaveText(bank.confirmMissing)
       await testInfo.attach(`vendor-bank-confirmation-required-de-${width}`, { body: await shootPaymentCard(page), contentType: 'image/png' })
@@ -171,7 +171,7 @@ test.describe('Vendor bank confirmation and right (AUT-3702)', () => {
 
       await expect(page.getByLabel(bank.iban, { exact: true })).toHaveAttribute('readonly', '')
       await expect(page.getByText(bank.readOnlyHint)).toBeVisible()
-      await expect(page.getByTestId('vendor-bank-form').getByRole('button', { name: bank.save })).toHaveCount(0)
+      await expect(page.getByTestId('vendor-save-bar')).toHaveCount(0)
       await testInfo.attach(`vendor-bank-readonly-sales-de-${width}`, { body: await shootPaymentCard(page), contentType: 'image/png' })
     })
   }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ChevronDown } from 'lucide-react'
 import type { VendorCreateRequest } from './useVendorPendingCreate'
 import type { ReopenedCreate } from '@/features/interaction/use-list-pending-create'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,10 @@ import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { VendorDuplicateHint, parseAccountNumberTaken } from './vendor-duplicate'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
+import { useVendorCreateDetails } from './useVendorCreateDetails'
+import { VendorLetterheadFields, VendorTermsFields, useCreateErrorText } from './VendorDialogFields'
+import { useAccess } from '@/access/use-access'
+import { canManageVendorBank } from '@/features/actions/action-role-predicates'
 
 /** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
 const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
@@ -90,6 +95,11 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
 
     const [name, setName] = useState('')
     const [email, setEmail] = useState('')
+    const details = useVendorCreateDetails()
+    const { restore } = details
+    const canEditBank = canManageVendorBank(useAccess())
+    const errorText = useCreateErrorText()
+    const emailError = errorText(details.errors.email)
     const [accountNumber, setAccountNumber] = useState('')
     const [selectedBrandIds, setSelectedBrandIds] = useState<number[]>([])
     const [showErrors, setShowErrors] = useState(false)
@@ -108,10 +118,11 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
         setEmail(payload.email ?? '')
         setAccountNumber(payload.account_number ?? '')
         setSelectedBrandIds(payload.brandIds)
-        setRefusal({ message: draft.message, accountNumber: Boolean(parseAccountNumberTaken(error)) })
+        const atField = restore(payload.details, error)
+        setRefusal(atField ? null : { message: draft.message, accountNumber: Boolean(parseAccountNumberTaken(error)) })
         onOpenChange(true)
         onDraftConsumed?.()
-    }, [draft, onDraftConsumed, onOpenChange])
+    }, [draft, restore, onDraftConsumed, onOpenChange])
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
@@ -120,6 +131,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
             setShowErrors(true)
             return
         }
+        if (!details.validate()) return
         submitted.current = true
         setRefusal(null)
         onCreate({
@@ -127,6 +139,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
             email: email.trim() || null,
             account_number: accountNumber.trim() || null,
             brandIds: selectedBrandIds,
+            details: details.toRequest(canEditBank),
         })
         onOpenChange(false)
         resetForm()
@@ -138,19 +151,21 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
         setAccountNumber('')
         setSelectedBrandIds([])
         setShowErrors(false)
+        details.reset()
     }
 
     const handleOpenChange = (next: boolean) => {
         if (!next) {
             setShowErrors(false)
             setRefusal(null)
+            details.clearErrors()
         }
         onOpenChange(next)
     }
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>{t('vendors.dialog.title')}</DialogTitle>
                 </DialogHeader>
@@ -163,15 +178,38 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
                         maxLength={VENDOR_NAME_MAX_LENGTH}
                         error={nameError}
                     />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        className="min-h-11 justify-start px-0"
+                        aria-expanded={details.expanded}
+                        data-action-exempt="ui-state"
+                        onClick={details.toggle}
+                    >
+                        <ChevronDown className={details.expanded ? 'mr-2 h-4 w-4 rotate-180' : 'mr-2 h-4 w-4'} aria-hidden="true" />
+                        {t('vendors.dialog.moreDetails')}
+                    </Button>
+                    {details.expanded && <VendorLetterheadFields {...details.fieldProps} />}
                     <div className="grid gap-2">
                         <Label htmlFor="email">{t('columns.email')}</Label>
                         <Input
                             id="email"
                             type="email"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={(e) => {
+                                setEmail(e.target.value)
+                                details.clearError('email')
+                            }}
+                            aria-invalid={emailError ? true : undefined}
+                            aria-describedby={emailError ? 'email-error' : undefined}
                         />
+                        {emailError && (
+                            <p id="email-error" role="alert" className="text-sm text-destructive">
+                                {emailError}
+                            </p>
+                        )}
                     </div>
+                    {details.expanded && <VendorTermsFields {...details.fieldProps} canEditBank={canEditBank} />}
                     <VendorDuplicateHint name={name} email={email} />
                     <div className="grid gap-2">
                         <div className="flex items-center gap-1">

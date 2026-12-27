@@ -1695,7 +1695,6 @@
         "netDaysHint": "Leer = 30 Tage",
         "skontoDays": "Skontotage",
         "skontoPercent": "Skonto %",
-        "save": "Speichern",
         "saved": "Zahlungsbedingungen gespeichert",
         "saveFailed": "Zahlungsbedingungen nicht gespeichert",
         "errors": {
@@ -1751,7 +1750,6 @@
         "city": "Ort",
         "country": "Land (ISO)",
         "vatId": "UID-Nummer",
-        "save": "Speichern",
         "saved": "Anschrift gespeichert",
         "saveFailed": "Anschrift nicht gespeichert"
       },
@@ -1761,7 +1759,6 @@
         "bic": "BIC",
         "bicHint": "Optional",
         "ibanPlaceholder": "AT61 1904 3002 3457 3201",
-        "save": "Speichern",
         "saved": "Bankverbindung gespeichert",
         "saveFailed": "Bankverbindung nicht gespeichert",
         "auditInfo": "Bankdaten sind betrugsrelevant. Jede Änderung wird mit Benutzer und Zeitpunkt protokolliert.",
@@ -1794,9 +1791,12 @@
       },
       "costType": {
         "title": "Standard-Kostenart",
-        "save": "Speichern",
         "saved": "Kostenart gespeichert",
         "saveFailed": "Kostenart nicht gespeichert"
+      },
+      "saveBar": {
+        "save": "Speichern",
+        "unsaved": "Nicht gespeichert: {{sections}}"
       }
     },
     "dialog": {
@@ -1814,13 +1814,16 @@
         "nameRequired": "Name darf nicht leer sein",
         "accountNumberRequired": "Kontonummer darf nicht leer sein",
         "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
-        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben",
+        "phoneInvalid": "Keine gültige Telefonnummer"
       },
       "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kreditorennummer {{accountNumber}}):",
       "duplicateHintNoAccount": "Lieferant „{{name}}“ existiert schon:",
       "duplicateMatchName": "gleicher Name",
       "duplicateMatchEmail": "gleiche E-Mail",
-      "openExisting": "Öffnen"
+      "openExisting": "Öffnen",
+      "moreDetails": "Weitere Angaben",
+      "ownCustomerNumber": "Unsere Kundennummer"
     }
   },
   "purchaseInvoices": {

@@ -1,16 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { normalizeApiError } from '@/api/api-error'
 import { useUpdateVendor, useVendorBankHistory } from '@/api/vendors'
 import type { Vendor, VendorBankChange } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { reportInvalidDateField } from '@/components/ui/date-field'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatDate, formatDateTime } from '@/lib/format/display'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
@@ -27,6 +25,7 @@ import {
   type VendorBankField,
 } from './vendor-bank'
 import { VendorBankConfirmationFields } from './VendorBankConfirmationFields'
+import { useVendorSaveEntry } from './vendor-save-bar-context'
 
 const NO_CONFIRMATION: VendorBankConfirmation = { contactName: '', confirmedOn: '' }
 
@@ -85,21 +84,17 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
     setDraftField(field, value)
   }
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const formRef = useRef<HTMLFormElement>(null)
+  const changes = diffVendorFields(toBankPayload(draft), toBankPayload(base))
+  const save = async () => {
     // A half-typed date keeps the previous value: show it at the field instead of sending that.
-    if (blockedReason || reportInvalidDateField(event.currentTarget)) return
-    const changes = diffVendorFields(toBankPayload(draft), toBankPayload(base))
+    if (formRef.current && reportInvalidDateField(formRef.current)) return
     const found = validateVendorBankChanges(changes.data)
     if (Object.keys(found).length > 0) {
       setErrors(found)
       return
     }
     conflicts.clear()
-    if (changes.isEmpty) {
-      toast.info(t('vendors.detail.conflict.noChanges', { ns: 'finance' }))
-      return
-    }
     try {
       const saved = await updateVendor.mutateAsync({ id: vendor.id, data: {
         ...changes.data,
@@ -117,6 +112,13 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
     }
   }
 
+  const submit = useVendorSaveEntry('bank', {
+    label: t('vendors.detail.bank.title', { ns: 'finance' }),
+    dirty: canEdit && !changes.isEmpty,
+    blockedReason,
+    save,
+  })
+
   const fields: Array<{ field: VendorBankField; placeholder?: string }> = [
     { field: 'iban', placeholder: t('vendors.detail.bank.ibanPlaceholder', { ns: 'finance' }) },
     { field: 'bic', placeholder: t('vendors.detail.bank.bicHint', { ns: 'finance' }) },
@@ -133,7 +135,7 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
         </div>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className='grid gap-4' data-testid='vendor-bank-form' noValidate>
+        <form ref={formRef} onSubmit={submit} className='grid gap-4' data-testid='vendor-bank-form' noValidate>
           {fields.map(({ field, placeholder }) => (
             <div key={field} className='grid gap-2'>
               <Label htmlFor={`vendor-${field}`}>{t(`vendors.detail.bank.${field}`, { ns: 'finance' })}</Label>
@@ -167,18 +169,9 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
             />
           )}
           {needsConfirmation && <VendorBankConfirmationFields value={confirmation} onChange={setConfirmation} />}
+          {/* Enter saves: the visible button is in the shared save bar. */}
           {canEdit ? (
-            <div className='grid gap-1'>
-              <Button
-                type='submit'
-                className='max-sm:min-h-11'
-                disabled={updateVendor.isPending || Boolean(blockedReason)}
-                aria-describedby={disabledReasonDescribedBy('vendor-bank-reason', blockedReason)}
-              >
-                {t('vendors.detail.bank.save', { ns: 'finance' })}
-              </Button>
-              <DisabledReason id='vendor-bank-reason' reason={blockedReason} />
-            </div>
+            <input type='submit' hidden />
           ) : (
             <p className='text-sm text-muted-foreground'>{t('vendors.detail.bank.readOnlyHint', { ns: 'finance' })}</p>
           )}

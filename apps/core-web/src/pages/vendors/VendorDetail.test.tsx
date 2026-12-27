@@ -266,8 +266,8 @@ describe('VendorDetail Price List & Articles integration', () => {
     // Payment terms are shown but cannot be edited or saved without vendor.update.
     expect(screen.getByLabelText(/Zahlungsziel/)).toHaveAttribute('readonly')
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
-    expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).toBeNull()
-    expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).toBeNull()
+    expect(screen.getByTestId('vendor-bank-form').querySelector('[type="submit"]')).toBeNull()
+    expect(screen.getByTestId('vendor-address-form').querySelector('[type="submit"]')).toBeNull()
   })
 
   it('AUT-1827: ADMIN keeps the price-list, bill and inline edit entries', () => {
@@ -276,9 +276,8 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).not.toBeNull()
     expect(screen.getByRole('button', { name: /Stahlgruber GmbH/ })).toBeInTheDocument()
     expect(screen.getByLabelText(/Zahlungsziel/)).not.toHaveAttribute('readonly')
-    expect(screen.getAllByRole('button', { name: /Speichern/ }).length).toBeGreaterThan(0)
-    expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).not.toBeNull()
-    expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).not.toBeNull()
+    expect(screen.getByTestId('vendor-bank-form').querySelector('[type="submit"]')).not.toBeNull()
+    expect(screen.getByTestId('vendor-address-form').querySelector('[type="submit"]')).not.toBeNull()
   })
 
   it('AUT-2583: WHEN opened with ?tab=brands THEN the Marken tab is active', () => {

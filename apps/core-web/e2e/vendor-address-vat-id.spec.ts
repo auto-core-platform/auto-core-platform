@@ -8,7 +8,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 const VENDOR_ID = 'vendor-address-1829'
 const L = deFinance.vendors.detail.address
 const field = (page: Page, label: string) => page.getByTestId('vendor-address-form').getByLabel(label, { exact: true })
-const saveButton = (page: Page) => page.getByTestId('vendor-address-form').getByRole('button', { name: L.save })
+const saveButton = (page: Page) => page.getByTestId('vendor-save-bar').getByRole('button', { name: deFinance.vendors.detail.saveBar.save })
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 type StoredVendor = ReturnType<typeof createMockVendor> & Record<string, unknown>
@@ -70,7 +70,6 @@ async function expectTouchTargets(page: Page, width: number) {
   for (const label of [L.street, L.zip, L.city, L.country, L.vatId]) {
     expect((await field(page, label).boundingBox())!.height).toBeGreaterThanOrEqual(44)
   }
-  expect((await saveButton(page).boundingBox())!.height).toBeGreaterThanOrEqual(44)
   const form = (await page.getByTestId('vendor-address-form').boundingBox())!
   expect(form.x + form.width).toBeLessThanOrEqual(width)
 }
@@ -101,6 +100,9 @@ for (const width of [375, 1280]) {
         await field(page, L.city).fill('Wien')
         await field(page, L.country).fill('at')
         await field(page, L.vatId).fill('atu 1234 5678')
+        await expect(saveButton(page)).toBeInViewport()
+        expect((await saveButton(page).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        await testInfo.attach(`vendor-save-bar-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         const saved = page.waitForResponse((res) => res.request().method() === 'PUT' && res.url().includes(VENDOR_ID))
         await saveButton(page).click()
         await saved

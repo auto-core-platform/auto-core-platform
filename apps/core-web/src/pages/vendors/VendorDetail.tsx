@@ -20,6 +20,7 @@ import { useVendorDeleteFromDetail } from './useVendorDeleteFromDetail'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import { VendorCostTypeCard } from './VendorCostTypeCard'
+import { VendorSaveBar } from './VendorSaveBar'
 import { VendorHeaderSummary } from './VendorHeaderSummary'
 import { VendorInactiveBadge } from './VendorStatusControls'
 import {
@@ -79,7 +80,7 @@ export default function VendorDetail() {
   const ordering = orderingTab(vendor, access, searchParams, t('orderSetup.tab', { ns: 'finance' }))
 
   return (
-    <div className='space-y-6'>
+    <VendorSaveBar key={vendor.id}>
       <PageHeader
         leading={
           <Button variant='ghost' size='icon' className='max-sm:min-h-11 max-sm:min-w-11' asChild>
@@ -170,6 +171,6 @@ export default function VendorDetail() {
           </Tabs>
         </div>
       </div>
-    </div>
+    </VendorSaveBar>
   )
 }

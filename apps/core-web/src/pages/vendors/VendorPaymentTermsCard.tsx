@@ -1,15 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { formatNumber } from '@/lib/format'
 import { Label } from '@/components/ui/label'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { parsePaymentTerms, type PaymentTermsDraft, type PaymentTermsField, type PaymentTermsError } from './vendor-payment-terms'
+import { useVendorSaveEntry } from './vendor-save-bar-context'
 
 function toDraft(vendor: Vendor): PaymentTermsDraft {
   return {
@@ -38,8 +38,7 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
       </p>
     )
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
+  const save = async () => {
     const parsed = parsePaymentTerms(draft)
     if (!parsed.ok) {
       setInvalid({ field: parsed.field, error: parsed.error })
@@ -52,6 +51,12 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
       toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.paymentTerms.saveFailed')))
     }
   }
+
+  const submit = useVendorSaveEntry('paymentTerms', {
+    label: t('vendors.detail.paymentTerms.title'),
+    dirty: canEdit && JSON.stringify(draft) !== JSON.stringify(toDraft(vendor)),
+    save,
+  })
 
   return (
     <Card>
@@ -102,11 +107,8 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
               {fieldError('skontoPercent')}
             </div>
           </div>
-          {canEdit && (
-            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-              {t('vendors.detail.paymentTerms.save')}
-            </Button>
-          )}
+          {/* Enter saves: the visible button is in the shared save bar. */}
+          {canEdit && <input type='submit' hidden />}
         </form>
       </CardContent>
     </Card>

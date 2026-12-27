@@ -75,8 +75,8 @@ async function expectNoErrorPage(page: Page) {
   }
 }
 
-const bankForm = (page: Page) => page.getByTestId('vendor-bank-form')
 const addressForm = (page: Page) => page.getByTestId('vendor-address-form')
+const saveButton = (page: Page) => page.getByTestId('vendor-save-bar').getByRole('button', { name: DE.saveBar.save })
 
 /** An IBAN change needs a phone confirmation before the save button is enabled (AUT-3702). */
 async function confirmIban(page: Page, bank = DE.bank) {
@@ -101,11 +101,11 @@ for (const width of [375, 1280]) {
 
       await accountingPage.getByLabel(DE.bank.iban, { exact: true }).fill(NEW_IBAN)
       await confirmIban(accountingPage)
-      await bankForm(accountingPage).getByRole('button', { name: DE.bank.save }).click()
+      await saveButton(accountingPage).click()
       await expect(accountingPage.getByText(DE.bank.saved)).toBeVisible()
 
       await page.getByLabel(DE.bank.bic, { exact: true }).fill('BKAUATWW')
-      await bankForm(page).getByRole('button', { name: DE.bank.save }).click()
+      await saveButton(page).click()
 
       await expect(page.getByLabel(DE.bank.iban, { exact: true })).toHaveValue(NEW_IBAN_SHOWN)
       expect(server).toMatchObject({ iban: NEW_IBAN, bic: 'BKAUATWW' })
@@ -122,7 +122,7 @@ for (const width of [375, 1280]) {
 
       await page.getByLabel(DE.bank.iban, { exact: true }).fill('GB82 WEST 1234 5698 7654 32')
       await confirmIban(page)
-      await bankForm(page).getByRole('button', { name: DE.bank.save }).click()
+      await saveButton(page).click()
 
       const notice = page.getByTestId('vendor-conflict')
       await expect(notice).toContainText(ACTOR)
@@ -132,7 +132,7 @@ for (const width of [375, 1280]) {
       await expectFitsViewport(page, width)
       await shot(page, testInfo, `vendor-concurrent-iban-conflict-de-${width}`)
 
-      await bankForm(page).getByRole('button', { name: DE.bank.save }).click()
+      await saveButton(page).click()
       await expect(page.getByText(DE.bank.saved)).toBeVisible()
       await expect(notice).toHaveCount(0)
       await expect(page.getByLabel(DE.bank.iban, { exact: true })).toHaveValue('GB82 WEST 1234 5698 7654 32')
@@ -148,7 +148,7 @@ for (const width of [375, 1280]) {
       server.address_city = 'Graz'
 
       await addressForm(page).getByLabel(DE.address.city, { exact: true }).fill('Linz')
-      await addressForm(page).getByRole('button', { name: DE.address.save }).click()
+      await saveButton(page).click()
 
       await expect(page.getByTestId('vendor-conflict')).toContainText('Graz')
       await expect(addressForm(page).getByLabel(DE.address.city, { exact: true })).toHaveValue('Linz')
@@ -156,7 +156,7 @@ for (const width of [375, 1280]) {
       await expectFitsViewport(page, width)
       await shot(page, testInfo, `vendor-concurrent-address-conflict-de-${width}`)
 
-      await addressForm(page).getByRole('button', { name: DE.address.save }).click()
+      await saveButton(page).click()
       await expect(page.getByText(DE.address.saved)).toBeVisible()
       await expect(page.getByTestId('vendor-conflict')).toHaveCount(0)
       await expect(addressForm(page).getByLabel(DE.address.city, { exact: true })).toHaveValue('Linz')
@@ -208,7 +208,7 @@ test.describe('Vendor concurrent edits in English (AUT-3701)', () => {
 
     await page.getByLabel(bank.iban, { exact: true }).fill('GB82 WEST 1234 5698 7654 32')
     await confirmIban(page, bank)
-    await bankForm(page).getByRole('button', { name: bank.save }).click()
+    await page.getByTestId('vendor-save-bar').getByRole('button', { name: enFinance.vendors.detail.saveBar.save }).click()
 
     await expect(page.getByTestId('vendor-conflict')).toContainText(`Changed meanwhile by ${ACTOR}`)
     await expectFitsViewport(page, 375)
