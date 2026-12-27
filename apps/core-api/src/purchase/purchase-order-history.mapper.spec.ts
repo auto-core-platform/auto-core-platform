@@ -95,6 +95,20 @@ describe('mapPurchaseOrderHistory', () => {
     ]);
   });
 
+  it('maps a delivery priced unlike the order line (AUT-3291)', () => {
+    const events = mapPurchaseOrderHistory(
+      [
+        row({
+          diff: { delivery_unit_cost: { before: 10, after: 12.5 } },
+        }),
+      ],
+      labels,
+    );
+    expect(events).toMatchObject([
+      { type: 'DELIVERY_PRICE_CHANGED', from: '10', to: '12.5' },
+    ]);
+  });
+
   it('maps a goods receipt to the received quantity and a reversal to a negative one', () => {
     const events = mapPurchaseOrderHistory(
       [
@@ -272,5 +286,39 @@ describe('mapPurchaseOrderHistory', () => {
       ['RECEIPT_DELIVERY_NOTE_CORRECTED', 'LS-1', 'LS-2'],
       ['RECEIPT_NOTE_CORRECTED', null, 'Karton'],
     ]);
+  });
+});
+
+describe('mapPurchaseOrderHistory supplier contact (AUT-3294)', () => {
+  it.each([
+    ['PURCHASE_ORDER_RESENT', 'ORDER_RESENT'],
+    ['PURCHASE_ORDER_CHANGE_SENT', 'CHANGE_SENT'],
+    ['PURCHASE_ORDER_CANCEL_SENT', 'CANCELLATION_SENT'],
+    ['PURCHASE_ORDER_PHONE_INFORMED', 'SUPPLIER_INFORMED_BY_PHONE'],
+  ])('shows %s as %s with its date', (event, type) => {
+    const events = mapPurchaseOrderHistory(
+      [row({ entity_type: 'PurchaseOrder', after: { event } })],
+      labels,
+    );
+    expect(events).toEqual([
+      expect.objectContaining({
+        type,
+        occurredAt: '2026-12-06T08:00:00.000Z',
+      }),
+    ]);
+  });
+
+  it('does not list the first e-mail a second time', () => {
+    expect(
+      mapPurchaseOrderHistory(
+        [
+          row({
+            entity_type: 'PurchaseOrder',
+            after: { event: 'PURCHASE_ORDER_EMAILED' },
+          }),
+        ],
+        labels,
+      ),
+    ).toEqual([]);
   });
 });

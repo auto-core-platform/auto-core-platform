@@ -1,6 +1,11 @@
 import { Prisma } from '@prisma/client';
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import { germanUnitLabel } from '../common/i18n/inventory-unit-i18n.js';
+import { lineNetAmount } from '../common/utils/unit-price.js';
+import type {
+  SupplierChanges,
+  SupplierLineMark,
+} from './purchase-order-supplier-change.js';
 
 export interface PurchaseOrderDocumentData {
   orderNumber: string;
@@ -39,10 +44,26 @@ export interface PurchaseOrderDocumentData {
     unit: string;
     unitCost: string;
     lineTotal: string;
+    /** AUT-3294: printed behind the description of a changed, removed or cancelled line. */
+    mark?: PurchaseOrderLineMark;
   }[];
+  /** AUT-3294: the document reports a change or cancellation of an order the supplier already has. */
+  notice?: 'change' | 'cancellation';
   total: string;
   /** Calendar date (`@db.Date`); null prints the "as agreed" wording. */
   deliveryDate: Date | null;
+}
+
+export type PurchaseOrderLineMark =
+  | { kind: 'new' }
+  | { kind: 'removed' }
+  | { kind: 'cancelled'; open: string }
+  | { kind: 'changed'; quantityFrom?: string; unitCostFrom?: string };
+
+export interface PurchaseOrderNotice {
+  kind: 'change' | 'cancellation';
+  changes?: SupplierChanges;
+  removedItems?: { sku: string; name: string; unit: string; id: string }[];
 }
 
 export const PURCHASE_ORDER_LABELS = {
@@ -67,6 +88,14 @@ export const PURCHASE_ORDER_LABELS = {
     note: 'Bemerkung',
     contact: 'Ansprechpartner',
     address: 'Lieferadresse',
+    changeTitle: 'Änderung zu Bestellung',
+    cancellationTitle: 'Storno zu Bestellung',
+    markNew: 'NEU',
+    markRemoved: 'ENTFÄLLT',
+    markCancelled: 'STORNIERT',
+    markChanged: 'GEÄNDERT',
+    previousQuantity: 'Menge bisher',
+    previousPrice: 'EK bisher',
   },
   en: {
     title: 'Purchase order',
@@ -89,8 +118,40 @@ export const PURCHASE_ORDER_LABELS = {
     note: 'Remark',
     contact: 'Contact',
     address: 'Delivery address',
+    changeTitle: 'Change to purchase order',
+    cancellationTitle: 'Cancellation of purchase order',
+    markNew: 'NEW',
+    markRemoved: 'REMOVED',
+    markCancelled: 'CANCELLED',
+    markChanged: 'CHANGED',
+    previousQuantity: 'previous qty',
+    previousPrice: 'previous unit cost',
   },
 } as const;
+
+export function purchaseOrderTitle(
+  data: Pick<PurchaseOrderDocumentData, 'notice'>,
+  language: DisplayLanguage,
+): string {
+  const t = PURCHASE_ORDER_LABELS[language];
+  if (data.notice === 'change') return t.changeTitle;
+  return data.notice === 'cancellation' ? t.cancellationTitle : t.title;
+}
+
+export function formatPurchaseOrderLineMark(
+  mark: PurchaseOrderLineMark,
+  language: DisplayLanguage,
+): string {
+  const t = PURCHASE_ORDER_LABELS[language];
+  if (mark.kind === 'new') return t.markNew;
+  if (mark.kind === 'removed') return t.markRemoved;
+  if (mark.kind === 'cancelled') return `${t.markCancelled}: ${mark.open}`;
+  const previous = [
+    mark.quantityFrom && `${t.previousQuantity} ${mark.quantityFrom}`,
+    mark.unitCostFrom && `${t.previousPrice} ${mark.unitCostFrom}`,
+  ].filter(Boolean);
+  return `${t.markChanged} (${previous.join(', ')})`;
+}
 
 export function formatPurchaseOrderDate(
   date: Date,
@@ -132,6 +193,7 @@ export function buildPurchaseOrderEmail(
   data: PurchaseOrderDocumentData,
   language: DisplayLanguage,
 ): { subject: string; text: string } {
+  if (data.notice) return buildNoticeEmail(data, language);
   if (language === 'en') {
     return {
       subject: `Purchase order ${data.orderNumber} from ${data.buyer.name}`,
@@ -160,6 +222,45 @@ export function buildPurchaseOrderEmail(
   };
 }
 
+function buildNoticeEmail(
+  data: PurchaseOrderDocumentData,
+  language: DisplayLanguage,
+): { subject: string; text: string } {
+  const heading = `${purchaseOrderTitle(data, language)} ${data.orderNumber}`;
+  const change = data.notice === 'change';
+  const [greeting, body, closing, from] =
+    language === 'en'
+      ? [
+          'Dear',
+          change
+            ? `our purchase order ${data.orderNumber} has changed. The attached PDF marks the changed lines.`
+            : `we cancel the open quantity of our purchase order ${data.orderNumber}. Details are in the attached PDF.`,
+          'Kind regards',
+          'from',
+        ]
+      : [
+          'Guten Tag',
+          change
+            ? `unsere Bestellung ${data.orderNumber} hat sich geändert. Die geänderten Zeilen sind im PDF markiert.`
+            : `wir stornieren die offene Menge unserer Bestellung ${data.orderNumber}. Details finden Sie im PDF.`,
+          'Freundliche Grüße',
+          'von',
+        ];
+  return {
+    subject: `${heading} ${from} ${data.buyer.name}`,
+    text: [
+      `${greeting} ${data.vendor.name},`,
+      '',
+      body,
+      '',
+      // A change still has to be delivered somewhere; a cancellation does not.
+      ...(change ? emailDetails(data, language) : []),
+      closing,
+      data.buyer.name,
+    ].join('\n'),
+  };
+}
+
 const quantityFormat = new Intl.NumberFormat('de-AT', {
   maximumFractionDigits: 3,
 });
@@ -174,6 +275,17 @@ function formatMoney(value: Prisma.Decimal): string {
   return money.format(
     value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).toNumber(),
   );
+}
+
+const unitMoney = new Intl.NumberFormat('de-AT', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 4,
+});
+
+/** A unit cost as ordered: up to 4 decimals (AUT-3264), never rounded to the cent. */
+function formatUnitCost(value: Prisma.Decimal): string {
+  return unitMoney.format(value.toNumber());
 }
 
 /** First vendor article number per catalog item (rows arrive oldest first). */
@@ -219,10 +331,17 @@ interface OrderInput {
     } | null;
   } | null;
   items: {
+    id?: string;
+    quantity_received?: unknown;
     catalog_item_id: string;
     quantity: unknown;
     quantity_replaced?: unknown;
     replaces?: unknown[];
+    replaced_by?: {
+      replacement_id: string;
+      new_item_id: string;
+      quantity: unknown;
+    }[];
     unit_cost: unknown;
     catalog_item: { sku: string; name: string; unit: string };
   }[];
@@ -264,9 +383,91 @@ function buildDelivery(
   };
 }
 
+type OrderLine = OrderInput['items'][number];
+
+const decimal = (value: unknown) =>
+  new Prisma.Decimal((value ?? 0) as Prisma.Decimal.Value);
+
+/**
+ * Ordered units of a line that arrived, also as a replacement part (AUT-4581). Units of a replacement count as far
+ * as the scarcest of its new parts arrived.
+ */
+function deliveredUnits(
+  item: OrderLine,
+  byId: ReadonlyMap<string, OrderLine>,
+): Prisma.Decimal {
+  const replacements = new Map<string, NonNullable<OrderLine['replaced_by']>>();
+  for (const link of item.replaced_by ?? []) {
+    replacements.set(link.replacement_id, [
+      ...(replacements.get(link.replacement_id) ?? []),
+      link,
+    ]);
+  }
+  let delivered = decimal(item.quantity_received);
+  for (const links of replacements.values()) {
+    const shares = links.map((link) => {
+      const part = byId.get(link.new_item_id);
+      if (!part) return new Prisma.Decimal(0);
+      const ordered = decimal(part.quantity).plus(
+        decimal(part.quantity_replaced),
+      );
+      if (ordered.lte(0)) return new Prisma.Decimal(0);
+      return Prisma.Decimal.min(deliveredUnits(part, byId).div(ordered), 1);
+    });
+    delivered = delivered.plus(
+      decimal(links[0].quantity).times(Prisma.Decimal.min(...shares)),
+    );
+  }
+  return delivered.toDecimalPlaces(3);
+}
+
+/** What a cancellation takes back: the ordered units that did not arrive. */
+function cancelledMark(
+  ordered: Prisma.Decimal,
+  delivered: Prisma.Decimal,
+): PurchaseOrderLineMark | undefined {
+  const open = ordered.minus(delivered);
+  if (open.lte(0)) return undefined;
+  return { kind: 'cancelled', open: quantityFormat.format(open.toNumber()) };
+}
+
+function changedMark(
+  change: SupplierLineMark | undefined,
+): PurchaseOrderLineMark | undefined {
+  if (!change || change.kind === 'new') return change;
+  const { quantityFrom, unitCostFrom } = change;
+  return {
+    kind: 'changed',
+    quantityFrom:
+      quantityFrom === undefined
+        ? undefined
+        : quantityFormat.format(Number(quantityFrom)),
+    unitCostFrom:
+      typeof unitCostFrom === 'string'
+        ? formatUnitCost(new Prisma.Decimal(unitCostFrom))
+        : unitCostFrom === null
+          ? '–'
+          : undefined,
+  };
+}
+
+function lineMark(
+  item: OrderLine,
+  ordered: Prisma.Decimal,
+  notice: PurchaseOrderNotice | undefined,
+  byId: ReadonlyMap<string, OrderLine>,
+): { mark?: PurchaseOrderLineMark } {
+  const mark =
+    notice?.kind === 'cancellation'
+      ? cancelledMark(ordered, deliveredUnits(item, byId))
+      : changedMark(notice?.changes?.marks.get(item.id ?? ''));
+  return mark ? { mark } : {};
+}
+
 export function buildPurchaseOrderDocumentData(
   order: OrderInput,
   articleNoByItem: Map<string, string>,
+  notice?: PurchaseOrderNotice,
   contact: PurchaseOrderDocumentData['contact'] = null,
 ): PurchaseOrderDocumentData {
   let total = new Prisma.Decimal(0);
@@ -277,6 +478,7 @@ export function buildPurchaseOrderDocumentData(
       !item.replaces?.length &&
       Number(item.quantity) + Number(item.quantity_replaced ?? 0) > 0,
   );
+  const byId = new Map(order.items.map((item) => [item.id ?? '', item]));
   const lines = ordered.map((item, index) => {
     const quantity = new Prisma.Decimal(
       item.quantity as Prisma.Decimal.Value,
@@ -285,7 +487,8 @@ export function buildPurchaseOrderDocumentData(
       item.unit_cost === null
         ? null
         : new Prisma.Decimal(item.unit_cost as Prisma.Decimal.Value);
-    const lineTotal = unitCost === null ? null : quantity.mul(unitCost);
+    const lineTotal =
+      unitCost === null ? null : lineNetAmount(quantity, unitCost);
     if (lineTotal !== null) total = total.plus(lineTotal);
     return {
       position: index + 1,
@@ -294,10 +497,22 @@ export function buildPurchaseOrderDocumentData(
       name: item.catalog_item.name,
       quantity: quantityFormat.format(quantity.toNumber()),
       unit: germanUnitLabel(item.catalog_item.unit),
-      unitCost: unitCost === null ? '–' : formatMoney(unitCost),
+      unitCost: unitCost === null ? '–' : formatUnitCost(unitCost),
       lineTotal: lineTotal === null ? '–' : formatMoney(lineTotal),
+      ...lineMark(item, quantity, notice, byId),
     };
   });
+  const removed = (notice?.removedItems ?? []).map((item, index) => ({
+    position: lines.length + index + 1,
+    vendorArticleNo: articleNoByItem.get(item.id) ?? null,
+    sku: item.sku,
+    name: item.name,
+    quantity: '0',
+    unit: germanUnitLabel(item.unit),
+    unitCost: '–',
+    lineTotal: '–',
+    mark: { kind: 'removed' } as const,
+  }));
   return {
     orderNumber: order.order_number,
     createdAt: order.createdAt,
@@ -317,7 +532,8 @@ export function buildPurchaseOrderDocumentData(
     delivery: buildDelivery(order.site),
     supplierNote: order.supplier_note || null,
     contact,
-    lines,
+    lines: [...lines, ...removed],
+    ...(notice ? { notice: notice.kind } : {}),
     total: formatMoney(total),
     deliveryDate: order.expected_delivery_date,
   };

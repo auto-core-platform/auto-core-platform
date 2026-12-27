@@ -41,6 +41,7 @@ export type LegalEntityRecord = {
   shop_supplies_revenue_group: string | null
   /** AUT-644: AT only, off by default. */
   at_core_value_taxation: boolean
+  freight_in_inventory_cost: boolean
   seller_readiness: LegalEntitySellerReadiness
   rksv_mode: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV' | 'REQUIRED_ACP_TSE'
   vat_taxation?: 'AGREED' | 'RECEIVED' | null
@@ -66,6 +67,7 @@ export type UpdateLegalEntityPayload = {
   representatives?: string | null
   paymentTermsDays?: number
   paymentTermsText?: string | null
+  freightInInventoryCost?: boolean
   shopSuppliesEnabled?: boolean
   /** AUT-644: AT only. */
   atCoreValueTaxation?: boolean

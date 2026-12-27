@@ -11,9 +11,12 @@ import { DocumentNextStep } from '@/components/document/DocumentNextStep'
 import { CHECKOUT_FOOTER_ID, focusCheckout } from '@/components/workshop/EstimateNextSteps'
 import { Button } from '@/components/ui/button'
 import { deriveNextStep, type NextStep } from '@/features/workshop/next-step'
+import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
+import { supplyHeadline, type SupplyHeadline } from '@/features/part-supply/supply-headline'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { formatCurrency, formatInvoiceNumber } from '@/lib/format'
+import { formatDayMonth } from '@/lib/format/display'
 
 /** A second click on a hash link whose hash is already set does not navigate; scroll to the target again instead. */
 function scrollIfSameHash(to: To) {
@@ -40,7 +43,7 @@ function estimateAction(t: TFunction<'workshop'>, version: number | null): React
   )
 }
 
-type Line = { text: string; since?: Date | null; action?: ReactNode }
+type Line = { text: string; since?: Date | null; action?: ReactNode; tone?: 'danger' }
 type Translate = TFunction<'workshop'>
 type StepOf<K extends NextStep['kind']> = Extract<NextStep, { kind: K }>
 
@@ -88,9 +91,19 @@ function DraftLinks({ drafts }: Pick<StepOf<'OPEN_DRAFTS'>, 'drafts'>) {
   )
 }
 
+/** "Wartet auf 1 Teil · 24.12.", red when that day is overdue or after the promised pickup (AUT-3297). */
+function partsMissingLine(t: Translate, count: number, { supply, language }: LineContext): Line {
+  const parts = [
+    t('nextStep.partsMissing', { count }),
+    supply?.date ? formatDayMonth(supply.date, language) : null,
+    supply?.warning ? t(`partSupply.${supply.warning}`) : null,
+  ]
+  return { text: parts.filter(Boolean).join(' · '), tone: supply?.warning ? 'danger' : undefined }
+}
+
 /** Sentence and (secondary) action per step kind. The page footer keeps the primary action. */
 /** What the line may link to for this member: the check-in path, and whether the footer offers checkout at all. */
-type LineContext = { checkInHref: string | null; canCheckout: boolean }
+type LineContext = { checkInHref: string | null; canCheckout: boolean; supply: SupplyHeadline | null; language: string }
 
 const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context: LineContext) => Line } = {
   OPEN_DRAFTS: (t, step, { canCheckout }) => ({
@@ -105,7 +118,7 @@ const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context:
     action: estimateAction(t, step.estimateVersion),
   }),
   CAR_WITH_CUSTOMER: (t, step) => ({ text: t(step.call ? 'carAway.callCustomer' : 'carAway.markShort') }),
-  PARTS_MISSING: (t, step) => ({ text: t('nextStep.partsMissing', { count: step.count }) }),
+  PARTS_MISSING: (t, step, context) => partsMissingLine(t, step.count, context),
   // Without checkout in the footer (e.g. mechanics) the line has no jump, there is nothing to land on.
   READY_FOR_BILLING: (t, _step, { canCheckout }) => ({ text: t('nextStep.readyForBilling'), action: canCheckout ? billingAction(t) : null }),
   WORK_RUNNING: (t, step) => ({ text: t('nextStep.workRunning', { done: step.done, total: step.total }) }),
@@ -129,11 +142,17 @@ function NextStepLine({
   checkInOpen: boolean
   checkInHref: string | null
 }) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   const access = useAccess()
+  const supplyState = usePartSupplyState()
   const step = deriveNextStep({ order, estimate, checkInOpen })
   if (!step) return null
-  const line = lineOf(t, step, { checkInHref, canCheckout: canOpenBackOfficeDetail(access) })
+  const line = lineOf(t, step, {
+    checkInHref,
+    canCheckout: canOpenBackOfficeDetail(access),
+    supply: supplyState ? supplyHeadline(order.tasks ?? [], supplyState.lines) : null,
+    language: i18n.language,
+  })
   return <DocumentNextStep label={t('nextStep.label')} data-testid="order-next-step" {...line} />
 }
 

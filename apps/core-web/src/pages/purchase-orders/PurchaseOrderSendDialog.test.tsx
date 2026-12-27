@@ -16,6 +16,8 @@ registerGermanUiForTests()
 vi.mock('@/api/purchase-orders')
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
+const orderFiles = vi.hoisted(() => ({ perFile: false }))
+vi.mock('@/api/order-files', () => ({ useOrderFiles: () => ({ data: orderFiles }) }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -25,6 +27,7 @@ const copy = deFinance.purchaseOrders.detail.send
 const po = {
   id: 'po-1',
   order_number: 'PO-2026-0006',
+  status: 'DRAFT',
   vendor: { id: 'v1', name: 'Beispiel Teilehandel', email: 'sales@teilehandel.example' },
   items: [{ id: 'i1', unit_cost: '12.50' }],
 } as unknown as PurchaseOrder
@@ -42,6 +45,7 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
     onMarkOnly = vi.fn<() => void>()
     beforeSend = vi.fn<() => Promise<boolean> | undefined>().mockResolvedValue(true)
     asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({ mutateAsync: sendAsync, isPending: false })
+    asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseOrderApi.fetchPurchaseOrderPdf).mockResolvedValue(new Blob(['%PDF']))
   })
   afterEach(cleanup)
@@ -220,11 +224,82 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
       expect(screen.queryByTestId('po-missing-address')).not.toBeInTheDocument()
     })
 
+    it('WHEN the order was sent already THEN the remark field is gone and the address warning stays', () => {
+      renderWith({ status: 'SENT', site: incomplete })
+      expect(screen.queryByLabelText(copy.note)).not.toBeInTheDocument()
+      expect(screen.getByTestId('po-missing-address')).toBeInTheDocument()
+    })
+
     it('has German and English texts', () => {
       for (const key of ['note', 'missingAddress', 'addAddress', 'askAdmin'] as const) {
         expect(enFinance.purchaseOrders.detail.send[key]).toBeTruthy()
         expect(enFinance.purchaseOrders.detail.send[key]).not.toBe(copy[key])
       }
     })
+  })
+})
+
+describe('PurchaseOrderSendDialog for a sent order (AUT-3294)', () => {
+  const changed = { ...po, status: 'SENT', supplier_change_pending: true } as unknown as PurchaseOrder
+  let phoneAsync: ReturnType<typeof vi.fn>
+  let sendAsync: ReturnType<typeof vi.fn>
+  let onOpenChange: Mock<(open: boolean) => void>
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    orderFiles.perFile = false
+    sendAsync = vi.fn().mockResolvedValue({})
+    phoneAsync = vi.fn().mockResolvedValue({})
+    onOpenChange = vi.fn<(open: boolean) => void>()
+    asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({ mutateAsync: sendAsync, isPending: false })
+    asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: phoneAsync, isPending: false })
+  })
+  afterEach(cleanup)
+
+  const renderDialog = (order: PurchaseOrder) =>
+    render(
+      <PurchaseOrderSendDialog open onOpenChange={onOpenChange} po={order} beforeSend={() => undefined} onMarkOnly={vi.fn()} />,
+    )
+
+  it.each([
+    [changed, copy.titleChange],
+    [{ ...changed, status: 'CANCELLED' } as PurchaseOrder, copy.titleCancellation],
+    [{ ...changed, supplier_change_pending: false } as PurchaseOrder, copy.titleResend],
+  ])('names what goes out: %#', (order, title) => {
+    renderDialog(order)
+    expect(screen.getByRole('heading', { name: title.replace('{{orderNumber}}', 'PO-2026-0006') })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: copy.markOnly })).not.toBeInTheDocument()
+  })
+
+  it('WHEN the change is sent THEN the e-mail goes to the vendor and the dialog closes', async () => {
+    renderDialog(changed)
+    fireEvent.click(screen.getByRole('button', { name: copy.submit }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(sendAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'po-1', resend: true }))
+    expect(toast.success).toHaveBeenCalledWith(copy.resent.replace('{{email}}', 'sales@teilehandel.example'))
+  })
+
+  it('WHEN the vendor was told by phone THEN it is noted without an e-mail', async () => {
+    renderDialog(changed)
+    fireEvent.click(screen.getByRole('button', { name: copy.byPhone }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(phoneAsync).toHaveBeenCalledWith('po-1')
+    expect(sendAsync).not.toHaveBeenCalled()
+  })
+
+  it('WHEN noting the call fails THEN an error shows and the dialog stays', async () => {
+    phoneAsync.mockRejectedValue(new Error('boom'))
+    renderDialog(changed)
+    fireEvent.click(screen.getByRole('button', { name: copy.byPhone }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(copy.sendFailed))
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the order is confirmed file by file THEN only the phone note remains', () => {
+    orderFiles.perFile = true
+    renderDialog(changed)
+    expect(screen.queryByLabelText(copy.recipient)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: copy.submit })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: copy.byPhone })).toBeInTheDocument()
   })
 })

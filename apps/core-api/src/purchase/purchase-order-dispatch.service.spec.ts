@@ -1,11 +1,11 @@
 import { describe, expect, it, jest, beforeEach } from '@jest/globals';
 import {
-  BadRequestException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { PurchaseOrderStatus } from '@prisma/client';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
+import { buildPurchaseOrderEmail } from './purchase-order-document.data.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 const orderRow = {
@@ -189,20 +189,13 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(none.send).not.toHaveBeenCalled();
   });
 
-  it('rejects an invalid vendor address and a non-draft order', async () => {
+  it('rejects an invalid vendor address', async () => {
     const bad = build({
       order: { ...orderRow, vendor: { ...orderRow.vendor, email: 'nope' } },
     });
     await expect(bad.service.send('po-1', {})).rejects.toMatchObject({
       response: { code: 'PURCHASE_ORDER_RECIPIENT_INVALID' },
     });
-    const sent = build({
-      order: { ...orderRow, status: PurchaseOrderStatus.SENT },
-    });
-    await expect(sent.service.send('po-1', {})).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
-    expect(sent.send).not.toHaveBeenCalled();
   });
 
   it('rejects an order without lines and sends no e-mail', async () => {
@@ -357,6 +350,17 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     );
   });
 
+  it('names delivery address and remark in a change mail, not in a cancellation (AUT-3299)', async () => {
+    const data = (await build({ order: grazRow }).service.renderPdf('po-1'))
+      .data;
+    expect(
+      buildPurchaseOrderEmail({ ...data, notice: 'change' }, 'de').text,
+    ).toContain('Lieferadresse: Graz, Annenstraße 2, 8020 Graz');
+    expect(
+      buildPurchaseOrderEmail({ ...data, notice: 'cancellation' }, 'de').text,
+    ).not.toContain('Lieferadresse');
+  });
+
   it('never uses the company address as delivery address and omits empty remark and contact', async () => {
     const { service, send } = build();
     await service.send('po-1', { language: 'en' });
@@ -366,6 +370,84 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(text).not.toContain('1010 Wien');
     expect(text).not.toContain('Remark:');
     expect(text).not.toContain('Contact:');
+  });
+
+  it('AUT-3294: refuses to send a completed order with nothing to report', async () => {
+    const done = build({
+      order: { ...orderRow, status: PurchaseOrderStatus.COMPLETED },
+    });
+    await expect(
+      done.service.send('po-1', { resend: true }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'PURCHASE_ORDER_RESEND_NOT_ALLOWED' },
+    });
+    expect(done.send).not.toHaveBeenCalled();
+  });
+
+  it('AUT-3294: sends no unchanged order again to an inactive vendor', async () => {
+    const inactive = build({
+      order: {
+        ...orderRow,
+        status: PurchaseOrderStatus.SENT,
+        vendor: { ...orderRow.vendor, is_active: false },
+      },
+    });
+    await expect(
+      inactive.service.send('po-1', { resend: true }),
+    ).rejects.toMatchObject({
+      response: { code: 'PURCHASE_ORDER_VENDOR_INACTIVE' },
+    });
+    expect(inactive.send).not.toHaveBeenCalled();
+  });
+
+  it('AUT-3294: names no change once the supplier was told', async () => {
+    const told = build({
+      order: {
+        ...orderRow,
+        status: PurchaseOrderStatus.SENT,
+        supplier_change_pending: false,
+        supplier_change_since: new Date('2026-03-03T10:00:00Z'),
+      },
+    });
+    const { data } = await told.service.renderPdf('po-1');
+    expect(data.notice).toBeUndefined();
+  });
+
+  it('AUT-3294: a pending change does not count a replacement line, which is not printed', async () => {
+    const changed = build({
+      order: {
+        ...orderRow,
+        status: PurchaseOrderStatus.SENT,
+        supplier_change_pending: true,
+        supplier_change_since: new Date('2026-03-03T10:00:00Z'),
+        items: [
+          { ...orderRow.items[0], id: 'ordered' },
+          {
+            ...orderRow.items[0],
+            id: 'replacement',
+            replaces: [{ id: 'link-1' }],
+          },
+        ],
+      },
+    });
+    Object.assign(changed.prisma, {
+      auditLog: {
+        findMany: async () => [
+          {
+            entity_id: 'replacement',
+            action: 'UPDATE',
+            diff: { unit_cost: { before: null, after: '5' } },
+            occurred_at: new Date('2026-03-04T10:00:00Z'),
+          },
+        ],
+      },
+      catalogItem: { findMany: async () => [] },
+    });
+
+    const { data } = await changed.service.renderPdf('po-1');
+
+    expect(data.notice).toBeUndefined();
   });
 
   it('returns 404 for an order outside the tenant scope', async () => {

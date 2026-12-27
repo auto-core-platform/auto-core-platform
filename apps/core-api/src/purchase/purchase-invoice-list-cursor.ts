@@ -1,8 +1,7 @@
-import { escapeLike } from '../common/utils/like-escape.util.js';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { NOT_REVERSED_WHERE } from './purchase-invoice-payment.helpers.js';
-import { parseSearchAmount } from '../bank-reconciliation/bank-transaction-search.js';
+import { purchaseInvoiceSearchConditions } from './purchase-invoice-search.js';
 import {
   purchaseInvoiceDueWhere,
   type PurchaseInvoiceDueFilter,
@@ -46,7 +45,13 @@ const PURCHASE_INVOICE_CURSOR_SORTS: Record<
 type PurchaseInvoiceCursorSortField =
   keyof typeof PURCHASE_INVOICE_CURSOR_SORTS;
 
+/** AUT-3266 "Ohne Beleg": bills without an original supplier document. */
+export const PURCHASE_INVOICE_DOCUMENT_FILTERS = ['missing'] as const;
+export type PurchaseInvoiceDocumentFilter =
+  (typeof PURCHASE_INVOICE_DOCUMENT_FILTERS)[number];
+
 export type PurchaseInvoiceListFilters = {
+  document?: PurchaseInvoiceDocumentFilter;
   vendorId?: string;
   status?: PurchaseInvoiceStatus;
   search?: string;
@@ -119,6 +124,7 @@ export function purchaseInvoiceListFilterContext(
     vendorId: query.vendorId ?? '',
     status: query.status ?? '',
     due: query.due ?? '',
+    ...(query.document && { document: query.document }),
     search: normalizePurchaseInvoiceSearch(query.search) ?? '',
   };
 }
@@ -134,20 +140,6 @@ export function normalizePurchaseInvoiceSearch(
   return trimmed ? trimmed : undefined;
 }
 
-/**
- * AUT-2346: a numeric search also matches the gross total. `763,20` / `763.20` match exactly, a whole
- * number such as `763` matches every total in that euro (763.00 up to 763.99).
- */
-function purchaseInvoiceAmountCondition(
-  search: string,
-): Prisma.PurchaseInvoiceWhereInput[] {
-  const amount = parseSearchAmount(search);
-  if (!amount) return [];
-  const value = new Prisma.Decimal(amount);
-  if (amount.includes('.')) return [{ total_amount: value }];
-  return [{ total_amount: { gte: value, lt: value.plus(1) } }];
-}
-
 /** Incoming bills carry no site column: visibility is the tenant, as in the offset list. */
 export function buildPurchaseInvoiceListWhere(
   tenantId: string,
@@ -155,35 +147,24 @@ export function buildPurchaseInvoiceListWhere(
   now: Date = new Date(),
 ): Prisma.PurchaseInvoiceWhereInput {
   const search = normalizePurchaseInvoiceSearch(query.search);
+  const due = query.due ? purchaseInvoiceDueWhere(query.due, now) : {};
+  // One condition per search word; kept next to the AND of the due filter.
+  const and = [
+    ...[due.AND ?? []].flat(),
+    ...(search ? purchaseInvoiceSearchConditions(tenantId, search) : []),
+  ];
   return {
     tenant_id: tenantId,
     ...(query.vendorId && { vendor_id: query.vendorId }),
     ...(query.status && { status: query.status }),
     // The posted view lists the open bills: a reversed bill and its counter-entry are settled (AUT-2878).
     ...(query.status === PurchaseInvoiceStatus.POSTED && NOT_REVERSED_WHERE),
-    ...(query.due && purchaseInvoiceDueWhere(query.due, now)),
+    ...due,
+    ...(query.document === 'missing' && { document_storage_key: null }),
     // A due filter only applies to posted bills; any other status can match nothing.
     ...(query.due &&
       query.status &&
       query.status !== PurchaseInvoiceStatus.POSTED && { id: { in: [] } }),
-    ...(search && {
-      OR: [
-        {
-          vendor_invoice_number: {
-            contains: escapeLike(search),
-            mode: 'insensitive',
-          },
-        },
-        {
-          invoice_number: { contains: escapeLike(search), mode: 'insensitive' },
-        },
-        {
-          vendor: {
-            name: { contains: escapeLike(search), mode: 'insensitive' },
-          },
-        },
-        ...purchaseInvoiceAmountCondition(search),
-      ],
-    }),
+    ...(and.length > 0 && { AND: and }),
   };
 }

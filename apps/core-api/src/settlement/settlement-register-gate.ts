@@ -42,7 +42,7 @@ export async function testRegistersAllowed(db: GateDb, tenantId: string) {
 async function usesTestRegister(
   db: GateDb,
   where: { tenant_id: string; site_id: string },
-  active: { env: FiscalRegisterEnv }[],
+  usable: { env: FiscalRegisterEnv }[],
 ) {
   // A payment signs with the bound register, whatever the site's cash registers say.
   const bound = await db.fiscalRegister.findFirst({
@@ -51,8 +51,8 @@ async function usesTestRegister(
   });
   if (bound) return bound.env === FiscalRegisterEnv.TEST;
   return (
-    active.length > 0 &&
-    active.every((row) => row.env === FiscalRegisterEnv.TEST)
+    usable.length > 0 &&
+    usable.every((row) => row.env === FiscalRegisterEnv.TEST)
   );
 }
 
@@ -70,14 +70,39 @@ export async function registerBlocker(
     },
     select: { state: true, env: true },
   });
-  const active = registers.filter(
-    (row) => row.state === CashRegisterState.ACTIVE,
+  // A register in OUTAGE takes money too: the receipt is signed later (AUT-4499).
+  const usable = registers.filter(
+    (row) =>
+      row.state === CashRegisterState.ACTIVE ||
+      row.state === CashRegisterState.OUTAGE,
   );
-  if (registers.length && !active.length) return 'ACP_REGISTER_NOT_READY';
+  if (registers.length && !usable.length) return 'ACP_REGISTER_NOT_READY';
   if (await testRegistersAllowed(db, params.tenantId)) return null;
-  return (await usesTestRegister(db, where, active))
+  return (await usesTestRegister(db, where, usable))
     ? 'ACP_TEST_REGISTER'
     : null;
+}
+
+/**
+ * AUT-4489, AUT-4499: whether cash and card go through ACP's cash register screen. Germany: always
+ * in the TSE mode. Austria: once the site has a register; before that the older path stays.
+ */
+export async function usesCashRegister(
+  db: Pick<Prisma.TransactionClient, 'cashRegister'>,
+  params: { tenantId: string; siteId: string; mode: RksvMode },
+): Promise<boolean> {
+  if (params.mode === RksvMode.REQUIRED_ACP_TSE) return true;
+  if (params.mode !== RksvMode.REQUIRED_ACP_RKSV) return false;
+  const registers = await db.cashRegister.findMany({
+    where: {
+      tenant_id: params.tenantId,
+      site_id: params.siteId,
+      country: LegalEntityCountry.AT,
+    },
+    select: { id: true },
+    take: 1,
+  });
+  return registers.length > 0;
 }
 
 export async function assertRegisterTakesPayments(

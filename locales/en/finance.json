@@ -23,7 +23,10 @@
     "send": "Send by e-mail",
     "cancelOrder": "Cancel order",
     "cancelRest": "Cancel remainder",
-    "createExport": "Create export"
+    "createExport": "Create export",
+    "resend": "Send again",
+    "sendChange": "Send change",
+    "sendCancellation": "Send cancellation"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -800,7 +803,8 @@
       "deleteFailed": "Failed to delete purchase order",
       "shortages": "Parts demand",
       "otherStatusHint_one": "{{count}} match in other statuses – reset filter",
-      "otherStatusHint_other": "{{count}} matches in other statuses – reset filter"
+      "otherStatusHint_other": "{{count}} matches in other statuses – reset filter",
+      "supplierNotInformed": "Vendor not informed"
     },
     "create": {
       "title": "Create purchase order",
@@ -844,12 +848,17 @@
           "ITEM_REMOVED": "Line removed",
           "QUANTITY_CHANGED": "Quantity changed",
           "PRICE_CHANGED": "Unit cost changed",
+          "DELIVERY_PRICE_CHANGED": "Delivery price differs",
           "GOODS_RECEIVED": "Goods received",
           "GOODS_RECEIPT_REVERSED": "Goods receipt reversed",
           "ORDER_CANCELLED": "Order cancelled",
           "RECEIPT_DELIVERY_NOTE_CORRECTED": "Delivery note no. changed",
           "RECEIPT_DATE_CORRECTED": "Receipt date changed",
-          "RECEIPT_NOTE_CORRECTED": "Receipt note changed"
+          "RECEIPT_NOTE_CORRECTED": "Receipt note changed",
+          "ORDER_RESENT": "Sent again",
+          "CHANGE_SENT": "Change sent",
+          "CANCELLATION_SENT": "Cancellation sent",
+          "SUPPLIER_INFORMED_BY_PHONE": "Told by phone"
         },
         "afterSent": "Changed after sending",
         "reason": "Reason: {{reason}}"
@@ -889,7 +898,7 @@
       "invoices": "Purchase bills",
       "deleteItem": "Delete item",
       "editCost": "Edit unit cost",
-      "costLockedReceived": "Locked after goods receipt",
+      "costLockedReceived": "New price: enter at goods receipt",
       "lineActionsHeader": "Line actions",
       "editOrder": "Edit order",
       "editOrderConfirm": {
@@ -933,7 +942,12 @@
         "chooseWarehouse": "→ Choose warehouse",
         "noTote": "→ Free job tote, else stock",
         "receiveAll": "Receive all",
+        "showFull": "Show full lines",
+        "hideFull": "Hide full lines",
         "quantityLabel": "Received quantity {{item}}",
+        "price": "Net cost",
+        "priceLabel": "Unit cost {{item}}",
+        "priceCheck": "Check the price",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
         "quantityCheck": "Check the quantity",
@@ -941,7 +955,8 @@
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
-          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking. Full lines can only accept. For job parts the extra goes to free stock.",
+          "toStock": "Extra goes to free stock",
           "accept": "Accept",
           "reject": "Return",
           "pickDecision": "Choose for extra units",
@@ -973,7 +988,13 @@
         "markOnly": "Only mark as sent",
         "previewFailed": "PDF could not be generated",
         "sent": "Order sent to {{email}}",
-        "sendFailed": "Order could not be sent"
+        "sendFailed": "Order could not be sent",
+        "titleResend": "Send order {{orderNumber}} again",
+        "titleChange": "Send change to {{orderNumber}}",
+        "titleCancellation": "Send cancellation of {{orderNumber}}",
+        "resent": "Sent to {{email}}",
+        "byPhone": "Told by phone",
+        "informed": "Noted as informed"
       },
       "forOrder": "for",
       "releasedFromOrder": "No longer for the order, goes to stock",
@@ -1033,6 +1054,10 @@
         "back": "Back",
         "done": "Order cancelled",
         "failed": "Cancelling failed"
+      },
+      "supplierOutdated": {
+        "changed": "Changed, vendor not informed",
+        "cancelled": "Cancelled, vendor not informed"
       }
     },
     "delivery": {
@@ -1147,6 +1172,15 @@
     "locked": "This day is locked"
   },
   "purchaseBills": {
+    "history": {
+      "title": "History",
+      "created": "Created on {{date}} by {{user}}",
+      "posted": "Posted on {{date}} by {{user}}",
+      "paid": "Paid {{amount}} on {{date}} by {{user}}",
+      "offset": "Credit {{amount}} offset on {{date}} by {{user}}",
+      "paymentCancelled": "Payment {{amount}} cancelled on {{date}} by {{user}}",
+      "difference": "Difference to document ({{document}}) confirmed: {{amount}}"
+    },
     "list": {
       "title": "Purchase bills",
       "subtitle": "Manage incoming vendor invoices and payment tracking",
@@ -1169,7 +1203,9 @@
         "count_one": "{{count}} bill",
         "count_other": "{{count}} bills",
         "loadFailed": "Totals could not be loaded"
-      }
+      },
+      "hasDocument": "Document attached",
+      "withoutDocument": "No document"
     },
     "detail": {
       "loading": "Loading bill details…",
@@ -1315,7 +1351,9 @@
         }
       },
       "receiptDeliveryNotes": "Delivery note {{numbers}}",
-      "receiptPriceEstimated": "Estimated price – enter the billed one"
+      "receiptPriceEstimated": "Estimated price – enter the billed one",
+      "createAndPost": "Create and post",
+      "postAndNext": "Post and next"
     },
     "payment": {
       "title": "Record payment",
@@ -1383,7 +1421,6 @@
       "copyAsDraft": "Copy as draft",
       "copied": "Draft created",
       "copyFailed": "Could not create the draft",
-      "history": "History",
       "cancelledBy": "Cancelled on {{date}} by {{user}}",
       "paidHintLabel": "Note on cancelling",
       "paidHint": "With payments: cancel the payments first, then the bill."
@@ -1398,7 +1435,7 @@
     },
     "document": {
       "title": "Original document",
-      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
+      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
       "hintLabel": "Note on the original document",
       "dropTitle": "Drop document here",
       "choose": "Choose file",
@@ -1416,7 +1453,12 @@
         "uploadFailed": "Document could not be uploaded",
         "invalidType": "PDF, JPG or PNG only, up to 10 MB",
         "tooLarge": "File is larger than 10 MB"
-      }
+      },
+      "attachLate": "Add document",
+      "onceOnly": "Can be added once",
+      "addedLate": "Added {{at}}",
+      "addedLateBy": "Added {{at}} by {{name}}",
+      "postWithout": "No document attached"
     },
     "due": {
       "overdue_one": "Overdue ({{count}} day)",
@@ -1473,6 +1515,7 @@
       "none": "No cost type",
       "PARTS": "Spare parts",
       "FREIGHT": "Freight",
+      "PACKAGING": "Packaging",
       "RENT": "Rent",
       "ENERGY": "Energy",
       "EXTERNAL_SERVICE": "External service",
@@ -2566,7 +2609,7 @@
     "vendorLoadFailed": "Vendors not loaded",
     "order": "Order",
     "unitCostLabel": "Unit cost {{item}}",
-    "unitCostError": "0 to 99,999.99, max. 2 decimals",
+    "unitCostError": "0 to 99,999.99, max. 4 decimals",
     "reason": {
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",
@@ -3189,7 +3232,8 @@
       "printerReason": "What is wrong with the printer?",
       "reportPrinter": "Report defect",
       "done": "Done",
-      "printFailed": "The receipt could not be created."
+      "printFailed": "The receipt could not be created.",
+      "atFailed": "Signing device is down"
     },
     "list": {
       "title": "Register receipts",
@@ -3197,13 +3241,15 @@
       "correction": "Correction",
       "corrected": "Corrected",
       "unsigned": "TSE not available",
-      "pending": "Being signed"
+      "pending": "Being signed",
+      "waiting": "Waiting to be signed"
     },
     "correct": "Correct",
     "correctTitle": "Correct receipt no. {{number}}",
     "correctHint": "The whole receipt is booked back. The invoices are open again afterwards.",
     "reason": "Reason",
-    "confirmCorrect": "Book correction"
+    "confirmCorrect": "Book correction",
+    "atDown": "Signing device is down. You can take the payment; it is signed later."
   },
   "dunning": {
     "title": "Dunning",
@@ -3339,6 +3385,7 @@
       "oldPayout": "Pay out old invoice",
       "safeDeposit": "Safe to bank",
       "safeCount": "Count safe",
+      "zeroReceipt": "Zero receipt",
       "closing": "Close the day",
       "report": "Intermediate report"
     },
@@ -3357,6 +3404,7 @@
       "PRIVATE_DEPOSIT": "Private deposit",
       "PRIVATE_WITHDRAWAL": "Private withdrawal",
       "OTHER_INCOME": "Other money in",
+      "ZERO_RECEIPT": "Zero receipt",
       "DIFFERENCE": "Till difference"
     },
     "movement": {
@@ -3434,7 +3482,8 @@
       "unsigned": "No TSE signature",
       "receipt": "Print receipt",
       "voucher": "View voucher",
-      "card": "(card)"
+      "card": "(card)",
+      "waiting": "Waiting to be signed"
     },
     "approvals": {
       "title": "Waiting for a second person",

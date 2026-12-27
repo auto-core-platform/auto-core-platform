@@ -64,6 +64,16 @@ describe("PurchaseOrderHistoryCard", () => {
     expect(entries[2]).not.toHaveTextContent(history.afterSent);
   });
 
+  it("lists every later message to the supplier with its date (AUT-3294)", () => {
+    const types = ["ORDER_RESENT", "CHANGE_SENT", "CANCELLATION_SENT", "SUPPLIER_INFORMED_BY_PHONE"] as const;
+    mockHistory({ data: pages(types.map((type) => event({ id: type, type }))) });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+
+    const entries = screen.getAllByTestId("purchase-order-history-entry");
+    types.forEach((type, index) => expect(entries[index]).toHaveTextContent(history.event[type]));
+    expect(entries[0]).toHaveTextContent(/\d{4}/);
+  });
+
   it("lists events with actor, old and new values", () => {
     mockHistory({
       data: pages([
@@ -76,6 +86,7 @@ describe("PurchaseOrderHistoryCard", () => {
           to: "53",
         }),
         event({ id: "e3:0", type: "PRICE_CHANGED", from: "4.5", to: "4.8" }),
+        event({ id: "e3:1", type: "DELIVERY_PRICE_CHANGED", from: "4.8", to: "5.2" }),
         event({
           id: "e4:0",
           type: "GOODS_RECEIVED",
@@ -88,13 +99,15 @@ describe("PurchaseOrderHistoryCard", () => {
 
     const entries = screen.getAllByTestId("purchase-order-history-entry");
     // Goods receipts are listed in the "Wareneingänge" card, not twice here.
-    expect(entries).toHaveLength(3);
+    expect(entries).toHaveLength(4);
     expect(screen.queryByText(history.event.GOODS_RECEIVED)).not.toBeInTheDocument();
     expect(entries[0]).toHaveTextContent(history.event.ORDER_CREATED);
     expect(entries[0]).toHaveTextContent("Anna Huber");
     expect(entries[1]).toHaveTextContent("8 → 53");
     expect(entries[1]).toHaveTextContent("OF-1 · Ölfilter");
     expect(entries[2]).toHaveTextContent(/€\s4,50 → €\s4,80/);
+    expect(entries[3]).toHaveTextContent(history.event.DELIVERY_PRICE_CHANGED);
+    expect(entries[3]).toHaveTextContent(/€\s4,80 → €\s5,20/);
   });
 
   it("shows a neutral text, never an address, for a user without a name (AUT-2558)", () => {

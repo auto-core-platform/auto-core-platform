@@ -317,6 +317,13 @@
       "serverConfirmedReason": "The remark must be stored before the order PDF is rendered or e-mailed, and the server refuses it once the order is no draft."
     },
     {
+      "operationId": "purchase-order.supplier-informed",
+      "owningHook": "useSupplierInformedByPhone",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The note goes into the order history and may be refused when no change is open. It stays server-confirmed."
+    },
+    {
       "operationId": "purchase-order.cancel",
       "owningHook": "useCancelPurchaseOrder",
       "sourceFile": "api/purchase-orders.ts",
@@ -1728,6 +1735,13 @@
       "serverConfirmedReason": "The server records when a receipt was printed."
     },
     {
+      "operationId": "settings.cashRegister.reportOutage",
+      "owningHook": "useReportRegisterOutage",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A report to FinanzOnline counts only once the provider accepted it or the server stored the time."
+    },
+    {
       "operationId": "settings.site.create",
       "owningHook": "useCreateSite",
       "sourceFile": "api/site-admin.ts",
@@ -1943,6 +1957,13 @@
       "sourceFile": "api/register-payments.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "How the receipt was handed over is a record the step may only finish with once the server stored it (an e-mail is really sent)."
+    },
+    {
+      "operationId": "register.receipt.zero",
+      "owningHook": "useZeroReceipt",
+      "sourceFile": "api/register-payments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The receipt is signed by the provider; its number and signature exist only after the server answered."
     },
     {
       "operationId": "invoice.transfer.record",

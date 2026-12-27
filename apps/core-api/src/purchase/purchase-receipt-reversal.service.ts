@@ -211,6 +211,7 @@ export class PurchaseReceiptReversalService {
         scope.tenantId,
         row.parts_reservation!,
         line.quantity,
+        row.cost_basis,
       );
     }
     if (source === 'HELD') {
@@ -245,6 +246,8 @@ export class PurchaseReceiptReversalService {
     if (result.count !== 1) {
       throw new ConflictError('The purchase order line changed. Try again.');
     }
+    // The next row of the same line is guarded against this new state.
+    item.quantity_received = item.quantity_received.sub(line.quantity);
   }
 
   /** Gives the held quantity back to the order slice it was split from; an emptied slice is attached again. */

@@ -31,7 +31,7 @@ const PRICE_LIST = [
   SUPPLIER_CSV_HEADERS.join(';'),
   'LOSS-NEW;;Ohne Regel ohne UVP;;12,50;;STK',
   'LOSS-OLD;;EK steigt ueber VK;;14,00;;STK',
-  'LOSS-ZERO;;EK rundet auf null;;0,004;;STK',
+  'LOSS-CENT;;EK unter einem Cent;;0,004;;STK',
   'LOSS-TEXT;4,00612E+12;Unlesbare Werte;Boschh;10,00;abc;STK',
   'CLEAN;;Mit Aufschlag;;10,00;15,00;STK',
 ].join('\n');
@@ -39,6 +39,7 @@ const PRICE_LIST = [
 const PART_FILE = [
   'external_id,sku,name,unit,cost_price,retail_price',
   'p-loss,PART-LOSS,Teil unter EK,pcs,12.50,10.00',
+  'p-zero,PART-ZERO,Teil ohne EK,pcs,0,5.00',
 ].join('\n');
 
 type Row = {
@@ -135,8 +136,8 @@ describe('Import loss prices (e2e, AUT-3488)', () => {
       .expect(201);
     jobId = res.body.id;
     expect(res.body.totals).toMatchObject({
-      price_below_cost: 1,
-      price_no_markup: 3,
+      price_below_cost: 2,
+      price_no_markup: 2,
     });
   }, 120000);
 
@@ -161,7 +162,8 @@ describe('Import loss prices (e2e, AUT-3488)', () => {
     expect(codes).toEqual({
       'LOSS-NEW': ['IMPORT_PRICE_NO_MARKUP'],
       'LOSS-OLD': ['IMPORT_PRICE_BELOW_COST'],
-      'LOSS-ZERO': ['IMPORT_ZERO_COST', 'IMPORT_PRICE_NO_MARKUP'],
+      // The sales price in cents is 0.00, below the cost of 0.004 (AUT-3264).
+      'LOSS-CENT': ['IMPORT_PRICE_BELOW_COST'],
       'LOSS-TEXT': [
         'IMPORT_EAN_EXCEL_NOTATION',
         'IMPORT_RRP_UNREADABLE',
@@ -178,13 +180,14 @@ describe('Import loss prices (e2e, AUT-3488)', () => {
     ).expect(200);
     expect((below.body.data as Row[]).map((row) => row.external_id)).toEqual([
       'LOSS-OLD',
+      'LOSS-CENT',
     ]);
-    expect(below.body.meta.total).toBe(1);
+    expect(below.body.meta.total).toBe(2);
     const noMarkup = await get(
       `/api/imports/${jobId}/rows?priceCheck=NO_MARKUP`,
     ).expect(200);
     expect((noMarkup.body.data as Row[]).map((row) => row.external_id)).toEqual(
-      ['LOSS-NEW', 'LOSS-ZERO', 'LOSS-TEXT'],
+      ['LOSS-NEW', 'LOSS-TEXT'],
     );
     await get(`/api/imports/${jobId}/rows?priceCheck=ALL`).expect(400);
     await get(
@@ -212,10 +215,10 @@ describe('Import loss prices (e2e, AUT-3488)', () => {
     expect(await catalogSkus()).toEqual([
       // The UVP of 15.00 includes 20 % VAT: the net part price is 12.50 (AUT-3495).
       ['CLEAN', 10, 12.5],
+      ['LOSS-CENT', 0.004, 0],
       ['LOSS-NEW', 12.5, 12.5],
       ['LOSS-OLD', 14, 12.5],
       ['LOSS-TEXT', 10, 10],
-      ['LOSS-ZERO', 0, 0],
     ]);
   });
 
@@ -239,6 +242,11 @@ describe('Import loss prices (e2e, AUT-3488)', () => {
       .expect(201);
     expect(res.body.totals).toMatchObject({ price_below_cost: 1 });
 
+    const rows = await get(`/api/imports/${res.body.id}/rows`).expect(200);
+    expect((rows.body.data as Row[])[1].warnings.map((w) => w.code)).toEqual([
+      'IMPORT_ZERO_COST',
+    ]);
+
     const refused = await apply(res.body.id).expect(400);
     expect(refused.body.code).toBe('IMPORT_PRICE_LOSS_REQUIRES_ACCEPTANCE');
     await apply(res.body.id, { accepted_loss_row_numbers: [1] }).expect((ok) =>
@@ -246,5 +254,6 @@ describe('Import loss prices (e2e, AUT-3488)', () => {
     );
     expect(await waitForApplied(res.body.id)).toBe('APPLIED');
     expect(await catalogSkus()).toContainEqual(['PART-LOSS', 12.5, 10]);
+    expect(await catalogSkus()).toContainEqual(['PART-ZERO', 0, 5]);
   });
 });

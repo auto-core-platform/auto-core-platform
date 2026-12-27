@@ -59,6 +59,14 @@ const RECEIPT_CORRECTIONS: [string, PurchaseOrderHistoryEventType][] = [
   ['receipt_note', 'RECEIPT_NOTE_CORRECTED'],
 ];
 
+/** AUT-3294: every later message to the supplier. The first send shows as the status change. */
+const SUPPLIER_CONTACT_EVENTS: Record<string, PurchaseOrderHistoryEventType> = {
+  PURCHASE_ORDER_RESENT: 'ORDER_RESENT',
+  PURCHASE_ORDER_CHANGE_SENT: 'CHANGE_SENT',
+  PURCHASE_ORDER_CANCEL_SENT: 'CANCELLATION_SENT',
+  PURCHASE_ORDER_PHONE_INFORMED: 'SUPPLIER_INFORMED_BY_PHONE',
+};
+
 const textOrNull = (value: unknown): string | null =>
   typeof value === 'string' ? value : null;
 
@@ -95,6 +103,10 @@ function orderDrafts(row: PurchaseOrderAuditRow): Draft[] {
     return [{ type: 'ORDER_CREATED', from: null, to: null, itemId: null }];
   }
   if (row.action !== 'UPDATE') return [];
+  const contact = SUPPLIER_CONTACT_EVENTS[String(asRecord(row.after).event)];
+  if (contact) {
+    return [{ type: contact, from: null, to: null, itemId: null }];
+  }
   const diff = asRecord(row.diff);
   const status = asRecord(diff.status);
   if (status.after === 'CANCELLED') {
@@ -134,6 +146,7 @@ function itemUpdateDrafts(row: PurchaseOrderAuditRow): Draft[] {
   const changes: [string, PurchaseOrderHistoryEventType][] = [
     ['quantity', 'QUANTITY_CHANGED'],
     ['unit_cost', 'PRICE_CHANGED'],
+    ['delivery_unit_cost', 'DELIVERY_PRICE_CHANGED'],
   ];
   for (const [field, type] of changes) {
     const change = fieldChange(diff, field);

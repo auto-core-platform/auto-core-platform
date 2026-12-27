@@ -10,6 +10,7 @@ import {
   FiscalReceiptState,
   FiscalReceiptType,
   InvoiceStatus,
+  LegalEntityCountry,
   PaymentMethod,
   PaymentStatus,
   Prisma,
@@ -63,6 +64,7 @@ import type { ReconcileSettlementDto } from './dto/record-settlement.dto.js';
 import {
   assertRegisterTakesPayments,
   registerBlocker,
+  usesCashRegister,
 } from './settlement-register-gate.js';
 import type { CancelFiscalReceiptDto } from './dto/record-settlement.dto.js';
 import {
@@ -236,15 +238,7 @@ export class SettlementService {
       invoiceCredit: computeInvoiceCredit(
         computeInvoiceBalance(invoice),
       ).toFixed(2),
-      // AUT-4344: told before anyone types, not only on submit.
-      fiscalisationBlocker: legalEntity
-        ? (fiscalisationBlocker(invoice.snapshot, legalEntity) ??
-          (await registerBlocker(this.prisma, {
-            tenantId,
-            siteId,
-            mode: legalEntity.rksv_mode,
-          })))
-        : null,
+      ...(await this.cashRegisterState(tenantId, siteId, invoice, legalEntity)),
     };
     if (!bankPayments.length) return settlement;
     const reversedBy = await loadReversalActorNames(
@@ -258,6 +252,51 @@ export class SettlementService {
         mapPaymentHistoryItem(row, invoice, reversedBy.get(row.id)),
       ),
     };
+  }
+
+  /**
+   * Whether cash and card go through ACP's register screen, and why they cannot at all
+   * (AUT-4344: told before anyone types, not only on submit).
+   */
+  private async cashRegisterState(
+    tenantId: string,
+    siteId: string,
+    invoice: { snapshot: Prisma.JsonValue },
+    legalEntity: {
+      rksv_mode: RksvMode;
+      country_iso: LegalEntityCountry;
+    } | null,
+  ) {
+    if (!legalEntity) {
+      return { usesCashRegister: false, fiscalisationBlocker: null };
+    }
+    const scope = { tenantId, siteId, mode: legalEntity.rksv_mode };
+    const usesRegister = await usesCashRegister(this.prisma, scope);
+    // The register refers to the invoice, so VAT rates do not matter to it (AUT-4499).
+    const blocker = usesRegister
+      ? null
+      : fiscalisationBlocker(invoice.snapshot, legalEntity);
+    return {
+      usesCashRegister: usesRegister,
+      fiscalisationBlocker:
+        blocker ?? (await registerBlocker(this.prisma, scope)),
+    };
+  }
+
+  /** A register that is not ready says why; a ready one sends the cashier to its screen. */
+  private async assertNotAtCashRegister(
+    tenantId: string,
+    siteId: string,
+    mode: RksvMode,
+  ) {
+    const scope = { tenantId, siteId, mode };
+    if (mode !== RksvMode.REQUIRED_ACP_RKSV) return;
+    if (!(await usesCashRegister(this.prisma, scope))) return;
+    await assertRegisterTakesPayments(this.prisma, scope);
+    throw new UnprocessableEntityException({
+      code: SETTLEMENT_ERROR_CODES.FISCAL_PATH_DISABLED,
+      message: 'Take this payment at the cash register.',
+    });
   }
 
   async recordSettlement(invoiceId: string, dto: RecordSettlementDto) {
@@ -326,6 +365,9 @@ export class SettlementService {
         rksvMode: legalEntity.rksv_mode,
       });
     }
+
+    // AUT-4499: once the site has a register, payments are taken there and signed by reference.
+    await this.assertNotAtCashRegister(tenantId, siteId, legalEntity.rksv_mode);
 
     assertSettlementInvoiceSlice(invoice, legalEntity);
 

@@ -292,7 +292,7 @@ describe('PartsShortageQueue', () => {
       fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     }
 
-    it.each(['', 'abc', '-3', '12,345', '100000', '99999999999'])('marks only the field holding %j and blocks the order without a call', async (value) => {
+    it.each(['', 'abc', '-3', '100000', '99999999999'])('marks only the field holding %j and blocks the order without a call', async (value) => {
       setShortages({ data: [brakePads, second] })
       renderPage()
       await chooseVendor()
@@ -304,6 +304,18 @@ describe('PartsShortageQueue', () => {
       expect(order).toBeDisabled()
       fireEvent.click(order)
       expect(mutate).not.toHaveBeenCalled()
+    })
+
+    it('marks more than 4 decimals while typing and accepts 4 (AUT-3264)', async () => {
+      setShortages({ data: [brakePads, second] })
+      renderPage()
+      await chooseVendor()
+      fireEvent.change(field('AF-1030-AUD'), { target: { value: '0,03456' } })
+      expect(field('AF-1030-AUD')).toHaveAttribute('aria-invalid', 'true')
+      expect(field('AF-1030-AUD')).toHaveAccessibleDescription('Höchstens 4 Nachkommastellen')
+      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+      fireEvent.change(field('AF-1030-AUD'), { target: { value: '0,034' } })
+      expect(field('AF-1030-AUD')).not.toHaveAttribute('aria-invalid')
     })
 
     it.each([['0', 0], ['99.999,99', 99999.99]])('accepts %j', async (value, unitCost) => {

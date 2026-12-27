@@ -253,7 +253,7 @@
       ]
     },
     "AT_RECIPIENT_UID_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "AUDIO_EMPTY": {
@@ -2375,6 +2375,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COST_PRICE_TOO_PRECISE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_CSV_COLUMN_COUNT": {
       "public": true,
       "params": [
@@ -2561,6 +2565,10 @@
       "params": []
     },
     "IMPORT_INVALID_MAPPING": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_PRICE_PER": {
       "public": true,
       "params": []
     },
@@ -4032,6 +4040,10 @@
       "public": true,
       "params": []
     },
+    "LIST_SORT_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "LIST_STATUS_INVALID": {
       "public": true,
       "params": []
@@ -4325,6 +4337,18 @@
       "params": [
         "parts"
       ]
+    },
+    "MECHANIC_UNDO_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_UNDO_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_UNDO_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
     },
     "MESSAGE_INCOMPLETE": {
       "public": false,
@@ -5182,6 +5206,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_NOTHING_TO_REPORT": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_NOT_FOUND": {
       "public": true,
       "params": []
@@ -5207,6 +5235,10 @@
       ]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_RESEND_NOT_ALLOWED": {
       "public": true,
       "params": []
     },
@@ -5282,10 +5314,6 @@
     },
     "PURCHASE_RATED_LINE_NOT_EXPORTABLE": {
       "public": false,
-      "params": []
-    },
-    "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
-      "public": true,
       "params": []
     },
     "PURCHASE_RECEIPT_ALREADY_REVERSED": {

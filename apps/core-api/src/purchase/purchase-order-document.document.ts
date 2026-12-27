@@ -9,6 +9,8 @@ import {
   PURCHASE_ORDER_LABELS,
   formatPurchaseOrderContact,
   formatPurchaseOrderDate,
+  formatPurchaseOrderLineMark,
+  purchaseOrderTitle,
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.data.js';
 
@@ -42,7 +44,7 @@ function partyBlocks(
         [
           {
             type: 'text',
-            text: `${t.title} ${data.orderNumber}`,
+            text: `${purchaseOrderTitle(data, language)} ${data.orderNumber}`,
             style: 'strong',
             align: 'right',
           },
@@ -114,16 +116,19 @@ export function buildPurchaseOrderDocument(
       schema_version: 2,
       tenant_id: tenantId,
       locale: language,
-      title: `${t.title} ${data.orderNumber}`,
+      title: `${purchaseOrderTitle(data, language)} ${data.orderNumber}`,
       issued_on: isoDay(data.createdAt),
       footer: {
-        label: `${t.title} ${data.orderNumber}`,
+        label: `${purchaseOrderTitle(data, language)} ${data.orderNumber}`,
         page_numbers: true,
       },
       watermark: null,
       branding: plainBranding(),
       blocks: [
-        { type: 'title', text: `${t.title} ${data.orderNumber}` },
+        {
+          type: 'title',
+          text: `${purchaseOrderTitle(data, language)} ${data.orderNumber}`,
+        },
         ...partyBlocks(data, language),
         { type: 'gap', mm: 4 },
         {
@@ -142,7 +147,9 @@ export function buildPurchaseOrderDocument(
               String(line.position),
               line.vendorArticleNo ?? '–',
               line.sku,
-              line.name,
+              line.mark
+                ? `${line.name} – ${formatPurchaseOrderLineMark(line.mark, language)}`
+                : line.name,
               `${line.quantity} ${line.unit}`,
               line.unitCost,
               line.lineTotal,

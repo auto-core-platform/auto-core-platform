@@ -28,6 +28,9 @@ import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 import { resolvePostingDate } from './purchase-posting-date.js';
+import { revalueStockForBill } from './purchase-invoice-revaluation.js';
+import { reverseBillRevaluation } from '../inventory/inventory-revaluation.js';
+import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import {
   assertBillPeriodOpen,
   lockBillLockDate,
@@ -101,6 +104,11 @@ async function releaseOrderQuantities(
   );
 }
 
+/** AUT-3270: who posted the bill and when. */
+function postedStamp(userId: string | undefined, now: Date) {
+  return { posted_at: now, posted_by_user_id: userId ?? null };
+}
+
 /** AUT-4594: stores per bill line what is missing or too expensive and what was chosen for it. */
 async function storeDifferenceChoices(
   tx: Prisma.TransactionClient,
@@ -142,6 +150,8 @@ export class PurchaseInvoiceLifecycleService {
     acknowledgeTotalDifference = false,
     choices: readonly DifferenceChoice[] = [],
     roundToDocumentTotal = false,
+    userId?: string,
+    now: Date = new Date(),
   ): Promise<{ success: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       // 1. Check if invoice exists and is DRAFT
@@ -198,6 +208,7 @@ export class PurchaseInvoiceLifecycleService {
           status: PurchaseInvoiceStatus.POSTED,
           invoice_number: invoiceNumber,
           posting_date: postingDate,
+          ...postedStamp(userId, now),
         },
       });
 
@@ -207,6 +218,7 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
+      await revalueStockForBill(tx, tenantId, id, invoice.legal_entity_id);
       await applyBilledCosts(tx, tenantId, id);
       return { success: true };
     });
@@ -295,6 +307,7 @@ export class PurchaseInvoiceLifecycleService {
       });
       await releaseOrderQuantities(tx, tenantId, lines);
       await markCostsEstimatedAgain(tx, tenantId, id);
+      await reverseBillRevaluation(tx, tenantId, id);
 
       const result = await tx.purchaseInvoice.updateMany({
         where: {
@@ -377,6 +390,7 @@ export class PurchaseInvoiceLifecycleService {
     invoiceDateRaw: string,
     reason: string,
     now: Date = new Date(),
+    userId?: string,
   ): Promise<{ id: string }> {
     const trimmedReason = reason.trim();
     if (!trimmedReason) {
@@ -470,6 +484,10 @@ export class PurchaseInvoiceLifecycleService {
           legal_entity_id: original.legal_entity_id,
           reverses_invoice_id: original.id,
           cancel_reason: trimmedReason,
+          // A counter-entry is created and posted in one step: same time, so the history lists creation first.
+          createdAt: now,
+          created_by_user_id: userId ?? null,
+          ...postedStamp(userId, now),
           lines: {
             create: original.lines.map((line) => ({
               tenant_id: tenantId,
@@ -486,11 +504,12 @@ export class PurchaseInvoiceLifecycleService {
             })),
           },
         },
-        select: { id: true },
       });
+      await recordPurchaseCreateAudit(tx, 'PurchaseInvoice', [created]);
 
       await releaseOrderQuantities(tx, tenantId, original.lines);
       await markCostsEstimatedAgain(tx, tenantId, original.id);
+      await reverseBillRevaluation(tx, tenantId, original.id);
 
       return created;
     });

@@ -7,7 +7,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase-invoice-payment-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PurchaseBillCreditControls } from '@/features/vendor-credit-notes/PurchaseBillCreditControls'
-import { PurchaseBillCancelControls, PurchaseBillCancelledNotice } from './PurchaseBillCancelSection'
+import { PurchaseBillCancelControls } from './PurchaseBillCancelSection'
 import { PurchaseBillLegalEntityAssign } from '@/features/purchase-bills/components/PurchaseBillLegalEntityField'
 import { PurchaseBillDocumentPanel } from '@/features/purchase-bills/components/PurchaseBillDocumentPanel'
 import { PurchaseBillPostDraftButton } from './PurchaseBillPostDraftButton'
@@ -15,6 +15,7 @@ import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
 import { PurchaseBillPaymentsSection } from './PurchaseBillPaymentsSection'
 import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
 import { PurchaseBillBackLink } from './PurchaseBillBackLink'
+import { PurchaseBillHistorySection } from './PurchaseBillHistorySection'
 
 /** Posted or paid bill: summary, payment history and the "Zahlung erfassen" action (page button and Cmd+K). */
 export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }) {
@@ -60,9 +61,9 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
             {invoice.status !== 'CANCELLED' && (
                 <PurchaseBillLegalEntityAssign invoiceId={invoice.id} legalEntityId={invoice.legal_entity_id ?? null} />
             )}
-            <PurchaseBillCancelledNotice invoice={invoice} />
             <PurchaseBillDocumentPanel invoice={invoice} editable={false} />
             <PurchaseBillPaymentsSection invoice={invoice} />
+            <PurchaseBillHistorySection invoice={invoice} />
             <PurchaseBillPaymentDialog
                 open={paymentOpen}
                 onOpenChange={setPaymentOpen}

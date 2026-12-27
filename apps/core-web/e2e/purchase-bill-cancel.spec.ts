@@ -151,7 +151,7 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await dialog.getByLabel(CANCEL.reason).fill('Zahlendreher in der Nummer')
     await dialog.getByRole('button', { name: CANCEL.confirm }).click()
 
-    const history = page.getByTestId('purchase-bill-cancelled')
+    const history = page.getByTestId('purchase-bill-history')
     await expect(history).toContainText('Anna Buchhalter')
     await expect(history).toContainText('Zahlendreher in der Nummer')
     await expect(page.getByRole('button', { name: CANCEL.action })).toHaveCount(0)
@@ -168,7 +168,7 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     const dialog = page.getByRole('dialog', { name: CANCEL.title })
     await dialog.getByLabel(CANCEL.reason).fill('Zahlendreher')
     await dialog.getByRole('button', { name: CANCEL.confirm }).click()
-    await expect(page.getByTestId('purchase-bill-cancelled')).toBeVisible()
+    await expect(page.getByTestId('purchase-bill-history')).toBeVisible()
 
     await page.getByRole('button', { name: CANCEL.copyAsDraft }).click()
 
@@ -213,7 +213,7 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await dialog.getByRole('button', { name: COUNTER_ENTRY.confirm }).click()
     await expect(page).toHaveURL(new RegExp(`/purchase-bills/${COUNTER_ENTRY_ID}$`))
     await expect(page.getByRole('heading', { name: 'STORNO-UIA-ER-02' })).toBeVisible()
-    await expect(page.getByTestId('purchase-bill-cancelled')).toContainText('ER-2026-0002')
+    await expect(page.getByTestId('purchase-bill-history')).toContainText('ER-2026-0002')
     expect(requests.counterEntry).toEqual([{ invoiceDate: '2026-12-01', reason: 'Zahlendreher' }])
   })
 

@@ -3,8 +3,8 @@ import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { resolveListSearch } from './data-table-query'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
-import { purchaseInvoiceDueFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
-import type { PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
+import { purchaseInvoiceDocumentFilter, purchaseInvoiceDueFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
+import type { PurchaseInvoiceDocumentFilter, PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
 import type { PurchaseInvoice, PurchaseInvoiceStatus } from './types'
 import { fetchPurchaseInvoicesPage, purchaseInvoiceKeys, usePurchaseInvoices, type PurchaseInvoicesParams } from './usePurchaseInvoices'
 import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
@@ -46,6 +46,7 @@ function purchaseInvoiceFilters(query: DataTableQueryParams): {
   status?: PurchaseInvoiceStatus
   vendorId?: string
   due?: PurchaseInvoiceDueFilter
+  document?: PurchaseInvoiceDocumentFilter
 } {
   const search = resolveListSearch(query, ['vendor_invoice_number'])?.trim()
   return {
@@ -53,6 +54,7 @@ function purchaseInvoiceFilters(query: DataTableQueryParams): {
     ...(purchaseInvoiceStatusFilter(query) ? { status: purchaseInvoiceStatusFilter(query) } : {}),
     ...(purchaseInvoiceVendorFilter(query) ? { vendorId: purchaseInvoiceVendorFilter(query) } : {}),
     ...(purchaseInvoiceDueFilter(query) ? { due: purchaseInvoiceDueFilter(query) } : {}),
+    ...(purchaseInvoiceDocumentFilter(query) ? { document: purchaseInvoiceDocumentFilter(query) } : {}),
   }
 }
 
@@ -62,6 +64,7 @@ function purchaseInvoiceEpisodeKey(query: DataTableQueryParams) {
     status: purchaseInvoiceFilters(query).status ?? '',
     vendorId: purchaseInvoiceFilters(query).vendorId ?? '',
     due: purchaseInvoiceFilters(query).due ?? '',
+    document: purchaseInvoiceFilters(query).document ?? '',
     sortField: query.sortField ?? '',
     sortDirection: query.sortDirection ?? '',
   })

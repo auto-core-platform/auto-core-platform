@@ -16,21 +16,15 @@
     "setup": {
       "title": "Einrichtung: {{done}} von {{total}} erledigt",
       "done": "erledigt",
-      "open": "offen",
-      "steps": {
-        "legalEntity": "Rechtsträger",
-        "site": "Standort",
-        "team": "Team",
-        "accounting": "Buchhaltung"
-      }
+      "open": "offen"
     },
     "hints": {
       "legalEntitiesIncomplete_one": "{{count}} Rechtsträger unvollständig",
       "legalEntitiesIncomplete_other": "{{count}} Rechtsträger unvollständig",
       "sitesWithoutMembers_one": "{{count}} Standort ohne Mitglieder",
       "sitesWithoutMembers_other": "{{count}} Standorte ohne Mitglieder",
-      "accountingInactive_one": "Buchhaltungsexport nicht aktiv",
-      "accountingInactive_other": "Buchhaltungsexport nicht aktiv ({{count}})"
+      "accountingIncomplete_one": "Buchhaltung unvollständig",
+      "accountingIncomplete_other": "Buchhaltung unvollständig ({{count}})"
     }
   },
   "groups": {
@@ -2441,6 +2435,7 @@
         "fields": {
           "PARTS": "Ersatzteile",
           "FREIGHT": "Fracht",
+          "PACKAGING": "Verpackung",
           "RENT": "Miete",
           "ENERGY": "Energie",
           "EXTERNAL_SERVICE": "Fremdleistung",
@@ -2579,6 +2574,13 @@
       "infoLabel": "Hinweis zum Wert des Altteils",
       "info": "Ermöglicht in Werkstattaufträgen die manuelle steuerpflichtige Zeile „Wert Altteil (Tausch)“. Der Wert wird immer selbst eingegeben. Ob diese Besteuerung für Ihren Betrieb richtig ist, klärt Ihre Steuerberatung.",
       "saved": "Einstellung gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
+    },
+    "freightInCost": {
+      "enabled": "Fracht und Verpackung in den Einstandspreis",
+      "infoLabel": "Info zu Fracht und Verpackung",
+      "info": "Fracht und Verpackung auf einer Eingangsrechnung mit Bestellpositionen werden nach Warenwert auf die Artikel verteilt und erhöhen den Lagerwert. Ohne Position bleiben sie Aufwand.",
+      "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen"
     }
   },
@@ -4265,6 +4267,18 @@
       "registers": "Kassen ({{count}})",
       "registerKind": "Art: Software-Kasse ACP",
       "noTse": "Noch keine TSE eingerichtet."
+    },
+    "outage": {
+      "since": "Sicherheitseinrichtung ausgefallen seit {{date}}.",
+      "due": "Meldung an FinanzOnline vor Ablauf von 48 Stunden.",
+      "reportEnd": "Ausfall beendet am {{date}}. Ende auch an FinanzOnline melden.",
+      "report": "Ausfall melden",
+      "byHand": "Anbieter nicht erreichbar. Melden Sie in FinanzOnline: Kasse {{register}}, Ausfall seit {{date}}.",
+      "reportedAt": "Gemeldet am",
+      "save": "Meldung speichern",
+      "timeMissing": "Zeitpunkt der Meldung eingeben",
+      "saved": "Meldung gespeichert.",
+      "failed": "Meldung fehlgeschlagen."
     }
   },
   "purchaseContractText": {
