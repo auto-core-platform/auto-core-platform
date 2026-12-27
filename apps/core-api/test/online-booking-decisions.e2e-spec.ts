@@ -1107,6 +1107,31 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(order.customer_id).not.toBe(existing.id);
   });
 
+  it('AUT-3687: WHEN a company with a contact person matches THEN match names the company', async () => {
+    const phone = `+43 676 ${Math.floor(1000000 + Math.random() * 8999999)}`;
+    const { id } = await heldRequest({ phone });
+    const company = await prisma.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        type: 'COMPANY',
+        company_name: 'Leitner Bau GmbH',
+        first_name: 'Karin',
+        last_name: 'Leitner',
+        phone,
+      }),
+    });
+
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({
+        id: company.id,
+        firstName: 'Karin',
+        lastName: 'Leitner',
+        companyName: 'Leitner Bau GmbH',
+      }),
+    ]);
+  });
+
   it('AUT-1881: WHEN nothing matches THEN match says NEW for customer and vehicle', async () => {
     const { id } = await heldRequest();
     const res = await getMatch(salesToken, id).expect(200);

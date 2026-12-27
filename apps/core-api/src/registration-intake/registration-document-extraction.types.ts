@@ -20,7 +20,12 @@ export interface RegistrationFieldEvidence {
 }
 
 export interface RegistrationMatchSnapshot {
-  customers: { id: string; firstName: string; lastName: string }[];
+  customers: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    companyName?: string | null;
+  }[];
   vehicles: {
     id: string;
     vin: string | null;

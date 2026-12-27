@@ -8,6 +8,8 @@ type CustomerRow = {
   id: string;
   first_name: string | null;
   last_name: string | null;
+  type?: string;
+  company_name?: string | null;
 };
 
 function buildPrisma(rows: CustomerRow[]) {
@@ -47,14 +49,45 @@ describe('RegistrationIntakeMatchService.buildMatchSnapshot', () => {
 
     expect(snapshot.cases).toContain('EXISTING_CUSTOMER');
     expect(snapshot.customers).toEqual([
-      { id: 'customer-1', firstName: 'Max', lastName: 'Musterfrau' },
+      {
+        id: 'customer-1',
+        firstName: 'Max',
+        lastName: 'Musterfrau',
+        companyName: null,
+      },
     ]);
+  });
+
+  it('names the company of a matching business customer (AUT-3687)', async () => {
+    const service = new RegistrationIntakeMatchService();
+    const prisma = buildPrisma([
+      {
+        id: 'customer-1',
+        first_name: 'Karin',
+        last_name: 'Leitner',
+        type: 'COMPANY',
+        company_name: 'Leitner Bau GmbH',
+      },
+    ]);
+
+    const snapshot = await service.buildMatchSnapshot(
+      prisma,
+      TENANT_ID,
+      holderEvidence('Karin', 'Leitner'),
+      [],
+    );
+
+    expect(snapshot.customers[0].companyName).toBe('Leitner Bau GmbH');
   });
 
   it('reports no customer when the name differs', async () => {
     const service = new RegistrationIntakeMatchService();
     const prisma = buildPrisma([
-      { id: 'customer-1', first_name: 'Moritz Beispiel', last_name: 'Musterfrau' },
+      {
+        id: 'customer-1',
+        first_name: 'Moritz Beispiel',
+        last_name: 'Musterfrau',
+      },
     ]);
 
     const snapshot = await service.buildMatchSnapshot(
@@ -86,7 +119,13 @@ describe('RegistrationIntakeMatchService.buildMatchSnapshot', () => {
         last_name: { equals: 'Mustermann', mode: 'insensitive' },
       },
       take: 25,
-      select: { id: true, first_name: true, last_name: true },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        type: true,
+        company_name: true,
+      },
     });
   });
 });
@@ -234,7 +273,12 @@ describe('RegistrationIntakeMatchService.buildMatchSnapshot customer lookup', ()
     });
 
     expect(snapshot.customers).toEqual([
-      { id: 'customer-1', firstName: 'Max', lastName: 'Müller' },
+      {
+        id: 'customer-1',
+        firstName: 'Max',
+        lastName: 'Müller',
+        companyName: null,
+      },
     ]);
     expect(snapshot.cases).toEqual(['EXISTING_CUSTOMER']);
   });
