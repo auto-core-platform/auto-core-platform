@@ -207,9 +207,8 @@ function Closed({ siteId, registerId, closing, access, onClose }: Props & { clos
   )
 }
 
-/** AUT-4491: count the till, explain a difference and close the day. */
-export function ClosingDialog(props: Props) {
-  const { siteId, registerId, access, onClose } = props
+/** The typed values and their submission; a refused closing reads the till again. */
+function useClosingForm(siteId: string, registerId: string, count: ReturnType<typeof useCount>) {
   const { t } = useTranslation('finance')
   const [idempotencyKey] = useState(generateId)
   const [values, setValues] = useState<ClosingValues>({ counted: null, note: '', terminal: '', terminalNote: '' })
@@ -217,51 +216,69 @@ export function ClosingDialog(props: Props) {
   const [closing, setClosing] = useState<CashClosing | null>(null)
   // A changed till makes the count worthless: a new round starts with empty count fields.
   const [round, setRound] = useState(0)
-  const count = useCount(siteId, registerId)
   const close = useCloseCashDay(siteId, registerId)
-  const { report } = count
   const set = (patch: Partial<ClosingValues>) => setValues((current) => ({ ...current, ...patch }))
-
+  const recountWhenChanged = (failure: unknown) => {
+    if (getErrorCode(failure) !== 'REGISTER_CLOSING_CHANGED') return
+    set({ counted: null })
+    setRound((current) => current + 1)
+  }
   const submit = async () => {
-    if (!report) return
+    if (!count.report) return
     setError(null)
     try {
-      const result = await close.mutateAsync(closingBody(report, values, idempotencyKey))
+      const result = await close.mutateAsync(closingBody(count.report, values, idempotencyKey))
       count.finish()
       setClosing(result)
     } catch (failure) {
       setError(getErrorMessage(failure, t('cashBook.failed')))
-      if (getErrorCode(failure) === 'REGISTER_CLOSING_CHANGED') {
-        set({ counted: null })
-        setRound((current) => current + 1)
-      }
+      recountWhenChanged(failure)
       count.reload()
     }
   }
+  const countError = count.error ? getErrorMessage(count.error, t('cashBook.failed')) : null
+  return { values, set, round, closing, submit, pending: close.isPending, error: error ?? countError }
+}
+
+/** Why the day cannot be closed yet; the till is being read while there is no current report. */
+function useBlockedReason(count: ReturnType<typeof useCount>, values: ClosingValues): string | null {
+  const { t } = useTranslation('finance')
+  if (!count.report || count.loading) return t('closing.loading')
+  const blocker = closingBlocker(count.report, values)
+  return blocker ? t(`closing.blockers.${blocker}`) : null
+}
+
+/** AUT-4491: count the till, explain a difference and close the day. */
+export function ClosingDialog(props: Props) {
+  const { siteId, registerId, access, onClose } = props
+  const { t } = useTranslation('finance')
+  const count = useCount(siteId, registerId)
+  const form = useClosingForm(siteId, registerId, count)
+  const reason = useBlockedReason(count, form.values)
+  const { report } = count
   const leave = () => {
     count.leave()
     onClose()
   }
 
-  if (closing) return <Closed {...props} closing={closing} />
-  const blocker = report && !count.loading ? closingBlocker(report, values) : null
+  if (form.closing) return <Closed {...props} closing={form.closing} />
   return (
     <CashDialog
       title={t('closing.title')}
       hint={{ label: t('closing.hintLabel'), text: t('closing.closeHint') }}
       submitLabel={t('closing.submit')}
-      reason={report && !count.loading ? (blocker ? t(`closing.blockers.${blocker}`) : null) : t('closing.loading')}
-      pending={close.isPending}
-      error={error ?? (count.error ? getErrorMessage(count.error, t('cashBook.failed')) : null)}
-      onSubmit={() => void submit()}
+      reason={reason}
+      pending={form.pending}
+      error={form.error}
+      onSubmit={() => void form.submit()}
       onClose={leave}
     >
       {report ? (
         <>
           <Rows rows={[[t('closing.expected'), money(report.expectedCash)]]} />
           <OpenPayments siteId={siteId} report={report} access={access} onChanged={count.reload} />
-          <CountedInput key={round} onChange={(counted) => set({ counted })} />
-          <Differences report={report} values={values} set={set} />
+          <CountedInput key={form.round} onChange={(counted) => form.set({ counted })} />
+          <Differences report={report} values={form.values} set={form.set} />
         </>
       ) : null}
     </CashDialog>
