@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type MutableRefObject } from 'react'
 import { ClientValidationError } from '@/api/api-error'
 import { useSaveDiagnostics } from '@/api/mechanic'
+import { isUnsentError } from '@/api/offline-write-error'
 import { getErrorCode } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { TASK_NOTES_STALE_CODE } from '@/pages/workshop/order-field-conflict'
@@ -106,7 +107,8 @@ export function useNotesSaveQueue({
       await persist(value)
       return true
     } catch (error) {
-      console.error('[MechanicTaskDetail] Saving diagnostics failed:', error)
+      // Without network this is expected and the page says so.
+      if (!isUnsentError(error)) console.error('[MechanicTaskDetail] Saving diagnostics failed:', error)
       return false
     }
   }, [cancelPendingSave, persist, notesValueRef, serverNotesRef, setSaveState])
