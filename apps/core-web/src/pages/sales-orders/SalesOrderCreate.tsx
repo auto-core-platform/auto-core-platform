@@ -385,6 +385,7 @@ export function SalesOrderLinesCard({
   const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems)
 
   const prices = usePartLinePrices(form)
+  const at: LineTableAt = picks ? '@3xl' : '@xl'
 
   const addItem = (item: InventoryItem) => {
     rememberPart(item)
@@ -419,12 +420,12 @@ export function SalesOrderLinesCard({
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>
-          <LineHeaderRow columns={picks ? LINE_COLUMNS_WITH_PICKS : LINE_COLUMNS} at={picks ? '@3xl' : '@xl'}>
+          <LineHeaderRow columns={picks ? LINE_COLUMNS_WITH_PICKS : LINE_COLUMNS} at={at}>
             <span role="columnheader" className="text-center">{t('orders.create.rowNumber')}</span>
             <span role="columnheader">{t('orders.create.columns.description')}</span>
             <span role="columnheader">{t('orders.create.columns.qty')}</span>
             <span role="columnheader">{t('orders.create.columns.price')}</span>
-            <span role="columnheader" className={LINE_TABLE_CELLS[picks ? '@3xl' : '@xl'].inlineHeader}>
+            <span role="columnheader" className={LINE_TABLE_CELLS[at].inlineHeader}>
               {t('orders.create.columns.discount')}
             </span>
             {picks && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
