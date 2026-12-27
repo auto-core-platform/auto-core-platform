@@ -1143,6 +1143,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
       is_demo: persisted.is_demo,
       authorization_version: persisted.authorization_version,
       can_collect_payment: persisted.can_collect_payment,
+      can_approve_dunning: persisted.can_approve_dunning,
       createdAt: persisted.createdAt.toISOString(),
       updatedAt: persisted.updatedAt.toISOString(),
     });

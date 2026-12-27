@@ -13,6 +13,7 @@ export class SetDunningBlockDto {
   reason?: DunningBlockReason | null;
 
   @ApiPropertyOptional({
+    type: String,
     description: 'Block ends after this calendar day (YYYY-MM-DD).',
     nullable: true,
   })
@@ -32,6 +33,6 @@ export class DunningBlockStateDto {
   })
   reason!: DunningBlockReason | null;
 
-  @ApiProperty({ nullable: true, description: 'YYYY-MM-DD' })
+  @ApiProperty({ type: String, nullable: true, description: 'YYYY-MM-DD' })
   blockUntil!: string | null;
 }

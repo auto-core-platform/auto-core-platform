@@ -747,6 +747,18 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'dunning',
+    path: A11Y_SMOKE_PATHS_BY_NAME['dunning'],
+    mock: async (page) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem('e2e-dunning-enabled', 'true');
+      });
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/settings', createMockFinanceSettings({ legal_entity_id: 'le-a11y-1' }));
+    },
+    ready: titleReady(financeDe.dunning.title),
+  },
+  {
     name: 'payment journal',
     path: A11Y_SMOKE_PATHS_BY_NAME['payment journal'],
     mock: async (page) => {

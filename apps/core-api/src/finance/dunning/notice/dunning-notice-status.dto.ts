@@ -2,7 +2,9 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -35,12 +37,16 @@ export class CancelDunningNoticeDto {
   reason!: string;
 }
 
-/** History of one customer or one invoice; one of the two is required. */
+/** History of one customer or one invoice, or the latest notices of the tenant. */
 export class DunningNoticeHistoryQueryDto {
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({
+    description: 'Without customerId, invoiceId or recent=true: 400.',
+    format: 'uuid',
+  })
   @ValidateIf(
     (query: DunningNoticeHistoryQueryDto) =>
-      query.customerId !== undefined || query.invoiceId === undefined,
+      query.customerId !== undefined ||
+      (query.invoiceId === undefined && query.recent !== 'true'),
   )
   @IsUUID()
   customerId?: string;
@@ -51,9 +57,19 @@ export class DunningNoticeHistoryQueryDto {
   )
   @IsUUID()
   invoiceId?: string;
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description: 'Latest notices of all customers (work list of the page).',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  recent?: 'true';
 }
 
 export class DunningNoticeRecordDto extends DunningNoticeDto {
+  @ApiProperty({ description: 'As printed on the letter.' })
+  customerName!: string;
   @ApiProperty({ enum: DUNNING_NOTICE_STATUSES })
   status!: DunningNoticeStatus;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })

@@ -3570,6 +3570,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/approvals/{approvalId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DunningApprovalController_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dunning/notices": {
         parameters: {
             query?: never;
@@ -4570,7 +4586,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DunningBlockController_getCustomerBlock"];
         put: operations["DunningBlockController_setCustomerBlock"];
         post?: never;
         delete: operations["DunningBlockController_clearCustomerBlock"];
@@ -4586,7 +4602,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DunningBlockController_getInvoiceBlock"];
         put: operations["DunningBlockController_setInvoiceBlock"];
         post?: never;
         delete: operations["DunningBlockController_clearInvoiceBlock"];
@@ -21011,6 +21027,9 @@ export interface components {
             /** @description Approved positions left out because they changed meanwhile. */
             dropped: components["schemas"]["DunningDroppedPositionDto"][];
         };
+        CancelDunningNoticeDto: {
+            reason: string;
+        };
         DunningNoticeRecordDto: {
             id: string;
             /** @description MA-YYYY-NNNN. */
@@ -21030,6 +21049,8 @@ export interface components {
             /** @description Outstanding plus fee. */
             total: string;
             positions: components["schemas"]["DunningNoticePositionDto"][];
+            /** @description As printed on the letter. */
+            customerName: string;
             /** @enum {string} */
             status: "APPROVED" | "SENT" | "CANCELLED";
             /** Format: date-time */
@@ -21043,9 +21064,6 @@ export interface components {
         SendDunningNoticeDto: {
             /** @enum {string} */
             channel: "POST" | "IN_PERSON" | "EXTERNAL_EMAIL" | "ACP_EMAIL";
-        };
-        CancelDunningNoticeDto: {
-            reason: string;
         };
         DunningNoticePdfDto: {
             noticeId: string;
@@ -21098,6 +21116,10 @@ export interface components {
              * @example 82.00
              */
             customerCredit: string;
+            /** @description Level of the last sent notice (0 = none); only while dunning is on. */
+            dunningLevel?: number;
+            /** @description Invoice or customer block is active; only while dunning is on. */
+            dunningBlocked?: boolean;
         };
         ReceivablesListMetaDto: {
             nextCursor: string | null;
@@ -22471,16 +22493,16 @@ export interface components {
         };
         /** @enum {string} */
         DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
-        SetDunningBlockDto: {
-            reason?: components["schemas"]["DunningBlockReason"];
-            /** @description Block ends after this calendar day (YYYY-MM-DD). */
-            blockUntil?: Record<string, never> | null;
-        };
         DunningBlockStateDto: {
             blocked: boolean;
             reason: components["schemas"]["DunningBlockReason"] | null;
             /** @description YYYY-MM-DD */
-            blockUntil: Record<string, never> | null;
+            blockUntil: string | null;
+        };
+        SetDunningBlockDto: {
+            reason?: components["schemas"]["DunningBlockReason"];
+            /** @description Block ends after this calendar day (YYYY-MM-DD). */
+            blockUntil?: string | null;
         };
         CreateBrandDto: {
             name: string;
@@ -31786,6 +31808,7 @@ export interface components {
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
             canCollectPayment: boolean;
+            canApproveDunning: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -31825,6 +31848,7 @@ export interface components {
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
             canCollectPayment: boolean;
+            canApproveDunning: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -31847,6 +31871,8 @@ export interface components {
             isActive?: boolean;
             /** @description Right to collect cash and card payments; only kept for SALES members. */
             canCollectPayment?: boolean;
+            /** @description Right to approve dunning notices; only kept for ACCOUNTING members. */
+            canApproveDunning?: boolean;
         };
         BayResponseDto: {
             /** Format: uuid */
@@ -43066,11 +43092,39 @@ export interface operations {
             };
         };
     };
+    DunningApprovalController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDunningNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticeRecordDto"][];
+                };
+            };
+        };
+    };
     DunningNoticeStatusController_history: {
         parameters: {
             query?: {
+                /** @description Without customerId, invoiceId or recent=true: 400. */
                 customerId?: string;
                 invoiceId?: string;
+                /** @description Latest notices of all customers (work list of the page). */
+                recent?: "true";
             };
             header?: never;
             path?: never;
@@ -43191,6 +43245,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -43229,6 +43287,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -43265,6 +43327,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -43383,6 +43449,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -44802,6 +44872,27 @@ export interface operations {
             };
         };
     };
+    DunningBlockController_getCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
     DunningBlockController_setCustomerBlock: {
         parameters: {
             query?: never;
@@ -44833,6 +44924,27 @@ export interface operations {
             header?: never;
             path: {
                 customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_getInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
             };
             cookie?: never;
         };

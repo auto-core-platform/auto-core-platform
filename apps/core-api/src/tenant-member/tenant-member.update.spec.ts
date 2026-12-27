@@ -17,7 +17,10 @@ describe('buildMembershipUpdateData', () => {
         { role: TenantMemberRole.SALES },
         TenantMemberRole.ADMIN,
       ),
-    ).toStrictEqual({ role: TenantMemberRole.SALES });
+    ).toStrictEqual({
+      role: TenantMemberRole.SALES,
+      can_approve_dunning: false,
+    });
   });
 
   it('clears the payment right when the member leaves the sales role (AUT-3326)', () => {
@@ -29,7 +32,29 @@ describe('buildMembershipUpdateData', () => {
     ).toStrictEqual({
       role: TenantMemberRole.TECH,
       can_collect_payment: false,
+      can_approve_dunning: false,
     });
+  });
+
+  it('stores the dunning approval right for an accounting member only (AUT-1085)', () => {
+    expect(
+      buildMembershipUpdateData(
+        { canApproveDunning: true },
+        TenantMemberRole.ACCOUNTING,
+      ),
+    ).toStrictEqual({ can_approve_dunning: true });
+    expect(
+      buildMembershipUpdateData(
+        { canApproveDunning: true },
+        TenantMemberRole.SALES,
+      ),
+    ).toStrictEqual({ can_approve_dunning: false });
+    expect(
+      buildMembershipUpdateData(
+        { canApproveDunning: null as unknown as boolean },
+        TenantMemberRole.ACCOUNTING,
+      ),
+    ).toStrictEqual({});
   });
 
   it('stores the payment right for a sales member (AUT-3326)', () => {
@@ -241,7 +266,11 @@ describe('membership role change when the audit insert fails', () => {
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'membership-1', tenant_id: 'tenant-a' },
-        data: { role: TenantMemberRole.TECH, can_collect_payment: false },
+        data: {
+          role: TenantMemberRole.TECH,
+          can_collect_payment: false,
+          can_approve_dunning: false,
+        },
       }),
     );
   });

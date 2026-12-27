@@ -12,6 +12,7 @@ import {
   daysOverdue,
   type ReceivableBucket,
 } from './receivables-bucket.js';
+import { filterByDunning } from './receivables-dunning.js';
 import type { ReceivablesFilter } from './receivables-filter.js';
 import { receivableSearchMatcher } from './receivables-search.js';
 
@@ -69,7 +70,8 @@ type InvoiceDisplay = {
   lastPaymentDay: string | null;
 };
 
-export type OpenItem = OpenBalance & InvoiceDisplay;
+export type OpenItem = OpenBalance &
+  InvoiceDisplay & { dunning?: { level: number; blocked: boolean } };
 
 export type CustomerLabel = { name: string; type: string };
 
@@ -206,9 +208,16 @@ export async function loadOpenBalances(
     }
   }
   const { search } = context.filter;
-  return search
-    ? searchBalances(prisma, context.tenantId, balances, numbers, search)
+  const hits = search
+    ? await searchBalances(prisma, context.tenantId, balances, numbers, search)
     : balances;
+  return filterByDunning(
+    prisma,
+    context.tenantId,
+    hits,
+    context.filter,
+    context.today,
+  );
 }
 
 /** Narrows the balances to the search hits; the customer names are only loaded when searching. */
