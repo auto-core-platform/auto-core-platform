@@ -302,44 +302,46 @@ function buildBuyer(
   };
 }
 
+/** What a cancellation takes back: the ordered units that did not arrive. */
+function cancelledMark(
+  item: OrderInput['items'][number],
+  ordered: Prisma.Decimal,
+): PurchaseOrderLineMark | undefined {
+  const open = ordered.minus(
+    (item.quantity_received ?? 0) as Prisma.Decimal.Value,
+  );
+  if (open.lte(0)) return undefined;
+  return { kind: 'cancelled', open: quantityFormat.format(open.toNumber()) };
+}
+
+function changedMark(
+  change: SupplierLineMark | undefined,
+): PurchaseOrderLineMark | undefined {
+  if (!change || change.kind === 'new') return change;
+  const { quantityFrom, unitCostFrom } = change;
+  return {
+    kind: 'changed',
+    quantityFrom:
+      quantityFrom === undefined
+        ? undefined
+        : quantityFormat.format(Number(quantityFrom)),
+    unitCostFrom:
+      unitCostFrom === undefined
+        ? undefined
+        : formatMoney(new Prisma.Decimal(unitCostFrom)),
+  };
+}
+
 function lineMark(
   item: OrderInput['items'][number],
   ordered: Prisma.Decimal,
   notice: PurchaseOrderNotice | undefined,
 ): { mark?: PurchaseOrderLineMark } {
-  if (notice?.kind === 'cancellation') {
-    const open = ordered.minus(
-      (item.quantity_received ?? 0) as Prisma.Decimal.Value,
-    );
-    return open.gt(0)
-      ? {
-          mark: {
-            kind: 'cancelled',
-            open: quantityFormat.format(open.toNumber()),
-          },
-        }
-      : {};
-  }
-  const change: SupplierLineMark | undefined = notice?.changes?.marks.get(
-    item.id ?? '',
-  );
-  if (!change) return {};
-  if (change.kind === 'new') return { mark: change };
-  return {
-    mark: {
-      kind: 'changed',
-      ...(change.quantityFrom !== undefined
-        ? {
-            quantityFrom: quantityFormat.format(Number(change.quantityFrom)),
-          }
-        : {}),
-      ...(change.unitCostFrom !== undefined
-        ? {
-            unitCostFrom: formatMoney(new Prisma.Decimal(change.unitCostFrom)),
-          }
-        : {}),
-    },
-  };
+  const mark =
+    notice?.kind === 'cancellation'
+      ? cancelledMark(item, ordered)
+      : changedMark(notice?.changes?.marks.get(item.id ?? ''));
+  return mark ? { mark } : {};
 }
 
 export function buildPurchaseOrderDocumentData(
