@@ -251,6 +251,52 @@ describe('Confirmed sales orders reserve their stock (AUT-3363, e2e)', () => {
     await reconcile();
   });
 
+  it('keeps the books straight when a pick runs alongside the cancel', async () => {
+    const order = await confirmedOrder(3);
+    const other = await confirmedOrder(2);
+
+    const [, cancel] = await Promise.allSettled([
+      inSession(() =>
+        picks.pick({
+          orderId: order.orderId,
+          itemId: order.lineId,
+          quantity: 2,
+        }),
+      ),
+      http('post', `/sales-orders/${order.orderId}/cancel`)
+        .send({ reason: 'Customer withdrew' })
+        .expect(200),
+    ]);
+
+    // The pick may win (and is put back) or find the order cancelled; the cancel holds either way.
+    expect(cancel.status).toBe('fulfilled');
+    expect(await stockAt(bin)).toEqual({ onHand: 5, reserved: 2 });
+    expect(await held(order.lineId)).toBe(0);
+    expect(await held(other.lineId)).toBe(2);
+    await reconcile();
+  });
+
+  it('lets two people pick two lines of one order at the same time', async () => {
+    const created = await createOrder(3, 1);
+    await setStatus(created.orderId, 'CONFIRMED').expect(200);
+
+    await Promise.all(
+      created.itemIds.map((lineId) =>
+        inSession(() =>
+          picks.pick({
+            orderId: created.orderId,
+            itemId: lineId,
+            quantity: 1,
+          }),
+        ),
+      ),
+    );
+
+    // Two picked onto KOM, the other two still held on the shelf.
+    expect(await stockAt(bin)).toEqual({ onHand: 3, reserved: 2 });
+    await reconcile();
+  });
+
   it('consumes the reservation exactly once when the invoice is issued', async () => {
     const order = await confirmedOrder(3);
     const draft = await http(

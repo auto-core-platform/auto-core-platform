@@ -475,9 +475,10 @@ async function findDiscardableDraft(
 }
 
 /**
- * AUT-2422 / AUT-3316: discards a workshop or sales draft (never an issued invoice). Reservations
- * and picks belong to the order lines, not to the draft, so none needs releasing here.
- * Creating a sales draft confirms a DRAFT order, so a CONFIRMED order goes back to DRAFT.
+ * AUT-2422 / AUT-3316: discards a workshop or sales draft (never an issued invoice). Picks and
+ * workshop reservations belong to the order lines, not to the draft, so they stay.
+ * Creating a sales draft confirms a DRAFT order, so a CONFIRMED order goes back to DRAFT and, holding
+ * no stock as a draft, frees its sales reservation (AUT-3363).
  */
 export async function executeDiscardDraftInvoice(
   tx: Prisma.TransactionClient,
@@ -496,6 +497,14 @@ export async function executeDiscardDraftInvoice(
     throw invoiceNotDraft();
   }
   if (draft.sales_order_id) {
+    // AUT-3333: the hidden order of an invoice without an order goes with its draft.
+    await tx.salesOrder.deleteMany({
+      where: {
+        id: draft.sales_order_id,
+        tenant_id: tenantId,
+        invoice_only: true,
+      },
+    });
     const reverted = await tx.salesOrder.updateMany({
       where: {
         id: draft.sales_order_id,

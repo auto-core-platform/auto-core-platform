@@ -16,6 +16,9 @@ Top-right: **Download PDF**. That generates the PDF and downloads it. If the ser
   <Step title="From a completed job">
     On the workshop order, **Generate Invoice** / checkout. Issue the draft there. See [Workshop orders](/en/workflows/workshop-orders).
   </Step>
+  <Step title="Without an order (Free invoice)">
+    For rent, recharges or used parts: **New invoice → Free invoice**, tap the customer. The empty draft opens; add a line and issue it. Also on the customer page and in **Ctrl+K** (**Free invoice**), with the customer preselected. Numbering, tax and revenue account work as on other invoices; no sales order appears.
+  </Step>
   <Step title="Download the PDF">
     **Download PDF** on the invoice. Filename is based on the invoice number. Finalizing an invoice does not download anything, so this is the step that saves a copy.
   </Step>
@@ -29,7 +32,7 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
 
 <AccordionGroup>
   <Accordion title="Find a sales order to invoice from search">
-    **Ctrl+K → Find a sales order to invoice** opens the sales order list. Open an order and use **Create Invoice** to start a sourced draft, then edit and finalize from the draft editor. Standalone blank invoices are not supported.
+    **Ctrl+K → Find a sales order to invoice** opens the sales order list. Open an order and use **Create Invoice** to start a sourced draft, then edit and finalize from the draft editor.
   </Accordion>
   <Accordion title="VAT and payment terms">
     Invoice detail shows **Payment terms** and the **VAT breakdown** block. Each row reads like **20% VAT (net …)** — tax is the rate applied to the summed net for that rate, not rounded line taxes added up. If the [legal entity](/en/settings/legal-entities) has no payment terms, issuing fails with **No payment term is set for the customer or the business. Please add a payment term.**
@@ -53,6 +56,8 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
     Warranty and goodwill tasks show the **Payer** on the workshop order. The proposal is the provider of the warranty running on the vehicle, else the payer from the settings (company and make before make, company, general). Tasks from a recall or campaign skip the vehicle warranty and propose the payer from the settings, and so do lines with shares from a manufacturer approval. A chosen payer counts for all warranty and goodwill lines of the task. You can change it per task; customers marked **Possible warranty payer** are listed first. Each payer gets an own invoice at their labour rate. If the payer changes after a draft was created, discard the draft and create it again. Once the invoice is issued the payer is fixed.
 
     Workshop checkout asks before issuing. The title and the button are both **Issue invoice**, with *The invoice number is assigned permanently.*, **Recipient**, **Net**, **VAT**, and **Gross**. On a sales-order invoice draft the title is **Finalize invoice?** and the button is **Finalize**. On a vehicle sale: **Issue invoice?** and **Confirm and issue**.
+
+    **Dates on an invoice draft:** a due date or supply date more than 5 years back or 1 year ahead is refused. A supply date in the future or older than 12 months, and a due date more than 180 days ahead, are shown at the field and again in the dialog before the invoice is issued.
 
     Issuing needs the customer's first and last name (plus the company name for companies) and a complete address (street, postcode, city, country). The address is under **More details** on the customer. If it is missing, the error is **Customer identity is incomplete for invoice issuance.** In workshop checkout, click **Regenerate draft** afterwards.
 

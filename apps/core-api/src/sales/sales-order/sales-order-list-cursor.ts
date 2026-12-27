@@ -265,6 +265,7 @@ export function buildSalesOrderListWhere(
   const where: Prisma.SalesOrderWhereInput = {
     tenant_id: tenantId,
     site_id: siteId,
+    invoice_only: false,
   };
   if (resolved.statuses) {
     where.status =

@@ -1,5 +1,7 @@
 import { Prisma, SalesOrderStatus } from '@prisma/client';
 import { shiftReservedQuantity } from '../../inventory/atp.service.js';
+import type { InventoryValuationService } from '../../inventory/inventory-valuation.service.js';
+import { lockSingleTenantTableRow } from '../../purchase/purchase-lock.helpers.js';
 import { sellableSiteStockWhere } from '../../inventory/inventory-site-stock.js';
 import {
   openPickQuantity,
@@ -19,7 +21,20 @@ export const RESERVING_SALES_ORDER_STATUSES: ReadonlySet<SalesOrderStatus> =
   ]);
 
 /**
+ * The one lock every change of an order's stock takes first: the order row, before its lines and before any
+ * stock row. It leaves `updatedAt`, the order version, as is.
+ */
+export async function lockOrderForStock(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<void> {
+  await lockSingleTenantTableRow(tx, 'sales_orders', tenantId, orderId);
+}
+
+/**
  * Frees everything the order holds on the bins. The rows are deleted with it, so a second call changes nothing.
+ * They are read under the order lock: a pick running alongside cannot swap them underneath.
  */
 export async function releaseOrderReservations(
   tx: Prisma.TransactionClient,
@@ -27,6 +42,7 @@ export async function releaseOrderReservations(
   orderId: string | null,
 ): Promise<void> {
   if (!orderId) return;
+  await lockOrderForStock(tx, tenantId, orderId);
   const rows = await tx.salesOrderItemReservation.findMany({
     where: {
       tenant_id: tenantId,
@@ -34,11 +50,6 @@ export async function releaseOrderReservations(
     },
   });
   if (rows.length === 0) return;
-  // Order lines before stock rows, the order a pick locks them in.
-  await tx.salesOrderItem.updateMany({
-    where: { tenant_id: tenantId, sales_order_id: orderId },
-    data: { updatedAt: new Date() },
-  });
   const stocks = await tx.inventoryStock.findMany({
     where: {
       tenant_id: tenantId,
@@ -77,6 +88,32 @@ export async function releaseOrderReservations(
   await tx.salesOrderItemReservation.deleteMany({
     where: { tenant_id: tenantId, id: { in: rows.map((row) => row.id) } },
   });
+}
+
+/**
+ * Frees the order's hold for the sale that issues it, so it is consumed exactly once. The valuation rows of the
+ * sold articles are locked first: goods receipts take valuation before stock, and so must the invoice.
+ */
+export async function releaseReservationsForSale(
+  tx: Prisma.TransactionClient,
+  sale: {
+    tenantId: string;
+    siteId: string;
+    orderId: string | null;
+    invoiceItems: ReadonlyArray<{ catalog_item_id: string | null }>;
+  },
+  valuation: Pick<InventoryValuationService, 'lockForCostDecision'>,
+): Promise<void> {
+  const { tenantId, siteId, orderId } = sale;
+  const itemIds = new Set(
+    sale.invoiceItems.flatMap((item) => item.catalog_item_id ?? []),
+  );
+  await valuation.lockForCostDecision(
+    tx,
+    tenantId,
+    [...itemIds].map((itemId) => ({ siteId, itemId })),
+  );
+  await releaseOrderReservations(tx, tenantId, orderId);
 }
 
 /** The order and the site it lives on. */

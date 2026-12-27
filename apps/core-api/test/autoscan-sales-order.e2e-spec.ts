@@ -228,6 +228,34 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     await expectBooksClean();
   });
 
+  it.each([
+    { ordered: 5, onThatBin: 'the last units' },
+    { ordered: 3, onThatBin: 'part of the bin' },
+  ])(
+    'names the bin of the order\'s own reservation, which holds $onThatBin (AUT-3363)',
+    async ({ ordered }) => {
+      const created = await createOrder(ordered);
+      await tp().salesOrder.update({
+        where: { id: created.orderId },
+        data: { site_id: siteId },
+      });
+      // Confirmed through the API, so the order really holds the stock.
+      await http('patch', `/sales-orders/${created.orderId}`)
+        .send({ status: 'CONFIRMED' })
+        .expect(200);
+
+      const shown = await call(clerk, 'GetCustomerOrder', {
+        Id: created.orderId,
+      });
+
+      const bins = asList<Result>(
+        lineOf(shown, created.itemIds[0])?.['StoragesToPickFrom']
+          .LineItemStorageInfo,
+      );
+      expect(bins[0]).toMatchObject({ Code: 'R-12', Quantity: '5.000' });
+    },
+  );
+
   it('2: sending 1 afterwards releases 1 to its source bin', async () => {
     const f = await fixture(3);
     await update(clerk, f, '2');

@@ -55,6 +55,7 @@ const shortage = {
 const secondVendor = createMockVendor({ id: 'vendor-sued', name: 'Teile Süd', supportedBrands: [{ id: 7, name: 'VW' }] as never })
 const jobReservation = {
   status: 'ORDERED',
+  outstandingQuantity: 1,
   workshopOrderId: 'wo-3',
   workshopOrderNumber: 'WO-2026-0003',
   plate: 'W-7741UA',
@@ -1339,6 +1340,62 @@ test('AUT-4593: a part of a cancelled job is listed and its cancellation request
   await dialog.getByRole('button', { name: DE_FINANCE.partCancellation.send }).click()
   await expect(dialog).toBeHidden()
   expect(posts).toEqual([{ channel: 'EMAIL', language: 'de', recipientEmail: 'teile@nord.example' }])
+  expect(errors).toEqual([])
+})
+
+test('AUT-3293: WHEN a sent job line is cancelled from the order THEN the reason goes with the request (de-375)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  const posts: unknown[] = []
+  const sentPo = { ...orderedPo, status: 'SENT', sent_at: '2026-01-05T08:00:00.000Z' }
+  const entry = {
+    purchaseOrderItemId: 'item-1',
+    purchaseOrderId: 'po-shortage',
+    purchaseOrderNumber: 'PO-2026-0042',
+    vendorName: 'Teile Nord',
+    sku: 'BP-1',
+    partName: 'Bremsbeläge vorne',
+    quantity: '1',
+    unit: 'pcs',
+    state: 'OPEN',
+    sent: true,
+    abandoned: false,
+    origin: { type: 'WORKSHOP', id: 'wo-3', number: 'WO-2026-0003' },
+    wish: null,
+    expectedDate: null,
+    channel: null,
+    contactName: null,
+    requestedAt: null,
+    costAmount: null,
+    costNote: null,
+    reason: null,
+  }
+  await mockShell(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(sentPo)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations'), (route) => route.fulfill(json([entry])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/item-1/request-draft'), (route) =>
+    route.fulfill(json({ channel: 'EMAIL', recipientEmail: 'teile@nord.example', text: 'Storno BP-1', waitingJobs: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/item-1/request'), async (route) => {
+    posts.push(route.request().postDataJSON())
+    await route.fulfill(json({}, 201))
+  })
+  await page.setViewportSize(PHONE)
+
+  await page.goto('/purchase-orders/po-shortage')
+  await page.getByTestId('po-line-card').getByRole('button', { name: DE_FINANCE.partCancellation.lineCancel }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel(DE_FINANCE.partCancellation.reason).fill('Kunde verzichtet')
+  await expectNoPageScroll(page)
+  await testInfo.attach('purchase-order-line-cancel-dialog-de-375', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  })
+
+  await dialog.getByRole('button', { name: DE_FINANCE.partCancellation.send }).click()
+  await expect(dialog).toBeHidden()
+  expect(posts).toEqual([{ channel: 'EMAIL', language: 'de', reason: 'Kunde verzichtet', recipientEmail: 'teile@nord.example' }])
   expect(errors).toEqual([])
 })
 

@@ -175,6 +175,7 @@
     "contact": "Kontakt",
     "address": "Adresse",
     "startService": "Werkstattauftrag",
+    "freeInvoice": "Freie Rechnung",
     "newSalesOrder": "Kundenauftrag",
     "activeOrders": "Offene Aufträge",
     "orderHistory": "Auftragshistorie",

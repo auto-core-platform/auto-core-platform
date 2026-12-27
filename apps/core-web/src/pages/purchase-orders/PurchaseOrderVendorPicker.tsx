@@ -6,19 +6,20 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { readRecentVendorIds } from './recent-vendors'
 import { useVendorHighlight } from './useVendorHighlight'
+import { createVendorSearchFilter } from './vendor-search-match'
 
 const ALL_BRANDS = 'all'
 const RECENT_PREFIX = 'recent-'
 
-/** Substring match (case-insensitive) on name, account number and brands; the cmdk default scoring is fuzzy. */
-function vendorSearchFilter(_value: string, search: string, keywords: string[] = []): number {
-  const needle = search.trim().toLowerCase()
-  if (!needle) return 1
-  return keywords.some((keyword) => keyword.toLowerCase().includes(needle)) ? 1 : 0
-}
-
 function vendorBrands(vendor: Vendor): Brand[] {
   return vendor.supportedBrands ?? []
+}
+
+/** What the search looks at: name, account number, our customer number there and brands. */
+function vendorKeywords(vendor: Vendor): string[] {
+  return [vendor.name, vendor.account_number, vendor.own_customer_number, ...vendorBrands(vendor).map((brand) => brand.name)].filter(
+    (value): value is string => Boolean(value),
+  )
 }
 
 /** Only brands that have at least one vendor, so the filter never leads to an empty list. */
@@ -43,7 +44,7 @@ function VendorRow({
   return (
     <CommandItem
       value={`${prefix}${vendor.id}`}
-      keywords={[vendor.name, vendor.account_number ?? '', ...brandNames]}
+      keywords={vendorKeywords(vendor)}
       onSelect={() => onPick(vendor)}
       className="min-h-11 flex-col items-start gap-0.5"
     >
@@ -115,6 +116,8 @@ export function PurchaseOrderVendorPicker({
     [recentIds, visible],
   )
 
+  const searchFilter = useMemo(() => createVendorSearchFilter(visible.map(vendorKeywords)), [visible])
+
   // One row carries the highlight: the "recently used" one if the vendor is listed twice.
   const selectedRow = recent.some((vendor) => vendor.id === selectedVendorId) ? `${RECENT_PREFIX}${selectedVendorId}` : selectedVendorId
   const { search, setSearch, highlighted, onHighlight, listRef, onKeyDown } = useVendorHighlight(
@@ -130,7 +133,7 @@ export function PurchaseOrderVendorPicker({
   return (
     <div className="space-y-3">
       <BrandFilter brands={brands} value={brandFilter} onChange={setBrandFilter} />
-      <Command className="rounded-md border" label={t('purchaseOrders.create.searchLabel')} filter={vendorSearchFilter} value={highlighted} onValueChange={onHighlight} onKeyDown={onKeyDown} aria-disabled={disabled}>
+      <Command className="rounded-md border" label={t('purchaseOrders.create.searchLabel')} filter={searchFilter} value={highlighted} onValueChange={onHighlight} onKeyDown={onKeyDown} aria-disabled={disabled}>
         <CommandInput
           ref={searchRef}
           value={search}

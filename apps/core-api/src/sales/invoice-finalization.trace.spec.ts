@@ -117,6 +117,7 @@ describe('InvoiceFinalizationService span', () => {
   });
 
   const inventoryValuationService = {
+    lockForCostDecision: jest.fn(async () => undefined),
     prepareAndLockBatch: jest.fn(async () => ({
       stampedCostBasisByIndex: [],
       commit: jest.fn(async () => undefined),

@@ -16,6 +16,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import type { SalesOrderLineReduction } from '../helpers/sales-order-update.helpers.js';
 import {
+  lockOrderForStock,
   releaseOrderReservations,
   syncOrderReservations,
 } from '../helpers/sales-order-reservation.helpers.js';
@@ -102,6 +103,7 @@ export class SalesPickService {
           message: 'Only lines with an article can be picked.',
         });
       }
+      await lockOrderForStock(tx, scope.tenantId, order.id);
       await this.lockLines(tx, scope, [item.id]);
       // An invoice finalized while this pick waited for the line lock closes the order.
       await this.loadOpenOrder(tx, scope, order.id);
@@ -156,6 +158,7 @@ export class SalesPickService {
       if (items.length !== lineIds.length) {
         throw new NotFoundException('Sales order item not found');
       }
+      await lockOrderForStock(tx, scope.tenantId, orderId);
       await this.lockLines(tx, scope, lineIds);
       // An invoice finalized while this request waited for the line locks closes the order.
       await this.loadOpenOrder(tx, scope, orderId);
@@ -205,6 +208,13 @@ export class SalesPickService {
       sourceLocationId: string;
     },
   ): Promise<void> {
+    // The order row before the line, as every pick takes them; a line never changes its order.
+    const line = await tx.salesOrderItem.findFirst({
+      where: { id: received.salesOrderItemId, tenant_id: scope.tenantId },
+      select: { sales_order_id: true },
+    });
+    if (!line) return;
+    await lockOrderForStock(tx, scope.tenantId, line.sales_order_id);
     await this.lockLines(tx, scope, [received.salesOrderItemId]);
     const item = await tx.salesOrderItem.findFirst({
       where: {
@@ -341,6 +351,7 @@ export class SalesPickService {
         select: { id: true, site_id: true },
       });
       if (!order) throw new NotFoundException('Sales order not found');
+      await lockOrderForStock(tx, scope.tenantId, order.id);
       const lines = await tx.salesOrderItem.findMany({
         where: {
           sales_order_id: order.id,

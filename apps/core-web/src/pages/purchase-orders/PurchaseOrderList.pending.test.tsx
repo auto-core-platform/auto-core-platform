@@ -231,6 +231,19 @@ describe('PurchaseOrderList create behind a pending row (ADR-0036 R1)', () => {
   )
 })
 
+describe('PurchaseOrderList search hit (AUT-3296)', () => {
+  it('names why a hit matches, and nothing on a row without a reason', async () => {
+    orders = [
+      { ...confirmed, search_match: 'LS-4711' },
+      { ...confirmed, id: 'po-2', order_number: 'PO-10' },
+    ] as (typeof confirmed)[]
+    renderList()
+
+    expect(await screen.findAllByText('Treffer: LS-4711', undefined, { timeout: 3000 })).not.toHaveLength(0)
+    expect(screen.getByRole('row', { name: /PO-10/ })).not.toHaveTextContent('Treffer:')
+  })
+})
+
 describe('PurchaseOrderList supplier hint (AUT-3294)', () => {
   it('WHEN a sent order changed and the vendor was not told THEN the row says so', async () => {
     orders = [{ ...confirmed, status: 'SENT', supplier_change_pending: true } as typeof confirmed]
