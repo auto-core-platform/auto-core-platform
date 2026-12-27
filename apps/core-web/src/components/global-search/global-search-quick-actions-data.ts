@@ -1,6 +1,6 @@
 import { ArrowRightLeft, CalendarPlus, CalendarSearch, CircleDot, ClipboardList, FileText, Car, ListTodo, Package, PackageCheck, PackageSearch, PackagePlus, PhoneCall, ReceiptText, Truck, UserPlus, Wrench } from 'lucide-react'
 import { canAny, type Access } from '@/access/access'
-import { canCreateCustomer, canCreateStaffTask, canCreatePurchaseBill, canCreatePurchaseOrder, canReceiveWithoutOrder, canReceivePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateVehicle, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
+import { canCreateCustomer, canCreateStaffTask, canCreatePurchaseBill, canCreatePurchaseOrder, canReceiveWithoutOrder, canReceivePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateVehicle, canCreateWorkshopEntry, canEditInventoryItems, canOpenVehicleStock } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
@@ -95,6 +95,14 @@ export function getGlobalSearchQuickActionSections(
       description: i18n.t('nav:globalSearch.quickActions.createVehicle.description'),
       keywords: createKeywords,
       isAllowed: canCreateVehicle,
+    },
+    {
+      href: APP_ROUTE_PATHS.vehicleStockPurchaseNew,
+      icon: Car,
+      label: i18n.t('nav:globalSearch.quickActions.buyVehicle.label'),
+      description: i18n.t('nav:globalSearch.quickActions.buyVehicle.description'),
+      keywords: i18n.t('nav:globalSearch.quickActions.buyVehicle.keywords'),
+      isAllowed: canOpenVehicleStock,
     },
     {
       href: '/sales-orders/new',

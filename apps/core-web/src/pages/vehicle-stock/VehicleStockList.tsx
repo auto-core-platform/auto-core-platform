@@ -357,6 +357,8 @@ export default function VehicleStockList() {
         columnFilters={columnFilters}
         setColumnFilters={setColumnFilters}
         searchPlaceholder={t('stockList.searchPlaceholder')}
+        suggestionType="stock_vehicle"
+        suggestionsApplySearch
         rowBehaviour={{
           onRowClick: (row) => navigate(stockRowPath(row)),
           onRowPrefetch: (row) => {

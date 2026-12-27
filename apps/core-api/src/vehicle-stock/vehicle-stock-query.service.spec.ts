@@ -664,7 +664,9 @@ describe('VehicleStockQueryService', () => {
         ],
       });
       expect(vehicleWhere.OR).toContainEqual({
-        reserved_for_customer: { AND: [term('Eva'), term('Huber')] },
+        AND: ['Eva', 'Huber'].map((word) => ({
+          OR: expect.arrayContaining([{ reserved_for_customer: term(word) }]),
+        })),
       });
       expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
     });
