@@ -17,13 +17,25 @@ function Figure({ label, value, warning }: { label: string; value: string; warni
   )
 }
 
+/** Margin on the average while stock is on hand, else on the item's purchase price. */
+function MarginFigure({ average, item }: { average: number | null; item: Item }) {
+  const { t } = useTranslation('inventory')
+  const onStock = average !== null
+  const margin = marginOf(average ?? item.cost_price ?? 0, item.price)
+  return (
+    <Figure
+      label={t(onStock ? 'costSummary.marginAverage' : 'costSummary.marginCost')}
+      value={margin?.margin == null ? '–' : formatPercent(margin.margin)}
+      warning={margin?.belowCost ? t(onStock ? 'priceMargin.belowAverage' : 'priceMargin.belowCost') : null}
+    />
+  )
+}
+
+const money = (amount: string | null) => (amount === null ? '–' : formatCurrency(Number(amount)))
+
 function CostSummaryList({ summary, item }: { summary: InventoryCostSummary; item: Item }) {
   const { t } = useTranslation('inventory')
-  const average = stockAverageOf(summary)
-  const margin = marginOf(average ?? item.cost_price ?? 0, item.price)
-  const money = (amount: string | null) => (amount === null ? '–' : formatCurrency(Number(amount)))
   const last = summary.last_purchase
-  const warningKey = average === null ? 'priceMargin.belowCost' : 'priceMargin.belowAverage'
   return (
     <dl data-testid="cost-summary" className="grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-4">
       <Figure label={t('costSummary.average')} value={money(summary.average_unit_cost)} />
@@ -32,11 +44,7 @@ function CostSummaryList({ summary, item }: { summary: InventoryCostSummary; ite
         value={last ? `${money(last.unit_cost)} · ${formatDate(last.booked_at)}` : '–'}
       />
       <Figure label={t('costSummary.stockValue')} value={money(summary.stock_value)} />
-      <Figure
-        label={t(average === null ? 'costSummary.marginCost' : 'costSummary.marginAverage')}
-        value={margin?.margin == null ? '–' : formatPercent(margin.margin)}
-        warning={margin?.belowCost ? t(warningKey) : null}
-      />
+      <MarginFigure average={stockAverageOf(summary)} item={item} />
     </dl>
   )
 }

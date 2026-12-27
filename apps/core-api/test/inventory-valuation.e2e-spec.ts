@@ -18,7 +18,7 @@ import { WorkshopKpiReportsService } from '../src/workshop/workshop-kpi-reports.
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
-  createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -1180,28 +1180,15 @@ describe('Inventory Valuation (e2e)', () => {
         role: TenantMemberRole.OWNER,
       };
       // SALES is the only other role that may open an article (stock.read).
-      const role = 'SALES';
-      const bearer = await createMemberBearer(
+      // SALES is the only other role that may open an article (stock.read).
+      const bearer = await createSiteMemberBearer(
         basePrisma,
         app.get(AuthService),
         tenant,
-        role,
+        'SALES',
+        defaultSiteId,
       );
-      const member = await basePrisma.user.findFirstOrThrow({
-        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
-      });
-      await basePrisma.user.update({
-        where: { id: member.id },
-        data: { active_site_id: defaultSiteId },
-      });
-      await prisma.siteMembership.create({
-        data: {
-          tenant_id: tenantId,
-          user_id: member.id,
-          site_id: defaultSiteId,
-          is_active: true,
-        },
-      });
+
       const res = await itemDetail(item.id, bearer).expect(200);
       expect(res.body.sku).toBe('SKU-COST-ROLE');
       expect(res.body).not.toHaveProperty('cost_summary');
