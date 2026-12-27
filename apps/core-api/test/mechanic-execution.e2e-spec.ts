@@ -584,8 +584,8 @@ describe('Mechanic Execution Engine (e2e)', () => {
         .send({ command_id: commandId, safety_defect: true })
         .expect(201);
 
-    const first = await send('51500000-0000-4000-8000-000000003197');
-    await send('51500000-0000-4000-8000-000000003198');
+    const first = await send('51500000-0000-4000-8000-0000000a3197');
+    await send('51500000-0000-4000-8000-0000000b3197');
 
     const rows = await prisma.workshopSafetyDefect.findMany({
       where: { tenant_id: tenantId, workshop_task_id: safetyTaskId },
