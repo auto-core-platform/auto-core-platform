@@ -17,7 +17,7 @@ import { LegacyNumbers } from '@/components/LegacyNumbers'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehicleGewaehrleistungSection } from '@/components/vehicles/VehicleGewaehrleistungSection'
 import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSection'
-import { VIN_LENGTH, normalizeVin, vinProblem } from '@/components/vehicles/vehicle-vin'
+import { VIN_LENGTH, isShortVin, normalizeVin, vinMessageKey, vinProblem } from '@/components/vehicles/vehicle-vin'
 import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
 import { PickerlAnnualField } from '@/components/vehicles/PickerlAnnualField'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
@@ -106,9 +106,13 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
   const requiredText = z.string().trim().min(1, t('detail.requiredText'))
   // Same check as the create dialog, before anything is sent.
   const vinSchema = z.string().superRefine((value, ctx) => {
-    const problem = vinProblem(value)
-    if (problem) ctx.addIssue({ code: 'custom', message: t(problem === 'charset' ? 'dialog.vinCharset' : 'dialog.vinLength') })
+    const problem = vinProblem(value, vehicle.year)
+    if (problem) ctx.addIssue({ code: 'custom', message: t(vinMessageKey(problem, vehicle.year)) })
   })
+  const describeVin = (draft: string) => {
+    const counter = t('dialog.vinCount', { count: normalizeVin(draft).length, max: VIN_LENGTH })
+    return isShortVin(draft, vehicle.year) ? `${counter} · ${t('dialog.vinShort')}` : counter
+  }
   return [
     {
       field: 'year',
@@ -155,7 +159,7 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
       ariaLabel: t('detail.aria.vin'),
       wide: true,
       schema: vinSchema,
-      describeDraft: (draft) => t('dialog.vinCount', { count: normalizeVin(draft).length, max: VIN_LENGTH }),
+      describeDraft: describeVin,
     },
     {
       field: 'plate',

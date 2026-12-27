@@ -20,10 +20,20 @@ import {
   VEHICLE_IDENTITY_RESET,
   createIdentityInputFingerprint,
   normalizeVehicleIdentityValue,
+  normalizeVehicleVin,
   stripVehicleIdentityResolutionState,
 } from './vehicle-identity.util.js';
 
 const MAX_IDENTITY_TRANSACTION_ATTEMPTS = 2;
+
+/** AUT-3647: data providers only know 17-character VINs, not the short chassis numbers of old vehicles. */
+function assertProviderVin(vin: string | null): void {
+  if (normalizeVehicleVin(vin)?.length !== 17) {
+    throw new BadRequestException(
+      'Identity resolution needs a 17-character VIN',
+    );
+  }
+}
 
 @Injectable()
 export class VehicleIdentityService {
@@ -58,6 +68,8 @@ export class VehicleIdentityService {
         'Vehicle VIN is required for identity resolution',
       );
     }
+
+    assertProviderVin(originalVin);
 
     const originalPlate = vehicle.plate;
     const previousResolutionGeneration =

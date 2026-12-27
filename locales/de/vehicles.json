@@ -388,6 +388,8 @@
     "vin": "FIN",
     "openExisting": "Fahrzeug öffnen",
     "vinLength": "Die FIN muss 17 Zeichen haben.",
+    "vinLengthShort": "Die FIN braucht 5 bis 17 Zeichen.",
+    "vinShort": "Kurze Fahrgestellnummer, bitte prüfen",
     "vinCharset": "FIN enthält unerlaubte Buchstaben (I, O, Q).",
     "vinCount": "{{count}}/{{max}} Zeichen",
     "engineCode": "Motorcode",

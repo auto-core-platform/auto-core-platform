@@ -159,6 +159,25 @@ describe('vehicle-propose (AUT-614)', () => {
   });
 
   describe('VIN validation and plate normalization', () => {
+    it('proposes a short VIN for a vehicle built before 1981 with a check hint (AUT-3647)', async () => {
+      const prisma = createMockPrisma();
+      const payload = await enrichVehicleCreateProposal(
+        { prisma: prisma as never, tenantId: TENANT_ID },
+        {
+          make: 'Porsche',
+          model: '911',
+          year: 1968,
+          vin: '8113456',
+          idempotency_key: 'k-oldtimer',
+        },
+      );
+
+      expect(payload.fields.vin).toBe('8113456');
+      expect(payload.warnings).toEqual([
+        'Short chassis number; verify it manually',
+      ]);
+    });
+
     it('rejects an invalid 17-char VIN format', async () => {
       const prisma = createMockPrisma();
       await expect(

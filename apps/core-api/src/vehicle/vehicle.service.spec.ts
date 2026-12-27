@@ -250,6 +250,7 @@ describe('VehicleService', () => {
         id: true,
         vin: true,
         plate: true,
+        year: true,
         identity_resolution_generation: true,
         identity_resolution_token: true,
       },

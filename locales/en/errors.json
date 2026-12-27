@@ -1899,7 +1899,7 @@
     "VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS": "The refund of this claim is already recorded.",
     "VEHICLE_VALIDATION_FAILED": "Some fields are invalid.",
     "VEHICLE_VIN_DUPLICATE": "This VIN belongs to {{existingVehicleLabel}}.",
-    "VEHICLE_VIN_INVALID": "The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).",
+    "VEHICLE_VIN_INVALID": "The VIN must have 17 characters, 5 to 17 if built before 1981 (A–Z without I, O, Q, and 0–9).",
     "VEHICLE_WARRANTY_DUE_FILTER_INVALID": "Choose either “ends within” or “expired within”, not both.",
     "VEHICLE_WORK_ACCOUNT_MISSING": "The contra account for own preparation work is missing in the export profile.",
     "VEHICLE_YEAR_OUT_OF_RANGE": "Build year must be between 1900 and next year.",
