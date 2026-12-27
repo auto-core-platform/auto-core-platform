@@ -13,7 +13,7 @@
 
 > **Echtbetrieb noch nicht möglich.** Jede deutsche Kasse wird derzeit als **Testumgebung** angelegt. ACP hat noch keinen Weg, sie auf den Echtbetrieb umzustellen. In einem produktiven ACP nimmt eine solche Kasse nur in einem als Test markierten Mandanten Zahlungen an, und jeder Beleg trägt „TEST – kein gültiger Beleg“. Für echte Umsätze darf diese Dokumentation erst verwendet werden, wenn der Echtbetrieb freigeschaltet und die Vorlage darauf angepasst ist.
 
-Die Vorlage folgt der Gliederung der GoBD: allgemeine Beschreibung, Anwenderdokumentation, technische Systemdokumentation und Betriebsdokumentation. Der Text ist für ACP neu geschrieben. Die kostenlose Muster-Verfahrensdokumentation zur Kassenführung des DFKA ([dfka.net](https://dfka.net/unsere-themen/muster-vd-kasse/)) wurde **nicht** übernommen, weil keine offene Lizenz für sie festgestellt wurde. Sie kann als Prüfliste dienen.
+Die Vorlage folgt der Gliederung der GoBD: allgemeine Beschreibung, Anwenderdokumentation, technische Systemdokumentation und Betriebsdokumentation. Der Text ist für ACP neu geschrieben. Die kostenlose Muster-Verfahrensdokumentation zur Kassenführung des DFKA ([dfka.net](https://dfka.net/unsere-themen/muster-vd-kasse/)) wurde **nicht** übernommen, weil keine offene Lizenz für sie festgestellt wurde; ihre Nutzungsbedingungen wurden nicht gelesen. Sie kann als Prüfliste dienen.
 
 ## 1. Unternehmen und Verantwortliche
 
@@ -131,7 +131,9 @@ Eigener Ablauf zur Identifizierung und Dokumentation: «AUSFÜLLEN: wer, wie, wo
 
 ### 5.4 Beleg
 
-Für jede Buchung mit Signaturpflicht speichert ACP die Belegdaten. Nach dem Kassieren zeigt ACP den Schritt **Beleg**:
+ACP speichert Belegdaten für Rechnungszahlungen, alte Rechnungen (Zahlung und Auszahlung), Auszahlungen von Kundenguthaben und die Berichtigungen dieser Buchungen. **Geld bewegen**, **Ausgabe**, **Sonstige Einnahme**, **Privat** und die **Kassendifferenz** werden signiert, haben aber **keinen** druckbaren ACP-Beleg. Eigenbelege dafür: «AUSFÜLLEN: welche Vorgänge, wer unterschreibt, Ablage»
+
+Nach dem Kassieren zeigt ACP den Schritt **Beleg**:
 
 - **Bon drucken** oder **A4 drucken**; ab dem zweiten Druck steht „Kopie“ auf dem Beleg.
 - **Kunde will Beleg elektronisch**: per **E-Mail** an die hinterlegte Adresse des Rechnungskunden (nur wenn der E-Mail-Versand eingerichtet ist) oder **QR-Code zeigen**. Der QR-Code enthält die Signaturdaten der TSE, **nicht** den Beleg selbst.
@@ -143,6 +145,12 @@ Den Schritt erzwingt nur die Bildschirmmaske. Nach Neuladen der Seite, nach „B
 Eigene Regel zur Belegausgabe: «AUSFÜLLEN: z. B. immer drucken und übergeben; E-Mail nur mit Einwilligung; QR-Code allein genügt nicht»
 
 Der Beleg enthält: Name, Anschrift, Steuernummer oder USt-IdNr., Belegnummer, Datum, Beginn und Ende, Kasse, Bedienung, je Rechnung Nummer, Datum und Betrag mit Hinweis auf die Umsatzsteuer der Rechnung, Zahlarten, gegebenes Bargeld und Rückgeld sowie Transaktionsnummer, Signaturzähler, Seriennummern von Kasse und TSE, Prüfwert und QR-Code.
+
+### 5.5 Anzahlungen
+
+ACP hat in der Kasse **keinen eigenen Anzahlungsvorgang**. Eine **Anzahlungsrechnung** kann aber wie jede offene Rechnung über **Kassieren** bezahlt werden. ACP zeichnet das als `Forderungsaufloesung` im Feld 0 % auf und zeigt dabei keinen Hinweis. Ob das so zulässig ist, ist offen (Abschnitt 14).
+
+Regel im Haus: «AUSFÜLLEN: Anzahlungen nur per Überweisung, oder Anzahlungsrechnung an der Kasse kassieren; wer darf das, auch bei Differenzbesteuerung»
 
 ## 6. Korrekturen
 
@@ -161,7 +169,7 @@ Unter **Finanzen → Kassenbuch**. ACP lässt weder den Sollbestand der Kasse no
 
 | Vorgang | Ablauf | Signiert |
 |---|---|---|
-| **Geld bewegen** (Wechselgeld, Bank, Safe, andere Kasse) | Richtung, Ziel oder Herkunft, Betrag | ja |
+| **Geld bewegen** (Wechselgeld, Bank, Safe, andere Kasse) | Richtung, Ziel oder Herkunft, Betrag; „Andere Kasse“ nur als Ziel („Aus der Kasse“) | ja |
 | **Ausgabe erfassen** | Zweck, USt-Satz laut Beleg, Betrag, Beleg als PDF oder Foto (Pflicht) | ja |
 | **Sonstige Einnahme** | Grund, Betrag; nie für eine Rechnung, einen Verkauf oder eine Anzahlung | ja |
 | **Privat** (nur mit Privatinhaber) | Einlage oder Entnahme | ja |
@@ -204,7 +212,7 @@ Ist die Kasse nicht eingerichtet oder antwortet die TSE mit der falschen Umgebun
 ### 9.2 ACP oder Internet nicht erreichbar
 
 1. Belege von Hand schreiben, fortlaufend nummeriert: «AUSFÜLLEN: Block, Aufbewahrungsort»
-2. Danach jede Rechnungszahlung über **Kassieren → Papierbeleg nacherfassen** eingeben: Papierbelegnummer, Zeit auf dem Beleg, Beginn, Ende und Grund des Ausfalls. Die Buchung zählt zum laufenden Zeitraum und wird jetzt signiert; die ursprünglichen Angaben bleiben gespeichert und stehen im Export.
+2. Danach jede Rechnungszahlung über **Kassieren → Papierbeleg nacherfassen** eingeben: Papierbelegnummer, Zeit auf dem Beleg, Beginn, Ende und Grund des Ausfalls. Die Buchung zählt zum laufenden Zeitraum und wird jetzt signiert. Papierbelegnummer, Belegzeit und Grund stehen im Export; Beginn und Ende des Ausfalls werden nur in ACP gespeichert und nirgends angezeigt, deshalb im Ausfallprotokoll festhalten.
 3. Für andere Bewegungen (Ausgabe, Geld bewegen, alte Rechnung) gibt es **keine** Nacherfassung: normal buchen und Papierbelegnummer, Zeit und Ausfall im Grund bzw. Zweck vermerken. Wo es kein solches Feld gibt, im eigenen Ausfallprotokoll festhalten.
 
 ### 9.3 Drucker defekt
@@ -223,7 +231,7 @@ Nach dem Zurückspielen einer Sicherung darf eine Kasse, die nach dem Sicherungs
 
 ### 10.1 Übertragung der Abschlüsse
 
-Ein Hintergrundauftrag überträgt jeden Abschluss an die DSFinV-K-Schnittstelle des Anbieters. Abgelehnte oder noch nicht übertragene Abschlüsse stehen unter **Einstellungen → Kassen**; Inhaber und Administratoren können **Erneut senden**.
+Ein Hintergrundauftrag überträgt jeden Abschluss an die DSFinV-K-Schnittstelle des Anbieters. **Einstellungen → Kassen** zeigt nur abgelehnte Abschlüsse und fehlgeschlagene Übertragungsversuche. **Eine leere Seite beweist die Übertragung nicht:** Läuft der Auftrag nicht oder bleibt der Anbieter bei der Prüfung stehen, erscheint nichts. **Erneut senden** (Inhaber, Administratoren) gibt es nur für abgelehnte Abschlüsse. Ob der Auftrag läuft, bestätigt der Betreiber (Abschnitt 10.3).
 
 Kontrolle (wer, wie oft): «AUSFÜLLEN: …»
 
@@ -233,7 +241,7 @@ Kontrolle (wer, wie oft): «AUSFÜLLEN: …»
 
 ### 10.3 Monatsarchiv
 
-Ein Hintergrundauftrag legt für den Vormonat den TSE-Export und die DSFinV-K-Datei mit Prüfsumme in der ACP-Datenbank ab, außerdem vor dem Außerbetriebnehmen einer TSE. Fehler werden nur auf der Seite **Kassen** angezeigt. Läuft der Auftrag einen ganzen Monat nicht, wird dieser Monat nicht nachgeholt und es erscheint keine Warnung. Der Anbieter hält die Daten nur drei Monate.
+Ein Hintergrundauftrag legt im Folgemonat einen vollständigen TSE-Export (ohne Zeitraumfilter) und die DSFinV-K-Datei des Vormonats mit Prüfsumme in der ACP-Datenbank ab, außerdem vor dem Außerbetriebnehmen einer TSE. Fehler werden nur auf der Seite **Kassen** angezeigt. Läuft der Auftrag einen ganzen Monat nicht, wird die DSFinV-K-Datei dieses Monats nicht nachgeholt und es erscheint keine Warnung; ein späterer TSE-Export kann den Monat noch enthalten, solange der Anbieter die Daten hat. Der Anbieter hält die Daten nur drei Monate.
 
 | Kontrolle | Eintrag |
 |---|---|
@@ -248,7 +256,11 @@ Aufbewahrung von Papierbelegen, Voucher-Originalen, Zählprotokollen, Terminalbe
 
 ### 10.5 Buchhaltung
 
-Kassenbewegungen und Abschlüsse stehen **nicht** im Buchhaltungsexport von ACP. Übergabe an die Buchhaltung (z. B. gedruckte Abschlüsse, wer bucht wann): «AUSFÜLLEN: …»
+Kassenbewegungen und Abschlüsse stehen **nicht** im Buchhaltungsexport von ACP, auch nicht die Bar- und Kartenzahlungen von Rechnungen.
+
+**Ausnahme: an der Kasse ausgezahlte Kundenguthaben.** Ist im Buchhaltungsexport ACP als Quelle der Kundenzahlungen eingestellt (nicht der Kontoauszug), können diese Auszahlungen dort **gegen das Bank- oder Verrechnungskonto** erscheinen. Sie dürfen dann nicht ein zweites Mal aus dem Abschluss gebucht werden, und das Gegenkonto ist zu prüfen.
+
+Übergabe an die Buchhaltung (z. B. gedruckte Abschlüsse, wer bucht wann, Umgang mit ausgezahlten Guthaben): «AUSFÜLLEN: …»
 
 ## 11. Technik, Datensicherheit und Kontrolle
 
@@ -267,8 +279,8 @@ Folgendes gibt es in ACP nicht. Den eigenen Ersatz beschreiben, wo er gebraucht 
 | Thema | Folge | Eigenes Verfahren |
 |---|---|---|
 | Echtbetrieb einer deutschen Kasse | Siehe Hinweis am Anfang | entfällt |
-| Anzahlungen in der Kasse | Per Überweisung; nie als „Sonstige Einnahme“. ACP weist darauf hin, sperrt es aber nicht | «AUSFÜLLEN» |
-| Buchhaltungsexport der Kasse | Abschnitt 10.5 | «AUSFÜLLEN» |
+| Eigener Anzahlungsvorgang in der Kasse | Nie als „Sonstige Einnahme“ (ACP weist darauf hin, sperrt es aber nicht). Anzahlungsrechnungen: Abschnitt 5.5 | «AUSFÜLLEN» |
+| Buchhaltungsexport der Kasse | Abschnitt 10.5; Ausnahme: ausgezahlte Kundenguthaben können im Export erscheinen (Bank- oder Verrechnungskonto), nicht doppelt buchen | «AUSFÜLLEN» |
 | Anbindung von Kartenterminal, Kassenlade, Münzautomat | Beträge werden von Hand erfasst | «AUSFÜLLEN» |
 | Gutscheine, Fremdwährung, Verkauf ohne Rechnung | Verkäufe erst als Rechnung erfassen | «AUSFÜLLEN» |
 | Ausfallliste, Benachrichtigungen bei TSE- oder Archivfehlern, Warnung vor Ablauf des TSE-Zertifikats | Selbst kontrollieren (Abschnitte 3, 9 und 10) | «AUSFÜLLEN» |
@@ -284,6 +296,7 @@ Folgendes gibt es in ACP nicht. Den eigenen Ersatz beschreiben, wo er gebraucht 
 Die Kasse wurde ohne steuerliche Prüfung gebaut. Vor dem Einsatz mindestens klären:
 
 - [ ] Zahlung einer Rechnung als `Forderungsaufloesung`, auch wenn Rechnung und Zahlung in einem Zug am Tresen entstehen; Erstattungen.
+- [ ] Anzahlungen an der Kasse, besonders bei differenzbesteuerten Fahrzeugen (ADR-0057).
 - [ ] Aufbewahrungsfristen und Zugriff bei einer Außenprüfung.
 - [ ] Ob jeder Arbeitsplatz mit Browser als meldepflichtige Kasse gilt.
 - [ ] Cloud-TSE bei einer Kasse im Browser; schriftliche Aussage des Anbieters.
