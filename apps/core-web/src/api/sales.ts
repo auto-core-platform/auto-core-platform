@@ -201,15 +201,18 @@ const INVOICE_OFFSET_PAGE_SIZE = 100
 const INVOICE_OFFSET_MAX_PAGES = 20
 
 /** `scopeDigest`: the invoice list's scope gate (its own key, so a detail entry `[...all, id]` is never shadowed). */
-export function useInvoices(options?: { enabled?: boolean; scopeDigest?: string }) {
+export function useInvoices(options?: { enabled?: boolean; scopeDigest?: string; search?: string }) {
     const scopeDigest = options?.scopeDigest
+    const search = options?.search
+    const searchParam = search ? `&search=${encodeURIComponent(search)}` : ''
+    const unpagedKey = [...invoiceKeys.all, 'unpaged', ...(search ? [search] : [])]
     return useQuery<InvoiceListEntry[]>({
-        queryKey: scopeDigest === undefined ? invoiceKeys.all : scopedOffsetKey([...invoiceKeys.all, 'unpaged'], scopeDigest),
+        queryKey: scopeDigest === undefined && !search ? invoiceKeys.all : scopedOffsetKey(unpagedKey, scopeDigest),
         enabled: options?.enabled ?? true,
         queryFn: () => readScopedOffset(scopeDigest, async () => {
             const invoices: InvoiceListEntry[] = []
             for (let page = 1; page <= INVOICE_OFFSET_MAX_PAGES; page += 1) {
-                const response = await fetchWithAuth(`/api/sales/invoices?limit=${INVOICE_OFFSET_PAGE_SIZE}&page=${page}`, withScopeContextHeader())
+                const response = await fetchWithAuth(`/api/sales/invoices?limit=${INVOICE_OFFSET_PAGE_SIZE}&page=${page}${searchParam}`, withScopeContextHeader())
                 if (!response.ok) throw new Error('Failed to fetch invoices')
                 const rows = (await response.json()) as InvoiceListEntry[]
                 const known = new Set(invoices.map((invoice) => invoice.id))

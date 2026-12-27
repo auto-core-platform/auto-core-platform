@@ -72,6 +72,8 @@ export type DataTableCoreProps<TData extends object> = {
   emptyState?: DataTableEmptyState
   /** Entity of the list: an empty search result then offers similar records ("Meinten Sie …"). */
   suggestionType?: SearchResultType
+  /** A suggestion searches this list for its title instead of opening the record (e.g. a customer on a document list). */
+  suggestionsApplySearch?: boolean
   bulkActions?: (selectedRows: TData[], controls: DataTableBulkControls) => ReactNode
   rowBehaviour?: DataTableRowBehaviour<TData>
   pageSizeOptions?: readonly number[]
