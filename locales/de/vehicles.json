@@ -709,6 +709,14 @@
     "createAnyway": "Trotzdem anlegen",
     "saveAnyway": "Trotzdem speichern"
   },
+  "dueCase": {
+    "customer": "Kunde",
+    "contactPerson": "Ansprechperson",
+    "noContactPerson": "Keine Ansprechperson",
+    "phone": "Telefon",
+    "noPhone": "Keine Telefonnummer",
+    "vehicle": "Fahrzeug"
+  },
   "followUp": {
     "title": "Nachfassen",
     "action": "Nachfassen",

@@ -4,6 +4,7 @@ import type { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-l
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 import { useTranslation } from 'react-i18next'
 import { formatDateUtcMedium, localeCompareDisplay } from '@/lib/format'
+import { companyContactPerson } from '@/lib/format-customer-name'
 import { matchesDueSearch, type DueSearchFields } from './gewaehrleistung-due-search'
 
 function formatDueDate(value: string) {
@@ -35,6 +36,7 @@ export type DueRow = {
   vehicleDetail: string
   searchFields: DueSearchFields
   customer: string
+  contactPerson: string | null
   customerId: string | null
   phone: string
   phoneConsentAllowed: boolean
@@ -104,6 +106,7 @@ export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, not
     vehicleDetail: `${row.vehicle.make} ${row.vehicle.model} · ${row.vehicle.year}`,
     searchFields: dueSearchFields(row),
     customer: customerName(row) || emDash,
+    contactPerson: companyContactPerson(row.customer),
     customerId: row.customer_id || null,
     phone: row.customer.phone ?? '',
     phoneConsentAllowed: row.phone_consent_allowed,

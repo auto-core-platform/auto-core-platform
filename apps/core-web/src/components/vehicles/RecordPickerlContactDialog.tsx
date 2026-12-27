@@ -91,6 +91,8 @@ type RecordPickerlContactDialogProps = {
   vehicleId: string
   plate: string
   phoneConsentAllowed: boolean
+  /** Who is being contacted, shown above the fields. */
+  summary?: React.ReactNode
   open: boolean
   /** A successful save closes the dialog and passes the chosen result along; cancelling passes none. */
   onOpenChange: (open: boolean, savedOutcome?: Outcome | typeof OUTCOME_NONE) => void
@@ -145,6 +147,7 @@ export function RecordPickerlContactDialog({
   vehicleId,
   plate,
   phoneConsentAllowed,
+  summary,
   open,
   onOpenChange,
 }: RecordPickerlContactDialogProps) {
@@ -191,6 +194,7 @@ export function RecordPickerlContactDialog({
         </DialogHeader>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          {summary}
           <div className="space-y-2">
             <Label htmlFor="pickerl-contact-channel">
               {t('vehicles:pickerlDue.contactDialog.channel')}

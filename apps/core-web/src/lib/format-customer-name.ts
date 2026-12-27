@@ -9,6 +9,14 @@ export type CustomerNameParts = {
   lastName?: string | null
 }
 
+/** Contact person of a business customer: null for private customers, '' when the company names none. */
+export function companyContactPerson(customer: CustomerNameParts | null | undefined): string | null {
+  if (customer?.type !== 'COMPANY') return null
+  const first = customer.first_name ?? customer.firstName ?? ''
+  const last = customer.last_name ?? customer.lastName ?? ''
+  return `${first} ${last}`.trim()
+}
+
 /** One customer name everywhere: company name for business customers, otherwise "Vorname Nachname". '' when unknown. */
 export function formatCustomerName(customer: CustomerNameParts | null | undefined): string {
   if (!customer) return ''
