@@ -5010,6 +5010,8 @@ model VehiclePurchase {
   key_number                  String?
   registration_certificate_no String?
   first_registration_date     DateTime?                      @map("first_registration_date") @db.Date
+  /// AUT-3604: §57a sticker month (YYYY-MM) read at the purchase; the receipt writes it to the vehicle's records.
+  pickerl_valid_until         String?                        @db.VarChar(7)
   fuel_type                   String?                        @map("fuel_type")
   power_kw                    Int?                           @map("power_kw")
   purchase_price              Decimal                        @db.Decimal(12, 2)
@@ -5609,6 +5611,8 @@ model VehicleInspectionRecord {
   notes                         String?
   /// AUT-1808: the §57a workshop task this record was captured for (no FK: deleting orders must not be blocked).
   workshop_task_id              String?                       @map("workshop_task_id")
+  /// AUT-3604: the purchase whose receipt wrote this record (no FK, like the task); its cancellation removes it.
+  vehicle_purchase_id           String?                       @map("vehicle_purchase_id")
   created_by_user_id            String?                       @map("created_by_user_id")
   createdAt                     DateTime                      @default(now())
   updatedAt                     DateTime                      @updatedAt
@@ -5616,6 +5620,7 @@ model VehicleInspectionRecord {
   @@unique([tenant_id, id])
   @@unique([tenant_id, external_inspection_result_id])
   @@index([tenant_id, workshop_task_id], map: "idx_vehicle_inspection_records_workshop_task")
+  @@index([tenant_id, vehicle_purchase_id], map: "idx_vehicle_inspection_records_purchase")
   @@index([tenant_id, vehicle_id, inspected_on], map: "idx_vehicle_inspection_records_vehicle_inspected")
   @@index([tenant_id, plaketten_valid_until_year, plaketten_valid_until_month], map: "idx_vehicle_inspection_records_tenant_valid_until")
   @@map("vehicle_inspection_records")
@@ -8324,6 +8329,12 @@ enum NotificationEventType {
   VEHICLE_ARRIVAL_FINDING
   /// AUT-3196: the advisor accepted or rejected a mechanic finding; push to the mechanic who sent it.
   WORKSHOP_FINDING_DECIDED
+  /// AUT-3555: an approved stock transfer was cancelled; notice to the source site.
+  STOCK_TRANSFER_CANCELLED
+  /// AUT-3555: goods damaged, wrong or not arrived; notice to the source site.
+  STOCK_TRANSFER_DISCREPANCY
+  /// AUT-3555: goods for a workshop order were received; notice to the service advisors of the order.
+  STOCK_TRANSFER_RECEIVED
   /// AUT-3505: the one summary push of the messages a user's quiet hours held back.
   PUSH_QUIET_DIGEST
 }

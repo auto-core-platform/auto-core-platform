@@ -395,23 +395,12 @@ describe('VehicleDetail', () => {
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(d.updated))
     })
 
-    it('reports a failed regulatory save with an error toast and rethrows to the caller', async () => {
-      // The page calls `void saveRegulatoryField(patch)`, so the rethrown error surfaces as an unhandled rejection.
-      const vitestListeners = process.listeners('unhandledRejection')
-      const unhandled = vi.fn()
-      process.removeAllListeners('unhandledRejection')
-      process.on('unhandledRejection', unhandled)
-      try {
-        mutateAsync.mockRejectedValue(new Error('boom'))
-        renderVehicle()
-        fireEvent.click(screen.getByRole('button', { name: 'regulatory-change' }))
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(d.updateFailed))
-        await waitFor(() => expect(unhandled).toHaveBeenCalledTimes(1))
-        expect(toast.success).not.toHaveBeenCalled()
-      } finally {
-        process.removeAllListeners('unhandledRejection')
-        vitestListeners.forEach((listener) => process.on('unhandledRejection', listener))
-      }
+    it('reports a failed regulatory save with an error toast and no unhandled rejection', async () => {
+      mutateAsync.mockRejectedValue(new Error('boom'))
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: 'regulatory-change' }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(d.updateFailed))
+      expect(toast.success).not.toHaveBeenCalled()
     })
   })
 
@@ -457,12 +446,16 @@ describe('VehicleDetail', () => {
       )
     })
 
-    it.each(['1899', '2101', '20.5', 'abc'])(
-      'rejects the invalid year %s without calling the API',
+    it.each(['1899', String(new Date().getFullYear() + 2), '20.5', 'abc', ''])(
+      'keeps the field open with the range text for the invalid year "%s", without calling the API',
       async (badYear) => {
         renderVehicle()
         await editField(d.aria.year, '2019', badYear)
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(d.invalidYear))
+        const max = String(new Date().getFullYear() + 1)
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          deVehicles.dialog.yearRange.replace('{{min}}', '1900').replace('{{max}}', max),
+        )
+        expect(screen.getByLabelText(d.aria.year)).toHaveValue(badYear)
         expect(mutateAsync).not.toHaveBeenCalled()
       },
     )

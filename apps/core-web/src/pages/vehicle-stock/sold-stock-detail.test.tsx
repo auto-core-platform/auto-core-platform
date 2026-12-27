@@ -29,12 +29,12 @@ const vehicle = {
   mileage: 21800, color: 'Schwarz', key_number: 'K-17', registration_certificate_no: 'ZB-4711',
 } as unknown as VehicleStockDetail
 
-function renderSold(overrides: Partial<VehicleSoldSale> = {}) {
+function renderSold(overrides: Partial<VehicleSoldSale> = {}, record: VehicleStockDetail = vehicle) {
   const t = i18n.getFixedT(i18n.language, 'vehicleStock')
   render(
     <MemoryRouter>
       <SoldStockDetail
-        vehicle={vehicle}
+        vehicle={record}
         sale={{ ...sale, ...overrides }}
         back={createVehicleStockDetailActions(t).back}
         runContext={{ navigate: vi.fn(), startPrep: vi.fn() }}
@@ -60,6 +60,14 @@ describe('SoldStockDetail (AUT-3598)', () => {
     expect(within(notice).getByRole('link', { name: deVehicleStock.stockDetail.sold.vehicleFile })).toHaveAttribute('href', '/vehicles/veh-1')
     expect(screen.getByText('Verkauft', { exact: true })).toBeInTheDocument()
     expect(screen.getByText('test drives of veh-1')).toBeInTheDocument()
+  })
+
+  it('WHEN a draft stayed open on the sold car THEN it is still named and linked, without offering another', () => {
+    renderSold({}, { ...vehicle, sales: [{ id: 'sale-2', sale_number: 'VS-2', status: 'DRAFT', customer: null }] })
+
+    const drafts = screen.getByTestId('stock-open-sale-drafts')
+    expect(within(drafts).getAllByRole('link')).toHaveLength(1)
+    expect(within(drafts).getByRole('link')).toHaveAttribute('href', '/vehicle-stock/sales/sale-2')
   })
 
   it('WHEN the car is sold THEN price, days until the sale and gross profit show and no stock action is offered', () => {

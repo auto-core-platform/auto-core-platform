@@ -84,6 +84,22 @@ describe('VehicleStockList paging mode', () => {
 
   afterAll(settleVirtualizerTimers)
 
+  it('flags a car with an open sale draft and offers the filter for it (AUT-3581)', async () => {
+    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
+      data: { data: [{ ...row, open_sale: { id: 'sale-1', sale_number: 'VS-2026-0007', customer_name: 'Max Mustermann' } }], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } },
+      isLoading: false,
+    })
+    renderAt('/vehicle-stock')
+
+    expect(await screen.findByTestId('stock-sale-draft-badge')).toHaveTextContent(deVehicleStock.stockList.saleDraftFilter)
+    fireEvent.click(screen.getByRole('combobox', { name: deVehicleStock.stockList.statusFilterAria }))
+    fireEvent.click(await screen.findByRole('option', { name: deVehicleStock.stockList.saleDraftFilter }))
+    expect(asMock(vehicleStockApi.useVehicleStockCursorList)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: [{ field: 'stock_status', value: 'SALE_DRAFT' }] }),
+      true,
+    )
+  })
+
   // AUT-3591: a typo offers the stored name; two equal cars are one suggestion that searches the list.
   it('WHEN a search has no hit THEN "Meinten Sie" offers the similar stock car once and searches for it', async () => {
     asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
@@ -119,6 +135,19 @@ describe('VehicleStockList paging mode', () => {
     })
     renderAt('/vehicle-stock')
     expect((await screen.findAllByText(deVehicleStock.arrival.notDeliverable)).length).toBeGreaterThan(0)
+  })
+
+  it('names an open trade-in and offers no delete for it (AUT-3586)', async () => {
+    const draft = { ...row, id: 'p-1', draft_purchase_id: 'p-1', stock_status: 'PURCHASE_DRAFT', purchase_number: 'VP-7', created_at: '2000-01-01T00:00:00.000Z' }
+    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
+      data: { data: [{ ...draft, trade_in_pending: true }], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } },
+      isLoading: false,
+    })
+    renderAt('/vehicle-stock?filter_stock_status=PURCHASE_DRAFT')
+
+    expect((await screen.findAllByText(deVehicleStock.stockList.tradeInPending)).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: deVehicleStock.stockList.draftDelete })).not.toBeInTheDocument()
+    expect(screen.queryByText(deVehicleStock.stockList.draftStale)).not.toBeInTheDocument()
   })
 
   // AUT-890/AUT-1694: only the draft filter lists purchase drafts, which the API pages by offset; "all statuses" keeps its pages.

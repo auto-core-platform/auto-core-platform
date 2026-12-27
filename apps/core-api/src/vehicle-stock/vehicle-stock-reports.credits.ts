@@ -26,6 +26,7 @@ export function marginCreditNoteSelect(tenantId: string) {
         non_revenue_total: true,
         total_gross: true,
         tax_mode: true,
+        legal_entity_id: true,
         credit_notes: {
           where: {
             tenant_id: tenantId,
@@ -86,7 +87,7 @@ export type MarginCreditEntry = Omit<
   note: Pick<MarginCreditNote, 'id' | 'credit_number' | 'date'> & {
     original_invoice: Pick<
       MarginCreditNote['original_invoice'],
-      'id' | 'invoice_number' | 'tax_mode'
+      'id' | 'invoice_number' | 'tax_mode' | 'legal_entity_id'
     >;
   };
   billCorrection?: boolean;
@@ -209,7 +210,12 @@ export function billCorrectionSelect(tenantId: string) {
       select: {
         ...creditSale.select,
         invoice: {
-          select: { id: true, invoice_number: true, tax_mode: true },
+          select: {
+            id: true,
+            invoice_number: true,
+            tax_mode: true,
+            legal_entity_id: true,
+          },
         },
       },
     },

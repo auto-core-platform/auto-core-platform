@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useCreateWorkshopOrder, useCreateWorkshopTask } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -59,6 +60,8 @@ export function StockPrepDialog({ vehicle, open, onOpenChange }: StockPrepDialog
   const navigate = useNavigate()
   const createOrder = useCreateWorkshopOrder()
   const createTask = useCreateWorkshopTask()
+  const session = useAuthSession()
+  const pickerlAvailable = selectEffectiveCapabilities(session.data)?.pickerl57a === true
   const [form, setForm] = useState<StockPrepForm>(EMPTY_STOCK_PREP_FORM)
   const [now] = useState(() => new Date())
   const pending = createOrder.isPending || createTask.isPending
@@ -94,6 +97,8 @@ export function StockPrepDialog({ vehicle, open, onOpenChange }: StockPrepDialog
         await createTask.mutateAsync({
           orderId,
           title: tScope(scope),
+          // AUT-3604: the §57a task records the new sticker when it is completed.
+          isPickerl: scope === 'pickerl' && pickerlAvailable,
         })
       }
     } catch {

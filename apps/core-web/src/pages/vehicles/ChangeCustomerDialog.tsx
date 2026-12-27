@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { Customer } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -175,7 +176,7 @@ export function ChangeCustomerDialog({
           <DialogTitle id='change-customer-title'>{t('detail.changeCustomerDialog.title')}</DialogTitle>
         </DialogHeader>
         <div className='space-y-4'>
-          <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' initialFocus />
+          <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' initialFocus quickCreate={QuickCreateCustomer} />
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
           <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} unchanged={unchanged} replacesToday={replacesToday} />
           <ReplacesTodayNotice show={replacesToday} />

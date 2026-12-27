@@ -56,6 +56,7 @@ import { SignedCopyWarning } from './PurchaseContractSignedCopy'
 import { usePurchaseTaxState } from './use-purchase-tax-state'
 import {
   clearedSellerTaxAnswer,
+  awaitsTradeInIntake,
   emptyPurchaseTax,
   purchaseTaxToPayload,
   type PurchaseTaxForm,
@@ -181,9 +182,15 @@ function buildCustomerFromExisting(existing: ExistingVehiclePurchase): Customer 
   }
 }
 
-/** Whether the stored draft can be booked into stock as the form shows it. */
-function isReceivable(isDraft: boolean, vinInStockId: unknown, invalidNumber: boolean, taxGap: unknown): boolean {
-  return isDraft && !vinInStockId && !invalidNumber && !taxGap
+/** Whether the stored draft can be booked into stock as the form shows it; a trade-in draft too (AUT-3586). */
+function isReceivable(
+  isDraft: boolean,
+  purchase: ExistingVehiclePurchase | undefined,
+  vinInStockId: unknown,
+  invalidNumber: boolean,
+  taxGap: unknown,
+): boolean {
+  return (isDraft || awaitsTradeInIntake(purchase)) && !vinInStockId && !invalidNumber && !taxGap
 }
 
 export default function VehiclePurchasePage() {
@@ -223,7 +230,7 @@ export default function VehiclePurchasePage() {
   // A trade-in purchase belongs to its sale; the server refuses edits here.
   const isTradeIn = existing?.acquisition_kind === 'TRADE_IN'
   const isDraft = !existing || (existing.status === 'DRAFT' && !isTradeIn)
-  const { business, taxGap, receiveBlockedReason } = usePurchaseTaxState(form, customer, isDraft, purchaseId)
+  const { business, taxGap, receiveBlockedReason } = usePurchaseTaxState(form, customer, isDraft, purchaseId, existing)
   const invalidNumber = hasInvalidPurchaseNumber(form)
   const onCreated = useCallback(
     (createdId: string) => {
@@ -278,8 +285,8 @@ export default function VehiclePurchasePage() {
 
   const purchaseRecord = useMemo(
     // An unclear number is not saved, so receiving would book the older stored one.
-    () => ({ id: purchaseId, isDraft: isReceivable(isDraft, vinInStockId, invalidNumber, taxGap) }),
-    [invalidNumber, isDraft, purchaseId, taxGap, vinInStockId],
+    () => ({ id: purchaseId, isDraft: isReceivable(isDraft, existing, vinInStockId, invalidNumber, taxGap) }),
+    [existing, invalidNumber, isDraft, purchaseId, taxGap, vinInStockId],
   )
   const purchaseRunContext = useMemo(() => ({ navigate, receive: guardDateSave(receiveSaved) }), [navigate, receiveSaved])
   const publishedActions = useMemo(
@@ -378,14 +385,16 @@ export default function VehiclePurchasePage() {
         ) : (
           <div className="space-y-1 text-sm">
             <span id="purchase-private-seller-label" className="text-muted-foreground">{t('purchase.privateSeller')} *</span>
-            <CustomerSearch
-              labelledBy="purchase-private-seller-label"
-              value={customer}
-              onChange={(next) => {
-                setCustomer(next)
-                setForm((current) => ({ ...current, ...clearedSellerTaxAnswer, customer_id: next?.id ?? '' }))
-              }}
-            />
+            <fieldset className="min-w-0" disabled={!isDraft}>
+              <CustomerSearch
+                labelledBy="purchase-private-seller-label"
+                value={customer}
+                onChange={(next) => {
+                  setCustomer(next)
+                  setForm((current) => ({ ...current, ...clearedSellerTaxAnswer, customer_id: next?.id ?? '' }))
+                }}
+              />
+            </fieldset>
           </div>
         )}
         <PurchaseTaxSection
@@ -473,6 +482,7 @@ export default function VehiclePurchasePage() {
           onChange={(contained_nova_amount) => setForm((current) => ({ ...current, contained_nova_amount }))}
         />
         <PurchaseRegistrationFields
+          knownVehicleId={knownVehicleId}
           form={form}
           disabled={!isDraft}
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}

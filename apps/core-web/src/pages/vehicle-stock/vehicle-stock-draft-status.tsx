@@ -25,8 +25,14 @@ export function DraftStatusCell({ row }: { row: VehicleStockRow }) {
   const age = draftAgeInDays(row.created_at)
   return (
     <span className="flex flex-col items-end gap-1 md:flex-row md:items-center" data-testid="stock-draft-status">
-      <StatusBadge status="PURCHASE_DRAFT" />
-      {age !== null && age > STALE_DRAFT_DAYS ? (
+      {row.trade_in_pending ? (
+        <Badge variant="outline" className="border-warning text-warning" data-testid="stock-trade-in-pending">
+          {t('stockList.tradeInPending')}
+        </Badge>
+      ) : (
+        <StatusBadge status="PURCHASE_DRAFT" />
+      )}
+      {!row.trade_in_pending && age !== null && age > STALE_DRAFT_DAYS ? (
         <Badge variant="outline" data-testid="stock-draft-stale-badge">
           {t('stockList.draftStale')}
         </Badge>
@@ -54,18 +60,20 @@ export function DraftTitleDetails({
   return (
     <span className="mt-1 flex flex-col items-start gap-1" data-testid="stock-draft-details">
       {meta ? <span className="text-xs font-normal text-muted-foreground">{meta}</span> : null}
-      <span data-csv-skip>
-        <RegistryActionButton
-          action={deleteAction}
-          record={row}
-          runContext={deleteContext}
-          access={access}
-          label={t('stockList.draftDelete')}
-          variant="outline"
-          size="sm"
-          className="min-h-11 md:min-h-8"
-        />
-      </span>
+      {row.trade_in_pending ? null : (
+        <span data-csv-skip>
+          <RegistryActionButton
+            action={deleteAction}
+            record={row}
+            runContext={deleteContext}
+            access={access}
+            label={t('stockList.draftDelete')}
+            variant="outline"
+            size="sm"
+            className="min-h-11 md:min-h-8"
+          />
+        </span>
+      )}
     </span>
   )
 }

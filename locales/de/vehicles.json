@@ -48,7 +48,6 @@
     "updated": "Fahrzeug aktualisiert",
     "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
     "requiredText": "Wert darf nicht leer sein.",
-    "invalidYear": "Baujahr muss zwischen 1900 und 2100 liegen.",
     "customerUpdated": "Halter aktualisiert",
     "customerUpdateFailed": "Halter konnte nicht aktualisiert werden",
     "serviceOrderNeedsCustomer": "Weisen Sie diesem Fahrzeug einen Halter zu, bevor Sie einen Werkstattauftrag anlegen.",
@@ -151,6 +150,13 @@
       "loadMore": "Mehr laden",
       "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
       "ordersLoadFailed": "Weitere Aufträge konnten nicht geladen werden."
+    },
+    "documentCustomer": {
+      "previousOwner": "Vorbesitzer",
+      "otherCustomer": "Anderer Kunde",
+      "showAmounts": "Beträge anzeigen",
+      "hideAmounts": "Beträge verbergen",
+      "amountHidden": "Betrag verborgen"
     }
   },
   "pickerlDue": {

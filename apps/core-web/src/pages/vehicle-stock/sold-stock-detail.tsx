@@ -10,6 +10,7 @@ import { VehiclePhotoPanel } from '@/features/vehicle-stock/photos/VehiclePhotoP
 import { useLocalizedCopy, VEHICLE_REGULATORY_FIELDS } from '@/components/vehicles/vehicle-regulatory-copy'
 import { formatCurrency, formatDate, formatOdometerKm } from '@/lib/format'
 import { NovaStatusPanel } from './NovaStatusPanel'
+import { OpenSaleDrafts } from './open-sale-drafts'
 import { StockDetailHeader, type StockDetailHeaderProps } from './stock-detail-header'
 import { StockLedgerPanel } from './stock-detail-panels'
 import { TestDrivePanel } from './test-drive/TestDrivePanel'
@@ -129,6 +130,8 @@ export function SoldStockDetail({
     <div className="space-y-6">
       <StockDetailHeader vehicle={vehicle} back={back} runContext={runContext} status="SOLD" />
       <SoldNotice vehicleId={vehicle.id} sale={sale} />
+      {/* A draft the sale could not close (money or a received trade-in on it) stays findable (AUT-3581). */}
+      <OpenSaleDrafts vehicle={vehicle} />
       <VehicleNoticeBanner vehicleId={vehicle.id} />
       <SoldKeyFigures vehicle={vehicle} sale={sale} />
       <VehiclePhotoPanel vehicleId={vehicle.id} entity="vehicle_stock" />

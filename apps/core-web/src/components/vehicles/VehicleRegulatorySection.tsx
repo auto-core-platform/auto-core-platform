@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
+import { ClientValidationError } from '@/api/api-error'
 import type { components } from '@/api/generated/openapi'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { DateField } from '@/components/ui/date-field'
@@ -35,7 +36,8 @@ export type VehicleRegulatoryValues = {
 
 type VehicleRegulatorySectionProps = {
   values: VehicleRegulatoryValues
-  onChange: (patch: Partial<VehicleRegulatoryValues>) => void
+  /** Inline fields await a returned promise, so a refused save keeps the field open. */
+  onChange: (patch: Partial<VehicleRegulatoryValues>) => void | Promise<unknown>
   mode: 'form' | 'inline'
   /** Form mode: CO₂ fields to flag with the range message (set by the dialog on submit). */
   co2Errors?: Partial<Record<'co2_wltp_g_km' | 'co2_nedc_g_km', true>>
@@ -74,15 +76,18 @@ const CO2_INLINE_VALIDATION_ERROR: BilingualCopy = {
 function applyInlineCo2Change(
   field: 'co2_wltp_g_km' | 'co2_nedc_g_km',
   next: string,
-  onChange: (patch: Partial<VehicleRegulatoryValues>) => void,
+  onChange: VehicleRegulatorySectionProps['onChange'],
   errorMessage: string,
-): void {
+) {
+  let parsed: number | null
   try {
-    onChange({ [field]: parseCo2FieldInput(next) })
-  } catch (error) {
+    parsed = parseCo2FieldInput(next)
+  } catch {
     toast.error(errorMessage)
-    throw error
+    // Carries the reason to the field, which stays open.
+    throw new ClientValidationError(errorMessage)
   }
+  return onChange({ [field]: parsed })
 }
 
 function NovaClassSelect({
@@ -137,31 +142,31 @@ export function VehicleRegulatorySection({
             'first_registration_date',
             localized(VEHICLE_REGULATORY_FIELDS.firstRegistrationDate),
             toInputString(values.first_registration_date),
-            async (next) => onChange({ first_registration_date: next || null }),
+            async (next) => { await onChange({ first_registration_date: next || null }) },
           )}
           {renderInlineField(
             'co2_wltp_g_km',
             localized(VEHICLE_REGULATORY_FIELDS.co2Wltp),
             toInputString(values.co2_wltp_g_km),
-            async (next) => applyInlineCo2Change('co2_wltp_g_km', next, onChange, localized(CO2_INLINE_VALIDATION_ERROR)),
+            async (next) => { await applyInlineCo2Change('co2_wltp_g_km', next, onChange, localized(CO2_INLINE_VALIDATION_ERROR)) },
           )}
           {renderInlineField(
             'co2_nedc_g_km',
             localized(VEHICLE_REGULATORY_FIELDS.co2Nedc),
             toInputString(values.co2_nedc_g_km),
-            async (next) => applyInlineCo2Change('co2_nedc_g_km', next, onChange, localized(CO2_INLINE_VALIDATION_ERROR)),
+            async (next) => { await applyInlineCo2Change('co2_nedc_g_km', next, onChange, localized(CO2_INLINE_VALIDATION_ERROR)) },
           )}
           {renderInlineField(
             'typenschein_no',
             localized(VEHICLE_REGULATORY_FIELDS.typenscheinNo),
             toInputString(values.typenschein_no),
-            async (next) => onChange({ typenschein_no: next || null }),
+            async (next) => { await onChange({ typenschein_no: next || null }) },
           )}
           {renderInlineField(
             'emission_class',
             localized(VEHICLE_REGULATORY_FIELDS.emissionClass),
             toInputString(values.emission_class),
-            async (next) => onChange({ emission_class: next || null }),
+            async (next) => { await onChange({ emission_class: next || null }) },
           )}
         </div>
         <CapabilityGate capability="nova">

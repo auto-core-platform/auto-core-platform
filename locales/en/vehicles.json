@@ -48,7 +48,6 @@
     "updated": "Vehicle updated",
     "updateFailed": "Failed to update vehicle",
     "requiredText": "Value must not be empty.",
-    "invalidYear": "Year must be a valid number between 1900 and 2100.",
     "customerUpdated": "Owner updated",
     "customerUpdateFailed": "Failed to update owner",
     "serviceOrderNeedsCustomer": "Assign an owner to this vehicle before creating a service order.",
@@ -151,6 +150,13 @@
       "loadMore": "Load more",
       "invoicesLoadFailed": "Could not load more invoices.",
       "ordersLoadFailed": "Could not load more orders."
+    },
+    "documentCustomer": {
+      "previousOwner": "Previous owner",
+      "otherCustomer": "Other customer",
+      "showAmounts": "Show amounts",
+      "hideAmounts": "Hide amounts",
+      "amountHidden": "Amount hidden"
     }
   },
   "pickerlDue": {

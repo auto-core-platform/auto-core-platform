@@ -285,12 +285,15 @@ describe('PushService', () => {
         'WORKSHOP_TASK_WAITING_CUSTOMER',
         'WORKSHOP_PART_REQUESTED',
         'WORKSHOP_PARTS_READY',
+        'STOCK_TRANSFER_RECEIVED',
       ],
     ],
     [
       'PARTS_CLERK',
       [
         'WORKSHOP_PART_REQUESTED',
+        'STOCK_TRANSFER_CANCELLED',
+        'STOCK_TRANSFER_DISCREPANCY',
         'CUSTOMER_ESTIMATE_DECIDED',
         'WORKSHOP_PARTS_READY',
         'WORKSHOP_FINDING_DECIDED',

@@ -27483,7 +27483,8 @@
                 "IN_PREP",
                 "SOLD",
                 "PURCHASE_DRAFT",
-                "RESERVATION_EXPIRED"
+                "RESERVATION_EXPIRED",
+                "SALE_DRAFT"
               ]
             }
           },
@@ -27512,6 +27513,16 @@
         "operationId": "VehicleStockController_stockAgeReport",
         "parameters": [
           {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Report day (Europe/Vienna), not in the future. Default: today.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
             "name": "bucket",
             "required": false,
             "in": "query",
@@ -27539,6 +27550,16 @@
                 "NEW",
                 "DEMO"
               ]
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "description": "Only the company (legal entity): its sites for stock, its invoices for margin.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -27642,6 +27663,16 @@
             "schema": {
               "type": "string",
               "format": "date"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "description": "Only the company (legal entity): its sites for stock, its invoices for margin.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -30223,6 +30254,37 @@
             }
           }
         },
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/vehicle-file": {
+      "get": {
+        "operationId": "MechanicController_getTaskVehicleFile",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicVehicleFileDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Technical data and last visits of the task vehicle (no prices or contacts)",
         "tags": [
           "mechanic"
         ]
@@ -63016,7 +63078,10 @@
           "WORKSHOP_ORDER_READY",
           "WORKSHOP_PART_REQUESTED",
           "WORKSHOP_PARTS_READY",
-          "WORKSHOP_FINDING_DECIDED"
+          "WORKSHOP_FINDING_DECIDED",
+          "STOCK_TRANSFER_CANCELLED",
+          "STOCK_TRANSFER_DISCREPANCY",
+          "STOCK_TRANSFER_RECEIVED"
         ],
         "description": "Events this user wants as push. Empty by default."
       },
@@ -64323,6 +64388,32 @@
           "last_inspected_on"
         ]
       },
+      "VehicleOtherCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "previous_owner": {
+            "type": "boolean",
+            "description": "Held the vehicle before the current holder."
+          },
+          "current_party": {
+            "type": "boolean",
+            "description": "Is a party of the vehicle today, e.g. payer or leasing."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "previous_owner",
+          "current_party"
+        ]
+      },
       "VehiclePartyRole": {
         "type": "string",
         "enum": [
@@ -64781,6 +64872,13 @@
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
           },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
@@ -80297,6 +80395,13 @@
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
+          },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
             "type": "array",
@@ -80620,6 +80725,13 @@
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
+          },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
             "type": "array",
@@ -80909,6 +81021,13 @@
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
           },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
@@ -90317,6 +90436,11 @@
             "type": "string",
             "format": "date"
           },
+          "pickerl_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-3604: §57a sticker month as YYYY-MM."
+          },
           "fuel_type": {
             "type": "string"
           },
@@ -90436,6 +90560,11 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "pickerl_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-3604: §57a sticker month as YYYY-MM."
           },
           "fuel_type": {
             "type": "string",
@@ -92365,6 +92494,10 @@
           "customer_id": {
             "type": "string"
           },
+          "allow_additional_draft": {
+            "type": "boolean",
+            "description": "Create the draft although the vehicle already has an open one. Without it the request is refused."
+          },
           "seller_employee_id": {
             "type": "string",
             "format": "uuid",
@@ -93838,6 +93971,10 @@
           "site_id": {
             "type": "string",
             "nullable": true
+          },
+          "company_name": {
+            "type": "string",
+            "description": "Company of the row; only in a business with several."
           }
         },
         "required": [
@@ -93925,6 +94062,37 @@
           "over_90_share_percent"
         ]
       },
+      "VehicleStockAgeCompanyTotalsDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "cost_basis": {
+            "type": "string"
+          },
+          "over_90_count": {
+            "type": "number"
+          },
+          "over_90_cost_basis": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "name",
+          "count",
+          "cost_basis",
+          "over_90_count",
+          "over_90_cost_basis"
+        ]
+      },
       "VehicleStockAgeReportSummaryDto": {
         "type": "object",
         "properties": {
@@ -93945,6 +94113,12 @@
           },
           "totals": {
             "$ref": "#/components/schemas/VehicleStockAgeReportTotalsDto"
+          },
+          "by_company": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleStockAgeCompanyTotalsDto"
+            }
           }
         },
         "required": [
@@ -93958,6 +94132,10 @@
       "VehicleStockAgeReportResponseDto": {
         "type": "object",
         "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
           "data": {
             "type": "array",
             "items": {
@@ -93972,6 +94150,7 @@
           }
         },
         "required": [
+          "as_of",
           "data",
           "meta",
           "summary"
@@ -94072,6 +94251,10 @@
           "seller_name": {
             "type": "string",
             "nullable": true
+          },
+          "company_name": {
+            "type": "string",
+            "description": "Company of the row; only in a business with several."
           }
         },
         "required": [
@@ -94147,6 +94330,70 @@
           "STANDARD"
         ]
       },
+      "VehicleStockMarginCompanyTotalsDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "gross_margin_known_count": {
+            "type": "number"
+          },
+          "gross_margin_unknown_count": {
+            "type": "number"
+          },
+          "gross_margin_total": {
+            "type": "string"
+          },
+          "gross_margin_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross_margin_percent_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "sale_price_total": {
+            "type": "string"
+          },
+          "sale_price_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_basis_total": {
+            "type": "string"
+          },
+          "cost_basis_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "days_to_sell_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "gross_margin_known_count",
+          "gross_margin_unknown_count",
+          "gross_margin_total",
+          "gross_margin_average",
+          "gross_margin_percent_average",
+          "sale_price_total",
+          "sale_price_average",
+          "cost_basis_total",
+          "cost_basis_average",
+          "days_to_sell_average",
+          "legal_entity_id",
+          "name"
+        ]
+      },
       "VehicleStockMarginReportTotalsDto": {
         "type": "object",
         "properties": {
@@ -94202,6 +94449,12 @@
           },
           "by_tax_scheme": {
             "$ref": "#/components/schemas/VehicleStockMarginTaxSchemeTotalsDto"
+          },
+          "by_company": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleStockMarginCompanyTotalsDto"
+            }
           }
         },
         "required": [
@@ -97496,6 +97749,72 @@
           "lineItems",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "MechanicVehicleVisitDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Planned start, else the day the order was made."
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "work": {
+            "description": "Titles of the finished tasks and their labor lines.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "date",
+          "odometer",
+          "work"
+        ]
+      },
+      "MechanicVehicleFileDto": {
+        "type": "object",
+        "properties": {
+          "engineCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstRegistrationDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2018-03-01"
+          },
+          "fuelType": {
+            "type": "string",
+            "nullable": true
+          },
+          "powerKw": {
+            "type": "number",
+            "nullable": true
+          },
+          "visits": {
+            "description": "The last five finished visits at the own sites, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicVehicleVisitDto"
+            }
+          }
+        },
+        "required": [
+          "engineCode",
+          "firstRegistrationDate",
+          "fuelType",
+          "powerKw",
+          "visits"
         ]
       },
       "StartTaskDto": {
