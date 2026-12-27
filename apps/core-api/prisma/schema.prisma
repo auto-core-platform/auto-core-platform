@@ -110,6 +110,7 @@ model Tenant {
   vehicleSaleFinancings VehicleSaleFinancing[]
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
+  vehicle_mileage_entries          VehicleMileageEntry[]
   pickerlContactLogs               PickerlContactLog[]
   followUpEntries                  FollowUpEntry[]
   pickerlHiddenVehicles            PickerlHiddenVehicle[]
@@ -4570,6 +4571,7 @@ model Vehicle {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   deposits VehicleDeposit[]
+  mileage_entries                 VehicleMileageEntry[]
   arrivalChecks                   VehicleArrivalCheck[]
 
   @@unique([tenant_id, id])
@@ -5604,6 +5606,20 @@ enum PickerlNoConsentReason {
 }
 
 /// Retention class: OPERATIONAL. Included in customer erasure cleanup.
+/// AUT-3636: odometer readings typed in the vehicle file; order and loaner readings stay on their own rows.
+model VehicleMileageEntry {
+  id          String   @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant   @relation(fields: [tenant_id], references: [id])
+  vehicle_id  String
+  vehicle     Vehicle  @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  mileage     Int
+  recorded_at DateTime @default(now())
+
+  @@index([tenant_id, vehicle_id, recorded_at])
+  @@map("vehicle_mileage_entries")
+}
+
 model PickerlContactLog {
   id                String                  @id @default(uuid())
   tenant_id         String

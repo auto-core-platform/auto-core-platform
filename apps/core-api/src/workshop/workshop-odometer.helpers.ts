@@ -28,6 +28,37 @@ export class LastOdometerResponseDto {
 }
 
 /**
+ * A reading typed in the vehicle file wins while it still is the value on the vehicle, i.e. no later
+ * reading replaced it (AUT-3636: a typo correction must reach the intake).
+ */
+async function findStandingCorrection(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  vehicleId: string,
+): Promise<LastOdometerResponseDto | null> {
+  const entry = await tx.vehicleMileageEntry.findFirst({
+    where: { tenant_id: tenantId, vehicle_id: vehicleId },
+    orderBy: { recorded_at: 'desc' },
+    select: { mileage: true, recorded_at: true },
+  });
+  if (!entry) {
+    return null;
+  }
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: vehicleId, tenant_id: tenantId },
+    select: { mileage: true },
+  });
+  return vehicle?.mileage === entry.mileage
+    ? {
+        odometer: entry.mileage,
+        recordedAt: entry.recorded_at.toISOString(),
+        orderNumber: null,
+        source: 'VEHICLE',
+      }
+    : null;
+}
+
+/**
  * Last known odometer of a vehicle: the newest workshop order with a reading, else the value kept on the
  * vehicle record (import, or carried over at acceptance). Order history is scoped to the active site.
  */
@@ -37,6 +68,10 @@ export async function findLastKnownOdometer(
   siteId: string,
   vehicleId: string,
 ): Promise<LastOdometerResponseDto> {
+  const corrected = await findStandingCorrection(tx, tenantId, vehicleId);
+  if (corrected) {
+    return corrected;
+  }
   const order = await tx.workshopOrder.findFirst({
     where: {
       tenant_id: tenantId,

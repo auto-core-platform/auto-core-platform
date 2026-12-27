@@ -1676,6 +1676,7 @@
     "VEHICLE_LOAN_SELLER_OVERPAID": "The seller was already paid more than their part.",
     "VEHICLE_MAKE_REQUIRED": "Make is required.",
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": "Lowering the mileage needs a reason.",
+    "VEHICLE_MILEAGE_LOWER": "The mileage is below the last reading ({{previousMileage}} km). Please confirm.",
     "VEHICLE_MODEL_REQUIRED": "Model is required.",
     "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": "This code is already assigned to the vehicle.",
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": "A dismissed notice cannot be linked to a workshop order.",

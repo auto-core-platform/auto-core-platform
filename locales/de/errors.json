@@ -1676,6 +1676,7 @@
     "VEHICLE_LOAN_SELLER_OVERPAID": "Der Verkäufer hat bereits mehr als seinen Anteil erhalten.",
     "VEHICLE_MAKE_REQUIRED": "Marke fehlt.",
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": "Eine Verringerung des Kilometerstands erfordert eine Begründung.",
+    "VEHICLE_MILEAGE_LOWER": "Der Kilometerstand liegt unter dem letzten Stand ({{previousMileage}} km). Bitte bestätigen.",
     "VEHICLE_MODEL_REQUIRED": "Modell fehlt.",
     "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": "Dieser Code ist dem Fahrzeug bereits zugeordnet.",
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": "Ein verworfener Hinweis kann nicht mit einem Werkstattauftrag verknüpft werden.",
