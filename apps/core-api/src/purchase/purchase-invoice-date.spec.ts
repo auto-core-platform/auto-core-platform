@@ -13,24 +13,27 @@ describe('assertInvoiceDateInRange (AUT-3267)', () => {
     },
   );
 
-  it.each(['2025-06-14', '2031-06-16', '2206-06-01', '1926-12-01', '0026-12-01'])(
-    'rejects %s with its own code and a field issue',
-    (day) => {
-      expect(() => assertInvoiceDateInRange(day, TODAY)).toThrow(
-        expect.objectContaining({
-          response: expect.objectContaining({
-            code: 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE',
-            field_issues: [
-              {
-                field: 'invoiceDate',
-                code: 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE',
-              },
-            ],
-          }),
+  it.each([
+    '2025-06-14',
+    '2031-06-16',
+    '2206-06-01',
+    '1926-12-01',
+    '0026-12-01',
+  ])('rejects %s with its own code and a field issue', (day) => {
+    expect(() => assertInvoiceDateInRange(day, TODAY)).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE',
+          field_issues: [
+            {
+              field: 'invoiceDate',
+              code: 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE',
+            },
+          ],
         }),
-      );
-    },
-  );
+      }),
+    );
+  });
 });
 
 describe('assertInvoiceDateInRangeForSite (AUT-3267)', () => {

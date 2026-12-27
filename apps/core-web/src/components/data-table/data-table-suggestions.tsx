@@ -7,7 +7,7 @@ import { fetchSearchGroups, searchKeys, type SearchResult, type SearchResultType
 import { isSearchableQuery } from '@/components/global-search/global-search-types'
 
 /** Search setup of the list; set by `DataTable`. `type` enables "Meinten Sie …" (AUT-1249), `searchColumn` tells the empty state which term the user searched. */
-export type DataTableSuggestionConfig = { type?: SearchResultType; searchColumn?: string }
+export type DataTableSuggestionConfig = { type?: SearchResultType; searchColumn?: string; applyAsSearch?: boolean }
 export const DataTableSuggestionContext = createContext<DataTableSuggestionConfig | undefined>(undefined)
 
 export const MAX_LIST_SUGGESTIONS = 5
@@ -43,14 +43,15 @@ type DataTableSuggestionsProps = {
 export function DataTableSuggestions({ term, onApplySearch }: DataTableSuggestionsProps) {
   const { t } = useTranslation('common')
   const { pathname } = useLocation()
-  const type = useContext(DataTableSuggestionContext)?.type
+  const config = useContext(DataTableSuggestionContext)
+  const type = config?.type
   const { data } = useListSuggestions(type, term)
   if (!data?.length) return null
   return (
     <nav aria-label={t('dataTable.didYouMeanLabel')} data-testid="list-suggestions" className="flex flex-wrap items-center justify-center gap-x-1 text-sm">
       <span className="text-muted-foreground">{t('dataTable.didYouMean')}</span>
       {data.map((hit) =>
-        hit.href.split('?')[0] === pathname ? (
+        config?.applyAsSearch || hit.href.split('?')[0] === pathname ? (
           <button key={hit.id} type="button" className={SUGGESTION_CLASS} onClick={() => onApplySearch(hit.title)}>
             {hit.title}
           </button>

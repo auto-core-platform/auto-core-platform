@@ -162,6 +162,8 @@ export type InvoiceSnapshotV2Item = {
   net: string;
   tax: string;
   gross: string;
+  /** AUT-3334: net after the line discount only; absent unless the invoice discount reduced this line. */
+  net_before_invoice_discount?: string;
   revenue_group_name: string | null;
   accounting_allocation: ResolvedAccountingAllocation;
   /** AUT-4550: money that is not revenue; absent on every other line. */
@@ -895,6 +897,18 @@ function buildDownPaymentSnapshot(
   };
 }
 
+/** Only set on lines the invoice discount reduced, so other snapshots (and their hashes) are unchanged. */
+function invoiceDiscountFields(
+  line: LineAllocationInput,
+  net: Prisma.Decimal,
+  isMarginScheme: boolean,
+): Pick<InvoiceSnapshotV2Item, 'net_before_invoice_discount'> {
+  const before = moneyString(lineNetBeforeGlobalDiscount(line));
+  return isMarginScheme || before === moneyString(net)
+    ? {}
+    : { net_before_invoice_discount: before };
+}
+
 export function buildInvoiceSnapshotV2(
   input: BuildInvoiceSnapshotV2Input,
 ): InvoiceSnapshotV2 {
@@ -950,6 +964,7 @@ export function buildInvoiceSnapshotV2(
         net: moneyString(net),
         tax: moneyString(tax),
         gross: moneyString(gross),
+        ...invoiceDiscountFields(line, net, isMarginScheme),
         revenue_group_name: line.revenueGroupName,
         accounting_allocation: line.accountingAllocation,
         ...(line.nonRevenue ? { non_revenue: line.nonRevenue } : {}),

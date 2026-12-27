@@ -175,6 +175,7 @@
     "contact": "Contact",
     "address": "Address",
     "startService": "Service Order",
+    "freeInvoice": "Free invoice",
     "newSalesOrder": "Sales Order",
     "activeOrders": "Open orders",
     "orderHistory": "Order History",
@@ -340,7 +341,8 @@
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
     "receivablesBadgeOpen": "Open {{open}}",
     "receivablesBadgeLink": "{{amounts}} – show open items",
-    "newEstimate": "New estimate"
+    "newEstimate": "New estimate",
+    "backToDraft": "Back to draft"
   },
   "dialog": {
     "editTitle": "Edit Customer",

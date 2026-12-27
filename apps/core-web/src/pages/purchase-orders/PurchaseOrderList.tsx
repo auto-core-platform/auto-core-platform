@@ -52,6 +52,13 @@ function OtherStatusHint({ count, onReset }: { count: number; onReset: () => voi
     )
 }
 
+/** AUT-3296: why a search hit matches when neither its number nor its supplier says so. */
+function SearchMatchHint({ match }: { match?: string }) {
+    const { t } = useTranslation('finance')
+    if (!match) return null
+    return <span className="basis-full text-xs font-normal break-all text-muted-foreground">{t('purchaseOrders.list.searchMatch', { value: match })}</span>
+}
+
 function OrderNumberCell({ order, onDismiss, onEdit }: { order: PurchaseOrder; onDismiss: (localId: string) => void; onEdit: (localId: string) => void }) {
     const { t } = useTranslation('common')
     if (!isDataTablePendingRow(order)) {
@@ -61,6 +68,7 @@ function OrderNumberCell({ order, onDismiss, onEdit }: { order: PurchaseOrder; o
                     {order.order_number}
                 </Link>
                 <WithoutOrderBadge withoutOrder={order.without_order} />
+                <SearchMatchHint match={order.search_match} />
             </span>
         )
     }
@@ -133,7 +141,14 @@ export default function PurchaseOrderList() {
             accessorKey: 'status',
             meta: { mobile: 'status' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.status')} />,
-            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />),
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : (
+                <span className="inline-flex flex-col items-start gap-0.5">
+                    <StatusBadge status={row.original.status} />
+                    {row.original.supplier_change_pending && (
+                        <span className="text-xs text-warning">{t('purchaseOrders.list.supplierNotInformed')}</span>
+                    )}
+                </span>
+            )),
         },
         {
             accessorKey: 'createdAt',

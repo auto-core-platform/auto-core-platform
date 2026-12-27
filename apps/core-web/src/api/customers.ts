@@ -250,6 +250,9 @@ const EMAIL_CONFIRMATION_VIEW_ROOTS = [
     ['workshop', 'estimates', 'signature-options'], // estimate signature by e-mail
 ]
 
+/** Invoice reads carry the customer's address and UID. Written out for the same reason as the roots above. */
+const INVOICE_VIEW_ROOT = ['invoices']
+
 export function useUpdateCustomer() {
     const queryClient = useQueryClient()
 
@@ -263,6 +266,8 @@ export function useUpdateCustomer() {
             if ('phone' in variables.data) {
                 void queryClient.invalidateQueries({ queryKey: consentPreferencesKey(variables.id) })
             }
+            // An invoice draft shows the customer's address and UID: it reads them again when reopened.
+            queryClient.removeQueries({ queryKey: INVOICE_VIEW_ROOT, type: 'inactive' })
             if (isCustomerUpdateOptimisticEligible(variables)) return
             const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
             // The save waits for these too, so no view still shows the old confirmation.

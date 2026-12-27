@@ -198,6 +198,14 @@ export class UpdateLegalEntityDto {
   atCoreValueTaxation?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'Freight and packaging billed with goods are part of their stock value. Default on.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  freightInInventoryCost?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Automatic shop supplies surcharge on drafts.',
   })
   @IsOptional()
@@ -328,6 +336,9 @@ export class LegalEntityResponseDto {
 
   @ApiProperty()
   at_core_value_taxation!: boolean;
+
+  @ApiProperty()
+  freight_in_inventory_cost!: boolean;
 
   @ApiProperty()
   shop_supplies_enabled!: boolean;

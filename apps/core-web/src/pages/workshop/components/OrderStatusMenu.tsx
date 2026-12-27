@@ -20,6 +20,7 @@ import { createWorkOrderDetailActions } from '@/features/actions/work-order-deta
 import {
   cancelBlock,
   hasStatusMenu,
+  isAbortOffered,
   type OrderMenuBlock,
 } from '@/features/workshop/order-status-menu'
 
@@ -45,7 +46,7 @@ function ReasonItem({ actionId, label, block, onSelect }: { actionId: string; la
   )
 }
 
-type MenuContext = { order: WorkshopOrder; access: Access; checkInHref: string | null; onRequestCancel: () => void }
+type MenuContext = { order: WorkshopOrder; access: Access; checkInHref: string | null; onRequestCancel: () => void; onRequestAbort: () => void }
 
 function LinkItem({ to, label, testId }: { to: string; label: string; testId: string }) {
   return (
@@ -72,13 +73,18 @@ function isBillingOffered(order: WorkshopOrder, access: Access, t: TFunction<'wo
   return Boolean(action?.isAllowed(access) && action.isEnabled(record))
 }
 
-function actionItems({ order, access, onRequestCancel }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
+function actionItems({ order, access, onRequestCancel, onRequestAbort }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
   const input = { status: order.status, purpose: order.purpose, tasks: order.tasks }
   const items: ReactNode[] = []
   // Billing follows the registry action of the same id, so footer, Cmd+K and badge always agree.
   if (isBillingOffered(order, access, t)) {
     items.push(
       <ReasonItem key="billing" actionId={ENTITY_ACTION_IDS.workOrderCheckout} label={t('statusMenu.billing')} block={null} onSelect={focusCheckout} />,
+    )
+  }
+  if (canManageWorkshopTasks(access) && isAbortOffered(input)) {
+    items.push(
+      <ReasonItem key="abort" actionId={ENTITY_ACTION_IDS.workOrderAbort} label={t('statusMenu.abort.action')} block={null} onSelect={onRequestAbort} />,
     )
   }
   if (order.status !== 'INVOICED' && canManageWorkshopTasks(access)) {
@@ -89,12 +95,14 @@ function actionItems({ order, access, onRequestCancel }: MenuContext, t: TFuncti
   return items
 }
 
-function useMenuItems(order: WorkshopOrder, checkInHref: string | null, onRequestCancel: () => void): ReactNode[] {
+type MenuRequests = Pick<MenuContext, 'onRequestCancel' | 'onRequestAbort'>
+
+function useMenuItems(order: WorkshopOrder, checkInHref: string | null, requests: MenuRequests): ReactNode[] {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   // Read-only roles (no order update) get a plain badge, whatever else they may open.
   if (!canUpdateWorkshopOrder(access)) return []
-  const context = { order, access, checkInHref, onRequestCancel }
+  const context = { order, access, checkInHref, ...requests }
   return [...linkItems(context, t), ...actionItems(context, t)]
 }
 
@@ -103,9 +111,9 @@ function useMenuItems(order: WorkshopOrder, checkInHref: string | null, onReques
  * the existing actions (check-in, billing, cancel) and says why one is blocked. Without any action for the member, or
  * for a cancelled order, it stays a plain badge.
  */
-export function OrderStatusMenu({ order, checkInHref, onRequestCancel }: { order: WorkshopOrder; checkInHref: string | null; onRequestCancel: () => void }) {
+export function OrderStatusMenu({ order, checkInHref, ...requests }: { order: WorkshopOrder; checkInHref: string | null } & MenuRequests) {
   const { t } = useTranslation('workshop')
-  const items = useMenuItems(order, checkInHref, onRequestCancel)
+  const items = useMenuItems(order, checkInHref, requests)
   const badge = <StatusBadge className="shrink-0" status={order.status} />
   if (!hasStatusMenu(order.status) || items.length === 0) return badge
   return (

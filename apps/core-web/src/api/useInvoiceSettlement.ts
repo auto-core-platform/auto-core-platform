@@ -190,6 +190,8 @@ export function useRecordSettlement(invoiceId: string) {
       amount?: string
       externalReceiptNumber?: string
       externalReceiptDate?: string
+      /** Book although the API asked back about date or receipt number (AUT-3327). */
+      confirmWarnings?: boolean
     }) => {
       const response = await fetchWithAuth(`/api/invoices/${invoiceId}/settlement`, {
         method: 'POST',
@@ -201,6 +203,7 @@ export function useRecordSettlement(invoiceId: string) {
           amount: input.amount,
           externalReceiptNumber: input.externalReceiptNumber,
           externalReceiptDate: input.externalReceiptDate,
+          confirmWarnings: input.confirmWarnings,
         }),
       })
       const body = (await response.json().catch(() => ({}))) as SettlementResponse & {

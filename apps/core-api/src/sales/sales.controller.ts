@@ -201,7 +201,11 @@ export class SalesController {
       );
     }
     const pageLimit = resolveInvoiceCursorLimit(limit);
-    return this.salesService.findAll(pageLimit, parseListPage(page, pageLimit));
+    return this.salesService.findAll(
+      pageLimit,
+      parseListPage(page, pageLimit),
+      search,
+    );
   }
 
   @Get('invoices/:id')

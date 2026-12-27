@@ -9,6 +9,8 @@ export type OpenReceipt = {
   unitCost: Decimal | null;
   ledgerTransactionId: string;
   open: Decimal;
+  /** Booked to free stock, not to the job: the tote does not limit it (AUT-3293). */
+  free?: boolean;
 };
 
 export type ReversalPart = { receipt: OpenReceipt; quantity: Decimal };
@@ -45,6 +47,20 @@ export function allocateReversal(
   return parts;
 }
 
+/** Takes no more from the job's receipts, newest first, than its tote still holds. */
+export function limitToStaged(
+  receipts: readonly OpenReceipt[],
+  staged: Decimal | null,
+): OpenReceipt[] {
+  let left = staged && nonNegative(staged);
+  return receipts.map((receipt) => {
+    if (!left || receipt.free) return receipt;
+    const open = Decimal.min(receipt.open, left);
+    left = left.sub(open);
+    return { ...receipt, open };
+  });
+}
+
 /**
  * The most a scanner may take back from one line: the least of what its scanner receipts still hold in free bin
  * stock, what is received but not yet invoiced, what is still staged in the job tote (reserved line) and what is
@@ -57,19 +73,17 @@ export function reversalCap(input: {
   staged: Decimal | null;
   notStored?: Decimal | null;
 }): Decimal {
-  const everything = input.receipts.reduce(
+  const receipts = limitToStaged(input.receipts, input.staged);
+  const everything = receipts.reduce(
     (sum, receipt) => sum.add(receipt.open),
     ZERO,
   );
   const fromBins = allocateReversal(
-    input.receipts,
+    receipts,
     input.freeByBin,
     everything,
   ).reduce((sum, part) => sum.add(part.quantity), ZERO);
   const limits = [fromBins, nonNegative(input.notInvoiced)];
-  if (input.staged) {
-    limits.push(nonNegative(input.staged));
-  }
   if (input.notStored) {
     limits.push(nonNegative(input.notStored));
   }

@@ -843,8 +843,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** E-mail the purchase order PDF to the vendor and mark it sent */
+        /** E-mail the order PDF to the vendor: first send, or again as change or cancellation */
         post: operations["PurchaseController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/supplier-informed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Note that the vendor was told about a change on the phone */
+        post: operations["PurchaseController_supplierInformed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2570,6 +2587,23 @@ export interface paths {
         get: operations["SalesController_aggregate"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/free-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Empty invoice draft for a customer, no order */
+        post: operations["FreeInvoiceController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5807,6 +5841,23 @@ export interface paths {
         put?: never;
         /** Cancel a scheduled or checked-in order before work starts (AUT-1159) */
         post: operations["WorkshopController_cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/abort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop started work with a reason; bill nothing or the clocked time (AUT-3202) */
+        post: operations["WorkshopController_abortOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15348,6 +15399,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-register-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Germany: export files and untransferred closings of a site (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["GermanExportController_list"];
+        put?: never;
+        /** Germany: create the DSFinV-K file and the TSE export of a period (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["GermanExportController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-register-exports/{fileId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Germany: download an archived file (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["GermanExportController_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-register-exports/closings/{closingId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Germany: send a refused closing to the DSFinV-K service again (OWNER/ADMIN) */
+        post: operations["GermanExportController_resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -17181,6 +17284,55 @@ export interface components {
             id: string;
             sku: string;
         };
+        InventoryItemResponseDto: {
+            id: string;
+            /** @description Deactivated part */
+            inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
+            sku: string;
+            name: string;
+            brand: string;
+            brand_id?: number | null;
+            revenue_group_id?: number | null;
+            /** @description AUT-644: set only if true. */
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            /** @description AUT-644: set only if true. */
+            is_starter_battery?: boolean;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
+            price: number;
+            cost_price?: number | null;
+            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
+            /** @enum {string} */
+            status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
+            quantity_available: number;
+            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
+            availability_clamped?: boolean;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
+            warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
+            default_location?: string | null;
+            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
+            /** @description Minimum stock at the active site. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site. */
+            refill_to?: number | null;
+            /** Format: int64 */
+            revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain as a full part; only when asked for (part search of sales orders) */
+            successor_item?: components["schemas"]["InventoryItemResponseDto"];
+        };
         InventoryAvailableSuccessorDto: {
             id: string;
             sku: string;
@@ -17248,6 +17400,8 @@ export interface components {
             on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain as a full part; only when asked for (part search of sales orders) */
+            successor_item?: components["schemas"]["InventoryItemResponseDto"];
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
             ean: string | null;
@@ -17321,53 +17475,6 @@ export interface components {
         PaginatedResponseDto: {
             data: Record<string, never>[];
             meta: components["schemas"]["PaginationMetaDto"];
-        };
-        InventoryItemResponseDto: {
-            id: string;
-            /** @description Deactivated part */
-            inactive?: boolean;
-            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
-            discontinued?: boolean;
-            sku: string;
-            name: string;
-            brand: string;
-            brand_id?: number | null;
-            revenue_group_id?: number | null;
-            /** @description AUT-644: set only if true. */
-            is_exchange_part?: boolean;
-            core_charge_net?: string | null;
-            /** @description AUT-644: set only if true. */
-            is_starter_battery?: boolean;
-            /** @description Vendors supplying the brand; only set when notVendorId is used. */
-            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
-            price: number;
-            cost_price?: number | null;
-            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
-            /** @enum {string} */
-            status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
-            quantity_available: number;
-            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
-            availability_clamped?: boolean;
-            /** @description Unit of measure (pcs, l, m, kg, set) */
-            unit: string;
-            warehouse_location: string | null;
-            /** @description Available quantity on the shown bin (warehouse filter aware). */
-            warehouse_location_quantity?: number | null;
-            /** @description Further bins with available stock. */
-            warehouse_location_more?: number;
-            default_location?: string | null;
-            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
-            /** @description Minimum stock at the active site. */
-            min_stock?: number | null;
-            /** @description Stock to refill up to at the active site. */
-            refill_to?: number | null;
-            /** Format: int64 */
-            revision: number;
-            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
-            quantity_on_order?: number;
-            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
-            /** @description Direct successor (only set for superseded items) */
-            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: {
             /** @description Exchange part (Austauschteil): a core charge line is proposed. */
@@ -17703,7 +17810,7 @@ export interface components {
             email?: string | null;
         };
         /** @enum {string} */
-        PurchaseCostType: "PARTS" | "FREIGHT" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
+        PurchaseCostType: "PARTS" | "FREIGHT" | "PACKAGING" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
         BrandResponseDto: {
             id: number;
             name: string;
@@ -17764,6 +17871,8 @@ export interface components {
         PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
         PurchaseOrderJobReservationDto: {
             status: components["schemas"]["PartsReservationStatus"];
+            /** @description What the job still waits for; a delivery above it goes to stock. */
+            outstandingQuantity: number;
             /** Format: uuid */
             workshopOrderId: string;
             workshopOrderNumber: string;
@@ -17828,6 +17937,8 @@ export interface components {
             vendor: components["schemas"]["VendorResponseDto"];
             status: components["schemas"]["PurchaseOrderStatus"];
             order_number: string;
+            /** @description List search only: why the order matches when neither number nor supplier name says so (e.g. delivery note). */
+            search_match?: string;
             items: components["schemas"]["PurchaseOrderItemResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -17838,6 +17949,8 @@ export interface components {
             expected_delivery_date: string | null;
             /** Format: date-time */
             sent_at: string | null;
+            /** @description Changed or cancelled after sending and the vendor was not told yet. */
+            supplier_change_pending?: boolean;
             /** @description Purchase bills (not cancelled) billing lines of this order. Detail only. */
             invoices?: components["schemas"]["PurchaseOrderInvoiceRefDto"][];
             /**
@@ -17867,7 +17980,7 @@ export interface components {
              */
             locationId?: string;
             /**
-             * @description Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest.
+             * @description Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything, also on a fully received line; a job-reserved line gets its ordered units and the excess goes to free stock. REJECT books only the open rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest.
              * @enum {string}
              */
             overDelivery?: "ACCEPT" | "REJECT";
@@ -17951,6 +18064,8 @@ export interface components {
              * @enum {string}
              */
             language: "de" | "en";
+            /** @description Send a sent or cancelled order again. Without it only a draft can be sent. */
+            resend?: boolean;
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
@@ -17961,7 +18076,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "DELIVERY_PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_RESENT" | "CHANGE_SENT" | "CANCELLATION_SENT" | "SUPPLIER_INFORMED_BY_PHONE" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "DELIVERY_PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -18008,6 +18123,8 @@ export interface components {
              * @example 2026-12-24
              */
             expectedDeliveryDate?: string | null;
+            /** @description Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD). */
+            confirmDeliveryDate?: boolean;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
@@ -18727,6 +18844,7 @@ export interface components {
             requestedAt: string | null;
             costAmount: string | null;
             costNote: string | null;
+            reason: string | null;
         };
         OnOrderPartDto: {
             purchaseOrderItemId: string;
@@ -18765,6 +18883,8 @@ export interface components {
             costNote?: string;
             /** @enum {string} */
             channel: "EMAIL" | "PORTAL" | "PHONE";
+            /** @description Why the line is cancelled. */
+            reason?: string;
             /** @description Who was called (channel PHONE). */
             contactName?: string;
             recipientEmail?: string;
@@ -19052,6 +19172,7 @@ export interface components {
             payment_terms_days: number;
             payment_terms_text?: string | null;
             at_core_value_taxation: boolean;
+            freight_in_inventory_cost: boolean;
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -19068,6 +19189,7 @@ export interface components {
         PurchaseCostTypeAccountsDto: {
             PARTS?: string | null;
             FREIGHT?: string | null;
+            PACKAGING?: string | null;
             RENT?: string | null;
             ENERGY?: string | null;
             EXTERNAL_SERVICE?: string | null;
@@ -19283,6 +19405,8 @@ export interface components {
             smallAmountInvoiceLimit?: number | null;
             /** @description AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off. */
             atCoreValueTaxation?: boolean;
+            /** @description Freight and packaging billed with goods are part of their stock value. Default on. */
+            freightInInventoryCost?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;
@@ -20161,6 +20285,8 @@ export interface components {
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
+            /** @description Sales orders only: hidden carrier of an invoice without an order. */
+            invoice_only?: boolean;
         };
         /**
          * @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.
@@ -20172,6 +20298,19 @@ export interface components {
          * @enum {string}
          */
         InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED";
+        InvoiceDiscountShareDto: {
+            /** @example 20.00 */
+            rate: string;
+            /** @example 33.33 */
+            amount: string;
+        };
+        InvoiceDiscountSummaryDto: {
+            /** @example 521.04 */
+            subtotal: string;
+            /** @example 33.34 */
+            amount: string;
+            rates: components["schemas"]["InvoiceDiscountShareDto"][];
+        };
         InvoiceTaxBucketDto: {
             /** @example 20.00 */
             rate: string;
@@ -20221,6 +20360,11 @@ export interface components {
              * @example 144.50
              */
             net_amount?: string;
+            /**
+             * @description Line net after the line discount only (AUT-3334); set where the invoice discount reduced the line.
+             * @example 144.50
+             */
+            net_before_invoice_discount?: string;
             revenue_group_name?: string | null;
             /** @description The automatic shop supplies surcharge line. */
             is_shop_supplies?: boolean;
@@ -20252,6 +20396,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
@@ -20316,6 +20465,8 @@ export interface components {
              * @example 0.01
              */
             rounding_amount?: string;
+            /** @description Discount on the whole invoice, shown as its own row (AUT-3334). */
+            invoice_discount?: components["schemas"]["InvoiceDiscountSummaryDto"];
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             /**
              * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.
@@ -20375,6 +20526,8 @@ export interface components {
             blockOverrideReason?: string;
             /** @description Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED. */
             dropUnbilledQuantity?: boolean;
+            /** @description Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED. */
+            confirmUnusualDates?: boolean;
         };
         BillableOrderDto: {
             id: string;
@@ -20446,6 +20599,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
@@ -20510,6 +20668,8 @@ export interface components {
              * @example 0.01
              */
             rounding_amount?: string;
+            /** @description Discount on the whole invoice, shown as its own row (AUT-3334). */
+            invoice_discount?: components["schemas"]["InvoiceDiscountSummaryDto"];
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             /**
              * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.
@@ -20536,6 +20696,17 @@ export interface components {
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        CreateFreeInvoiceDto: {
+            /** Format: uuid */
+            customerId: string;
+        };
+        FreeInvoiceDraftResponseDto: {
+            /**
+             * Format: uuid
+             * @description The new invoice draft.
+             */
+            id: string;
         };
         OrderCostBearerGroupDto: {
             cost_bearer: components["schemas"]["CostBearer"];
@@ -20626,6 +20797,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
@@ -20690,6 +20866,8 @@ export interface components {
              * @example 0.01
              */
             rounding_amount?: string;
+            /** @description Discount on the whole invoice, shown as its own row (AUT-3334). */
+            invoice_discount?: components["schemas"]["InvoiceDiscountSummaryDto"];
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             /**
              * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.
@@ -25551,6 +25729,14 @@ export interface components {
             vehicle_handed_over_at?: string | null;
             /**
              * Format: date-time
+             * @description Set when started work was stopped (AUT-3202).
+             */
+            aborted_at?: string | null;
+            abort_reason?: string | null;
+            /** @enum {string|null} */
+            abort_charge?: "NOTHING" | "TIME" | null;
+            /**
+             * Format: date-time
              * @description Set while the customer has the car (AUT-4621).
              */
             car_with_customer_since?: string | null;
@@ -25818,6 +26004,10 @@ export interface components {
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
             /** @description Set when the order has a confirmed online booking and a future appointment. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
+            /** @description Clocked minutes on the order, running times included. */
+            trackedMinutes: number;
+            /** @description Rate of a labor line on the order, offered for "bill time". */
+            suggestedHourlyRate: number | null;
         };
         CancelWorkshopOrderReturnLocationDto: {
             /** Format: uuid */
@@ -25837,6 +26027,25 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
+        };
+        AbortWorkshopOrderDto: {
+            /**
+             * Format: uuid
+             * @description Fallback return bin ID for staged parts when no per-reservation override is given.
+             */
+            returnLocationId?: string;
+            /** @description Per-reservation return bin overrides for staged parts. */
+            returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+            reason: string;
+            /**
+             * @description NOTHING cancels the order; TIME completes it with the clocked time.
+             * @enum {string}
+             */
+            charge: "NOTHING" | "TIME";
+            /** @description Net hourly rate; required for TIME. */
+            hourlyRate?: number;
+            /** @description Text of the invoice line, followed by the task title; required for TIME. */
+            timeLineLabel?: string;
         };
         SupplementaryBillingResponseDto: {
             id: string;
@@ -36090,11 +36299,14 @@ export interface components {
              * @example 700.00
              */
             amount?: string;
+            /** @description Trimmed, not blank. */
             externalReceiptNumber?: string;
             /** Format: date */
             externalReceiptDate?: string;
+            /** @description Book although the receipt date or number raised PAYMENT_CONFIRMATION_REQUIRED. */
+            confirmWarnings?: boolean;
         };
-        RecordTransferPaymentDto: {
+        ConfirmableTransferPaymentDto: {
             /** Format: uuid */
             idempotencyKey: string;
             /**
@@ -36111,6 +36323,8 @@ export interface components {
             reference: string;
             /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
             fromFinancer?: boolean;
+            /** @description Book although the date raised PAYMENT_CONFIRMATION_REQUIRED. */
+            confirmWarnings?: boolean;
         };
         ReverseRecordedTransferDto: {
             /** @description Trimmed, not empty. */
@@ -36803,6 +37017,49 @@ export interface components {
             reason: string;
             /** @description Cash of EUR 10,000 or more. */
             amlConfirmed?: boolean;
+        };
+        GermanClosingTransferDto: {
+            closingId: string;
+            registerName: string;
+            number: number;
+            /** @example 2027-01-31 */
+            businessDay: string;
+            /** @enum {string} */
+            state: "PENDING" | "SENT" | "ERROR";
+            /** @description ERROR: the reason of the provider. Else NOT_CONFIGURED or UNAVAILABLE after a failed attempt. */
+            error: string | null;
+        };
+        GermanArchiveDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "TSE" | "DSFINVK";
+            /** @description "YYYY-MM" monthly, "FINAL" before the TSS ended, else null. */
+            month: string | null;
+            from: string | null;
+            to: string | null;
+            /** @enum {string} */
+            state: "REQUESTED" | "READY" | "FAILED";
+            /** @enum {string|null} */
+            failure: "NOT_CONFIGURED" | "UNAVAILABLE" | "REJECTED" | "EXPORT_FAILED" | "CLOSINGS_NOT_TRANSFERRED" | null;
+            /** @description SHA-256 */
+            checksum: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GermanExportOverviewDto: {
+            /** @description Closings of the site that are not COMPLETED yet. */
+            closings: components["schemas"]["GermanClosingTransferDto"][];
+            /** @description Newest first. */
+            files: components["schemas"]["GermanArchiveDto"][];
+            nextCursor: string | null;
+            /** @description Every automatic archive that failed, however old. */
+            failedFiles: components["schemas"]["GermanArchiveDto"][];
+        };
+        GermanExportPeriodDto: {
+            /** @example 2027-01-01 */
+            from: string;
+            /** @example 2027-01-31 */
+            to: string;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -39452,6 +39709,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 sortField?: "sku" | "name" | "price";
                 vendorId?: string;
+                /** @description Adds `successor_item` to superseded parts; offset pagination only. */
+                withSuccessors?: boolean;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -39970,6 +40229,27 @@ export interface operations {
                 "application/json": components["schemas"]["SendPurchaseOrderDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_supplierInformed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -43103,6 +43383,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceAggregateResponseDto"];
+                };
+            };
+        };
+    };
+    FreeInvoiceController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFreeInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeInvoiceDraftResponseDto"];
                 };
             };
         };
@@ -49081,6 +49384,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CancelWorkshopOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_abortOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbortWorkshopOrderDto"];
             };
         };
         responses: {
@@ -64571,7 +64899,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordTransferPaymentDto"];
+                "application/json": components["schemas"]["ConfirmableTransferPaymentDto"];
             };
         };
         responses: {
@@ -66123,6 +66451,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashMovementResultDto"];
+                };
+            };
+        };
+    };
+    GermanExportController_list: {
+        parameters: {
+            query?: {
+                /** @description Last file of the page before. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GermanExportOverviewDto"];
+                };
+            };
+        };
+    };
+    GermanExportController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GermanExportPeriodDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GermanExportOverviewDto"];
+                };
+            };
+        };
+    };
+    GermanExportController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    GermanExportController_resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closingId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GermanExportOverviewDto"];
                 };
             };
         };

@@ -20,6 +20,12 @@ export class PurchaseOrderJobReservationDto {
   })
   status!: PartsReservationStatus;
 
+  @ApiProperty({
+    description:
+      'What the job still waits for; a delivery above it goes to stock.',
+  })
+  outstandingQuantity!: number;
+
   @ApiProperty({ format: 'uuid' })
   workshopOrderId!: string;
 
@@ -192,6 +198,12 @@ export class PurchaseOrderResponseDto {
   @ApiProperty()
   order_number!: string;
 
+  @ApiPropertyOptional({
+    description:
+      'List search only: why the order matches when neither number nor supplier name says so (e.g. delivery note).',
+  })
+  search_match?: string;
+
   @ApiProperty({ type: [PurchaseOrderItemResponseDto] })
   items!: PurchaseOrderItemResponseDto[];
 
@@ -208,6 +220,12 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   sent_at!: Date | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Changed or cancelled after sending and the vendor was not told yet.',
+  })
+  supplier_change_pending?: boolean;
 
   @ApiProperty({
     type: [PurchaseOrderInvoiceRefDto],

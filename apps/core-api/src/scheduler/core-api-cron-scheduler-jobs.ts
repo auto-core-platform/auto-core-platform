@@ -21,6 +21,7 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'document-branding-upload-recovery': '*/20 * * * *',
   'domain-event-consumer-recovery': '*/20 * * * *',
   'e-invoice-publication': '*/20 * * * *',
+  'german-register-export': '* * * * *',
   'hr-shift-close': '0 * * * *',
   'import-job-row-purge': '31 3 * * *',
   'import-job-upload-purge': '47 3 * * *',
@@ -58,6 +59,7 @@ export const CORE_API_CRON_SCHEDULER_PENDING_ON_QA = [
   'e-invoice-publication',
   'cash-movement-recovery',
   'cash-register-duties',
+  'german-register-export',
 ] as const satisfies readonly CoreApiCronJobName[];
 
 export function findCronSchedulerDrift(

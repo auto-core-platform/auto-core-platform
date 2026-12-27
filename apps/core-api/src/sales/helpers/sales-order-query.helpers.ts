@@ -61,6 +61,7 @@ export async function findPaginatedSalesOrders(
 ): Promise<{ data: PublicSalesOrder[]; total: number }> {
   const scopedWhere = {
     ...(params.where ?? {}),
+    invoice_only: false,
     tenant_id: tenantId,
     ...(siteId ? { site_id: siteId } : {}),
   };
@@ -87,6 +88,7 @@ export async function findDefaultSalesOrders(
   siteId?: string,
 ): Promise<{ data: PublicSalesOrder[]; total: number }> {
   const where: Prisma.SalesOrderWhereInput = {
+    invoice_only: false,
     tenant_id: tenantId,
     ...(siteId ? { site_id: siteId } : {}),
   };

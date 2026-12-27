@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseOrderItem, PurchaseOrderJobReservation } from '@/api/types'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatQuantity } from '@/lib/format'
 import { useCounterTexts } from '@/features/counter-parts/use-counter-texts'
 import { openRemainder } from './ReceiveQuantityInput'
 
@@ -13,7 +13,7 @@ type ReceiveTargetKind = { kind: 'tote'; code: string } | { kind: 'stock' } | { 
  */
 export function receiveTargetOf(item: PurchaseOrderItem): ReceiveTargetKind {
   const job = item.job_reservation
-  if (!job || job.status === 'CANCELLED') return { kind: 'stock' }
+  if (!job || job.status === 'CANCELLED' || job.outstandingQuantity <= 0) return { kind: 'stock' }
   return job.toteCode ? { kind: 'tote', code: job.toteCode } : { kind: 'no-tote' }
 }
 
@@ -63,18 +63,50 @@ export function LineJobTarget({ item }: { item: PurchaseOrderItem }) {
   )
 }
 
+/** How much of the open delivery the job does not wait for: it goes to stock, not into the job tote (AUT-3293). */
+function surplusOf(item: PurchaseOrderItem, entered: number) {
+  // An over-delivery is settled by its own choice, so the split covers at most the open remainder.
+  const open = openRemainder(item)
+  const total = entered > 0 ? Math.min(entered, open) : open
+  const forJob = Math.min(total, item.job_reservation?.outstandingQuantity ?? 0)
+  // Rounded to the 3 decimals of a quantity, so 0.3 - 0.1 stays 0.2.
+  return { forJob, surplus: Math.round((total - forJob) * 1000) / 1000 }
+}
+
+/** The job's target alone, or with the part of a raised line that goes to stock next to it. */
+function useJobTargetText(item: PurchaseOrderItem, entered: number, warehouseName: string | null) {
+  const { t } = useTranslation('finance')
+  const { forJob, surplus } = surplusOf(item, entered)
+  return (jobTarget: string) =>
+    surplus > 0
+      ? t('purchaseOrders.detail.receiveDialog.split', {
+          job: formatQuantity(forJob),
+          jobTarget,
+          surplus: formatQuantity(surplus),
+          warehouse: warehouseName ?? t('purchaseOrders.detail.receiveDialog.stock'),
+        })
+      : jobTarget
+}
+
 export function ReceiveTarget({
   item,
+  quantity = 0,
+  surplusOnly = false,
   warehouseName,
   needsWarehouse,
 }: {
   item: PurchaseOrderItem
+  /** Entered receive quantity; without one the open remainder is split. */
+  quantity?: number
+  /** Only a surplus can arrive on the line: it is free stock, whatever job the line was bought for. */
+  surplusOnly?: boolean
   /** Chosen target warehouse; null while none is chosen. */
   warehouseName: string | null
   needsWarehouse: boolean
 }) {
   const { t } = useTranslation('finance')
-  const target = receiveTargetOf(item)
+  const withStockShare = useJobTargetText(item, quantity, warehouseName)
+  const target: ReceiveTargetKind = surplusOnly ? { kind: 'stock' } : receiveTargetOf(item)
   const tote = target.kind === 'tote' ? t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code }) : null
   const stock =
     target.kind !== 'stock'
@@ -84,7 +116,8 @@ export function ReceiveTarget({
         : needsWarehouse
           ? t('purchaseOrders.detail.receiveDialog.chooseWarehouse')
           : null
-  const text = tote ?? stock ?? (target.kind === 'no-tote' ? t('purchaseOrders.detail.receiveDialog.noTote') : null)
+  const jobText = tote ?? (target.kind === 'no-tote' ? t('purchaseOrders.detail.receiveDialog.noTote') : null)
+  const text = jobText ? withStockShare(jobText) : stock
   if (!text) return null
   return (
     <div

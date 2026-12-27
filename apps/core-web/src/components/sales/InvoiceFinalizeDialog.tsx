@@ -14,7 +14,10 @@ import {
 import { isCustomerBlocked } from "@/components/customers/CustomerBlockBadge"
 import { CustomerBlockOverrideControl } from "@/components/customers/CustomerBlockOverrideControl"
 import { InvoiceNumberSettingsLink } from "./InvoiceNumberSettingsLink"
+import { EditCustomerLink } from "./EditCustomerLink"
 import { UnbilledQuantityNotice } from "./UnbilledQuantityNotice"
+import { UnusualDatesNotice } from "./UnusualDatesNotice"
+import type { unusualInvoiceDates } from "@/lib/invoice-date-plausibility"
 import type { UnbilledLine } from "@/lib/invoice-unbilled-lines"
 
 interface InvoiceFinalizeDialogProps {
@@ -24,9 +27,13 @@ interface InvoiceFinalizeDialogProps {
   errorMessage: string | null
   /** Set when the error is fixed in the settings (taken invoice number). */
   errorSettingsPath?: string | null
+  /** Set when the error is fixed on the customer's record (missing UID or address). */
+  customerFixPath?: string
   onConfirm: () => void
   /** Set when the invoice bills less than the order; confirming then drops the rest. */
   unbilledLines?: UnbilledLine[] | null
+  /** Unusual dates of the draft; confirming the dialog confirms them. */
+  unusualDates?: ReturnType<typeof unusualInvoiceDates>
   customerBlockLevel?: string | null
   customerBlockReason?: string | null
   isOwner?: boolean
@@ -55,8 +62,10 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
     isFinalizing,
     errorMessage,
     errorSettingsPath,
+    customerFixPath,
     onConfirm,
     unbilledLines,
+    unusualDates,
     customerBlockLevel,
     customerBlockReason,
     isOwner = false,
@@ -88,12 +97,14 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
             />
           ) : null}
           {unbilledLines ? <UnbilledQuantityNotice lines={unbilledLines} /> : null}
+          <UnusualDatesNotice dates={unusualDates} />
           {errorMessage ? (
             <p className="text-sm text-destructive" role="alert">
               {errorMessage}
             </p>
           ) : null}
           {errorSettingsPath ? <InvoiceNumberSettingsLink to={errorSettingsPath} /> : null}
+          {customerFixPath ? <EditCustomerLink to={customerFixPath} /> : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isFinalizing}>{t('common:actions.cancel')}</AlertDialogCancel>

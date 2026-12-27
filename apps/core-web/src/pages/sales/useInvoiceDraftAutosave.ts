@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { trackInvoiceDraftVersion, useInvoiceDraftConflict } from "@/api/invoice-draft-version"
+import { trackInvoiceDraftVersion, useInvoiceDraftConflict, waitForInvoiceDraftSaves } from "@/api/invoice-draft-version"
 import type { CreateInvoicePayload, useUpdateInvoice } from "@/api/sales"
 import type { Invoice } from "@/api/types"
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
@@ -33,6 +33,16 @@ function shouldSaveDraft(payload: CreateInvoicePayload, allowedTaxRates: readonl
   )
 }
 
+/**
+ * The answer `saveNow` gives without sending anything, or `null` when the draft has to be saved first.
+ * A conflict counts before "not editable": the editor still shows input the server does not have.
+ */
+function settledWithoutSave(state: { conflict: boolean; enabled: boolean; isValid: boolean }): boolean | null {
+  if (state.conflict) return false
+  if (!state.enabled) return true
+  return state.isValid ? null : false
+}
+
 /** AUT-4354: where a stored line's price came from, and the group and rule it names under the line. */
 function storedPrice({ price_source, price_group_code, price_rule_name }: Invoice['items'][number]) {
   const named = price_source !== 'MANUAL' && price_group_code
@@ -51,6 +61,8 @@ interface UseInvoiceDraftAutosaveOptions {
   draftNotesRef: { current: string | undefined }
   /** Holds autosave back (e.g. while a removed line can still be undone); it resumes when this turns false. */
   paused?: boolean
+  /** Ends what `paused` waits for, so `saveNow` never sends a removal that could still be undone. */
+  endPause?: () => void
   /** Without edit permission the draft is only shown: no autosave request (AUT-2380). */
   readOnly?: boolean
 }
@@ -67,12 +79,18 @@ export function useInvoiceDraftAutosave({
   buildPayload,
   draftNotesRef,
   paused = false,
+  endPause,
   readOnly = false,
 }: UseInvoiceDraftAutosaveOptions) {
   // While a date field holds a text that is no date, nothing is saved (AUT-3256).
   const invalidDates = useInvalidDateFields(DRAFT_DATE_FIELDS)
   const blocked = invalidDates.hasInvalid
   const lastSavedRef = React.useRef<string | null>(null)
+  /**
+   * What `saveNow` is sending, while the editor has shown nothing else since: autosave must not send it
+   * again, which would abort it. After any other input, going back to it has to replace what waits.
+   */
+  const sendingNowRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
   /** Inputs as loaded (payload plus the dates the payload does not carry); an invalid state only counts after they change. */
   const loadedInputsRef = React.useRef<string | null>(null)
@@ -163,7 +181,7 @@ export function useInvoiceDraftAutosave({
   // AUT-3323: after a version conflict nothing more is sent, also not when "reload" unmounts the editor.
   const conflict = useInvoiceDraftConflict(invoiceId ?? "")
   const enabled = Boolean(!conflict && !readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
-  const { saveStatus, triggerAutoSave, holdSave, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, holdSave, flush, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
     shouldSave,
@@ -178,9 +196,26 @@ export function useInvoiceDraftAutosave({
     if (paused) markIdle()
   }, [paused, markIdle])
 
+  const forgetSendingUnlessShown = React.useCallback(
+    (payload: CreateInvoicePayload, input: { isValid: boolean; blocked: boolean; paused: boolean }) => {
+      const saveable = input.isValid && !input.blocked && !input.paused
+      if (!saveable || sendingNowRef.current !== JSON.stringify(payload)) sendingNowRef.current = null
+    },
+    [],
+  )
+
+  const autoSave = React.useCallback(
+    (payload: CreateInvoicePayload) => {
+      // Sending it again would abort the running `saveNow` request.
+      if (sendingNowRef.current !== JSON.stringify(payload)) void triggerAutoSave(payload)
+    },
+    [triggerAutoSave],
+  )
+
   React.useEffect(() => {
     const payload = buildPayload()
     if (!payload || !hydratedRef.current) return
+    forgetSendingUnlessShown(payload, { isValid, blocked, paused })
     const inputs = [payload, editor.dueDate]
     loadedInputsRef.current ??= JSON.stringify(inputs)
     if (blocked) {
@@ -203,8 +238,28 @@ export function useInvoiceDraftAutosave({
     }
     // Valid inputs are saved next, so "nothing pending" from here on means "equal to the last saved state".
     loadedInputsRef.current = serializedInputs
-    triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave, holdSave, markInvalid, markIdle, isValid, paused, blocked, editor.dueDate])
+    autoSave(payload)
+  }, [buildPayload, forgetSendingUnlessShown, autoSave, holdSave, markInvalid, markIdle, isValid, paused, blocked, editor.dueDate])
 
-  return { saveStatus, clearPendingSave, abortInFlightSave, coverUnsaved, invalidDates, isValid: isValid && !blocked }
+  /** Stores what the editor shows now; `false` when the server does not have it (bad input, failed save). */
+  const saveNow = React.useCallback(async () => {
+    const settled = settledWithoutSave({ conflict: Boolean(conflict), enabled, isValid: isValid && !blocked })
+    if (settled !== null) return settled
+    endPause?.()
+    // Built now: a waiting snapshot can be older than a note that was saved meanwhile.
+    const payload = buildPayload()
+    if (payload) holdSave(payload)
+    sendingNowRef.current = JSON.stringify(payload)
+    // Always sent: a running autosave or a note save can have stored something newer than the last payload here.
+    lastSavedRef.current = null
+    try {
+      const saved = await flush()
+      await waitForInvoiceDraftSaves(invoiceId ?? "")
+      return saved
+    } finally {
+      sendingNowRef.current = null
+    }
+  }, [conflict, enabled, isValid, blocked, endPause, buildPayload, holdSave, flush, invoiceId])
+
+  return { saveStatus, saveNow, clearPendingSave, abortInFlightSave, coverUnsaved, invalidDates, isValid: isValid && !blocked }
 }

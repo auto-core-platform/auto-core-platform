@@ -274,6 +274,7 @@ export class McpOrderHistoryReadService {
       }),
       this.prisma.salesOrder.findMany({
         where: {
+          invoice_only: false,
           tenant_id: scope.tenantId,
           site_id: scope.siteId,
           ...ownerWhere,

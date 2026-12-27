@@ -506,7 +506,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
   const customerActions = createCustomerPageActions(input.translations.customers)
-  const { salesOrder, startService, addVehicle, privacy, grant, revoke, merge } = customerActions
+  const { salesOrder, freeInvoice, startService, addVehicle, privacy, grant, revoke, merge } = customerActions
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -540,6 +540,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
     [
       ...createCustomerRowActions(input.translations.customers),
       salesOrder,
+      freeInvoice,
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
       privacy,
@@ -692,9 +693,10 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.translations.finance,
     purchaseOrder.unbilledCount,
     purchaseOrder.status,
+    purchaseOrder.supplier_change_pending,
   )
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.reverseReceipt, actions.correctReceipt, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove, ...orderFilePaletteActions(purchaseOrder.id)],
+    [actions.markAsSent, actions.send, actions.resend, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.reverseReceipt, actions.correctReceipt, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove, ...orderFilePaletteActions(purchaseOrder.id)],
     input.access,
     purchaseOrder,
     runContext,

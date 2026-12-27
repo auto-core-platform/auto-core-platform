@@ -225,6 +225,23 @@ describe('SalesService', () => {
 
   const PRICED = { quantity: '1', unit_price: '10.00', tax_rate: '20' };
 
+  it('AUT-3329: findOne names the UID threshold for a draft of an AT seller', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'invoice-1',
+      status: 'DRAFT',
+      legal_entity_id: 'le-1',
+      vehicle: null,
+      items: [],
+    });
+    mockPrisma.legalEntity.findFirst.mockResolvedValueOnce({
+      country_iso: 'AT',
+    });
+
+    const result = await service.findOne('invoice-1');
+
+    expect(result).toMatchObject({ recipient_uid_threshold_gross: '10000.00' });
+  });
+
   it('AUT-1629: findOne loads invoice lines in document order and returns them unchanged', async () => {
     const lines = ['E', 'D', 'C', 'B', 'A'].map((id, position) => ({
       id,
@@ -660,6 +677,33 @@ describe('SalesService', () => {
         }),
       }),
     );
+  });
+
+  it('AUT-3328: updateDraft refuses an impossible year and writes nothing', async () => {
+    mockDraft({
+      id: 'inv-1',
+      status: InvoiceStatus.DRAFT,
+      date: new Date(),
+      global_discount_type: null,
+      global_discount_value: null,
+      supply_date_from: null,
+      supply_date_to: null,
+      items: [],
+    });
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
+
+    await expect(
+      service.updateDraft('inv-1', {
+        customerId: 'cust-1',
+        supplyDateFrom: '0026-11-03',
+        items: [
+          { description: 'Labor', quantity: 1, unitPrice: 100, taxRate: 20 },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_DATE_OUT_OF_RANGE' },
+    });
+    expect(tx.invoice.updateMany).not.toHaveBeenCalled();
   });
 
   it('updateDraft stores a due date set by hand and marks it manual', async () => {
