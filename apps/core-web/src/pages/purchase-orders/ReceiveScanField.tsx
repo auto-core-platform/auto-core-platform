@@ -54,6 +54,8 @@ export function ReceiveScanField({ entry }: { entry: ReceiveEntry }) {
             if (event.key !== "Enter") return;
             event.preventDefault();
             entry.scan(event.currentTarget.value);
+            // Text that stays is selected, so the next scan replaces it instead of adding to it.
+            event.currentTarget.select();
           }}
         />
       </div>

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useReceiveGoods } from "@/api/purchase-orders";
 import { getErrorStatus } from "@/lib/error-utils";
 import { useBookedDeliveryNote } from "@/lib/booked-delivery-note";
+import { generateId } from "@/lib/id";
 import { useDialogKey } from "@/lib/use-dialog-key";
 
 type ReceiveRequest = Omit<
@@ -40,8 +41,18 @@ export function useReceiveSubmit(options: ReceiptSubmitOptions) {
   return useReceiptSubmit<ReceiveRequest>(useReceiveGoods(), options);
 }
 
+/** One key per opened screen; `renew` replaces a key that has booked, for a screen that stays open. */
+function useReceiptKey(open: boolean) {
+  const dialogKey = useDialogKey(open);
+  const [renewed, setRenewed] = useState<{ dialogKey: string; key: string } | null>(null);
+  return {
+    key: renewed?.dialogKey === dialogKey ? renewed.key : dialogKey,
+    renew: () => setRenewed({ dialogKey, key: generateId() }),
+  };
+}
+
 /**
- * Sends one receipt (AUT-3289): one key per opened screen and one request at a time. After a
+ * Sends one receipt (AUT-3289): one key per receipt and one request at a time. After a
  * lost answer the same input repeats the sent request, even when a refresh already shows it as booked.
  * `input` is a fingerprint of everything the member entered, `invalidReason` why it cannot be sent.
  */
@@ -52,14 +63,14 @@ export function useReceiptSubmit<TRequest extends { deliveryNoteNumber?: string 
   const { t } = useTranslation("common");
   const duplicate = useBookedDeliveryNote(open, deliveryNoteNumber);
   const busyRef = useRef(false);
-  const dialogKey = useDialogKey(open);
+  const receiptKey = useReceiptKey(open);
   const [lost, setLost] = useState<{
     key: string;
     input: string;
     request: TRequest;
   } | null>(null);
   const retryRequest =
-    lost?.key === dialogKey && lost.input === input ? lost.request : null;
+    lost?.key === receiptKey.key && lost.input === input ? lost.request : null;
   // A repeat of a lost request is not checked again: the refreshed order may already include it.
   const blockedReason = retryRequest ? null : invalidReason;
 
@@ -69,7 +80,7 @@ export function useReceiptSubmit<TRequest extends { deliveryNoteNumber?: string 
   ) => {
     if (blockedReason || busyRef.current) return;
     busyRef.current = true;
-    const key = dialogKey;
+    const { key } = receiptKey;
     const sent = retryRequest ?? { ...request, ...duplicate.confirmation };
     mutation.mutate(
       { ...sent, idempotencyKey: key },
@@ -77,6 +88,7 @@ export function useReceiptSubmit<TRequest extends { deliveryNoteNumber?: string 
         onSuccess: () => {
           busyRef.current = false;
           setLost(null);
+          receiptKey.renew();
           callbacks.onSuccess();
         },
         onError: (error) => {
@@ -95,6 +107,7 @@ export function useReceiptSubmit<TRequest extends { deliveryNoteNumber?: string 
 
   return {
     submit,
+    renewKey: receiptKey.renew,
     booked: duplicate.booked,
     submitLabel: duplicate.booked ? t("bookedDeliveryNote.confirm") : submitLabel,
     isRetry: retryRequest !== null,

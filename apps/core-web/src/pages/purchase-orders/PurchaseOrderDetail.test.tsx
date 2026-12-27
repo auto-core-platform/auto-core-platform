@@ -1581,6 +1581,19 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(quantityOf(dialog, 'BRK-001')).toHaveValue('')
       })
 
+      it('WHEN the code is only part of another part number THEN it is named and the next scan replaces it', () => {
+        const dialog = openDialog()
+        scan(dialog, 'BRK-00')
+        expect(dialog.getByRole('alert')).toHaveTextContent('Nicht gefunden: BRK-00')
+        const field = scanField(dialog) as HTMLInputElement
+        // The typed search keeps its filter; the selected text is what the next scan overwrites.
+        expect(field).toHaveValue('BRK-00')
+        expect([field.selectionStart, field.selectionEnd]).toEqual([0, 'BRK-00'.length])
+        scan(dialog, 'BRK-001')
+        expect(quantityOf(dialog, 'BRK-001')).toHaveValue('1')
+        expect(field).toHaveValue('')
+      })
+
       it('WHEN a fully received part is scanned THEN the dialog says it is complete', () => {
         setPo({
           ...draftPurchaseOrder,

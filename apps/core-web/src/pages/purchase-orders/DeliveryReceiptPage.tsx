@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { REQUIRED_LABEL_CLASS } from "@/components/ui/required-label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getErrorMessage } from "@/lib/error-utils";
+import { getErrorCode, getErrorMessage } from "@/lib/error-utils";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { PHONE_TOUCH_CONTROLS } from "@/lib/touch-targets";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,9 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
     warehouses.find((warehouse) => warehouse.id === warehouseId) ??
     (warehouses.length === 1 ? warehouses[0] : undefined);
   const undecided = hasUndecidedExcess(items, entry.quantities, entry.decisions);
-  const receipt = useReceiptSubmit<ReceiveDeliveryRequest>(useReceiveDelivery(), {
+  // On the mutation: booking the last open line unmounts this form before `mutate` callbacks would run.
+  const booking = useReceiveDelivery(() => toast.success(t("purchaseOrders.incoming.booked")));
+  const receipt = useReceiptSubmit<ReceiveDeliveryRequest>(booking, {
     open: true,
     input: JSON.stringify([vendorId, entry.texts, entry.prices.texts, entry.decisions, warehouseId, receiveDocument.payload]),
     invalidReason: receiveBlockedReason(t, {
@@ -85,6 +87,11 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
   });
   const hasExcess = items.some((item) => overDeliveryExcess(item, entry.quantities[item.id] ?? 0) > 0);
 
+  const startOver = () => {
+    entry.reset();
+    receiveDocument.reset();
+  };
+
   const handleSubmit = () => {
     const orders = delivery.orders
       .map((order) => ({
@@ -100,13 +107,14 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
         ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
       },
       {
-        onSuccess: () => {
-          toast.success(t("purchaseOrders.incoming.booked"));
-          entry.reset();
-          receiveDocument.reset();
-        },
+        onSuccess: startOver,
         onError: (error) => {
           toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.receiveFailed")));
+          // An earlier try with this key did book: enter what is still open again, under a new key.
+          if (getErrorCode(error) === "IDEMPOTENCY_KEY_REUSED") {
+            receipt.renewKey();
+            startOver();
+          }
         },
       },
     );

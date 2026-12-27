@@ -83,8 +83,37 @@ describe('AUT-3300: Lieferung einbuchen', () => {
       ],
       idempotencyKey: expect.any(String),
     })
-    expect(toast.success).toHaveBeenCalledWith(incoming.booked)
     expect(screen.getByRole('textbox', { name: /Empfangsmenge AAA-1/ })).toHaveValue('')
+  })
+
+  const sentKeys = () => api.mutate.mock.calls.map(([request]) => request.idempotencyKey)
+
+  it('WHEN a second delivery is booked without leaving the page THEN it gets its own key', () => {
+    api.mutate.mockImplementation((_request, options) => options.onSuccess())
+    renderPage()
+    for (let i = 0; i < 2; i += 1) {
+      scan('AAA-1')
+      fireEvent.click(confirm())
+    }
+    expect(api.mutate).toHaveBeenCalledTimes(2)
+    expect(new Set(sentKeys()).size).toBe(2)
+  })
+
+  it('WHEN the answer is lost THEN the repeat keeps the key, and a used key starts over with a new one', () => {
+    api.mutate.mockImplementationOnce((_request, options) => options.onError(new Error('offline')))
+    api.mutate.mockImplementationOnce((_request, options) =>
+      options.onError(Object.assign(new Error('used'), { status: 422, data: { code: 'IDEMPOTENCY_KEY_REUSED' } })),
+    )
+    renderPage()
+    scan('AAA-1')
+    fireEvent.click(confirm())
+    fireEvent.click(confirm())
+    expect(sentKeys()[1]).toBe(sentKeys()[0])
+    expect(screen.getByRole('textbox', { name: /Empfangsmenge AAA-1/ })).toHaveValue('')
+
+    scan('AAA-1')
+    fireEvent.click(confirm())
+    expect(sentKeys()[2]).not.toBe(sentKeys()[0])
   })
 
   it('WHEN booking fails THEN the error is shown and the quantities stay', () => {

@@ -82,9 +82,9 @@ const orderedPo = createMockPurchaseOrder({
   ] as never,
 })
 
-/** Shell calls the flow does not care about, answered empty so no unmocked request reaches the dev proxy. */
 test.beforeEach(async ({ page }) => mockDeliveryTargets(page))
 
+/** Shell calls the flow does not care about, answered empty so no unmocked request reaches the dev proxy. */
 async function mockShell(page: Page) {
   await ensureDefaultScopeContextHandshake(page)
   // The queue asks for open drafts to offer them; tests with drafts or an order list override this.

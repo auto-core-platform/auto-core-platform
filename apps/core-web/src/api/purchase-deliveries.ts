@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { throwHttpError } from "@/lib/error-utils";
+import { getErrorCode, throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
 import { fetchWithAuth } from "./client";
 import { normalizePurchaseOrderDecimals } from "./purchase-order-decimals";
@@ -55,9 +55,14 @@ export function useDeliveryTargets(orderId: string, enabled: boolean) {
   });
 }
 
-export function useReceiveDelivery() {
+/** `onBooked` runs before the reload, which may take the booked lines and their form away. */
+export function useReceiveDelivery(onBooked: () => void) {
   const queryClient = useQueryClient();
   const invalidate = useInvalidateReceipts();
+  const reload = async ({ vendorId, orders }: ReceiveDeliveryRequest) => {
+    await Promise.all(orders.map(({ orderId }) => invalidate(orderId)));
+    await queryClient.invalidateQueries({ queryKey: deliveryKeys.open(vendorId) });
+  };
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, "receive-delivery"],
     mutationFn: async ({ idempotencyKey, ...body }: ReceiveDeliveryRequest & { idempotencyKey?: string }) => {
@@ -75,8 +80,12 @@ export function useReceiveDelivery() {
       return (await res.json()) as ReceivedDelivery;
     },
     onSuccess: async (_, variables) => {
-      await Promise.all(variables.orders.map(({ orderId }) => invalidate(orderId)));
-      await queryClient.invalidateQueries({ queryKey: deliveryKeys.open(variables.vendorId) });
+      onBooked();
+      await reload(variables);
+    },
+    // The key has booked before, so the open quantities here are stale. Not awaited: the error shows first.
+    onError: (error, variables) => {
+      if (getErrorCode(error) === "IDEMPOTENCY_KEY_REUSED") void reload(variables);
     },
   });
 }

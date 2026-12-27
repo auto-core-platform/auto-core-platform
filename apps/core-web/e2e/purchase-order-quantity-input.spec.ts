@@ -34,9 +34,9 @@ const line = (over: Partial<Line> = {}): Line => ({
 const json = (body: () => unknown) => (route: Route) =>
   route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
 
-/** Stateful mock order: every write is recorded and applied, so the page shows what was booked. */
 test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
+/** Stateful mock order: every write is recorded and applied, so the page shows what was booked. */
 async function openOrder(page: Page, items: Line[], status: "DRAFT" | "SENT") {
   const errors = collectFlowErrors(page);
   const vendor = createMockVendor({ id: VENDOR_ID, name: "Nordteile" });

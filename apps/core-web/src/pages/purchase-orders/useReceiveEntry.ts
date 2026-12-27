@@ -37,12 +37,10 @@ export function useReceiveEntry(items: PurchaseOrderItem[]) {
   const scan = (code: string) => {
     const matches = findScannedLines(items, code);
     if (matches.length === 0) {
-      // A typed search that shows lines is not an unknown code.
-      if (code.trim() && !items.some((item) => openRemainder(item) > 0 && matchesQuery(item, code))) {
-        // Emptied: the next scan starts clean and every line shows again.
-        setQuery("");
-        setFeedback({ kind: "unknown", code: code.trim() });
-      }
+      if (!code.trim()) return;
+      // A typed search that shows lines keeps its filter; else every line shows again.
+      if (!items.some((item) => openRemainder(item) > 0 && matchesQuery(item, code))) setQuery("");
+      setFeedback({ kind: "unknown", code: code.trim() });
       return;
     }
     setQuery("");
