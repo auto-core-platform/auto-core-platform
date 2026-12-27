@@ -617,6 +617,8 @@ describe('Down payments (e2e)', () => {
         amount: '5000.00',
         bookingDate: viennaToday(),
         reference: 'Paid back',
+        payoutWay: 'BANK_TRANSFER',
+        reason: 'Wunsch des Kunden',
         idempotencyKey: randomUUID(),
       }).expect(201);
       expect(await openRow(invoiceId)).toBeUndefined();
