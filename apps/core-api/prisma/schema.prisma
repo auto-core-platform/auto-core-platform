@@ -6240,6 +6240,8 @@ model SalesOrder {
   site_id      String?
   site         Site?    @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   order_number String // e.g., SO-2026-001
+  /// Generated: order_number without separators (AUT-3365); never written by the app.
+  order_number_search String? @default(dbgenerated())
   customer_id  String
   customer     Customer @relation(fields: [customer_id], references: [id])
   vehicle_id   String?
@@ -6271,6 +6273,7 @@ model SalesOrder {
   @@index([tenant_id, site_id])
   @@index([tenant_id, site_id, createdAt, id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
+  @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")
   @@map("sales_orders")
 }
 

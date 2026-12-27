@@ -74,65 +74,36 @@ function referenceMatches(
 }
 
 /**
- * `OR` list of the sales order list search (AUT-3365). The caller limits tenant and site; `numberIds` come from
- * {@link findSalesOrderIdsByCompactNumber}.
+ * The number without spaces and hyphens (`so 2026 0001` -> `so20260001`) for `order_number_search`; null for input
+ * that is no number.
  */
+export function compactOrderNumber(search: string): string | null {
+  const trimmed = search.trim();
+  return compactNumberPattern(trimmed) ? compactDocumentNumber(trimmed) : null;
+}
+
+/** `OR` list of the sales order list search (AUT-3365). The caller limits tenant and site. */
 export function salesOrderSearchConditions(
   tenantId: string,
   search: string,
-  numberIds: readonly string[] = [],
 ): Prisma.SalesOrderWhereInput[] {
+  const compact = compactOrderNumber(search);
   return [
     { order_number: containsText(search) },
     { customer: { last_name: containsText(search) } },
     { customer: { company_name: containsText(search) } },
     ...referenceMatches(tenantId, search.trim()),
-    ...(numberIds.length > 0 ? [{ id: { in: [...numberIds] } }] : []),
+    ...(compact ? [{ order_number_search: containsText(compact) }] : []),
   ];
 }
 
-/** Ids of orders whose number contains the search once spaces, hyphens and case are ignored (`so20260001`). */
-export async function findSalesOrderIdsByCompactNumber(
-  tx: { salesOrder: Pick<Prisma.TransactionClient['salesOrder'], 'findMany'> },
-  scope: { tenantId: string; siteIds: readonly string[] },
-  search: string | undefined,
-  /** Newest candidates to read; the list reads all of them. */
-  take?: number,
-): Promise<string[]> {
-  const pattern = compactNumberPattern(search?.trim() ?? '');
-  if (!pattern) return [];
-  const candidates = await tx.salesOrder.findMany({
-    where: {
-      tenant_id: scope.tenantId,
-      site_id: { in: [...scope.siteIds] },
-      // Not escaped: the `%` between the characters are the wildcards, and the pattern holds no other ones.
-      OR: [{ order_number: { contains: pattern, mode: 'insensitive' } }],
-    },
-    select: { id: true, order_number: true },
-    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-    ...(take ? { take } : {}),
-  });
-  const needle = compactDocumentNumber(search as string);
-  return candidates
-    .filter((order) =>
-      compactDocumentNumber(order.order_number).includes(needle),
-    )
-    .map((order) => order.id);
-}
-
 /** The offset list query with the search added to its filters. */
-export async function withSalesOrderSearch(
-  prisma: Parameters<typeof findSalesOrderIdsByCompactNumber>[0],
-  scope: { tenantId: string; siteId: string },
+export function withSalesOrderSearch(
+  tenantId: string,
   args: Prisma.SalesOrderFindManyArgs,
   search: string | undefined,
-): Promise<Prisma.SalesOrderFindManyArgs> {
+): Prisma.SalesOrderFindManyArgs {
   if (!search) return args;
-  const numberIds = await findSalesOrderIdsByCompactNumber(
-    prisma,
-    { tenantId: scope.tenantId, siteIds: [scope.siteId] },
-    search,
-  );
-  const OR = salesOrderSearchConditions(scope.tenantId, search, numberIds);
+  const OR = salesOrderSearchConditions(tenantId, search);
   return { ...args, where: { AND: [args.where ?? {}, { OR }] } };
 }

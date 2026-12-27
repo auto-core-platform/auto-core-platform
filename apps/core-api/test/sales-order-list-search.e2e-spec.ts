@@ -143,6 +143,9 @@ describe('Sales order list and global search (AUT-3365 e2e)', () => {
   }
 
   it.each([
+    ORDER_NUMBER,
+    'Huber',
+    'so2026',
     'Johanna',
     'Johanna Huber',
     '0664 1234567',

@@ -262,7 +262,6 @@ export function buildSalesOrderListWhere(
   tenantId: string,
   siteId: string,
   resolved: Pick<ResolvedSalesOrderCursorRequest, 'search' | 'statuses'>,
-  numberIds: readonly string[] = [],
 ): Prisma.SalesOrderWhereInput {
   const where: Prisma.SalesOrderWhereInput = {
     tenant_id: tenantId,
@@ -275,7 +274,7 @@ export function buildSalesOrderListWhere(
         : { in: resolved.statuses };
   }
   if (resolved.search) {
-    where.OR = salesOrderSearchConditions(tenantId, resolved.search, numberIds);
+    where.OR = salesOrderSearchConditions(tenantId, resolved.search);
   }
   return where;
 }

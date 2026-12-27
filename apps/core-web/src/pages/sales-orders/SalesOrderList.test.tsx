@@ -308,6 +308,20 @@ describe('SalesOrderList search suggestions (AUT-3365)', () => {
     })
   })
 
+  it('WHEN the only suggestion equals the search term THEN no suggestion is shown', async () => {
+    orders = []
+    vi.mocked(fetchSearchGroups).mockImplementation(async function* () {
+      yield { type: 'customer', results: [{ type: 'customer', id: 'c-1', title: 'Johanna Huber', subtitle: null, href: '/customers/c-1', score: 1 }] }
+    })
+
+    renderList('/sales-orders?search=johanna%20huber')
+
+    expect(await screen.findByText(deCommon.dataTable.noMatches.replace('{{term}}', 'johanna huber'))).toBeInTheDocument()
+    await waitFor(() => expect(fetchSearchGroups).toHaveBeenCalledWith('johanna huber', ['customer'], expect.anything()))
+    await act(async () => {})
+    expect(screen.queryByTestId('list-suggestions')).not.toBeInTheDocument()
+  })
+
   it('WHEN nothing similar exists THEN only the empty state shows', async () => {
     orders = []
     vi.mocked(fetchSearchGroups).mockImplementation(async function* () {})

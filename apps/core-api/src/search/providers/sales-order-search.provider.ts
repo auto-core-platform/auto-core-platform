@@ -7,18 +7,18 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
   documentNumberFilters,
+  tierFilter,
   tiersFor,
   type MatchTier,
   type ScoredRow,
 } from '../search-ranking.js';
-import { FUZZY_CANDIDATE_LIMIT } from '../fuzzy-match.js';
 import type {
   ParsedSearchQuery,
   SearchContext,
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
-import { findSalesOrderIdsByCompactNumber } from '../../sales/sales-order/sales-order-search-where.js';
+import { compactOrderNumber } from '../../sales/sales-order/sales-order-search-where.js';
 import { customerMatchWhere } from './customer-match.js';
 import { customerLabel, joinParts } from './search-format.js';
 import { vehicleMatchWhere } from './vehicle-match.js';
@@ -53,16 +53,15 @@ function matchWhere(
   tenantId: string,
   query: ParsedSearchQuery,
   tier: MatchTier,
-  numberIds: readonly string[],
 ): Prisma.SalesOrderWhereInput | null {
   const or: Prisma.SalesOrderWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
   for (const filter of documentNumberFilters(tier, query)) {
     or.push({ order_number: filter });
   }
-  if (tier === 'contains' && numberIds.length > 0) {
-    or.push({ id: { in: [...numberIds] } });
-  }
+  // Numbers typed without separators (`so20260001`, AUT-3365).
+  const compact = compactOrderNumber(query.text);
+  if (compact) or.push({ order_number_search: tierFilter(tier, compact) });
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) or.push({ vehicle: { ...vehicle, tenant_id: tenantId } });
   const customer = customerMatchWhere(query, tier, false);
@@ -89,19 +88,11 @@ export class SalesOrderSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
-    const scope = await ctx.getSiteScope();
-    // Numbers typed without separators (`so20260001`, AUT-3365).
-    const numberIds = await findSalesOrderIdsByCompactNumber(
-      this.prisma,
-      { tenantId: ctx.tenantId, siteIds: scope.siteIds },
-      ctx.query.text,
-      FUZZY_CANDIDATE_LIMIT,
-    );
     const rows = await collectSiteRanked<SalesOrderRow>(
       ctx.limit,
-      scope,
+      await ctx.getSiteScope(),
       async (tier, siteIds) => {
-        const match = matchWhere(ctx.tenantId, ctx.query, tier, numberIds);
+        const match = matchWhere(ctx.tenantId, ctx.query, tier);
         if (!match) return [];
         return this.prisma.salesOrder.findMany({
           where: {

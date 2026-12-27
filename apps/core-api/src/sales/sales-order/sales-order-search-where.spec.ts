@@ -1,16 +1,7 @@
-import { jest } from '@jest/globals';
 import {
-  findSalesOrderIdsByCompactNumber,
   salesOrderSearchConditions,
   withSalesOrderSearch,
 } from './sales-order-search-where.js';
-
-const scope = { tenantId: 'tenant-1', siteId: 'site-1' };
-
-function prismaWith(rows: { id: string; order_number: string }[]) {
-  const findMany = jest.fn(async (_args: unknown) => rows);
-  return { findMany, prisma: { salesOrder: { findMany } } as never };
-}
 
 describe('sales order list search (AUT-3365)', () => {
   it.each(['%', '_'])(
@@ -49,41 +40,31 @@ describe('sales order list search (AUT-3365)', () => {
     ).not.toContain('"items"');
   });
 
-  it('WHEN a number is typed without separators THEN only real matches of the tenant and site count', async () => {
-    const { prisma, findMany } = prismaWith([
-      { id: 'hit', order_number: 'SO-2026-0001' },
-      { id: 'near', order_number: 'SO-2026-1001' },
-    ]);
+  it.each(['SO20260001', 'so 2026 0001'])(
+    'WHEN "%s" is searched THEN the number without separators is compared in the database',
+    (search) => {
+      expect(salesOrderSearchConditions('tenant-1', search)).toContainEqual({
+        order_number_search: { contains: 'so20260001', mode: 'insensitive' },
+      });
+    },
+  );
 
-    await expect(
-      findSalesOrderIdsByCompactNumber(
-        prisma,
-        { tenantId: 'tenant-1', siteIds: ['site-1'] },
-        'so 2026 0001',
-      ),
-    ).resolves.toEqual(['hit']);
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          tenant_id: 'tenant-1',
-          site_id: { in: ['site-1'] },
-        }),
-      }),
-    );
+  it('WHEN a broad number such as so2026 is searched THEN no list of order ids is bound', () => {
+    const conditions = salesOrderSearchConditions('tenant-1', 'so2026');
+
+    expect(conditions).toContainEqual({
+      order_number_search: { contains: 'so2026', mode: 'insensitive' },
+    });
+    expect(conditions.filter((condition) => condition.id)).toEqual([]);
   });
 
-  it('WHEN the offset list is searched THEN the search is added to its filters', async () => {
-    const { prisma } = prismaWith([]);
+  it('WHEN the offset list is searched THEN the search is added to its filters', () => {
     const args = { where: { status: 'DRAFT' as const }, take: 10 };
 
-    await expect(
-      withSalesOrderSearch(prisma, scope, args, 'Huber'),
-    ).resolves.toEqual({
+    expect(withSalesOrderSearch('tenant-1', args, 'Huber')).toEqual({
       take: 10,
       where: { AND: [{ status: 'DRAFT' }, { OR: expect.any(Array) }] },
     });
-    await expect(
-      withSalesOrderSearch(prisma, scope, args, undefined),
-    ).resolves.toBe(args);
+    expect(withSalesOrderSearch('tenant-1', args, undefined)).toBe(args);
   });
 });

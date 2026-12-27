@@ -15,7 +15,6 @@ import {
   salesOrderListFilterContext,
   type SalesOrderCursorQuery,
 } from './sales-order-list-cursor.js';
-import { findSalesOrderIdsByCompactNumber } from './sales-order-search-where.js';
 
 /**
  * Cursor list and capped count for Sales Orders (ADR-0035), both behind the Scope Context (ADR-0038).
@@ -32,13 +31,8 @@ export class SalesOrderListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'SalesOrderController.findAll' },
-      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      ({ tx, tenantId, siteId, scopeContextDigest }) => {
         const resolved = resolveSalesOrderCursorRequest(query);
-        const numberIds = await findSalesOrderIdsByCompactNumber(
-          tx,
-          { tenantId, siteIds: [siteId] },
-          resolved.search,
-        );
         return fetchKeysetListPage(
           {
             endpoint: SALES_ORDER_CURSOR_ENDPOINT,
@@ -51,12 +45,7 @@ export class SalesOrderListService {
             sortConfig: resolved.sort.config,
             cursor: resolved.cursor,
             limit: resolved.limit,
-            baseWhere: buildSalesOrderListWhere(
-              tenantId,
-              siteId,
-              resolved,
-              numberIds,
-            ),
+            baseWhere: buildSalesOrderListWhere(tenantId, siteId, resolved),
           },
           {
             findMany: (where, orderBy, take) =>
@@ -88,17 +77,12 @@ export class SalesOrderListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'SalesOrderController.cappedCount' },
-      async ({ tx, tenantId, siteId }) => {
+      ({ tx, tenantId, siteId }) => {
         const resolved = resolveSalesOrderCursorRequest(query);
-        const numberIds = await findSalesOrderIdsByCompactNumber(
-          tx,
-          { tenantId, siteIds: [siteId] },
-          resolved.search,
-        );
         return cappedSalesOrderListCount(
           tx,
           { tenantId, siteId },
-          buildSalesOrderListWhere(tenantId, siteId, resolved, numberIds),
+          buildSalesOrderListWhere(tenantId, siteId, resolved),
         );
       },
     );

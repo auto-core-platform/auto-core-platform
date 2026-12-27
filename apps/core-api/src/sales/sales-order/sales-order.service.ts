@@ -279,13 +279,12 @@ export class SalesOrderService {
     const siteId = await this.siteContext.getSiteId();
 
     if (isSalesOrderFindManyArgs(params)) {
-      const args = await withSalesOrderSearch(
+      return findPaginatedSalesOrders(
         this.prisma,
-        { tenantId, siteId },
-        params,
-        search,
+        tenantId,
+        withSalesOrderSearch(tenantId, params, search),
+        siteId,
       );
-      return findPaginatedSalesOrders(this.prisma, tenantId, args, siteId);
     }
 
     const status = typeof params === 'string' ? params : undefined;
