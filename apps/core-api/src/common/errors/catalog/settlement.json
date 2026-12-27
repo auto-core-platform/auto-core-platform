@@ -266,6 +266,51 @@
     "public": true,
     "note": "AUT-2640 manual bank transfer."
   },
+  "REGISTER_CLOSING_CHANGED": {
+    "en": "The till has changed. Count again.",
+    "de": "Der Kassenstand hat sich geändert. Bitte neu zählen.",
+    "public": true
+  },
+  "REGISTER_CLOSING_IN_PROGRESS": {
+    "en": "The till is being counted. Wait until the day is closed.",
+    "de": "Die Kasse wird gerade gezählt. Bitte den Abschluss abwarten.",
+    "public": true
+  },
+  "REGISTER_CLOSING_NOTE_REQUIRED": {
+    "en": "A difference needs a note.",
+    "de": "Zur Differenz fehlt eine Notiz.",
+    "public": true
+  },
+  "REGISTER_CLOSING_NOTHING_TO_CLOSE": {
+    "en": "There is nothing to close.",
+    "de": "Es gibt nichts abzuschließen.",
+    "public": true
+  },
+  "REGISTER_CLOSING_NOT_STARTED": {
+    "en": "Start the count again.",
+    "de": "Bitte die Zählung neu starten.",
+    "public": true
+  },
+  "REGISTER_CLOSING_OPEN_PAYMENTS": {
+    "en": "There are unfinished payments.",
+    "de": "Es gibt noch offene Zahlungen.",
+    "public": true
+  },
+  "REGISTER_CLOSING_REQUIRED": {
+    "en": "Close the earlier day first (cash book).",
+    "de": "Bitte zuerst den Vortag im Kassenbuch abschließen.",
+    "public": true
+  },
+  "REGISTER_CLOSING_TERMINAL_REQUIRED": {
+    "en": "Enter the total of the card terminal.",
+    "de": "Bitte die Summe des Kartenterminals eingeben.",
+    "public": true
+  },
+  "REGISTER_DAYS_NOT_CLOSED": {
+    "en": "Close all register days up to this date first.",
+    "de": "Bitte zuerst alle Kassentage bis zu diesem Datum abschließen.",
+    "public": true
+  },
   "REGISTER_PAYMENT_ALREADY_CORRECTED": {
     "en": "This payment has already been corrected.",
     "de": "Diese Zahlung wurde bereits korrigiert.",
@@ -284,6 +329,11 @@
   "REGISTER_PAYMENT_CUSTOMER_MIXED": {
     "en": "All invoices must belong to the same customer and site.",
     "de": "Alle Rechnungen müssen zum selben Kunden und Standort gehören.",
+    "public": true
+  },
+  "REGISTER_PAYMENT_METHOD_UNCHANGED": {
+    "en": "The payment already has this payment kind.",
+    "de": "Die Zahlung hat bereits diese Zahlart.",
     "public": true
   },
   "REGISTER_PAYMENT_NOT_CORRECTABLE": {

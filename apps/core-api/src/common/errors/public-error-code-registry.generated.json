@@ -4999,6 +4999,13 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_ALREADY_POSTED": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
+      ]
+    },
     "PURCHASE_INVOICE_ALREADY_REVERSED": {
       "public": true,
       "params": []
@@ -5073,6 +5080,13 @@
       "public": true,
       "params": [
         "lines"
+      ]
+    },
+    "PURCHASE_INVOICE_STALE": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
       ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
@@ -5428,6 +5442,42 @@
       "public": false,
       "params": []
     },
+    "REGISTER_CLOSING_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_IN_PROGRESS": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOTHING_TO_CLOSE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOT_STARTED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_OPEN_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_TERMINAL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_DAYS_NOT_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "REGISTER_PAYMENT_ALREADY_CORRECTED": {
       "public": true,
       "params": []
@@ -5441,6 +5491,10 @@
       "params": []
     },
     "REGISTER_PAYMENT_CUSTOMER_MIXED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_METHOD_UNCHANGED": {
       "public": true,
       "params": []
     },
@@ -8290,6 +8344,14 @@
       "params": []
     },
     "WORKSHOP_ROLE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SAFETY_DEFECT_NAME_REQUIRED": {
       "public": true,
       "params": []
     },

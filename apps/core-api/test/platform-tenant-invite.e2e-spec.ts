@@ -6,6 +6,7 @@ import { TenantMemberRole } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { getFirebaseAdminAuth } from '../src/auth/firebase-admin.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestUsers,
@@ -58,6 +59,10 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     });
 
   async function listedMemberCount(): Promise<number> {
+    return (await listedTenant())?.memberCount ?? -1;
+  }
+
+  async function listedTenant() {
     const { slug } = await prisma.tenant.findFirstOrThrow({
       where: { id: target.tenantId },
       select: { slug: true },
@@ -67,10 +72,13 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
       .query({ search: slug, includeInactive: true })
       .set('Authorization', `Bearer ${platformToken()}`)
       .expect(200);
-    const row = (list.body.data as { id: string; memberCount: number }[]).find(
-      (tenant) => tenant.id === target.tenantId,
-    );
-    return row?.memberCount ?? -1;
+    return (
+      list.body.data as {
+        id: string;
+        memberCount: number;
+        hasOwner: boolean;
+      }[]
+    ).find((tenant) => tenant.id === target.tenantId);
   }
 
   function stubNewFirebaseUser(email: string) {
@@ -107,6 +115,52 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     expect(membership.role).toBe(TenantMemberRole.ADMIN);
 
     expect(await listedMemberCount()).toBe(countBefore + 1);
+  });
+
+  it('makes the invited person owner of that tenant only and reports the owner', async () => {
+    const email = `platform-owner-${Date.now()}@example.com`;
+    stubNewFirebaseUser(email);
+    const members = createTenantAwarePrisma(
+      prisma,
+      target.tenantId,
+    ).tenantMember;
+    await members.updateMany({
+      where: { role: TenantMemberRole.OWNER },
+      data: { role: TenantMemberRole.ADMIN },
+    });
+    expect((await listedTenant())?.hasOwner).toBe(false);
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/platform/tenants/${target.tenantId}/members/invite`)
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .send({ email, role: TenantMemberRole.OWNER })
+      .expect(201);
+    invitedUserIds.push(response.body.userId as string);
+
+    // The system client is not tenant scoped, so a membership elsewhere would show up.
+    const memberships = await app
+      .get(SystemPrismaService)
+      .tenantMember.findMany({
+        where: { user_id: response.body.userId as string },
+      });
+    expect(memberships).toEqual([
+      expect.objectContaining({
+        tenant_id: target.tenantId,
+        role: TenantMemberRole.OWNER,
+      }),
+    ]);
+    expect((await listedTenant())?.hasOwner).toBe(true);
+  });
+
+  it('rejects a tenant admin inviting an owner through the platform route with 403', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/platform/tenants/${target.tenantId}/members/invite`)
+      .set(
+        'Authorization',
+        `Bearer ${createTestAuthToken(authService, target)}`,
+      )
+      .send({ email: 'nobody@example.com', role: TenantMemberRole.OWNER })
+      .expect(403);
   });
 
   // AUT-3222: the seeded member of `target` is the person invited again.
@@ -212,7 +266,10 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
 
     await request(app.getHttpServer())
       .get(`/api/platform/tenants/${target.tenantId}/members`)
-      .set('Authorization', `Bearer ${createTestAuthToken(authService, target)}`)
+      .set(
+        'Authorization',
+        `Bearer ${createTestAuthToken(authService, target)}`,
+      )
       .expect(403);
   });
 
@@ -250,7 +307,12 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     try {
       const list = await request(app.getHttpServer())
         .get('/api/platform/tenants')
-        .query({ includeInactive: true, limit: 100, sortField: 'createdAt', sortDirection: 'desc' })
+        .query({
+          includeInactive: true,
+          limit: 100,
+          sortField: 'createdAt',
+          sortDirection: 'desc',
+        })
         .set('Authorization', `Bearer ${platformToken()}`)
         .expect(200);
       type Row = {
@@ -328,7 +390,11 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     invitedUserIds.push(response.body.userId as string);
     jest
       .spyOn(getFirebaseAdminAuth(), 'getUser')
-      .mockResolvedValue({ email, metadata: {}, customClaims: {} } as UserRecord);
+      .mockResolvedValue({
+        email,
+        metadata: {},
+        customClaims: {},
+      } as UserRecord);
     return response.body as { id: string; emailSent: boolean };
   }
 
@@ -422,7 +488,8 @@ describe('invites with the ui-audit in-memory Firebase stub (AUT-2385)', () => {
   it.each([
     {
       name: 'platform',
-      invitePath: () => `/api/platform/tenants/${target.tenantId}/members/invite`,
+      invitePath: () =>
+        `/api/platform/tenants/${target.tenantId}/members/invite`,
       listPath: () => `/api/platform/tenants/${target.tenantId}/members`,
       token: () =>
         authService.createTestToken({

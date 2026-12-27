@@ -48,6 +48,8 @@ import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
 } from './workshop-estimate-approval-gate.js';
+import { requireSafetyDefectAnswer } from './workshop-safety-defect.js';
+import type { SafetyDefectAnswerDto } from './dto/safety-defect.dto.js';
 import { formatLocalDate, parseLocalDate } from './workshop-planner.time.js';
 import {
   assertTaskPartsComplete,
@@ -950,8 +952,11 @@ export function applyDerivedOrderStatusWithStockPrep(
   });
 }
 
-/** AUT-2023: finishing the last open task completes the order, which needs an approved estimate. */
-async function assertEstimateGateWhenLastTaskDone(
+/**
+ * Finishing the last open task completes the order: that needs an approved estimate (AUT-2023) and, with open
+ * safety defects, an answer to "Kunde informiert?" (AUT-3197).
+ */
+async function assertCompletionGatesWhenLastTaskDone(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
@@ -959,6 +964,7 @@ async function assertEstimateGateWhenLastTaskDone(
     taskId: string;
     currentStatus: WorkshopTaskStatus;
     overrideReason?: string;
+    safetyDefectAnswer?: SafetyDefectAnswerDto;
     actor?: EstimateGateActor;
   },
 ): Promise<void> {
@@ -983,6 +989,25 @@ async function assertEstimateGateWhenLastTaskDone(
     overrideReason: params.overrideReason,
     actor: params.actor,
   });
+  await requireSafetyDefectAnswer(tx, {
+    tenantId,
+    orderId,
+    answer: params.safetyDefectAnswer,
+    actorUserId: () => findActorUserId(tx, tenantId, params.actor?.userId),
+  });
+}
+
+async function findActorUserId(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  firebaseUid: string | null | undefined,
+): Promise<string | null> {
+  if (!firebaseUid) return null;
+  const user = await tx.user.findFirst({
+    where: { firebaseUid, active_tenant_id: tenantId },
+    select: { id: true },
+  });
+  return user?.id ?? null;
 }
 
 export async function executeTaskUpdateTransaction(params: {
@@ -1032,12 +1057,13 @@ export async function executeTaskUpdateTransaction(params: {
       // The task lock above also holds the order row: a re-sent DONE must not wait for this lock.
       await lockOrderForTaskCompletion(tx, tenantId, orderId);
     }
-    await assertEstimateGateWhenLastTaskDone(tx, {
+    await assertCompletionGatesWhenLastTaskDone(tx, {
       tenantId,
       orderId,
       taskId,
       currentStatus: task.status,
       overrideReason: dto.estimateOverrideReason,
+      safetyDefectAnswer: dto.safetyDefectAnswer,
       actor,
     });
   }

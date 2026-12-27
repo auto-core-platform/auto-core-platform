@@ -30,4 +30,13 @@ describe('workshop KPI export actions (AUT-1989)', () => {
     items[0].onSelect()
     expect(context.exportWork).toHaveBeenCalledTimes(1)
   })
+
+  it('WHEN the role may not see purchase prices THEN the stock CSV is not offered, also in Cmd+K (AUT-3137)', () => {
+    const { exportWork, exportStock } = createWorkshopKpiExportActions(t)
+    const sales = accessForRole('SALES')
+    expect(exportWork.isAllowed(sales)).toBe(true)
+    expect(exportStock.isAllowed(sales)).toBe(false)
+    const items = mapRegistryActionsToPalette([exportWork, exportStock], sales, { hasReport: true }, { exportWork: vi.fn(), exportStock: vi.fn() }, () => '')
+    expect(items.map((item) => item.label)).toEqual(['workshopKpi.exportWork'])
+  })
 })

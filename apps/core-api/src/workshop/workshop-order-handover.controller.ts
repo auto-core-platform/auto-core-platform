@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   HttpCode,
@@ -15,7 +16,10 @@ import {
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
-import { WorkshopOrderHandoverDto } from './dto/workshop-order-handover.dto.js';
+import {
+  HandOverVehicleDto,
+  WorkshopOrderHandoverDto,
+} from './dto/workshop-order-handover.dto.js';
 import { WorkshopOrderHandoverService } from './workshop-order-handover.service.js';
 
 @ApiTags('Workshop')
@@ -29,8 +33,11 @@ export class WorkshopOrderHandoverController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ operationId: 'WorkshopController_handOverVehicle' })
   @ApiOkResponse({ type: WorkshopOrderHandoverDto })
-  handOver(@Param('id', ResourceIdPipe) id: string) {
-    return this.handover.handOver(id);
+  handOver(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() body?: HandOverVehicleDto,
+  ) {
+    return this.handover.handOver(id, body?.safetyDefectAnswer);
   }
 
   /** Takes the handover back (AUT-3750). Repeated calls succeed; an INVOICED order answers 409. */
