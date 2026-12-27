@@ -333,6 +333,7 @@ async function syncInventoryListRow(queryClient: QueryClient, itemId: string, { 
         const detail = await queryClient.fetchQuery({ ...inventoryItemDetailQueryOptions(itemId), staleTime: 0 })
         const row: Record<string, unknown> = { ...detail }
         delete row.cost_price
+        delete row.cost_summary
         for (const query of listQueries()) {
             if (!findRecordInCache(query.state.data, itemId)) continue
             queryClient.setQueryData(query.queryKey, patchRecordInCache(query.state.data, itemId, row))

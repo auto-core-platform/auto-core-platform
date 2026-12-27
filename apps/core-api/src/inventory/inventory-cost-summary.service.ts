@@ -61,7 +61,10 @@ export class InventoryCostSummaryService {
     return toSummary(valuation, lastPurchase);
   }
 
-  /** Newest valued receipt of the legal entity that is neither reversed nor a credit-note return. */
+  /**
+   * Newest receipt of the legal entity with an entered price that is neither reversed nor a credit-note return.
+   * A receipt booked without a price carries the average or last price and `value_source`.
+   */
   private async findLastPurchase(
     tenantId: string,
     legalEntityId: string,
@@ -79,6 +82,7 @@ export class InventoryCostSummaryService {
         type: TransactionType.PURCHASE_RECEIPT,
         quantity: { gt: 0 },
         cost_basis: { not: null },
+        value_source: null,
         reversal_of_transaction_id: null,
         reversed_by: { none: {} },
       },
