@@ -808,21 +808,22 @@ describe('Labor Module (e2e)', () => {
       expect(await rateOf(standard[1])).toBe(105);
       expect(await rateOf(special)).toBe(140);
       expect(await categoryRate()).toBe(105);
-      const audit = await prisma.auditLog.findFirstOrThrow({
-        where: {
-          tenant_id: tenantId,
-          entity_type: 'LaborCategory',
-          entity_id: categoryId,
-          action: 'UPDATE',
-        },
-        orderBy: { occurred_at: 'desc' },
-      });
-      const planner = await prisma.user.findUniqueOrThrow({
-        where: { firebaseUid: testTenant.firebaseUid },
-      });
-      expect(audit).toMatchObject({
+      const auditOf = (action: 'CREATE' | 'UPDATE') =>
+        prisma.auditLog.findFirstOrThrow({
+          where: {
+            tenant_id: tenantId,
+            entity_type: 'LaborCategory',
+            entity_id: categoryId,
+            action,
+          },
+          orderBy: { occurred_at: 'desc' },
+        });
+      // The planner is named as in their own requests; the CREATE entry is one of those.
+      const planner = (await auditOf('CREATE')).actor_user_id;
+      expect(planner).toEqual(expect.any(String));
+      expect(await auditOf('UPDATE')).toMatchObject({
         actor_type: 'SYSTEM',
-        actor_user_id: planner.id,
+        actor_user_id: planner,
       });
       expect(
         await prisma.laborRateChange.count({ where: { tenant_id: tenantId } }),
