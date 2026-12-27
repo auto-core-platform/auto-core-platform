@@ -10,12 +10,16 @@ export type CreateInvoiceDelivery = components['schemas']['CreateInvoiceDelivery
 
 const deliveryKey = (invoiceId: string) => ['invoice-deliveries', invoiceId] as const
 
+const fetchDeliveries = (invoiceId: string) =>
+  fetchJsonWithAuth<InvoiceDeliveries>(`/api/invoices/${invoiceId}/deliveries`, 'Failed to load delivery history')
+
 export function useInvoiceDeliveries(invoiceId: string, enabled = true) {
-  return useQuery<InvoiceDeliveries>({
-    queryKey: deliveryKey(invoiceId),
-    queryFn: () => fetchJsonWithAuth(`/api/invoices/${invoiceId}/deliveries`, 'Failed to load delivery history'),
-    enabled,
-  })
+  return useQuery({ queryKey: deliveryKey(invoiceId), queryFn: () => fetchDeliveries(invoiceId), enabled })
+}
+
+/** For the send form, which copies the recipient once: nothing is kept, so every opening reads it again. */
+export function useInvoiceDeliveryDraft(invoiceId: string) {
+  return useQuery({ queryKey: [...deliveryKey(invoiceId), 'draft'], queryFn: () => fetchDeliveries(invoiceId), gcTime: 0 })
 }
 
 export function useCreateInvoiceDelivery(invoiceId: string) {

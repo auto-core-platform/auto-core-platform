@@ -46,6 +46,7 @@ describe('CustomFieldsGdprService', () => {
         'importJobRow',
         'externalIdMapping',
         'eInvoiceRecipientRequirement',
+        'invoiceDelivery',
       ].map((model) => [model, { findMany: jest.fn().mockResolvedValue([]) }]),
     );
 
@@ -396,6 +397,14 @@ describe('CustomFieldsGdprService', () => {
       id: customerId,
       erased: true,
       already_erased: false,
+    });
+    // AUT-3332: the delivery history stays, the address does not.
+    expect(prisma.invoiceDelivery.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: tenantId,
+        invoice: { tenant_id: tenantId, customer_id: customerId },
+      },
+      data: { recipient_email: null },
     });
     expect(signatureRequests.cancelOpenInTx).toHaveBeenCalledWith(
       prisma,

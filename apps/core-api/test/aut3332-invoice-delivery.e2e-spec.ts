@@ -57,6 +57,10 @@ describe('Invoice delivery (AUT-3332 e2e)', () => {
     customerId = (await seedInvoiceReadyCustomer(basePrisma, tenant.tenantId))
       .id;
     siteId = await resolveTestMainSiteId(basePrisma, tenant.tenantId);
+    await basePrisma.user.update({
+      where: { email: tenant.email },
+      data: { firstName: 'Sam', lastName: 'Berger' },
+    });
     owner = `Bearer ${createTestAuthToken(auth, tenant, { auth_time: 1_700_000_000 })}`;
     mechanic = await createMemberBearer(basePrisma, auth, tenant, 'TECH');
   }, 120_000);
@@ -154,7 +158,9 @@ describe('Invoice delivery (AUT-3332 e2e)', () => {
       state: 'SENT',
       recipientEmail: 'max@example.com',
     });
-    expect(body.deliveries[0]).toHaveProperty('createdByName');
+    expect(body.deliveries[0].createdByName).toBe('Sam Berger');
+    const age = Date.now() - Date.parse(body.deliveries[0].createdAt);
+    expect(Math.abs(age)).toBeLessThan(60_000);
     expect(body.draft).toMatchObject({
       recipientEmail: 'max@example.com',
       attachmentName: `${invoice.number}.pdf`,

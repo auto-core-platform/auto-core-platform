@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { can, type Access } from '@/access/access'
-import { useInvoiceDeliveries, type InvoiceDeliveryDraft } from '@/api/invoice-deliveries'
+import { useInvoiceDeliveryDraft, type InvoiceDeliveryDraft } from '@/api/invoice-deliveries'
 import type { Invoice } from '@/api/types'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
@@ -106,7 +106,7 @@ function SendForm({ invoice, draft, access, onClose }: SendFormProps) {
 /** Loads the recipient and text first, so the form starts filled. */
 function SendBody({ invoice, access, onClose }: Omit<SendFormProps, 'draft'>) {
   const { t } = useTranslation('sales')
-  const { data, isError, refetch } = useInvoiceDeliveries(invoice.id)
+  const { data, isError, refetch } = useInvoiceDeliveryDraft(invoice.id)
   if (data?.draft) return <SendForm invoice={invoice} draft={data.draft} access={access} onClose={onClose} />
   if (!isError) return <p className="text-sm text-muted-foreground">{t('invoices.delivery.history.loading')}</p>
   return (

@@ -248,6 +248,7 @@ const EMAIL_CONFIRMATION_VIEW_ROOTS = [
     ['workshop', 'order'], // "Fertigmelden"
     ['workshop', 'search'], // planner: send appointment confirmation
     ['workshop', 'estimates', 'signature-options'], // estimate signature by e-mail
+    ['invoice-deliveries'], // invoice: recipient of "Senden" (AUT-3332)
 ]
 
 /** Invoice reads carry the customer's address and UID. Written out for the same reason as the roots above. */

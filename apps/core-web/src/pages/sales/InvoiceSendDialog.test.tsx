@@ -80,6 +80,53 @@ describe('InvoiceSendDialog (AUT-3332)', () => {
     expect(posts()).toHaveLength(1)
   })
 
+  it('stays pending while the address is saved, so no second e-mail leaves', async () => {
+    deliveries = { deliveries: [], draft: { ...draft, recipientEmail: null } }
+    let saved!: () => void
+    updateCustomer.mockImplementationOnce(() => new Promise<void>((resolve) => (saved = resolve)))
+    const onClose = openDialog()
+    fireEvent.change(await screen.findByLabelText('E-Mail'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Beim Kunden speichern' }))
+    const button = screen.getByRole('button', { name: 'Senden' })
+
+    fireEvent.click(button)
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalled())
+    fireEvent.click(button)
+    fireEvent.click(screen.getByRole('button', { name: 'Ausgedruckt übergeben' }))
+
+    expect(button).toBeDisabled()
+    saved()
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(posts()).toHaveLength(1)
+  })
+
+  it('starts from the saved address when it is opened again', async () => {
+    deliveries = { deliveries: [], draft: { ...draft, recipientEmail: null } }
+    updateCustomer.mockImplementationOnce(async () => {
+      deliveries = { deliveries: [], draft: { ...draft, recipientEmail: 'new@example.com' } }
+    })
+    // The app keeps read data for minutes, so the reopened dialog must not rely on it.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } })
+    const onClose = vi.fn()
+    const dialog = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <InvoiceSendDialog invoice={invoice} access={accessForRole(role)} open={open} onClose={onClose} />
+      </QueryClientProvider>
+    )
+    const view = render(dialog(true))
+    fireEvent.change(await screen.findByLabelText('E-Mail'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Beim Kunden speichern' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Senden' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+
+    view.rerender(dialog(false))
+    await waitFor(() => expect(screen.queryByLabelText('E-Mail')).not.toBeInTheDocument())
+    view.rerender(dialog(true))
+
+    expect(await screen.findByLabelText('E-Mail')).toHaveValue('new@example.com')
+    expect(screen.queryByRole('checkbox', { name: 'Beim Kunden speichern' })).not.toBeInTheDocument()
+  })
+
   it('keeps the key when the same request is repeated after a lost response', async () => {
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
       if (init?.method !== 'POST') return json(deliveries)
