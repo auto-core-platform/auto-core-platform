@@ -6,6 +6,7 @@ import {
   IsNotEmpty,
   IsNumber,
   Min,
+  Max,
   IsOptional,
   IsUUID,
   IsIn,
@@ -14,6 +15,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
+import { MAX_PURCHASE_ORDER_UNIT_COST } from '../purchase-order-limits.js';
 import { itemsRequiredContext } from './purchase-dto-limits.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -44,11 +46,13 @@ export class ReceiveItemDto {
       'Net price of this delivery, if it differs from the order line. Earlier deliveries keep their price; a line without a price takes this one.',
     example: 12.5,
     minimum: 0,
+    maximum: MAX_PURCHASE_ORDER_UNIT_COST,
     type: 'number',
   })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(MAX_PURCHASE_ORDER_UNIT_COST)
   unitCost?: number;
 
   @ApiPropertyOptional({

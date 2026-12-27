@@ -41,7 +41,6 @@ import {
   recordDeliveryPrices,
   stagedToteCost,
 } from './purchase-receipt-cost.helpers.js';
-import { assertPurchaseOrderItemsWithinLimits } from './purchase-order-limits.js';
 import { claimReceiptKey } from './purchase-receipt-idempotency.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
@@ -198,8 +197,6 @@ function collectReceiptLocks(order: ReceiptPurchaseOrder) {
     itemIds: order.items.map((item) => item.id),
   };
 }
-
-const priceLimit = ({ unitCost }: IncomingReceiptItem) => ({ unitCost });
 
 /** Order-line bookkeeping of an over-delivery: ACCEPT raises the ordered quantity, REJECT notes the units returned. */
 function overDeliveryData(
@@ -516,7 +513,6 @@ export class PurchaseReceiptService {
     const po = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
     this.assertReceivable(po);
 
-    assertPurchaseOrderItemsWithinLimits(receivedItems.map(priceLimit));
     await this.fillMissingCosts(tx, tenantId, po.items, receivedItems);
     const poItemById = new Map(po.items.map((item) => [item.id, item]));
     const validatedItems = aggregateAndValidateReceiptItems(

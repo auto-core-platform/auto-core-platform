@@ -53629,7 +53629,8 @@
             "type": "number",
             "description": "Net price of this delivery, if it differs from the order line. Earlier deliveries keep their price; a line without a price takes this one.",
             "example": 12.5,
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 99999.99
           },
           "locationId": {
             "type": "string",
