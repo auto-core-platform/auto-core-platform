@@ -885,7 +885,7 @@
       "saleNumber"
     ]
   },
-  "VEHICLE_MOVE_OTHER_LEGAL_ENTITY": {
+  "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": {
     "en": "Moves only work within the same company.",
     "de": "Wechsel nur innerhalb derselben Gesellschaft.",
     "public": true

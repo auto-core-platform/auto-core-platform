@@ -21,8 +21,8 @@ import {
   moveDraftSales,
 } from './vehicle-stock-move.helpers.js';
 
-export const VEHICLE_MOVE_OTHER_LEGAL_ENTITY =
-  'VEHICLE_MOVE_OTHER_LEGAL_ENTITY';
+export const VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH =
+  'VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH';
 
 const DEALER_ROLES: readonly VehicleInventoryRole[] = [
   VehicleInventoryRole.USED,
@@ -222,7 +222,7 @@ export class VehicleStockMoveService {
       sites[0].legal_entity_id !== sites[1].legal_entity_id
     ) {
       throw new UnprocessableEntityException({
-        code: VEHICLE_MOVE_OTHER_LEGAL_ENTITY,
+        code: VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH,
         message:
           'Vehicle moves are allowed only between sites of the same legal entity',
       });

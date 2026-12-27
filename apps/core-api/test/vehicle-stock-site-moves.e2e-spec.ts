@@ -486,7 +486,7 @@ describe('Vehicle stock trading (e2e)', () => {
         expectedLocationId: vehicle.location_id,
         moveDraftSales: true,
       }).expect(422);
-      expect(refused.body.code).toBe('VEHICLE_MOVE_OTHER_LEGAL_ENTITY');
+      expect(refused.body.code).toBe('VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH');
       const stored = await prisma.vehicleSale.findFirstOrThrow({
         where: { id: sale.body.id, tenant_id: tenantId },
       });

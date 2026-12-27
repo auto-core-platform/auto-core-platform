@@ -7243,15 +7243,15 @@
         "saleNumber"
       ]
     },
+    "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_MOVE_OPEN_SALE_DRAFT": {
       "public": true,
       "params": [
         "saleNumber"
       ]
-    },
-    "VEHICLE_MOVE_OTHER_LEGAL_ENTITY": {
-      "public": true,
-      "params": []
     },
     "VEHICLE_MOVE_PREP_OPEN": {
       "public": true,
