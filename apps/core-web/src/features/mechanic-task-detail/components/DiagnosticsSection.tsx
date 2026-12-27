@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import type { FindingBlockedReason } from '../hooks/useSubmitMechanicFinding'
 import { FINDING_NOTES_ID } from '../constants'
 import type { SaveState, VoiceNoteState } from '../types'
 import { SaveStateIndicator } from './SaveStateIndicator'
@@ -12,6 +14,7 @@ import { VoiceNoteControls } from './VoiceNoteControls'
 import { Textarea } from '@/components/ui/textarea'
 
 const FINDING_NOTES_TITLE_ID = 'finding-notes-title'
+const SEND_REASON_ID = 'finding-send-reason'
 
 type DiagnosticsSectionProps = {
   notesValue: string
@@ -28,6 +31,7 @@ type DiagnosticsSectionProps = {
   onAcceptVoiceDraft: () => void
   onDiscardVoiceDraft: () => void
   canSubmitFinding?: boolean
+  sendBlockedReason?: FindingBlockedReason | null
   submitFindingPending?: boolean
   sentFinding?: { sentAt: string; status: string } | null
   onSubmitFinding?: () => void
@@ -79,11 +83,13 @@ function NotesSaveFailed({ state, onRetry }: { state: SaveState; onRetry: () => 
 
 function FindingSubmitRow({
   canSubmit,
+  blockedReason,
   pending,
   sentFinding,
   onSubmit,
 }: {
   canSubmit: boolean
+  blockedReason: FindingBlockedReason | null
   pending: boolean
   sentFinding: SentFinding | null
   onSubmit?: () => void
@@ -94,12 +100,23 @@ function FindingSubmitRow({
   if (pending) label = t('mechanic.taskDetail.diagnostics.sending')
   else if (sentFinding) label = t('mechanic.taskDetail.diagnostics.sendAddition')
 
+  const reason = blockedReason ? t(`mechanic.taskDetail.finding.blocked.${blockedReason}`) : null
+
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+    <div className="mt-4 flex flex-wrap items-start justify-end gap-3">
       {sentFinding && <SentFindingNote sentFinding={sentFinding} />}
-      <Button type="button" className="min-h-11" disabled={!canSubmit || pending} onClick={onSubmit}>
-        {label}
-      </Button>
+      <div className="flex flex-col items-end gap-1">
+        <Button
+          type="button"
+          className="min-h-11"
+          disabled={!canSubmit || pending}
+          aria-describedby={disabledReasonDescribedBy(SEND_REASON_ID, reason)}
+          onClick={onSubmit}
+        >
+          {label}
+        </Button>
+        <DisabledReason id={SEND_REASON_ID} reason={reason} />
+      </div>
     </div>
   )
 }
@@ -119,6 +136,7 @@ export function DiagnosticsSection({
   onAcceptVoiceDraft,
   onDiscardVoiceDraft,
   canSubmitFinding = false,
+  sendBlockedReason = null,
   submitFindingPending = false,
   sentFinding = null,
   onSubmitFinding,
@@ -160,6 +178,7 @@ export function DiagnosticsSection({
         <div className="mt-4 empty:hidden">{mediaSlot}</div>
         <FindingSubmitRow
           canSubmit={canSubmitFinding}
+          blockedReason={sendBlockedReason}
           pending={submitFindingPending}
           sentFinding={sentFinding}
           onSubmit={onSubmitFinding}

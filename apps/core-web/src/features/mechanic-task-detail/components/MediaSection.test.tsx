@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { findSmallTouchTargets } from '@/test/touch-targets'
+import type { MediaTileData } from '../types'
 import { MediaSection } from './MediaSection'
 
 beforeEach(async () => {
@@ -11,6 +12,10 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
+function tile(overrides: Partial<MediaTileData> = {}): MediaTileData {
+  return { key: 'm1', name: null, number: 1, url: 'blob:preview', isVideo: false, status: 'ready', ...overrides }
+}
+
 function renderSection(overrides: Partial<React.ComponentProps<typeof MediaSection>> = {}) {
   const props: React.ComponentProps<typeof MediaSection> = {
     uploadState: 'idle',
@@ -18,7 +23,9 @@ function renderSection(overrides: Partial<React.ComponentProps<typeof MediaSecti
     photoInputRef: createRef<HTMLInputElement>(),
     onPickFile: vi.fn(),
     onPickPhoto: vi.fn(),
-    onFileSelected: vi.fn(),
+    onFilesSelected: vi.fn(),
+    onRemove: vi.fn(),
+    onRetry: vi.fn(),
     ...overrides,
   }
   return { ...render(<MediaSection {...props} />), props }
@@ -50,7 +57,7 @@ describe('MediaSection photo finding', () => {
 
     fireEvent.change(container.querySelector('input[capture="environment"]') as HTMLInputElement, { target: { files: [photo] } })
 
-    expect(props.onFileSelected).toHaveBeenCalledWith(photo)
+    expect(props.onFilesSelected).toHaveBeenCalledWith([photo])
   })
 
   it('disables both buttons while uploading and keeps 44px targets', () => {
@@ -62,25 +69,65 @@ describe('MediaSection photo finding', () => {
   })
 
   it('previews attached photos and shows how many are sent with the finding', () => {
-    renderSection({
-      attachments: [{ id: 'm1', name: 'brake-disc.jpg', previewUrl: 'blob:preview' }],
-    })
+    renderSection({ tiles: [tile({ name: 'brake-disc.jpg' })], attachedCount: 1 })
 
     expect(screen.getByRole('img', { name: 'brake-disc.jpg' })).toHaveAttribute('src', 'blob:preview')
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'blob:preview')
     expect(screen.getByText('1 file is sent with the finding')).toBeInTheDocument()
   })
 
-  it('shows no attachment preview when nothing was uploaded', () => {
+  it('shows no photo list when nothing was uploaded', () => {
     renderSection()
 
-    expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Task photos' })).not.toBeInTheDocument()
+  })
+})
+
+describe('MediaSection several photos (AUT-3208)', () => {
+  it('lets the file chooser take several files', () => {
+    const { container, props } = renderSection()
+    const chooser = container.querySelector('input[type="file"]:not([capture])') as HTMLInputElement
+    const files = [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]
+
+    expect(chooser.multiple).toBe(true)
+    fireEvent.change(chooser, { target: { files } })
+    expect(props.onFilesSelected).toHaveBeenCalledWith(files)
   })
 
-  it('counts earlier task photos that have no preview', () => {
-    renderSection({ attachedCount: 2 })
+  it('offers remove for unsent photos, send again for failed ones and nothing for sent ones', () => {
+    const { container, props } = renderSection({
+      tiles: [
+        tile({ key: 'sent', number: 1, status: 'sent' }),
+        tile({ key: 'ready', number: 2 }),
+        tile({ key: 'busy', number: 3, status: 'uploading' }),
+        tile({ key: 'broken', number: 4, status: 'failed' }),
+      ],
+    })
 
-    expect(screen.getByText('2 files are sent with the finding')).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
+    expect(screen.getByText('Sent')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove: Photo 1' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove: Photo 3' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: Photo 2' }))
+    expect(props.onRemove).toHaveBeenCalledWith('ready')
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
+    expect(props.onRetry).toHaveBeenCalledWith('broken')
+    expect(findSmallTouchTargets(container)).toEqual([])
+  })
+
+  it('blocks photo changes while a finding is being sent', () => {
+    renderSection({ tiles: [tile()], locked: true })
+
+    expect(screen.getByRole('button', { name: 'Remove: Photo 1' })).toBeDisabled()
+  })
+
+  it('names a failed photo load in German and offers a reload', async () => {
+    await changeUiLanguage('de')
+    const onReload = vi.fn()
+    renderSection({ loadFailed: true, onReload })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Fotos nicht geladen')
+    fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }))
+    expect(onReload).toHaveBeenCalled()
   })
 })
 

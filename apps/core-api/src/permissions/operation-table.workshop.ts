@@ -1350,6 +1350,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['employee_identity', 'task_assignment'],
   ),
+  'MechanicController.listTaskMedia': op(
+    'mechanic.task.read',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
+  'MechanicController.removeTaskMedia': op(
+    'mechanic.media.upload',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment', 'business_state'],
+  ),
   'MechanicController.uploadVoiceNote': op(
     'mechanic.voice_note.upload',
     TECH_ONLY,

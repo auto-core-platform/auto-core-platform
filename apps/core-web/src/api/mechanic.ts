@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { i18n } from '@/lib/i18n'
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { DETAIL_PREFETCH_GC_MS } from "@/lib/intent-prefetch";
 import {
   applyChecklistEdits,
@@ -34,6 +34,7 @@ export type RequestMediaUploadPayload =
 export type MediaUploadPolicy = components["schemas"]["MediaUploadPolicyDto"];
 export type CreateMediaPayload = components["schemas"]["CreateMediaDto"];
 export type WorkshopMedia = components["schemas"]["WorkshopMediaDto"];
+export type MechanicTaskMedia = components["schemas"]["MechanicTaskMediaDto"];
 export type VoiceNoteDraftResponse =
   components["schemas"]["VoiceNoteDraftResponseDto"];
 export type MechanicTaskChecklist =
@@ -68,6 +69,8 @@ export const mechanicQueueKeys = {
     [...mechanicQueueKeys.all, "task", taskId] as const,
   partSuggestions: (taskId: string, query: string) =>
     [...mechanicQueueKeys.all, "task", taskId, "part-suggestions", query] as const,
+  taskMedia: (taskId: string, mediaIds: string[]) =>
+    [...mechanicQueueKeys.all, "task", taskId, "media", mediaIds] as const,
   taskChecklist: (taskId: string) =>
     [...mechanicQueueKeys.all, "task", taskId, "checklist"] as const,
 };
@@ -640,6 +643,49 @@ export function useSaveMediaMetadata() {
       }
       return response.json() as Promise<WorkshopMedia>;
     },
+  });
+}
+
+/** Read URLs are signed for 15 minutes; refresh them before they expire. */
+const TASK_MEDIA_REFRESH_MS = 10 * 60 * 1000;
+
+/** AUT-3208: the task photos with read URLs. `mediaIds` are the ids the task detail reports; none means no request. */
+export function useMechanicTaskMedia(taskId: string, mediaIds: string[]) {
+  return useQuery({
+    queryKey: mechanicQueueKeys.taskMedia(taskId, mediaIds),
+    enabled: mediaIds.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: TASK_MEDIA_REFRESH_MS,
+    refetchInterval: TASK_MEDIA_REFRESH_MS,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/mechanic/tasks/${encodeURIComponent(taskId)}/media`);
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.workshop.mechanic.loadMediaFailed'));
+      }
+      const body = (await response.json()) as components["schemas"]["MechanicTaskMediaListDto"];
+      return body.data;
+    },
+  });
+}
+
+export function useRemoveTaskMedia() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...mechanicQueueKeys.all, "task", "media", "remove"],
+    networkMode: "always",
+    retry: false,
+    mutationFn: async ({ taskId, mediaId }: { taskId: string; mediaId: string }) => {
+      const response = await fetchMechanicWrite(
+        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.workshop.mechanic.removeMediaFailed'));
+      }
+    },
+    // The cached detail must not offer the removed id to the next finding.
+    onSuccess: (_result, { taskId }) =>
+      queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.taskDetail(taskId), exact: true }),
   });
 }
 

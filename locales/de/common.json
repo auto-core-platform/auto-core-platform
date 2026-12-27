@@ -700,7 +700,9 @@
         "receivePartFailed": "Teile konnten nicht ausgegeben werden",
         "getUploadPolicyFailed": "Upload-Richtlinie konnte nicht geladen werden",
         "saveMediaFailed": "Medien konnten nicht gespeichert werden",
-        "uploadVoiceNoteFailed": "Sprachnotiz konnte nicht hochgeladen werden"
+        "uploadVoiceNoteFailed": "Sprachnotiz konnte nicht hochgeladen werden",
+        "loadMediaFailed": "Fotos konnten nicht geladen werden",
+        "removeMediaFailed": "Foto konnte nicht entfernt werden"
       },
       "inspectorEvidence": {
         "loadFailed": "Prüfnachweise konnten nicht geladen werden",

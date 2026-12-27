@@ -70,3 +70,41 @@ describe('DiagnosticsSection failed save (AUT-3187)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('DiagnosticsSection send reason (AUT-3208)', () => {
+  const props = {
+    disabled: false,
+    saveState: 'idle' as const,
+    notesValue: '',
+    onNotesChange: vi.fn(),
+    onRetrySave: vi.fn(),
+    voiceNoteState: 'idle' as const,
+    voiceDraftValue: '',
+    voiceNoteError: '',
+    onStartVoiceNote: vi.fn(),
+    onStopVoiceNote: vi.fn(),
+    onVoiceDraftChange: vi.fn(),
+    onAcceptVoiceDraft: vi.fn(),
+    onDiscardVoiceDraft: vi.fn(),
+    onSubmitFinding: vi.fn(),
+  }
+
+  it.each([
+    ['de', deWorkshop.mechanic.taskDetail],
+    ['en', enWorkshop.mechanic.taskDetail],
+  ] as const)('shows the reason under the disabled send button (%s)', async (language, texts) => {
+    await changeUiLanguage(language)
+    render(<DiagnosticsSection {...props} canSubmitFinding={false} sendBlockedReason="textForPhotos" />)
+
+    const reason = texts.finding.blocked.textForPhotos
+    expect(screen.getByRole('button', { name: texts.diagnostics.sendFinding })).toHaveAccessibleDescription(reason)
+    expect(screen.getByText(reason)).toBeVisible()
+  })
+
+  it('shows no reason while sending is possible', async () => {
+    await changeUiLanguage('en')
+    render(<DiagnosticsSection {...props} canSubmitFinding />)
+
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+  })
+})

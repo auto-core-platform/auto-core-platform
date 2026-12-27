@@ -198,7 +198,6 @@ export class MechanicFindingService {
     const mediaRefs = await this.resolveAuthorizedMedia(
       tenantId,
       siteId,
-      mechanicId,
       taskId,
       task.workshop_order_id,
       dto.media_ids,
@@ -430,7 +429,6 @@ export class MechanicFindingService {
   private async resolveAuthorizedMedia(
     tenantId: string,
     siteId: string,
-    mechanicId: string,
     taskId: string,
     orderId: string,
     requestedMediaIds: string[] | undefined,
@@ -440,7 +438,6 @@ export class MechanicFindingService {
         tenant_id: tenantId,
         workshop_task_id: taskId,
         workshop_order_id: orderId,
-        uploaded_by_employee_id: mechanicId,
         purpose: mechanicFindingMediaPurposeFilter(),
         workshop_order: { site_id: siteId },
       },

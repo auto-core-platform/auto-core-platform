@@ -200,6 +200,8 @@ const CALLS: Record<string, (c: MechanicController) => Promise<unknown>> = {
     } as never),
   saveMediaMetadata: (c) => c.saveMediaMetadata(TASK_ID, {} as never),
   uploadVoiceNote: (c) => c.uploadVoiceNote(TASK_ID, audio),
+  listTaskMedia: (c) => c.listTaskMedia(TASK_ID),
+  removeTaskMedia: (c) => c.removeTaskMedia(TASK_ID, LINE_ID),
 };
 
 function controllerHandlers(): { name: string; paths: string }[] {

@@ -475,7 +475,16 @@
         "attached_other": "{{count}} Dateien werden mit dem Befund gesendet",
         "alreadySent_one": "{{count}} Datei bereits gesendet",
         "alreadySent_other": "{{count}} Dateien bereits gesendet",
-        "attachedList": "Angehängte Dateien"
+        "attachedList": "Fotos der Aufgabe",
+        "photoNumber": "Foto {{number}}",
+        "videoNumber": "Video {{number}}",
+        "waiting": "Wartet",
+        "sent": "Gesendet",
+        "failedShort": "Fehlgeschlagen",
+        "remove": "Entfernen",
+        "retry": "Erneut senden",
+        "loadFailed": "Fotos nicht geladen",
+        "reload": "Neu laden"
       },
       "requestPart": {
         "title": "Teil anfordern",
@@ -583,6 +592,14 @@
           "EXPIRED": "abgelaufen",
           "EXECUTED": "erledigt",
           "FAILED": "fehlgeschlagen"
+        },
+        "blocked": {
+          "noText": "Zuerst einen Befund eintragen",
+          "textForPhotos": "Kurz beschreiben, was die Fotos zeigen",
+          "unchanged": "Für eine Ergänzung den Text ändern",
+          "additionForPhotos": "Text ergänzen, um neue Fotos zu senden",
+          "uploading": "Bitte warten, Fotos werden verarbeitet",
+          "done": "Aufgabe ist abgeschlossen"
         }
       },
       "mediaToast": {

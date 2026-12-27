@@ -337,6 +337,12 @@
       "serverConfirmedReason": "Upload policy mints signed external upload credentials."
     },
     {
+      "operationId": "mechanic.task.media.remove",
+      "owningHook": "useRemoveTaskMedia",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deletes the stored file; the server refuses photos a finding already carries."
+    },
+    {
       "operationId": "mechanic.task.media.save",
       "owningHook": "useSaveMediaMetadata",
       "classification": "server-confirmed",

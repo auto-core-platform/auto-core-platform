@@ -1,23 +1,33 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
 } from '@nestjs/common';
 import { Prisma, WorkshopMediaUrlStrategy } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateMediaDto, RequestMediaUploadDto } from './dto/media.dto.js';
 import type {
+  MechanicTaskMediaDto,
   MediaUploadPolicyDto,
   WorkshopMediaDto,
 } from './dto/media.dto.js';
+import { mechanicFindingMediaPurposeFilter } from '../workshop/workshop-media-purpose.helpers.js';
+import { MECHANIC_MEDIA_NOT_REMOVABLE } from './mechanic-error-codes.js';
+import { findSentMechanicFindingMediaIds } from './mechanic-latest-finding.js';
 import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from './dto/media.dto.js';
 import {
   IMAGE_MIME_TYPES,
   MechanicMediaStorage,
 } from './mechanic-media.storage.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
-import { assertTaskAccessibleAndNotDone } from './mechanic-task-access.js';
+import {
+  assertOrderNotCancelled,
+  assertTaskAccessible,
+  assertTaskAccessibleAndNotDone,
+} from './mechanic-task-access.js';
 
 /** Object name below the task prefix: server-generated UUID plus optional extension. */
 const MEDIA_OBJECT_NAME_PATTERN =
@@ -212,5 +222,131 @@ export class MechanicMediaService {
       createdAt: media.createdAt,
       updatedAt: media.updatedAt,
     } satisfies WorkshopMediaDto;
+  }
+
+  // ─── Task Media (list / remove) ────────────────────────────────────────────
+
+  /**
+   * Every photo and video of the task, whoever uploaded it, so it survives a
+   * reload and a handover to another mechanic (AUT-3208).
+   */
+  async listTaskMedia(
+    mechanicId: string,
+    taskId: string,
+  ): Promise<MechanicTaskMediaDto[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const task = await this.loadTask(tenantId, taskId);
+    assertTaskAccessible(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
+    assertOrderNotCancelled(task.workshop_order.status, taskId);
+
+    const rows = await this.prisma.workshopMedia.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        workshop_order_id: task.workshop_order_id,
+        purpose: mechanicFindingMediaPurposeFilter(),
+      },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        mime_type: true,
+        storage_bucket: true,
+        storage_key: true,
+      },
+    });
+    const sent = new Set(
+      await findSentMechanicFindingMediaIds(this.prisma, tenantId, taskId),
+    );
+
+    return Promise.all(
+      rows.map(async (row) => ({
+        id: row.id,
+        mimeType: row.mime_type,
+        url: await this.mediaStorage
+          .generateSignedReadUrl(
+            row.storage_bucket,
+            row.storage_key,
+            row.mime_type,
+          )
+          .catch(() => null),
+        sent: sent.has(row.id),
+      })),
+    );
+  }
+
+  /** Removes a photo that no finding carries yet; sent ones are evidence and stay. */
+  async removeTaskMedia(
+    mechanicId: string,
+    taskId: string,
+    mediaId: string,
+  ): Promise<void> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const task = await this.loadTask(tenantId, taskId);
+    assertTaskAccessibleAndNotDone(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
+    assertOrderNotCancelled(task.workshop_order.status, taskId);
+
+    const media = await this.prisma.workshopMedia.findFirst({
+      where: {
+        id: mediaId,
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        workshop_order_id: task.workshop_order_id,
+        purpose: mechanicFindingMediaPurposeFilter(),
+      },
+      select: { storage_bucket: true, storage_key: true },
+    });
+    if (!media) {
+      throw new NotFoundException('Media not found for this task.');
+    }
+    const sent = await findSentMechanicFindingMediaIds(
+      this.prisma,
+      tenantId,
+      taskId,
+    );
+    if (sent.includes(mediaId)) {
+      throw new ConflictException({
+        code: MECHANIC_MEDIA_NOT_REMOVABLE,
+        message: 'The photo was already sent with a finding.',
+      });
+    }
+
+    await this.prisma.workshopMedia.delete({
+      where: { id: mediaId, tenant_id: tenantId },
+    });
+    await this.mediaStorage.deleteObjectIfExists(
+      media.storage_bucket,
+      media.storage_key,
+    );
+  }
+
+  private loadTask(tenantId: string, taskId: string) {
+    return this.prisma.workshopTask.findFirst({
+      where: { id: taskId, tenant_id: tenantId },
+      select: {
+        id: true,
+        bay_id: true,
+        status: true,
+        mechanic_id: true,
+        workshop_order_id: true,
+        workshop_order: {
+          select: {
+            mechanic_id: true,
+            bay_id: true,
+            site_id: true,
+            status: true,
+          },
+        },
+      },
+    });
   }
 }

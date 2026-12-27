@@ -41,7 +41,12 @@ export const mockPrisma = {
   catalogItemDefaultLocation: { findMany: jest.fn() },
   workshopInspection: { findFirst: jest.fn() },
   workshopInspectionItem: { updateMany: jest.fn(), findMany: jest.fn() },
-  workshopMedia: { create: jest.fn(), findMany: jest.fn() },
+  workshopMedia: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+    findFirst: jest.fn(),
+    delete: jest.fn(),
+  },
   agentProposal: { findFirst: jest.fn(), findMany: jest.fn() },
   workshopVoiceNoteDraft: {
     create: jest.fn(),
@@ -83,6 +88,8 @@ export const mockNotificationOutbox = {
 
 export const mockMediaStorage = {
   generateUploadPolicy: jest.fn(),
+  generateSignedReadUrl: jest.fn(),
+  deleteObjectIfExists: jest.fn(),
 } as unknown as MechanicMediaStorage;
 
 export const mockVoiceTranslationService = {

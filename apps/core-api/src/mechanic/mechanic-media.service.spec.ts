@@ -1,9 +1,14 @@
 import {
   BadRequestException,
+  ConflictException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { WorkshopMediaUrlStrategy, WorkshopTaskStatus } from '@prisma/client';
+import {
+  WorkshopMediaUrlStrategy,
+  WorkshopOrderStatus,
+  WorkshopTaskStatus,
+} from '@prisma/client';
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MAX_IMAGE_BYTES } from './dto/media.dto.js';
 import {
@@ -291,6 +296,133 @@ describe('MechanicMediaService', () => {
         TENANT_ID,
         expect.objectContaining({ type: 'WORKSHOP_MEDIA', action: 'CREATED' }),
       );
+    });
+  });
+
+  // ─── task media (AUT-3208) ─────────────────────────────────────────────────
+
+  describe('listTaskMedia() / removeTaskMedia()', () => {
+    const makeTask = (overrides = {}) => ({
+      id: TASK_ID,
+      status: WorkshopTaskStatus.IN_PROGRESS,
+      mechanic_id: MECHANIC_ID,
+      workshop_order_id: ORDER_ID,
+      workshop_order: {
+        site_id: 'site-1',
+        mechanic_id: MECHANIC_ID,
+        bay_id: null,
+        status: WorkshopOrderStatus.IN_PROGRESS,
+      },
+      ...overrides,
+    });
+    const row = (id: string) => ({
+      id,
+      mime_type: 'image/jpeg',
+      storage_bucket: 'workshop-media-bucket',
+      storage_key: `key/${id}`,
+    });
+    const sentFinding = (id: string) => ({
+      payload_json: { finding: { media: [{ id }] } },
+    });
+    const task = mockPrisma.workshopTask.findFirst as jest.Mock;
+    const findMany = mockPrisma.workshopMedia.findMany as jest.Mock;
+    const findFirst = mockPrisma.workshopMedia.findFirst as jest.Mock;
+    const remove = mockPrisma.workshopMedia.delete as jest.Mock;
+    const proposals = mockPrisma.agentProposal.findMany as jest.Mock;
+    const signedUrl = mockMediaStorage.generateSignedReadUrl as jest.Mock;
+    const removeObject = mockMediaStorage.deleteObjectIfExists as jest.Mock;
+
+    beforeEach(() => {
+      task.mockResolvedValue(makeTask());
+      proposals.mockResolvedValue([sentFinding('m-sent')]);
+    });
+
+    it('lists every task photo with a read URL and its sent mark, tenant-scoped', async () => {
+      findMany.mockResolvedValue([row('m-sent'), row('m-new')]);
+      signedUrl
+        .mockResolvedValueOnce('https://signed/m-sent')
+        .mockRejectedValueOnce(new Error('no signer'));
+
+      await expect(
+        service.listTaskMedia(MECHANIC_ID, TASK_ID),
+      ).resolves.toEqual([
+        {
+          id: 'm-sent',
+          mimeType: 'image/jpeg',
+          url: 'https://signed/m-sent',
+          sent: true,
+        },
+        { id: 'm-new', mimeType: 'image/jpeg', url: null, sent: false },
+      ]);
+      const [{ where }] = findMany.mock.calls[0] as [
+        { where: Record<string, unknown> },
+      ];
+      expect(where).toMatchObject({
+        tenant_id: TENANT_ID,
+        workshop_task_id: TASK_ID,
+        workshop_order_id: ORDER_ID,
+      });
+      expect(where).not.toHaveProperty('uploaded_by_employee_id');
+    });
+
+    it('returns an empty list for a task without photos', async () => {
+      findMany.mockResolvedValue([]);
+
+      await expect(
+        service.listTaskMedia(MECHANIC_ID, TASK_ID),
+      ).resolves.toEqual([]);
+    });
+
+    it('is a 404 for a mechanic the task is not assigned to', async () => {
+      await expect(
+        service.listTaskMedia('other-mechanic', TASK_ID),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.removeTaskMedia('other-mechanic', TASK_ID, 'm-new'),
+      ).rejects.toThrow(NotFoundException);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('removes an unsent photo with its storage object', async () => {
+      findFirst.mockResolvedValue(row('m-new'));
+
+      await service.removeTaskMedia(MECHANIC_ID, TASK_ID, 'm-new');
+
+      expect(remove).toHaveBeenCalledWith({
+        where: { id: 'm-new', tenant_id: TENANT_ID },
+      });
+      expect(removeObject).toHaveBeenCalledWith(
+        'workshop-media-bucket',
+        'key/m-new',
+      );
+    });
+
+    it('keeps a sent photo (409)', async () => {
+      findFirst.mockResolvedValue(row('m-sent'));
+
+      await expect(
+        service.removeTaskMedia(MECHANIC_ID, TASK_ID, 'm-sent'),
+      ).rejects.toThrow(ConflictException);
+      expect(remove).not.toHaveBeenCalled();
+      expect(removeObject).not.toHaveBeenCalled();
+    });
+
+    it('is a 404 for media of another task or tenant', async () => {
+      findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.removeTaskMedia(MECHANIC_ID, TASK_ID, 'foreign'),
+      ).rejects.toThrow(NotFoundException);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('does not remove from a finished task', async () => {
+      task.mockResolvedValue(makeTask({ status: WorkshopTaskStatus.DONE }));
+
+      await expect(
+        service.removeTaskMedia(MECHANIC_ID, TASK_ID, 'm-new'),
+      ).rejects.toThrow(UnprocessableEntityException);
+      expect(remove).not.toHaveBeenCalled();
     });
   });
 });

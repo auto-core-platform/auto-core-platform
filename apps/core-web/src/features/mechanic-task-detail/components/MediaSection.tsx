@@ -2,7 +2,8 @@ import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Camera, Loader2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { MediaAttachment, UploadState } from '../types'
+import type { MediaTileData, UploadState } from '../types'
+import { MediaTiles } from './MediaTiles'
 
 type MediaSectionProps = {
   uploadState: UploadState
@@ -10,8 +11,13 @@ type MediaSectionProps = {
   photoInputRef: RefObject<HTMLInputElement | null>
   onPickFile: () => void
   onPickPhoto: () => void
-  onFileSelected: (file: File) => void
-  attachments?: MediaAttachment[]
+  onFilesSelected: (files: File[]) => void
+  onRemove: (key: string) => void
+  onRetry: (key: string) => void
+  tiles?: MediaTileData[]
+  locked?: boolean
+  loadFailed?: boolean
+  onReload?: () => void
   attachedCount?: number
   sentCount?: number
 }
@@ -22,16 +28,21 @@ export function MediaSection({
   photoInputRef,
   onPickFile,
   onPickPhoto,
-  onFileSelected,
-  attachments = [],
-  attachedCount = attachments.length,
+  onFilesSelected,
+  onRemove,
+  onRetry,
+  tiles = [],
+  locked = false,
+  loadFailed = false,
+  onReload,
+  attachedCount = 0,
   sentCount = 0,
 }: MediaSectionProps) {
   const { t } = useTranslation('workshop')
   const uploading = uploadState === 'uploading'
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (file) onFileSelected(file)
+    const files = [...(event.target.files ?? [])]
+    if (files.length > 0) onFilesSelected(files)
     event.target.value = ''
   }
 
@@ -70,28 +81,23 @@ export function MediaSection({
           <p className="mt-3 text-sm text-muted-foreground">{t('mechanic.taskDetail.media.alreadySent', { count: sentCount })}</p>
         )}
         {attachedCount > 0 && (
-          <div className="mt-3">
-            <p className="text-sm text-muted-foreground">
-              {t('mechanic.taskDetail.media.attached', { count: attachedCount })}
-            </p>
-            {attachments.length > 0 && (
-            <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('mechanic.taskDetail.media.attachedList')}>
-              {attachments.map((item) => (
-                <li key={item.id} className="h-16 w-16 overflow-hidden rounded-md border border-border bg-muted">
-                  {item.previewUrl ? (
-                    <img src={item.previewUrl} alt={item.name} className="h-full w-full object-cover" />
-                  ) : (
-                    <span className="block break-all p-1 text-xs">{item.name}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-            )}
+          <p className="mt-3 text-sm text-muted-foreground">
+            {t('mechanic.taskDetail.media.attached', { count: attachedCount })}
+          </p>
+        )}
+        {loadFailed && (
+          <div role="alert" className="mt-3 flex flex-wrap items-center gap-2">
+            <p className="text-sm text-destructive">{t('mechanic.taskDetail.media.loadFailed')}</p>
+            <Button variant="outline" className="min-h-11" onClick={onReload}>
+              {t('mechanic.taskDetail.media.reload')}
+            </Button>
           </div>
         )}
+        <MediaTiles tiles={tiles} locked={locked} onRemove={onRemove} onRetry={onRetry} />
         <input
           ref={fileInputRef}
           type="file"
+          multiple
           accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"
           className="hidden"
           onChange={handleChange}
