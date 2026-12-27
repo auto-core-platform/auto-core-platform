@@ -6562,6 +6562,15 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_RESERVED_ELSEWHERE": {
+      "public": true,
+      "params": [
+        "sku",
+        "transferNumber",
+        "available",
+        "requested"
+      ]
+    },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
       "params": [
@@ -7852,6 +7861,10 @@
       "params": []
     },
     "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_EDIT_NOT_DRAFT": {
       "public": true,
       "params": []
     },

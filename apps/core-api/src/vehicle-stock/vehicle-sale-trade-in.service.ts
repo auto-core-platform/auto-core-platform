@@ -291,7 +291,7 @@ export class VehicleSaleTradeInService {
     }
     if (sale.status !== VehicleSaleStatus.DRAFT) {
       throw new UnprocessableEntityException({
-        code: 'VEHICLE_SALE_NOT_DRAFT',
+        code: 'VEHICLE_SALE_EDIT_NOT_DRAFT',
         message: 'Only DRAFT sales can be updated',
       });
     }

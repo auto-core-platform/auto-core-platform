@@ -244,6 +244,7 @@ model Tenant {
   sites                            Site[]
   stockTransfers                   StockTransfer[]
   stockTransferLines               StockTransferLine[]
+  stockTransferReservations StockTransferReservation[]
   inventoryCounts                  InventoryCount[]
   inventoryCountLines              InventoryCountLine[]
   inventoryCountEntries            InventoryCountEntry[]
@@ -3084,6 +3085,7 @@ model StockTransfer {
   lines                StockTransferLine[]
   commands             StockTransferCommand[]
   ledgerMovements      InventoryTransaction[]
+  reservations         StockTransferReservation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3095,6 +3097,28 @@ model StockTransfer {
   @@index([tenant_id, to_site_id])
   @@index([tenant_id, workshop_order_id])
   @@map("stock_transfers")
+}
+
+/// AUT-3548: stock an approved transfer holds in a source bin (mirrored in inventory_stocks.quantity_reserved).
+model StockTransferReservation {
+  id              String        @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant        @relation(fields: [tenant_id], references: [id])
+  transfer_id     String
+  transfer        StockTransfer @relation(fields: [tenant_id, transfer_id], references: [tenant_id, id], onDelete: Cascade)
+  site_id         String
+  catalog_item_id String
+  location_id     String
+  quantity        Decimal       @db.Decimal(10, 3)
+  expires_at      DateTime
+  /// Set once, by shipping, cancelling or expiry.
+  released_at     DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@index([tenant_id, site_id, catalog_item_id])
+  @@index([tenant_id, transfer_id])
+  @@index([tenant_id, released_at, expires_at])
+  @@map("stock_transfer_reservations")
 }
 
 model StockTransferLine {

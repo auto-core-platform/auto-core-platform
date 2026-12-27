@@ -17606,6 +17606,11 @@ export interface components {
             data: components["schemas"]["InventoryTransactionResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        InventoryTransferReservationDto: {
+            transfer_id: string;
+            transfer_number: string;
+            quantity: number;
+        };
         InventoryStockByLocationDto: {
             location_id: string;
             location_code: string;
@@ -17616,6 +17621,8 @@ export interface components {
             quantity_reserved: number;
             /** Format: date-time */
             last_movement_at: string | null;
+            /** @description Part of the reserved quantity held by approved stock transfers */
+            transfer_reservations: components["schemas"]["InventoryTransferReservationDto"][];
         };
         InventoryOtherSiteStockDto: {
             site_id: string;
@@ -29628,6 +29635,7 @@ export interface components {
             credit_note_number: string | null;
             credit_note_reversal?: boolean;
             supplier_bill_correction?: boolean;
+            late_cost?: boolean;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -29742,8 +29750,11 @@ export interface components {
             expectedLocationId: string;
         };
         /** @enum {string} */
+        VehicleCostKind: "COST" | "CREDIT";
+        /** @enum {string} */
         BookableVehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
         CreateVehicleCostDto: {
+            kind?: components["schemas"]["VehicleCostKind"];
             /** @description Net amount in EUR, at most two decimals */
             amount: number;
             category: components["schemas"]["BookableVehicleCostCategory"];
@@ -34677,7 +34688,7 @@ export interface components {
         };
         InventoryCountBlockingOrderDto: {
             /** @enum {string} */
-            kind: "WORKSHOP" | "SALES";
+            kind: "WORKSHOP" | "SALES" | "TRANSFER";
             orderId: string;
             orderNumber: string;
             /** @description Quantity this order holds in the bin. */
@@ -35869,6 +35880,11 @@ export interface components {
         };
         /** @enum {string} */
         ImportRowAction: "CREATE" | "UPDATE" | "SKIP" | "ERROR";
+        ImportRowChangeDto: {
+            field: string;
+            old: (string | number | boolean) | null;
+            new: (string | number | boolean) | null;
+        };
         ImportJobRowDto: {
             row_no: number;
             external_id: Record<string, never> | null;
@@ -35877,6 +35893,10 @@ export interface components {
             errors: Record<string, never>[];
             warnings: Record<string, never>[];
             normalized: Record<string, never> | null;
+            /** @description Readable name of the record of this row */
+            record_label: string | null;
+            /** @description Fields an update row changes, only before the job is applied */
+            changes: components["schemas"]["ImportRowChangeDto"][];
         };
         ImportJobRowsResponseDto: {
             data: components["schemas"]["ImportJobRowDto"][];

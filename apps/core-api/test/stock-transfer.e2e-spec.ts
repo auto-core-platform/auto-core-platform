@@ -9,6 +9,7 @@ import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
+import { StockTransferReservationExpiryService } from '../src/stock-transfer/stock-transfer-reservation-expiry.service.js';
 import { TransactionType } from '@prisma/client';
 import {
   cleanupTestTenantGraph,
@@ -819,6 +820,124 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     return created.body.id as string;
   }
 
+  describe('approval reserves the source stock (AUT-3548)', () => {
+    async function requestOne(qty = 1) {
+      const res = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: qty }],
+      }).expect(201);
+      return {
+        id: res.body.id as string,
+        number: res.body.transferNumber as string,
+        lineId: res.body.lines[0].id as string,
+      };
+    }
+
+    const approve = (id: string) =>
+      postAction(id, 'approve', { expectedVersion: 1 });
+
+    async function reservedAt(locationId: string): Promise<number> {
+      const stock = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).inventoryStock.findFirstOrThrow({
+        where: { catalog_item_id: catalogItemId, location_id: locationId },
+        select: { quantity_reserved: true },
+      });
+      return Number(stock.quantity_reserved);
+    }
+
+    beforeEach(async () => {
+      await seedBinStock(mainSiteId, mainBinId, 1);
+    });
+
+    it('WHEN the last piece is approved twice THEN the second approval names the first transfer', async () => {
+      const first = await requestOne();
+      const second = await requestOne();
+
+      const approved = await approve(first.id).expect(201);
+      expect(approved.body.status).toBe('APPROVED');
+      expect(await reservedAt(mainBinId)).toBe(1);
+
+      const refused = await approve(second.id).expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'STOCK_TRANSFER_RESERVED_ELSEWHERE',
+        transferNumber: first.number,
+      });
+      expect(await reservedAt(mainBinId)).toBe(1);
+
+      const stock = await request(app.getHttpServer())
+        .get(`/api/inventory/${catalogItemId}/stock-by-location`)
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+      expect(stock.body[0].transfer_reservations).toEqual([
+        { transfer_id: first.id, transfer_number: first.number, quantity: 1 },
+      ]);
+    });
+
+    it('WHEN the holding transfer ships THEN the reservation is gone and the piece left once', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+      const ship = () =>
+        postAction(first.id, 'ship', {
+          expectedVersion: 2,
+          lines: [{ id: first.lineId, sourceLocationId: mainBinId }],
+        });
+
+      await ship().expect(201);
+      await ship().expect(409);
+
+      expect(await reservedAt(mainBinId)).toBe(0);
+      expect(await onHandAt(mainBinId)).toBe(0);
+    });
+
+    it('WHEN the holding transfer is cancelled THEN the piece is free for the next approval', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+      const cancel = () =>
+        postAction(first.id, 'cancel', { expectedVersion: 2 });
+
+      await cancel().expect(201);
+      await cancel().expect(409);
+      expect(await reservedAt(mainBinId)).toBe(0);
+
+      const second = await requestOne();
+      await approve(second.id).expect(201);
+      expect(await reservedAt(mainBinId)).toBe(1);
+    });
+
+    it('WHEN ship and cancel run at the same time THEN one wins, one conflicts and nothing stays reserved', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+
+      const results = await Promise.all([
+        postAction(first.id, 'ship', {
+          expectedVersion: 2,
+          lines: [{ id: first.lineId, sourceLocationId: mainBinId }],
+        }),
+        postAction(first.id, 'cancel', { expectedVersion: 2 }),
+      ]);
+
+      expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+      expect(await reservedAt(mainBinId)).toBe(0);
+    });
+
+    it('WHEN an approval is older than 7 days THEN the expiry job gives the piece back once', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+      const job = app.get(StockTransferReservationExpiryService);
+      const eightDaysOn = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
+
+      await job.run(new Date());
+      expect(await reservedAt(mainBinId)).toBe(1);
+      await job.run(eightDaysOn);
+      await job.run(eightDaysOn);
+
+      expect(await reservedAt(mainBinId)).toBe(0);
+    });
+  });
+
   describe('detail (GET /api/stock-transfers/:id, AUT-909)', () => {
     it('AUT-909 S1: detail returns bin codes for source and destination, not just UUIDs', async () => {
       const { transferId, lineId } = await shipMainToGrz(2);
@@ -952,9 +1071,12 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
   // AUT-2508: every grouped InventoryStock updateMany reads its row ids and sites first so that each stock row
   // emits one event with its id (+1 statement per quantity group, so +1 for equal quantities).
+  // AUT-3548: the reservation is batched: approve claims expired holds, locks the bins, reads other
+  // holds, then writes them (+8 statements); ship locks and releases its own hold (+5 statements).
+  // Like the other grouped InventoryStock writes, each extra reserved quantity adds its own group.
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 21, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 34, groupsPerExtraQuantity: 3 },
+    approve: { equalQuantityStatements: 29, groupsPerExtraQuantity: 3 },
+    ship: { equalQuantityStatements: 39, groupsPerExtraQuantity: 5 },
     receive: { equalQuantityStatements: 37, groupsPerExtraQuantity: 3 },
   } as const;
 

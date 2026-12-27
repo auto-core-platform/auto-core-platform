@@ -89,6 +89,8 @@ export type MarginCreditEntry = Omit<
     >;
   };
   billCorrection?: boolean;
+  /** AUT-3589: a cost or credit booked after the sale. */
+  lateCost?: boolean;
 };
 
 /** A document's net without money that is not revenue (AUT-4550). */
@@ -200,6 +202,7 @@ export function billCorrectionSelect(tenantId: string) {
   return {
     id: true,
     amount: true,
+    cost_category: true,
     posting_date: true,
     vehicle_sale: {
       select: {
@@ -222,7 +225,8 @@ export function toBillCorrectionEntry(
   return {
     id: row.id,
     reversal: false,
-    billCorrection: true,
+    billCorrection: !row.cost_category,
+    lateCost: Boolean(row.cost_category),
     note: {
       id: row.id,
       credit_number: '',

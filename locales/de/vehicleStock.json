@@ -153,11 +153,18 @@
       "bookFailed": "Kosten konnten nicht gebucht werden.",
       "reverse": "Stornieren",
       "reverseTitle": "Kostenbuchung stornieren?",
-      "reverseDescription": "Die Kostenbasis sinkt wieder um diesen Betrag. Es entsteht eine Gegenbuchung im Journal.",
+      "reverseDescription": "Die Kostenbasis wird um diese Buchung berichtigt. Es entsteht eine Gegenbuchung im Journal.",
       "keep": "Behalten",
       "reversed": "Kosten storniert.",
       "reverseFailed": "Kosten konnten nicht storniert werden.",
-      "reversal": "Storno"
+      "reversal": "Storno",
+      "kind": "Buchung",
+      "late": "Nachträglich",
+      "saleResult": "Verkaufsergebnis",
+      "lateHintLabel": "Nachträglich erfasste Kosten",
+      "lateHint": "Zählt zum Verkauf. Rechnung und USt bleiben.",
+      "creditBooked": "Gutschrift gebucht.",
+      "kinds": { "COST": "Kosten", "CREDIT": "Gutschrift" }
     }
   },
   "purchase": {
@@ -828,7 +835,8 @@
     },
     "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}",
     "creditReversalRow": "Storno {{credit}} zu {{invoice}}",
-    "supplierBillRow": "Lieferantenrechnung zu {{invoice}}"
+    "supplierBillRow": "Lieferantenrechnung zu {{invoice}}",
+    "lateCostRow": "Kosten-Nachtrag zu {{invoice}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",

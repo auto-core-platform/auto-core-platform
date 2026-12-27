@@ -10,10 +10,16 @@ export interface ShipSourceOption {
   available: number | null;
 }
 
+/** AUT-3548: what this transfer reserved itself stays shippable for it. */
+function heldBy(stock: InventoryStockByLocation, transferId: string): number {
+  return stock.transfer_reservations?.find((hold) => hold.transfer_id === transferId)?.quantity ?? 0;
+}
+
 /** Bins (only those: the server rejects any other source) that hold available stock of the article, largest first. */
 export function buildShipSourceOptions(
   stocks: InventoryStockByLocation[],
   binIds: ReadonlySet<string>,
+  transferId: string,
 ): ShipSourceOption[] {
   return stocks
     .filter((stock) => binIds.has(stock.location_id))
@@ -21,7 +27,8 @@ export function buildShipSourceOptions(
       locationId: stock.location_id,
       code: stock.location_code,
       name: stock.location_name,
-      available: stock.quantity_on_hand - stock.quantity_reserved,
+      available:
+        stock.quantity_on_hand - stock.quantity_reserved + heldBy(stock, transferId),
     }))
     .filter((option) => option.available > 0)
     .sort(

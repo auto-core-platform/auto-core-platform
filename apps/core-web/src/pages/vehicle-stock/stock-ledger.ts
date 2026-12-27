@@ -41,3 +41,25 @@ export function groupLedgerByPurchase(entries: VehicleLedgerEntry[]): LedgerGrou
   }
   return groups
 }
+
+/** AUT-3589: the cost and credit rows booked while the car was sold. */
+export function lateCostIds(entries: VehicleLedgerEntry[]): ReadonlySet<string> {
+  const late = new Set<string>()
+  let sold = false
+  for (const entry of entries) {
+    if (entry.entry_type === 'SALE') sold = !entry.reversal_of_id
+    else if (entry.entry_type === 'PURCHASE') sold = false
+    else if (sold && entry.entry_type === 'ADJUSTMENT' && entry.cost_category) late.add(entry.id)
+  }
+  return late
+}
+
+/** A supplier credit: a negative cost a person booked, not a cancellation or an imported deduction. */
+export function isCostCredit(entry: VehicleLedgerEntry): boolean {
+  return (
+    !entry.reversal_of_id &&
+    entry.cost_category !== 'DEPRECIATION' &&
+    entry.cost_category !== 'BONUS' &&
+    Number(entry.amount) < 0
+  )
+}

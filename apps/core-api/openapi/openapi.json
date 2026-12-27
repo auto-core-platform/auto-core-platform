@@ -53600,6 +53600,25 @@
           "meta"
         ]
       },
+      "InventoryTransferReservationDto": {
+        "type": "object",
+        "properties": {
+          "transfer_id": {
+            "type": "string"
+          },
+          "transfer_number": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "transfer_id",
+          "transfer_number",
+          "quantity"
+        ]
+      },
       "InventoryStockByLocationDto": {
         "type": "object",
         "properties": {
@@ -53624,6 +53643,13 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "transfer_reservations": {
+            "description": "Part of the reserved quantity held by approved stock transfers",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryTransferReservationDto"
+            }
           }
         },
         "required": [
@@ -53632,7 +53658,8 @@
           "location_name",
           "quantity_on_hand",
           "quantity_reserved",
-          "last_movement_at"
+          "last_movement_at",
+          "transfer_reservations"
         ]
       },
       "InventoryOtherSiteStockDto": {
@@ -93497,6 +93524,9 @@
           "supplier_bill_correction": {
             "type": "boolean"
           },
+          "late_cost": {
+            "type": "boolean"
+          },
           "sale_price": {
             "type": "string"
           },
@@ -93910,6 +93940,13 @@
           "expectedLocationId"
         ]
       },
+      "VehicleCostKind": {
+        "type": "string",
+        "enum": [
+          "COST",
+          "CREDIT"
+        ]
+      },
       "BookableVehicleCostCategory": {
         "type": "string",
         "enum": [
@@ -93923,6 +93960,13 @@
       "CreateVehicleCostDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleCostKind"
+              }
+            ]
+          },
           "amount": {
             "type": "number",
             "description": "Net amount in EUR, at most two decimals"
@@ -110326,7 +110370,8 @@
             "type": "string",
             "enum": [
               "WORKSHOP",
-              "SALES"
+              "SALES",
+              "TRANSFER"
             ]
           },
           "orderId": {
@@ -113795,6 +113840,47 @@
           "ERROR"
         ]
       },
+      "ImportRowChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "old": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "new": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "old",
+          "new"
+        ]
+      },
       "ImportJobRowDto": {
         "type": "object",
         "properties": {
@@ -113831,6 +113917,18 @@
           "normalized": {
             "type": "object",
             "nullable": true
+          },
+          "record_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "Readable name of the record of this row"
+          },
+          "changes": {
+            "description": "Fields an update row changes, only before the job is applied",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRowChangeDto"
+            }
           }
         },
         "required": [
@@ -113840,7 +113938,9 @@
           "entity_id",
           "errors",
           "warnings",
-          "normalized"
+          "normalized",
+          "record_label",
+          "changes"
         ]
       },
       "ImportJobRowsResponseDto": {
