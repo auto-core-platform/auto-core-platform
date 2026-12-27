@@ -878,4 +878,76 @@ test.describe('Mechanic queue card navigation', () => {
       expect(problems).toEqual([])
     })
   }
+  test('WHEN tasks come from two sites THEN card and task name the site, active site first (AUT-3193)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockShellCalls(page)
+    const problems = watchForErrors(page)
+    const task = (id: string, title: string, siteName: string) => ({
+      taskId: id,
+      taskTitle: title,
+      taskStatus: 'NOT_STARTED',
+      orderId: `order-${id}`,
+      orderNumber: `WO-2026-00${id.length}4`,
+      siteName,
+      reportedComplaint: null,
+      vehicle: { id: `v-${id}`, make: 'Skoda', model: 'Octavia IV RS', year: 2021, plate: 'S-SKODA1' },
+      bay: null,
+      sequence: 1,
+      scheduledDate: null,
+      hasOpenLaborEntry: false,
+      laborStartedAt: null,
+      partLines: [],
+      updatedAt: '2026-08-27T10:00:00.000Z',
+    })
+    const graz = task('graz', 'Bremsen prüfen', 'Graz')
+    // The API sends the active site's tasks first.
+    const data = [task('wien', 'Klimaservice', 'Wien'), graz]
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-graz/notices'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/tasks/graz'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...graz,
+          mechanicNotes: '',
+          odometer: 80000,
+          lineItems: [],
+          createdAt: '2026-08-27T10:00:00.000Z',
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    const cards = page.getByRole('link', { name: /Standort:/ })
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first()).toContainText('Standort: Wien')
+    await expect(cards.last()).toContainText('Standort: Graz')
+    await testInfo.attach('mechanic-queue-two-sites-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await cards.last().click()
+
+    await expect(page.getByRole('heading', { name: 'Bremsen prüfen' })).toBeVisible()
+    await expect(page.getByText('Standort: Graz')).toBeVisible()
+    await testInfo.attach('mechanic-task-site-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
 })

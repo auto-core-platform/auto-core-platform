@@ -28590,6 +28590,8 @@ export interface components {
             taskStatus: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             orderId: string;
             orderNumber: string;
+            /** @description Name of the order site; null when the mechanic has only one site. */
+            siteName?: string | null;
             reportedComplaint?: string | null;
             vehicle: components["schemas"]["MechanicVehicleDto"];
             bay?: components["schemas"]["MechanicBayDto"] | null;
@@ -28708,6 +28710,8 @@ export interface components {
             mechanicNotes?: string | null;
             orderId: string;
             orderNumber: string;
+            /** @description Name of the order site; null when the mechanic has only one site. */
+            siteName?: string | null;
             reportedComplaint?: string | null;
             odometer: number | null;
             /**

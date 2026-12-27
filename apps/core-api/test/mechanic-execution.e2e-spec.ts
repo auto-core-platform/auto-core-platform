@@ -2527,6 +2527,70 @@ describe('Mechanic Execution Engine (e2e)', () => {
       expect(complete.body.taskStatus).toBe('DONE');
     });
 
+    it('names the site and lists the active site first only with a second membership (AUT-3193)', async () => {
+      const mainTaskId = await runWithTenantContext(tenantId, async () => {
+        const source = await basePrisma.workshopTask.findFirstOrThrow({
+          where: { id: otherSiteTaskId, tenant_id: tenantId },
+          select: { workshop_order: true },
+        });
+        const order = await basePrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: mainSiteId,
+            order_number: `WO-SITE-A-${Date.now()}`,
+            customer_id: source.workshop_order.customer_id,
+            vehicle_id: source.workshop_order.vehicle_id,
+            mechanic_id: mechanicId,
+            odometer: 1000,
+            fuel_level: 50,
+            status: 'INTAKE',
+          },
+        });
+        const task = await basePrisma.workshopTask.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: order.id,
+            title: 'Active site task',
+            sequence: 1,
+            status: 'NOT_STARTED',
+          },
+        });
+        return task.id;
+      });
+      const readQueue = async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/mechanic/queue')
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        return res.body.data as { taskId: string; siteName: string | null }[];
+      };
+      const setOtherMembership = (isActive: boolean) =>
+        runWithTenantContext(tenantId, async () => {
+          await basePrisma.siteMembership.update({
+            where: { id: otherSiteMembershipId },
+            data: { is_active: isActive },
+          });
+        });
+
+      await setOtherMembership(true);
+      const both = await readQueue();
+      const ids = both.map((item) => item.taskId);
+      expect(ids.indexOf(mainTaskId)).toBeLessThan(
+        ids.indexOf(otherSiteTaskId),
+      );
+      expect(
+        both.find((item) => item.taskId === otherSiteTaskId)?.siteName,
+      ).toBe('Second site');
+      const detail = await get(otherSiteTaskId).expect(200);
+      expect(detail.body.siteName).toBe('Second site');
+
+      await setOtherMembership(false);
+      const single = await readQueue();
+      expect(single.every((item) => item.siteName === null)).toBe(true);
+      expect((await get(mainTaskId).expect(200)).body.siteName).toBeNull();
+      await setOtherMembership(true);
+    });
+
     it('answers 404 for a task at a member site that is assigned to another technician', async () => {
       await runWithTenantContext(tenantId, async () => {
         await basePrisma.siteMembership.update({

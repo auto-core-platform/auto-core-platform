@@ -6,6 +6,15 @@ import {
 } from '@prisma/client';
 import { MechanicLastPauseDto } from './mechanic-last-pause.dto.js';
 
+export const SiteNameProperty = (): PropertyDecorator =>
+  ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Name of the order site; null when the mechanic has only one site.',
+  });
+
 export class MechanicVehicleDto {
   @ApiProperty()
   id!: string;
@@ -70,6 +79,9 @@ export class MechanicQueueItemDto {
 
   @ApiProperty()
   orderNumber!: string;
+
+  @SiteNameProperty()
+  siteName?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;

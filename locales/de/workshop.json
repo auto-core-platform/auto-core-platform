@@ -320,6 +320,7 @@
       "description": "Mit einem Mechaniker-Konto haben Sie keinen Zugriff auf Bürowerkzeuge.",
       "backToQueue": "Zur Mechaniker-Warteschlange"
     },
+    "siteName": "Standort: {{name}}",
     "queue": {
       "notifications": "Benachrichtigungen",
       "title": "Meine Warteschlange",
