@@ -93,12 +93,6 @@ export class PurchaseReceiptReversalService {
       }
       await this.assertNoOverReserved(tx, scope, plan.lines);
       await applyReversedReceiptStatus(tx, tenantId, order);
-      // Like a receipt: the header is touched so the realtime event goes out (AUT-2508).
-      await tx.purchaseOrder.update({
-        where: { id: orderId },
-        data: { updatedAt: new Date() },
-        select: { id: true, site_id: true },
-      });
       await recordPurchaseOrderAudit(tx, orderId, {
         before: { receipt_reversal_reason: null },
         after: { receipt_reversal_reason: reason },

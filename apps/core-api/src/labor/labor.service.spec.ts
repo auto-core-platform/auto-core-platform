@@ -29,6 +29,8 @@ const mockPrisma = {
   catalogOemConcernMake: { findFirst: jest.fn() },
   customer: { findFirst: jest.fn() },
   workshopTaskLineItem: { updateMany: jest.fn(), update: jest.fn() },
+  brand: { findMany: jest.fn() },
+  vehicleMakeAlias: { findMany: jest.fn() },
   laborCategory: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
@@ -69,6 +71,8 @@ describe('LaborService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     mockTenantContextService.getTenantId.mockResolvedValue('tenant-1');
+    mockPrisma.brand.findMany.mockResolvedValue([]);
+    mockPrisma.vehicleMakeAlias.findMany.mockResolvedValue([]);
     (mockPrisma.$transaction as jest.Mock).mockImplementation(
       (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(mockPrisma),
     );
@@ -683,6 +687,26 @@ describe('LaborService', () => {
         timeSource: 'FITMENT',
         rateSource: 'OPERATION',
       });
+    });
+
+    it('uses a "VW" fitment time for a vehicle stored as Volkswagen', async () => {
+      mockPrisma.brand.findMany.mockResolvedValue([
+        { id: 1, name: 'Volkswagen', normalized_name: 'VOLKSWAGEN' },
+      ]);
+      mockPrisma.vehicleMakeAlias.findMany.mockResolvedValue([
+        { alias_normalized: 'VW', brand_id: 1 },
+      ]);
+      mockPrisma.vehicle.findFirst.mockResolvedValue({
+        ...vehicle,
+        make: 'Volkswagen',
+      });
+      mockPrisma.laborFitment.findMany.mockResolvedValue([
+        fitment({ make: 'VW', model: vehicle.model }),
+      ]);
+
+      const result = await service.resolve('op-1', 'veh-1', undefined);
+
+      expect(result).toMatchObject({ standardAw: 2.2, timeSource: 'FITMENT' });
     });
 
     it('falls back to the operation time without a matching fitment', async () => {

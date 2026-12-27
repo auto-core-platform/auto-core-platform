@@ -4,6 +4,7 @@ import {
   PushDeviceRevokedReason,
   type DisplayLanguage,
   type Prisma,
+  type WorkshopOrderStatus,
 } from '@prisma/client';
 import { DEFAULT_DISPLAY_LANGUAGE } from '../common/i18n/display-language.js';
 import { resolveUserLanguage } from '../common/i18n/locale-resolution.js';
@@ -11,12 +12,18 @@ import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { effectivePushEvents } from './push-effective-events.js';
-import { buildPushMessage, type StockTransferRef } from './push-message.js';
+import {
+  buildPushDigestMessage,
+  buildPushMessage,
+  type PushData,
+  type StockTransferRef,
+} from './push-message.js';
 import {
   PushMessagingGateway,
   type PushSendOutcome,
 } from './push-messaging.gateway.js';
-import { isInQuietHours } from './push-quiet-hours.js';
+import { claimHeldRows, isSettled } from './push-quiet-digest.js';
+import { isInQuietHours, quietHoursEnd } from './push-quiet-hours.js';
 import {
   isPushEnabled,
   PUSH_OPERATIONAL_EVENT_TYPES,
@@ -40,12 +47,16 @@ export type PushSuppressedReason =
   | 'STALE'
   | 'RECIPIENT_NOT_ELIGIBLE'
   | 'EVENT_NOT_ENABLED'
-  | 'QUIET_HOURS'
+  | 'NOTHING_OPEN'
   | 'NO_DEVICE';
 
 export type PushDeliveryOutcome =
   | { kind: 'accepted'; acceptedDevices: number }
   | { kind: 'suppressed'; reason: PushSuppressedReason }
+  /** Quiet hours: the row goes into the digest that is due at `until`. */
+  | { kind: 'held'; until: Date; timeZone: string }
+  /** A digest that is due while the user is quiet (again): it waits until `until`. */
+  | { kind: 'deferred'; until: Date }
   | { kind: 'failed'; code: string; message: string }
   | { kind: 'retry'; code: string; message: string };
 
@@ -55,13 +66,18 @@ interface PushOrder {
   siteId: string | null;
   orderNumber: string | null;
   siteTimeZone: string | null;
+  status: WorkshopOrderStatus | null;
 }
+
+type PushPreferenceRow = Awaited<
+  ReturnType<PrismaService['pushPreference']['findFirst']>
+>;
 
 /**
  * Sends one PUSH outbox row to every active device of its recipient, inside the worker request (ADR-0033 §2). It
  * decides at send time, not at write time: the kill switch, the 1 hour staleness cut-off, whether the recipient is
  * still an active member (and of the order's site), their event choice and their quiet hours. The caller maps the
- * outcome onto the row; this class never writes the row itself.
+ * outcome onto the row; this class never writes the row it sends (a digest does mark the held rows it takes).
  */
 @Injectable()
 export class PushDeliveryService {
@@ -81,14 +97,124 @@ export class PushDeliveryService {
     const checked = precheck(row, now, env);
     if ('kind' in checked) return checked;
     const userId = checked.recipientUserId;
+    if (row.eventType === NotificationEventType.PUSH_QUIET_DIGEST) {
+      return this.deliverDigest(row, userId, now);
+    }
 
     const gate = await this.checkRecipient(row, userId, now);
     if ('kind' in gate) return gate;
     const order = gate.order;
 
+    return this.send(row.tenantId, userId, (locale) =>
+      buildPushMessage({
+        eventType: row.eventType,
+        locale,
+        orderId: row.workshopOrderId,
+        orderNumber: order?.orderNumber ?? null,
+        tenantId: row.tenantId,
+        siteId: order?.siteId ?? null,
+        decision: readDecision(row.payload),
+        taskId: readTaskId(row.payload),
+        transfer: readTransfer(row.payload),
+      }),
+    );
+  }
+
+  /**
+   * The one message for what the user's quiet hours held back (AUT-3505): only what is still switched on, visible to
+   * the user and not settled. A single open message goes out as itself, several as a count per event.
+   */
+  private async deliverDigest(
+    row: PushOutboxRow,
+    userId: string,
+    now: Date,
+  ): Promise<PushDeliveryOutcome> {
+    if (!(await this.resolveAccess(row, userId))) {
+      return { kind: 'suppressed', reason: 'RECIPIENT_NOT_ELIGIBLE' };
+    }
+    const preference = await this.preferenceOf(row.tenantId, userId);
+    const timeZone = readTimeZone(row.payload);
+    const until = quietUntil(preference, timeZone, now);
+    if (until) return { kind: 'deferred', until };
+
+    const open = await this.openHeldMessages(row, userId, preference, now);
+    if (open.length === 0) {
+      return { kind: 'suppressed', reason: 'NOTHING_OPEN' };
+    }
+    return this.send(row.tenantId, userId, (locale) =>
+      open.length === 1
+        ? buildPushMessage({ ...open[0], locale })
+        : buildPushDigestMessage({
+            locale,
+            tenantId: row.tenantId,
+            eventTypes: open.map((message) => message.eventType),
+          }),
+    );
+  }
+
+  /** The held messages still worth telling, one per event and record; every finding answer counts by itself. */
+  private async openHeldMessages(
+    row: PushOutboxRow,
+    userId: string,
+    preference: PushPreferenceRow,
+    now: Date,
+  ) {
+    const { tenantId, outboxId } = row;
+    const held = await claimHeldRows(
+      this.prisma,
+      { outboxId, tenantId, userId },
+      now,
+    );
+    const enabled = await this.enabledEvents(tenantId, userId, preference);
+    const unique = new Map(
+      held
+        .filter((entry) => enabled.includes(entry.event_type))
+        .map((entry) => [digestKey(entry), entry]),
+    );
+    const open = [];
+    for (const entry of unique.values()) {
+      const access = await this.resolveAccess(
+        {
+          ...row,
+          workshopOrderId: entry.workshop_order_id,
+          payload: entry.payload,
+        },
+        userId,
+      );
+      if (
+        !access ||
+        (await isSettled(this.prisma, {
+          tenantId,
+          eventType: entry.event_type,
+          sourceEntityId: entry.source_entity_id,
+          orderStatus: access.order?.status ?? null,
+        }))
+      ) {
+        continue;
+      }
+      open.push({
+        tenantId,
+        eventType: entry.event_type,
+        orderId: entry.workshop_order_id,
+        orderNumber: access.order?.orderNumber ?? null,
+        siteId: access.order?.siteId ?? null,
+        decision: readDecision(entry.payload),
+        taskId: readTaskId(entry.payload),
+        transfer: readTransfer(entry.payload),
+      });
+    }
+    return open;
+  }
+
+  /** Sends one message to every active device of the user. */
+  private async send(
+    tenantId: string,
+    userId: string,
+    build: (locale: DisplayLanguage) => PushData | null,
+  ): Promise<PushDeliveryOutcome> {
     const devices = await this.prisma.pushDevice.findMany({
       where: {
-        tenant_id: row.tenantId,
+        tenant_id: tenantId,
         user_id: userId,
         revoked_at: null,
       },
@@ -98,17 +224,7 @@ export class PushDeliveryService {
       return { kind: 'suppressed', reason: 'NO_DEVICE' };
     }
 
-    const message = buildPushMessage({
-      eventType: row.eventType,
-      locale: await this.recipientLocale(row.tenantId, userId),
-      orderId: row.workshopOrderId,
-      orderNumber: order?.orderNumber ?? null,
-      tenantId: row.tenantId,
-      siteId: order?.siteId ?? null,
-      decision: readDecision(row.payload),
-      taskId: readTaskId(row.payload),
-      transfer: readTransfer(row.payload),
-    });
+    const message = build(await this.recipientLocale(tenantId, userId));
     if (!message) {
       return {
         kind: 'failed',
@@ -126,7 +242,7 @@ export class PushDeliveryService {
       message,
     );
 
-    return this.settle(row.tenantId, outcomes);
+    return this.settle(tenantId, outcomes);
   }
 
   /** Whether the recipient may get this push now: still a member (of the order's site), event on, outside quiet hours. */
@@ -145,13 +261,9 @@ export class PushDeliveryService {
     ) {
       return access;
     }
-    const blocked = await this.blockedByPreference(
-      row,
-      userId,
-      access.order,
-      now,
+    return (
+      (await this.blockedByPreference(row, userId, access.order, now)) ?? access
     );
-    return blocked ? { kind: 'suppressed', reason: blocked } : access;
   }
 
   /** The user's events (own choice, else role default) and quiet hours (not applied to the test push). */
@@ -160,23 +272,24 @@ export class PushDeliveryService {
     userId: string,
     order: PushOrder | null,
     now: Date,
-  ): Promise<PushSuppressedReason | null> {
-    const preference = await this.prisma.pushPreference.findFirst({
-      where: { tenant_id: row.tenantId, user_id: userId },
-    });
+  ): Promise<PushDeliveryOutcome | null> {
+    const preference = await this.preferenceOf(row.tenantId, userId);
     const enabled = await this.enabledEvents(row.tenantId, userId, preference);
     if (!enabled.includes(row.eventType)) {
-      return 'EVENT_NOT_ENABLED';
+      return { kind: 'suppressed', reason: 'EVENT_NOT_ENABLED' };
     }
-    // Someone who only inherits the role default has no quiet hours of their own.
-    if (!preference) return null;
-    const inQuietHours = isInQuietHours(
-      now,
-      order?.siteTimeZone ?? DEFAULT_TIME_ZONE,
-      preference.quiet_start_min,
-      preference.quiet_end_min,
-    );
-    return inQuietHours ? 'QUIET_HOURS' : null;
+    const timeZone = order?.siteTimeZone ?? DEFAULT_TIME_ZONE;
+    const until = quietUntil(preference, timeZone, now);
+    return until ? { kind: 'held', until, timeZone } : null;
+  }
+
+  private preferenceOf(
+    tenantId: string,
+    userId: string,
+  ): Promise<PushPreferenceRow> {
+    return this.prisma.pushPreference.findFirst({
+      where: { tenant_id: tenantId, user_id: userId },
+    });
   }
 
   /** What is switched on for the recipient now; the role default is only read without a personal choice. */
@@ -292,7 +405,7 @@ export class PushDeliveryService {
         tenant_id: tenantId,
         site_id: { in: siteIds },
       },
-      select: { order_number: true, site_id: true },
+      select: { order_number: true, site_id: true, status: true },
     });
     if (!order) return null;
     const site = memberships.find(
@@ -303,6 +416,7 @@ export class PushDeliveryService {
         siteId: order.site_id ?? null,
         orderNumber: order.order_number ?? null,
         siteTimeZone: site?.timezone ?? null,
+        status: order.status ?? null,
       },
     };
   }
@@ -388,10 +502,48 @@ function precheck(
       message: 'The outbox row has no recipient user',
     };
   }
-  if (now.getTime() - row.createdAt.getTime() > PUSH_STALE_MS) {
+  // A digest is queued hours ahead on purpose; only the sweep's sending window limits it.
+  if (
+    row.eventType !== NotificationEventType.PUSH_QUIET_DIGEST &&
+    now.getTime() - row.createdAt.getTime() > PUSH_STALE_MS
+  ) {
     return { kind: 'suppressed', reason: 'STALE' };
   }
   return { recipientUserId: row.recipientUserId };
+}
+
+/**
+ * Held rows with the same key are told once. The record of a finding answer is its task, which can hold several
+ * findings with their own answers, so those rows are never merged.
+ */
+function digestKey(entry: {
+  id: string;
+  event_type: NotificationEventType;
+  source_entity_id: string | null;
+}): string {
+  const record =
+    entry.event_type === NotificationEventType.WORKSHOP_FINDING_DECIDED
+      ? entry.id
+      : (entry.source_entity_id ?? entry.id);
+  return `${entry.event_type}:${record}`;
+}
+
+/** The end of the running quiet hours, or null outside them. Role defaults have none of their own. */
+function quietUntil(
+  preference: PushPreferenceRow,
+  timeZone: string,
+  now: Date,
+): Date | null {
+  const start = preference?.quiet_start_min ?? null;
+  const end = preference?.quiet_end_min ?? null;
+  return end !== null && isInQuietHours(now, timeZone, start, end)
+    ? quietHoursEnd(now, timeZone, end)
+    : null;
+}
+
+function readTimeZone(payload: unknown): string {
+  const timeZone = (payload as { timeZone?: unknown } | null)?.timeZone;
+  return typeof timeZone === 'string' ? timeZone : DEFAULT_TIME_ZONE;
 }
 
 function readDecision(

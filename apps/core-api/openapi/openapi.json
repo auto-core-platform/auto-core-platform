@@ -8897,6 +8897,70 @@
         ]
       }
     },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+      "get": {
+        "operationId": "DocumentBrandingController_getFooterStatus",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandFooterStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the footer text still holds former seller values",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+      "post": {
+        "operationId": "DocumentBrandingController_updateFooter",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace former seller values in the footer text with current ones",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
     "/api/legal-entities/{legalEntityId}/document-branding": {
       "get": {
         "operationId": "DocumentBrandingController_getProfile",
@@ -53257,6 +53321,25 @@
           "similar"
         ]
       },
+      "InventorySiteItemSalesHoldDto": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "order_id",
+          "order_number",
+          "quantity"
+        ]
+      },
       "InventorySiteItemStockDto": {
         "type": "object",
         "properties": {
@@ -53266,11 +53349,19 @@
           "quantity_available": {
             "type": "number",
             "description": "Available quantity at the requested site (staging/transit excluded); 0 when none"
+          },
+          "sales_holds": {
+            "description": "Sales orders holding the part at the requested site",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventorySiteItemSalesHoldDto"
+            }
           }
         },
         "required": [
           "catalog_item_id",
-          "quantity_available"
+          "quantity_available",
+          "sales_holds"
         ]
       },
       "CappedListCountResponseDto": {
@@ -66324,6 +66415,17 @@
           "channel"
         ]
       },
+      "DocumentBrandFooterStatusDto": {
+        "type": "object",
+        "properties": {
+          "outdated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outdated"
+        ]
+      },
       "DocumentBrandThemeResponseDto": {
         "type": "object",
         "properties": {
@@ -76124,6 +76226,10 @@
             "type": "string",
             "example": "0.000",
             "description": "Picked quantity still reserved on the pick location."
+          },
+          "reserved_quantity": {
+            "type": "string",
+            "description": "AUT-3363: held on a bin for this line, not yet set aside"
           }
         },
         "required": [

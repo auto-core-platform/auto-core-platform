@@ -320,6 +320,7 @@ model Tenant {
   inventoryRevaluations            InventoryRevaluation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
+  sales_order_reservations         SalesOrderItemReservation[]
   vendorCreditNotes VendorCreditNote[]
   creditNoteRequests               CreditNoteRequest[]
   invoice_write_offs               InvoiceWriteOff[]
@@ -2741,6 +2742,7 @@ model CatalogItem {
 
   laborPackageItems   LaborPackageItem[]
   salesOrderItemPicks SalesOrderItemPick[]
+  sales_order_reservations SalesOrderItemReservation[]
   scannerWrites       ScannerWrite[]
   putawayLines        PutawayLine[]
 
@@ -2803,6 +2805,7 @@ model StorageLocation {
   parkedVehicles           Vehicle[]                    @relation("VehicleLot")
   partsReservations        PartsReservation[]
   salesPicksFromHere       SalesOrderItemPick[]         @relation("SalesPickSourceLocation")
+  sales_order_reservations SalesOrderItemReservation[]
   salesPicksOnHere         SalesOrderItemPick[]         @relation("SalesPickPickLocation")
   tyreSets                 TyreSet[]
   tyreSetEventsFrom        TyreSetEvent[]               @relation("TyreSetEventFromLocation")
@@ -6434,6 +6437,7 @@ model SalesOrderItem {
   line_discount_value Decimal?      @db.Decimal(10, 2)
 
   picks                SalesOrderItemPick[]
+  reservations         SalesOrderItemReservation[]
   purchase_order_items PurchaseOrderItem[]
 
   createdAt DateTime @default(now())
@@ -6478,6 +6482,28 @@ model SalesOrderItemPick {
   @@index([sales_order_item_id])
   @@index([tenant_id, pick_location_id, catalog_item_id])
   @@map("sales_order_item_picks")
+}
+
+/// AUT-3363: stock a confirmed sales order line holds on a bin without moving it. `InventoryStock.quantity_reserved`
+/// of that bin includes `quantity`; a row is deleted when it is released or consumed.
+model SalesOrderItemReservation {
+  id                  String          @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant          @relation(fields: [tenant_id], references: [id])
+  site_id             String
+  sales_order_item_id String
+  sales_order_item    SalesOrderItem  @relation(fields: [tenant_id, sales_order_item_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id     String
+  catalog_item        CatalogItem     @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  location_id         String
+  location            StorageLocation @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: Cascade)
+  quantity            Decimal         @db.Decimal(10, 3)
+  createdAt           DateTime        @default(now())
+
+  @@index([tenant_id])
+  @@index([tenant_id, sales_order_item_id])
+  @@index([tenant_id, site_id, catalog_item_id])
+  @@map("sales_order_item_reservations")
 }
 
 /// AUT-3332: how and when an issued invoice reached the customer (history and proof for dunning).
@@ -8234,6 +8260,8 @@ enum NotificationEventType {
   STOCK_TRANSFER_DISCREPANCY
   /// AUT-3555: goods for a workshop order were received; notice to the service advisors of the order.
   STOCK_TRANSFER_RECEIVED
+  /// AUT-3505: the one summary push of the messages a user's quiet hours held back.
+  PUSH_QUIET_DIGEST
 }
 
 enum NotificationChannel {

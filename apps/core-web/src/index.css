@@ -184,6 +184,13 @@
   table {
     font-feature-settings: "tnum" 1;
   }
+
+  /* Sticky order totals cover the bottom edge: keyboard focus scrolls a field clear of them. */
+  @media (width >= 48rem) {
+    html:has([data-sticky-totals]) {
+      scroll-padding-bottom: 6rem;
+    }
+  }
 }
 
 @layer utilities {

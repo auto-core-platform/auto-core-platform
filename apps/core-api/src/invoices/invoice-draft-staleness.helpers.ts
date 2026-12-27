@@ -35,6 +35,7 @@ import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 import { assertWorkshopInvoiceNotBelowZero } from '../workshop/workshop-deduction-line.js';
+import { releaseOrderReservations } from '../sales/helpers/sales-order-reservation.helpers.js';
 
 const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
 const INVOICE_DRAFT_COST_BEARER_MISSING_CODE =
@@ -474,9 +475,10 @@ async function findDiscardableDraft(
 }
 
 /**
- * AUT-2422 / AUT-3316: discards a workshop or sales draft (never an issued invoice). Reservations
- * and picks belong to the order lines, not to the draft, so none needs releasing here.
- * Creating a sales draft confirms a DRAFT order, so a CONFIRMED order goes back to DRAFT.
+ * AUT-2422 / AUT-3316: discards a workshop or sales draft (never an issued invoice). Picks and
+ * workshop reservations belong to the order lines, not to the draft, so they stay.
+ * Creating a sales draft confirms a DRAFT order, so a CONFIRMED order goes back to DRAFT and, holding
+ * no stock as a draft, frees its sales reservation (AUT-3363).
  */
 export async function executeDiscardDraftInvoice(
   tx: Prisma.TransactionClient,
@@ -503,7 +505,7 @@ export async function executeDiscardDraftInvoice(
         invoice_only: true,
       },
     });
-    await tx.salesOrder.updateMany({
+    const reverted = await tx.salesOrder.updateMany({
       where: {
         id: draft.sales_order_id,
         tenant_id: tenantId,
@@ -511,6 +513,10 @@ export async function executeDiscardDraftInvoice(
       },
       data: { status: SalesOrderStatus.DRAFT },
     });
+    // AUT-3363: a draft holds no stock.
+    if (reverted.count > 0) {
+      await releaseOrderReservations(tx, tenantId, draft.sales_order_id);
+    }
   }
   return { id: draft.id, discarded: true as const };
 }

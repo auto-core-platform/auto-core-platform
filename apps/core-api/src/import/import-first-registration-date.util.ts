@@ -20,6 +20,17 @@ function todayInViennaYmd(): string {
   }).format(new Date());
 }
 
+/** A two-digit year is this century up to the current year, else the last one. */
+function expandTwoDigitYear(raw: string): number {
+  const year = Number.parseInt(raw, 10);
+  if (raw.length !== 2) {
+    return year;
+  }
+  const currentYear = Number(todayInViennaYmd().slice(0, 4));
+  const inThisCentury = currentYear - (currentYear % 100) + year;
+  return inThisCentury > currentYear ? inThisCentury - 100 : inThisCentury;
+}
+
 function isValidUtcDateParts(
   year: number,
   month: number,
@@ -96,7 +107,7 @@ export function readMappedFirstRegistrationDate(
   return parsed.isoDate;
 }
 
-/** Parses legacy vehicle Erstzulassung cells for CSV import (DD.MM.YYYY, ISO day, MM/YYYY). */
+/** Parses legacy vehicle Erstzulassung cells for CSV import (DD.MM.YYYY, DD.MM.YY, ISO day, MM/YYYY). */
 export function parseImportFirstRegistrationDate(
   raw: string,
 ): ParsedImportFirstRegistrationDate {
@@ -115,10 +126,10 @@ export function parseImportFirstRegistrationDate(
     );
   }
 
-  const deMatch = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(trimmed);
+  const deMatch = /^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$/.exec(trimmed);
   if (deMatch) {
     return finishParse(
-      Number.parseInt(deMatch[3], 10),
+      expandTwoDigitYear(deMatch[3]),
       Number.parseInt(deMatch[2], 10),
       Number.parseInt(deMatch[1], 10),
       [],

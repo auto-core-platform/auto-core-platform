@@ -281,7 +281,7 @@ describe('PushDeliveryService', () => {
     expect(prisma.pushRoleDefault.findFirst).not.toHaveBeenCalled();
   });
 
-  it('suppresses inside quiet hours of the site time zone, overnight windows included', async () => {
+  it('holds a push inside quiet hours of the site time zone until they end', async () => {
     const { service, prisma, gateway } = setup();
     prisma.pushPreference.findFirst.mockResolvedValue({
       enabled_events: [NotificationEventType.CUSTOMER_ESTIMATE_DECIDED],
@@ -296,7 +296,12 @@ describe('PushDeliveryService', () => {
         new Date('2026-12-01T23:30:00.000Z'),
         ENV_ON,
       ),
-    ).resolves.toEqual({ kind: 'suppressed', reason: 'QUIET_HOURS' });
+    ).resolves.toEqual({
+      kind: 'held',
+      // 06:00 in Vienna.
+      until: new Date('2026-12-02T05:00:00.000Z'),
+      timeZone: 'Europe/Vienna',
+    });
     // 12:00 UTC is 13:00 in Vienna: not quiet.
     await expect(service.deliver(row(), NOW, ENV_ON)).resolves.toMatchObject({
       kind: 'accepted',
@@ -575,5 +580,149 @@ describe('PushDeliveryService', () => {
         },
       }),
     );
+  });
+
+  describe('the digest after quiet hours (AUT-3505)', () => {
+    const digest = () =>
+      row({
+        outboxId: 'digest-1',
+        eventType: NotificationEventType.PUSH_QUIET_DIGEST,
+        workshopOrderId: null,
+        payload: { timeZone: 'Europe/Vienna' },
+        // Queued the evening before: the 1 hour cut-off must not drop it.
+        createdAt: new Date(NOW.getTime() - 14 * 60 * 60 * 1000),
+      });
+    const held = (
+      id: string,
+      eventType: NotificationEventType,
+      source = id,
+    ) => ({
+      id,
+      event_type: eventType,
+      workshop_order_id: 'order-1',
+      source_entity_id: source,
+      payload: { decision: 'APPROVED' },
+    });
+
+    function setupDigest(rows: ReturnType<typeof held>[]) {
+      const base = setup();
+      const notificationOutbox = {
+        updateMany: jest.fn().mockResolvedValue({ count: rows.length }),
+        findMany: jest.fn().mockResolvedValue(rows),
+      };
+      Object.assign(base.prisma, {
+        notificationOutbox,
+        workshopTask: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ status: 'WAITING_CUSTOMER' }),
+        },
+      });
+      base.prisma.pushPreference.findFirst.mockResolvedValue({
+        enabled_events: [
+          NotificationEventType.CUSTOMER_ESTIMATE_DECIDED,
+          NotificationEventType.WORKSHOP_TASK_WAITING_CUSTOMER,
+        ],
+        quiet_start_min: 18 * 60,
+        quiet_end_min: 7 * 60,
+      });
+      return { ...base, notificationOutbox };
+    }
+
+    it('sends one message that counts the open events', async () => {
+      const { service, gateway } = setupDigest([
+        held('a', NotificationEventType.CUSTOMER_ESTIMATE_DECIDED),
+        held('b', NotificationEventType.CUSTOMER_ESTIMATE_DECIDED),
+        held('c', NotificationEventType.WORKSHOP_TASK_WAITING_CUSTOMER, 't'),
+        held('d', NotificationEventType.WORKSHOP_TASK_WAITING_CUSTOMER, 't'),
+        held('e', NotificationEventType.WORKSHOP_PART_REQUESTED),
+      ]);
+
+      await expect(
+        service.deliver(digest(), NOW, ENV_ON),
+      ).resolves.toMatchObject({ kind: 'accepted' });
+
+      expect(gateway.sent).toHaveLength(1);
+      expect(gateway.sent[0].message).toEqual({
+        title: 'Aus Ihrer Ruhezeit',
+        body: '2 Kostenvoranschläge entschieden, 1 Aufgabe wartet auf den Kunden',
+        eventType: 'PUSH_QUIET_DIGEST',
+        tag: 'PUSH_QUIET_DIGEST',
+        url: '/?pushTenant=tenant-1',
+      });
+    });
+
+    it('counts two finding answers on one task separately', async () => {
+      const answer = (id: string, decision: 'APPROVED' | 'DECLINED') => ({
+        ...held(id, NotificationEventType.WORKSHOP_FINDING_DECIDED, 'task-1'),
+        payload: { decision, taskId: 'task-1' },
+      });
+      const { service, prisma, gateway } = setupDigest([
+        answer('a', 'DECLINED'),
+        answer('b', 'APPROVED'),
+      ]);
+      prisma.pushPreference.findFirst.mockResolvedValue({
+        enabled_events: [NotificationEventType.WORKSHOP_FINDING_DECIDED],
+        quiet_start_min: 18 * 60,
+        quiet_end_min: 7 * 60,
+      });
+
+      await service.deliver(digest(), NOW, ENV_ON);
+
+      expect(gateway.sent[0].message.body).toBe('2 Befunde beantwortet');
+    });
+
+    it('sends a single open message as itself, with its order link', async () => {
+      const { service, gateway } = setupDigest([
+        held('a', NotificationEventType.CUSTOMER_ESTIMATE_DECIDED),
+      ]);
+
+      await service.deliver(digest(), NOW, ENV_ON);
+
+      expect(gateway.sent[0].message).toMatchObject({
+        title: 'Kostenvoranschlag freigegeben',
+        url: '/workshop/orders/order-1?pushTenant=tenant-1&pushSite=site-1',
+      });
+    });
+
+    it('sends nothing when every held message is settled', async () => {
+      const { service, prisma, gateway } = setupDigest([
+        held('a', NotificationEventType.CUSTOMER_ESTIMATE_DECIDED),
+      ]);
+      prisma.workshopOrder.findFirst.mockResolvedValue({
+        order_number: 'WO-1',
+        site_id: 'site-1',
+        status: 'INVOICED',
+      });
+
+      await expect(service.deliver(digest(), NOW, ENV_ON)).resolves.toEqual({
+        kind: 'suppressed',
+        reason: 'NOTHING_OPEN',
+      });
+      expect(gateway.sent).toHaveLength(0);
+    });
+
+    it('waits, without taking anything, while the user is quiet again', async () => {
+      const { service, notificationOutbox } = setupDigest([]);
+
+      await expect(
+        service.deliver(digest(), new Date('2026-12-01T21:00:00.000Z'), ENV_ON),
+      ).resolves.toEqual({
+        kind: 'deferred',
+        until: new Date('2026-12-02T06:00:00.000Z'),
+      });
+      expect(notificationOutbox.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('takes nothing for a user who left the tenant', async () => {
+      const { service, systemPrisma, notificationOutbox } = setupDigest([]);
+      systemPrisma.tenantMember.findFirst.mockResolvedValue(null);
+
+      await expect(service.deliver(digest(), NOW, ENV_ON)).resolves.toEqual({
+        kind: 'suppressed',
+        reason: 'RECIPIENT_NOT_ELIGIBLE',
+      });
+      expect(notificationOutbox.updateMany).not.toHaveBeenCalled();
+    });
   });
 });

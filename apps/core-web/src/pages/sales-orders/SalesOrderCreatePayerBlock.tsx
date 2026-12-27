@@ -13,7 +13,7 @@ export function SalesOrderCreatePayerBlock({ customer, block }: { customer: Cust
   if (!block.refusal || !customer) return null
 
   return (
-    <div className="mt-4 space-y-2">
+    <div className="col-span-full space-y-2">
       {/* The notice reads the workshop texts, which the sales route does not load. */}
       <LazyNamespaceContentGate namespaces={['workshop']}>
         <PayerBlockNotice block={block} />

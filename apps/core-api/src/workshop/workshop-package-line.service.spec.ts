@@ -74,6 +74,8 @@ function build(
 ) {
   const created: Array<Record<string, unknown>> = [];
   const tx = {
+    brand: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
     catalogItem: {
       findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
@@ -181,6 +183,22 @@ describe('WorkshopPackageLineService', () => {
     expect(new Set(created.map((r) => r.package_group_id)).size).toBe(1);
     expect(result.lineItemsVersion).toBe(4);
     expect(tx.workshopTask.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds a "VW" package to the order of a Volkswagen', async () => {
+    const { service, tx, created } = build({
+      versions: [{ ...version(), fit_make: 'VW' }],
+    });
+    tx.brand.findMany.mockResolvedValue([
+      { id: 1, name: 'Volkswagen', normalized_name: 'VOLKSWAGEN' },
+    ]);
+    tx.vehicleMakeAlias.findMany.mockResolvedValue([
+      { alias_normalized: 'VW', brand_id: 1 },
+    ]);
+
+    await service.addPackage('order-1', 'task-1', 'pkg-1');
+
+    expect(created).toHaveLength(2);
   });
 
   it('answers 422 ESTIMATE_TOTAL_TOO_LARGE and adds no line when the order is already near the cap (AUT-2495)', async () => {

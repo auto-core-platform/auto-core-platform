@@ -1,5 +1,6 @@
 import { NotificationEventType } from '@prisma/client';
 import {
+  buildPushDigestMessage,
   buildPushMessage,
   PUSH_DATA_KEYS,
   PUSH_LINK_SITE_PARAM,
@@ -165,6 +166,23 @@ describe('push message', () => {
       body: 'Auftrag WO-1',
       url: '/workshop/orders/order-1?pushTenant=tenant-1&pushSite=site-1',
     });
+  });
+
+  it('counts the stock transfer events in the quiet-hours summary (AUT-3555)', () => {
+    expect(
+      buildPushDigestMessage({
+        locale: 'de',
+        tenantId: 'tenant-1',
+        eventTypes: [
+          'STOCK_TRANSFER_CANCELLED',
+          'STOCK_TRANSFER_DISCREPANCY',
+          'STOCK_TRANSFER_DISCREPANCY',
+          'STOCK_TRANSFER_RECEIVED',
+        ],
+      }).body,
+    ).toBe(
+      '1 Umlagerung storniert, 2 Differenzen bei Umlagerungen, Teile für 1 Auftrag eingetroffen',
+    );
   });
 
   it('has no text for an event that is not pushed', () => {

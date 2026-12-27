@@ -192,6 +192,102 @@ function transferText(input: PushMessageInput): string {
     : '';
 }
 
+/** `[one, many]` per event of the summary that follows quiet hours; `{n}` is the number. */
+const DIGEST_PARTS: Record<
+  DisplayLanguage,
+  Record<string, [string, string]>
+> = {
+  de: {
+    CUSTOMER_ESTIMATE_DECIDED: [
+      '1 Kostenvoranschlag entschieden',
+      '{n} Kostenvoranschläge entschieden',
+    ],
+    WORKSHOP_TASK_WAITING_CUSTOMER: [
+      '1 Aufgabe wartet auf den Kunden',
+      '{n} Aufgaben warten auf den Kunden',
+    ],
+    WORKSHOP_PART_REQUESTED: ['1 Teil angefordert', '{n} Teile angefordert'],
+    WORKSHOP_PARTS_READY: [
+      'Teile für 1 Aufgabe bereit',
+      'Teile für {n} Aufgaben bereit',
+    ],
+    WORKSHOP_FINDING_DECIDED: [
+      '1 Befund beantwortet',
+      '{n} Befunde beantwortet',
+    ],
+    WORKSHOP_ORDER_READY: ['1 Auftrag fertig', '{n} Aufträge fertig'],
+    STOCK_TRANSFER_CANCELLED: [
+      '1 Umlagerung storniert',
+      '{n} Umlagerungen storniert',
+    ],
+    STOCK_TRANSFER_DISCREPANCY: [
+      '1 Differenz bei Umlagerung',
+      '{n} Differenzen bei Umlagerungen',
+    ],
+    STOCK_TRANSFER_RECEIVED: [
+      'Teile für 1 Auftrag eingetroffen',
+      '{n} Teilelieferungen für Aufträge eingetroffen',
+    ],
+  },
+  en: {
+    CUSTOMER_ESTIMATE_DECIDED: ['1 estimate decided', '{n} estimates decided'],
+    WORKSHOP_TASK_WAITING_CUSTOMER: [
+      '1 task waiting for the customer',
+      '{n} tasks waiting for the customer',
+    ],
+    WORKSHOP_PART_REQUESTED: ['1 part requested', '{n} parts requested'],
+    WORKSHOP_PARTS_READY: [
+      'parts ready for 1 task',
+      'parts ready for {n} tasks',
+    ],
+    WORKSHOP_FINDING_DECIDED: ['1 finding answered', '{n} findings answered'],
+    WORKSHOP_ORDER_READY: ['1 order ready', '{n} orders ready'],
+    STOCK_TRANSFER_CANCELLED: [
+      '1 transfer cancelled',
+      '{n} transfers cancelled',
+    ],
+    STOCK_TRANSFER_DISCREPANCY: [
+      '1 transfer difference',
+      '{n} transfer differences',
+    ],
+    STOCK_TRANSFER_RECEIVED: [
+      'parts received for 1 order',
+      '{n} part deliveries received for orders',
+    ],
+  },
+};
+
+const DIGEST_TITLE: Record<DisplayLanguage, string> = {
+  de: 'Aus Ihrer Ruhezeit',
+  en: 'From your quiet hours',
+};
+
+/** The one summary push for several held messages: how many of each event, and the start page as link. */
+export function buildPushDigestMessage(input: {
+  locale: DisplayLanguage;
+  tenantId: string;
+  eventTypes: NotificationEventType[];
+}): PushData {
+  const counts = new Map<NotificationEventType, number>();
+  for (const eventType of input.eventTypes) {
+    counts.set(eventType, (counts.get(eventType) ?? 0) + 1);
+  }
+  const body = [...counts]
+    .flatMap(([eventType, count]) => {
+      const part = DIGEST_PARTS[input.locale][eventType];
+      if (!part) return [];
+      return [(count === 1 ? part[0] : part[1]).replace('{n}', String(count))];
+    })
+    .join(', ');
+  return {
+    title: DIGEST_TITLE[input.locale],
+    body,
+    eventType: NotificationEventType.PUSH_QUIET_DIGEST,
+    tag: NotificationEventType.PUSH_QUIET_DIGEST,
+    url: buildScopedLink('/', input.tenantId, null),
+  };
+}
+
 /** The data message for one push, or null for an event that has no push text. */
 export function buildPushMessage(input: PushMessageInput): PushData | null {
   const key = textKey(input);

@@ -26,6 +26,7 @@ import { orderPartPriceColumns } from './workshop-line-pricing.js';
 import { LABOR_PACKAGE_ERROR_CODES } from '../labor/package/labor-package.validation.js';
 import { siteBusinessDay } from '../labor/package/labor-package-business-day.js';
 import { selectPackageVersion } from '../labor/package/labor-package-version.select.js';
+import { loadVehicleMakeKey } from '../vehicle/vehicle-make-brand.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AddWorkshopTaskPackageResponseDto } from './dto/add-workshop-task-package.dto.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
@@ -167,7 +168,10 @@ export class WorkshopPackageLineService {
     const version =
       pkg.make_brand_id !== null && pkg.make_brand_id !== vehicle.make_brand_id
         ? null
-        : selectPackageVersion(pkg.versions, businessDay, vehicle);
+        : selectPackageVersion(pkg.versions, businessDay, {
+            ...vehicle,
+            makeKey: await loadVehicleMakeKey(tx, tenantId),
+          });
     if (!version) {
       throw new UnprocessableEntityException({
         code: LABOR_PACKAGE_ERROR_CODES.NO_VALID_VERSION,
