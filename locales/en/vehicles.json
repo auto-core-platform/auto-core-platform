@@ -45,6 +45,8 @@
     "loading": "Loading vehicle details...",
     "loadFailed": "Failed to load vehicle: {{message}}",
     "notFound": "Vehicle not found.",
+    "emptyEmissionFields_one": "Show 1 empty field",
+    "emptyEmissionFields_other": "Show {{count}} empty fields",
     "updated": "Vehicle updated",
     "updateFailed": "Failed to update vehicle",
     "requiredText": "Value must not be empty.",
