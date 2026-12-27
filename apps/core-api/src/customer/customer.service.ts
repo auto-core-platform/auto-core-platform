@@ -75,10 +75,7 @@ import {
   type CustomerRestrictedFilter,
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
-import {
-  queryPickerCustomers,
-  type PickerSearchInput,
-} from './customer-picker-search.js';
+import { queryPickerCustomers } from './customer-picker-search.js';
 import { buildOffsetExtraFilters } from './customer-advertising-block-filter.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { assertCustomerNotErased } from './customer-erased.js';
@@ -146,16 +143,36 @@ async function queryTenantCustomers(
   };
 }
 
-async function queryTenantPickerCustomers(
+/** The offset list; with a picker search term it is ranked and carries plates and suggestions. */
+async function queryOffsetCustomers(
   prisma: PrismaService,
-  input: PickerSearchInput,
+  tenantId: string,
+  query: Prisma.CustomerFindManyArgs,
+  picker: {
+    search?: string;
+    restricted?: CustomerRestrictedFilter;
+    extraFilters: Prisma.CustomerWhereInput[];
+  },
 ) {
-  const result = await queryPickerCustomers(prisma, input);
+  if (!picker.search) {
+    return queryTenantCustomers(prisma, tenantId, query);
+  }
+  const result = await queryPickerCustomers(prisma, {
+    tenantId,
+    search: picker.search,
+    where: query.where ?? {},
+    filters: {
+      AND: [buildRestrictedWhere(picker.restricted), ...picker.extraFilters],
+    },
+    orderBy: withIdTieBreak(query.orderBy),
+    skip: query.skip ?? 0,
+    take: query.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
+  });
   return {
     ...result,
     data: await attachLegacyIds(
       prisma,
-      { tenantId: input.tenantId, entityType: ImportEntityType.CUSTOMER },
+      { tenantId, entityType: ImportEntityType.CUSTOMER },
       result.data,
     ),
   };
@@ -547,20 +564,11 @@ export class CustomerService {
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
           take: CUSTOMER_FIND_ALL_MAX_TAKE,
         };
-    const result =
-      picker && searchText
-        ? await queryTenantPickerCustomers(this.prisma, {
-            tenantId,
-            search: searchText,
-            where: query.where ?? {},
-            filters: {
-              AND: [buildRestrictedWhere(restricted), ...extraFilters],
-            },
-            orderBy: withIdTieBreak(query.orderBy),
-            skip: query.skip ?? 0,
-            take: query.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
-          })
-        : await queryTenantCustomers(this.prisma, tenantId, query);
+    const result = await queryOffsetCustomers(this.prisma, tenantId, query, {
+      search: picker ? searchText : undefined,
+      restricted,
+      extraFilters,
+    });
     const activeDefs = this.customFields
       ? await this.customFields.loadVisibilityDefs(CustomFieldEntity.CUSTOMER)
       : null;

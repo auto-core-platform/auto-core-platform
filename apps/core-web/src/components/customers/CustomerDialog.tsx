@@ -86,6 +86,15 @@ function formValues(companyCountry: string, customer?: Customer, initialValues?:
     return customer ?? { ...DEFAULT_CUSTOMER, address_country: companyCountry, ...initialValues }
 }
 
+function CustomerDialogHeader({ isEdit }: { isEdit: boolean }) {
+    const { t } = useTranslation('customers')
+    return (
+        <DialogHeader>
+            <DialogTitle>{isEdit ? t('dialog.editTitle') : t('dialog.addTitle')}</DialogTitle>
+        </DialogHeader>
+    )
+}
+
 export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, withOpen, initialValues, onCreated }: CustomerDialogProps) {
     const { t } = useTranslation('customers')
     useEffect(() => {
@@ -147,9 +156,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                 form.setFocus(form.getValues('type') === 'COMPANY' ? 'company_name' : 'first_name')
             }}
         >
-                <DialogHeader>
-                    <DialogTitle>{isEdit ? t('dialog.editTitle') : t('dialog.addTitle')}</DialogTitle>
-                </DialogHeader>
+                <CustomerDialogHeader isEdit={isEdit} />
                 <Form {...form}>
                     <form id="customer-dialog-form" noValidate onSubmit={form.handleSubmit(onSubmitDefault)} className="space-y-4">
                         <FormField
