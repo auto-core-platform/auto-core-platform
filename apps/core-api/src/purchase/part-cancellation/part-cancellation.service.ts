@@ -46,6 +46,7 @@ import {
   calendarDay,
   findItems,
   findWaitingLines,
+  jobQuantity,
   loadCancellations,
   originOf,
   type CancellationItem,
@@ -247,6 +248,7 @@ export class PartCancellationService {
         contact_name:
           dto.channel === PartCancellationChannel.PHONE ? contact : null,
         requested_at: new Date(),
+        reason: dto.reason?.trim() || null,
         acknowledged_at: null,
         ...costs(dto),
       });
@@ -371,7 +373,7 @@ export class PartCancellationService {
         items: [
           {
             workshopTaskLineItemId: line.workshopTaskLineItemId,
-            quantity: item.quantity.toNumber(),
+            quantity: jobQuantity(item).toNumber(),
           },
         ],
       },

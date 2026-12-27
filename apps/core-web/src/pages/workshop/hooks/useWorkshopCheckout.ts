@@ -213,6 +213,9 @@ export function useWorkshopCheckout({
     ...draftMaintenance,
     handleRegenerateDraft: () => discountSave.saveAround(draftMaintenance.handleRegenerateDraft),
     discountLeaveDialogProps: discountSave.leaveDialogProps,
+    handlePreviewDraft: discountSave.preview.openPreview,
+    draftPreviewPending: discountSave.preview.saving,
+    draftPreviewDialogProps: discountSave.preview.dialogProps,
     issueDialogProps: buildIssueDialogProps({
       isOpen: issueConfirm.isOpen,
       isConfirming: issueConfirm.isConfirming,

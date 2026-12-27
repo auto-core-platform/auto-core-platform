@@ -294,8 +294,9 @@ export class PurchaseController {
             query.sortDirection ?? 'asc',
             prismaQuery.skip ?? 0,
             prismaQuery.take ?? 50,
+            query.search,
           )
-        : await this.purchaseService.findAll(prismaQuery);
+        : await this.purchaseService.findAll(prismaQuery, query.search);
       return PurchaseOrderQueryBuilder.toPaginatedResponse(result, query);
     }
 

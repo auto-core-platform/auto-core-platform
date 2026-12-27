@@ -36,6 +36,13 @@ describe('candidateSearch', () => {
     expect(json).toContain('"sales_order":{"is":{"tenant_id":"tenant-1"');
   });
 
+  it('AUT-3333: leaves the hidden order of a free invoice out of the order number search', () => {
+    const json = JSON.stringify(candidateSearch('FREE-4a', 'tenant-1').filter);
+    expect(json).toContain(
+      '"sales_order":{"is":{"tenant_id":"tenant-1","order_number":{"contains":"FREE-4a","mode":"insensitive"},"invoice_only":false}}',
+    );
+  });
+
   it.each(['W-123UA', 'W 123 UA', 'w123ua'])(
     'AUT-2937: searches "%s" as a plate of the tenant',
     (q) => {

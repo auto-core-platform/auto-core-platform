@@ -289,7 +289,7 @@ describe('PurchaseController', () => {
       const result = await controller.findAll(query);
 
       expect(buildSpy).toHaveBeenCalledWith(query);
-      expect(service.findAll).toHaveBeenCalledWith(prismaQuery);
+      expect(service.findAll).toHaveBeenCalledWith(prismaQuery, 'PO-2026');
       expect(responseSpy).toHaveBeenCalledWith(
         { data: [sampleOrder], total: 1 },
         query,
@@ -311,6 +311,7 @@ describe('PurchaseController', () => {
         'desc',
         10,
         10,
+        undefined,
       );
       expect(result.meta).toMatchObject({ page: 2, pageSize: 10 });
     });

@@ -190,21 +190,35 @@ export function isAllocatedReservation<T extends ReceivedReservationState>(
 }
 
 /**
- * How a receipt of a line divides between its job and free stock: the job gets what was ordered for it,
- * an accepted excess is free stock (AUT-3292). Without a live reservation everything is free stock.
+ * How a receipt of a line divides between its job and free stock: the job gets at most what it still waits for,
+ * the rest of a raised line (AUT-3293) and an accepted excess (AUT-3292) are free stock. Without a live
+ * reservation everything is free stock.
  */
 export function splitReservedReceipt(
   item: Pick<
     ValidatedAggregatedReceiptItem,
     'quantity' | 'excess' | 'overDelivery'
   >,
-  reservation: ReceivedReservationState | null | undefined,
+  reservation:
+    | (ReceivedReservationState & {
+        quantity: Decimal | number;
+        quantity_received: Decimal | number;
+      })
+    | null
+    | undefined,
 ): { reserved: Decimal; free: Decimal } {
   if (!isAllocatedReservation(reservation)) {
     return { reserved: new Decimal(0), free: item.quantity };
   }
   const surplus = item.overDelivery === 'ACCEPT' ? item.excess : new Decimal(0);
-  return { reserved: item.quantity.sub(surplus), free: surplus };
+  const outstanding = new Decimal(reservation.quantity).sub(
+    reservation.quantity_received,
+  );
+  const reserved = Decimal.max(
+    Decimal.min(item.quantity.sub(surplus), outstanding),
+    0,
+  );
+  return { reserved, free: item.quantity.sub(reserved) };
 }
 
 /**

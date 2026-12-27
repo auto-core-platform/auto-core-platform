@@ -128,17 +128,20 @@ function EntryStatus({ entry }: { entry: PartCancellation }) {
   return <p className="text-sm text-muted-foreground">{[via, entry.contactName].filter(Boolean).join(' · ')}</p>
 }
 
-/** The supplier's costs, a note only. */
-function EntryCosts({ entry }: { entry: PartCancellation }) {
+/** Why the line was cancelled (AUT-3293) and the supplier's costs, a note only. */
+function EntryNotes({ entry }: { entry: PartCancellation }) {
   const { t } = useCancellationTexts()
   const amount = entry.costAmount ? formatCurrency(Number(entry.costAmount)) : null
   const parts = [amount, entry.costNote].filter(Boolean)
-  if (parts.length === 0) return null
-  return (
-    <p className="break-words text-sm text-muted-foreground">
-      {t('partCancellation.costs')}: {parts.join(' · ')}
+  const lines = [
+    parts.length > 0 ? `${t('partCancellation.costs')}: ${parts.join(' · ')}` : null,
+    entry.reason ? t('partCancellation.reasonShown', { reason: entry.reason }) : null,
+  ].filter(Boolean)
+  return lines.map((line) => (
+    <p key={line} className="break-words text-sm text-muted-foreground">
+      {line}
     </p>
-  )
+  ))
 }
 
 /** One supplier line: what it is, where its cancellation stands and what can be done now. */
@@ -172,7 +175,7 @@ export function CancellationEntry({ entry, showOrder = true }: { entry: PartCanc
         ) : null}
       </div>
       <EntryStatus entry={entry} />
-      <EntryCosts entry={entry} />
+      <EntryNotes entry={entry} />
       {Actions ? (
         <div className="flex flex-wrap items-start gap-2">
           <Actions entry={entry} open={setForm} />

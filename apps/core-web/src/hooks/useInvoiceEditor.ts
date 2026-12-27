@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback } from 'react'
 import { generateId } from '@/lib/id'
 import type { Customer } from '../api/types'
 import type { DiscountType } from '@/api/types'
+import { hasDateOutOfRange } from '@/lib/invoice-date-plausibility'
 import { dueBeforeInvoiceDate } from '@/lib/invoice-due-date'
 import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
 import { centsToMoney, computeMoneyTotals } from '@/lib/money'
@@ -88,6 +89,7 @@ function linesValid({ items, allowedTaxRates }: InvoiceDraftState): boolean {
 function isInvoiceDraftValid(draft: InvoiceDraftState): boolean {
     if (!draft.customer) return false
     // The issue day is today at the earliest; an empty due date is computed from it.
+    if (hasDateOutOfRange(draft)) return false
     return !dueBeforeInvoiceDate(new Date(), draft.dueDate) && !supplyRangeReversed(draft.supplyDate, draft.supplyDateTo) && linesValid(draft)
 }
 

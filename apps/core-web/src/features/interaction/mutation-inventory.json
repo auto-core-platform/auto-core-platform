@@ -940,6 +940,13 @@
       "serverConfirmedReason": "Reopening an invoiced order decides which lines are billed again. The server checks the status and closes the billing round."
     },
     {
+      "operationId": "invoice.draft.create-free",
+      "owningHook": "useCreateFreeInvoice",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server assigns the draft identity. There is no deduplication contract."
+    },
+    {
       "operationId": "invoice.discount.update",
       "owningHook": "useUpdateInvoiceDiscount",
       "sourceFile": "api/invoices.ts",
@@ -1726,6 +1733,27 @@
       "sourceFile": "api/cash-registers.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Downloads a file the server builds from the signing provider; there is nothing to show before it arrives."
+    },
+    {
+      "operationId": "settings.cashRegister.auditExport.create",
+      "owningHook": "useCreateGermanExport",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The signing and export services build the files; only the server knows their state."
+    },
+    {
+      "operationId": "settings.cashRegister.auditExport.resend",
+      "owningHook": "useResendClosing",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server sends the closing again and reports what the export service said."
+    },
+    {
+      "operationId": "settings.cashRegister.auditExport.download",
+      "owningHook": "useDownloadGermanExport",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Downloads an archived file; there is nothing to show before it arrives."
     },
     {
       "operationId": "settings.cashRegister.receiptPrinted",

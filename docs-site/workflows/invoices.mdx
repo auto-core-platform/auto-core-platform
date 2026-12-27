@@ -16,6 +16,9 @@ Oben rechts: **PDF herunterladen**. Das erzeugt das PDF und startet den Download
   <Step title="Aus einem abgeschlossenen Job">
     Am Werkstattauftrag **Rechnung erzeugen** / Checkout. Entwurf dort ausstellen. Siehe [Werkstattaufträge](/workflows/workshop-orders).
   </Step>
+  <Step title="Ohne Auftrag (Freie Rechnung)">
+    Für Miete, Weiterverrechnung oder Altteile: **Neue Rechnung → Freie Rechnung**, Kunde antippen. Der leere Entwurf öffnet sich; Position hinzufügen und **Rechnung ausstellen**. Auch in der Kundenakte und über **Strg+K** (**Freie Rechnung**), dann ist der Kunde vorbelegt. Nummernkreis, Steuer und Erlöskonto sind wie bei anderen Rechnungen; es erscheint kein Kundenauftrag.
+  </Step>
   <Step title="PDF herunterladen">
     **PDF herunterladen** auf der Rechnung. Der Dateiname basiert auf der Rechnungsnummer. Abschließen lädt nichts herunter — dieser Schritt speichert die Kopie.
   </Step>
@@ -29,7 +32,7 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
 
 <AccordionGroup>
   <Accordion title="Kundenauftrag zum Fakturieren aus der Suche">
-    **Strg+K → Kundenauftrag zum Fakturieren finden** öffnet die Kundenauftragsliste. Auftrag öffnen und **Rechnung erstellen** für einen verknüpften Entwurf, dann im Entwurfs-Editor bearbeiten und abschließen. Freistehende Blanko-Rechnungen werden nicht unterstützt.
+    **Strg+K → Kundenauftrag zum Fakturieren finden** öffnet die Kundenauftragsliste. Auftrag öffnen und **Rechnung erstellen** für einen verknüpften Entwurf, dann im Entwurfs-Editor bearbeiten und abschließen.
   </Accordion>
   <Accordion title="Umsatzsteuer und Zahlungsbedingungen">
     Die Rechnungsdetailseite zeigt **Zahlungsbedingungen** und den Block **Umsatzsteuer-Aufschlüsselung**. Jede Zeile lautet z. B. **20 % USt (Netto …)** — die Steuer kommt aus der Summe der Nettobeträge dieses Satzes, nicht aus gerundeten Einzelsteuern. Fehlt das Zahlungsziel am [Rechtsträger](/settings/legal-entities), bricht das Ausstellen mit **Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.** ab.
@@ -52,7 +55,11 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
 
     Bei Aufgaben mit Garantie oder Kulanz zeigt der Werkstattauftrag den **Zahler**. Vorgeschlagen wird zuerst der Garantiegeber der laufenden Fahrzeuggarantie, sonst der Zahler aus den Einstellungen (Firma und Marke vor Marke, Firma, allgemein). Bei Aufgaben aus Rückruf oder Serviceaktion zählt die Fahrzeuggarantie nicht: vorgeschlagen wird der Zahler aus den Einstellungen, ebenso bei Positionen mit Anteilen aus einer Herstellerfreigabe. Ein gewählter Zahler gilt für alle Garantie- und Kulanzpositionen der Aufgabe. Sie können ihn je Aufgabe ändern; Kunden mit **Möglicher Garantiezahler** stehen zuerst in der Auswahl. Je Zahler entsteht eine eigene Rechnung mit dessen Stundensatz. Ändert sich der Zahler, nachdem ein Entwurf erstellt wurde, verwerfen Sie den Entwurf und legen ihn neu an. Nach dem Ausstellen ist der Zahler fix.
 
+    **Vorschau** zeigt im Rechnungsentwurf und in der Werkstatt-Abrechnung das Kundendokument mit dem Vermerk **ENTWURF**, auch über **Strg+K**. Offene Änderungen werden vorher gespeichert; die interne Notiz erscheint nie.
+
     Vor dem Ausstellen in der Werkstatt-Abrechnung kommt eine Rückfrage. Titel und Button heißen beide **Rechnung ausstellen**, mit *Die Rechnungsnummer wird endgültig vergeben.*, **Empfänger**, **Netto**, **USt.** und **Brutto**. Im Rechnungseditor eines Kundenauftrags lautet der Titel **Rechnung ausstellen?** und der Button **Rechnung ausstellen**. Beim Fahrzeugverkauf: **Rechnung ausstellen?** und **Ausstellen bestätigen**.
+
+    **Daten im Rechnungsentwurf:** Fälligkeit und Leistungsdatum mehr als 5 Jahre zurück oder 1 Jahr voraus werden abgelehnt. Eine Leistung in der Zukunft oder älter als 12 Monate und eine Fälligkeit über 180 Tage stehen am Feld und noch einmal in der Rückfrage **Rechnung ausstellen?**.
 
     Zum Ausstellen braucht der Kunde Vor- und Nachname (bei Firmen auch den Firmennamen) und eine vollständige Adresse (Straße, PLZ, Ort, Land). Die Adresse steht unter **Weitere Angaben** am Kunden. Fehlt sie, erscheint **Die Kundenidentität ist für die Rechnungsstellung unvollständig.** In der Werkstatt-Abrechnung danach **Entwurf neu erzeugen**.
 
@@ -61,6 +68,8 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
     Auf einer ausgestellten Rechnung aus einem Kundenauftrag zeigt **Abrechnung** die **Zahlungsart** **Bar** oder **Karte**, sofern die fiskalische Abrechnung an ist. Sonst gilt der Hinweis oben. Verkauf, der ausstellen darf, aber keine Zahlung erfassen darf, sieht statt der Kasse **Zahlung durch Kassa/Admin**. Kassieren können **OWNER** und **ADMIN**, dazu **SALES** mit dem Recht [**Darf kassieren**](/settings/team): Bar und Karte an zugewiesenen Standorten, ohne Storno und ohne Überweisung.
 
     **Geteilte Zahlung:** In **Abrechnung erfassen** ist **Betrag (EUR)** mit dem offenen Rest vorbelegt. Ein kleinerer Betrag bucht eine Teilzahlung; Überweisung, **Bar** und **Karte** lassen sich kombinieren, bis nichts mehr offen ist. Jede Bar- oder Kartenzahlung braucht ihren eigenen Kassenbeleg und steht unter **Zahlungen**. Mehr als der offene Rest wird abgelehnt. Solange ein Fiskalbeleg-Storno offen ist, wird keine weitere Zahlung gebucht: zuerst **Abgleichen**.
+
+    **Datum und Belegnummer:** Ein Datum in der Zukunft und eine leere Belegnummer werden abgelehnt. Liegt das Datum vor dem Rechnungsdatum oder ist es älter als 60 Tage, fragt ACP unter **Zahlung prüfen** nach, auch bei **Überweisung erfassen**. Gibt es die Belegnummer am Standort schon bei einer anderen Rechnung, zeigt ACP den Link dorthin; mit **Trotzdem buchen** bleibt ein Sammelbeleg möglich.
 
     Falsch erfasste Bar- oder Kartenzahlung mit externem Kassenbeleg: **OWNER** und **ADMIN** wählen in der Karte **Zahlungen** **Stornieren** und geben einen **Grund** an. Die Rechnung ist wieder offen und kann neu abgerechnet werden; die stornierte Zahlung bleibt mit Grund und Person sichtbar. In der Registrierkasse ebenfalls stornieren. In einer gesperrten Periode ist das Storno nicht möglich; Zahlungen über die ACP-Registrierkasse sind davon ausgenommen.
 

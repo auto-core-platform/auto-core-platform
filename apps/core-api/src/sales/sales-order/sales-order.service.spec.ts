@@ -40,6 +40,7 @@ function foundSalesOrder(
     notes: null,
     cancel_reason: null,
     cancelled_at: null,
+    invoice_only: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     customer: {
@@ -386,6 +387,7 @@ describe('SalesOrderService', () => {
           status: SalesOrderStatus.DRAFT,
           tenant_id: 'tenant-1',
           site_id: 'site-1',
+          invoice_only: false,
         },
         skip: 10,
         take: 10,
@@ -396,6 +398,7 @@ describe('SalesOrderService', () => {
         status: SalesOrderStatus.DRAFT,
         tenant_id: 'tenant-1',
         site_id: 'site-1',
+        invoice_only: false,
       },
     });
     expect(result.total).toBe(5);
@@ -413,6 +416,7 @@ describe('SalesOrderService', () => {
         where: {
           tenant_id: 'tenant-1',
           site_id: 'site-1',
+          invoice_only: false,
           status: SalesOrderStatus.CONFIRMED,
         },
       }),

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { getLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { getLegalEntityChoice, setLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
 import { usePostingLock } from '@/api/usePostingLock'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
@@ -68,6 +68,8 @@ export type PurchaseBillFormProps = {
   initialInvoiceDate?: string
   onSuccess: (invoice: PurchaseInvoice, after?: PurchaseBillAfterSubmit) => void
   onCancel: () => void
+  /** AUT-3262: a complete new bill is saved as a draft by itself; without this the form never does that. */
+  onDraftCreated?: (invoice: PurchaseInvoice) => void
   /** AUT-3259: mounts the form again with the stored bill after a save conflict. */
   onReload?: () => void
 }
@@ -926,6 +928,7 @@ type SubmitParams = {
   clearPendingSave: () => void
   onSuccess: PurchaseBillFormProps['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
+  onDraftCreated: (invoice: PurchaseInvoice) => void
 }
 
 type QueuedBillFieldsAll = Required<QueuedBillFields>
@@ -939,18 +942,33 @@ function usePurchaseBillSubmit(params: SubmitParams) {
 
   const successThen = (after?: PurchaseBillAfterSubmit) => (invoice: PurchaseInvoice) => params.onSuccess(invoice, after)
 
-  const handleCreateDraft = (after?: 'post') =>
-    executeCreatePurchaseBillDraft({
+  // One lock for the button and the automatic draft, so only one bill is ever created (AUT-3262).
+  const createLock = useRef(false)
+  const createDraft = async (
+    confirmSimilar: () => Promise<boolean>,
+    onCreated: (invoice: PurchaseInvoice) => void,
+  ) => {
+    if (createLock.current) return
+    createLock.current = true
+    let created = false
+    await executeCreatePurchaseBillDraft({
       ...params.fields,
       onInvalid: params.onInvalid,
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
       createMutation,
       documentFile: params.documentFile,
-      onSuccess: successThen(after),
+      onSuccess: (invoice) => {
+        created = true
+        onCreated(invoice)
+      },
       setIsCreating,
-      confirmSimilar: similarBill.confirm,
+      confirmSimilar,
     })
+    if (!created) createLock.current = false
+  }
+  const handleCreateDraft = (after?: 'post') => createDraft(similarBill.confirm, successThen(after))
+  const handleAutoCreate = () => createDraft(similarBill.isUnique, params.onDraftCreated)
 
   const handleReturn = (reason: string) => {
     if (!params.initialId || isPosting) return
@@ -996,7 +1014,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   ].some(Boolean)
   const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
 
-  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill }
+  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handleAutoCreate, handlePost, handleReturn, similarBill }
 }
 
 /** The bill's totals and their difference to the paper total. */
@@ -1005,7 +1023,7 @@ function useBillTotals(serverInvoice: PurchaseInvoice | undefined, lines: BillLi
   return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
 }
 
-export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, initialInvoiceDate, onSuccess, onCancel }: PurchaseBillFormProps) {
+export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, initialInvoiceDate, onSuccess, onCancel, onDraftCreated }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
   const [initial] = useState(() => initialBillFields(initialData, initialVendorId, initialInvoiceDate))
@@ -1030,7 +1048,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
 
   const createMutation = useCreatePurchaseInvoice()
-  const { conflict, hasConflict, updateMutation, deleteLineMutation } = useBillVersion(initialData)
+  const { conflict, hasConflict, adoptRevision, updateMutation, deleteLineMutation } = useBillVersion(initialData)
   const postMutation = usePostPurchaseInvoice()
   const returnMutation = useReturnPurchaseInvoice()
 
@@ -1083,7 +1101,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   })
 
   const { totals, totalDifference } = useBillTotals(serverInvoice, linesManager.lines, documentTotal)
-  const { dueDate, setDueDate, dueSuggestion, queuedDueDate, skonto } = useBillPaymentTerms({
+  const { dueDate, setDueDate, dueSuggestion, queuedDueDate, isDueDateTyped, skonto } = useBillPaymentTerms({
     savedDueDate: initial.savedDueDate,
     savedInvoiceDate: initial.invoiceDate,
     savedVendor: vendorData.savedVendor,
@@ -1103,7 +1121,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
-  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill } = usePurchaseBillSubmit({
+  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handleAutoCreate, handlePost, handleReturn, similarBill } = usePurchaseBillSubmit({
     isEdit,
     initialId: initialData?.id,
     fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, postingDate: posting.choice, documentTotal },
@@ -1118,6 +1136,13 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     clearPendingSave,
     onSuccess,
     onInvalid: required.handleInvalid,
+    onDraftCreated: (invoice) => {
+      // The draft keeps its own legal entity from here on; the choice of the new form no longer applies.
+      setLegalEntityChoice('')
+      adoptRevision(invoice)
+      setServerInvoice(invoice)
+      onDraftCreated?.(invoice)
+    },
   })
 
   return {
@@ -1137,6 +1162,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     posting,
     dueDate,
     setDueDate,
+    isDueDateTyped,
     dueSuggestion,
     documentTotal,
     setDocumentTotal,
@@ -1186,6 +1212,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     updateLine: linesManager.updateLine,
     removeLine: linesManager.removeLine,
     handleCreateDraft,
+    handleAutoCreate,
+    canAutoCreate: Boolean(onDraftCreated),
     handlePost,
     handleReturn,
     queueSave,

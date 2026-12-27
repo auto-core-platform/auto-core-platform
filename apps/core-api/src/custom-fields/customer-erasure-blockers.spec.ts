@@ -252,6 +252,18 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     );
   });
 
+  it('leaves the hidden order of a free invoice out of the open orders (AUT-3333)', async () => {
+    const client = createMockClient();
+
+    await collectCustomerErasureBlockers(client, tenantId, customerId);
+
+    expect(client.salesOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ invoice_only: false }),
+      }),
+    );
+  });
+
   const paidInvoice = (rest: object) => ({
     id: 'inv-skonto',
     invoice_number: 'RE-2026-0020',

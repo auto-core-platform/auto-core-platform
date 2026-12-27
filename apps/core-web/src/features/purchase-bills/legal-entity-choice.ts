@@ -12,7 +12,21 @@ export function getLegalEntityChoice(): string {
   return choice
 }
 
+/** True while the choice is the user's own and differs from the preset of the active site (AUT-3262). */
+let picked = false
+
+export function hasPickedLegalEntity(): boolean {
+  return picked
+}
+
+/** The user's choice in the picker; choosing the preset again is no entry of their own. */
+export function pickLegalEntity(next: string, presetId: string) {
+  picked = next !== presetId
+  setLegalEntityChoice(next)
+}
+
 export function setLegalEntityChoice(next: string) {
+  if (!next) picked = false
   choice = next
   listeners.forEach((listener) => listener())
 }

@@ -2,68 +2,29 @@ import {
   listReadRoles,
   SEARCH_READ_OPERATIONS,
 } from '../provider-read-roles.js';
-import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
-  collectSiteRanked,
-  documentNumberFilters,
-  tierFilter,
-  tiersFor,
-  type MatchTier,
-  type ScoredRow,
-} from '../search-ranking.js';
+  searchPurchaseOrders,
+  type PurchaseOrderSearchHit,
+} from '../../purchase/purchase-order-search.js';
+import { fuzzyFlag } from '../fuzzy-match.js';
 import type {
-  ParsedSearchQuery,
   SearchContext,
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
+import { joinParts } from './search-format.js';
 
-const SELECT = {
-  id: true,
-  order_number: true,
-  site_id: true,
-  vendor: { select: { name: true } },
-} as const;
-const ORDER_BY: Prisma.PurchaseOrderOrderByWithRelationInput[] = [
-  { createdAt: 'desc' },
-  { id: 'asc' },
-];
-
-type PurchaseOrderRow = {
-  id: string;
-  order_number: string;
-  site_id: string | null;
-  vendor: { name: string };
-};
-
-function matchWhere(
-  tenantId: string,
-  query: ParsedSearchQuery,
-  tier: MatchTier,
-): Prisma.PurchaseOrderWhereInput | null {
-  if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
-  const or: Prisma.PurchaseOrderWhereInput[] = [];
-  for (const filter of documentNumberFilters(tier, query)) {
-    or.push({ order_number: filter });
-  }
-  if (query.kind === 'name' || query.kind === 'plate') {
-    or.push({
-      vendor: { tenant_id: tenantId, name: tierFilter(tier, query.text) },
-    });
-  }
-  return or.length > 0 ? { OR: or } : null;
-}
-
-function toResult({ row, score }: ScoredRow<PurchaseOrderRow>): SearchResult {
+function toResult(hit: PurchaseOrderSearchHit): SearchResult {
   return {
     type: 'purchase_order',
-    id: row.id,
-    title: row.order_number,
-    subtitle: row.vendor.name,
-    href: `/purchase-orders/${row.id}`,
-    score,
-    ...(row.site_id ? { siteId: row.site_id } : {}),
+    id: hit.id,
+    title: hit.orderNumber,
+    subtitle: joinParts([hit.vendorName, hit.match]),
+    href: `/purchase-orders/${hit.id}`,
+    score: hit.score,
+    ...fuzzyFlag(hit),
+    ...(hit.siteId ? { siteId: hit.siteId } : {}),
   };
 }
 
@@ -74,25 +35,52 @@ export class PurchaseOrderSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
-    const rows = await collectSiteRanked<PurchaseOrderRow>(
-      ctx.limit,
-      await ctx.getSiteScope(),
-      async (tier, siteIds) => {
-        const match = matchWhere(ctx.tenantId, ctx.query, tier);
-        if (!match) return [];
-        return this.prisma.purchaseOrder.findMany({
-          where: {
-            ...match,
-            tenant_id: ctx.tenantId,
-            site_id: { in: siteIds },
-          },
-          select: SELECT,
-          orderBy: ORDER_BY,
-          take: ctx.limit,
-        });
-      },
-      tiersFor(ctx.query),
+    const { kind, text } = ctx.query;
+    if (kind === 'email') return [];
+    const { siteIds, activeSiteId } = await ctx.getSiteScope();
+    if (kind === 'uuid') return this.byId(ctx.tenantId, siteIds, text);
+    const hits = await searchPurchaseOrders(
+      this.prisma,
+      { tenantId: ctx.tenantId, siteIds },
+      text,
     );
-    return rows.map(toResult);
+    const rank = (hit: PurchaseOrderSearchHit) =>
+      (hit.siteId === activeSiteId ? 10 : 0) + hit.score;
+    return hits
+      .sort((a, b) => rank(b) - rank(a))
+      .slice(0, ctx.limit)
+      .map(toResult);
+  }
+
+  private async byId(
+    tenantId: string,
+    siteIds: string[],
+    id: string,
+  ): Promise<SearchResult[]> {
+    const rows = await this.prisma.purchaseOrder.findMany({
+      where: {
+        id: id.toLowerCase(),
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+      },
+      select: {
+        id: true,
+        order_number: true,
+        site_id: true,
+        vendor: { select: { name: true } },
+      },
+      take: 1,
+    });
+    return rows.map((row) =>
+      toResult({
+        id: row.id,
+        orderNumber: row.order_number,
+        siteId: row.site_id,
+        vendorName: row.vendor.name,
+        score: 1,
+        fuzzy: false,
+        match: null,
+      }),
+    );
   }
 }

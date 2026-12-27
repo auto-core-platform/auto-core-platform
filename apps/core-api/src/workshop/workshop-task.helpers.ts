@@ -1,4 +1,8 @@
 import { loadLineTaxContext } from '../invoices/line-tax-rate.js';
+import {
+  assertNoBoxAwaitsReturn,
+  clearStoppedMarker,
+} from './workshop-order-abort.reopen.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { createPickerlInspection } from './workshop-pickerl.helpers.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
@@ -273,6 +277,8 @@ export interface RecalculateAndApplyOrderStatusParams {
     nextOrderStatus: WorkshopOrderStatus,
   ) => Promise<boolean>;
   siteId: string;
+  /** AUT-3202: only new work reopens a stopped order; a note, a deletion or a finished task does not. */
+  addsWork: boolean;
 }
 
 export async function recalculateAndApplyOrderStatus(
@@ -290,8 +296,9 @@ export async function recalculateAndApplyOrderStatus(
 
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    select: { status: true },
+    select: { status: true, aborted_at: true },
   });
+  if (order?.aborted_at && !params.addsWork) return false;
   const nextOrderStatus = deriveOrderStatus(
     tasks.map((t) => t.status),
     order?.status,
@@ -852,7 +859,14 @@ export async function executeApplyDerivedOrderStatus(params: {
   } = params;
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    select: { status: true, car_with_customer_since: true },
+    select: {
+      status: true,
+      car_with_customer_since: true,
+      aborted_at: true,
+      abort_reason: true,
+      abort_charge: true,
+      staging_location_id: true,
+    },
   });
   if (!order) {
     throw new NotFoundException(`Workshop order ${orderId} not found`);
@@ -865,6 +879,7 @@ export async function executeApplyDerivedOrderStatus(params: {
     return statusCheck.result;
   }
   const completes = nextOrderStatus === WorkshopOrderStatus.COMPLETED;
+  if (!completes) assertNoBoxAwaitsReturn(order);
   if (completes && order.car_with_customer_since) {
     throw carWithCustomerConflict();
   }
@@ -892,6 +907,11 @@ export async function executeApplyDerivedOrderStatus(params: {
       error,
       siteId,
     });
+  }
+
+  // AUT-3202: a stopped order that takes work again is no longer stopped.
+  if (order.aborted_at && !completes) {
+    await clearStoppedMarker(tx, { tenantId, siteId, orderId }, order);
   }
 
   await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
@@ -1105,5 +1125,9 @@ export async function executeTaskUpdateTransaction(params: {
     orderId,
     applyDerivedStatus,
     siteId,
+    addsWork:
+      dto.status !== undefined &&
+      dto.status !== task.status &&
+      dto.status !== WorkshopTaskStatus.DONE,
   });
 }

@@ -9,6 +9,7 @@ registerGermanUiForTests()
 
 const job: PurchaseOrderJobReservation = {
   status: 'ORDERED',
+  outstandingQuantity: 4,
   workshopOrderId: 'wo-3',
   workshopOrderNumber: 'WO-2026-0003',
   plate: 'W-7741UA',
@@ -52,6 +53,25 @@ describe('receive target', () => {
     render(<ReceiveTarget item={noTote} warehouseName='Hauptlager' needsWarehouse={false} />)
     expect(screen.getByTestId('receive-target')).toHaveTextContent('→ Freie Auftragskiste, sonst Lager')
     expect(screen.getByTestId('receive-target')).not.toHaveClass('text-destructive')
+  })
+
+  const raised = (change: Partial<PurchaseOrderJobReservation> = {}) =>
+    ({ ...item({ ...job, ...change }), quantity: 10, quantity_received: 0 }) as PurchaseOrderItem
+  const targetText = (value: PurchaseOrderItem, quantity?: number) => {
+    cleanup()
+    render(<ReceiveTarget item={value} quantity={quantity} warehouseName='Hauptlager' needsWarehouse={false} />)
+    return screen.getByTestId('receive-target').textContent
+  }
+
+  it('AUT-3293: splits a raised line between the job tote and the warehouse', () => {
+    expect(targetText(raised())).toBe('4 → Auftragskiste TOTE-003, 6 → Hauptlager')
+    expect(targetText(raised(), 5)).toBe('4 → Auftragskiste TOTE-003, 1 → Hauptlager')
+    expect(targetText(raised(), 3)).toBe('→ Auftragskiste TOTE-003')
+    expect(targetText(raised({ toteId: null, toteCode: null }))).toBe('4 → Freie Auftragskiste, sonst Lager, 6 → Hauptlager')
+  })
+
+  it('AUT-3293: names only the warehouse once the job share has arrived', () => {
+    expect(targetText(raised({ outstandingQuantity: 0 }))).toBe('→ Hauptlager')
   })
 
   const line = (status: PurchaseOrderJobReservation['status'], received = 0) =>

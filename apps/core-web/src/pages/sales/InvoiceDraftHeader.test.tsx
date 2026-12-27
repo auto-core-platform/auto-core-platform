@@ -21,6 +21,8 @@ const headerProps = (overrides: Partial<HeaderProps> = {}): HeaderProps => ({
   isValid: true,
   isFinalizeBusy: false,
   onFinalize: vi.fn(),
+  onPreview: vi.fn(),
+  isPreviewBusy: false,
   onBeforeDiscard: vi.fn(),
   ...overrides,
 })
@@ -50,6 +52,24 @@ describe('InvoiceDraftHeader', () => {
     expect(
       screen.getByRole('link', { name: deSales.invoices.draft.fromOrder.replace('{{orderNumber}}', 'SO-2026-3') }),
     ).toHaveAttribute('href', '/sales-orders/so-1')
+  })
+
+  it('shows no order on a free invoice and goes back to the list (AUT-3333)', () => {
+    renderHeader({
+      invoice: {
+        id: 'inv-1',
+        status: 'DRAFT',
+        invoice_number: null,
+        draft_number: 'RE-D-14',
+        sales_order_id: 'so-1',
+        sales_order: { order_number: 'FREE-x', invoice_only: true },
+      },
+      salesOrderNumber: 'FREE-x',
+    })
+
+    expect(screen.getByRole('link', { name: deSales.invoices.draft.backToListAria })).toHaveAttribute('href', '/sales/invoices')
+    expect(screen.queryByText(/FREE-x/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deSales.invoices.draft.backToOrderAria })).not.toBeInTheDocument()
   })
 
   it('omits the order link while the sales order number is unknown', () => {
@@ -88,6 +108,32 @@ describe('InvoiceDraftHeader', () => {
     expect(finalizeButton).toBeDisabled()
     expect(finalizeButton).toHaveAttribute('title', deSales.finalize.salesOrderBlocked)
     expect(screen.getByText(deSales.finalize.salesOrderBlocked)).toBeInTheDocument()
+  })
+})
+
+describe('InvoiceDraftHeader preview (AUT-3336)', () => {
+  const previewButton = () => screen.queryByRole('button', { name: deSales.invoices.detail.preview })
+
+  it('hands the click to the caller, also while issuing is blocked', () => {
+    const onPreview = vi.fn()
+    renderHeader({ onPreview, isValid: false, salesOrderBlocksFinalize: true })
+
+    fireEvent.click(previewButton()!)
+
+    expect(onPreview).toHaveBeenCalledTimes(1)
+  })
+
+  it('is busy while the draft is being saved', () => {
+    renderHeader({ isPreviewBusy: true })
+
+    expect(previewButton()).toBeDisabled()
+    expect(previewButton()).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('offers no preview without invoice read', () => {
+    renderHeader({ access: accessForRole('TECH') })
+
+    expect(previewButton()).not.toBeInTheDocument()
   })
 })
 

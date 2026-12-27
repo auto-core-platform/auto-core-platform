@@ -744,7 +744,12 @@ describe('PurchaseReceiptService', () => {
 
       expect(mockPrismaService.$transaction).not.toHaveBeenCalled();
       expect(result.rows).toEqual([
-        { poItemId: 'poi-1', locationId: 'bin-1', ledgerRowId: 'ledger-1' },
+        {
+          poItemId: 'poi-1',
+          locationId: 'bin-1',
+          ledgerRowId: 'ledger-1',
+          quantity: new Decimal(4),
+        },
       ]);
       expect(result.order.status).toBe(PurchaseOrderStatus.COMPLETED);
     });
@@ -795,6 +800,34 @@ describe('PurchaseReceiptService', () => {
         where: { tenant_id: 'tenant-1', id: { in: ['task-1'] } },
         data: { line_items_version: { increment: 1 } },
       });
+    });
+
+    it('AUT-3293: books only the job quantity into the tote and the surplus as free stock', async () => {
+      mockReceiptOrder([
+        { ...buildPoItem(buildReservation()), quantity: new Decimal(10) },
+      ]);
+
+      await service.receiveItems('order-1', [
+        { itemId: 'poi-1', quantity: 10 },
+      ]);
+
+      const [entries] = mockLedgerService.recordTransactions.mock.calls[0] as [
+        Array<{
+          locationId: string;
+          quantity: Decimal;
+          partsReservationId?: string;
+        }>,
+      ];
+      expect(
+        entries.map((entry) => [
+          entry.locationId,
+          entry.quantity.toString(),
+          entry.partsReservationId,
+        ]),
+      ).toEqual([
+        ['tote-1', '4', 'res-1'],
+        ['bin-1', '6', undefined],
+      ]);
     });
 
     it('AUT-2760: a fully received tote line becomes STAGED in the tenant scope and the mechanic gets the parts-ready notice', async () => {

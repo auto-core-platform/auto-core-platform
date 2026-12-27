@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { assertDeliveryDayPlausibleForOrder } from './purchase-order-delivery-date.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import {
@@ -52,6 +53,13 @@ import { markSupplierOutdated } from './purchase-order-supplier-change.js';
 import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
+
+/** The job's order number, for the refusal that names it (AUT-3293). */
+const JOB_NUMBER_SELECT = {
+  workshop_task: {
+    select: { workshop_order: { select: { order_number: true } } },
+  },
+} satisfies Prisma.WorkshopTaskLineItemSelect;
 
 export async function recomputeLinkedRequisitions(
   tx: Prisma.TransactionClient,
@@ -503,6 +511,7 @@ export async function executeDeleteItemFromPurchaseOrder(
               id: true,
               quantity_staged: true,
               requisition_line: { select: { requisition_id: true } },
+              workshop_task_line_item: { select: JOB_NUMBER_SELECT },
             },
           },
         },
@@ -598,7 +607,11 @@ export async function executeUpdatePurchaseOrderItem(
     include: {
       items: {
         include: {
-          parts_reservation: true,
+          parts_reservation: {
+            include: {
+              workshop_task_line_item: { select: JOB_NUMBER_SELECT },
+            },
+          },
           replaced_by: { select: { id: true } },
           replaces: { select: { id: true } },
         },
@@ -781,6 +794,7 @@ export async function executeUpdatePurchaseOrder(
       tenantId,
       existing,
       dto.expectedDeliveryDate,
+      dto.confirmDeliveryDate,
     );
   }
 
@@ -807,11 +821,23 @@ function parseDeliveryDay(value: string): Date {
 async function updateExpectedDeliveryDate(
   prisma: PrismaService,
   tenantId: string,
-  existing: { id: string; site_id: string | null; status: PurchaseOrderStatus },
+  existing: {
+    id: string;
+    site_id: string | null;
+    status: PurchaseOrderStatus;
+    createdAt: Date;
+    expected_delivery_date: Date | null;
+  },
   value: string | null,
+  confirmed: boolean | undefined,
 ) {
   assertPurchaseOrderIsNotCompleted(existing.status);
   const day = value === null ? null : parseDeliveryDay(value);
+  const isUnchanged =
+    day?.getTime() === existing.expected_delivery_date?.getTime();
+  if (value !== null && !confirmed && !isUnchanged) {
+    await assertDeliveryDayPlausibleForOrder(prisma, tenantId, existing, value);
+  }
   const result = await prisma.purchaseOrder.updateMany({
     where: {
       id: existing.id,

@@ -13,6 +13,7 @@ import {
   createPartCancellationKeepAction,
   createPartCancellationReassignAction,
   createPartCancellationRefusedAction,
+  createPartCancellationLineAction,
   createPartCancellationRequestAction,
   createPartCancellationReturnAction,
 } from '../part-cancellation-actions'
@@ -42,6 +43,7 @@ const t = ((key: string) => key) as TFunction<'finance'>
 
 export const registeredPurchasingActions = () => [
   createPartCancellationRequestAction(t),
+  createPartCancellationLineAction(t),
   createPartCancellationDropDraftAction(t),
   createPartCancellationKeepAction(t),
   createPartCancellationReturnAction(t),

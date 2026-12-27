@@ -143,7 +143,9 @@ describe('AUT-3659 cancelled orders release their planned notices (e2e)', () => 
     );
     const second = await newOrder(vehicle.id);
     await addToOrder(second.id, recall.id).expect(201);
-    expect((await reload(recall.id)).resolved_workshop_order_id).toBe(second.id);
+    expect((await reload(recall.id)).resolved_workshop_order_id).toBe(
+      second.id,
+    );
   });
 
   it('cancel leaves a resolved case unchanged', async () => {
@@ -171,7 +173,7 @@ describe('AUT-3659 cancelled orders release their planned notices (e2e)', () => 
 
     const res = await cancel(order.id).expect(409);
 
-    expect(res.body.code).toBe('WORKSHOP_ORDER_NOT_CANCELLABLE');
+    expect(res.body.code).toBe('WORKSHOP_ORDER_WORK_STARTED');
     expect((await reload(recall.id)).resolved_workshop_order_id).toBe(order.id);
   });
 

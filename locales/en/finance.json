@@ -690,6 +690,14 @@
     "recordedBy": "recorded by {{name}}",
     "methodCash": "Cash",
     "methodCard": "Card",
+    "check": {
+      "title": "Check payment",
+      "beforeInvoiceDate": "Date is before the invoice date ({{date}}).",
+      "oldDate": "Date is more than 60 days old.",
+      "numberUsed": "Receipt number already used:",
+      "back": "Back",
+      "confirm": "Book anyway"
+    },
     "externalReceiptNo": "External receipt no.",
     "receiptDate": "Receipt date",
     "cancelFiscalReceipt": "Cancel fiscal receipt",
@@ -702,7 +710,6 @@
       "missingIdempotencyKey": "Please reload the page before you can reconcile this settlement."
     },
     "toast": {
-      "externalFieldsRequired": "External receipt number and date are required.",
       "settlementOpen": "Settlement attempt is still open — reconcile if needed.",
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",
@@ -795,6 +802,7 @@
       "title": "Purchase orders",
       "subtitle": "Manage your orders and track incoming deliveries.",
       "create": "Purchase order",
+      "searchMatch": "Match: {{value}}",
       "saveViewTitle": "Purchase orders",
       "searchPlaceholder": "Search orders…",
       "deleteConfirmTitle": "Delete purchase order",
@@ -941,6 +949,8 @@
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Choose warehouse",
         "noTote": "→ Free job tote, else stock",
+        "split": "{{job}} {{jobTarget}}, {{surplus}} → {{warehouse}}",
+        "stock": "stock",
         "receiveAll": "Receive all",
         "showFull": "Show full lines",
         "hideFull": "Hide full lines",
@@ -966,7 +976,8 @@
         "deliveryNoteNumber": "Delivery note no.",
         "receivedOn": "Delivery date",
         "note": "Note",
-        "notePlaceholder": "e.g. box damaged"
+        "notePlaceholder": "e.g. box damaged",
+        "beforeOrderDate": "Before the order date ({{date}})"
       },
       "overDelivery": {
         "accepted_one": "{{count}} unit over-delivery accepted",
@@ -1063,7 +1074,11 @@
       "saved": "Delivery date saved",
       "failed": "Could not save the delivery date",
       "filterOverdue": "Overdue",
-      "notSent": "Not sent yet"
+      "notSent": "Not sent yet",
+      "beforeOrderDate": "Before the order date ({{date}})",
+      "farAhead": "More than a year ahead",
+      "confirm": "Save anyway",
+      "discard": "Discard"
     },
     "withoutOrder": {
       "title": "Goods without an order",
@@ -1168,6 +1183,12 @@
     "locked": "This day is locked"
   },
   "purchaseBills": {
+    "leave": {
+      "title": "Discard bill?",
+      "message": "Your entries are not saved yet.",
+      "stay": "Keep editing",
+      "discard": "Discard"
+    },
     "history": {
       "title": "History",
       "created": "Created on {{date}} by {{user}}",
@@ -3091,6 +3112,10 @@
     "back": "Back",
     "listTitle": "No longer needed",
     "orderTitle": "Cancellations",
+    "lineCancel": "Cancel line",
+    "reason": "Reason",
+    "reasonMissing": "Enter a reason",
+    "reasonShown": "Reason: {{reason}}",
     "request": "Request cancellation",
     "dropDraft": "Remove from draft",
     "keep": "Keep for stock",

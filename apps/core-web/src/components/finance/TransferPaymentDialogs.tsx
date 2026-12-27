@@ -2,7 +2,6 @@ import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
-  useRecordTransferPayment,
   useReverseExternalSettlement,
   useReverseTransferPayment,
 } from '@/api/useTransferPayments'
@@ -33,7 +32,10 @@ import {
 import { ReversalDateField } from './reversal-date-field'
 import { chosenReversalDate } from './reversal-date'
 import { guardDateSave } from '@/components/ui/date-guard'
-import { useSingleFlight } from '@/components/workshop/use-single-flight'
+import { getFieldIssueMessage } from '@/api/api-error'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
+import { PaymentWarningDialog } from './PaymentWarningDialog'
+import { useTransferBooking } from './useTransferBooking'
 
 type RecordProps = {
   invoiceId: string
@@ -47,33 +49,25 @@ type RecordProps = {
 /** "Überweisung erfassen": value date, amount up to the open rest and a short reference (AUT-2640). */
 export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange, fromFinancer }: RecordProps) {
   const { t } = useTranslation('finance')
-  const ids = { amount: useId(), reference: useId(), reason: useId() }
+  const ids = { amount: useId(), reference: useId(), reason: useId(), dateError: useId() }
   const today = todayInputValue()
   const [date, setDate] = useState(today)
   const [typedAmount, setAmount] = useState<string | null>(null)
   const amount = typedAmount ?? transferAmountPrefill(outstanding)
   const [reference, setReference] = useState('')
-  const record = useRecordTransferPayment(invoiceId)
   const blocker = transferBlocker({ date, amount, reference }, today, outstanding)
   const reason = blocker ? t(`settlement.transfer.disabled.${blocker}`) : null
-
-  const flight = useSingleFlight()
+  const dateError = date > today ? getFieldIssueMessage('TRANSFER_DATE_IN_FUTURE') : null
+  const booking = useTransferBooking(invoiceId, () => {
+    setAmount(null)
+    setReference('')
+    onOpenChange(false)
+  })
 
   const submit = () => {
     const parsed = parseTransferAmount(amount)
-    if (blocker || !parsed || flight.isBusy()) return
-    void flight.run(async () => {
-      try {
-        await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim(), ...(fromFinancer ? { fromFinancer } : {}) })
-      } catch (error) {
-        toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
-        return
-      }
-      toast.success(t('settlement.transfer.recorded'))
-      setAmount(null)
-      setReference('')
-      onOpenChange(false)
-    })
+    if (blocker || !parsed) return
+    booking.book({ bookingDate: date, amount: parsed, reference: reference.trim(), ...(fromFinancer ? { fromFinancer } : {}) })
   }
 
   return (
@@ -90,7 +84,8 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
           ) : null}
           <div className="space-y-1">
             <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.date')}</Label>
-            <DateField value={date} onChange={setDate} maxDate={today} />
+            <DateField value={date} onChange={setDate} maxDate={today} {...fieldInvalidProps(ids.dateError, dateError)} />
+            <FieldError id={ids.dateError} message={dateError} />
           </div>
           <div className="space-y-1">
             <Label htmlFor={ids.amount} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.amount')}</Label>
@@ -123,7 +118,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
           <div className="flex flex-col gap-1 sm:items-end">
             <Button
               className="min-h-11"
-              disabled={Boolean(blocker) || record.isPending}
+              disabled={Boolean(blocker) || booking.isPending}
               aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
               onClick={guardDateSave(submit)}
             >
@@ -133,6 +128,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
           </div>
         </DialogFooter>
       </DialogContent>
+      <PaymentWarningDialog {...booking.warningDialog} />
     </Dialog>
   )
 }

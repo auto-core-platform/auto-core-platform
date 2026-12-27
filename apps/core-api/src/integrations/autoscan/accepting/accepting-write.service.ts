@@ -4,7 +4,10 @@ import { NotFoundError } from '../../../common/errors/application-errors.js';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
 import { CatalogItemDefaultLocationService } from '../../../inventory/catalog-item-default-location.service.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
-import { PurchaseReceiptService } from '../../../purchase/purchase-receipt.service.js';
+import {
+  PurchaseReceiptService,
+  type PostedReceiptRow,
+} from '../../../purchase/purchase-receipt.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { ScannerWriteService } from '../scanner-write.service.js';
 import { ScannerReceiptReversalService } from './scanner-receipt-reversal.service.js';
@@ -103,37 +106,67 @@ export class ScannerAcceptingWriteService {
           target.warehouseLocationId ??
             (await this.warehouseOf(tx, tenantId, target.siteId, locationId)),
         );
-        const posted = rows.find((row) => row.poItemId === line.id);
-        if (!posted) {
+        // A raised job line posts two rows: the job's share and the surplus for stock (AUT-3293).
+        const posted = rows.filter((row) => row.poItemId === line.id);
+        if (posted.length === 0) {
           throw new NotFoundError('Receipt row not found');
         }
-        // Free stock that landed in the receiving bin is still to be put away; a reserved line went to its tote.
-        if (target.receivingBinId && posted.locationId === locationId) {
-          await addReceived(tx, {
+        for (const row of posted) {
+          await this.recordScannerRow(tx, {
             tenantId,
-            siteId: target.siteId,
-            purchaseOrderItemId: line.id,
-            catalogItemId: line.catalog_item_id,
-            receivingBinId: locationId,
-            quantity: request.difference,
+            actor,
+            target,
+            line,
+            row,
+            receivingBin: row.locationId === locationId,
           });
         }
-        await tx.scannerReceipt.create({
-          data: {
-            tenant_id: tenantId,
-            scanner_installation_id: actor.installationRowId,
-            user_id: actor.userId,
-            purchase_order_item_id: line.id,
-            quantity: request.difference,
-            target_location_id: posted.locationId,
-            unit_cost: line.unit_cost,
-            ledger_transaction_id: posted.ledgerRowId,
-          },
-        });
         return { movementGroupId: null };
       },
     );
     return line.id;
+  }
+
+  /** One booked row of a scanned receipt: the put-away line it feeds and the record a reversal reads. */
+  private async recordScannerRow(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      actor: AcceptActor;
+      target: ScannerSiteTarget;
+      line: {
+        id: string;
+        catalog_item_id: string;
+        unit_cost: Prisma.Decimal | null;
+      };
+      row: PostedReceiptRow;
+      receivingBin: boolean;
+    },
+  ): Promise<void> {
+    const { tenantId, actor, target, line, row } = input;
+    // Free stock that landed in the receiving bin is still to be put away; a reserved part went to its tote.
+    if (target.receivingBinId && input.receivingBin) {
+      await addReceived(tx, {
+        tenantId,
+        siteId: target.siteId,
+        purchaseOrderItemId: line.id,
+        catalogItemId: line.catalog_item_id,
+        receivingBinId: row.locationId,
+        quantity: row.quantity,
+      });
+    }
+    await tx.scannerReceipt.create({
+      data: {
+        tenant_id: tenantId,
+        scanner_installation_id: actor.installationRowId,
+        user_id: actor.userId,
+        purchase_order_item_id: line.id,
+        quantity: row.quantity,
+        target_location_id: row.locationId,
+        unit_cost: line.unit_cost,
+        ledger_transaction_id: row.ledgerRowId,
+      },
+    });
   }
 
   /** The line a request names: by id, else the first line of the article that still has room (to reverse: that has received units). */

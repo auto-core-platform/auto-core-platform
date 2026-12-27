@@ -331,6 +331,7 @@ model Tenant {
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
   german_tse_units GermanTseUnit[]
+  germanRegisterArchives GermanRegisterArchive[]
   cash_register_users              CashRegisterUser[]
   cash_approvals                   CashApproval[]
   cash_limits                      CashLimits[]
@@ -1693,6 +1694,11 @@ model CashClosing {
   terminal_resolved_name   String?
   terminal_resolution_note String?
   export_state    CashClosingExportState @default(PENDING)
+  /// AUT-4495: why the last transfer to the DSFinV-K API failed, or the provider's reason for ERROR.
+  export_error        String?
+  export_attempted_at DateTime?
+  /// AUT-4495: the closing id at the provider; a new one for a closing that is sent again after ERROR.
+  export_ref          String?
   /// Set by the database: movements join a closing only in the transaction that writes it.
   created_txid    BigInt                 @default(0)
   movements       CashMovement[]
@@ -1779,6 +1785,51 @@ model GermanTseUnit {
   @@unique([tenant_id, provider_tss_id])
   @@index([tenant_id, site_id])
   @@map("german_tse_units")
+}
+
+enum GermanArchiveKind {
+  TSE
+  DSFINVK
+}
+
+enum GermanArchiveState {
+  REQUESTED
+  READY
+  FAILED
+}
+
+/// AUT-4495: a TSE export or DSFinV-K file of the German register; the provider deletes its data after
+/// three months. A database trigger keeps every READY row unchanged.
+model GermanRegisterArchive {
+  id                   String             @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant             @relation(fields: [tenant_id], references: [id])
+  legal_entity_id      String
+  /// TSE only.
+  site_id              String?
+  kind                 GermanArchiveKind
+  /// TSE: the provider TSS id. DSFinV-K: the key pair of company and environment (`secret_ref`).
+  scope                String
+  /// "YYYY-MM" for the monthly archive, "FINAL" before the TSS ends, null for a file a user asked for.
+  month                String?
+  /// Calendar days "YYYY-MM-DD"; null for everything the provider has.
+  from_day             String?
+  to_day               String?
+  provider_export_id   String?
+  state                GermanArchiveState @default(REQUESTED)
+  failure              String?
+  failed_at            DateTime?
+  content              Bytes?
+  sha256               String?
+  ready_at             DateTime?
+  requested_by_user_id String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, kind, scope, month])
+  @@index([tenant_id, legal_entity_id, createdAt])
+  @@map("german_register_archives")
 }
 
 /// AUT-4498: a receipt the provider created itself, with the result of the FinanzOnline check.
@@ -3885,6 +3936,8 @@ model PartCancellation {
   part_name              String
   status                 PartCancellationStatus   @default(OPEN)
   wish                   PartCancellationWish?
+  /// AUT-3293: why the line was cancelled from the order.
+  reason                 String?                  @db.VarChar(500)
   /// Open quantity when the cancellation was requested.
   quantity               Decimal?                 @db.Decimal(10, 3)
   channel                PartCancellationChannel?
@@ -6315,6 +6368,8 @@ model SalesOrder {
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
   down_payments InvoiceDownPayment[]
+  /// AUT-3333: carrier of an invoice without an order; hidden from order lists and documents.
+  invoice_only Boolean @default(false)
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -7146,6 +7201,11 @@ model RegistrationIntakeBytePurge {
   @@map("registration_intake_byte_purges")
 }
 
+enum WorkshopAbortCharge {
+  NOTHING
+  TIME
+}
+
 enum WorkshopOrderStatus {
   SCHEDULED
   INTAKE
@@ -7714,6 +7774,10 @@ model WorkshopOrder {
   vehicle_handed_over_at          DateTime?
   /// AUT-2650: user id of the advisor who recorded the handover.
   vehicle_handed_over_by          String?
+  /// AUT-3202: set when started work was stopped ("Arbeit abbrechen"); NOTHING cancels, TIME completes the order.
+  aborted_at   DateTime?
+  abort_reason String?              @db.VarChar(500)
+  abort_charge WorkshopAbortCharge?
   /// AUT-4621: set while the customer has taken the car although the order stays open.
   car_with_customer_since         DateTime?
   /// AUT-4621: the order has at least one ended visit; the order page only then reads them.
