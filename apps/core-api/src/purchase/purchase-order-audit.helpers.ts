@@ -47,6 +47,24 @@ export async function recordPurchaseOrderAudit(
   orderId: string,
   change: { before: object; after: object },
 ): Promise<void> {
+  await recordUpdateAudit(tx, 'PurchaseOrder', orderId, change);
+}
+
+/** The same for a value of an order line that is no column of it, e.g. the price of one delivery. */
+export async function recordPurchaseItemAudit(
+  tx: Pick<Prisma.TransactionClient, 'auditLog'>,
+  itemId: string,
+  change: { before: object; after: object },
+): Promise<void> {
+  await recordUpdateAudit(tx, 'PurchaseOrderItem', itemId, change);
+}
+
+async function recordUpdateAudit(
+  tx: Pick<Prisma.TransactionClient, 'auditLog'>,
+  model: PurchaseAuditModel,
+  entityId: string,
+  change: { before: object; after: object },
+): Promise<void> {
   const user = TenantContextStorage.getUser();
   const tenantId = user?.tenantId;
   if (!user || !tenantId) return;
@@ -56,8 +74,8 @@ export async function recordPurchaseOrderAudit(
       user,
       requestMeta: TenantContextStorage.getRequestMeta(),
     },
-    model: 'PurchaseOrder',
-    entityId: orderId,
+    model,
+    entityId,
     action: 'UPDATE',
     ...change,
   });

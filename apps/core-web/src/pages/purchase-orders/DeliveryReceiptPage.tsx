@@ -70,11 +70,12 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
   const undecided = hasUndecidedExcess(items, entry.quantities, entry.decisions);
   const receipt = useReceiptSubmit<ReceiveDeliveryRequest>(useReceiveDelivery(), {
     open: true,
-    input: JSON.stringify([vendorId, entry.texts, entry.decisions, warehouseId, receiveDocument.payload]),
+    input: JSON.stringify([vendorId, entry.texts, entry.prices.texts, entry.decisions, warehouseId, receiveDocument.payload]),
     invalidReason: receiveBlockedReason(t, {
       needsWarehouse,
       warehouseId,
       invalid: hasInvalidQuantity(entry.quantities),
+      invalidPrice: entry.prices.invalid(entry.quantities),
       hasQuantity: hasReceiveQuantity(entry.quantities),
       undecided,
     }),
@@ -88,7 +89,7 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
     const orders = delivery.orders
       .map((order) => ({
         orderId: order.id,
-        items: receiptLines(order.items, entry.quantities, entry.decisions, delivery.targets, warehouseId),
+        items: receiptLines(order.items, entry, delivery.targets, warehouseId),
       }))
       .filter((order) => order.items.length > 0);
     receipt.submit(
@@ -129,6 +130,8 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
         texts={entry.texts}
         quantities={entry.quantities}
         decisions={entry.decisions}
+        prices={entry.prices.texts}
+        onPrice={entry.prices.setPrice}
         warehouseName={targetWarehouse?.name ?? null}
         needsWarehouse={needsWarehouse}
         targets={delivery.targets}
@@ -139,7 +142,7 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
         onDecision={entry.setDecision}
       />
       {hasExcess && !receipt.isRetry && <OverDeliveryHint undecided={undecided} />}
-      <MissingCostNotice items={items} context="receive" />
+      <MissingCostNotice items={entry.prices.priced()} context="receive" />
       <ReceiveDocumentFields values={receiveDocument.values} onChange={receiveDocument.setValues} />
       <BookedDeliveryNoteWarning booked={receipt.booked} />
       <div className="grid gap-1">

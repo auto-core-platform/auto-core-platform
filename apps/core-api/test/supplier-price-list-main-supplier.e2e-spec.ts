@@ -185,6 +185,34 @@ describe('Supplier price list: main supplier of a part (e2e)', () => {
     expect(res.body.status).toBe('UNDONE');
   }
 
+  it('WHEN a list states 3,40 per 100 THEN part and supplier article store 0.034, and undo restores the price (AUT-3264)', async () => {
+    const part = await createPart();
+    const csv = serializeCsv(
+      [...SUPPLIER_CSV_HEADERS, 'Preis je'],
+      [[part.sku, '', 'Teil', '', '3,40', '', 'STK', '100']],
+      ';',
+    );
+    const res = await post('/api/imports')
+      .field('entityType', 'SUPPLIER_PRICE_LIST')
+      .field('sourceSystem', 'supplier')
+      .field(
+        'mapping',
+        JSON.stringify({ ...SUPPLIER_CSV_MAPPING, price_per: 'Preis je' }),
+      )
+      .field('options', JSON.stringify({ vendor_id: mainVendorId }))
+      .attach('file', Buffer.from(csv, 'utf8'), 'list-per-100.csv')
+      .expect(201);
+    await post(`/api/imports/${res.body.id}/apply`)
+      .send({ accept_all_price_jumps: true, accept_all_price_losses: true })
+      .expect(202);
+
+    expect(await partCost(part.id)).toBe(0.034);
+    expect(await supplierCost(mainVendorId, part.id)).toBe(0.034);
+
+    await undo(res.body.id);
+    expect(await partCost(part.id)).toBe(10);
+  });
+
   it.each([
     ['main supplier first', ['main', 'other'] as const],
     ['other supplier first', ['other', 'main'] as const],

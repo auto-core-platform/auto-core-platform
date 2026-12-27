@@ -359,6 +359,13 @@
       "serverConfirmedReason": "Goods receipt posts stock ledger entries and recomputes the order status. Quantities stay server-confirmed."
     },
     {
+      "operationId": "purchase-order.receive-delivery",
+      "owningHook": "useReceiveDelivery",
+      "sourceFile": "api/purchase-deliveries.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "One delivery posts stock ledger entries and recomputes the status of several orders. Quantities stay server-confirmed."
+    },
+    {
       "operationId": "purchase-order.direct-receipt",
       "owningHook": "useCreateDirectReceipt",
       "sourceFile": "api/direct-receipt.ts",

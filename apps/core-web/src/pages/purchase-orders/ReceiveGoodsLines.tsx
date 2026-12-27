@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/table";
 import { useIsBelowWidth } from "@/hooks/use-mobile";
 import { LineJobTarget, ReceiveTarget } from "./JobReservationLink";
+import { ReceivePriceInput } from "./ReceivePriceInput";
+import type { ReceivePriceTexts } from "./receive-prices";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { ReceiveQuantityInput, openRemainder } from "./ReceiveQuantityInput";
 import { OverDeliveryChoice, overDeliveryExcess, type OverDeliveryDecision } from "./ReceiveOverDelivery";
@@ -32,6 +34,7 @@ export interface ReceiveLinesProps {
   items: PurchaseOrderItem[];
   texts: ReceiveTexts;
   quantities: ReceiveQuantities;
+  prices: ReceivePriceTexts;
   decisions: Record<string, OverDeliveryDecision>;
   /** Name of the chosen target warehouse; null while none is chosen. */
   warehouseName: string | null;
@@ -44,6 +47,7 @@ export interface ReceiveLinesProps {
   /** Line of the last scan: scrolled into view and highlighted. */
   scanned?: { id: string; count: number } | null;
   onQuantity: (itemId: string, text: string) => void;
+  onPrice: (itemId: string, text: string) => void;
   onDecision: (itemId: string, decision: OverDeliveryDecision) => void;
 }
 
@@ -118,6 +122,9 @@ function ReceiveLineTable(props: ReceiveLinesProps) {
           <TableHead className="w-[150px] text-right">
             {t("purchaseOrders.detail.receiveDialog.receiveNow")}
           </TableHead>
+          <TableHead className="w-[130px] text-right">
+            {t("purchaseOrders.detail.receiveDialog.price")}
+          </TableHead>
           <TableHead className="w-12 sm:w-[140px]">
             <span className="max-sm:sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
           </TableHead>
@@ -135,12 +142,15 @@ function ReceiveLineTable(props: ReceiveLinesProps) {
                 <ReceiveLineInputs item={item} text={props.texts[item.id]} onQuantity={onQuantity} />
               </TableCell>
               <TableCell>
+                <ReceivePriceInput item={item} text={props.prices[item.id]} onChange={props.onPrice} />
+              </TableCell>
+              <TableCell>
                 <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />
               </TableCell>
             </TableRow>
             {excess > 0 && (
               <TableRow>
-                <TableCell colSpan={4}>
+                <TableCell colSpan={5}>
                   <OverDeliveryChoice itemId={item.id} excess={excess} value={decisions[item.id]} onChange={onDecision} />
                 </TableCell>
               </TableRow>
@@ -171,6 +181,10 @@ function ReceiveLineCards(props: ReceiveLinesProps) {
           <div className="grid grid-cols-[1fr_auto] items-center gap-2">
             <ReceiveLineInputs item={item} text={props.texts[item.id]} onQuantity={onQuantity} />
             <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />
+          </div>
+          <div className="grid grid-cols-[auto_1fr] items-center gap-2 text-sm text-muted-foreground">
+            <span aria-hidden="true">{t("purchaseOrders.detail.receiveDialog.price")}</span>
+            <ReceivePriceInput item={item} text={props.prices[item.id]} onChange={props.onPrice} />
           </div>
           {excess > 0 && (
             <OverDeliveryChoice itemId={item.id} excess={excess} value={decisions[item.id]} onChange={onDecision} />

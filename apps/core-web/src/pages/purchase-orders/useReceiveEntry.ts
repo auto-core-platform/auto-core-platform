@@ -9,6 +9,7 @@ import {
   type ReceiveTexts,
 } from "./receive-quantities";
 import { findScannedLines, matchesQuery, pickScanLine } from "./receive-scan";
+import { useReceivePrices } from "./receive-prices";
 
 export type ScanFeedback =
   | { kind: "added"; item: string; quantity: string }
@@ -24,6 +25,7 @@ export function useReceiveEntry(items: PurchaseOrderItem[]) {
   /** The line of the last scan; `count` makes a repeated scan scroll again. */
   const [scanned, setScanned] = useState<{ id: string; count: number } | null>(null);
   const quantities = readReceiveQuantities(items, texts);
+  const prices = useReceivePrices(items);
   const filter = useDeferredValue(query);
 
   const search = (next: string) => {
@@ -58,6 +60,7 @@ export function useReceiveEntry(items: PurchaseOrderItem[]) {
   const reset = () => {
     setTexts({});
     setDecisions({});
+    prices.reset();
     search("");
     setScanned(null);
   };
@@ -67,6 +70,7 @@ export function useReceiveEntry(items: PurchaseOrderItem[]) {
     setTexts,
     quantities,
     decisions,
+    prices,
     setQuantity: (itemId: string, text: string) => setTexts((previous) => ({ ...previous, [itemId]: text })),
     setDecision: (itemId: string, decision: OverDeliveryDecision) =>
       setDecisions((previous) => ({ ...previous, [itemId]: decision })),

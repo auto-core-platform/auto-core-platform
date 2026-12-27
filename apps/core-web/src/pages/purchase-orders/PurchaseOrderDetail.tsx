@@ -410,11 +410,12 @@ function ReceiveGoodsDialog({
   const undecided = hasUndecidedExcess(po.items, entry.quantities, entry.decisions);
   const receipt = useReceiveSubmit({
     open,
-    input: JSON.stringify([entry.texts, entry.decisions, warehouseId, receiveDocument.payload]),
+    input: JSON.stringify([entry.texts, entry.prices.texts, entry.decisions, warehouseId, receiveDocument.payload]),
     invalidReason: receiveBlockedReason(t, {
       needsWarehouse,
       warehouseId,
       invalid: hasInvalidQuantity(entry.quantities),
+      invalidPrice: entry.prices.invalid(entry.quantities),
       hasQuantity,
       undecided,
     }),
@@ -430,7 +431,7 @@ function ReceiveGoodsDialog({
     receipt.submit(
       {
         orderId: po.id,
-        items: receiptLines(po.items, entry.quantities, entry.decisions, targets, warehouseId),
+        items: receiptLines(po.items, entry, targets, warehouseId),
         ...receiveDocument.payload,
         ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
       },
@@ -495,6 +496,8 @@ function ReceiveGoodsDialog({
             texts={entry.texts}
             quantities={entry.quantities}
             decisions={entry.decisions}
+            prices={entry.prices.texts}
+            onPrice={entry.prices.setPrice}
             warehouseName={targetWarehouse?.name ?? null}
             needsWarehouse={needsWarehouse}
             targets={targets}
@@ -509,7 +512,7 @@ function ReceiveGoodsDialog({
           <OverDeliveryHint undecided={undecided} />
         )}
 
-        <MissingCostNotice items={po.items} context="receive" />
+        <MissingCostNotice items={entry.prices.priced()} context="receive" />
 
         <ReceiveDocumentFields
           values={receiveDocument.values}

@@ -21,6 +21,7 @@ import {
   withReplacementLinks,
 } from './purchase-order-replacement.mapper.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import { lineNetAmount } from '../common/utils/unit-price.js';
 
 export function buildLegacyPurchaseOrderWhere(
   tenantId: string,
@@ -235,7 +236,9 @@ function purchaseOrderTotal(
 ): Prisma.Decimal {
   return items.reduce(
     (sum, item) =>
-      item.unit_cost ? sum.plus(item.quantity.mul(item.unit_cost)) : sum,
+      item.unit_cost
+        ? sum.plus(lineNetAmount(item.quantity, item.unit_cost))
+        : sum,
     new Prisma.Decimal(0),
   );
 }

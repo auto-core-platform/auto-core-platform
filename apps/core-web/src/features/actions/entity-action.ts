@@ -668,6 +668,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderRemoveRejectedCheckInPhotos: 'workOrder.removeRejectedCheckInPhotos',
   workOrderRemoveCheckInPhoto: 'workOrder.removeCheckInPhoto',
   purchaseBillCreateDraft: 'purchaseBill.createDraft',
+  purchaseBillCreateAndPost: 'purchaseBill.createAndPost',
   purchaseBillAddLine: 'purchaseBill.addLine',
   purchaseBillRemoveLine: 'purchaseBill.removeLine',
   purchaseBillApplyPaymentTerm: 'purchaseBill.applyPaymentTerm',

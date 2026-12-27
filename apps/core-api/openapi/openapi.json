@@ -54513,6 +54513,13 @@
             "minimum": 0.001,
             "multipleOf": 0.001
           },
+          "unitCost": {
+            "type": "number",
+            "description": "Net price of this delivery, if it differs from the order line. Earlier deliveries keep their price; a line without a price takes this one.",
+            "example": 12.5,
+            "minimum": 0,
+            "maximum": 99999.99
+          },
           "locationId": {
             "type": "string",
             "format": "uuid",
@@ -54812,6 +54819,7 @@
           "ITEM_REMOVED",
           "QUANTITY_CHANGED",
           "PRICE_CHANGED",
+          "DELIVERY_PRICE_CHANGED",
           "GOODS_RECEIVED",
           "GOODS_RECEIPT_REVERSED",
           "RECEIPT_DELIVERY_NOTE_CORRECTED",

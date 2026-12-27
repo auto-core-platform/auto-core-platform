@@ -1,5 +1,6 @@
 import { Prisma, type PurchaseOrderStatus } from '@prisma/client';
 import { fitMcpRowsToCap } from './mcp-output.util.js';
+import { formatUnitPrice, lineNetAmount } from '../common/utils/unit-price.js';
 
 /** Amounts are EUR decimal strings. Purchase orders carry no tax, so every amount is net. */
 export type McpPurchaseOrderVendor = { id: string; name: string };
@@ -49,9 +50,7 @@ export type McpPurchaseOrderLine = {
 export function purchaseLineNet(
   item: Pick<McpPurchaseOrderItemRecord, 'quantity' | 'unit_cost'>,
 ): Prisma.Decimal {
-  return item.quantity
-    .mul(item.unit_cost ?? 0)
-    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  return lineNetAmount(item.quantity, item.unit_cost ?? 0);
 }
 
 /** Net total of an order: the sum of its line nets, each already rounded to the cent. */
@@ -90,7 +89,7 @@ function toMcpPurchaseOrderLine(
     },
     quantity_ordered: item.quantity.toFixed(3),
     quantity_received: item.quantity_received.toFixed(3),
-    unit_cost_net: (item.unit_cost ?? new Prisma.Decimal(0)).toFixed(2),
+    unit_cost_net: formatUnitPrice(item.unit_cost ?? 0),
     line_net: purchaseLineNet(item).toFixed(2),
   };
 }

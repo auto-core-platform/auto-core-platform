@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { fitsUnitPrice, lineNetAmount } from '../common/utils/unit-price.js';
 import { withCostTypes } from './purchase-cost-type.js';
 import { SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY } from '../sales/helpers/sales-order-update.helpers.js';
 
@@ -205,15 +206,14 @@ function resolveTaxRate(
   return 0;
 }
 
-const MAX_UNIT_PRICE_DECIMALS = 2;
 const MAX_QUANTITY_DECIMALS = 3;
 
-/** Price with more than 2 and quantity with more than 3 decimals are rejected, never rounded silently. */
+/** Price with more than 4 and quantity with more than 3 decimals are rejected, never rounded silently. */
 function assertDecimalPlaces(line: Pick<LineInput, 'quantity' | 'unitPrice'>) {
-  if (new Decimal(line.unitPrice).decimalPlaces() > MAX_UNIT_PRICE_DECIMALS) {
+  if (!fitsUnitPrice(line.unitPrice)) {
     throw new BadRequestException({
       code: 'PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS',
-      message: 'Der Preis darf höchstens 2 Nachkommastellen haben.',
+      message: 'Der Preis darf höchstens 4 Nachkommastellen haben.',
     });
   }
   if (new Decimal(line.quantity).decimalPlaces() > MAX_QUANTITY_DECIMALS) {
@@ -256,9 +256,7 @@ export function calculateLineAmounts(
   let totalAmount = new Decimal(0);
   const linesData = items.map((line, index) => {
     assertDecimalPlaces(line);
-    const lineNet = roundMoney(
-      new Decimal(line.quantity).mul(new Decimal(line.unitPrice)),
-    );
+    const lineNet = lineNetAmount(line.quantity, line.unitPrice);
     const taxCode = line.taxCode ?? PurchaseTaxCode.DOMESTIC;
     const taxRate = resolveTaxRate(taxCode, line.taxRate, index, policy);
     if (!policy.allowedRates.includes(taxRate)) {

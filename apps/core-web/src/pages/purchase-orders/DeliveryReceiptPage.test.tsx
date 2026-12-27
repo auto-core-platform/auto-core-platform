@@ -67,6 +67,7 @@ describe('AUT-3300: Lieferung einbuchen', () => {
     scan('AAA-1')
     scan('BBB-2')
     scan('BBB-2')
+    fireEvent.change(screen.getByRole('textbox', { name: /^EK .*AAA-1/ }), { target: { value: '2,50' } })
     fireEvent.change(screen.getByLabelText(deFinance.purchaseOrders.detail.receiveDialog.deliveryNoteNumber), {
       target: { value: 'LS-9' },
     })
@@ -77,7 +78,7 @@ describe('AUT-3300: Lieferung einbuchen', () => {
       vendorId: 'v1',
       deliveryNoteNumber: 'LS-9',
       orders: [
-        { orderId: 'po-1', items: [{ itemId: 'i1', quantity: 1 }] },
+        { orderId: 'po-1', items: [{ itemId: 'i1', quantity: 1, unitCost: 2.5 }] },
         { orderId: 'po-2', items: [{ itemId: 'i2', quantity: 2 }] },
       ],
       idempotencyKey: expect.any(String),

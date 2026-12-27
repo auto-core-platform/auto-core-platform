@@ -303,6 +303,7 @@ export function useReceiveGoods() {
         itemId: string;
         quantity: number;
         locationId?: string;
+        unitCost?: number;
         overDelivery?: "ACCEPT" | "REJECT";
       }[];
       warehouseRootId?: string;

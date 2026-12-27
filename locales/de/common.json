@@ -840,6 +840,7 @@
     "expired": "abgelaufen"
   },
   "inputErrors": {
+    "unitPriceDecimals": "Höchstens 4 Nachkommastellen",
     "amount": "Betrag ungültig, z. B. 1.200,50",
     "integer": "Bitte eine ganze Zahl eingeben."
   },
