@@ -1,6 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { CustomFieldType } from '@prisma/client';
 import {
+  CUSTOM_FIELD_KEY_INVALID_CODE,
   CUSTOM_FIELD_NUMBER_INVALID_CODE,
   CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED_CODE,
   CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
@@ -24,30 +25,58 @@ export type CustomFieldDefinitionLike = {
 export type CustomFieldScalar = string | number | boolean;
 
 const KEY_SLUG_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+const DERIVED_KEY_PREFIX = 'feld';
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export function normalizeCustomFieldKey(raw: string): string {
-  const normalized = raw
+function transliterateKey(raw: string): string {
+  return raw
+    .normalize('NFC')
     .trim()
     .toLowerCase()
     .replace(/ä/g, 'ae')
     .replace(/ö/g, 'oe')
     .replace(/ü/g, 'ue')
-    .replace(/ß/g, 'ss')
-    .replace(/[\s-]+/g, '_');
+    .replace(/ß/g, 'ss');
+}
 
-  if (
-    normalized.length === 0 ||
-    normalized.length > MAX_CUSTOM_FIELD_KEY_LENGTH ||
-    !KEY_SLUG_PATTERN.test(normalized)
-  ) {
+/** Checks a key typed by hand; it is stored as typed, apart from case, umlauts, spaces and hyphens. */
+export function normalizeCustomFieldKey(raw: string): string {
+  const normalized = transliterateKey(raw).replace(/[\s-]+/g, '_');
+
+  if (!KEY_SLUG_PATTERN.test(normalized)) {
     throw new UnprocessableEntityException({
-      code: CUSTOM_FIELD_VALUE_INVALID_CODE,
+      code: CUSTOM_FIELD_KEY_INVALID_CODE,
       message:
-        'Custom field key must be a lowercase slug starting with a letter (a-z, 0-9, _).',
+        'Custom field key must be a lowercase slug of at most 64 characters starting with a letter (a-z, 0-9, _).',
     });
   }
   return normalized;
+}
+
+/** Derives a valid key from any label; a key another field holds gets a number appended. */
+export function deriveCustomFieldKey(
+  label: string,
+  takenKeys: ReadonlySet<string>,
+): string {
+  const slug = transliterateKey(label)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  const base = /^[a-z]/.test(slug)
+    ? slug
+    : [DERIVED_KEY_PREFIX, slug].filter(Boolean).join('_');
+
+  for (let attempt = 1; ; attempt += 1) {
+    const suffix = attempt === 1 ? '' : `_${attempt}`;
+    const stem = base
+      .slice(0, MAX_CUSTOM_FIELD_KEY_LENGTH - suffix.length)
+      .replace(/_$/, '');
+    const key = `${stem}${suffix}`;
+    if (!takenKeys.has(key)) {
+      return key;
+    }
+  }
 }
 
 export function validateSelectOptions(

@@ -52,16 +52,13 @@ import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
-  bindStatusUpdateMany,
-  guardedStatusUpdate,
-} from '../common/utils/status-transition.js';
-import {
   revalueStockForReceipt,
   type ReceivedGoods,
 } from './purchase-invoice-revaluation.js';
 import {
   aggregateAndValidateReceiptItems,
   determinePostReceiptStatus,
+  writeReceiptHeader,
   determineReceivedReservationStatus,
   isAllocatedReservation,
   splitReservedReceipt,
@@ -537,6 +534,60 @@ export class PurchaseReceiptService {
   }
 
   /**
+   * AUT-3363: a delivery over several orders takes all row locks before its first booking, so it never waits
+   * for a further customer order while it already holds stock. `orders` come in the order they are booked.
+   */
+  async lockReceiptsInTransaction(
+    tx: Prisma.TransactionClient,
+    orders: ReadonlyArray<{ orderId: string; items: IncomingReceiptItem[] }>,
+  ): Promise<void> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const received: ReceiptPoItem[] = [];
+    for (const { orderId, items } of orders) {
+      const po = await this.lockReceiptOrder(tx, tenantId, siteId, orderId);
+      const itemIds = new Set(items.map((item) => item.itemId));
+      received.push(...po.items.filter((item) => itemIds.has(item.id)));
+    }
+    // The totes of every order first: a later one would be asked for while the delivery already holds stock.
+    await this.assignMissingTotes(
+      tx,
+      tenantId,
+      siteId,
+      received.filter((item) =>
+        // Only a job that still waits for units gets a tote; the line quantity stands for the delivered one.
+        splitReservedReceipt(
+          { quantity: new Decimal(item.quantity), excess: new Decimal(0) },
+          item.parts_reservation,
+        ).reserved.gt(0),
+      ),
+    );
+    await this.salesPicks.lockForReceipt(tx, { tenantId, siteId }, received);
+  }
+
+  /** The order's receipt row locks, and the order as it stands under them. */
+  private async lockReceiptOrder(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    orderId: string,
+  ) {
+    const snapshot = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
+    this.assertReceivable(snapshot);
+
+    const locks = collectReceiptLocks(snapshot);
+    await lockWorkshopTasks(tx, tenantId, locks.taskIds);
+    await lockWorkshopTaskLineItems(tx, tenantId, locks.lineIds);
+    await lockPartsReservations(tx, tenantId, locks.reservationIds);
+    await lockPurchaseOrderHeader(tx, tenantId, orderId);
+    await lockPurchaseOrderItems(tx, tenantId, locks.itemIds);
+
+    const po = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
+    this.assertReceivable(po);
+    return po;
+  }
+
+  /**
    * `receiveItems` inside a transaction the caller owns (the scanner holds an advisory lock and stores its own
    * rows in the same transaction). Returns the receipt's ledger rows with the PO line each belongs to.
    */
@@ -555,18 +606,7 @@ export class PurchaseReceiptService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
-    const snapshot = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
-    this.assertReceivable(snapshot);
-
-    const locks = collectReceiptLocks(snapshot);
-    await lockWorkshopTasks(tx, tenantId, locks.taskIds);
-    await lockWorkshopTaskLineItems(tx, tenantId, locks.lineIds);
-    await lockPartsReservations(tx, tenantId, locks.reservationIds);
-    await lockPurchaseOrderHeader(tx, tenantId, orderId);
-    await lockPurchaseOrderItems(tx, tenantId, locks.itemIds);
-
-    const po = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
-    this.assertReceivable(po);
+    const po = await this.lockReceiptOrder(tx, tenantId, siteId, orderId);
 
     await this.fillMissingCosts(tx, tenantId, po.items, receivedItems);
     const poItemById = new Map(po.items.map((item) => [item.id, item]));
@@ -596,6 +636,18 @@ export class PurchaseReceiptService {
         return reserved.gt(0) ? [poItem] : [];
       }),
     );
+    // AUT-3363: everything this receipt books is locked before the first booking, complained units (booked as held
+    // stock) included. The totes come first: a workshop pick locks its tote before the stock.
+    const booked = [
+      ...validatedItems.map((item) => item.poItem.id),
+      ...(intake?.complaints ?? []).map((complaint) => complaint.itemId),
+    ];
+    await this.salesPicks.lockForReceipt(
+      tx,
+      { tenantId, siteId },
+      booked.flatMap((id) => poItemById.get(id) ?? []),
+    );
+
     const { pending, affectedTaskIds, stagedLineIds } =
       await this.applyReceiptItems(tx, {
         tenantId,
@@ -1146,51 +1198,24 @@ export class PurchaseReceiptService {
     orderId: string,
     currentStatus: PurchaseOrderStatus,
   ): Promise<PurchaseOrderWithItems> {
-    // Every receipt touches the header: `updatedAt` rises and the realtime extension emits one PURCHASE_ORDER event
-    // per receipt after commit (deduplicated within the transaction), also when the status stays (AUT-2508).
-    // The write result names the site, so the event goes to the site room and shares its dedupe key with the status
-    // update of the same receipt.
-    await tx.purchaseOrder.update({
-      where: { id: orderId },
-      data: { updatedAt: new Date() },
-      select: { id: true, site_id: true },
-    });
-    const updatedPO = await tx.purchaseOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
-    });
-
-    if (!updatedPO) {
-      throw new NotFoundException('Failed to retrieve updated PO');
-    }
-
+    const load = async () => {
+      const po = await tx.purchaseOrder.findFirst({
+        where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+        include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
+      });
+      if (!po) throw new NotFoundException('Failed to retrieve updated PO');
+      return po;
+    };
     const newStatus = determinePostReceiptStatus(
-      updatedPO.items,
+      (await load()).items,
       currentStatus,
     );
-
-    if (newStatus === currentStatus) {
-      return updatedPO;
-    }
-
-    await guardedStatusUpdate(bindStatusUpdateMany(tx.purchaseOrder), {
-      id: orderId,
+    await writeReceiptHeader(tx, {
       tenantId,
+      orderId,
       from: currentStatus,
       to: newStatus,
-      conflictMessage:
-        'Purchase order status changed concurrently. Please refresh and try again.',
     });
-
-    const refreshedPO = await tx.purchaseOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
-    });
-
-    if (!refreshedPO) {
-      throw new NotFoundException('Failed to retrieve refreshed PO');
-    }
-
-    return refreshedPO;
+    return load();
   }
 }

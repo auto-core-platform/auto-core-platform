@@ -22,6 +22,7 @@ import { DASHBOARD_WIDGET_SOURCE_VEHICLES } from '@/features/dashboard-widgets/s
 import { VehicleDialog } from '@/components/vehicles/VehicleDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
+import { listEmptyState } from '@/components/custom-fields/custom-filter-empty-state'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { MAX_VEHICLE_LIST_PAGE_SIZE, VEHICLE_LIST_PAGE_SIZE_OPTIONS } from '@/lib/list-page-size'
 import type { VehicleListRow } from '@/features/actions/vehicle-row-actions'
@@ -284,7 +285,7 @@ export default function VehicleList() {
         pageSizeOptions={VEHICLE_LIST_PAGE_SIZE_OPTIONS}
         searchPlaceholder={t('list.searchPlaceholder')}
         suggestionType="vehicle"
-        emptyState={vehicleEmptyState(list.isError, kind, t('list.empty'))}
+        emptyState={listEmptyState(customFields, t('list.emptyFiltered'), vehicleEmptyState(list.isError, kind, t('list.empty')))}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />

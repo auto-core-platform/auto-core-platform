@@ -80,27 +80,22 @@ describe('legal-entity-readiness', () => {
     expect(readiness.isReady).toBe(true);
   });
 
-  it('requires both payment term fields', () => {
+  it('requires the payment term days, not the text', () => {
     const readiness = computeSellerReadiness(
-      baseEntity({
-        payment_terms_days: null,
-        payment_terms_text: null,
-      }),
+      baseEntity({ payment_terms_days: null, payment_terms_text: null }),
     );
 
-    expect(readiness.missingFields).toContain('payment_terms_days');
-    expect(readiness.missingFields).toContain('payment_terms_text');
+    expect(readiness.missingFields).toEqual(['payment_terms_days']);
   });
 
-  it('requires payment terms text even when days are set', () => {
-    const readiness = computeSellerReadiness(
-      baseEntity({
-        payment_terms_days: 14,
-        payment_terms_text: null,
-      }),
-    );
-
-    expect(readiness.isReady).toBe(false);
-    expect(readiness.missingFields).toContain('payment_terms_text');
-  });
+  it.each([null, '', '  '])(
+    'AUT-3404: is ready with payment days and the text %j',
+    (paymentTermsText) => {
+      expect(
+        computeSellerReadiness(
+          baseEntity({ payment_terms_text: paymentTermsText }),
+        ),
+      ).toEqual({ isReady: true, missingFields: [] });
+    },
+  );
 });

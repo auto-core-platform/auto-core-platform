@@ -79,6 +79,12 @@ import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-respo
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
 import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
+import {
+  lockOrderForStock,
+  releaseOrderReservations,
+  reservedQuantitiesByItem,
+  syncOrderReservations,
+} from '../helpers/sales-order-reservation.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { assertSalesOrderCreditAcknowledged } from '../../customer/credit-limit/credit-limit-check.js';
 import { findActorUserId } from '../../workshop/workshop-estimate-scope.js';
@@ -406,9 +412,9 @@ export class SalesOrderService {
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
     const orderForResponse = mapNestedCatalogItemsForHttp(order);
-    const picked = await this.pickedQuantitiesByItem(
-      order.items.map((i) => i.id),
-    );
+    const itemIds = order.items.map((i) => i.id);
+    const picked = await this.pickedQuantitiesByItem(itemIds);
+    const reserved = await reservedQuantitiesByItem(this.prisma, itemIds);
     return {
       ...orderForResponse,
       items: orderForResponse.items.map((item, index) => ({
@@ -417,6 +423,9 @@ export class SalesOrderService {
         below_cost: flagBelowCost(order.items[index]).below_cost,
         picked_quantity: (
           picked.get(item.id) ?? new Prisma.Decimal(0)
+        ).toString(),
+        reserved_quantity: (
+          reserved.get(item.id) ?? new Prisma.Decimal(0)
         ).toString(),
       })),
       vehicle: orderForResponse.vehicle
@@ -642,7 +651,7 @@ export class SalesOrderService {
       // Sites before the order row, the order invoice finalization takes them in. Every edit takes
       // the site lock: it writes the order row more than once, and each later write re-checks the
       // site key, so an edit holding only the row would deadlock against a holder of the site.
-      await lockOrderSites(tx, tenantId, siteIds);
+      await lockOrderSites(tx, tenantId, siteIds, 'FOR NO KEY UPDATE');
       // An invoice created meanwhile is reported as such, before the version check below.
       await lockSalesOrderRow(tx, tenantId, authorizedSiteIds, id);
       if (touchesSalesOrderContent(order, updateDto)) {
@@ -656,6 +665,20 @@ export class SalesOrderService {
         expectedUpdatedAt: updateDto.expectedUpdatedAt,
       });
       assertSalesOrderContentEditable(current, updateDto);
+      // AUT-3363: freed before the lines change (a removed line must hold nothing), taken again below.
+      const resyncStock = statusChanging || replacement !== undefined;
+      if (resyncStock || isRetargeting) {
+        // All stock rows at once, with those of the articles the edit brings in.
+        await lockOrderForStock(
+          tx,
+          tenantId,
+          id,
+          replacement?.items.flatMap((item) => item.catalog_item_id ?? []),
+        );
+      }
+      if (resyncStock) {
+        await releaseOrderReservations(tx, tenantId, id);
+      }
 
       if (isRetargeting) {
         // Picks sit on the old site's pick location, so they go back to their bins first.
@@ -708,6 +731,14 @@ export class SalesOrderService {
 
       if (!refreshed) {
         throw new NotFoundException('Sales order not found');
+      }
+
+      if (resyncStock) {
+        await syncOrderReservations(tx, {
+          tenantId,
+          siteId: siteIdAfterWrite,
+          orderId: id,
+        });
       }
 
       if (statusChanging) {
@@ -848,6 +879,7 @@ export class SalesOrderService {
           'Sales order can only be deleted when it is DRAFT or an open quote and has no invoice.',
         );
       }
+      await releaseOrderReservations(tx, tenantId, order.id);
       await this.salesPicks.releaseForOrder(tx, order.id);
       const result = await tx.salesOrder.deleteMany({
         where: {
@@ -896,7 +928,7 @@ export class SalesOrderService {
 
     const creditNoteIds = await this.prisma.$transaction(async (tx) => {
       // Sites before the order row, the order invoice creation and finalization take them in.
-      await lockSites(tx, tenantId, [siteId]);
+      await lockSites(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
       await lockSalesOrderRow(tx, tenantId, [siteId], id);
       const order = await tx.salesOrder.findFirst({
         where,
@@ -911,6 +943,7 @@ export class SalesOrderService {
       if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
         throw orderAlreadyHasInvoice(order.invoice?.id);
       }
+      await releaseOrderReservations(tx, tenantId, id);
       await this.salesPicks.releaseForOrder(tx, id, pickScope);
       await tx.salesOrder.updateMany({
         where: { id, tenant_id: tenantId },

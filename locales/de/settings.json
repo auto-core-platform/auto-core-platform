@@ -1754,13 +1754,41 @@
         "open": "Stundensatz ändern",
         "title": "Stundensatz ändern",
         "rate": "Neuer Stundensatz (€)",
-        "preview": "{{count}} Positionen, {{changed}} ändern sich auf {{rate}}",
         "apply": "Anwenden",
         "applied": "Stundensatz geändert",
-        "note": "Gilt für aktive Werte im Filter. Bestehende Auftragspositionen behalten ihren Satz.",
+        "note": "Gilt für aktive Werte im Filter. Nur angehakte Sätze ändern sich. Bestehende Auftragspositionen behalten ihren Satz.",
         "noteAria": "Hinweis zur Sammeländerung",
         "skippedFixed_one": "{{count}} Festpreis übersprungen",
-        "skippedFixed_other": "{{count}} Festpreise übersprungen"
+        "skippedFixed_other": "{{count}} Festpreise übersprungen",
+        "preview_one": "{{count}} Position, {{changed}} ändern sich",
+        "preview_other": "{{count}} Positionen, {{changed}} ändern sich",
+        "scheduled": "Stundensatz ab {{date}} geplant",
+        "mode": "Änderung",
+        "modeSet": "Neuer Satz",
+        "modePercent": "Um Prozent",
+        "modeAmount": "Um Betrag",
+        "percent": "Prozent (%)",
+        "amount": "Betrag (€)",
+        "validFrom": "Gültig ab",
+        "withCategories": "Arbeitskategorien mitändern",
+        "priceGroups": "Preisgruppen bleiben unverändert.",
+        "rates": "Bisherige Sätze",
+        "rateChange": "{{from}} → {{to}}",
+        "rateKept": "{{from}} bleibt",
+        "values_one": "{{count}} Arbeitswert",
+        "values_other": "{{count}} Arbeitswerte",
+        "categories_one": "{{count}} Kategorie",
+        "categories_other": "{{count}} Kategorien",
+        "onlyCategory": "Nur Kategorie: {{name}}",
+        "onlySearch": "Nur Suche: {{search}}",
+        "needValue": "Gültigen Wert eingeben",
+        "needDate": "„Gültig ab“ ab heute wählen",
+        "needChange": "Keine Änderung ausgewählt",
+        "invalidPercent": "Zahl von -99 bis 1000, ungleich 0",
+        "invalidAmount": "Betrag ungleich 0 eingeben",
+        "withdrawn": "Planung ab {{date}} verworfen",
+        "replacedPlans_one": "{{count}} Planung für dieses Datum wird ersetzt",
+        "replacedPlans_other": "{{count}} Planungen für dieses Datum werden ersetzt"
       },
       "toast": {
         "saved": "Arbeitswert gespeichert",
@@ -2203,7 +2231,6 @@
         "vatIdAt": "UID",
         "vatIdDe": "USt-IdNr.",
         "paymentTermsDays": "Zahlungsziel (Tage)",
-        "paymentTermsText": "Zahlungsbedingungen (Text)",
         "addressStreet": "Straße",
         "addressZip": "Postleitzahl",
         "addressCity": "Ort"
@@ -2259,6 +2286,16 @@
         "hintLabel": "Info zur Versteuerung",
         "info": "Die Zahlung an der ACP-Kasse wird ohne Umsatzsteuer erfasst. Das passt nur, wenn nach vereinbarten Entgelten versteuert wird. Bei Versteuerung nach vereinnahmten Entgelten (§ 20 UStG) kann ACP derzeit nicht die Kasse sein. In der Betriebsart „ACP mit TSE“ nimmt ACP noch keine Bar- oder Kartenzahlungen an."
       },
+      "paymentText": {
+        "infoAria": "Hinweis zum Zahlungstext anzeigen",
+        "info": "Leer: Standardtext in der Belegsprache. {tage} steht im eigenen Text für das Zahlungsziel.",
+        "standard_one": "Zahlbar innerhalb von {{count}} Tag ohne Abzug.",
+        "standard_other": "Zahlbar innerhalb von {{count}} Tagen ohne Abzug.",
+        "standardImmediate": "Zahlbar sofort ohne Abzug.",
+        "conflict_one": "Text nennt {{count}} Tag, Zahlungsziel ist {{term}}.",
+        "conflict_other": "Text nennt {{count}} Tage, Zahlungsziel ist {{term}}."
+      },
+      "oneTaxIdentifier": "Eine der beiden Angaben genügt.",
       "smallAmountLimitInfoAria": "Hinweis zur Grenze",
       "smallAmountLimitInfo": "Bruttobetrag, bis zu dem eine Rechnung ohne Kundendaten geht. Leer gilt die gesetzliche Grenze von {{max}} €; senken ist möglich, erhöhen nicht."
     },
@@ -3142,7 +3179,8 @@
       "snapshotReplacementAccept": "Ich bestätige das Ersetzen",
       "snapshotReplacementReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen",
-      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
+      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}",
+      "notUndoable": "Kann nicht rückgängig gemacht werden."
     },
     "toast": {
       "csvReadFailed": "CSV-Datei konnte nicht gelesen werden",
@@ -3311,7 +3349,10 @@
     },
     "footerStale": {
       "message": "Fußtext enthält noch alte Firmendaten.",
-      "action": "Jetzt anpassen"
+      "action": "Jetzt anpassen",
+      "replace": "Durch aktuelle Angaben ersetzen",
+      "placeholders": "Platzhalter: {firma}, {anschrift}, {uid}",
+      "failed": "Fußtext konnte nicht ersetzt werden."
     },
     "conflict": {
       "message": "Eine andere Sitzung hat neueres Dokumentenbranding gespeichert, während Sie bearbeitet haben. Ihre lokalen Änderungen werden weiterhin hier angezeigt.",
@@ -3468,7 +3509,7 @@
     },
     "quietHours": {
       "title": "Ruhezeiten",
-      "info": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
+      "info": "Keine Push-Nachrichten in dieser Zeit (Ortszeit des Standorts). Danach kommt eine Sammelnachricht; Erledigtes fehlt.",
       "enabled": "Ruhezeiten verwenden",
       "from": "Von",
       "to": "Bis",
@@ -3570,6 +3611,7 @@
       "label": "Bezeichnung",
       "labelPlaceholder": "z. B. Flottennummer",
       "key": "Schlüssel",
+      "interfaces": "Für Schnittstellen",
       "keyPlaceholder": "z. B. flottennummer",
       "type": "Feldtyp",
       "options": "Auswahloptionen (eine pro Zeile)",

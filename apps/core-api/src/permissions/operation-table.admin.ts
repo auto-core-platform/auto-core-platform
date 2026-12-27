@@ -516,6 +516,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DocumentBrandingController.getFooterStatus': op(
+    'document_branding.read',
+    ADMINS,
+    'tenant',
+  ),
+  'DocumentBrandingController.updateFooter': op(
+    'document_branding.confirm',
+    ADMINS,
+    'tenant',
+  ),
   'DocumentBrandingController.saveDraft': op(
     'document_branding.edit',
     ADMINS,

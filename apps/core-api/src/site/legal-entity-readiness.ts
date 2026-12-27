@@ -39,9 +39,6 @@ export function computeSellerReadiness(
   ) {
     missingFields.push('payment_terms_days');
   }
-  if (!entity.payment_terms_text?.trim()) {
-    missingFields.push('payment_terms_text');
-  }
 
   return {
     isReady: missingFields.length === 0,

@@ -81,12 +81,13 @@ function vehicleWhere(
 
 /**
  * Search predicate shared by the cursor and the offset customer list: name words, email, phone,
- * plate and VIN of linked vehicles, and legacy external ids. Always scoped to the tenant.
+ * plate and VIN of linked vehicles, legacy external ids and searchable custom fields (cursor list). Always scoped to the tenant.
  */
 export function buildCustomerSearchWhere(
   tenantId: string,
   search: string,
   legacyEntityIds: string[],
+  customSearch: Prisma.CustomerWhereInput[] = [],
 ): Prisma.CustomerWhereInput {
   const or: Prisma.CustomerWhereInput[] = [nameWhere(search.trim())];
   const phone = phoneWhere(search.trim());
@@ -94,5 +95,6 @@ export function buildCustomerSearchWhere(
   const vehicle = vehicleWhere(tenantId, search.trim());
   if (vehicle) or.push(vehicle);
   if (legacyEntityIds.length) or.push({ id: { in: legacyEntityIds } });
+  or.push(...customSearch);
   return { OR: or };
 }

@@ -1,3 +1,7 @@
+import {
+  bindStatusUpdateMany,
+  guardedStatusUpdate,
+} from '../common/utils/status-transition.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import {
@@ -232,4 +236,38 @@ export function determineReceivedReservationStatus(
   return new Decimal(quantityReceived).gte(new Decimal(quantity))
     ? PartsReservationStatus.STAGED
     : PartsReservationStatus.ORDERED;
+}
+
+/**
+ * The one write of the order header in a receipt or its reversal: `updatedAt` always rises, so one realtime
+ * event goes out per booking (AUT-2508), and the status follows. A second write in the same transaction would
+ * re-check the header's site key, which deadlocks against a holder of the site that waits for the booked stock.
+ */
+export async function writeReceiptHeader(
+  tx: Prisma.TransactionClient,
+  header: {
+    tenantId: string;
+    orderId: string;
+    from: PurchaseOrderStatus;
+    to: PurchaseOrderStatus;
+  },
+): Promise<void> {
+  if (header.from === header.to) {
+    // The write result names the site, so the event goes to the site room.
+    await tx.purchaseOrder.update({
+      where: { id: header.orderId },
+      data: { updatedAt: new Date() },
+      select: { id: true, site_id: true },
+    });
+    return;
+  }
+  await guardedStatusUpdate(bindStatusUpdateMany(tx.purchaseOrder), {
+    id: header.orderId,
+    tenantId: header.tenantId,
+    from: header.from,
+    to: header.to,
+    extraData: { updatedAt: new Date() },
+    conflictMessage:
+      'Purchase order status changed concurrently. Please refresh and try again.',
+  });
 }

@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ImportJob } from "@/api/imports";
+import { changeUiLanguage } from "@/lib/i18n";
+import deSettings from "../../../../../../locales/de/settings.json";
+import enSettings from "../../../../../../locales/en/settings.json";
 
 import { DataImportApplyDialog } from "./data-import-apply-dialog";
 
@@ -81,5 +84,39 @@ describe("DataImportApplyDialog snapshot replacement", () => {
     });
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     expect(screen.getByTestId("disabled-reason")).toBeInTheDocument();
+  });
+});
+
+describe("DataImportApplyDialog undo warning (AUT-3480)", () => {
+  afterEach(() => changeUiLanguage("de"));
+
+  it.each(["PART", "VENDOR", "TYRE_SET"] as const)(
+    "warns before applying a %s import that it cannot be undone",
+    (entityType) => {
+      renderDialog({ entityType });
+      expect(
+        screen.getByText(deSettings.dataImport.confirm.notUndoable),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    "CUSTOMER",
+    "VEHICLE",
+    "SUPPLIER_PRICE_LIST",
+    "LABOR_OPERATION",
+  ] as const)("shows no warning for an undoable %s import", (entityType) => {
+    renderDialog({ entityType });
+    expect(
+      screen.queryByText(deSettings.dataImport.confirm.notUndoable),
+    ).toBeNull();
+  });
+
+  it("warns in English", async () => {
+    await changeUiLanguage("en");
+    renderDialog({ entityType: "PART" });
+    expect(
+      screen.getByText(enSettings.dataImport.confirm.notUndoable),
+    ).toBeInTheDocument();
   });
 });

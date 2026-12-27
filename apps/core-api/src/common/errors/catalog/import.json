@@ -844,6 +844,11 @@
     "de": "Der Nachfolgeartikel wurde nicht gefunden. Bitte prüfen Sie die Artikelnummer oder importieren Sie den Artikel zuerst.",
     "public": true
   },
+  "IMPORT_UNKNOWN_UNIT": {
+    "en": "Unknown unit.",
+    "de": "Unbekannte Einheit.",
+    "public": true
+  },
   "IMPORT_UNKNOWN_VEHICLE": {
     "en": "The vehicle was not found. Check the external vehicle ID or import the vehicle first.",
     "de": "Das Fahrzeug wurde nicht gefunden. Bitte prüfen Sie die externe Fahrzeugnummer oder importieren Sie das Fahrzeug zuerst.",
@@ -1070,6 +1075,21 @@
     "en": "The fixed price is not a valid amount. Leave the field empty if there is none.",
     "de": "Der Festpreis ist kein gültiger Betrag. Ohne Festpreis bitte leer lassen.",
     "public": true
+  },
+  "LABOR_FITMENT_YEAR_ORDER": {
+    "en": "“Model year from” is after “model year to”. Swap or correct the years.",
+    "de": "„Baujahr von“ liegt nach „Baujahr bis“. Bitte die Jahre tauschen oder korrigieren.",
+    "public": false
+  },
+  "LABOR_TIME_ZERO": {
+    "en": "The time is 0, so no labor time is charged. Check the value in the file.",
+    "de": "Die Zeit ist 0, es wird keine Arbeitszeit verrechnet. Bitte den Wert in der Datei prüfen.",
+    "public": false
+  },
+  "LABOR_HOURLY_RATE_ZERO": {
+    "en": "The hourly rate is 0, so the labor costs nothing. Check the value in the file.",
+    "de": "Der Stundensatz ist 0, die Arbeit kostet nichts. Bitte den Wert in der Datei prüfen.",
+    "public": false
   },
   "LABOR_TIME_UNLIKELY": {
     "en": "Unusual time (under 0.05 h or over 20 h). Check the unit: hours, not AW.",

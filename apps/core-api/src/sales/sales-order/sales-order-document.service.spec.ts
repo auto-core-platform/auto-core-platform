@@ -30,6 +30,7 @@ const item = (overrides: Record<string, unknown> = {}) => ({
   line_discount_type: 'PERCENTAGE',
   line_discount_value: d(10),
   picks: [],
+  reservations: [],
   ...overrides,
 });
 
@@ -203,6 +204,42 @@ describe('SalesOrderDocumentService (AUT-3371)', () => {
     expect(text).not.toContain('Montage');
     expect(text).not.toContain('€');
   });
+
+  it.each([
+    { bin: 'fully reserved', need: 5 },
+    { bin: 'partly reserved', need: 3 },
+  ])(
+    'names the bin of the parts the order reserved itself when it is $bin (AUT-3363)',
+    async ({ need }) => {
+      const reserved = item({
+        quantity: d(need),
+        reservations: [
+          {
+            catalog_item_id: 'item-1',
+            location_id: 'loc-R-12',
+            quantity: d(need),
+          },
+        ],
+      });
+      const { service, findStock } = setup(order({ items: [reserved] }));
+      findStock.mockResolvedValue([
+        {
+          ...stockRow('item-1', 'R-12'),
+          quantity_on_hand: d(5),
+          quantity_reserved: d(need),
+        },
+      ]);
+
+      const text = await textOf(
+        (await service.render('order-1', 'pick-list')).pdf,
+      );
+
+      expect(text).toMatch(
+        new RegExp(`R-12\\s+BB-100\\s+Bremsbelag vorne\\s+${need}`),
+      );
+      expect(text).not.toMatch(/–\s+BB-100/);
+    },
+  );
 
   it('loads the default bins of all articles in one query', async () => {
     const { service, findDefaults, findLocation } = setup(order());

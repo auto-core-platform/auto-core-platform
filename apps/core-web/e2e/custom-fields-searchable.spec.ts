@@ -1,11 +1,16 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
-import { createMockVehicleListItem } from "./utils/mock-factories";
+import {
+  createMockCustomer,
+  createMockVehicleListItem,
+} from "./utils/mock-factories";
 import { mockCursorList } from "./utils/cursor-list-mock";
 import { trackErrors } from "./utils/track-errors";
 import { DE_COMMON } from "./helpers/de-common";
 import { DE_VEHICLES } from "./helpers/de-vehicles";
+import { DE_CUSTOMERS } from "./helpers/de-customers";
+import customersDe from "../../../locales/de/customers.json" with { type: "json" };
 import vehiclesDe from "../../../locales/de/vehicles.json" with { type: "json" };
 
 /** AUT-2191: per-field "searchable" and "show as column" options for custom fields. */
@@ -318,3 +323,106 @@ for (const viewport of [
     });
   });
 }
+
+test.describe("Customer custom fields in search (AUT-3527)", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN "Fuhrpark West" is searched in the customer list and in Strg+K THEN the fleet customer is found and the matching field is shown', async ({
+    page,
+  }, testInfo) => {
+    await ambientApis(page);
+    const errors = trackErrors(page);
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"),
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            definition({
+              entity: "CUSTOMER",
+              key: "flotte",
+              label: "Flotte",
+              searchable: true,
+            }),
+          ]),
+        }),
+    );
+    const fleet = {
+      ...createMockCustomer({
+        id: "cust-fleet",
+        first_name: "Erika",
+        last_name: "Musterfrau",
+      }),
+      custom_fields: { flotte: "Fuhrpark West" },
+    };
+    const other = createMockCustomer({
+      id: "cust-other",
+      first_name: "Otto",
+      last_name: "Beispiel",
+    });
+    await mockCursorList(page, {
+      path: "/api/customers",
+      rows: [fleet, other],
+      // The server matches the searchable field; the mock does the same.
+      filterRows: (rows, params) =>
+        params.get("search") === "Fuhrpark West" ? [fleet] : rows,
+    });
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/search/stream"),
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/x-ndjson",
+          body: `${JSON.stringify({
+            type: "customer",
+            results: [
+              {
+                type: "customer",
+                id: "cust-fleet",
+                title: "Erika Musterfrau",
+                subtitle: "Flotte: Fuhrpark West",
+                href: "/customers/cust-fleet",
+                score: 0.5,
+              },
+            ],
+          })}\n`,
+        }),
+    );
+
+    await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate(
+      "/customers",
+    );
+    await page
+      .getByPlaceholder(customersDe.list.searchPlaceholder)
+      .fill("Fuhrpark West");
+    await expect(page.getByText("Otto Beispiel")).toHaveCount(0);
+    await expect(
+      page.getByText("Flotte: Fuhrpark West").first(),
+    ).toBeVisible();
+    await testInfo.attach("customer-list-custom-field-hit-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    await page.keyboard.press("ControlOrMeta+k");
+    const input = page.getByPlaceholder("Teile, Kunden, Fahrzeuge, Aufträge…");
+    await input.fill("Fuhrpark West");
+    await expect(
+      page.getByRole("option", { name: /Flotte: Fuhrpark West/ }),
+    ).toBeVisible();
+    await testInfo.attach("global-search-customer-field-hit-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    // Unmocked shell requests log "Failed to load resource"; every other console error counts.
+    expect(
+      errors.filter(
+        (error) =>
+          !error.startsWith("console: Failed to load resource") &&
+          (/^(console|pageerror):/.test(error) ||
+            /\/api\/(customers|custom-fields|search)/.test(error)),
+      ),
+    ).toEqual([]);
+  });
+});

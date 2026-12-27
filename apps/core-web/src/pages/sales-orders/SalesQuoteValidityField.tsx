@@ -23,7 +23,7 @@ export function SalesQuoteValidityField({
       control={form.control}
       name="quote_valid_until"
       render={({ field }) => (
-        <FormItem className="mt-4 max-w-56">
+        <FormItem className="max-w-56">
           <FormLabel>
             {t('orders.quote.validUntil')} <span className="text-destructive" aria-hidden="true">*</span>
           </FormLabel>

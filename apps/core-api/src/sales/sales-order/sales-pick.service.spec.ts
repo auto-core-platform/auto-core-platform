@@ -11,6 +11,7 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
     };
     const invoicedOrder = { ...openOrder, invoice: { id: 'invoice-1' } };
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       salesOrder: {
         findFirst: jest
           .fn()
@@ -23,6 +24,7 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
           catalog_item_id: 'cat-1',
           quantity: 3,
         }),
+        findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
@@ -40,6 +42,7 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
       {} as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      {} as never,
     );
 
     const attempt = service.pick({
@@ -66,11 +69,13 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
     catalog_item_id: string | null;
   }) => {
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       salesOrder: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'order-1',
           status: SalesOrderStatus.IN_PROGRESS,
           invoice: null,
+          items: [],
         }),
       },
       salesOrderItem: {
@@ -78,6 +83,9 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       salesOrderItemPick: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrderItemReservation: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     };
     const prisma = {
       $transaction: jest.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
@@ -91,6 +99,7 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
       {} as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      {} as never,
     );
     return { service, tx, stockMove };
   };
@@ -156,6 +165,7 @@ describe('SalesPickService.findScope (AUT-3356)', () => {
       {} as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { resolveSiteId: jest.fn().mockResolvedValue(siteId) } as never,
+      {} as never,
     );
 
   it('returns the tenant and the active site', async () => {
