@@ -86,6 +86,8 @@ describe('sales order print menu (AUT-3371)', () => {
   it.each([
     ['cancelled', 'SALES', { status: 'CANCELLED' }],
     ['without lines', 'SALES', { items: [] }],
+    ['still a quote', 'SALES', { status: 'QUOTE' }],
+    ['a rejected quote', 'SALES', { status: 'QUOTE_REJECTED' }],
     ['opened by a mechanic', 'TECH', {}],
   ] as const)('WHEN the order is %s THEN there is no print button', (_name, role, overrides) => {
     mocks.access = accessForRole(role)

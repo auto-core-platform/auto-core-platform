@@ -313,7 +313,10 @@ export class VehiclePurchaseReversalService {
       include: { vehicle: true },
     });
     if (!purchase) {
-      throw new NotFoundException(`Vehicle purchase ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_NOT_FOUND',
+        message: `Vehicle purchase ${id} not found`,
+      });
     }
     return purchase;
   }

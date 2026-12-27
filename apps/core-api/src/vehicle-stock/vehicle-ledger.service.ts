@@ -93,7 +93,10 @@ export class VehicleLedgerService {
       },
     });
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${input.vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${input.vehicleId} not found`,
+      });
     }
 
     const entry = await db.vehicleLedgerEntry.create({

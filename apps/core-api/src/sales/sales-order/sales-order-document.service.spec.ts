@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -382,6 +383,15 @@ describe('SalesOrderDocumentService (AUT-3371)', () => {
     await expect(
       rejected(order({ status: 'CANCELLED' }), kind),
     ).resolves.toMatchObject({ code: 'SALES_ORDER_CANCELLED' });
+  });
+
+  it.each(KINDS)('refuses the %s of a quote (AUT-3370)', async (kind) => {
+    const error = await setup(order({ status: 'QUOTE' }))
+      .service.render('order-1', kind)
+      .catch((e: unknown) => e);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'SALES_QUOTE_NOT_ORDER',
+    });
   });
 
   it('refuses the pick list of an invoiced order', async () => {

@@ -9,7 +9,7 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
       status: SalesOrderStatus.CONFIRMED,
       invoice: null,
     };
-    const invoicedOrder = { ...openOrder, invoice: { id: 'invoice-1' } };
+    const invoicedOrder = { ...openOrder, invoice: { status: 'ISSUED' } };
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       salesOrder: {

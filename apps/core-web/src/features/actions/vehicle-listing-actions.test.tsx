@@ -44,6 +44,8 @@ vi.mock('@/api/vehicle-stock', () => ({
 }))
 vi.mock('@/api/vehicle-listing', () => ({
   vehicleListingKeys: { detail: () => ['listing'] },
+  useVehicleListingPriceHistory: () => ({ data: [], isError: false }),
+  listingPriceCheckQuery: () => ({ queryKey: ['price-check'], queryFn: async () => [] }),
   useVehicleListing: () => ({
     isSuccess: true,
     refetch: vi.fn(),

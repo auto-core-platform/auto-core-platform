@@ -52,6 +52,13 @@ function ReportTableCell({ cell, align }: { cell: ReportCell; align?: 'right' })
 
 export type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string; detail?: string; detailTitle?: string }
 
+/** A card without a target (no right to open it) is plain content, not a dead button. */
+function CardBody({ onClick, children }: { onClick: (() => void) | undefined; children: ReactNode }) {
+  const className = 'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left'
+  if (!onClick) return <div className={className}>{children}</div>
+  return <button type="button" className={className} onClick={onClick}>{children}</button>
+}
+
 /** Phone (below md, like DataTable list mode): one tappable card per row, so vehicle and key figures are visible without sideways scrolling. */
 function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; loading: boolean; onRowClick?: (index: number) => void }) {
   if (loading) return <div className="space-y-2" aria-hidden="true">{[0, 1, 2].map((key) => <div key={key} className="h-14 animate-pulse rounded-md border bg-muted/40" />)}</div>
@@ -59,7 +66,7 @@ function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; load
     <ul className="divide-y rounded-md border" data-report-cards="true">
       {cards.map((card, index) => (
         <li key={`${card.title}-${card.subtitle}-${index}`}>
-          <button type="button" className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left" onClick={() => onRowClick?.(index)}>
+          <CardBody onClick={onRowClick ? () => onRowClick(index) : undefined}>
             <span className="min-w-0 flex-1">
               <span className="block break-words font-medium">{card.title}</span>
               <span className="block break-words text-sm text-muted-foreground">{card.subtitle}</span>
@@ -69,7 +76,7 @@ function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; load
               <span className="block font-medium">{card.trailing}</span>
               <span className="block text-sm text-muted-foreground">{card.trailingSub}</span>
             </span>
-          </button>
+          </CardBody>
         </li>
       ))}
     </ul>

@@ -337,6 +337,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'site',
     ['site_membership'],
   ),
+  'StockTransferController.update': op(
+    'stock.transfer.create',
+    BACK_OFFICE,
+    'site',
+    ['site_membership'],
+  ),
   'StockTransferController.approve': op(
     'stock.transfer.approve',
     ADMINS,

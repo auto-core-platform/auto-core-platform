@@ -33,6 +33,7 @@ import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderOpenFindings, OrderWai
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
+import { OrderStockTransfers } from "./components/OrderStockTransfers";
 import { OrderLoading, OrderUnavailable } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopNoteCard } from "./components/WorkshopNoteCard";
@@ -208,6 +209,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />
+              <OrderStockTransfers orderId={order.id} />
               <OrderPartLinePalette order={order} isLocked={isLocked} />
               <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
             </>

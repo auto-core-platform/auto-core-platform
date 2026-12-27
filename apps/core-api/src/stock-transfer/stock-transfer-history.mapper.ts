@@ -1,5 +1,9 @@
 import type { StockTransferStatus } from '@prisma/client';
 import { resolveActorLabel } from '../common/utils/actor-label.js';
+import type {
+  StockTransferEventKind,
+  StockTransferEventPayload,
+} from './stock-transfer-events.js';
 
 export type StockTransferHistoryKind =
   | 'REQUESTED'
@@ -11,13 +15,16 @@ export type StockTransferHistoryKind =
   | 'RETURN_ANNOUNCED'
   | 'RETURN_BLOCKED'
   | 'RETURNED'
-  | 'LOST';
+  | 'LOST'
+  | StockTransferEventKind;
 
 export interface StockTransferHistoryLine {
   sku: string | null;
   name: string | null;
   quantity: string;
   binCode: string | null;
+  /** AUT-3553: the quantity before an edit of the request. */
+  previousQuantity?: string;
 }
 
 export interface StockTransferHistoryEvent {
@@ -28,6 +35,10 @@ export interface StockTransferHistoryEvent {
   actorName: string | null;
   reason: string | null;
   lines: StockTransferHistoryLine[];
+  /** AUT-3553: header fields an edit changed. */
+  changedFields?: StockTransferEventPayload['changedFields'];
+  /** AUT-3553: the follow-up transfer of a partial shipment, or the one it follows. */
+  relatedTransfer?: StockTransferEventPayload['relatedTransfer'];
 }
 
 export interface HistoryTransfer {
@@ -167,6 +178,31 @@ function settlementGroups(
   return [...groups.values()];
 }
 
+/** AUT-3553: edits and partial shipments are written as their own audit entries. */
+function transferEvents(
+  audit: readonly HistoryAuditRow[],
+  nameById: (id: string | null) => string | null,
+): StockTransferHistoryEvent[] {
+  return audit
+    .flatMap((row) => {
+      const payload = (
+        row.after as { transferEvent?: StockTransferEventPayload } | null
+      )?.transferEvent;
+      return payload ? [{ row, payload }] : [];
+    })
+    .map(({ row, payload }, index) => ({
+      // No database ID in the response (AUT-1681).
+      id: `${payload.kind.toLowerCase()}-${index}`,
+      kind: payload.kind,
+      occurredAt: row.occurred_at,
+      actorName: nameById(row.actor_user_id),
+      reason: null,
+      lines: payload.lines.map((line) => ({ ...line, binCode: null })),
+      changedFields: payload.changedFields,
+      relatedTransfer: payload.relatedTransfer,
+    }));
+}
+
 /** A step without audit row is still shown when the transfer state proves it happened. */
 function hasUndatedStep(
   transfer: HistoryTransfer,
@@ -239,6 +275,7 @@ export function buildStockTransferHistory(
     });
   };
   fromAudit('APPROVED', transfer.approved_by_user_id, null);
+  events.push(...transferEvents(audit, nameById));
 
   const groups = settlementGroups(transfer, ledger, includeSourceBin);
   const shippedGroups = groups.filter((group) => group.kind === 'SHIPPED');

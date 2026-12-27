@@ -14,6 +14,7 @@ import {
   type Prisma,
   PurchaseOrderStatus,
 } from '@prisma/client';
+import { assertNotSalesQuote } from '../helpers/sales-quote.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { resolveCustomerDocumentLanguage } from '../../common/i18n/customer-document-language.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
@@ -159,6 +160,7 @@ export class CounterPickupService {
     const tenantId = await this.tenantContext.getTenantId();
     const order = await this.findOrder(tenantId, orderId);
     const free = await this.freeStock(tenantId, [order]);
+    assertNotSalesQuote(order.status);
     if (
       order.status === SalesOrderStatus.CANCELLED ||
       order.status === SalesOrderStatus.INVOICED ||

@@ -1,5 +1,5 @@
-import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import type { AtpService } from '../inventory/atp.service.js';
+import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { InventoryCountCostService } from '../inventory-count/inventory-count-cost.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
@@ -10,6 +10,8 @@ import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import { StockTransferClarificationService } from './stock-transfer-clarification.service.js';
 import { StockTransferCommandService } from './stock-transfer-command.service.js';
 import { StockTransferCommitService } from './stock-transfer-commit.service.js';
+import { StockTransferEditService } from './stock-transfer-edit.service.js';
+import { StockTransferRemainderService } from './stock-transfer-remainder.service.js';
 import { StockTransferLedgerPostingService } from './stock-transfer-ledger-posting.service.js';
 import { StockTransferMutationService } from './stock-transfer-mutation.service.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
@@ -29,6 +31,7 @@ export function wireStockTransferServiceForUnitTest(
   mutationService: StockTransferMutationService;
   acceptReturnService: StockTransferAcceptReturnService;
   clarificationService: StockTransferClarificationService;
+  editService: StockTransferEditService;
 } {
   const accessService = new StockTransferAccessService(prisma, tenantContext);
   const queryService = new StockTransferQueryService(prisma, accessService);
@@ -48,6 +51,19 @@ export function wireStockTransferServiceForUnitTest(
     realtimeService,
     notificationOutbox,
   );
+  const remainderService = new StockTransferRemainderService(
+    tenantContext,
+    queryService,
+    commitService,
+    atpService,
+  );
+  const editService = new StockTransferEditService(
+    tenantContext,
+    accessService,
+    queryService,
+    siteLockService,
+    commitService,
+  );
   const mutationService = new StockTransferMutationService(
     accessService,
     queryService,
@@ -55,6 +71,7 @@ export function wireStockTransferServiceForUnitTest(
     ledgerPostingService,
     commandService,
     commitService,
+    remainderService,
     atpService,
   );
   const acceptReturnService = new StockTransferAcceptReturnService(
@@ -78,5 +95,6 @@ export function wireStockTransferServiceForUnitTest(
     mutationService,
     acceptReturnService,
     clarificationService,
+    editService,
   };
 }

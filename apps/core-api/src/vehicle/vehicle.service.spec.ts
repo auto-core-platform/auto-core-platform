@@ -28,7 +28,7 @@ describe('VehicleService', () => {
       updateMany: jest.Mock;
       findFirstOrThrow: jest.Mock;
     };
-    customer: { findFirst: jest.Mock };
+    customer: { findFirst: jest.Mock; findMany: jest.Mock };
     brand: { findFirst: jest.Mock };
     vehicleMakeAlias: { findFirst: jest.Mock };
     externalIdMapping: { findMany: jest.Mock };
@@ -39,7 +39,8 @@ describe('VehicleService', () => {
       count: jest.Mock;
     };
     salesOrder: { findMany: jest.Mock };
-    invoice: { count: jest.Mock };
+    invoice: { count: jest.Mock; findMany: jest.Mock };
+    legacyDocument: { findMany: jest.Mock };
     pickerlContactLog: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -55,7 +56,10 @@ describe('VehicleService', () => {
         updateMany: jest.fn(),
         findFirstOrThrow: jest.fn(),
       },
-      customer: { findFirst: jest.fn() },
+      customer: {
+        findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       brand: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
@@ -69,7 +73,11 @@ describe('VehicleService', () => {
         count: jest.fn().mockResolvedValue(0),
       },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      invoice: { count: jest.fn().mockResolvedValue(0) },
+      invoice: {
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
       pickerlContactLog: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(),
     };
@@ -360,6 +368,7 @@ describe('VehicleService', () => {
       open_notices: [],
       open_sales_orders: [],
       open_workshop_orders: [],
+      other_customers: [],
       workshop_orders_meta: expect.objectContaining({ totalCount: 0 }),
       invoices_meta: expect.objectContaining({ totalCount: 0 }),
       pickerl_due: expect.objectContaining({
@@ -532,7 +541,7 @@ describe('VehicleService', () => {
       const salesArgs = prisma.salesOrder.findMany.mock.calls[0][0];
       expect(salesArgs.where).toEqual({
         ...siteScoped,
-        status: { notIn: ['INVOICED', 'CANCELLED'] },
+        status: { notIn: ['INVOICED', 'CANCELLED', 'QUOTE_REJECTED'] },
       });
       expect(salesArgs).not.toHaveProperty('take');
     });

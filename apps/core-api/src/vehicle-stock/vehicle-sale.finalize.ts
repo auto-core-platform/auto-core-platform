@@ -86,7 +86,10 @@ export async function findSaleForFinalize(
     },
   });
   if (!sale) {
-    throw new NotFoundException(`Vehicle sale ${id} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_SALE_NOT_FOUND',
+      message: `Vehicle sale ${id} not found`,
+    });
   }
   return sale;
 }
@@ -130,7 +133,10 @@ export async function findLockedDraftForFinalize(
     },
   });
   if (!lockedSale) {
-    throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_STATE_CHANGED',
+      message: SALE_STATE_CHANGED_MESSAGE,
+    });
   }
   return lockedSale;
 }
@@ -194,9 +200,10 @@ export async function assignInvoiceNumber(
     data: { invoice_number: invoiceNumber },
   });
   if (invoiceNumberUpdate.count !== 1) {
-    throw new ConflictException(
-      'Invoice was already transitioned by another request',
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_INVOICE_CHANGED',
+      message: 'Invoice was already transitioned by another request',
+    });
   }
   return invoiceNumber;
 }

@@ -154,15 +154,19 @@ export function assertSeller(dto: {
   customer_id?: string | null;
 }): void {
   if (dto.seller_type === VehiclePurchaseSellerType.VENDOR && !dto.vendor_id) {
-    throw new BadRequestException('vendor_id is required for vendor purchases');
+    throw new BadRequestException({
+      code: 'VEHICLE_PURCHASE_VENDOR_REQUIRED',
+      message: 'vendor_id is required for vendor purchases',
+    });
   }
   if (
     dto.seller_type === VehiclePurchaseSellerType.CUSTOMER &&
     !dto.customer_id
   ) {
-    throw new BadRequestException(
-      'customer_id is required for private purchases',
-    );
+    throw new BadRequestException({
+      code: 'VEHICLE_PURCHASE_CUSTOMER_REQUIRED',
+      message: 'customer_id is required for private purchases',
+    });
   }
 }
 
@@ -175,9 +179,10 @@ export function validateRetargetingLot(
     loc.site_id !== targetSiteId ||
     loc.type !== LocationType.vehicle_lot
   ) {
-    throw new UnprocessableEntityException(
-      'Destination lot must belong to target site',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_PURCHASE_LOT_SITE_MISMATCH',
+      message: 'Destination lot must belong to target site',
+    });
   }
 }
 
@@ -188,11 +193,16 @@ export function assertDraftUpdatePreconditions(
 ): void {
   if (purchase.status !== VehiclePurchaseStatus.DRAFT) {
     if (isRetargeting) {
-      throw new UnprocessableEntityException(
-        'Vehicle purchase site can only be changed while in DRAFT status',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_PURCHASE_SITE_LOCKED',
+        message:
+          'Vehicle purchase site can only be changed while in DRAFT status',
+      });
     }
-    throw new ConflictException('Only DRAFT purchases can be updated');
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_NOT_DRAFT',
+      message: 'Only DRAFT purchases can be updated',
+    });
   }
 
   if (
@@ -200,9 +210,10 @@ export function assertDraftUpdatePreconditions(
     purchase.site_id &&
     dto.expectedSiteId !== purchase.site_id
   ) {
-    throw new ConflictException(
-      'Vehicle purchase site changed concurrently. Please refresh.',
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_CHANGED',
+      message: 'Vehicle purchase site changed concurrently. Please refresh.',
+    });
   }
 }
 
@@ -368,9 +379,10 @@ export async function linkPurchaseToVehicleHelper(
     },
   });
   if (linkedPurchase.count === 0) {
-    throw new ConflictException(
-      'Vehicle purchase changed while receiving; please retry',
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_CHANGED',
+      message: 'Vehicle purchase changed while receiving; please retry',
+    });
   }
 
   const receivedPurchase = await params.tx.vehiclePurchase.findFirst({
@@ -381,9 +393,10 @@ export async function linkPurchaseToVehicleHelper(
     },
   });
   if (!receivedPurchase) {
-    throw new NotFoundException(
-      `Vehicle purchase ${params.purchaseId} not found`,
-    );
+    throw new NotFoundException({
+      code: 'VEHICLE_PURCHASE_NOT_FOUND',
+      message: `Vehicle purchase ${params.purchaseId} not found`,
+    });
   }
   return receivedPurchase;
 }
@@ -599,11 +612,16 @@ export async function executeDraftUpdateTx(
 
   if (updated.count === 0) {
     if (params.isRetargeting) {
-      throw new ConflictException(
-        'Vehicle purchase state or site changed concurrently. Please refresh.',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_PURCHASE_CHANGED',
+        message:
+          'Vehicle purchase state or site changed concurrently. Please refresh.',
+      });
     }
-    throw new ConflictException('Only DRAFT purchases can be updated');
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_NOT_DRAFT',
+      message: 'Only DRAFT purchases can be updated',
+    });
   }
 
   return params.tx.vehiclePurchase.findFirst({
@@ -631,9 +649,10 @@ export async function validateRetargetingSiteAndLot(
   );
 
   if (!locationId) {
-    throw new UnprocessableEntityException(
-      'Destination lot must belong to target site',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_PURCHASE_LOT_SITE_MISMATCH',
+      message: 'Destination lot must belong to target site',
+    });
   }
 
   const loc = await prisma.storageLocation.findFirst({
@@ -689,9 +708,10 @@ export async function resolveReceiveLocationIdHelper(
   purchase: { site_id: string | null; location_id: string | null },
 ): Promise<string | null> {
   if (!purchase.site_id) {
-    throw new UnprocessableEntityException(
-      'Vehicle purchase site ownership is required before receipt',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_PURCHASE_SITE_REQUIRED',
+      message: 'Vehicle purchase site ownership is required before receipt',
+    });
   }
 
   const requestedLot = purchase.location_id
@@ -707,9 +727,10 @@ export async function resolveReceiveLocationIdHelper(
       })
     : null;
   if (purchase.location_id && !requestedLot) {
-    throw new UnprocessableEntityException(
-      'Vehicle purchase location must be a vehicle lot on its site',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_PURCHASE_LOT_INVALID',
+      message: 'Vehicle purchase location must be a vehicle lot on its site',
+    });
   }
   if (requestedLot) {
     return requestedLot.id;
@@ -727,9 +748,10 @@ export async function resolveReceiveLocationIdHelper(
     orderBy: [{ is_system: 'asc' }, { code: 'asc' }],
   });
   if (!defaultLot) {
-    throw new UnprocessableEntityException(
-      'A vehicle lot is required before receiving the purchase',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_PURCHASE_LOT_REQUIRED',
+      message: 'A vehicle lot is required before receiving the purchase',
+    });
   }
   return defaultLot.id;
 }
@@ -753,14 +775,20 @@ export async function validatePurchaseForReceiptHelper(
     },
   });
   if (guarded.count === 0) {
-    throw new ConflictException('Purchase is not in DRAFT status');
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_NOT_DRAFT',
+      message: 'Purchase is not in DRAFT status',
+    });
   }
 
   const purchase = await tx.vehiclePurchase.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
   });
   if (!purchase) {
-    throw new NotFoundException(`Vehicle purchase ${id} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_PURCHASE_NOT_FOUND',
+      message: `Vehicle purchase ${id} not found`,
+    });
   }
   return purchase;
 }
@@ -889,9 +917,10 @@ export function assertValidCreateLocation(
   siteId: string,
 ): void {
   if (!loc || loc.site_id !== siteId || loc.type !== LocationType.vehicle_lot) {
-    throw new UnprocessableEntityException(
-      'Location does not belong to the active site',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_STOCK_LOCATION_SITE_MISMATCH',
+      message: 'Location does not belong to the active site',
+    });
   }
 }
 
@@ -901,15 +930,23 @@ export function assertCanDeletePurchase(
   id: string,
 ): void {
   if (!purchase) {
-    throw new NotFoundException(`Vehicle purchase ${id} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_PURCHASE_NOT_FOUND',
+      message: `Vehicle purchase ${id} not found`,
+    });
   }
   if (purchase.status !== VehiclePurchaseStatus.DRAFT) {
-    throw new ConflictException('Only DRAFT purchases can be deleted');
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_DELETE_NOT_DRAFT',
+      message: 'Only DRAFT purchases can be deleted',
+    });
   }
   if (ledgerCount > 0) {
-    throw new ConflictException(
-      'Vehicle purchase cannot be deleted because ledger entries exist',
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_HAS_LEDGER_ENTRIES',
+      message:
+        'Vehicle purchase cannot be deleted because ledger entries exist',
+    });
   }
 }
 
@@ -994,7 +1031,10 @@ export async function executeReceivePurchaseTx(
     select: { site_id: true },
   });
   if (!draft) {
-    throw new NotFoundException(`Vehicle purchase ${params.id} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_PURCHASE_NOT_FOUND',
+      message: `Vehicle purchase ${params.id} not found`,
+    });
   }
   const persistedSiteId = assertPersistedSiteId(
     draft.site_id,
@@ -1082,7 +1122,10 @@ export async function executeCancelDraftPurchase(
     data: { status: VehiclePurchaseStatus.CANCELLED },
   });
   if (result.count === 0) {
-    throw new ConflictException('Only DRAFT purchases can be cancelled');
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_CANCEL_NOT_DRAFT',
+      message: 'Only DRAFT purchases can be cancelled',
+    });
   }
 }
 
@@ -1095,7 +1138,10 @@ export async function executeDeleteDraftPurchase(
     where: { id, tenant_id: tenantId, status: VehiclePurchaseStatus.DRAFT },
   });
   if (result.count === 0) {
-    throw new ConflictException('Only DRAFT purchases can be deleted');
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_DELETE_NOT_DRAFT',
+      message: 'Only DRAFT purchases can be deleted',
+    });
   }
 }
 
@@ -1223,7 +1269,10 @@ export async function executeFindOnePurchase(
     include: { customer: true },
   });
   if (!purchase) {
-    throw new NotFoundException(`Vehicle purchase ${id} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_PURCHASE_NOT_FOUND',
+      message: `Vehicle purchase ${id} not found`,
+    });
   }
   return purchase;
 }

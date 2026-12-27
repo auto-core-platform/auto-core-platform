@@ -187,6 +187,9 @@ export async function seedUiAuditSales(
 }
 
 const ORDER_STATUS_RANK: Record<SalesOrderStatus, number> = {
+  // The seed creates no quotes (AUT-3370).
+  QUOTE: -1,
+  QUOTE_REJECTED: -1,
   DRAFT: 0,
   CONFIRMED: 1,
   IN_PROGRESS: 2,

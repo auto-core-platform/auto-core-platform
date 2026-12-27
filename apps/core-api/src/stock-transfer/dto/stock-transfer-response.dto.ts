@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { StockTransferReturnReason, StockTransferStatus } from '@prisma/client';
 
 export class StockTransferLineBinAvailabilityDto {
@@ -132,6 +132,26 @@ export class StockTransferLineResponseDto {
   availableByBin!: StockTransferLineBinAvailabilityDto[] | null;
 }
 
+export class StockTransferJobReservationDto {
+  @ApiProperty()
+  workshopOrderId!: string;
+
+  @ApiProperty({ example: 'WO-1001' })
+  workshopOrderNumber!: string;
+
+  @ApiProperty({ example: '1' })
+  reservedQty!: string;
+
+  @ApiProperty({
+    type: String,
+    enum: ['CANCELLED', 'INVOICED'],
+    nullable: true,
+    description:
+      'Set when the order is cancelled or invoiced: nothing was reserved.',
+  })
+  skipped!: 'CANCELLED' | 'INVOICED' | null;
+}
+
 export class StockTransferResponseDto {
   @ApiProperty()
   id!: string;
@@ -198,6 +218,14 @@ export class StockTransferResponseDto {
   @ApiProperty({ type: String, nullable: true, example: 'WO-1001' })
   workshopOrderNumber!: string | null;
 
+  @ApiPropertyOptional({
+    type: StockTransferJobReservationDto,
+    nullable: true,
+    description:
+      'Only in the answer of a receive: what was reserved for the workshop order of the transfer.',
+  })
+  jobReservation?: StockTransferJobReservationDto | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 
@@ -235,6 +263,19 @@ export class StockTransferHistoryLineDto {
       'Source bin of a shipped or returned quantity; source-site members only.',
   })
   binCode!: string | null;
+
+  @ApiPropertyOptional({
+    description: 'CHANGED only: the quantity before the edit.',
+  })
+  previousQuantity?: string;
+}
+
+export class StockTransferHistoryRelatedDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ example: 'TR-2030-0002' })
+  number!: string;
 }
 
 export class StockTransferHistoryEventDto {
@@ -253,6 +294,10 @@ export class StockTransferHistoryEventDto {
       'RETURN_BLOCKED',
       'RETURNED',
       'LOST',
+      'CHANGED',
+      'REMAINDER_LATER',
+      'REMAINDER_DROPPED',
+      'FOLLOW_UP_OF',
     ],
   })
   kind!: string;
@@ -273,4 +318,13 @@ export class StockTransferHistoryEventDto {
 
   @ApiProperty({ type: [StockTransferHistoryLineDto] })
   lines!: StockTransferHistoryLineDto[];
+
+  @ApiPropertyOptional({
+    enum: ['note', 'neededBy', 'workshopOrder'],
+    isArray: true,
+  })
+  changedFields?: string[];
+
+  @ApiPropertyOptional({ type: StockTransferHistoryRelatedDto })
+  relatedTransfer?: StockTransferHistoryRelatedDto;
 }

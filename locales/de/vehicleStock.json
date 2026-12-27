@@ -51,9 +51,18 @@
     "draftAgeToday": "heute angelegt",
     "draftStale": "Aufräumen",
     "draftDelete": "Entwurf löschen",
-    "reservationExpiredFilter": "Reservierung abgelaufen"
+    "reservationExpiredFilter": "Reservierung abgelaufen",
+    "tradeInPending": "Inzahlungnahme offen"
   },
   "stockDetail": {
+    "sold": {
+      "line": "Verkauft am {{date}} an {{name}}",
+      "sale": "Verkauf {{number}}",
+      "invoice": "Rechnung {{number}}",
+      "vehicleFile": "Fahrzeugakte",
+      "grossProfit": "Rohertrag (netto)",
+      "untilSale": "bis zum Verkauf"
+    },
     "keyFigures": "Eckdaten",
     "price": "Verkaufspreis",
     "setPrice": "Preis im Inserat setzen",
@@ -288,7 +297,8 @@
       "confirm": "Steuerfall speichern",
       "confirmed": "Steuerfall gespeichert",
       "confirmFailed": "Steuerfall nicht gespeichert",
-      "unanswered": "Steuerfall offen: vor dem Verkauf speichern."
+      "unanswered": "Steuerfall offen: vor dem Verkauf speichern.",
+      "reasonUnsaved": "Steuerfall zuerst speichern"
     },
     "opening": {
       "badge": "Anfangsbestand",
@@ -536,7 +546,10 @@
         "error": "Speichern fehlgeschlagen"
       },
       "agreedCondition": "Vereinbarter Zustand (optional)",
-      "validUntil": "Bewertung gültig bis (optional)"
+      "validUntil": "Bewertung gültig bis (optional)",
+      "bookIn": "{{vehicle}} einbuchen",
+      "openPurchase": "Ankauf öffnen",
+      "removeBooked": "Nimmt das Auto auch aus dem Bestand."
     },
     "confirm": {
       "title": "Rechnung ausstellen?",
@@ -816,6 +829,10 @@
     "siteAll": "Alle meine Standorte",
     "scopeAll": "Alle Standorte",
     "scopeSite": "Standort: {{name}}",
+    "siteCompany": "Alle Standorte von {{name}}",
+    "scopeCompany": "Firma: {{name}}",
+    "companyTotals": "Summen je Firma",
+    "csvCompany": "Firma",
     "sortBy": "Sortieren nach {{column}}",
     "searchLabel": "Fahrzeug suchen",
     "searchPlaceholder": "Kennzeichen, FIN, Marke",
@@ -845,6 +862,20 @@
     "lateCostRow": "Kosten-Nachtrag zu {{invoice}}"
   },
   "listing": {
+    "price": {
+      "lastChanged": "Preis zuletzt geändert am {{date}} von {{name}}",
+      "history": "Preisverlauf",
+      "historyFailed": "Preisverlauf nicht geladen",
+      "unknownUser": "unbekannt",
+      "noPrice": "kein Preis",
+      "confirmTitle": "Preis ändern?",
+      "largeChange": "Änderung über 20 %: {{from}} → {{to}}",
+      "belowCost": "Preis unter Einstand",
+      "belowFloor": "Preis unter der Untergrenze",
+      "confirm": "Preis speichern",
+      "cancel": "Abbrechen",
+      "checkFailed": "Preis nicht geprüft und nicht gespeichert"
+    },
     "title": "Inserat bearbeiten",
     "backToStock": "Zurück zum Fahrzeugbestand",
     "loading": "Inserat wird geladen…",
@@ -1067,13 +1098,21 @@
       "resolution": "Wählen, was mit der Anzahlung passiert.",
       "bankOnly": "Nur Überweisung möglich.",
       "receipt": "Belegnummer der Kassa fehlt.",
-      "payBackMethod": "Wählen, wie zurückgezahlt wird."
+      "payBackMethod": "Wählen, wie zurückgezahlt wird.",
+      "untilPast": "Datum liegt in der Vergangenheit."
     },
     "bankOnly": "Kassa aktiv: vorerst nur Überweisung.",
     "payBackMethod": "Wie zurückgezahlt?",
     "payBackMethods": {
       "BANK_TRANSFER": "Überweisung",
       "CASH": "Kassa"
+    },
+    "expiredSale": {
+      "title": "Reservierung abgelaufen",
+      "question_one": "Reservierung für {{name}} ist seit {{count}} Tag abgelaufen. Aufheben und verkaufen?",
+      "question_other": "Reservierung für {{name}} ist seit {{count}} Tagen abgelaufen. Aufheben und verkaufen?",
+      "action": "Aufheben und verkaufen",
+      "pending": "Reservierung für {{name}} zuerst aufheben."
     }
   },
   "vehiclePhotos": {

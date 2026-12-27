@@ -125,3 +125,53 @@ describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
     await waitFor(() => expect(read()['vehicleStockReports.bucketAll']).toBe(false))
   })
 })
+
+const marginRow = {
+  id: 's1', vehicle_id: 'v1', sale_number: 'VS-1', make: 'Audi', model: 'A4', year: 2020, buyer_name: 'Erika Beispiel',
+  seller_name: null, inventory_role: 'USED', invoice_id: 'i1', invoice_number: 'RE-1', invoice_date: '2026-07-01T00:00:00.000Z',
+  sale_price: '200.00', cost_basis_snapshot: '100.00', gross_margin_eur: '100.00', gross_margin_percent: '50.00',
+  days_to_sell: 10, margin_taxed: false, site_id: null,
+}
+
+describe('VehicleStockReportsPage as ACCOUNTING (AUT-3609)', () => {
+  afterEach(cleanup)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ACCOUNTING'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeRole: 'ACCOUNTING' } } as unknown as ReturnType<typeof useAuthSession>)
+    const meta = { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 }
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
+      data: { data: [ageRow], meta, summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+      data: { data: [marginRow], meta, totals: { count: 1, gross_margin_total: '100.00', gross_margin_average: '100.00' } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+  })
+
+  it('WHEN the stock age tab opens THEN cost and export show, the vehicle is text and no stock button leads away', async () => {
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [ageRow] as never, capped: false })
+    renderPage()
+    expect(screen.getByRole('cell', { name: 'Audi A4 (2020)' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Audi A4 (2020)' })).not.toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: /100,00/ })).toBeInTheDocument()
+    expect(document.querySelector('[data-action-id="vehicleStockReports.stock"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(downloadCsv).mock.calls[0][0]).toContain('100,00')
+  })
+
+  it('WHEN the margin tab opens THEN sale and invoice link, the vehicle is text, no seller filter, export works', async () => {
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockMarginRows).mockResolvedValue({ rows: [marginRow] as never, capped: false })
+    renderPage('/vehicle-stock/reports?tab=margin')
+    expect(screen.getByRole('tab', { name: 'Rohertrag' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('link', { name: 'VS-1' })).toHaveAttribute('href', '/vehicle-stock/sales/s1')
+    expect(screen.getByRole('link', { name: 'RE-1' })).toHaveAttribute('href', '/sales/invoices/i1')
+    expect(screen.queryByRole('link', { name: 'Audi A4 (2020)' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Verkäufer', { selector: 'label' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(downloadCsv).mock.calls[0][0]).toContain('VS-1')
+  })
+})
