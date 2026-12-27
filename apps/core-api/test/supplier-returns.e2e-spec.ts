@@ -51,7 +51,7 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
 
   const db = () => createTenantAwarePrisma(prisma, tenant.tenantId);
   const call = (
-    method: 'get' | 'post' | 'put',
+    method: 'get' | 'post' | 'put' | 'patch',
     path: string,
     bearer: string = token,
   ) =>
