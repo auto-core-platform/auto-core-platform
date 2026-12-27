@@ -1243,6 +1243,8 @@
       "unitCostRequired": "Enter the purchase cost for the marked lines",
       "amountUnreadableBlocked": "Fix the invalid amount, then save again",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
+      "applyPaymentTerm": "Apply payment term: {{date}}",
+      "applyPaymentTermAction": "Apply payment term",
       "lineLimit": {
         "qty": "Quantity too large (max. {{max}})",
         "unitCost": "Price too high (max. {{max}})",

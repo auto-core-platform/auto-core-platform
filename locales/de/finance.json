@@ -1243,6 +1243,8 @@
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "applyPaymentTerm": "Zahlungsziel übernehmen: {{date}}",
+      "applyPaymentTermAction": "Zahlungsziel übernehmen",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",
