@@ -94,7 +94,7 @@ test('WHEN a 0 % draft is finalized without an accounting mapping THEN the saved
 
   await confirmFinalize(page)
 
-  const message = deSales.finalize.mappingIncompleteLine.replace('{{line}}', '1').replace('{{taxRate}}', '0.00')
+  const message = deSales.finalize.mappingIncompleteLine.replace('{{line}}', '1').replace('{{taxRate}}', '0 %')
   await expect(page.getByRole('alertdialog').getByText(message)).toBeVisible()
   expect(patches.at(-1)?.items?.[0]?.taxRate).toBe(0)
   expect(unexpected).toEqual([])

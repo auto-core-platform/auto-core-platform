@@ -39,6 +39,8 @@ type SalesOrderListResponse = {
     }
 }
 
+export type WalkInSale = components['schemas']['WalkInSaleResponseDto']
+
 type SalesOrderMutationPayload = Record<string, unknown>
 
 const SALES_ORDER_LIST_URL = {
@@ -93,6 +95,18 @@ export function useSalesOrder(id: string, options?: { live?: boolean }) {
 /** A changed order moves what is short, ready, or waits for a decision at the counter. */
 function refreshCounterParts(queryClient: QueryClient) {
     void queryClient.invalidateQueries({ queryKey: counterPartKeys.all })
+}
+
+/** AUT-3368: the walk-in customer of the tenant and the gross limit at the active site. */
+export function useWalkInSale() {
+    return useMutation({
+        mutationKey: [...salesOrderKeys.all, 'walk-in'],
+        mutationFn: async () => {
+            const response = await fetchWithAuth('/api/sales-orders/walk-in-customer', { method: 'POST' })
+            await throwIfSalesResponseNotOk(response, i18n.t('common:documentSave.error'))
+            return response.json() as Promise<WalkInSale>
+        },
+    })
 }
 
 export function useCreateSalesOrder() {
@@ -231,7 +245,8 @@ export function useAdvanceSalesOrderStatus() {
     })
 }
 
-export type CreateInvoiceFromOrderRequest = string | { orderId: string; creditLimitReason: string }
+/** `partial` bills only what is in stock and moves the rest to a follow-up order (AUT-3373). */
+export type CreateInvoiceFromOrderRequest = string | { orderId: string; creditLimitReason?: string; partial?: boolean }
 
 export function useCreateInvoiceFromOrder() {
     const queryClient = useQueryClient()
@@ -240,8 +255,9 @@ export function useCreateInvoiceFromOrder() {
         mutationKey: [...invoiceKeys.all, 'create-from-order'],
         // AUT-4520: the object form repeats a create that was refused above the credit limit, with the reason.
         mutationFn: async (request: CreateInvoiceFromOrderRequest) => {
-            const { orderId, creditLimitReason } = typeof request === 'string' ? { orderId: request, creditLimitReason: undefined } : request
-            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/create-invoice`, {
+            const { orderId, creditLimitReason, partial } = typeof request === 'string' ? { orderId: request } : request
+            const route = partial ? 'create-partial-invoice' : 'create-invoice'
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/${route}`, {
                 method: 'POST',
                 ...(creditLimitReason
                     ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ creditLimitReason }) }
@@ -252,6 +268,10 @@ export function useCreateInvoiceFromOrder() {
         },
         onSuccess: (_invoice, request) => {
             const orderId = typeof request === 'string' ? request : request.orderId
+            // AUT-3373: a split changes the total and adds an order; patching the one row is not enough.
+            if (typeof request !== 'string' && request.partial) {
+                void queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
+            }
             queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
             refreshCounterParts(queryClient)
             // Not awaited: the invoice confirmation must not wait for the extra status read.

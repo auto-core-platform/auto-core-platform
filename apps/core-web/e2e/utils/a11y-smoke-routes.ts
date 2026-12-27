@@ -175,6 +175,8 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         items: [],
         notes: null,
       });
+      // AUT-3376: the detail page offers the vehicles of the order's customer (the factory default).
+      await mockApi(page, '/api/customers/cust-123', createMockCustomerDetailResponse({ id: 'cust-123' }));
     },
     ready: titleReady('SO-2026-0901'),
   },
@@ -399,6 +401,16 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     mock: async (page) => {
       await mockShellApis(page);
       await mockApi(page, '/api/vendors', createMockListResponse([createMockVendor({ id: VENDOR_ID })]));
+      await mockApi(page, '/api/inventory/locations', []);
+    },
+    ready: titleReady(),
+  },
+  {
+    name: 'receive delivery',
+    path: A11Y_SMOKE_PATHS_BY_NAME['receive delivery'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/purchase-deliveries/vendors', [{ id: VENDOR_ID, name: 'Nordstern', openOrders: 2 }]);
       await mockApi(page, '/api/inventory/locations', []);
     },
     ready: titleReady(),

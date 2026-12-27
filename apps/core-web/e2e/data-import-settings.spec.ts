@@ -616,9 +616,13 @@ test('AUT-2967: an admin imports a German open-item file through the wizard; an 
 })
 
 test.describe('Data import settings wizard', () => {
-  test('happy path: dry-run and apply (mocked API)', async ({ page }) => {
+  test('happy path: rows with errors are left out after confirming (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const flowErrors = trackFlowErrors(page)
     await installSettingsShellMocks(page)
-    const { getApplyCount } = await installImportMocks(page, {})
+    const { getApplyCount } = await installImportMocks(page, {
+      job: createMockImportJob({ totals: { rows: 4, create: 2, update: 0, skip: 0, error: 2 } }),
+    })
 
     const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
     await corePage.navigate('/settings/data-import')
@@ -639,11 +643,18 @@ test.describe('Data import settings wizard', () => {
 
     await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
     await expect(
-      page.getByText(DE_SETTINGS.dataImport.dryRun.totals.error.replace('{{value}}', '1')),
+      page.getByText(DE_SETTINGS.dataImport.dryRun.totals.error.replace('{{value}}', '2')),
     ).toBeVisible()
 
-    await page.getByLabel(DE_SETTINGS.dataImport.dryRun.maxErrors).fill('1')
-    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    const apply = page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.importRows.replace('{{value}}', '2').replace('{{total}}', '4') })
+    await apply.click()
+    await expect(
+      page.getByText(DE_SETTINGS.dataImport.confirm.skippedErrors_other.replace('{{value}}', '2')),
+    ).toBeVisible()
+    await testInfo.attach('data-import-apply-skipped-errors-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await page
       .getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm })
       .dblclick()
@@ -653,6 +664,10 @@ test.describe('Data import settings wizard', () => {
     })
     await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
     expect(getApplyCount()).toBe(1)
+    await expect(apply).toHaveCount(0)
+    await expect(page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport })).toHaveCount(0)
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
   })
 
   test('AUT-4313: the dry run names unimported columns, a kept block and a missing block reason (375px)', async ({ page }, testInfo) => {
@@ -922,8 +937,7 @@ test.describe('Data import settings wizard', () => {
     })
     await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
     await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
-    await page.getByLabel(DE_SETTINGS.dataImport.dryRun.maxErrors).fill('1')
-    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.importRows.replace('{{value}}', '1').replace('{{total}}', '2') }).click()
     await page.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm }).click()
 
     const dialog = page.getByRole('alertdialog')
@@ -1119,8 +1133,7 @@ test.describe('Data import settings wizard', () => {
       contentType: 'image/png',
     })
 
-    await page.getByLabel(DE_SETTINGS.dataImport.dryRun.maxErrors).fill('1')
-    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.importRows.replace('{{value}}', '1').replace('{{total}}', '2') }).click()
     await page.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm }).click()
     await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible({
       timeout: 15_000,

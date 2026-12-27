@@ -1,3 +1,4 @@
+import { assertInvoiceRecipient } from './invoice-recipient.js';
 import {
   BadRequestException,
   Injectable,
@@ -59,7 +60,6 @@ import {
   assertBrandingWriterEnabled,
   assertCommitmentContextMatches,
   assertAtHighValueBusinessRecipientUid,
-  assertCustomerComplete,
   assertOwnershipUnchanged,
   assertSourceOwnershipMatchesIdentity,
   assertSupportedTaxProfile,
@@ -268,7 +268,7 @@ export class InvoiceSnapshotCommitService {
       ownership.legalEntityId,
       invoice.customer,
     );
-    assertCustomerComplete(invoice.customer);
+    assertInvoiceRecipient(seller, invoice);
     assertAtHighValueBusinessRecipientUid({
       seller,
       customer: invoice.customer,

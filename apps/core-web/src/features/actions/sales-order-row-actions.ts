@@ -1,8 +1,10 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ArrowRight, Ban, FileText, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, Ban, FileText, PackageCheck, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 
-import type { SalesOrder } from '@/api/types'
+import { can } from '@/access/access'
+import type { Invoice, SalesOrder } from '@/api/types'
+import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
@@ -14,6 +16,7 @@ import {
   isSalesOrderCancellable,
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
+import { canCreateInvoiceCreditNote } from './invoice-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 
@@ -25,6 +28,7 @@ export type SalesOrderRowActionContext = {
   t: TFunction<'sales'>
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
+  onCreatePartialInvoice?: (order: SalesOrder) => void
   onAdvanceStatus?: (orderId: string, status: SalesOrder['status']) => void | Promise<void>
   /** Opens the cancel dialog; without it the detail page opens it from the link. */
   onCancel?: (order: SalesOrder) => void
@@ -101,6 +105,31 @@ export function createSalesOrderInvoiceAction(
   }
 }
 
+/** Bills what is in stock; the rest moves to a linked follow-up order (AUT-3373). */
+export function createSalesOrderPartialInvoiceAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCreatePartialInvoice'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderCreatePartialInvoice,
+    kind: 'run',
+    label: t('orders.detail.partial.action'),
+    icon: PackageCheck,
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: (order) =>
+      !isSalesOrderClosed(order) && !order.invoice && order.items.some((item) => Boolean(item.catalog_item_id)),
+    confirm: {
+      title: t('orders.detail.partial.title'),
+      description: t('orders.detail.partial.confirm'),
+      confirmLabel: t('orders.detail.createInvoice'),
+      cancelLabel: t('shared.cancel'),
+    },
+    run: (order, { onCreatePartialInvoice, navigate }) => {
+      if (onCreatePartialInvoice) onCreatePartialInvoice(order)
+      else handOffInvoiceDraft(order, navigate, true)
+    },
+  }
+}
+
 export function createSalesOrderReleasePicksAction(
   t: TFunction<'sales'>,
 ): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'onReleasePicks'>> {
@@ -141,6 +170,32 @@ export function createSalesOrderCancelAction(
   }
 }
 
+/** The order's invoice as far as a return needs it; `coverageStatus` is unknown until the credit notes loaded. */
+export type SalesOrderReturnRecord = {
+  id: string
+  invoice?: Invoice
+  coverageStatus?: InvoiceCreditContextResponseDto['coverageStatus']
+}
+
+/** AUT-3380: a return is a credit note, so it opens the credit-note dialog on the order's invoice. */
+export function createSalesOrderReturnAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderReturnRecord, Pick<SalesOrderRowActionContext, 'navigate'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderReturn,
+    kind: 'navigate',
+    label: t('orders.detail.return'),
+    icon: Undo2,
+    isAllowed: (access) => can(access, 'credit_note.create'),
+    isEnabled: ({ invoice, coverageStatus }) =>
+      invoice !== undefined && coverageStatus !== undefined && canCreateInvoiceCreditNote({ ...invoice, coverageStatus }),
+    run: ({ invoice }, { navigate }) => {
+      if (!invoice) return
+      navigate(buildActionDialogHref(salesOrderInvoiceHref(invoice), ENTITY_ACTION_IDS.invoiceCreateCreditNote))
+    },
+  }
+}
+
 /** Resets the picking of one order line (the record is the line). */
 export function createSalesOrderLineReleasePicksAction(
   t: TFunction<'sales'>,
@@ -170,6 +225,7 @@ export function createSalesOrderRowActions(
   return [
     createSalesOrderAdvanceStatusAction(t),
     createSalesOrderInvoiceAction(t),
+    createSalesOrderPartialInvoiceAction(t),
     createSalesOrderReleasePicksAction(t),
     createSalesOrderCancelAction(t),
     {

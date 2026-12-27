@@ -151,7 +151,7 @@ test.describe('Legal entities seller settings', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.legalEntities })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Example GmbH' })).toBeVisible();
-    await expect(page.getByText(/^Unvollständig: \d+ Angaben? fehl(?:t|en)$/).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: DE_SETTINGS.legalEntities.table.invoiceDataMissing })).toBeVisible();
 
     await page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.vatIdAt).fill('ATU12345678');
     await page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.paymentTermsDays).fill('14');
@@ -859,6 +859,9 @@ test.describe('Legal entities seller settings', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
       );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
       await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([first, second]) });
       });
@@ -1098,20 +1101,27 @@ test.describe('Legal entity list readiness vs status', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(createMockAccountingProfile({ legal_entity_id: entity.id, tenant_id: entity.tenant_id })),
+          body: JSON.stringify(
+            createMockAccountingProfile({
+              legal_entity_id: entity.id,
+              tenant_id: entity.tenant_id,
+              mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
+              issuance_unmapped_tax_rates: [],
+            }),
+          ),
         }),
       );
     }
     await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities');
   }
 
-  test('WHEN an active entity has missing invoice data THEN readiness shows Unvollständig with count and status Aktiv (DE 1280)', async ({
+  test('WHEN an active entity has missing invoice data THEN readiness names the missing invoice data and status Aktiv (DE 1280)', async ({
     page,
   }, testInfo) => {
     const problems = trackErrors(page);
     await openList(page);
     const incomplete = page.getByRole('row', { name: /Unvollstaendig GmbH/ });
-    await expect(incomplete.getByText('Unvollständig: 3 Angaben fehlen')).toBeVisible();
+    await expect(incomplete.getByRole('link', { name: DE_SETTINGS.legalEntities.table.invoiceDataMissing })).toBeVisible();
     await expect(incomplete.getByText('Aktiv', { exact: true })).toBeVisible();
     await expect(incomplete.getByText('Inaktiv', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('row', { name: /Bereit GmbH/ }).getByText('Bereit', { exact: true })).toBeVisible();
@@ -1123,15 +1133,110 @@ test.describe('Legal entity list readiness vs status', () => {
     expect(problems).toEqual([]);
   });
 
-  test('WHEN the list renders on a phone THEN cards show Unvollständig and Aktiv (DE 375)', async ({ page }, testInfo) => {
+  test('WHEN the list renders on a phone THEN cards show the missing invoice data and Aktiv (DE 375)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await openList(page);
     const card = page.getByRole('listitem').filter({ hasText: 'Unvollstaendig GmbH' });
-    await expect(card.getByText('Unvollständig: 3 Angaben fehlen')).toBeVisible();
+    await expect(card.getByRole('link', { name: DE_SETTINGS.legalEntities.table.invoiceDataMissing })).toBeVisible();
     await expect(card.getByText('Aktiv', { exact: true })).toBeVisible();
     await testInfo.attach('legal-entities-list-readiness-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+});
+
+test.describe('Take over accounting mappings (AUT-3399)', () => {
+  test('WHEN the mappings are taken over from the first company THEN the second one is Bereit (DE 375)', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const problems = trackErrors(page);
+    const ready = { is_ready: true, missing_fields: [] };
+    const entities = [
+      createMockLegalEntity({ id: 'le-first', name: 'Default Workshop', country_iso: 'AT', seller_readiness: ready }),
+      createMockLegalEntity({ id: 'le-second', name: 'Zweite GmbH', country_iso: 'AT', seller_readiness: ready }),
+    ];
+    const rule = {
+      sourceCategoryKey: 'labor',
+      sourceCategoryLabel: 'Arbeit',
+      taxMode: 'STANDARD' as const,
+      taxRate: '20.00',
+      revenueAccount: '4000',
+      taxTreatment: 'automatic' as const,
+      buKey: null,
+    };
+    const profileOf = (id: string) =>
+      createMockAccountingProfile({ legal_entity_id: id, profile_code: 'ACP-BMD-AT-EUR-1' });
+    const first = {
+      ...profileOf('le-first'),
+      account_length: 4,
+      default_debtor_account: '2000',
+      advisor_number: '1111',
+      mapping_rules: [rule],
+      mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
+      issuance_unmapped_tax_rates: [] as string[],
+    };
+    let second = {
+      ...profileOf('le-second'),
+      account_length: null as number | null,
+      default_debtor_account: null as string | null,
+      advisor_number: null as string | null,
+      mapping_rules: [] as (typeof rule)[],
+      mapping_readiness: {
+        is_ready: false,
+        missing_fields: ['account_length', 'default_debtor_account', 'mapping_rules'],
+        unmapped_categories: ['labor'],
+      },
+    };
+    const patches: Record<string, unknown>[] = [];
+
+    await mockCommonSettingsApi(page);
+    const mocks: Array<[string, unknown]> = [
+      ['/api/saved-views', []],
+      ['/api/legal-entities/le-first/document-branding', BRANDING],
+      ['/api/legal-entities/le-second/document-branding', BRANDING],
+      ['/api/legal-entities', entities],
+      ['/api/legal-entities/le-first/accounting-profile', first],
+      ['/api/finance/accounting-exports', createMockListResponse([])],
+    ];
+    for (const [path, body] of mocks) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities/le-second/accounting-profile'), (route) => {
+      if (route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        patches.push(body);
+        second = {
+          ...second,
+          version: second.version + 1,
+          account_length: body.accountLength as number,
+          default_debtor_account: body.defaultDebtorAccount as string,
+          mapping_rules: body.mappingRules as (typeof rule)[],
+          mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
+          issuance_unmapped_tax_rates: [],
+        };
+      }
+      return route.fulfill({ json: second });
+    });
+
+    await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities');
+    const card = page.getByRole('listitem').filter({ hasText: 'Zweite GmbH' });
+    await card.getByRole('link', { name: DE_SETTINGS.legalEntities.table.accountingMissing }).click();
+    await expect(page).toHaveURL(/legalEntityId=le-second/);
+    const copy = page.getByRole('button', {
+      name: DE_SETTINGS.legalEntities.profile.copy.action.replace('{{name}}', 'Default Workshop'),
+    });
+    await copy.click();
+    await expect(copy).toHaveCount(0);
+    expect(patches.at(-1)).toMatchObject({ accountLength: 4, defaultDebtorAccount: '2000', advisorNumber: '' });
+
+    await page.goBack();
+    await expect(card.getByText(DE_SETTINGS.legalEntities.table.readyBadge, { exact: true })).toBeVisible();
+    await testInfo.attach('legal-entity-mappings-taken-over-ready-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 
+import { createCopyAccountingMappingsActions } from '../accounting-profile-actions'
 import { createAccountingExportWithdrawAction } from '../accounting-export-actions'
 import {
   createAutosignConnectionActions,
@@ -37,4 +38,5 @@ export const registeredSettingsActions = () => [
   ...Object.values(createPlatformTenantMemberActions(tPlatform)),
   ...createWorkshopHolidayRowActions(tSettings),
   createStorageLocationPrintLabelAction(tSettings),
+  ...createCopyAccountingMappingsActions(tSettings, []),
 ]

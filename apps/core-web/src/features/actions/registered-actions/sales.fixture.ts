@@ -22,11 +22,13 @@ import {
 import {
   createSalesOrderFinishAction,
   createSalesOrderRemoveLineAction,
+  createSalesOrderChangeCustomerAction,
   createSalesOrderRetrySaveAction,
   createSalesOrderSaveOwnChangesAction,
 } from '../page-control-actions'
 import {
   createSalesOrderLineReleasePicksAction,
+  createSalesOrderReturnAction,
   createSalesOrderRowActions,
 } from '../sales-order-row-actions'
 import { createSalesOrderPrintActions } from '../sales-order-print-actions'
@@ -48,7 +50,9 @@ export const registeredSalesActions = () => [
   createSalesOrderBillToAction(t),
   createSalesOrderFinishAction(t),
   createSalesOrderLineReleasePicksAction(t),
+  createSalesOrderReturnAction(t),
   createSalesOrderRemoveLineAction(t),
+  createSalesOrderChangeCustomerAction(t),
   createSalesOrderRetrySaveAction(t),
   ...createSalesOrderRowActions(t),
   ...createSalesOrderPrintActions(t),

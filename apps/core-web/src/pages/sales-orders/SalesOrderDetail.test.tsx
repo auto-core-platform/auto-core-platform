@@ -109,6 +109,28 @@ describe('SalesOrderDetail create invoice', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
   })
 
+  it.each([
+    ['a named customer', false],
+    ['the walk-in customer', true],
+  ])('offers exactly one way to change %s (AUT-3376)', (_name, walkIn) => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: { ...baseOrder, customer: { ...baseOrder.customer, is_walk_in: walkIn } },
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(Boolean(screen.queryByRole('button', { name: deSales.orders.detail.changeCustomer }))).toBe(!walkIn)
+    expect(Boolean(screen.queryByRole('button', { name: deSales.orders.walkIn.companyInvoice }))).toBe(walkIn)
+  })
+
   it('disables create invoice with a reason for an order without items (AUT-1630)', () => {
     asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
       data: { ...baseOrder, items: [] },

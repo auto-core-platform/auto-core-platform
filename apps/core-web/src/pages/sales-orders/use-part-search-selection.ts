@@ -73,6 +73,8 @@ export function usePartSearchSelection({
     hits,
     freeLineOffered,
     reset,
+    /** Takes the unambiguous hit of `text` once its result is there, as an early Enter does. */
+    takeWhenFound: setWaitingFor,
     commandProps: {
       ...firstHit,
       // Resting the mouse over an entry must not change what Enter takes.

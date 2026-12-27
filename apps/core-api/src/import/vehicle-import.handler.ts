@@ -13,10 +13,12 @@ import {
 import type { DryRunRowResult } from './import.types.js';
 import { applyVehicleImportRow } from './vehicle-import-apply.row.js';
 import { planVehicleDryRun } from './vehicle-import.dry-run.js';
+import { FilePlateIndex } from './vehicle-import-plate-warnings.js';
 
 /** Vehicle imports. Rows are written one at a time, like customer imports. */
 export class VehicleImportHandler implements ImportTypeHandler {
   readonly entityType = ImportEntityType.VEHICLE;
+  private readonly plateIndex = new FilePlateIndex();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -32,7 +34,7 @@ export class VehicleImportHandler implements ImportTypeHandler {
     input: ImportDryRunInput,
     parsed: ParsedCsv,
   ): Promise<DryRunRowResult[]> {
-    return planVehicleDryRun(this.prisma, input, parsed);
+    return planVehicleDryRun(this.prisma, input, parsed, this.plateIndex);
   }
 
   prepareApply(): Promise<ImportApplyPreparation> {

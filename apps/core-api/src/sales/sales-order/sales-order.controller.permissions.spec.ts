@@ -11,6 +11,11 @@ type Route = { handler: string; method: string; path: string };
 
 const WRITES: Route[] = [
   { handler: 'create', method: 'POST', path: '/api/sales-orders' },
+  {
+    handler: 'walkInSale',
+    method: 'POST',
+    path: '/api/sales-orders/walk-in-customer',
+  },
   { handler: 'update', method: 'PATCH', path: '/api/sales-orders/o1' },
   { handler: 'remove', method: 'DELETE', path: '/api/sales-orders/o1' },
   { handler: 'cancel', method: 'POST', path: '/api/sales-orders/o1/cancel' },
@@ -18,6 +23,11 @@ const WRITES: Route[] = [
     handler: 'createInvoice',
     method: 'POST',
     path: '/api/sales-orders/o1/create-invoice',
+  },
+  {
+    handler: 'createPartialInvoice',
+    method: 'POST',
+    path: '/api/sales-orders/o1/create-partial-invoice',
   },
   {
     handler: 'releasePicks',
@@ -83,6 +93,12 @@ describe('SalesOrderController permissions (AUT-1614)', () => {
     expect([...routed].sort()).toEqual([...classified].sort());
   });
 
+  it('gates the partial invoice exactly like create invoice (AUT-3373)', () => {
+    expect(
+      OPERATION_TABLE['SalesOrderController.createPartialInvoice'],
+    ).toEqual(OPERATION_TABLE['SalesOrderController.createInvoice']);
+  });
+
   it.each(WRITES.map((r) => [r.handler, r] as const))(
     'denies ACCOUNTING on %s with 403',
     async (_name, route) => {
@@ -91,6 +107,16 @@ describe('SalesOrderController permissions (AUT-1614)', () => {
       );
     },
   );
+
+  it('denies TECH the walk-in customer with 403 (AUT-3368)', async () => {
+    await expect(
+      canActivate('TECH', {
+        handler: 'walkInSale',
+        method: 'POST',
+        path: '/api/sales-orders/walk-in-customer',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
 
   it.each(['ACCOUNTING', 'TECH'])(
     'denies %s on the order part search with 403 (AUT-3362)',

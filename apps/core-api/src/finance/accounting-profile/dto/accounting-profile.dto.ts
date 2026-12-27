@@ -724,4 +724,11 @@ export class AccountingProfileResponseDto {
 
   @ApiProperty({ type: AccountingProfileReadinessDto })
   mapping_readiness!: AccountingProfileReadinessDto;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Tax rates an invoice of this country could carry that the profile cannot book (e.g. "13.00"). Empty when every invoice line can be issued.',
+  })
+  issuance_unmapped_tax_rates!: string[];
 }

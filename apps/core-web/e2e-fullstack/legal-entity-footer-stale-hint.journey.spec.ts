@@ -40,7 +40,7 @@ for (const viewport of [
       await gotoWithReadySession(page, '/settings/legal-entities')
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const footerField = page.locator('#brand-footer-text')
-      const invoiceData = page.getByRole('link', { name: 'Rechnungsdaten' })
+      const invoiceData = page.getByRole('link', { name: 'Rechnungsdaten', exact: true })
       const branding = page.getByRole('link', { name: 'Briefpapier' })
 
       // Seller data and a footer that was composed from it.

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -7,15 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
+import type { Customer, SalesOrderItem } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
@@ -29,18 +27,21 @@ import {
   lineNetAmount,
   type SalesOrderForm,
 } from './sales-order-form'
-import { SalesOrderVehicleField } from './SalesOrderVehicleField'
 import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
+import type { PartSearchHandle } from './use-part-search-opening'
+import { LineQuantityInput } from './LineQuantityInput'
+import { lineQuantityId } from './sales-order-counter-entry'
+import { useCounterEntry } from './useCounterEntry'
 import { priceNoteFor, usePartLinePrices, type StoredPriceReasons } from './usePartLinePrices'
 import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
 import { LaborLineMark } from './LaborLineMark'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
-import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
+import type { PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
@@ -52,9 +53,9 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
-import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
-import { SalesOrderCreatePayerBlock } from './SalesOrderCreatePayerBlock'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
+import { useSalesOrderRecipient } from './useSalesOrderRecipient'
+import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
@@ -129,6 +130,7 @@ function LineRow({
   stock,
   sku,
   priceNote,
+  onNextPart,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
@@ -140,6 +142,7 @@ function LineRow({
   /** Part number of the picked part, shown once under the description. */
   sku?: string
   priceNote: PriceNoteProps
+  onNextPart: (scanned?: string) => void
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -202,7 +205,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-quantity`} at={at}>{t('orders.create.columns.qty')}</CardLabel>
-              <LineDecimalInput {...field} kind="qty" onValueChange={field.onChange} id={`${id}-quantity`} aria-label={fieldLabel('qty')} className="min-h-11" error={errorText('quantity')} />
+              <LineQuantityInput {...field} onValueChange={field.onChange} onNextPart={onNextPart} id={lineQuantityId(index)} aria-label={fieldLabel('qty')} className="min-h-11" error={errorText('quantity')} />
             </>
           )}
         />
@@ -345,6 +348,7 @@ export function SalesOrderLinesCard({
   siteId,
   orderId,
   storedReasons,
+  searchRef,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -357,6 +361,7 @@ export function SalesOrderLinesCard({
   orderId?: string
   /** Price group of stored lines, by line id. */
   storedReasons?: StoredPriceReasons
+  searchRef?: RefObject<PartSearchHandle | null>
 }) {
   const { t } = useTranslation('sales')
   const { fields, append } = lines
@@ -372,26 +377,16 @@ export function SalesOrderLinesCard({
   // Net of every line after its discount, so the footer matches the totals the API stores.
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
 
-  const [addedSkus, setSkus] = useState<Record<string, string>>({})
-  // Stored part numbers follow the order: another person's new line brings its own.
-  const skus = { ...initialSkus, ...addedSkus }
-
-  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems)
-
   const prices = usePartLinePrices(form)
 
-  const addItem = (item: InventoryItem) => {
-    rememberPart(item)
-    setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
-    append({
-      catalog_item_id: item.id,
-      description: item.name,
-      quantity: 1,
-      unit_price: Number(item.price),
-      price_source: 'COMMON_PRICE',
-      ...EMPTY_LINE_DISCOUNT,
-    })
-  }
+  const { partSearch, addPart, openNext, skus, stocks } = useCounterEntry({
+    form,
+    append,
+    initialSkus,
+    siteId,
+    storedItems: picks?.storedItems,
+    searchRef,
+  })
 
   const addFreeLine = (description: string) =>
     append(
@@ -409,7 +404,7 @@ export function SalesOrderLinesCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch orderId={orderId} onPick={addItem} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
+        <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>
@@ -441,6 +436,7 @@ export function SalesOrderLinesCard({
                 stock={stocks.get(item.catalog_item_id ?? '')}
                 sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
                 priceNote={priceNoteFor(items[index], prices, storedReasons)}
+                onNextPart={openNext}
               />
             ))
           )}
@@ -490,6 +486,7 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
+  const partSearch = useRef<PartSearchHandle>(null)
   const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
   const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(
@@ -507,17 +504,12 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
+  const { chooseCustomer, walkIn, doneReason } = useSalesOrderRecipient(form, hold, preselectedCustomer, setSelectedCustomer)
+
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
     if (hold.release()) void handleDone().finally(hold.hold)
-  }, !hold.reason)
-
-  useEffect(() => {
-    if (preselectedCustomer) {
-      setSelectedCustomer(preselectedCustomer)
-      form.setValue('customer_id', preselectedCustomer.id, { shouldDirty: true })
-    }
-  }, [preselectedCustomer, form])
+  }, !doneReason)
 
   return (
     <div className="space-y-6">
@@ -541,38 +533,22 @@ export default function SalesOrderCreate() {
             <CardHeader>
               <CardTitle>{t('orders.create.customerDetails')}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <FormField
-                control={form.control}
-                name="customer_id"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel id="order-create-customer-label">
-                      {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
-                    </FormLabel>
-                    <div ref={customerFieldRef}>
-                      <FormControl>
-                        <CustomerSearch
-                          labelledBy="order-create-customer-label"
-                          quickCreate={QuickCreateCustomer}
-                          value={selectedCustomer}
-                          onChange={(customer) => {
-                            setSelectedCustomer(customer)
-                            block.reset()
-                            field.onChange(customer?.id ?? '')
-                            form.setValue('vehicle_id', '', { shouldDirty: true })
-                            form.clearErrors('customer_id')
-                          }}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage />
-                    <SalesOrderCreateCustomerBlock customer={selectedCustomer} block={block} />
-                  </FormItem>
-                )}
+            <CardContent className="space-y-4">
+              <SalesOrderRecipientFields
+                form={form}
+                walkIn={walkIn}
+                customer={selectedCustomer}
+                onChoose={chooseCustomer}
+                block={block}
+                payerBlock={payer.block}
+                customerFieldRef={customerFieldRef}
+                onCustomerSelected={(customer) => {
+                  // A blocked customer is dealt with first.
+                  if (customer.block_level === 'ALL') return false
+                  partSearch.current?.start()
+                  return true
+                }}
               />
-              <SalesOrderVehicleField form={form} />
-              <SalesOrderCreatePayerBlock customer={selectedCustomer} block={payer.block} />
               <div className="mt-4">
                 <FormField
                   control={form.control}
@@ -591,7 +567,7 @@ export default function SalesOrderCreate() {
             </CardContent>
           </Card>
 
-          <SalesOrderLinesCard form={form} lines={lines} />
+          <SalesOrderLinesCard form={form} lines={lines} searchRef={partSearch} />
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>
@@ -618,9 +594,9 @@ export default function SalesOrderCreate() {
                 showIcon={false}
                 whenUnavailable="disable"
                 className="max-sm:min-h-11"
-                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', hold.reason)}
+                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', doneReason)}
               />
-              <DisabledReason id="sales-order-done-reason" reason={hold.reason} />
+              <DisabledReason id="sales-order-done-reason" reason={doneReason} />
             </div>
           </div>
         </form>
