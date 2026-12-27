@@ -1,3 +1,4 @@
+import { isLegacyOwner } from '@/access/legacy-roles'
 import { type PlatformTenant, type PlatformTenantMember, usePlatformTenantMembers } from '@/api/platform-tenants'
 
 /**
@@ -8,7 +9,7 @@ function withMembers(tenant: PlatformTenant, members: PlatformTenantMember[]): P
   return {
     ...tenant,
     memberCount: Math.max(tenant.memberCount, members.length),
-    hasOwner: tenant.hasOwner || members.some((member) => member.isActive && member.role === 'OWNER'),
+    hasOwner: tenant.hasOwner || members.some((member) => member.isActive && isLegacyOwner(member.role)),
   }
 }
 
