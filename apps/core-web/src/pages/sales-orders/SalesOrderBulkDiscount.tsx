@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
@@ -8,10 +9,23 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { useStableRun } from '@/features/actions/use-stable-run'
-import { parseLineDiscountPercent } from './sales-order-discounts'
+import { parseLineDiscountPercent, withPercentDiscount } from './sales-order-discounts'
+import type { SalesOrderForm } from './sales-order-form'
 
-/** AUT-3381: one input that puts the same percentage on every line (page button and Cmd+K). */
-export function SalesOrderBulkDiscount({ onApply }: { onApply: (percent: number) => void }) {
+/** AUT-3381: one input that puts the same percentage on every line, once there is a line. */
+export function SalesOrderBulkDiscount({ form }: { form: UseFormReturn<SalesOrderForm> }) {
+  if (form.watch('items').length === 0) return null
+  const applyToAll = (percent: number) =>
+    form.setValue(
+      'items',
+      form.getValues('items').map((item) => withPercentDiscount(item, percent)),
+      { shouldDirty: true },
+    )
+  return <DiscountForAllLines onApply={applyToAll} />
+}
+
+/** The input and its action (page button and Cmd+K). */
+function DiscountForAllLines({ onApply }: { onApply: (percent: number) => void }) {
   const { t } = useTranslation('sales')
   const [text, setText] = useState('')
   const percent = parseLineDiscountPercent(text)

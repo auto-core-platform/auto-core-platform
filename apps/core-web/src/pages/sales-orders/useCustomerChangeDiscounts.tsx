@@ -25,10 +25,17 @@ import type { SalesOrderForm } from './sales-order-form'
 export function useCustomerChangeDiscounts(
   form: UseFormReturn<SalesOrderForm>,
   current: Customer | null,
-  apply: (customer: Customer | null) => void,
+  onApplied: (customer: Customer | null) => void,
 ) {
   const { t } = useTranslation('sales')
   const [pending, setPending] = useState<Customer | null>(null)
+
+  const apply = (customer: Customer | null) => {
+    onApplied(customer)
+    form.setValue('customer_id', customer?.id ?? '', { shouldDirty: true })
+    form.setValue('vehicle_id', '', { shouldDirty: true })
+    form.clearErrors('customer_id')
+  }
 
   const change = (next: Customer | null) => {
     if (needsDiscountQuestion(form.getValues('items'), current, next)) setPending(next)

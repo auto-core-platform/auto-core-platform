@@ -73,6 +73,20 @@ function PaymentTermsReadOnly({ days, text, mode, creditLimit, partsDiscount }: 
   )
 }
 
+/** AUT-3381: the parts discount field with its check. */
+function usePartsDiscountField(stored: string | null | undefined) {
+  const { t } = useTranslation('customers')
+  const [value, setValue] = useState(stored ?? '')
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => setValue(stored ?? ''), [stored])
+  const check = () => {
+    const valid = isValidDiscountPercent(value)
+    setError(valid ? null : t('dialog.paymentTerms.errors.percent'))
+    return valid
+  }
+  return { value, setValue, error, check }
+}
+
 /** Field values, checks and save of the editor; the stored values replace them when they change. */
 function usePaymentTermsForm({ customerId, days, text, mode, creditLimit, partsDiscount }: PaymentTermsProps) {
   const { t } = useTranslation('customers')
@@ -81,8 +95,7 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit, partsD
   const [textValue, setTextValue] = useState(text ?? '')
   const [modeValue, setModeValue] = useState<CustomerPaymentMode>(mode ?? 'ON_ACCOUNT')
   const [limitValue, setLimitValue] = useState(creditLimit ?? '')
-  const [discountValue, setDiscountValue] = useState(partsDiscount ?? '')
-  const [discountError, setDiscountError] = useState<string | null>(null)
+  const discount = usePartsDiscountField(partsDiscount)
   const [error, setError] = useState<string | null>(null)
   const [limitError, setLimitError] = useState<string | null>(null)
 
@@ -91,8 +104,7 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit, partsD
     setTextValue(text ?? '')
     setModeValue(mode ?? 'ON_ACCOUNT')
     setLimitValue(creditLimit ?? '')
-    setDiscountValue(partsDiscount ?? '')
-  }, [days, text, mode, creditLimit, partsDiscount])
+  }, [days, text, mode, creditLimit])
 
   const handleSave = async () => {
     const invalid = validatePaymentTermsDays(daysValue)
@@ -111,11 +123,7 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit, partsD
       return
     }
     setLimitError(null)
-    if (!isValidDiscountPercent(discountValue)) {
-      setDiscountError(t('dialog.paymentTerms.errors.percent'))
-      return
-    }
-    setDiscountError(null)
+    if (!discount.check()) return
     try {
       const result = await updateTerms.mutateAsync({
         id: customerId,
@@ -124,7 +132,7 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit, partsD
           payment_terms_text: toPaymentTermsText(textValue, true),
           payment_mode: modeValue,
           credit_limit: toCreditLimit(limitValue, true),
-          parts_discount_percent: toDiscountPercent(discountValue, true),
+          parts_discount_percent: toDiscountPercent(discount.value, true),
         },
         seen: {
           payment_terms_days: days ?? null,
@@ -151,9 +159,7 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit, partsD
     setLimitValue,
     error,
     limitError,
-    discountValue,
-    setDiscountValue,
-    discountError,
+    discount,
     handleSave,
     isSaving: updateTerms.isPending,
   }
@@ -173,7 +179,7 @@ function PaymentTermsEditor(props: PaymentTermsProps) {
   const form = usePaymentTermsForm(props)
   const { daysValue, setDaysValue, textValue, setTextValue, modeValue, setModeValue } = form
   const { limitValue, setLimitValue, error, limitError, handleSave, isSaving } = form
-  const { discountValue, setDiscountValue, discountError } = form
+  const { discount } = form
 
   return (
     <div className="pt-2 border-t space-y-2">
@@ -242,11 +248,11 @@ function PaymentTermsEditor(props: PaymentTermsProps) {
           id="customer-parts-discount"
           inputMode="decimal"
           className="max-sm:h-11"
-          value={discountValue}
-          onChange={(e) => setDiscountValue(e.target.value)}
-          aria-invalid={discountError ? true : undefined}
+          value={discount.value}
+          onChange={(e) => discount.setValue(e.target.value)}
+          aria-invalid={discount.error ? true : undefined}
         />
-        <FieldError message={discountError} />
+        <FieldError message={discount.error} />
       </div>
       <Button
         type="button"

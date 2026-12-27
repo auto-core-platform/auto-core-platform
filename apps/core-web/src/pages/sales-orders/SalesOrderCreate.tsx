@@ -9,12 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
-import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
+import type { InventoryItem, SalesOrderItem } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
@@ -30,8 +29,7 @@ import {
 } from './sales-order-form'
 import { SalesOrderVehicleField } from './SalesOrderVehicleField'
 import { SalesOrderBulkDiscount } from './SalesOrderBulkDiscount'
-import { withPercentDiscount } from './sales-order-discounts'
-import { useCustomerChangeDiscounts } from './useCustomerChangeDiscounts'
+import { useSalesOrderCreateCustomer } from './useSalesOrderCreateCustomer'
 import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -52,7 +50,6 @@ import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButto
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
 import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 
@@ -443,17 +440,7 @@ export function SalesOrderLinesCard({
             ))
           )}
         </div>
-        {fields.length > 0 && (
-          <SalesOrderBulkDiscount
-            onApply={(percent) =>
-              form.setValue(
-                'items',
-                form.getValues('items').map((item) => withPercentDiscount(item, percent)),
-                { shouldDirty: true },
-              )
-            }
-          />
-        )}
+        <SalesOrderBulkDiscount form={form} />
         <DiscountSummary items={items} />
         <OrderTotalsFooter summary={summary} />
       </CardContent>
@@ -486,8 +473,6 @@ export default function SalesOrderCreate() {
   const [searchParams] = useSearchParams()
   const preselectedCustomerId = searchParams.get('customerId')
   const legacyDocNo = searchParams.get('legacyDocNo')
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
-  const { data: preselectedCustomer } = useCustomer(preselectedCustomerId || '')
 
   const form = useForm<SalesOrderForm>({
     defaultValues: {
@@ -498,7 +483,8 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const block = useSalesOrderCreateBlock(selectedCustomer)
+  const customer = useSalesOrderCreateCustomer(form, preselectedCustomerId)
+  const { block } = customer
   const { overridePayload } = block
   const toPayload = useCallback(
     (data: SalesOrderForm) => ({ ...toSalesOrderPayload(data), ...overridePayload() }),
@@ -516,21 +502,6 @@ export default function SalesOrderCreate() {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
     if (block.release()) void handleDone().finally(block.hold)
   }, !block.reason)
-
-  const customerChange = useCustomerChangeDiscounts(form, selectedCustomer, (customer) => {
-    setSelectedCustomer(customer)
-    block.reset()
-    form.setValue('customer_id', customer?.id ?? '', { shouldDirty: true })
-    form.setValue('vehicle_id', '', { shouldDirty: true })
-    form.clearErrors('customer_id')
-  })
-
-  useEffect(() => {
-    if (preselectedCustomer) {
-      setSelectedCustomer(preselectedCustomer)
-      form.setValue('customer_id', preselectedCustomer.id, { shouldDirty: true })
-    }
-  }, [preselectedCustomer, form])
 
   return (
     <div className="space-y-6">
@@ -567,13 +538,13 @@ export default function SalesOrderCreate() {
                       <FormControl>
                         <CustomerSearch
                           labelledBy="order-create-customer-label"
-                          value={selectedCustomer}
-                          onChange={customerChange.change}
+                          value={customer.selected}
+                          onChange={customer.change}
                         />
                       </FormControl>
                     </div>
                     <FormMessage />
-                    <SalesOrderCreateCustomerBlock customer={selectedCustomer} block={block} />
+                    <SalesOrderCreateCustomerBlock customer={customer.selected} block={block} />
                   </FormItem>
                 )}
               />
@@ -597,7 +568,7 @@ export default function SalesOrderCreate() {
           </Card>
 
           <SalesOrderLinesCard form={form} lines={lines} />
-          {customerChange.dialog}
+          {customer.dialog}
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>
