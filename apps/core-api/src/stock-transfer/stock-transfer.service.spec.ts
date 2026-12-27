@@ -177,6 +177,14 @@ describe('StockTransferService', () => {
     emitStockTransferUpdated: jest.fn(),
   } as unknown as Pick<DashboardRealtimeService, 'emitStockTransferUpdated'>;
   const notificationOutbox = { enqueueInTx: jest.fn() };
+  const pushNotifier = {
+    enqueueInTx: jest.fn().mockResolvedValue([]),
+    wakeUp: jest.fn(),
+  };
+  const atpService = {
+    reserveOnHand: jest.fn(),
+    changeReservedMany: jest.fn(),
+  };
 
   let prisma: ReturnType<typeof buildTransactionClient> & {
     $transaction: jest.Mock;
@@ -270,7 +278,8 @@ describe('StockTransferService', () => {
       ledgerService as never,
       realtimeService as never,
       notificationOutbox as never,
-      { changeReservedMany: jest.fn() } as never,
+      pushNotifier as never,
+      atpService as never,
     );
   });
 
@@ -899,6 +908,7 @@ describe('StockTransferService', () => {
         tenantContext,
         realtimeService as never,
         notificationOutbox as never,
+        pushNotifier as never,
       );
       await commitService.emitTransferUpdated(
         tenantId,
@@ -2513,6 +2523,194 @@ describe('StockTransferService', () => {
       expect(input.eventType).toBe('STOCK_TRANSFER_REJECTED');
       expect(input.recipientKey).toBe(`site:${toSiteId}`);
       expect(input.payload.reason).toBe('Nicht auf Lager');
+    });
+
+    describe('cancel, difference and receipt (AUT-3555)', () => {
+      const orderId = 'order-1';
+      const orderSiteId = toSiteId;
+
+      beforeEach(() => {
+        pushNotifier.enqueueInTx.mockResolvedValue(['push-1']);
+        // The lookup scoped to the destination site locks the job for reservation (AUT-3546); not under test here.
+        tx.workshopOrder.findFirst.mockImplementation(
+          (args: { where: { site_id?: string } }) =>
+            Promise.resolve(
+              args.where.site_id ? null : { id: orderId, site_id: orderSiteId },
+            ),
+        );
+        tx.workshopOrder.findMany.mockResolvedValue([
+          { id: orderId, order_number: 'WO-1', site_id: orderSiteId },
+        ]);
+        tx.storageLocation.findMany.mockResolvedValue([
+          {
+            id: destBinId,
+            site_id: toSiteId,
+            type: LocationType.bin,
+            deletedAt: null,
+          },
+        ]);
+        tx.stockTransfer.updateMany.mockResolvedValue({ count: 1 });
+        tx.stockTransferLine.updateMany.mockResolvedValue({ count: 1 });
+        tx.stockTransferLine.findMany.mockResolvedValue([
+          buildLine({ shipped_qty: decimal('5') }),
+        ]);
+      });
+
+      function loadsAs(
+        status: StockTransferStatus,
+        overrides: Record<string, unknown> = {},
+      ) {
+        const transfer = buildTransfer({
+          status,
+          lines: [
+            buildLine({
+              approved_qty: decimal('5'),
+              shipped_qty: decimal('5'),
+              source_location_id: sourceBinId,
+              catalog_item: { sku: 'BRK-1', name: 'Brake pad' },
+            }),
+          ],
+          ...overrides,
+        });
+        tx.stockTransfer.findFirst.mockResolvedValue(transfer);
+      }
+
+      it('a cancellation after approval notifies the source site by record and push', async () => {
+        loadsAs(StockTransferStatus.APPROVED);
+
+        await service.cancel(transferId, { expectedVersion: 1 });
+
+        expect(lastNotice()).toEqual(
+          expect.objectContaining({
+            tenantId,
+            eventType: 'STOCK_TRANSFER_CANCELLED',
+            recipientKey: `site:${fromSiteId}`,
+          }),
+        );
+        expect(pushNotifier.enqueueInTx).toHaveBeenCalledWith(
+          tx,
+          expect.objectContaining({
+            tenantId,
+            siteId: fromSiteId,
+            eventType: 'STOCK_TRANSFER_CANCELLED',
+          }),
+        );
+        expect(pushNotifier.wakeUp).toHaveBeenCalledWith(tenantId, ['push-1']);
+      });
+
+      it('a cancellation before approval stays silent', async () => {
+        loadsAs(StockTransferStatus.REQUESTED);
+
+        await service.cancel(transferId, { expectedVersion: 1 });
+
+        expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();
+        expect(pushNotifier.enqueueInTx).not.toHaveBeenCalled();
+      });
+
+      it.each(['TRANSPORT_DAMAGE', 'NOT_ARRIVED', 'WRONG_DELIVERY'] as const)(
+        'a %s difference tells the source site part, quantity and reason',
+        async (reason) => {
+          loadsAs(StockTransferStatus.SHIPPED);
+
+          await service.returnTransfer(transferId, {
+            expectedVersion: 1,
+            idempotencyKey: 'aut3555-return',
+            reason,
+            lines: [{ id: 'line-1', returnQty: 2 }],
+          });
+
+          const input = lastNotice();
+          expect(input.eventType).toBe('STOCK_TRANSFER_DISCREPANCY');
+          expect(input.recipientKey).toBe(`site:${fromSiteId}`);
+          expect(input.payload).toMatchObject({
+            reason,
+            lines: [{ sku: 'BRK-1', name: 'Brake pad', quantity: '2' }],
+          });
+          expect(
+            jest.mocked(realtimeService.emitStockTransferUpdated).mock
+              .calls[0][1].transfer.notice,
+          ).toMatchObject({ kind: 'DISCREPANCY', reason });
+        },
+      );
+
+      const receiveAll = {
+        expectedVersion: 1,
+        idempotencyKey: 'aut3555-receive',
+        lines: [{ id: 'line-1', receiveQty: 5, destLocationId: destBinId }],
+      };
+
+      it('a receipt for a workshop order tells the advisors of the order site', async () => {
+        loadsAs(StockTransferStatus.SHIPPED, { workshop_order_id: orderId });
+
+        await service.receive(transferId, receiveAll);
+
+        expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenant_id: tenantId, id: orderId },
+          }),
+        );
+        expect(lastNotice()).toEqual(
+          expect.objectContaining({
+            eventType: 'STOCK_TRANSFER_RECEIVED',
+            recipientKey: `site:${orderSiteId}`,
+          }),
+        );
+        expect(pushNotifier.enqueueInTx).toHaveBeenCalledWith(
+          tx,
+          expect.objectContaining({
+            siteId: orderSiteId,
+            workshopOrderId: orderId,
+          }),
+        );
+      });
+
+      it('a receipt for an order of another site goes there, although the receiver has no access to it', async () => {
+        prisma.siteMembership.findMany.mockResolvedValue([
+          {
+            site_id: toSiteId,
+            tenantMember: { role: 'SALES' },
+            user: { firebaseUid: 'firebase-1' },
+          },
+        ]);
+        tx.workshopOrder.findFirst.mockImplementation(
+          (args: { where: { site_id?: string } }) =>
+            Promise.resolve(
+              args.where.site_id
+                ? null
+                : { id: orderId, site_id: 'order-site' },
+            ),
+        );
+        loadsAs(StockTransferStatus.SHIPPED, { workshop_order_id: orderId });
+
+        await service.receive(transferId, receiveAll);
+
+        // No site filter: the receiver's memberships do not decide who is told.
+        expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith({
+          where: { tenant_id: tenantId, id: orderId },
+          select: { id: true, site_id: true },
+        });
+        expect(lastNotice().recipientKey).toBe('site:order-site');
+        expect(pushNotifier.enqueueInTx).toHaveBeenCalledWith(
+          tx,
+          expect.objectContaining({
+            siteId: 'order-site',
+            workshopOrderId: orderId,
+          }),
+        );
+        expect(
+          jest.mocked(realtimeService.emitStockTransferUpdated).mock.calls[0][1]
+            .transfer.notice,
+        ).toMatchObject({ kind: 'RECEIVED', siteId: 'order-site' });
+      });
+
+      it('a receipt without a workshop order stays silent', async () => {
+        loadsAs(StockTransferStatus.SHIPPED);
+
+        await service.receive(transferId, receiveAll);
+
+        expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();
+        expect(pushNotifier.enqueueInTx).not.toHaveBeenCalled();
+      });
     });
 
     it('a failed state change writes no notice', async () => {

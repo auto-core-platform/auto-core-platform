@@ -43,6 +43,9 @@ async function mockApi(page: Page, opts: { listing: 'price' | 'none'; vehicle?: 
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     json(route, { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 0, totalPages: 0 } }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+    json(route, { items: [] }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
     opts.listing === 'price'
       ? json(route, { id: 'l1', revision: 1, listing_ref: 'L1', description_language: 'DE', price_display: { price_gross_eur: '24990.00' }, photos: [], channels: [] })
@@ -146,3 +149,37 @@ for (const viewport of [{ width: 375, height: 844 }, { width: 1280, height: 800 
     })
   })
 }
+
+test.describe('Stock detail of a sold car (AUT-3598)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN the car is sold THEN status, buyer, links and figures show and the listing is not requested', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockApi(page, {
+      listing: 'none',
+      vehicle: {
+        ...stockVehicle,
+        stock_status: null, inventory_role: 'CUSTOMER', stock_received_at: null, cost_basis: 0,
+        sold_sale: {
+          id: 'sale-1', sale_number: 'VS-2026-0007', sold_on: RECEIVED, buyer_name: 'Susi Sorglos',
+          sale_price: '24990.00', days_to_sell: 41, cost_basis_snapshot: '20000.00', gross_margin_eur: '825.00',
+          invoice: { id: 'inv-1', invoice_number: 'RE-2026-0007' },
+        },
+      },
+    })
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+    const notice = page.getByTestId('stock-sold-notice')
+    await expect(notice).toContainText('Susi Sorglos')
+    await expect(notice.getByRole('link', { name: 'Verkauf VS-2026-0007' })).toHaveAttribute('href', '/vehicle-stock/sales/sale-1')
+    await expect(notice.getByRole('link', { name: 'Rechnung RE-2026-0007' })).toHaveAttribute('href', '/sales/invoices/inv-1')
+    await expect(notice.getByRole('link', { name: deVehicleStock.stockDetail.sold.vehicleFile })).toHaveAttribute('href', `/vehicles/${VEHICLE_ID}`)
+    await expect(page.getByTestId('stock-figure-days')).toContainText('41 Tage')
+    await expect(page.getByTestId('stock-figure-margin')).toContainText(/825/)
+    await expect(page.getByRole('button', { name: deVehicleStock.reservation.reserve })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: deVehicleStock.listing.title })).toHaveCount(0)
+    await expectNoPageScroll(page)
+    await shot(page, testInfo, 'stock-detail-sold-de-375')
+    expect(errors).toEqual([])
+  })
+})

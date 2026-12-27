@@ -166,6 +166,13 @@
       "odometer": "{{km}} km",
       "noMatches": "Keine Treffer",
       "noMatchesLoaded": "Keine Treffer in geladenen Aufträgen"
+    },
+    "documentCustomer": {
+      "previousOwner": "Vorbesitzer",
+      "otherCustomer": "Anderer Kunde",
+      "showAmounts": "Beträge anzeigen",
+      "hideAmounts": "Beträge verbergen",
+      "amountHidden": "Betrag verborgen"
     }
   },
   "pickerlDue": {

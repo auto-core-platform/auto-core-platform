@@ -217,7 +217,10 @@ export class VehicleSaleTransitionService {
       },
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${id} not found`,
+      });
     }
     return sale;
   }
@@ -243,9 +246,10 @@ export class VehicleSaleTransitionService {
       dto.reason,
     );
     if (!after.reason) {
-      throw new UnprocessableEntityException(
-        'Ein Korrekturgrund ist erforderlich.',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_SALE_CORRECTION_REASON_REQUIRED',
+        message: 'Ein Korrekturgrund ist erforderlich.',
+      });
     }
 
     const updated = await tx.vehicleSale.updateMany({
@@ -258,7 +262,10 @@ export class VehicleSaleTransitionService {
       data: { ...warrantyFacts, ...warrantySnapshot },
     });
     if (updated.count !== 1) {
-      throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_STATE_CHANGED',
+        message: SALE_STATE_CHANGED_MESSAGE,
+      });
     }
 
     await this.auditService.recordTenantMutation(
@@ -302,10 +309,16 @@ export class VehicleSaleTransitionService {
       },
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${id} not found`,
+      });
     }
     if (sale.status !== VehicleSaleStatus.DRAFT) {
-      throw new UnprocessableEntityException('Only DRAFT sales can be updated');
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_SALE_EDIT_NOT_DRAFT',
+        message: 'Only DRAFT sales can be updated',
+      });
     }
     return sale;
   }
@@ -319,9 +332,10 @@ export class VehicleSaleTransitionService {
   ): Promise<void> {
     // The trade-in purchase is site-owned and stays at the sale's site; moving the sale would strand it.
     if (tradeIn) {
-      throw new UnprocessableEntityException(
-        'Remove the trade-in before moving this sale to another site',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_SALE_SITE_CHANGE_HAS_TRADE_IN',
+        message: 'Remove the trade-in before moving this sale to another site',
+      });
     }
     await assertActiveTargetSiteMembership(
       this.prisma,
@@ -335,9 +349,11 @@ export class VehicleSaleTransitionService {
       !sale.vehicle?.location ||
       sale.vehicle.location.site_id !== targetSiteId
     ) {
-      throw new UnprocessableEntityException(
-        'Vehicle is parked on another site; move the vehicle before retargeting sale',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_SALE_VEHICLE_OTHER_SITE',
+        message:
+          'Vehicle is parked on another site; move the vehicle before retargeting sale',
+      });
     }
   }
 
@@ -355,7 +371,10 @@ export class VehicleSaleTransitionService {
 
       const updated = await tx.vehicleSale.updateMany({ where, data });
       if (updated.count === 0) {
-        throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+        throw new ConflictException({
+          code: 'VEHICLE_SALE_STATE_CHANGED',
+          message: SALE_STATE_CHANGED_MESSAGE,
+        });
       }
       await syncLinesAfterDraftSave(tx, lines);
     });

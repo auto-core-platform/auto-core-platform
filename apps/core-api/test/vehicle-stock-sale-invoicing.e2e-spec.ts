@@ -80,6 +80,24 @@ describe('Vehicle stock trading (e2e)', () => {
       .expect(201);
 
     expect(Number(finalized.body.invoice.total_tax)).toBe(0);
+
+    // AUT-3598: the stock detail of the sold car names date, buyer, invoice and result.
+    const detail = await request(app.getHttpServer())
+      .get(`/api/vehicle-stock/${received.vehicle_id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(detail.body.sold_sale).toMatchObject({
+      id: saleRes.body.id,
+      sale_price: '9000.00',
+      gross_margin_eur: '-1000.00',
+      cost_basis_snapshot: '10000.00',
+      // Only the day is shown; the stored time of day is the invoice's own.
+      sold_on: expect.stringContaining(
+        String(finalized.body.invoice.date).slice(0, 10),
+      ),
+      buyer_name: expect.any(String),
+      invoice: { id: finalized.body.invoice.id },
+    });
   });
 
   it('rejects a sale against another tenant vehicle', async () => {

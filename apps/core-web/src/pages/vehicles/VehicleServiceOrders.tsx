@@ -8,7 +8,9 @@ import { formatDate, formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { getWorkshopOrderTotal, type VehicleWorkshopOrderSummary } from './vehicle-detail-model'
 import { getOrderWork, searchOrders, type OrderMatch } from './vehicle-order-work'
+import type { CustomerMark } from './vehicle-customer-mark'
 import { MobileOrderCard, NavigableRow, RecordTable } from './vehicle-record-table'
+import { CustomerAmount, CustomerMarkLine } from './VehicleCustomerMark'
 import { HistoryCount, HistoryLoadMore } from './VehicleHistoryControls'
 
 function OrderWork({ match: { order, positions } }: { match: OrderMatch }) {
@@ -35,7 +37,9 @@ function useOdometerText() {
   return (km: number) => t('detail.work.odometer', { km: formatNumber(km) })
 }
 
-function ServiceOrderTableRow({ match }: { match: OrderMatch }) {
+type ServiceOrderProps = { match: OrderMatch; mark: CustomerMark | null; revealed: boolean }
+
+function ServiceOrderTableRow({ match, mark, revealed }: ServiceOrderProps) {
   const { t } = useTranslation('vehicles')
   const odometerText = useOdometerText()
   const { order } = match
@@ -45,7 +49,12 @@ function ServiceOrderTableRow({ match }: { match: OrderMatch }) {
       to={`/workshop/orders/${order.id}`}
       ariaLabel={t('detail.aria.openServiceOrder', { number: order.order_number ?? order.id })}
       number={order.order_number ?? `#${order.id}`}
-      note={order.odometer != null && odometerText(order.odometer)}
+      note={
+        <>
+          <CustomerMarkLine mark={mark} />
+          {order.odometer != null && <span className='block'>{odometerText(order.odometer)}</span>}
+        </>
+      }
     >
       <TableCell>{formatDate(order.createdAt)}</TableCell>
       <TableCell>{formatDate(order.scheduled_start_at)}</TableCell>
@@ -53,12 +62,14 @@ function ServiceOrderTableRow({ match }: { match: OrderMatch }) {
         <OrderWork match={match} />
       </TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
-      <TableCell className='text-right'>{formatCurrency(getWorkshopOrderTotal(order))}</TableCell>
+      <TableCell className='text-right'>
+        <CustomerAmount mark={mark} revealed={revealed}>{formatCurrency(getWorkshopOrderTotal(order))}</CustomerAmount>
+      </TableCell>
     </NavigableRow>
   )
 }
 
-function ServiceOrderCard({ match }: { match: OrderMatch }) {
+function ServiceOrderCard({ match, mark, revealed }: ServiceOrderProps) {
   const { t } = useTranslation('vehicles')
   const odometerText = useOdometerText()
   const { order } = match
@@ -74,7 +85,8 @@ function ServiceOrderCard({ match }: { match: OrderMatch }) {
       title={order.order_number ?? `#${order.id}`}
       subtitle={dates.filter(Boolean).join(' · ')}
       status={order.status}
-      total={formatCurrency(getWorkshopOrderTotal(order))}
+      total={<CustomerAmount mark={mark} revealed={revealed}>{formatCurrency(getWorkshopOrderTotal(order))}</CustomerAmount>}
+      note={<CustomerMarkLine mark={mark} />}
       details={
         <>
           <OrderWork match={match} />
@@ -86,7 +98,15 @@ function ServiceOrderCard({ match }: { match: OrderMatch }) {
 }
 
 /** Workshop orders of a vehicle with their work and mileage, searchable without opening them. */
-export function VehicleServiceOrders({ history }: { history: HistoryPages<VehicleWorkshopOrderSummary> }) {
+export function VehicleServiceOrders({
+  history,
+  markOf,
+  revealed,
+}: {
+  history: HistoryPages<VehicleWorkshopOrderSummary>
+  markOf: (customerId: string | null | undefined) => CustomerMark | null
+  revealed: boolean
+}) {
   const { t } = useTranslation('vehicles')
   const [query, setQuery] = useState('')
   const matches = searchOrders(history.rows, query)
@@ -124,11 +144,11 @@ export function VehicleServiceOrders({ history }: { history: HistoryPages<Vehicl
       emptyText={emptyText}
       isEmpty={matches.length === 0}
       mobileItems={matches.map((match) => (
-        <ServiceOrderCard key={match.order.id} match={match} />
+        <ServiceOrderCard key={match.order.id} match={match} mark={markOf(match.order.customer_id)} revealed={revealed} />
       ))}
     >
       {matches.map((match) => (
-        <ServiceOrderTableRow key={match.order.id} match={match} />
+        <ServiceOrderTableRow key={match.order.id} match={match} mark={markOf(match.order.customer_id)} revealed={revealed} />
       ))}
     </RecordTable>
   )

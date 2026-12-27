@@ -557,4 +557,32 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
       await setCountry('DE', vat_id);
     }
   });
+
+  it('AUT-3586: undoing an early intake leaves no value entry of that car on the sale', async () => {
+    const draft = await draftWithTradeIn();
+    await post(`/vehicle-purchases/${draft.purchaseId}/receive`).expect(201);
+    const signed = await propose(draft.saleId, 7000).expect(201);
+    await sign(draft.saleId, signed.body.revaluations[0].id).expect(201);
+    await propose(draft.saleId, 6000).expect(201);
+
+    await api()
+      .delete(`/api/vehicle-sales/${draft.saleId}/trade-in`)
+      .set('Authorization', bearer())
+      .expect(200);
+    await put(`/vehicle-sales/${draft.saleId}/trade-in`, {
+      allowance: 5000,
+      vin: nextVin('TRDNB0'),
+      make: 'Fiat',
+      model: 'Panda',
+      year: 2015,
+    }).expect(200);
+
+    const state = await get(valuePath(draft.saleId)).expect(200);
+    expect(state.body.revaluations).toEqual([]);
+    // The signed agreement about the first car stays stored.
+    const stored = await prisma.vehicleTradeInRevaluation.findMany({
+      where: { tenant_id: tenantId, vehicle_sale_id: draft.saleId },
+    });
+    expect(stored.map((row) => row.status)).toEqual(['APPLIED']);
+  });
 });

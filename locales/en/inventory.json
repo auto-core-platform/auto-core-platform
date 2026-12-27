@@ -67,7 +67,8 @@
     "dueForSwap": "Due for swap",
     "foundMissing": "Found it, back on the shelf",
     "writeOffLoss": "Write off loss",
-    "acceptReturn": "Accept return"
+    "acceptReturn": "Accept return",
+    "editTransfer": "Edit"
   },
   "supersession": {
     "supersededBy": "Replaced by {{sku}}",
@@ -923,7 +924,11 @@
         "reportedMissing": "Reported as not arrived",
         "found": "Booked back to the shelf",
         "writtenOff": "Loss written off",
-        "returnAccepted": "Return accepted"
+        "returnAccepted": "Return accepted",
+        "notReserved": {
+          "CANCELLED": "Nothing reserved: order {{order}} is cancelled.",
+          "INVOICED": "Nothing reserved: order {{order}} is invoiced."
+        }
       },
       "availability": {
         "binsLabel": "Available per bin",
@@ -953,10 +958,19 @@
           "RETURN_ANNOUNCED": "Return announced",
           "RETURN_BLOCKED": "Return accepted: blocked",
           "RETURNED": "Returned to stock",
-          "LOST": "Loss written off"
+          "LOST": "Loss written off",
+          "CHANGED": "Request changed",
+          "REMAINDER_LATER": "Rest ships later",
+          "REMAINDER_DROPPED": "Rest dropped",
+          "FOLLOW_UP_OF": "Follow-up to"
         },
         "by": "by {{name}}",
-        "lineQty": "{{qty}} × {{label}}"
+        "lineQty": "{{qty}} × {{label}}",
+        "fields": {
+          "note": "Note",
+          "neededBy": "Needed-by date",
+          "workshopOrder": "Workshop order"
+        }
       },
       "approveSourceBin": "Source bin (optional)",
       "approveQtyLabel": "Approve: {{part}}",
@@ -1002,7 +1016,16 @@
       },
       "returningNote": "On the way back: {{qty}}",
       "blockedNote": "Blocked: {{qty}}",
-      "wrongItemFound": "Delivered instead: {{item}}"
+      "wrongItemFound": "Delivered instead: {{item}}",
+      "ship": {
+        "qtyLabel": "Ship quantity: {{part}}",
+        "rest": "Rest: {{qty}}",
+        "restLabel": "Rest: {{part}}",
+        "later": "Later",
+        "drop": "Drop",
+        "blockedQty": "Check ship quantity",
+        "blockedNothing": "Enter a ship quantity"
+      }
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -1048,14 +1071,26 @@
       "returnFailed": "Failed to return stock transfer",
       "historyLoadFailed": "Could not load history",
       "resolveFailed": "Could not book the clarification",
-      "acceptReturnFailed": "Could not accept the return"
+      "acceptReturnFailed": "Could not accept the return",
+      "updateFailed": "Could not update the request"
     },
     "notices": {
       "requested": "New request {{number}} from {{site}}",
       "approved": "{{number}} approved",
       "rejected": "{{number}} rejected: {{reason}}",
       "shipped": "{{number}} shipped ({{count}} items)",
-      "rejectedNoReason": "{{number}} rejected"
+      "rejectedNoReason": "{{number}} rejected",
+      "cancelled": "{{number}} cancelled – stop packing",
+      "discrepancy": "{{number}} difference ({{reason}}): {{items}}",
+      "received": "{{number}} received for {{order}}"
+    },
+    "edit": {
+      "title": "Edit request",
+      "save": "Save",
+      "remove": "Remove",
+      "removeAria": "Remove {{sku}}",
+      "saved": "Request updated",
+      "noLines": "Add at least one position"
     }
   },
   "tyreStorage": {

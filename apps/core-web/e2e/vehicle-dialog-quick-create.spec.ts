@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_CUSTOMERS } from './helpers/de-customers'
 import { DE_COMMON } from './helpers/de-common'
 import { DE_VEHICLES } from './helpers/de-vehicles'
 import { e2eCappedCountBody } from './utils/cursor-list-mock'
@@ -163,6 +164,44 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     await expect(dialog.getByText(DE_VEHICLES.dialog.co2OutOfRange)).toHaveCount(2)
     expect(posts).toBe(0)
     await testInfo.attach('aut1764-create-co2-range-errors-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('Vehicle create dialog, new holder (AUT-3643)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN the holder is new THEN they are created on top of the dialog and the vehicle input stays', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const customer = { id: 'cust-new', type: 'PRIVATE', first_name: 'Gina', last_name: 'Ganzneu' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/labor/price-groups'), ok({ data: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-price-groups'), ok([]))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/duplicate-check'), ok({ data: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => {
+      if (route.request().method() === 'POST') return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(customer) })
+      return ok(createMockListResponse([]))(route)
+    })
+    const dialog = await openCreateDialog(page)
+    let vehiclePosts = 0
+    page.on('request', (request) => { if (request.method() === 'POST' && request.url().endsWith('/api/vehicles')) vehiclePosts += 1 })
+    await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda')
+
+    const holder = dialog.getByRole('combobox').first()
+    await holder.click()
+    await page.getByPlaceholder(DE_CUSTOMERS.search.searchPlaceholder).fill('Ganzneu')
+    await page.getByRole('option', { name: DE_CUSTOMERS.search.create.replace('{{name}}', 'Ganzneu') }).click()
+
+    const customerDialog = page.getByRole('dialog', { name: DE_CUSTOMERS.dialog.addTitle })
+    await expect(customerDialog.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Ganzneu')
+    await customerDialog.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Gina')
+    await customerDialog.getByLabel(DE_CUSTOMERS.dialog.phone).fill('0664 1234567')
+    await customerDialog.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer, exact: true }).click()
+
+    await expect(customerDialog).toBeHidden()
+    await expect(holder).toContainText('Gina Ganzneu')
+    await expect(dialog.getByLabel(DE_VEHICLES.dialog.make)).toHaveValue('Skoda')
+    await testInfo.attach('aut3643-vehicle-new-holder-picked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await expect.poll(() => vehiclePosts).toBe(0)
+    expect(errors).toEqual([])
   })
 })
 

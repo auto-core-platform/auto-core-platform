@@ -4,10 +4,12 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import deEnums from '../../../../../locales/de/enums.json'
+import deErrors from '../../../../../locales/de/errors.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { accessForRole } from '@/access/test-access'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { throwHttpError } from '@/lib/error-utils'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import StockTransferDetail from './StockTransferDetail'
@@ -26,6 +28,7 @@ const apiMocks = vi.hoisted(() => ({
   useInventory: vi.fn(),
   useInventoryStockByLocation: vi.fn(),
   useInventoryItem: vi.fn(),
+  useInventoryStockAtSite: vi.fn(),
   useLocations: vi.fn(),
   useStockTransfer: vi.fn(),
   useStockTransferHistory: vi.fn(),
@@ -38,6 +41,7 @@ const apiMocks = vi.hoisted(() => ({
   useFoundStockTransfer: vi.fn(),
   useWriteOffStockTransfer: vi.fn(),
   useAcceptReturnStockTransfer: vi.fn(),
+  useUpdateStockTransfer: vi.fn(),
   generateId: vi.fn(),
   downloadDocument: vi.fn(),
   triggerDownload: vi.fn(),
@@ -54,6 +58,7 @@ vi.mock('@/api/inventory', () => ({
   useInventory: apiMocks.useInventory,
   useInventoryStockByLocation: apiMocks.useInventoryStockByLocation,
   useInventoryItem: apiMocks.useInventoryItem,
+  useInventoryStockAtSite: apiMocks.useInventoryStockAtSite,
 }))
 vi.mock('@/api/locations', () => ({ useLocations: apiMocks.useLocations }))
 vi.mock('@/api/stock-transfers', () => ({
@@ -68,11 +73,13 @@ vi.mock('@/api/stock-transfers', () => ({
   useFoundStockTransfer: apiMocks.useFoundStockTransfer,
   useWriteOffStockTransfer: apiMocks.useWriteOffStockTransfer,
   useAcceptReturnStockTransfer: apiMocks.useAcceptReturnStockTransfer,
+  useUpdateStockTransfer: apiMocks.useUpdateStockTransfer,
   downloadStockTransferDocument: apiMocks.downloadDocument,
 }))
+vi.mock('@/components/workshop/WorkshopOrderPicker', () => ({ WorkshopOrderPicker: () => null }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: apiMocks.triggerDownload }))
 vi.mock('@/lib/id', () => ({ generateId: apiMocks.generateId }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
 type TransferLine = StockTransfer['lines'][number]
 type Role = 'OWNER' | 'ADMIN' | 'SALES' | 'TECH'
@@ -180,11 +187,12 @@ function setup(scenario: Scenario = {}) {
     reject: createMutation(),
     cancel: createMutation(),
     ship: createMutation(),
-    receive: createMutation(),
+    receive: { mutateAsync: vi.fn().mockResolvedValue({ jobReservation: null }), isPending: false },
     return: createMutation(),
     found: createMutation(),
     writeOff: createMutation(),
     acceptReturn: createMutation(),
+    update: createMutation(),
   }
   const transfer: StockTransfer = {
     ...baseTransfer,
@@ -234,6 +242,9 @@ function setup(scenario: Scenario = {}) {
   apiMocks.useFoundStockTransfer.mockReturnValue(mutations.found)
   apiMocks.useWriteOffStockTransfer.mockReturnValue(mutations.writeOff)
   apiMocks.useAcceptReturnStockTransfer.mockReturnValue(mutations.acceptReturn)
+  apiMocks.useUpdateStockTransfer.mockReturnValue(mutations.update)
+  apiMocks.useInventory.mockReturnValue({ data: undefined, isFetching: false })
+  apiMocks.useInventoryStockAtSite.mockReturnValue({ data: undefined })
   apiMocks.generateId.mockReturnValue('idem-key-1')
 
   return mutations
@@ -1382,6 +1393,24 @@ describe('StockTransferDetail', () => {
       expect(within(lineRow('SKU-3')).getAllByRole('alert')).toHaveLength(2)
     })
 
+    it.each([
+      ['CANCELLED', 'ist storniert'],
+      ['INVOICED', 'ist verrechnet'],
+    ] as const)('AUT-3546: WHEN the order is %s THEN the receive says nothing was reserved', async (skipped, text) => {
+      const mutations = setup({ ...shipped, defaultLocationIds: ['bin-1'] })
+      mutations.receive.mutateAsync.mockResolvedValue({
+        jobReservation: { workshopOrderId: 'order-1', workshopOrderNumber: 'WO-1001', reservedQty: '0', skipped },
+      })
+      renderPage()
+      await waitFor(() =>
+        expect(within(lineRow('SKU-3')).getByRole('combobox')).toHaveTextContent('A-1 — Regal 1'),
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
+
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(`Nichts reserviert: Auftrag WO-1001 ${text}.`))
+    })
+
     it('AUT-1283: receives everything with one click using open quantities and default bins', async () => {
       const mutations = setup({ ...shipped, defaultLocationIds: ['bin-1'] })
       renderPage()
@@ -1935,10 +1964,169 @@ describe('StockTransferDetail', () => {
         const paletteIds = Array.from(
           screen.getByTestId('palette-probe').querySelectorAll('button'),
         ).map((b) => b.getAttribute('data-palette-id'))
-        expect(paletteIds).toEqual(['stockTransfer.cancel'])
+        expect(paletteIds).toEqual(['stockTransfer.cancel', 'stockTransfer.edit'])
       })
       expect(container.querySelector('[data-action-id="stockTransfer.approve"]')).not.toBeInTheDocument()
       expect(container.querySelector('[data-action-id="stockTransfer.reject"]')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('ship part of the approval (AUT-3553)', () => {
+    const approved = { status: 'APPROVED' as const }
+    const lines = [{ ...baseLine, approvedQty: '5.000', sourceLocationId: 'bin-1' }]
+    const qtyLabel = detail.ship.qtyLabel.replace('{{part}}', 'BRK-001')
+    const shipButton = () => screen.getByRole('button', { name: actions.ship })
+
+    it('WHEN 3 of 5 are entered THEN the request ships 3 and the rest follows later', async () => {
+      const mutations = setup({ transfer: approved, lines })
+      renderPage()
+
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue('5')
+      fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '3' } })
+      fireEvent.click(shipButton())
+
+      await waitFor(() =>
+        expect(mutations.ship.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ id: 'line-1', sourceLocationId: 'bin-1', quantity: 3, remainder: 'LATER' }],
+        }),
+      )
+    })
+
+    it('WHEN the rest is set to Entfällt THEN the request drops it', async () => {
+      const mutations = setup({ transfer: approved, lines })
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '3' } })
+      fireEvent.click(screen.getByRole('radio', { name: detail.ship.drop }))
+      fireEvent.click(shipButton())
+
+      await waitFor(() =>
+        expect(mutations.ship.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ id: 'line-1', sourceLocationId: 'bin-1', quantity: 3, remainder: 'DROP' }],
+        }),
+      )
+    })
+
+    it('WHEN one of two positions ships nothing THEN it is sent with quantity 0 and without a bin', async () => {
+      const mutations = setup({
+        transfer: approved,
+        lines: [...lines, { ...lines[0], id: 'line-2', catalogItemId: 'cat-2' }],
+      })
+      renderPage()
+
+      fireEvent.change(screen.getAllByLabelText(/^Versandmenge/)[1], { target: { value: '0' } })
+      fireEvent.click(shipButton())
+
+      await waitFor(() =>
+        expect(mutations.ship.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [
+            { id: 'line-1', sourceLocationId: 'bin-1' },
+            { id: 'line-2', quantity: 0, remainder: 'LATER' },
+          ],
+        }),
+      )
+    })
+
+    it('WHEN the quantity is above the approval or zero THEN ship is disabled with a reason', () => {
+      setup({ transfer: approved, lines })
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '6' } })
+      expect(shipButton()).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(detail.ship.blockedQty)
+
+      fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '0' } })
+      expect(shipButton()).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(detail.ship.blockedNothing)
+    })
+  })
+
+  describe('edit a request (AUT-3553)', () => {
+    const edit = deInventory.stockTransfers.edit
+    const own = { status: 'REQUESTED' as const, requestedByMe: true, note: 'alt' }
+    const editButton = () => screen.queryByRole('button', { name: actions.editTransfer })
+    const qtyInput = () => within(screen.getByRole('dialog')).getByDisplayValue('5')
+
+    it('WHEN the viewer did not request it or it is approved THEN there is no edit button', () => {
+      setup({ transfer: { status: 'REQUESTED', requestedByMe: false } })
+      renderPage()
+      expect(editButton()).not.toBeInTheDocument()
+
+      cleanup()
+      setup({ transfer: { status: 'APPROVED', requestedByMe: true } })
+      renderPage()
+      expect(editButton()).not.toBeInTheDocument()
+    })
+
+    it('WHEN the requester changes the quantity and clears the note THEN the whole request is saved', async () => {
+      const mutations = setup({ transfer: own })
+      renderPage()
+
+      fireEvent.click(editButton()!)
+      fireEvent.change(qtyInput(), { target: { value: '4' } })
+      fireEvent.change(screen.getByDisplayValue('alt'), { target: { value: '' } })
+      fireEvent.click(screen.getByRole('button', { name: edit.save }))
+
+      await waitFor(() =>
+        expect(mutations.update.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ catalogItemId: 'cat-1', requestedQty: 4 }],
+          note: null,
+          neededBy: null,
+          workshopOrderId: null,
+        }),
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('WHEN the request was approved meanwhile THEN the dialog stays and says why', async () => {
+      const mutations = setup({ transfer: own })
+      const refused = new Response(JSON.stringify({ code: 'STOCK_TRANSFER_NOT_EDITABLE', message: 'x' }), { status: 409 })
+      mutations.update.mutateAsync.mockRejectedValue(await throwHttpError(refused).catch((error: unknown) => error))
+      renderPage()
+
+      fireEvent.click(editButton()!)
+      fireEvent.click(screen.getByRole('button', { name: edit.save }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(deErrors.codes.STOCK_TRANSFER_NOT_EDITABLE)
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+
+    it('WHEN every position is removed THEN save is disabled with a reason', () => {
+      setup({ transfer: own })
+      renderPage()
+
+      fireEvent.click(editButton()!)
+      fireEvent.click(screen.getByRole('button', { name: edit.removeAria.replace('{{sku}}', 'BRK-001') }))
+
+      expect(screen.getByRole('button', { name: edit.save })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(edit.noLines)
+    })
+  })
+
+  describe('history of edits and partial shipments (AUT-3553)', () => {
+    it('WHEN the request was changed and the rest follows THEN the history shows old and new quantity and the link', async () => {
+      setup({})
+      const line = { sku: 'BRK-001', name: 'Bremsbelag', binCode: null }
+      apiMocks.useStockTransferHistory.mockReturnValue({
+        data: [
+          { id: 'changed-0', kind: 'CHANGED', occurredAt: null, actorName: 'Ben Maier', reason: null, changedFields: ['note', 'neededBy'], lines: [{ ...line, quantity: '4', previousQuantity: '5' }] },
+          { id: 'remainder_later-1', kind: 'REMAINDER_LATER', occurredAt: null, actorName: 'Ben Maier', reason: null, relatedTransfer: { id: 'transfer-2', number: 'TR-2026-0002' }, lines: [{ ...line, quantity: '2' }] },
+        ],
+        isLoading: false,
+        error: null,
+      })
+      renderPage()
+
+      const changed = await screen.findByTestId('transfer-history-CHANGED')
+      expect(changed).toHaveTextContent(detail.history.steps.CHANGED)
+      expect(changed).toHaveTextContent('5 → 4')
+      expect(changed).toHaveTextContent(`${detail.history.fields.note}, ${detail.history.fields.neededBy}`)
+      const later = screen.getByTestId('transfer-history-REMAINDER_LATER')
+      expect(within(later).getByRole('link', { name: 'TR-2026-0002' })).toHaveAttribute('href', '/stock-transfers/transfer-2')
     })
   })
 })

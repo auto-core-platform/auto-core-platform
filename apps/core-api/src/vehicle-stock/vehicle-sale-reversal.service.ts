@@ -355,7 +355,10 @@ export class VehicleSaleReversalService {
       })
       .then((sale) => {
         if (!sale) {
-          throw new NotFoundException(`Vehicle sale ${id} not found`);
+          throw new NotFoundException({
+            code: 'VEHICLE_SALE_NOT_FOUND',
+            message: `Vehicle sale ${id} not found`,
+          });
         }
         return sale;
       });

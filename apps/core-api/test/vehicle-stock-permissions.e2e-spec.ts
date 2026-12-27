@@ -175,24 +175,128 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     success: 201,
   };
   const allRoutes = [...routes, moveRoute];
-  // Purchase cost and margin need vehicle_stock.cost.read (AUT-1714): ADMIN and OWNER, not SALES.
+  // Margin reports need vehicle_stock.report.margin (AUT-3609): OWNER, ADMIN and ACCOUNTING, not SALES.
   const costRoutes = routes.filter((route) =>
     ['margin report', 'margin VAT corrections'].includes(route.name),
   );
   const salesRoutes = routes.filter((route) => !costRoutes.includes(route));
+  const reportRoutes = routes.filter(
+    (route) => route.name === 'stock age report' || costRoutes.includes(route),
+  );
 
-  describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it.each(allRoutes)('refuses $name with 403 and a code', async (route) => {
-      const res = await call(
-        route.method,
-        route.url(),
-        bearers[role],
-        await route.body?.(),
-      ).expect(403);
-      expect(res.body).toMatchObject({
-        statusCode: 403,
-        code: 'FORBIDDEN_PERMISSION',
+  const expectRefused = async (role: Role, route: Route) => {
+    const res = await call(
+      route.method,
+      route.url(),
+      bearers[role],
+      await route.body?.(),
+    ).expect(403);
+    expect(res.body).toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN_PERMISSION',
+    });
+  };
+
+  describe('role TECH', () => {
+    it.each(allRoutes)('refuses $name with 403 and a code', (route) =>
+      expectRefused('TECH', route),
+    );
+  });
+
+  describe('role ACCOUNTING (AUT-3609)', () => {
+    it.each(allRoutes.filter((route) => !reportRoutes.includes(route)))(
+      'refuses $name with 403 and a code',
+      (route) => expectRefused('ACCOUNTING', route),
+    );
+
+    it.each(reportRoutes)('reads $name', async (route) => {
+      await call(route.method, route.url(), bearers.ACCOUNTING).expect(200);
+    });
+
+    /** A margin sale of 12,000 on a purchase of 9,000, to its own buyer so other tests keep their counts. */
+    async function sellOnMargin() {
+      const { received } = await suite.createAndReceive({
+        vin: vin('ACCMARGIN'),
+        sellerType: 'CUSTOMER',
+        price: 9000,
       });
+      const buyer = await suite.prisma.customer.create({
+        data: {
+          tenant_id: suite.tenantId,
+          type: 'PRIVATE',
+          first_name: 'Synthetic',
+          last_name: 'Margin Buyer',
+          address_street: 'Beispielgasse 3',
+          address_zip: '4020',
+          address_city: 'Linz',
+          address_country: 'AT',
+        },
+      });
+      const sale = await call('post', '/api/vehicle-sales', bearers.ADMIN, {
+        vehicle_id: received.vehicle_id as string,
+        customer_id: buyer.id,
+        sale_price: 12000,
+      }).expect(201);
+      const saleId = sale.body.id as string;
+      const finalized = await call(
+        'post',
+        `/api/vehicle-sales/${saleId}/finalize`,
+        bearers.ADMIN,
+      ).expect(201);
+      return { saleId, invoiceDate: finalized.body.invoice.date as string };
+    }
+
+    it('gets Einstand in all three reports, none of it for another tenant', async () => {
+      const age = await call(
+        'get',
+        `${STOCK}/reports/stock-age?limit=100&sort=cost_basis:desc`,
+        bearers.ACCOUNTING,
+      ).expect(200);
+      expect(age.body.summary.totals).toHaveProperty('cost_basis');
+      expect(age.body.data).toContainEqual(
+        expect.objectContaining({
+          id: vehicleId,
+          cost_basis: expect.any(String),
+        }),
+      );
+      const { saleId, invoiceDate } = await sellOnMargin();
+      // The year of the invoice itself, so a run over New Year still finds the sale.
+      const year = invoiceDate.slice(0, 4);
+      const marginUrl = `${STOCK}/reports/margin?from=${year}-01-01&to=${year}-12-31`;
+      const margin = await call('get', marginUrl, bearers.ACCOUNTING).expect(
+        200,
+      );
+      const marginRow = margin.body.data.find(
+        (row: { id: string }) => row.id === saleId,
+      );
+      expect(Number(marginRow.cost_basis_snapshot)).toBe(9000);
+      // 12,000 - 9,000 Einstand - 500 margin VAT
+      expect(Number(marginRow.gross_margin_eur)).toBe(2500);
+
+      // Stored like a sale from before the margin VAT fix, so the corrections list it.
+      await suite.prisma.vehicleSale.update({
+        where: { id: saleId },
+        data: { purchase_price_snapshot: null, margin_vat_snapshot: 100 },
+      });
+      const correctionsUrl = `${STOCK}/reports/margin-vat-corrections`;
+      const corrections = await call(
+        'get',
+        correctionsUrl,
+        bearers.ACCOUNTING,
+      ).expect(200);
+      expect(corrections.body.data).toContainEqual(
+        expect.objectContaining({
+          sale_id: saleId,
+          purchase_price: '9000.00',
+          tax_old: '100.00',
+        }),
+      );
+
+      const foreign = `Bearer ${suite.otherAuthToken}`;
+      for (const url of [marginUrl, correctionsUrl]) {
+        const res = await call('get', url, foreign).expect(200);
+        expect(res.body.data).toEqual([]);
+      }
     });
   });
 

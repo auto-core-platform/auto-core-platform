@@ -166,6 +166,13 @@
       "odometer": "{{km}} km",
       "noMatches": "No matches",
       "noMatchesLoaded": "No matches in loaded orders"
+    },
+    "documentCustomer": {
+      "previousOwner": "Previous owner",
+      "otherCustomer": "Other customer",
+      "showAmounts": "Show amounts",
+      "hideAmounts": "Hide amounts",
+      "amountHidden": "Amount hidden"
     }
   },
   "pickerlDue": {

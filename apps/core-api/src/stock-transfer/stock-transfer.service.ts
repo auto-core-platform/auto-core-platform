@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { AtpService } from '../inventory/atp.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import type {
   AcceptReturnStockTransferDto,
   ApproveStockTransferDto,
@@ -15,6 +16,7 @@ import type {
   RejectStockTransferDto,
   ReturnStockTransferDto,
   ShipStockTransferDto,
+  UpdateStockTransferDto,
   WriteOffStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import type { StockTransferAcceptReturnService } from './stock-transfer-accept-return.service.js';
@@ -23,6 +25,7 @@ import { wireStockTransferServiceForUnitTest } from './stock-transfer-service.te
 import { StockTransferMutationService } from './stock-transfer-mutation.service.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
 import type { StockTransferClarificationService } from './stock-transfer-clarification.service.js';
+import type { StockTransferEditService } from './stock-transfer-edit.service.js';
 
 @Injectable()
 export class StockTransferService {
@@ -30,6 +33,7 @@ export class StockTransferService {
   private readonly mutationService: StockTransferMutationService;
   private readonly acceptReturnService: StockTransferAcceptReturnService;
   private readonly clarificationService: StockTransferClarificationService;
+  private readonly editService: StockTransferEditService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -37,6 +41,7 @@ export class StockTransferService {
     @Inject(LedgerService) ledgerService: LedgerService,
     realtimeService: DashboardRealtimeService,
     notificationOutbox: NotificationOutboxService,
+    pushNotifier: PushNotifierService,
     @Inject(AtpService) atpService: AtpService,
   ) {
     const wired = wireStockTransferServiceForUnitTest(
@@ -45,16 +50,18 @@ export class StockTransferService {
       ledgerService,
       realtimeService,
       notificationOutbox,
+      pushNotifier,
       atpService,
     );
     this.queryService = wired.queryService;
     this.mutationService = wired.mutationService;
     this.acceptReturnService = wired.acceptReturnService;
     this.clarificationService = wired.clarificationService;
+    this.editService = wired.editService;
   }
 
-  list(): Promise<SerializedStockTransfer[]> {
-    return this.queryService.list();
+  list(workshopOrderId?: string): Promise<SerializedStockTransfer[]> {
+    return this.queryService.list(workshopOrderId);
   }
 
   countOpenSteps(siteId: string): Promise<{ count: number }> {
@@ -67,6 +74,13 @@ export class StockTransferService {
 
   create(dto: CreateStockTransferDto): Promise<SerializedStockTransfer> {
     return this.mutationService.create(dto);
+  }
+
+  update(
+    id: string,
+    dto: UpdateStockTransferDto,
+  ): Promise<SerializedStockTransfer> {
+    return this.editService.update(id, dto);
   }
 
   approve(

@@ -80,7 +80,9 @@ type MobileOrderCardProps = {
   title: string
   subtitle: string
   status: string
-  total: string
+  total: ReactNode
+  /** Line under the subtitle. */
+  note?: ReactNode
   /** Full-width lines below title and status. */
   details?: ReactNode
 }
@@ -89,7 +91,7 @@ type MobileOrderCardProps = {
 const ROW_LINK_CLASS =
   'inline-flex min-h-11 items-center rounded-sm outline-none after:absolute after:inset-0 after:content-[""] focus-visible:ring-2 focus-visible:ring-ring'
 
-export function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total, details }: MobileOrderCardProps) {
+export function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total, note, details }: MobileOrderCardProps) {
   return (
     <li className='relative'>
       <div className='flex min-h-14 items-center justify-between gap-3 px-3 py-2 text-left hover:bg-accent/50'>
@@ -100,6 +102,7 @@ export function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total,
             </Link>
           </div>
           <div className='text-sm text-muted-foreground'>{subtitle}</div>
+          {note}
         </div>
         <div className='flex shrink-0 flex-col items-end gap-1'>
           <StatusBadge status={status} className='whitespace-nowrap' />
