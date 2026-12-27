@@ -32,6 +32,7 @@ import {
   expectedReservation,
   hasDeposit,
   initialReservationUntil,
+  isPastDay,
   keepsStoredDeposit,
   missingAnswer,
   NO_DEPOSIT_ANSWER,
@@ -86,9 +87,8 @@ function useReservationForm(vehicle: VehicleStockDetail) {
   const stored = keepsStoredDeposit(draft, seen, customer?.id)
   const register = registerBlock(draft, { acpRegister, stored })
   const storedMethod = customer?.id === seen.customerId && hasDeposit(seen) ? seen.method : null
-  const untilPast = until !== '' && until < viennaToday()
   return {
-    seen, customer, pickCustomer, until, untilPast, setUntil, note, setNote, draft, changeDraft, answer, setAnswer,
+    seen, customer, pickCustomer, until, setUntil, note, setNote, draft, changeDraft, answer, setAnswer,
     held, leaving, depositInvalid, conflict, setConflict, rebase, acpRegister, stored, register, storedMethod,
   }
 }
@@ -97,7 +97,7 @@ function useReservationForm(vehicle: VehicleStockDetail) {
 function useBlockedReason(form: ReturnType<typeof useReservationForm>): string | null {
   const { t } = useTranslation('vehicleStock')
   if (!form.customer) return t('reservation.blocked.customer')
-  if (form.untilPast) return t('reservation.blocked.untilPast')
+  if (isPastDay(form.until)) return t('reservation.blocked.untilPast')
   if (hasDeposit(form.draft) && !form.draft.method) return t('reservation.blocked.method')
   if (form.register) return t(`reservation.blocked.${form.register}`)
   const missing = form.leaving ? missingAnswer(form.answer) : null
@@ -115,6 +115,33 @@ function ConflictNotice({ conflict }: { conflict: ReservationConflict }) {
     <Alert variant="destructive" className="mb-2" data-testid="reservation-conflict">
       <AlertDescription>{text}</AlertDescription>
     </Alert>
+  )
+}
+
+/** "Gültig bis": a day before today is named at the field (AUT-3596). */
+function ReservationUntilField({ value, onChange }: { value: string; onChange: (day: string) => void }) {
+  const { t } = useTranslation('vehicleStock')
+  const errorId = useId()
+  const past = isPastDay(value)
+  return (
+    <div>
+      <Label htmlFor="reservation-until" className="mb-1 text-xs text-muted-foreground">
+        {t('reservation.until')}
+      </Label>
+      <DateField
+        id="reservation-until"
+        value={value}
+        onChange={onChange}
+        minDate={viennaToday()}
+        aria-label={t('reservation.until')}
+        aria-describedby={past ? errorId : undefined}
+      />
+      {past ? (
+        <p id={errorId} role="alert" className="text-xs text-destructive">
+          {t('reservation.blocked.untilPast')}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -138,7 +165,6 @@ export function ReservationDialog({
   const buyerBlock = useBuyerBlock(customer?.id, open)
   const reason = useBlockedReason(form)
   const reasonId = useId()
-  const untilErrorId = useId()
 
   const submit = async () => {
     if (!customer) return
@@ -171,24 +197,7 @@ export function ReservationDialog({
             <CustomerSearch value={customer} onChange={form.pickCustomer} labelledBy="reservation-customer-label" />
             <BuyerBlockNotice block={buyerBlock} />
           </div>
-          <div>
-            <Label htmlFor="reservation-until" className="mb-1 text-xs text-muted-foreground">
-              {t('reservation.until')}
-            </Label>
-            <DateField
-              id="reservation-until"
-              value={form.until}
-              onChange={form.setUntil}
-              minDate={viennaToday()}
-              aria-label={t('reservation.until')}
-              aria-describedby={form.untilPast ? untilErrorId : undefined}
-            />
-            {form.untilPast ? (
-              <p id={untilErrorId} role="alert" className="text-xs text-destructive">
-                {t('reservation.blocked.untilPast')}
-              </p>
-            ) : null}
-          </div>
+          <ReservationUntilField value={form.until} onChange={form.setUntil} />
           <div>
             <Label htmlFor="reservation-note" className="mb-1 text-xs text-muted-foreground">
               {t('reservation.note')}

@@ -23,6 +23,11 @@ export function defaultReservationUntil(now: Date): string {
   return format(addDays(now, DEFAULT_RESERVATION_DAYS), ISO_DAY)
 }
 
+/** True for a set day (`yyyy-MM-dd`) before today in Vienna. */
+export function isPastDay(day: string, now: Date = new Date()): boolean {
+  return day !== '' && day < viennaToday(now)
+}
+
 /** The day the dialog starts with: the stored one while it can still be saved, else the suggestion. */
 export function initialReservationUntil(until: string | null | undefined, now: Date): string {
   const day = reservationDay(until)
