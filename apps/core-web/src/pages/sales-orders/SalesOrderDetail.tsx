@@ -21,12 +21,12 @@ import { SalesOrderCancelControl } from './SalesOrderCancelControl'
 import {
   SalesOrderCancelledCard,
   SalesOrderCustomerCard,
-  SalesOrderInvoiceCard,
   SalesOrderItemsCard,
   SalesOrderNotesCard,
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
 import { SalesOrderShortageAlert } from './SalesOrderShortageAlert'
 import { SalesOrderCounterParts } from '@/features/counter-parts/SalesOrderCounterParts'
 import {
@@ -256,7 +256,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           <SalesOrderCancelledCard order={order} />
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
-          {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
+          {order.invoice && <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} />}
           <DownPaymentsCard
             source={{ salesOrderId: order.id }}
             canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
