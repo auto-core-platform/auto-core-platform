@@ -94,6 +94,8 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
               }),
           },
           choice.notifyCustomer,
+          undefined,
+          choice.safetyDefectAnswer,
         )
       }
       await run(choice.estimateOverrideReason)

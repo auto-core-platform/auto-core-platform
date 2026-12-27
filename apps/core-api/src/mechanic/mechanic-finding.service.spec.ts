@@ -393,4 +393,70 @@ describe('MechanicFindingService', () => {
       }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
+
+  describe('safety defect mark (AUT-3197)', () => {
+    const PROPOSAL = {
+      id: 'proposal-1',
+      trace_id: 'trace-1',
+      action_type: MECHANIC_FINDING_ACTION_TYPE,
+      status: AgentProposalStatus.PENDING,
+    };
+
+    beforeEach(() => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        OPEN_TASK,
+      );
+      (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+      (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue(null);
+      mockAgentProposals.persistPendingAction.mockResolvedValue({
+        ...PROPOSAL,
+        created_at: '2026-12-08T08:41:00.000Z',
+      });
+    });
+
+    it('records the defect with tenant, order and reporting mechanic', async () => {
+      await service.submitFinding(MECHANIC_ID, TASK_ID, {
+        safety_defect: true,
+      });
+
+      expect(mockPrisma.workshopSafetyDefect.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: {
+            tenant_id: TENANT_ID,
+            proposal_id: 'proposal-1',
+            workshop_order_id: 'order-1',
+            workshop_task_id: TASK_ID,
+            reported_by_employee_id: MECHANIC_ID,
+            finding_text: OPEN_TASK.mechanic_notes,
+          },
+        }),
+      );
+      expect(mockAgentProposals.persistPendingAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload_json: expect.objectContaining({ safety_defect: true }),
+        }),
+      );
+    });
+
+    it('records nothing for a finding without the mark', async () => {
+      await service.submitFinding(MECHANIC_ID, TASK_ID, {});
+
+      expect(mockPrisma.workshopSafetyDefect.upsert).not.toHaveBeenCalled();
+    });
+
+    it('marks an already open finding with the same text', async () => {
+      (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+        ...PROPOSAL,
+        createdAt: new Date(),
+      });
+
+      await service.submitFinding(MECHANIC_ID, TASK_ID, {
+        safety_defect: true,
+      });
+
+      expect(mockAgentProposals.persistPendingAction).not.toHaveBeenCalled();
+      expect(mockPrisma.workshopSafetyDefect.upsert).toHaveBeenCalledTimes(1);
+      expect(mockRealtimeService.emitEntityUpdated).toHaveBeenCalledTimes(1);
+    });
+  });
 });

@@ -1,3 +1,4 @@
+import { claimDraftRevision } from './purchase-invoice-draft-conflict.js';
 import {
   ConflictException,
   Injectable,
@@ -554,19 +555,13 @@ export class PurchaseInvoiceLifecycleService {
     tenantId: string,
     invoiceId: string,
     lineId: string,
-  ): Promise<{ success: boolean }> {
+    expectedRevision?: number,
+  ): Promise<{ success: boolean; draft_revision: number }> {
     return this.prisma.$transaction(async (tx) => {
-      // 1. Enforce DRAFT status on the invoice by touching it
-      const lockResult = await tx.purchaseInvoice.updateMany({
-        where: {
-          id: invoiceId,
-          tenant_id: tenantId,
-          status: PurchaseInvoiceStatus.DRAFT,
-        },
-        data: { updatedAt: new Date() },
-      });
-
-      if (lockResult.count === 0) {
+      // 1. Only a DRAFT at the revision the caller loaded (AUT-3259)
+      if (
+        !(await claimDraftRevision(tx, tenantId, invoiceId, expectedRevision))
+      ) {
         throw new BadRequestException(
           'Invoice not found or no longer in DRAFT status',
         );
@@ -630,7 +625,11 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
-      return { success: true };
+      const { draft_revision } = await tx.purchaseInvoice.findFirstOrThrow({
+        where: { id: invoiceId, tenant_id: tenantId },
+        select: { draft_revision: true },
+      });
+      return { success: true, draft_revision };
     });
   }
 }

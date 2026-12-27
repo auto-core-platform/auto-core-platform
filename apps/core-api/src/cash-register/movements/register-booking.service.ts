@@ -41,6 +41,8 @@ export type Booking = {
   parts: BookingPart[];
   /** Run before the TSE starts and again under the lock. */
   check?: (db: Tx) => Promise<void>;
+  /** The count difference of a closing, booked while the register is locked for it. */
+  duringCount?: boolean;
   /** Rows that belong to the movements, in the same transaction. */
   after?: (tx: Tx, movements: CashMovement[]) => Promise<void>;
 };
@@ -76,18 +78,8 @@ export class RegisterBookingService {
       idempotencyKey,
     );
     const keys = parts.map((_, index) => (index ? `${key}:${index + 1}` : key));
-    const earlier = await this.prisma.cashMovement.findMany({
-      where: { tenant_id: actor.tenantId, idempotency_key: { in: keys } },
-    });
-    if (earlier.length) {
-      const known = keys.map((key) =>
-        earlier.find((row) => row.idempotency_key === key),
-      );
-      if (known.some((row) => row?.request_hash !== hash)) {
-        throw alreadyFinished();
-      }
-      return known.map((row) => row!.id);
-    }
+    const known = await this.alreadyBooked(actor.tenantId, keys, hash);
+    if (known) return known;
     for (const part of parts) {
       await this.registers.assertRecordsCash(actor, part.register);
     }
@@ -105,7 +97,9 @@ export class RegisterBookingService {
     try {
       for (const [index, part] of parts.entries()) {
         drafts.push(
-          await this.payments.start(actor, part.register, keys[index]),
+          await this.payments.start(actor, part.register, keys[index], {
+            duringCount: booking.duringCount,
+          }),
         );
       }
       await this.prisma.$transaction((tx) =>
@@ -125,6 +119,25 @@ export class RegisterBookingService {
       await this.signing.sign(actor.tenantId, draft.id);
     }
     return drafts.map((draft) => draft.id);
+  }
+
+  /** A repeated request gets its movements back; one that changed is refused. */
+  private async alreadyBooked(
+    tenantId: string,
+    keys: string[],
+    hash: string,
+  ): Promise<string[] | null> {
+    const earlier = await this.prisma.cashMovement.findMany({
+      where: { tenant_id: tenantId, idempotency_key: { in: keys } },
+    });
+    if (!earlier.length) return null;
+    const known = keys.map((key) =>
+      earlier.find((row) => row.idempotency_key === key),
+    );
+    if (known.some((row) => row?.request_hash !== hash)) {
+      throw alreadyFinished();
+    }
+    return known.map((row) => row!.id);
   }
 
   private async book(

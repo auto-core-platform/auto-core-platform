@@ -21,6 +21,10 @@ In der Liste erscheint eine gebuchte, unbezahlte Rechnung als **Offen** (Status 
   </Step>
 </Steps>
 
+## Preisdifferenz und Fracht im Lagerwert
+
+Beim Buchen ändert ein Rechnungspreis, der vom Preis beim Wareneingang abweicht, den Lagerwert. Ins Lager kommt die Differenz für die noch lagernde Menge (höchstens die berechnete), der Rest wird als Preisdifferenz (Aufwand) festgehalten. Beispiel: 12 Stück statt € 5,00 zu € 9,00, davon noch 5 auf Lager: € 20,00 ins Lager, € 28,00 Preisdifferenz. Ein reklamierter Preis zählt nicht. Fracht (**Kostenart Fracht**) wird nach Warenwert auf die Bestellpositionen verteilt, solange der Rechtsträger **Fracht in den Einstandspreis** eingeschaltet hat. Stornieren oder eine Gegenbuchung nimmt die Beträge zurück. Schon gebuchte Verkäufe und die Buchhaltungsexporte ändern sich nicht.
+
 ## Mehr berechnet als geliefert
 
 Erfassen Sie immer Menge und Preis der Papierrechnung, auch vor dem Wareneingang. Weicht die Menge ab, steht an der Position **… Stück noch nicht geliefert**. Beim Buchen wählen Sie je Abweichung:

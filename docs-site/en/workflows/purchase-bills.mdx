@@ -21,6 +21,10 @@ On the list, a posted unpaid bill shows as **Open** (status **Posted**). A parti
   </Step>
 </Steps>
 
+## Price difference and freight in the stock value
+
+Posting a bill whose price differs from the price at goods receipt changes the stock value. The difference for the quantity still in stock (at most the billed one) goes to stock, the rest is kept as price difference (expense). Example: 12 pieces billed at € 9.00 instead of € 5.00 with 5 still in stock: € 20.00 to stock, € 28.00 price difference. A complained price does not count. Freight (**cost type Freight**) is split over the order lines by goods value while the legal entity has **Freight in inventory cost** switched on. Cancelling or a counter-entry takes the amounts back. Sales already booked and the accounting exports do not change.
+
 ## Billed more than delivered
 
 Always enter the quantity and price of the paper bill, also before the goods arrive. A line with a different quantity says **… pcs not delivered yet**. When posting, choose for each difference:

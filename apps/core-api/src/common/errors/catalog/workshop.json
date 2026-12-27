@@ -1036,5 +1036,17 @@
     "en": "VAT on the old part applies in Germany only.",
     "de": "Umsatzsteuer auf das Altteil gibt es nur in Deutschland.",
     "public": true
+  },
+  "WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED": {
+    "en": "There is a safety defect. Answer whether the customer was informed.",
+    "de": "Es gibt einen Sicherheitsmangel. Bitte angeben, ob der Kunde informiert wurde.",
+    "public": true,
+    "note": "AUT-3197: completion and handover ask before the car leaves."
+  },
+  "WORKSHOP_SAFETY_DEFECT_NAME_REQUIRED": {
+    "en": "Enter the name of the person you informed.",
+    "de": "Bitte den Namen der informierten Person angeben.",
+    "public": true,
+    "note": "AUT-3197"
   }
 }

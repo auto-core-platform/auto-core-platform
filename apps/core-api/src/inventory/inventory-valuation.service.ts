@@ -3,13 +3,15 @@ import { Prisma, TransactionType } from '@prisma/client';
 import { chunkArray, chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
-  applyRevaluation,
   applyValuationStep,
   isTransferTransactionType,
   type ValuationState,
 } from './inventory-valuation.math.js';
-import { isRevaluationGegenbuchung } from './revalue-unvalued-adjustments.plan.js';
-import { MANUAL_RECEIPT_REVERSAL_REFERENCE } from './manual-receipt-reversal.js';
+import {
+  createRevaluationReplay,
+  REVALUATION_REPLAY_ORDER,
+  toValuationBooking,
+} from './inventory-valuation-replay.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -128,47 +130,6 @@ async function resolveBookingKeys(
       a.catalogItemId.localeCompare(b.catalogItemId),
   );
   return { sortedKeys, legalEntityByIndex };
-}
-
-/** Value-only bookings of supplier bills, replayed at the place in the journal where they were booked. */
-async function loadRevaluationReplay(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-) {
-  const rows = await tx.inventoryRevaluation.findMany({
-    where: { tenant_id: tenantId },
-    orderBy: [{ after_booking_seq: 'asc' }, { createdAt: 'asc' }],
-  });
-  const pending = new Map<string, typeof rows>();
-  for (const row of rows) {
-    const key = valuationKey(row.legal_entity_id, row.catalog_item_id);
-    pending.set(key, [...(pending.get(key) ?? []), row]);
-  }
-  /** Applies what was booked before the journal row `seq`; with `null` everything left. */
-  const applyBefore = (
-    key: string,
-    seq: bigint | null,
-    state: ValuationState,
-  ): ValuationState => {
-    const queue = pending.get(key) ?? [];
-    let next = state;
-    while (
-      queue.length > 0 &&
-      (seq === null || (queue[0].after_booking_seq ?? 0n) < seq)
-    ) {
-      next = applyRevaluation(next, new Decimal(queue.shift()!.stock_amount));
-    }
-    return next;
-  };
-  return {
-    applyBefore,
-    /** What was booked after the last journal row of each pool. */
-    applyRemaining(states: Map<string, { state: ValuationState }>): void {
-      for (const [key, entry] of states) {
-        entry.state = applyBefore(key, null, entry.state);
-      }
-    },
-  };
 }
 
 const BACKFILL_TRANSACTION_OPTIONS = {
@@ -611,7 +572,13 @@ export class InventoryValuationService {
       const legalEntityBySite = new Map(
         sites.map((site) => [site.id, site.legal_entity_id]),
       );
-      const revaluations = await loadRevaluationReplay(tx, tenantId);
+      const revaluations = createRevaluationReplay(
+        await tx.inventoryRevaluation.findMany({
+          where: { tenant_id: tenantId },
+          orderBy: REVALUATION_REPLAY_ORDER,
+        }),
+        (row) => valuationKey(row.legal_entity_id, row.catalog_item_id),
+      );
 
       const states = new Map<
         string,
@@ -640,15 +607,7 @@ export class InventoryValuationService {
         };
 
         current.state = revaluations.applyBefore(key, row.seq, current.state);
-        const step = applyValuationStep(current.state, {
-          type: row.type,
-          quantity: row.quantity,
-          costBasis: row.cost_basis,
-          isReversal: row.reversal_of_transaction_id !== null,
-          revaluationGegenbuchung: isRevaluationGegenbuchung(row),
-          receiptReversal:
-            row.reference_id === MANUAL_RECEIPT_REVERSAL_REFERENCE,
-        });
+        const step = applyValuationStep(current.state, toValuationBooking(row));
 
         current.state = step.state;
         current.asOf = row.createdAt;
@@ -673,7 +632,9 @@ export class InventoryValuationService {
         }
       }
 
-      revaluations.applyRemaining(states);
+      for (const [key, entry] of states) {
+        entry.state = revaluations.applyBefore(key, null, entry.state);
+      }
       const entries = [...states.values()];
       await chunkedPromiseAll(entries, (entry) =>
         tx.inventoryValuation.upsert({

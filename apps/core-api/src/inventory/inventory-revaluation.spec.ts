@@ -1,4 +1,6 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, TransactionType } from '@prisma/client';
+import { replayPoolsInBatches } from './inventory-value.calc.js';
+import { createRevaluationReplay } from './inventory-valuation-replay.js';
 import { applyRevaluation } from './inventory-valuation.math.js';
 import { splitReversal, splitRevaluation } from './inventory-revaluation.js';
 
@@ -91,5 +93,43 @@ describe('supplier bill revaluation (AUT-3275)', () => {
     expect(
       applyRevaluation(pool(4, 0), d(10)).averageUnitCost!.toFixed(2),
     ).toBe('4.00');
+  });
+
+  it('keeps the bills in a past Stichtag value: before a later sale and after the last row', async () => {
+    const row = (seq: bigint, quantity: number, type: TransactionType) => ({
+      seq,
+      item_id: 'item-1',
+      type,
+      quantity: d(quantity),
+      cost_basis: d(5),
+      note: null,
+      reference_id: null,
+      reversal_of_transaction_id: null,
+    });
+    const booked = (stockAmount: number, afterSeq: bigint) => ({
+      legal_entity_id: 'le-1',
+      catalog_item_id: 'item-1',
+      stock_amount: d(stockAmount),
+      after_booking_seq: afterSeq,
+    });
+    const rows = [
+      row(1n, 12, TransactionType.PURCHASE_RECEIPT),
+      row(2n, -6, TransactionType.WORKSHOP_CONSUMPTION),
+    ];
+
+    const pools = await replayPoolsInBatches(
+      (after) =>
+        Promise.resolve(rows.filter((r) => r.seq > (after ?? 0n)).slice(0, 1)),
+      1,
+      createRevaluationReplay(
+        [booked(48, 1n), booked(6, 2n)],
+        (r) => r.catalog_item_id,
+      ),
+    );
+
+    // 12 at 5 + 48 = 9.00; 6 are used up; 6.00 more on the 6 left = 10.00.
+    const pool = pools.get('item-1')!;
+    expect(pool.valuedQuantity.toString()).toBe('6');
+    expect(pool.averageUnitCost!.toFixed(2)).toBe('10.00');
   });
 });
