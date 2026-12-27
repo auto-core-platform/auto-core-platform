@@ -1,4 +1,8 @@
-import { isInQuietHours, minutesOfDayInZone } from './push-quiet-hours.js';
+import {
+  isInQuietHours,
+  minutesOfDayInZone,
+  quietHoursEnd,
+} from './push-quiet-hours.js';
 
 describe('push quiet hours', () => {
   describe('minutesOfDayInZone', () => {
@@ -79,6 +83,41 @@ describe('push quiet hours', () => {
       const now = at('2026-12-01T23:30:00.000Z'); // 00:30 in Vienna, 18:30 in New York
       expect(isInQuietHours(now, 'Europe/Vienna', 1320, 360)).toBe(true);
       expect(isInQuietHours(now, 'America/New_York', 1320, 360)).toBe(false);
+    });
+  });
+
+  describe('quietHoursEnd', () => {
+    const end = (now: string, endMin: number) =>
+      quietHoursEnd(new Date(now), 'Europe/Vienna', endMin).toISOString();
+
+    it('is the next time the site clock shows the end, across midnight', () => {
+      // 21:00:30 in Vienna, quiet until 07:00.
+      expect(end('2026-12-01T20:00:30.000Z', 420)).toBe(
+        '2026-12-02T06:00:00.000Z',
+      );
+      // 05:00 in Vienna, the same morning.
+      expect(end('2026-12-02T04:00:00.000Z', 420)).toBe(
+        '2026-12-02T06:00:00.000Z',
+      );
+    });
+
+    it('keeps the wall clock end across both daylight saving changes', () => {
+      // Spring forward in the night to 2027-03-28: 07:00 is UTC+2.
+      expect(end('2027-03-27T21:00:00.000Z', 420)).toBe(
+        '2027-03-28T05:00:00.000Z',
+      );
+      // Fall back in the night to 2026-10-25: 07:00 is UTC+1.
+      expect(end('2026-10-24T20:00:00.000Z', 420)).toBe(
+        '2026-10-25T06:00:00.000Z',
+      );
+    });
+
+    it('stays in the future when the end falls into the skipped hour', () => {
+      // 01:30 in Vienna, end 02:30, which does not exist that night.
+      const now = new Date('2027-03-28T00:30:00.000Z');
+      expect(
+        quietHoursEnd(now, 'Europe/Vienna', 150).getTime(),
+      ).toBeGreaterThan(now.getTime());
     });
   });
 });

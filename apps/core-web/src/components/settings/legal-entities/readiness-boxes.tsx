@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { formatTaxRatePercent } from '@/lib/format'
 import type { SourceCategoryDefinition } from '@/api/site-admin'
 import { ReadinessBadge, ReadyMark } from '../readiness-badge'
 import { PROFILE_MAPPINGS_ANCHOR } from './accounting-profile-state'
@@ -11,12 +12,22 @@ import {
 export function ProfileReadinessBox({
   readiness,
   unmappedCategories,
+  unmappedTaxRates,
 }: {
   readiness: { is_ready: boolean; missing_fields: string[] }
   unmappedCategories: readonly SourceCategoryDefinition[]
+  unmappedTaxRates: readonly string[]
 }) {
-  const { t } = useTranslation('settings')
-  if (readiness.is_ready) return null
+  const { t, i18n } = useTranslation('settings')
+  const ratesLine =
+    unmappedTaxRates.length > 0 ? (
+      <p className="break-words text-sm text-muted-foreground">
+        {t('legalEntities.profile.unmappedRates', {
+          rates: unmappedTaxRates.map((rate) => formatTaxRatePercent(rate, i18n.language)).join(', '),
+        })}
+      </p>
+    ) : null
+  if (readiness.is_ready) return ratesLine
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -36,6 +47,7 @@ export function ProfileReadinessBox({
           </a>
         ) : null}
       </p>
+      {ratesLine}
     </>
   )
 }

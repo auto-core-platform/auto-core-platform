@@ -66,6 +66,37 @@ function makePartRecord(
 }
 
 describe('part-import.logic', () => {
+  it.each(['Stk', 'Stück', 'pcs', 'Liter', 'Satz'])(
+    'maps the known unit "%s" without a warning (AUT-3487)',
+    (unit) => {
+      const { warnings } = normalizePartRow(
+        makePartRecord({ unit }),
+        IDENTITY_MAPPING,
+        'test',
+        emptyPartContext(),
+      );
+      expect(warnings.map((w) => w.code)).not.toContain(
+        IMPORT_ERROR_CODES.UNKNOWN_UNIT,
+      );
+    },
+  );
+
+  it('reports an unknown unit with its field and keeps the value (AUT-3487)', () => {
+    const { row, warnings } = normalizePartRow(
+      makePartRecord({ unit: '100', ean: '' }),
+      IDENTITY_MAPPING,
+      'test',
+      emptyPartContext(),
+    );
+    expect(warnings).toContainEqual(
+      expect.objectContaining({
+        code: IMPORT_ERROR_CODES.UNKNOWN_UNIT,
+        field: 'unit',
+      }),
+    );
+    expect(row?.unit).toBe('100');
+  });
+
   it('plans CatalogItem creation with SKU, prices, GS1 EAN, brand, revenue group, and VendorArticle', () => {
     const context = emptyPartContext();
     // 4006381333931 is a valid EAN-13 (check digit 1)

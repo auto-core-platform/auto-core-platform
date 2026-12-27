@@ -88,6 +88,7 @@
     "addCustomer": "Neuer Kunde",
     "searchPlaceholder": "Name, Telefon, Kennzeichen oder FIN…",
     "empty": "Noch keine Kunden angelegt.",
+    "emptyFiltered": "Keine Kunden passen zum Filter",
     "emptyAction": "Kunde anlegen",
     "saveViewTitle": "Kunden",
     "rowAria": "Kunde {{name}}",

@@ -52,7 +52,6 @@ export function useDataImportSettingsTabWorkflow(core: Core) {
     entityType: wizard.entityType,
     dryRunJob: wizard.dryRunJob,
     dryRunStale: wizard.dryRunStale,
-    errorThreshold: wizard.errorThreshold,
     sourceIsCurrent:
       selectedSourceIsCurrent && wizard.dryRunJob?.source_system === sourceSystem,
     acceptAllPriceJumps: wizard.acceptAllPriceJumps,

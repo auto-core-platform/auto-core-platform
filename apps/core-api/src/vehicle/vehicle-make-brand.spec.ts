@@ -1,5 +1,8 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { resolveVehicleMakeBrandId } from './vehicle-make-brand.js';
+import {
+  loadVehicleMakeNames,
+  resolveVehicleMakeBrandId,
+} from './vehicle-make-brand.js';
 
 describe('resolveVehicleMakeBrandId', () => {
   const tenantId = 'tenant-1';
@@ -53,5 +56,40 @@ describe('resolveVehicleMakeBrandId', () => {
     db.brand.findFirst.mockClear();
     await expect(resolve(' - ')).resolves.toBeNull();
     expect(db.brand.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadVehicleMakeNames', () => {
+  it('maps brand names and aliases to the tenant brand name', async () => {
+    const db = {
+      brand: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 1, name: 'Volkswagen', normalized_name: 'VOLKSWAGEN' },
+          ]),
+      },
+      vehicleMakeAlias: {
+        findMany: jest.fn().mockResolvedValue([
+          { alias_normalized: 'VW', brand_id: 1 },
+          { alias_normalized: 'ORPHAN', brand_id: 9 },
+        ]),
+      },
+    };
+
+    const names = await loadVehicleMakeNames(
+      db as unknown as PrismaService,
+      'tenant-1',
+    );
+
+    expect([...names]).toEqual([
+      ['VOLKSWAGEN', 'Volkswagen'],
+      ['VW', 'Volkswagen'],
+    ]);
+    expect(db.brand.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', isVehicleMake: true },
+      }),
+    );
   });
 });

@@ -222,6 +222,15 @@
     "de": "Die externe Nummer kommt in der Datei mehrfach vor. Bitte verwenden Sie jede externe Nummer nur einmal.",
     "public": true
   },
+  "IMPORT_DUPLICATE_PLATE_IN_FILE": {
+    "en": "License plate {{plate}} is also on row {{row}}.",
+    "de": "Kennzeichen {{plate}} steht auch in Zeile {{row}}.",
+    "public": true,
+    "params": [
+      "plate",
+      "row"
+    ]
+  },
   "IMPORT_DUPLICATE_SKU_IN_FILE": {
     "en": "The item number appears more than once in the file. Use each item number only once.",
     "de": "Die Artikelnummer kommt in der Datei mehrfach vor. Bitte verwenden Sie jede Artikelnummer nur einmal.",
@@ -574,6 +583,25 @@
     "public": true,
     "params": ["brand"]
   },
+  "IMPORT_PLATE_IN_USE": {
+    "en": "License plate {{plate}} already belongs to {{vehicle}} (VIN {{vin}}).",
+    "de": "Kennzeichen {{plate}} gehört schon zu {{vehicle}} (FIN {{vin}}).",
+    "public": true,
+    "params": [
+      "plate",
+      "vehicle",
+      "vin"
+    ]
+  },
+  "IMPORT_PLATE_IN_USE_NO_VIN": {
+    "en": "License plate {{plate}} already belongs to {{vehicle}} (no VIN).",
+    "de": "Kennzeichen {{plate}} gehört schon zu {{vehicle}} (ohne FIN).",
+    "public": true,
+    "params": [
+      "plate",
+      "vehicle"
+    ]
+  },
   "IMPORT_POSSIBLE_DUPLICATE": {
     "en": "A record with this name may already exist. Check for duplicates.",
     "de": "Ein Datensatz mit diesem Namen ist möglicherweise bereits vorhanden. Bitte prüfen Sie mögliche Duplikate.",
@@ -816,6 +844,11 @@
     "de": "Der Nachfolgeartikel wurde nicht gefunden. Bitte prüfen Sie die Artikelnummer oder importieren Sie den Artikel zuerst.",
     "public": true
   },
+  "IMPORT_UNKNOWN_UNIT": {
+    "en": "Unknown unit.",
+    "de": "Unbekannte Einheit.",
+    "public": true
+  },
   "IMPORT_UNKNOWN_VEHICLE": {
     "en": "The vehicle was not found. Check the external vehicle ID or import the vehicle first.",
     "de": "Das Fahrzeug wurde nicht gefunden. Bitte prüfen Sie die externe Fahrzeugnummer oder importieren Sie das Fahrzeug zuerst.",
@@ -1042,6 +1075,21 @@
     "en": "The fixed price is not a valid amount. Leave the field empty if there is none.",
     "de": "Der Festpreis ist kein gültiger Betrag. Ohne Festpreis bitte leer lassen.",
     "public": true
+  },
+  "LABOR_FITMENT_YEAR_ORDER": {
+    "en": "“Model year from” is after “model year to”. Swap or correct the years.",
+    "de": "„Baujahr von“ liegt nach „Baujahr bis“. Bitte die Jahre tauschen oder korrigieren.",
+    "public": false
+  },
+  "LABOR_TIME_ZERO": {
+    "en": "The time is 0, so no labor time is charged. Check the value in the file.",
+    "de": "Die Zeit ist 0, es wird keine Arbeitszeit verrechnet. Bitte den Wert in der Datei prüfen.",
+    "public": false
+  },
+  "LABOR_HOURLY_RATE_ZERO": {
+    "en": "The hourly rate is 0, so the labor costs nothing. Check the value in the file.",
+    "de": "Der Stundensatz ist 0, die Arbeit kostet nichts. Bitte den Wert in der Datei prüfen.",
+    "public": false
   },
   "LABOR_TIME_UNLIKELY": {
     "en": "Unusual time (under 0.05 h or over 20 h). Check the unit: hours, not AW.",

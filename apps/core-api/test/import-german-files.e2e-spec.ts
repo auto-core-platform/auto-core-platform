@@ -6,7 +6,10 @@ import {
   createImportTestClient,
   setupImportE2eSuite,
 } from './helpers/import-e2e-suite.js';
-import { createTenantAwarePrisma } from './tenant-test-utils.js';
+import {
+  createTenantAwarePrisma,
+  resolveTestMainSiteId,
+} from './tenant-test-utils.js';
 
 const SOURCE = 'synthetic-german';
 
@@ -107,6 +110,74 @@ describe('German export files (AUT-3481, e2e)', () => {
       ['MU-1', 'pcs', 12.5, 1234.56],
       ['MU-2', 'l', 12.5, 1200],
     ]);
+  });
+
+  it('reports in the dry run what apply would refuse (AUT-3487)', async () => {
+    const part = (no: string, unit = 'Stk') => ({
+      'Teile-Nr': `E-${no}`,
+      Artikelnummer: no,
+      Bezeichnung: 'Ölfilter',
+      Einheit: unit,
+      'Verkaufspreis netto': '10',
+    });
+    const created = await parts.dryRun([
+      part('T-1'),
+      { ...part('t-1'), 'Teile-Nr': 'E-other' },
+      part('U-1', '100'),
+    ]);
+    expect(created.totals).toMatchObject({ create: 2, error: 1 });
+    expect(await parts.rowsOf(created.id)).toMatchObject([
+      { errors: [], warnings: [] },
+      { errors: [{ code: 'IMPORT_DUPLICATE_SKU_IN_FILE', field: 'sku' }] },
+      { warnings: [{ code: 'IMPORT_UNKNOWN_UNIT', field: 'unit' }] },
+    ]);
+    const applied = await parts.applyJob(created.id);
+    expect(applied.totals).toMatchObject({ create: 2, error: 1 });
+
+    const stocked = await suite.prisma.catalogItem.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, sku: 'T-1' },
+    });
+    const location = await suite.prisma.storageLocation.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        site_id: await resolveTestMainSiteId(
+          suite.basePrisma,
+          suite.tenant.tenantId,
+        ),
+        name: 'Fach 1',
+        code: 'F1',
+        type: 'bin',
+      },
+    });
+    await suite.prisma.inventoryStock.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        catalog_item_id: stocked.id,
+        site_id: location.site_id,
+        location_id: location.id,
+        quantity_on_hand: 3,
+      },
+    });
+
+    // "Stück" is the stored "pcs"; litres are another unit.
+    const sameUnit = await parts.dryRun(
+      [{ ...part('T-1', 'Stück'), 'Verkaufspreis netto': '11' }],
+      { update_existing: true },
+    );
+    expect(sameUnit.totals).toMatchObject({ update: 1, error: 0 });
+
+    const update = await parts.dryRun(
+      [part('T-1', 'Liter'), { ...part('U-1'), 'Verkaufspreis netto': '12' }],
+      { update_existing: true },
+    );
+    expect(update.totals).toMatchObject({ update: 1, error: 1 });
+    expect((await parts.rowsOf(update.id))[0]).toMatchObject({
+      action: 'ERROR',
+      errors: [{ code: 'CATALOG_ITEM_UNIT_LOCKED', field: 'unit' }],
+    });
+    expect(await parts.errorsCsv(update.id)).toContain('Einheit gesperrt');
+    const updated = await parts.applyJob(update.id);
+    expect(updated.totals).toMatchObject({ update: 1, error: 1 });
   });
 
   it('imports a supplier with a German country and a comma brand list', async () => {

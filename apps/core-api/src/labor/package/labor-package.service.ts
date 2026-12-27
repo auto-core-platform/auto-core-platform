@@ -30,6 +30,7 @@ import {
   selectPackageVersion,
   windowsOverlap,
 } from './labor-package-version.select.js';
+import { loadVehicleMakeKey } from '../../vehicle/vehicle-make-brand.js';
 
 const toDay = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const APPLICABLE_LIMIT = 100;
@@ -112,6 +113,10 @@ export class LaborPackageService {
       await this.siteContext.getSiteId(),
     );
     const term = search?.trim() ?? '';
+    const facts = {
+      ...vehicle,
+      makeKey: await loadVehicleMakeKey(this.prisma, tenantId),
+    };
     // No `take`: model and year are checked below, and the page is cut from the
     // fitting packages only.
     const packages = await this.prisma.laborPackage.findMany({
@@ -131,7 +136,7 @@ export class LaborPackageService {
       include: { versions: true },
     });
     const fitting = exactCodeFirst(packages, term).flatMap((pkg) => {
-      const version = selectPackageVersion(pkg.versions, today, vehicle);
+      const version = selectPackageVersion(pkg.versions, today, facts);
       return version
         ? [
             {

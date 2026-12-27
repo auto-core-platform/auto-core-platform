@@ -32,6 +32,7 @@ export function createDocumentBrandPreview(
   sample: DocumentBrandSample,
   tenantId: string,
   logoPng?: Buffer,
+  printedFooter?: string,
 ): { document: TypstDocument; warnings: string[]; themeHash: string } {
   const theme = validateDocumentBrandTheme(input);
   const invoice = SAMPLES[sample];
@@ -62,7 +63,7 @@ export function createDocumentBrandPreview(
             header_band: theme.headerBand,
             footer_band: theme.footerBand,
             header_text: theme.headerText,
-            footer_text: theme.footerText,
+            footer_text: printedFooter ?? theme.footerText,
           },
           logo: logoPng
             ? { sha256: createHash('sha256').update(logoPng).digest('hex') }

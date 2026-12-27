@@ -32,3 +32,24 @@ export function isInQuietHours(
   }
   return minute >= startMin || minute < endMin;
 }
+
+const MINUTE_MS = 60_000;
+const DAY_MINUTES = 24 * 60;
+
+/** The instant the running quiet hours end: the next time the zone's clock shows `endMin`. Only call while quiet. */
+export function quietHoursEnd(
+  now: Date,
+  timeZone: string,
+  endMin: number,
+): Date {
+  const minuteStart = now.getTime() - (now.getTime() % MINUTE_MS);
+  const ahead =
+    (endMin - minutesOfDayInZone(now, timeZone) + DAY_MINUTES) % DAY_MINUTES;
+  const end = minuteStart + ahead * MINUTE_MS;
+  // A daylight saving change on the way moves the wall clock; take that difference back out.
+  const shown = minutesOfDayInZone(new Date(end), timeZone);
+  const drift =
+    ((shown - endMin + DAY_MINUTES * 1.5) % DAY_MINUTES) - DAY_MINUTES / 2;
+  const corrected = end - drift * MINUTE_MS;
+  return new Date(corrected > now.getTime() ? corrected : end);
+}

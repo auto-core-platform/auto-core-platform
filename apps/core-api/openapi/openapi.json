@@ -8897,6 +8897,70 @@
         ]
       }
     },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+      "get": {
+        "operationId": "DocumentBrandingController_getFooterStatus",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandFooterStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the footer text still holds former seller values",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+      "post": {
+        "operationId": "DocumentBrandingController_updateFooter",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace former seller values in the footer text with current ones",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
     "/api/legal-entities/{legalEntityId}/document-branding": {
       "get": {
         "operationId": "DocumentBrandingController_getProfile",
@@ -61011,6 +61075,13 @@
           },
           "mapping_readiness": {
             "$ref": "#/components/schemas/AccountingProfileReadinessDto"
+          },
+          "issuance_unmapped_tax_rates": {
+            "description": "Tax rates an invoice of this country could carry that the profile cannot book (e.g. \"13.00\"). Empty when every invoice line can be issued.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -61025,7 +61096,8 @@
           "mapping_rules",
           "required_source_categories",
           "optional_source_categories",
-          "mapping_readiness"
+          "mapping_readiness",
+          "issuance_unmapped_tax_rates"
         ]
       },
       "UpdateAccountingProfileDto": {
@@ -66316,6 +66388,17 @@
         },
         "required": [
           "channel"
+        ]
+      },
+      "DocumentBrandFooterStatusDto": {
+        "type": "object",
+        "properties": {
+          "outdated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outdated"
         ]
       },
       "DocumentBrandThemeResponseDto": {
@@ -76102,6 +76185,10 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "below_cost": {
+            "type": "boolean",
+            "description": "The net value of the line is under the cost of the part. The cost itself needs stock.cost.read."
           },
           "replaces_item_no": {
             "type": "string",
