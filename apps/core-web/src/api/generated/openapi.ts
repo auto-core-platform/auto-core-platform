@@ -27494,6 +27494,8 @@ export interface components {
         OwnershipCorrectionDto: {
             expectedCustomerId?: Record<string, never> | null;
             nextCustomerId: string;
+            /** @description Payer, leasing and driver rows that stay with the corrected holder. All others end that day. */
+            keepPartyIds?: string[];
         };
         ApplyRegistrationIntakeDto: {
             vin?: Record<string, never> | null;
@@ -29954,6 +29956,9 @@ export interface components {
         };
         VehicleOldPayersResponseDto: {
             data: components["schemas"]["VehicleOldPayerDto"][];
+            total: number;
+            page: number;
+            limit: number;
         };
         EndVehicleOldPayersDto: {
             party_ids: string[];
@@ -55494,7 +55499,10 @@ export interface operations {
     };
     VehicleOldPayerController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                page?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

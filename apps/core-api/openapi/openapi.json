@@ -32712,7 +32712,29 @@
     "/api/vehicle-old-payers": {
       "get": {
         "operationId": "VehicleOldPayerController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -87324,6 +87346,14 @@
           },
           "nextCustomerId": {
             "type": "string"
+          },
+          "keepPartyIds": {
+            "description": "Payer, leasing and driver rows that stay with the corrected holder. All others end that day.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
@@ -95750,10 +95780,22 @@
             "items": {
               "$ref": "#/components/schemas/VehicleOldPayerDto"
             }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
           }
         },
         "required": [
-          "data"
+          "data",
+          "total",
+          "page",
+          "limit"
         ]
       },
       "EndVehicleOldPayersDto": {

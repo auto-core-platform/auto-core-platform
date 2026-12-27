@@ -651,7 +651,7 @@ export class VehicleSaleFinalizeService {
     }
     // The buyer becomes the OWNER; on a leasing sale the driver is the main contact, so reminders reach them.
     // The parties of the previous holder end with the sale unless kept (AUT-4697).
-    const ctx = partyWriteContext(tenantId);
+    const ctx = { ...partyWriteContext(tenantId), leavingStock: true };
     await setOwnerInTx(
       tx,
       ctx,

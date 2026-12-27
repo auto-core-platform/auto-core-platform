@@ -266,7 +266,7 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
 
   test('AUT-4697: WHEN cars still have the old payer THEN the list names payer and owner and can end them at once (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 844 })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-old-payers'), (route) => route.fulfill({ json: { data: [OLD_PAYER_ROW] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-old-payers'), (route) => route.fulfill({ json: { data: [OLD_PAYER_ROW], total: 1, page: 1, limit: 25 } }))
     await page.goto('/vehicles/old-payers')
     await expect(page.getByRole('heading', { level: 1, name: deVehicles.oldPayers.title })).toBeVisible()
     await expect(page.getByText(/Elisabeth Wagner/)).toBeVisible()

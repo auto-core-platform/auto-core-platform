@@ -25,6 +25,7 @@ import {
 } from './vehicle-party-handover.js';
 import { dateToDay, dayToDate } from './vehicle-party-date.util.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
+import { isDealerStock } from '../vehicle-stock/vehicle-in-stock.js';
 
 /**
  * Every write here runs inside the caller's transaction and starts with a row lock on the
@@ -34,6 +35,8 @@ export type PartyWriteContext = {
   tenantId: string;
   /** `YYYY-MM-DD` day in the workshop's time zone. */
   today: string;
+  /** The car leaves dealer stock in this transaction (sale), so whoever takes it replaces the stock. */
+  leavingStock?: boolean;
   /** Migration cutover day. Only the importer sets it. */
   cutover?: string;
 };
@@ -379,18 +382,25 @@ function resolveHandOverDay(
 }
 
 /** The active OWNER, else the legacy main contact of a car without an OWNER row. */
-async function currentHolder(
+/**
+ * Payer, leasing company and driver stay when the same holder is saved again, and when a car that is not stock gets
+ * its first holder: nobody is replaced then. Call it before the OWNER writes change the main contact.
+ */
+async function partiesStay(
   tx: Prisma.TransactionClient,
   ctx: PartyWriteContext,
   vehicleId: string,
   active: VehicleParty | null,
-): Promise<string | null> {
-  if (active) return active.customer_id;
+  customerId: string,
+): Promise<boolean> {
+  if (active) return active.customer_id === customerId;
   const vehicle = await tx.vehicle.findFirst({
     where: { id: vehicleId, tenant_id: ctx.tenantId },
-    select: { customer_id: true },
+    select: { customer_id: true, inventory_role: true, stock_status: true },
   });
-  return vehicle?.customer_id ?? null;
+  const holder = vehicle?.customer_id ?? null;
+  if (holder !== null) return holder === customerId;
+  return !ctx.leavingStock && !isDealerStock(vehicle);
 }
 
 /** The OWNER or PREVIOUS_OWNER row that ended last; the legacy contact starts where it ends. */
@@ -456,7 +466,7 @@ async function archiveLegacyContact(
  * together, in the caller's transaction. The active OWNER ends and, for a customer, a new OWNER
  * starts (`source` is the origin of that row). The same customer changes nothing. `null` ends
  * the OWNER and starts none. When the holder changes or the car goes into stock, payer, leasing
- * company and driver end too (AUT-4697), except those in `keepPartyIds`.
+ * company and driver end too (AUT-4697), except those in `keepPartyIds` (see `partiesStay`).
  */
 export async function setOwnerInTx(
   tx: Prisma.TransactionClient,
@@ -483,11 +493,10 @@ export async function setOwnerInTx(
   const effective = unchanged
     ? ctx.today
     : resolveHandOverDay(ctx, active, validFrom);
-  // Read before the OWNER writes below change the main contact.
   const holderStays =
     customerId !== null &&
     timeline.some((row) => HAND_OVER_PARTY_ROLES.includes(row.role)) &&
-    customerId === (await currentHolder(tx, ctx, vehicleId, active));
+    (await partiesStay(tx, ctx, vehicleId, active, customerId));
 
   if (!unchanged) {
     if (!active) {

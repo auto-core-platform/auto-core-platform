@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { requestVehicleJson, vehicleKeys } from '@/api/vehicles'
 
@@ -7,10 +7,12 @@ export type VehicleOldPayer = components['schemas']['VehicleOldPayerDto']
 
 const oldPayersKey = [...vehicleKeys.all, 'old-payers'] as const
 
-export function useOldPayers() {
+export function useOldPayers(page: number) {
   return useQuery({
-    queryKey: oldPayersKey,
-    queryFn: () => requestVehicleJson<OldPayersResponse>('/api/vehicle-old-payers', {}, 'Failed to fetch old payers'),
+    queryKey: [...oldPayersKey, page],
+    queryFn: () =>
+      requestVehicleJson<OldPayersResponse>(`/api/vehicle-old-payers?page=${page}`, {}, 'Failed to fetch old payers'),
+    placeholderData: keepPreviousData,
   })
 }
 

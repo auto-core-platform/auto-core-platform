@@ -763,11 +763,9 @@
     "openOrders_other": "{{count}} open orders keep their payer"
   },
   "oldPayers": {
-    "nav": "Old payers",
     "title": "Old payers",
     "infoAria": "About this list",
     "info": "Payers that started before the present owner",
-    "vehicle": "Vehicle",
     "payer": "Payer",
     "owner": "Present owner",
     "since": "since {{date}}",

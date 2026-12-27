@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { useEndOldPayers, useOldPayers, type VehicleOldPayer } from '@/api/vehicle-old-payers'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { PageNav } from '@/components/ui/page-nav'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -43,7 +44,7 @@ function OldPayerRow({ row, checked, onToggle }: { row: VehicleOldPayer; checked
   )
 }
 
-function useOldPayerSelection(rows: VehicleOldPayer[]) {
+function useOldPayerSelection(rows: VehicleOldPayer[], onEnded: () => void) {
   const { t } = useTranslation('vehicles')
   const { mutateAsync, isPending } = useEndOldPayers()
   const [chosen, setChosen] = useState<string[]>([])
@@ -52,6 +53,7 @@ function useOldPayerSelection(rows: VehicleOldPayer[]) {
     try {
       const result = await mutateAsync(selected)
       setChosen([])
+      onEnded()
       toast.success(t('oldPayers.ended', { count: result.ended }))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('oldPayers.endFailed')))
@@ -67,9 +69,9 @@ function useOldPayerSelection(rows: VehicleOldPayer[]) {
   }
 }
 
-function OldPayers({ rows }: { rows: VehicleOldPayer[] }) {
+function OldPayers({ rows, onEnded }: { rows: VehicleOldPayer[]; onEnded: () => void }) {
   const { t } = useTranslation('vehicles')
-  const selection = useOldPayerSelection(rows)
+  const selection = useOldPayerSelection(rows, onEnded)
   const access = useAccess()
   const action = createOldPayerActions(t).end
   const count = selection.selected.length
@@ -115,7 +117,9 @@ function OldPayers({ rows }: { rows: VehicleOldPayer[] }) {
 /** AUT-4697: cars whose payer started before the present owner, to correct several at once. */
 export default function OldPayersList() {
   const { t } = useTranslation(['vehicles'])
-  const query = useOldPayers()
+  const [page, setPage] = useState(1)
+  const query = useOldPayers(page)
+  const pageCount = query.data ? Math.max(1, Math.ceil(query.data.total / query.data.limit)) : 1
   return (
     <div className='space-y-4'>
       <PageHeader
@@ -130,7 +134,9 @@ export default function OldPayersList() {
           </Button>
         </div>
       ) : null}
-      {query.data ? <OldPayers rows={query.data.data} /> : null}
+      {/* "Select all" covers the shown page; after ending, the list starts again at page 1. */}
+      {query.data ? <OldPayers key={page} rows={query.data.data} onEnded={() => setPage(1)} /> : null}
+      {pageCount > 1 ? <PageNav page={page} pageCount={pageCount} onPage={setPage} /> : null}
     </div>
   )
 }

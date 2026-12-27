@@ -763,11 +763,9 @@
     "openOrders_other": "{{count}} offene Vorgänge behalten den Zahler"
   },
   "oldPayers": {
-    "nav": "Alte Zahler",
     "title": "Alte Zahler",
     "infoAria": "Info zur Liste",
     "info": "Zahler, die vor dem jetzigen Halter begonnen haben",
-    "vehicle": "Fahrzeug",
     "payer": "Zahler",
     "owner": "Jetziger Halter",
     "since": "seit {{date}}",

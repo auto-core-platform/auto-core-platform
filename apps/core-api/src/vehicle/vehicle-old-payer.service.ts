@@ -1,11 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import type { ListOldPayersQueryDto } from './dto/vehicle-old-payer.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
-import { findOldPayers } from './vehicle-old-payer.query.js';
+import {
+  describeOldPayers,
+  findOldPayerCandidates,
+} from './vehicle-old-payer.query.js';
 import { dayToDate } from './vehicle-party-date.util.js';
 import { lockVehicleForPartyWrite } from './vehicle-party.writer.js';
 import { assertPartyWriteAccess } from './vehicle-party-access.js';
+
+const DEFAULT_LIMIT = 25;
 
 @Injectable()
 export class VehicleOldPayerService {
@@ -15,10 +21,16 @@ export class VehicleOldPayerService {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  async list() {
+  async list({ page = 1, limit = DEFAULT_LIMIT }: ListOldPayersQueryDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
+    const day = today();
+    const all = await findOldPayerCandidates(this.prisma, tenantId, day);
+    const onPage = all.slice((page - 1) * limit, page * limit);
     return {
-      data: await findOldPayers(this.prisma, tenantId, today()),
+      data: await describeOldPayers(this.prisma, tenantId, day, onPage),
+      total: all.length,
+      page,
+      limit,
     };
   }
 
@@ -31,11 +43,17 @@ export class VehicleOldPayerService {
     const tenantId = await this.tenantContext.getTenantId();
     const chosen = new Set(partyIds);
     const ended = await this.prisma.$transaction(async (tx) => {
-      const rows = (await findOldPayers(tx, tenantId, today())).filter((row) =>
-        chosen.has(row.party_id),
-      );
-      for (const row of rows) {
+      const day = today();
+      const listed = async () =>
+        (await findOldPayerCandidates(tx, tenantId, day)).filter((row) =>
+          chosen.has(row.party_id),
+        );
+      for (const row of await listed()) {
         await lockVehicleForPartyWrite(tx, tenantId, row.vehicle_id);
+      }
+      // Read again under the locks: a payer or owner changed meanwhile must not get an outdated end day.
+      const rows = await listed();
+      for (const row of rows) {
         await tx.vehicleParty.update({
           where: {
             tenant_id_id: { tenant_id: tenantId, id: row.party_id },

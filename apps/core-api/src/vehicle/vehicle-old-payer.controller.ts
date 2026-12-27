@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -8,6 +8,7 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   EndVehicleOldPayersDto,
   EndVehicleOldPayersResponseDto,
+  ListOldPayersQueryDto,
   VehicleOldPayersResponseDto,
 } from './dto/vehicle-old-payer.dto.js';
 import { VehicleOldPayerService } from './vehicle-old-payer.service.js';
@@ -22,8 +23,8 @@ export class VehicleOldPayerController {
     summary: 'List cars whose payer started before the present owner',
   })
   @ApiOkResponse({ type: VehicleOldPayersResponseDto })
-  list() {
-    return this.oldPayers.list();
+  list(@Query() query: ListOldPayersQueryDto) {
+    return this.oldPayers.list(query);
   }
 
   @Post('end')

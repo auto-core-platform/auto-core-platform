@@ -43,6 +43,19 @@ describe('VehicleOldPayerController permissions (AUT-4697)', () => {
     },
   );
 
+  it('lets DEMO list old payers', async () => {
+    await expect(canActivate('DEMO', 'list')).resolves.toBe(true);
+  });
+
+  it.each(['TECH', 'ACCOUNTING'])(
+    'answers %s with 403 on listing old payers',
+    async (role) => {
+      await expect(canActivate(role, 'list')).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
+
   it.each(['TECH', 'ACCOUNTING', 'DEMO'])(
     'answers %s with 403 on ending old payers',
     async (role) => {

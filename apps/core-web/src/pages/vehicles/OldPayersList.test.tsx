@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toAccess } from '@/access/access'
 import * as oldPayersApi from '@/api/vehicle-old-payers'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import deCommon from '../../../../../locales/de/common.json'
 import deVehicles from '../../../../../locales/de/vehicles.json'
 import OldPayersList from './OldPayersList'
 
@@ -34,9 +35,9 @@ const row = (id: string, plate: string) => ({
   owner_since: '2020-03-04',
 }) as unknown as oldPayersApi.VehicleOldPayer
 
-function renderList(state: { data?: oldPayersApi.VehicleOldPayer[]; isError?: boolean }) {
+function renderList(state: { data?: oldPayersApi.VehicleOldPayer[]; isError?: boolean; total?: number }) {
   vi.mocked(oldPayersApi.useOldPayers).mockReturnValue({
-    data: state.data ? { data: state.data } : undefined,
+    data: state.data ? { data: state.data, total: state.total ?? state.data.length, page: 1, limit: 25 } : undefined,
     isError: state.isError ?? false,
     refetch,
   } as unknown as ReturnType<typeof oldPayersApi.useOldPayers>)
@@ -89,6 +90,19 @@ describe('OldPayersList (AUT-4697)', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(endButton()).toBeEnabled()
+  })
+
+  it('pages a long list and selects only the shown page', async () => {
+    const rows = Array.from({ length: 25 }, (_, index) => row(`p${index}`, `W ${index}`))
+    renderList({ data: rows, total: 201 })
+    fireEvent.click(screen.getByRole('checkbox', { name: texts.selectAll }))
+    endAndConfirm()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith(rows.map((entry) => entry.party_id)))
+
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.next }))
+
+    expect(oldPayersApi.useOldPayers).toHaveBeenLastCalledWith(2)
+    expect(screen.getByText(new RegExp(`${deCommon.dataTable.page} 2`))).toBeInTheDocument()
   })
 
   it('says when no car has an older payer', () => {

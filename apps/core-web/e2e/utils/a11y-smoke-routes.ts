@@ -513,7 +513,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
   {
     name: 'old payers list',
     path: A11Y_SMOKE_PATHS_BY_NAME['old payers list'],
-    mock: (page) => mockApi(page, '/api/vehicle-old-payers', { data: [OLD_PAYER_ROW] }),
+    mock: (page) => mockApi(page, '/api/vehicle-old-payers', { data: [OLD_PAYER_ROW], total: 1, page: 1, limit: 25 }),
     ready: titleReady('Alte Zahler'),
   },
   {

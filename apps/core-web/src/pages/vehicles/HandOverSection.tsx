@@ -31,7 +31,13 @@ function KeptPayerOrders({ vehicleId }: { vehicleId: string }) {
 }
 
 /** On the sale and purchase page: what ends when the car changes hands there, with "keep" per party. */
-export function HandOverSection({ vehicleId, handOver }: { vehicleId: string; handOver: ReturnType<typeof useHandOver> }) {
+export function HandOverSection({
+  vehicleId,
+  handOver,
+}: {
+  vehicleId: string
+  handOver: Pick<ReturnType<typeof useHandOver>, 'ending' | 'keepIds'> & { setKeepIds: (keepIds: string[]) => void }
+}) {
   if (handOver.ending.length === 0) return null
   return (
     <div className='space-y-2'>

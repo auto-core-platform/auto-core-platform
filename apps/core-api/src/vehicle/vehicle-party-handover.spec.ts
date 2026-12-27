@@ -38,7 +38,7 @@ const row = (
 });
 
 /** A car with a stateful party timeline, so a chain of handovers reads what the last one wrote. */
-function car(initial: Row[], holder: string | null) {
+function car(initial: Row[], holder: string | null, inStock = false) {
   let rows = initial.map((entry) => ({ ...entry }));
   let customerId = holder;
   let created = 0;
@@ -50,7 +50,11 @@ function car(initial: Row[], holder: string | null) {
           return { count: 1 };
         },
       ),
-      findFirst: jest.fn(async () => ({ customer_id: customerId })),
+      findFirst: jest.fn(async () => ({
+        customer_id: customerId,
+        inventory_role: inStock ? 'USED' : 'CUSTOMER',
+        stock_status: inStock ? 'IN_STOCK' : null,
+      })),
     },
     customer: { findFirst: jest.fn(async () => ({ id: 'x' })) },
     auditLog: { create: jest.fn(async () => ({})) },
@@ -84,10 +88,15 @@ function car(initial: Row[], holder: string | null) {
   return {
     tx,
     rows: () => rows,
-    handOver: (to: string | null, keep?: string[], validFrom?: string) =>
+    handOver: (
+      to: string | null,
+      keep?: string[],
+      validFrom?: string,
+      leavingStock?: boolean,
+    ) =>
       setOwnerInTx(
         tx as never,
-        ctx,
+        { ...ctx, leavingStock },
         'veh-1',
         to,
         VehicleRecordSource.MANUAL,
@@ -96,8 +105,11 @@ function car(initial: Row[], holder: string | null) {
       ),
     /** Who the invoice of a new order of this customer goes to; `null` is the customer. */
     payerFor: (customer: string, on = ctx.today) =>
-      pickStoredPayer(rows.map((r) => toPartyInterval(r as never)), { id: customer }, on)
-        .billToCustomerId,
+      pickStoredPayer(
+        rows.map((r) => toPartyInterval(r as never)),
+        { id: customer },
+        on,
+      ).billToCustomerId,
   };
 }
 
@@ -203,4 +215,30 @@ describe('parties on a handover (AUT-4697)', () => {
 
     expect(vehicle.payerFor('cust-a')).toBe('employer');
   });
+
+  it('keeps the payer when a car that is not stock gets its first holder', async () => {
+    const vehicle = car([row('employer', BILL_TO, 'employer')], null);
+
+    await vehicle.handOver('cust-a');
+
+    expect(vehicle.payerFor('cust-a')).toBe('employer');
+  });
+
+  it.each([
+    ['is stock', true, false],
+    ['leaves stock with its sale', false, true],
+  ])(
+    'ends the payer of a car that %s when it gets a holder',
+    async (_case, inStock, leavingStock) => {
+      const vehicle = car(
+        [row('employer', BILL_TO, 'employer')],
+        null,
+        inStock,
+      );
+
+      await vehicle.handOver('cust-b', [], undefined, leavingStock);
+
+      expect(vehicle.payerFor('cust-b')).toBeNull();
+    },
+  );
 });
