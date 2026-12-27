@@ -23,27 +23,50 @@ function toUploadState(queue: QueuedUpload[], justDone: boolean): UploadState {
   return justDone ? 'done' : 'idle'
 }
 
+/**
+ * Omitted media_ids make the server attach all task media: right while nothing was sent yet and the list is empty
+ * or too long for the API limit. After a send an empty list means "no media", so sent photos do not come back.
+ */
+function toFindingMediaIds(attachedIds: string[], anySent: boolean): string[] | undefined {
+  if (!anySent && (attachedIds.length === 0 || attachedIds.length > MAX_FINDING_MEDIA)) return undefined
+  return attachedIds.slice(-MAX_FINDING_MEDIA)
+}
+
+function toastUploadFailed(error: unknown) {
+  const key = error instanceof StorageUploadError ? 'storageFailed' : 'uploadFailed'
+  const fallback = i18n.t(`workshop:mechanic.taskDetail.mediaToast.${key}`)
+  toast.error(error instanceof StorageUploadError ? fallback : getErrorMessage(error, fallback))
+}
+
+/** "Uploaded" next to the buttons for a short moment after each stored file. */
+function useUploadDoneFlash() {
+  const [justDone, setJustDone] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clear = () => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current)
+  }
+  useEffect(() => clear, [])
+  const flash = () => {
+    setJustDone(true)
+    clear()
+    timerRef.current = setTimeout(() => setJustDone(false), MEDIA_UPLOAD_DONE_RESET_MS)
+  }
+  return { justDone, flash }
+}
+
 export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], sentMediaIds: string[] = []) {
   const { t } = useTranslation('workshop')
   const createUploadPolicy = useCreateMediaUploadPolicy()
   const saveMediaMeta = useSaveMediaMetadata()
   const removeTaskMedia = useRemoveTaskMedia()
   const taskMedia = useMechanicTaskMedia(taskId, [...existingMediaIds, ...sentMediaIds])
-  const [justDone, setJustDone] = useState(false)
+  const { justDone, flash } = useUploadDoneFlash()
   const [attachments, setAttachments] = useState<MediaAttachment[]>([])
   const [locallySent, setLocallySent] = useState<string[]>([])
   const [removedIds, setRemovedIds] = useState<string[]>([])
   const [removing, setRemoving] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
-  const uploadDoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(
-    () => () => {
-      if (uploadDoneTimerRef.current !== null) clearTimeout(uploadDoneTimerRef.current)
-    },
-    [],
-  )
 
   const { queue, heldCount, enqueue, retry, drop, revoke } = useUploadQueue({
     upload: (file) =>
@@ -56,18 +79,10 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
       setAttachments((previous) =>
         previous.some((existing) => existing.id === saved.id) ? previous : [...previous, attachment],
       )
-      setJustDone(true)
+      flash()
       toast.success(t('mechanic.taskDetail.mediaToast.uploaded'))
-      if (uploadDoneTimerRef.current !== null) clearTimeout(uploadDoneTimerRef.current)
-      uploadDoneTimerRef.current = setTimeout(() => setJustDone(false), MEDIA_UPLOAD_DONE_RESET_MS)
     },
-    onFailed: (error) => {
-      toast.error(
-        error instanceof StorageUploadError
-          ? t('mechanic.taskDetail.mediaToast.storageFailed')
-          : getErrorMessage(error, t('mechanic.taskDetail.mediaToast.uploadFailed')),
-      )
-    },
+    onFailed: toastUploadFailed,
   })
 
   const handleFilesSelected = async (files: File[]) => {
@@ -101,13 +116,6 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
     (id) => !sentIds.has(id) && !removed.has(id),
   )
 
-  // Omitted media_ids make the server attach all task media: right while nothing was sent yet and the list is empty
-  // or too long for the API limit. After a send an empty list means "no media", so sent photos do not come back.
-  const findingMediaIds =
-    sentIds.size === 0 && (attachedMediaIds.length === 0 || attachedMediaIds.length > MAX_FINDING_MEDIA)
-      ? undefined
-      : attachedMediaIds.slice(-MAX_FINDING_MEDIA)
-
   /** After a finding went out: those photos stay visible, marked as sent; later uploads stay attached. */
   const markSent = (sent: string[]) => setLocallySent((previous) => [...previous, ...sent])
 
@@ -134,7 +142,7 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
     reloadMedia: () => void taskMedia.refetch(),
     attachedMediaIds,
     sentCount: sentIds.size,
-    findingMediaIds,
+    findingMediaIds: toFindingMediaIds(attachedMediaIds, sentIds.size > 0),
     markSent,
   }
 }

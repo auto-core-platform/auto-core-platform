@@ -29,7 +29,6 @@ type DiagnosticsSectionProps = {
   onVoiceDraftChange: (value: string) => void
   onAcceptVoiceDraft: () => void
   onDiscardVoiceDraft: () => void
-  canSubmitFinding?: boolean
   sendBlockedReason?: FindingBlockedReason | null
   submitFindingPending?: boolean
   sentFinding?: FindingNoteValue | null
@@ -53,14 +52,12 @@ function NotesSaveFailed({ state, onRetry }: { state: SaveState; onRetry: () => 
 }
 
 function FindingSubmitRow({
-  canSubmit,
-  blockedReason,
+  blockedReason = null,
   pending,
   sentFinding,
   onSubmit,
 }: {
-  canSubmit: boolean
-  blockedReason: FindingBlockedReason | null
+  blockedReason?: FindingBlockedReason | null
   pending: boolean
   sentFinding: FindingNoteValue | null
   onSubmit?: () => void
@@ -80,7 +77,7 @@ function FindingSubmitRow({
         <Button
           type="button"
           className="min-h-11"
-          disabled={!canSubmit || pending}
+          disabled={blockedReason !== null || pending}
           aria-describedby={disabledReasonDescribedBy(SEND_REASON_ID, reason)}
           onClick={onSubmit}
         >
@@ -106,8 +103,7 @@ export function DiagnosticsSection({
   onVoiceDraftChange,
   onAcceptVoiceDraft,
   onDiscardVoiceDraft,
-  canSubmitFinding = false,
-  sendBlockedReason = null,
+  sendBlockedReason,
   submitFindingPending = false,
   sentFinding = null,
   onSubmitFinding,
@@ -148,7 +144,6 @@ export function DiagnosticsSection({
         <NotesSaveFailed state={saveState} onRetry={onRetrySave} />
         <div className="mt-4 empty:hidden">{mediaSlot}</div>
         <FindingSubmitRow
-          canSubmit={canSubmitFinding}
           blockedReason={sendBlockedReason}
           pending={submitFindingPending}
           sentFinding={sentFinding}

@@ -129,7 +129,7 @@ describe('DiagnosticsSection send reason (AUT-3208)', () => {
     ['en', enWorkshop.mechanic.taskDetail],
   ] as const)('shows the reason under the disabled send button (%s)', async (language, texts) => {
     await changeUiLanguage(language)
-    render(<DiagnosticsSection {...props} canSubmitFinding={false} sendBlockedReason="textForPhotos" />)
+    render(<DiagnosticsSection {...props} sendBlockedReason="textForPhotos" />)
 
     const reason = texts.finding.blocked.textForPhotos
     expect(screen.getByRole('button', { name: texts.diagnostics.sendFinding })).toHaveAccessibleDescription(reason)
@@ -138,7 +138,7 @@ describe('DiagnosticsSection send reason (AUT-3208)', () => {
 
   it('shows no reason while sending is possible', async () => {
     await changeUiLanguage('en')
-    render(<DiagnosticsSection {...props} canSubmitFinding />)
+    render(<DiagnosticsSection {...props} />)
 
     expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
   })

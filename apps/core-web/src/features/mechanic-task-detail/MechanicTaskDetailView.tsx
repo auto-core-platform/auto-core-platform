@@ -188,7 +188,6 @@ export function MechanicTaskDetailView({
         onVoiceDraftChange={voiceNote.setVoiceDraftValue}
         onAcceptVoiceDraft={voiceNote.handleAcceptVoiceDraft}
         onDiscardVoiceDraft={voiceNote.handleDiscardVoiceDraft}
-        canSubmitFinding={submitFinding.canSubmitFinding}
         sendBlockedReason={submitFinding.blockedReason}
         submitFindingPending={submitFinding.submitFindingPending}
         sentFinding={submitFinding.sentFinding}
