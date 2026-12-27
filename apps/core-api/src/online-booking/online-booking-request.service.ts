@@ -25,6 +25,7 @@ import {
 } from '../workshop/workshop-planner.queries.js';
 import type { PlannerBookableOrder } from '../workshop/workshop-planner.bookings.js';
 import { loadMechanicFreeMinutes } from '../workshop/workshop-planner.mechanic-hours.js';
+import { appointmentEnd } from '../workshop/workshop-planner.slot-data.js';
 import { findWorkshopSlots } from '../workshop/workshop-planner.slots.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
@@ -638,20 +639,27 @@ export class OnlineBookingRequestService {
     const durationMinutes =
       Math.ceil(type.default_duration_minutes / settings.slot_minutes) *
       settings.slot_minutes;
-    const end = new Date(start.getTime() + durationMinutes * 60_000);
     if (!isInsideBookingWindow(start, now, site)) {
+      throw slotTakenError();
+    }
+    const holidays = await tx.workshopHoliday.findMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+    });
+    const end = appointmentEnd(start, durationMinutes, {
+      timeZone: settings.timezone,
+      holidays,
+      openingHours: settings.openingHours,
+    });
+    if (!end) {
       throw slotTakenError();
     }
 
     const range = { from: start, to: end };
-    const [allBays, holidays, orders, holds] = await Promise.all([
+    const [allBays, orders, holds] = await Promise.all([
       tx.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, ...plannerBayFilter() },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
         select: { id: true, sort_order: true, kind: true },
-      }),
-      tx.workshopHoliday.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
       }),
       tx.workshopOrder.findMany({
         where: {

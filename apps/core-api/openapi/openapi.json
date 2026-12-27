@@ -120679,6 +120679,10 @@
           "slotEndAt": {
             "type": "string"
           },
+          "workMinutes": {
+            "type": "number",
+            "description": "Work length of the reserved window in minutes, without the break it runs over."
+          },
           "holdExpiresAt": {
             "type": "string"
           },
@@ -120721,6 +120725,7 @@
           "bayName",
           "slotStartAt",
           "slotEndAt",
+          "workMinutes",
           "holdExpiresAt",
           "customerStatus",
           "vehicleStatus",
