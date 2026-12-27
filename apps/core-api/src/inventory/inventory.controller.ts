@@ -59,6 +59,7 @@ import {
 import { IDEMPOTENCY_KEY_HEADER } from '../customer/customer-create-idempotency.service.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { StockMoveService } from './stock-move.service.js';
+import { InventoryCostSummaryService } from './inventory-cost-summary.service.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import { AdjustInventoryStockDto } from './dto/adjust-inventory-stock.dto.js';
 import {
@@ -101,6 +102,7 @@ export class InventoryController {
     private readonly inventoryPatchBodyPipe: InventoryPatchBodyPipe,
     private readonly stockMove: StockMoveService,
     private readonly defaultLocations: CatalogItemDefaultLocationService,
+    private readonly costSummary: InventoryCostSummaryService,
   ) {}
 
   @Get('availability/:sku')
@@ -253,7 +255,9 @@ export class InventoryController {
   @Get(':id')
   @ApiOkResponse({ type: InventoryItemDetailResponseDto })
   async findOne(@Param('id', ResourceIdPipe) id: string) {
-    return await this.inventoryService.findOne(id);
+    const item = await this.inventoryService.findOne(id);
+    const costSummary = await this.costSummary.findForCaller(id);
+    return costSummary ? { ...item, cost_summary: costSummary } : item;
   }
 
   @Post(':id/receive')

@@ -25,6 +25,12 @@ vi.mock('@/api/vehicle-stock', () => ({
   useVehicleSaleAccessories: (_saleId: string, search: string) => (search ? articles : { data: undefined }),
 }))
 vi.mock('@/features/actions/use-action-access', () => ({ useActionAccess: () => accessForRole(role.value) }))
+// The NoVA button (VehicleSaleNova.test.tsx) stays out: no capability here.
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ isPending: false }), selectEffectiveCapabilities: () => null }))
+vi.mock('@/api/vehicle-sale-nova', () => ({
+  useSaveVehicleSaleNova: () => ({ mutateAsync: vi.fn() }),
+  useConfirmVehicleSaleNova: () => ({ mutateAsync: vi.fn() }),
+}))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 registerGermanUiForTests()

@@ -12475,6 +12475,7 @@
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "ROUNDING_ACCOUNT_MISSING",
                 "PASS_THROUGH_ACCOUNT_MISSING",
+                "NOVA_ACCOUNT_MISSING",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
@@ -24095,6 +24096,90 @@
             }
           }
         },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/nova-line": {
+      "get": {
+        "operationId": "VehicleSaleController_proposeNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleNovaProposalDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "put": {
+        "operationId": "VehicleSaleController_saveNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveVehicleSaleNovaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/nova-line/confirm": {
+      "post": {
+        "operationId": "VehicleSaleController_confirmNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": ""
@@ -51462,6 +51547,57 @@
           "quantity_available"
         ]
       },
+      "InventoryLastPurchaseDto": {
+        "type": "object",
+        "properties": {
+          "unit_cost": {
+            "type": "string",
+            "example": "30.0000"
+          },
+          "booked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "unit_cost",
+          "booked_at"
+        ]
+      },
+      "InventoryCostSummaryDto": {
+        "type": "object",
+        "properties": {
+          "average_unit_cost": {
+            "type": "string",
+            "nullable": true,
+            "example": "25.0000"
+          },
+          "valued_quantity": {
+            "type": "string",
+            "description": "Valued quantity of the legal entity"
+          },
+          "stock_value": {
+            "type": "string",
+            "nullable": true,
+            "example": "250.00"
+          },
+          "last_purchase": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryLastPurchaseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "average_unit_cost",
+          "valued_quantity",
+          "stock_value",
+          "last_purchase"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -51614,6 +51750,14 @@
           "unit_locked": {
             "type": "boolean",
             "description": "True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554)."
+          },
+          "cost_summary": {
+            "description": "Purchase figures of the active legal entity; only with vehicle_stock.cost.read",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryCostSummaryDto"
+              }
+            ]
           }
         },
         "required": [
@@ -57100,6 +57244,11 @@
             "nullable": true,
             "description": "Account for money paid in the name of the customer (AUT-4550), booked without a tax code. No default."
           },
+          "novaAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account for NoVA on vehicle sales."
+          },
           "roundingSteuercode": {
             "type": "string",
             "nullable": true,
@@ -61050,6 +61199,11 @@
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
           },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
+          },
           "payment_terms": {
             "nullable": true,
             "type": "object",
@@ -61524,6 +61678,11 @@
             "type": "string",
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
+          },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
           },
           "payment_terms": {
             "nullable": true,
@@ -62026,6 +62185,11 @@
             "type": "string",
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
+          },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
           },
           "payment_terms": {
             "nullable": true,
@@ -68661,6 +68825,7 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
               "PASS_THROUGH_ACCOUNT_MISSING",
+              "NOVA_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -68772,6 +68937,7 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
               "PASS_THROUGH_ACCOUNT_MISSING",
+              "NOVA_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -86787,6 +86953,105 @@
           "unit_price_gross"
         ]
       },
+      "VehicleSaleNovaPaidDto": {
+        "type": "object",
+        "properties": {
+          "paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "paid_on",
+          "amount"
+        ]
+      },
+      "VehicleSaleNovaProposalDto": {
+        "type": "object",
+        "properties": {
+          "net_price": {
+            "type": "string",
+            "description": "Net of car and accessories after discounts."
+          },
+          "tax_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "co2_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "contract_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "paid": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleNovaPaidDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "net_price",
+          "tax_date",
+          "co2_g_km",
+          "contract_date",
+          "paid"
+        ]
+      },
+      "SaveVehicleSaleNovaDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "CALCULATOR",
+              "MANUAL"
+            ]
+          },
+          "net_price": {
+            "type": "number",
+            "description": "CALCULATOR: net tax base."
+          },
+          "tax_date": {
+            "type": "string",
+            "format": "date",
+            "description": "CALCULATOR: tax day."
+          },
+          "contract_date": {
+            "type": "string",
+            "format": "date",
+            "description": "CALCULATOR: day of the written contract (§ 6 Abs. 7 NoVAG)."
+          },
+          "amount": {
+            "type": "number",
+            "description": "MANUAL: the amount; 0 is allowed."
+          },
+          "source_text": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "MANUAL: where the amount comes from."
+          },
+          "paid_reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Required when the car already counts as NoVA paid."
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
       "PatchVehicleSaleLineDto": {
         "type": "object",
         "properties": {
@@ -90657,6 +90922,11 @@
           "orderNumber": {
             "type": "string"
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the order site; null when the mechanic has only one site."
+          },
           "reportedComplaint": {
             "type": "string",
             "nullable": true
@@ -90753,6 +91023,88 @@
           "updatedAt"
         ]
       },
+      "MechanicPlannedOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/MechanicVehicleDto"
+          },
+          "bay": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicBayDto"
+              }
+            ]
+          },
+          "day": {
+            "type": "string",
+            "description": "Planned calendar day (YYYY-MM-DD)."
+          },
+          "isToday": {
+            "type": "boolean"
+          },
+          "startAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Appointment start (ISO instant)."
+          },
+          "carArrived": {
+            "type": "boolean",
+            "description": "False while the order is still SCHEDULED."
+          },
+          "taskTitles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "vehicle",
+          "day",
+          "isToday",
+          "carArrived",
+          "taskTitles"
+        ]
+      },
+      "MechanicDoneTaskDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/MechanicVehicleDto"
+          },
+          "bookedMinutes": {
+            "type": "number",
+            "description": "Minutes the requesting mechanic booked on the task."
+          }
+        },
+        "required": [
+          "taskId",
+          "taskTitle",
+          "orderNumber",
+          "vehicle",
+          "bookedMinutes"
+        ]
+      },
       "MechanicQueueResponseDto": {
         "type": "object",
         "properties": {
@@ -90761,10 +91113,25 @@
             "items": {
               "$ref": "#/components/schemas/MechanicQueueItemDto"
             }
+          },
+          "planned": {
+            "description": "Own orders for today and the next working day that are not in the queue.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicPlannedOrderDto"
+            }
+          },
+          "doneToday": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicDoneTaskDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "planned",
+          "doneToday"
         ]
       },
       "MechanicRunningTaskDto": {
@@ -90984,6 +91351,11 @@
           },
           "orderNumber": {
             "type": "string"
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the order site; null when the mechanic has only one site."
           },
           "reportedComplaint": {
             "type": "string",

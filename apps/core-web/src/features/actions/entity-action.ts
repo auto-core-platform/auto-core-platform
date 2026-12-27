@@ -568,6 +568,8 @@ export const ENTITY_ACTION_IDS = {
   vehicleSaleEditLine: 'vehicleSale.editLine',
   vehicleSaleRemoveLine: 'vehicleSale.removeLine',
   vehicleSaleCreateInternalOrder: 'vehicleSale.createInternalOrder',
+  vehicleSaleAddNova: 'vehicleSale.addNova',
+  vehicleSaleConfirmNova: 'vehicleSale.confirmNova',
   vehicleSaleMarginWaiver: 'vehicleSale.marginWaiver',
   vehicleSaleTradeInArrival: 'vehicleSale.tradeInArrival',
   vehicleSaleTradeInPropose: 'vehicleSale.tradeInPropose',

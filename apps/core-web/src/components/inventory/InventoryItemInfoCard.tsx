@@ -28,6 +28,8 @@ interface InventoryItemInfoCardProps {
   editable?: boolean
   onChange?: (patch: Partial<InventoryItem>) => void
   brandOptions?: Array<{ id: number; name: string }>
+  /** Purchase figures under the retail price; the slot itself decides who sees them. */
+  costInfo?: ReactNode
 }
 
 export function InventoryItemInfoCard({
@@ -39,6 +41,7 @@ export function InventoryItemInfoCard({
   editable = false,
   onChange,
   brandOptions = [],
+  costInfo,
 }: InventoryItemInfoCardProps) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -69,6 +72,8 @@ export function InventoryItemInfoCard({
           <PriceField item={item} editable={editable} onChange={onChange} />
           <AvailabilityField item={item} editable={editable} />
         </div>
+
+        {costInfo}
 
         <OnOrderField item={item} />
 

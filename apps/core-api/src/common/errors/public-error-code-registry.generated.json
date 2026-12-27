@@ -4434,6 +4434,10 @@
       "public": false,
       "params": []
     },
+    "NOVA_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "NO_INSPECTION_RECORDS": {
       "public": false,
       "params": []
@@ -7268,6 +7272,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DISCOUNT_ON_NOVA": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": {
       "public": true,
       "params": []
@@ -7337,6 +7345,26 @@
       "params": []
     },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_CHECK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_E_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_PAID_CONFIRM": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_STANDARD_ONLY": {
       "public": true,
       "params": []
     },

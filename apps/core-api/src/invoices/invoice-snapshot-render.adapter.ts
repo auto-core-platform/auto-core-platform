@@ -99,6 +99,7 @@ export function toRenderableInvoiceSnapshot(
       revenue_group_name: item.revenue_group_name,
       ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
       ...pickLineReferences(item),
+      ...(item.nova_details ? { nova_details: item.nova_details } : {}),
     })),
     snapshot_created_at: snapshot.snapshot_created_at,
     schema_version: 2,

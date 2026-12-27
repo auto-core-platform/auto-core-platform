@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventorySiteItemStock, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
+import type { components } from './generated/openapi'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
 import { isCursorListApiError, throwCursorListApiError } from './cursor-list-api-error'
@@ -31,7 +32,11 @@ export type InventoryItemDetail = InventoryItem & {
     unit_locked?: boolean
     ean?: string | null
     oem_numbers?: string[]
+    /** Absent without `vehicle_stock.cost.read`. */
+    cost_summary?: InventoryCostSummary
 }
+
+export type InventoryCostSummary = components['schemas']['InventoryCostSummaryDto']
 
 type InventoryCursorFilters = { search?: string; location?: string; brand?: string; includeInactive?: 'true' }
 type InventoryCursorParams = InventoryCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
@@ -333,6 +338,7 @@ async function syncInventoryListRow(queryClient: QueryClient, itemId: string, { 
         const detail = await queryClient.fetchQuery({ ...inventoryItemDetailQueryOptions(itemId), staleTime: 0 })
         const row: Record<string, unknown> = { ...detail }
         delete row.cost_price
+        delete row.cost_summary
         for (const query of listQueries()) {
             if (!findRecordInCache(query.state.data, itemId)) continue
             queryClient.setQueryData(query.queryKey, patchRecordInCache(query.state.data, itemId, row))

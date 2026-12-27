@@ -6,17 +6,22 @@ import {
   useUpdateMechanicTaskChecklist,
 } from "@/api/mechanic";
 import { WorkshopTaskInspectionChecklistView } from "@/components/workshop/WorkshopTaskInspectionChecklistView";
+import { useChecklistWaiting } from "../hooks/useChecklistWaiting";
 
 export function MechanicTaskInspectionChecklist({
   taskId,
   readOnly = false,
+  onWaitingChange,
 }: {
   taskId: string;
   readOnly?: boolean;
+  /** Input that is not on the server yet and would be lost on reload. */
+  onWaitingChange?: (waiting: boolean) => void;
 }) {
   const { t } = useTranslation("workshop");
   const checklistQuery = useMechanicTaskChecklist(taskId);
   const updateChecklist = useUpdateMechanicTaskChecklist();
+  const { waiting, setUnsavedNotes } = useChecklistWaiting(taskId, onWaitingChange);
 
   async function saveItem(
     itemId: string,
@@ -46,12 +51,20 @@ export function MechanicTaskInspectionChecklist({
     );
   if (!checklistQuery.data) return null;
   return (
-    <WorkshopTaskInspectionChecklistView
-      checklist={checklistQuery.data}
-      readOnly={readOnly}
-      readOnlyAsText
-      touchFriendly
-      onSave={saveItem}
-    />
+    <div className="space-y-2">
+      <WorkshopTaskInspectionChecklistView
+        checklist={checklistQuery.data}
+        readOnly={readOnly}
+        readOnlyAsText
+        touchFriendly
+        onSave={saveItem}
+        onUnsavedNotesChange={setUnsavedNotes}
+      />
+      {waiting && (
+        <p className="text-sm font-medium text-warning" role="status">
+          {t("mechanic.taskDetail.saveState.waiting")}
+        </p>
+      )}
+    </div>
   );
 }

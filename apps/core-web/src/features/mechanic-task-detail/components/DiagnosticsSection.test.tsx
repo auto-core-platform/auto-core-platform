@@ -70,3 +70,38 @@ describe('DiagnosticsSection failed save (AUT-3187)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('DiagnosticsSection without network (AUT-3198)', () => {
+  const props = {
+    disabled: false,
+    notesValue: 'Brake line rusty',
+    onNotesChange: vi.fn(),
+    onRetrySave: vi.fn(),
+    voiceNoteState: 'idle' as const,
+    voiceDraftValue: '',
+    voiceNoteError: '',
+    onStartVoiceNote: vi.fn(),
+    onStopVoiceNote: vi.fn(),
+    onVoiceDraftChange: vi.fn(),
+    onAcceptVoiceDraft: vi.fn(),
+    onDiscardVoiceDraft: vi.fn(),
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['de', deWorkshop, 'saving'],
+    ['en', enWorkshop, 'error'],
+  ] as const)('says that an unsaved note waits for the connection (%s, %s)', async (language, texts, saveState) => {
+    await changeUiLanguage(language)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+    render(<DiagnosticsSection {...props} saveState={saveState} />)
+
+    expect(screen.getByRole('status')).toHaveTextContent(texts.mechanic.taskDetail.saveState.waiting)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(texts.mechanic.taskDetail.saveState.saving)).toBeNull()
+  })
+})

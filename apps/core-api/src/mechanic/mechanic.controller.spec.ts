@@ -33,6 +33,7 @@ describe('MechanicController', () => {
   const mockMechanicService = {
     resolveMechanic: jest.fn().mockResolvedValue(MECHANIC_ID),
     getMechanicQueue: jest.fn().mockResolvedValue([]),
+    getMechanicDayOverview: jest.fn(),
     getMechanicTaskDetail: jest.fn(),
     getMechanicTaskScope: jest.fn(),
     startTask: jest.fn(),
@@ -106,6 +107,10 @@ describe('MechanicController', () => {
 
   it('getQueue calls resolveMechanic then getMechanicQueue', async () => {
     mockMechanicService.getMechanicQueue.mockResolvedValue([]);
+    mockMechanicService.getMechanicDayOverview.mockResolvedValue({
+      planned: [],
+      doneToday: [],
+    });
 
     const result = await controller.getQueue();
 
@@ -113,7 +118,15 @@ describe('MechanicController', () => {
     expect(mockMechanicService.getMechanicQueue).toHaveBeenCalledWith(
       MECHANIC_ID,
     );
-    expect(result).toEqual({ data: [] } satisfies MechanicQueueResponseDto);
+    expect(mockMechanicService.getMechanicDayOverview).toHaveBeenCalledWith(
+      MECHANIC_ID,
+      [],
+    );
+    expect(result).toEqual({
+      data: [],
+      planned: [],
+      doneToday: [],
+    } satisfies MechanicQueueResponseDto);
   });
 
   it('getTaskDetail calls resolveMechanic then getMechanicTaskDetail', async () => {

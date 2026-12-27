@@ -31,6 +31,7 @@ import {
   isPassThrough,
   type SaleLine,
 } from './lines/vehicle-sale-line.rules.js';
+import { isNovaLine } from './lines/vehicle-sale-line.nova.js';
 import {
   depositPaidLine,
   loadSaleDeposit,
@@ -107,13 +108,24 @@ async function draftInvoice(
 export const VEHICLE_SALE_PASS_THROUGH_E_INVOICE =
   'VEHICLE_SALE_PASS_THROUGH_E_INVOICE';
 
-/** AUT-4550: a structured invoice cannot mix "not subject to VAT" with other categories (until slice B8). */
-function assertNoPassThroughLines(lines: readonly SaleLine[]): void {
+export const VEHICLE_SALE_NOVA_E_INVOICE = 'VEHICLE_SALE_NOVA_E_INVOICE';
+
+/**
+ * AUT-4550/4555: a structured invoice cannot mix "not subject to VAT" with other categories (until slice B8).
+ */
+function assertNoNonRevenueLines(lines: readonly SaleLine[]): void {
   if (lines.some(isPassThrough)) {
     throw new UnprocessableEntityException({
       code: VEHICLE_SALE_PASS_THROUGH_E_INVOICE,
       message:
         'This buyer needs a structured e-invoice. Money paid for the customer cannot be on it.',
+    });
+  }
+  if (lines.some(isNovaLine)) {
+    throw new UnprocessableEntityException({
+      code: VEHICLE_SALE_NOVA_E_INVOICE,
+      message:
+        'This buyer needs a structured e-invoice. NoVA cannot be on it yet.',
     });
   }
 }
@@ -179,7 +191,7 @@ export function vehicleSaleCandidate(
       taxMode: InvoiceTaxMode.STANDARD,
     });
     if (!structured) return null;
-    assertNoPassThroughLines(await findSaleLines(tx, tenantId, sale.id));
+    assertNoNonRevenueLines(await findSaleLines(tx, tenantId, sale.id));
     return buildEInvoiceCandidate(
       {
         tenantId,
