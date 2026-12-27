@@ -1287,6 +1287,8 @@
       "rawData": "Rohdaten"
     },
     "entityTypes": {
+      "MarginRule": "Margenregel",
+      "LegalEntityAccountingProfile": "Buchhaltungsprofil",
       "AccountingExport": "Buchhaltungsexport",
       "AgentPolicyRule": "Agent-Regel",
       "BankTransaction": "Banktransaktion",

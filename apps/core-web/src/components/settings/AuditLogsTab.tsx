@@ -50,8 +50,8 @@ function DiffTable({ rows, entityType, timezone }: { rows: AuditDiffRow[]; entit
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.field} className="border-t border-border align-top">
-              <td className="px-2 py-1.5 font-medium text-foreground">{labels.field(row.field, entityType)}</td>
+            <tr key={row.key ?? row.field} className="border-t border-border align-top">
+              <td className="px-2 py-1.5 font-medium text-foreground">{row.label ?? labels.field(row.field, entityType)}</td>
               <td className="px-2 py-1.5 break-words text-muted-foreground">{labels.value(row.before, { entityType, field: row.field, timezone })}</td>
               <td className="px-2 py-1.5 break-words text-foreground">{labels.value(row.after, { entityType, field: row.field, timezone })}</td>
             </tr>
@@ -78,8 +78,8 @@ function JsonViewer({ data }: { data: unknown }) {
 }
 
 function SelectedLogChanges({ log, timezone }: { log: AuditLog; timezone: string }) {
-  const { t } = useTranslation('settings')
-  const { rows, technical } = buildAuditDiffRows(log)
+  const { t, i18n } = useTranslation('settings')
+  const { rows, technical } = buildAuditDiffRows(log, i18n.language)
   return (
     <div className="space-y-3">
       <span className="text-xs font-semibold text-foreground">{t('auditLogs.sheet.modifiedFields')}</span>

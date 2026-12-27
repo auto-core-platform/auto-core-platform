@@ -1287,6 +1287,8 @@
       "rawData": "Raw data"
     },
     "entityTypes": {
+      "MarginRule": "Margin rule",
+      "LegalEntityAccountingProfile": "Accounting profile",
       "AccountingExport": "Accounting export",
       "AgentPolicyRule": "Agent rule",
       "BankTransaction": "Bank transaction",

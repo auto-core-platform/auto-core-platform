@@ -240,6 +240,62 @@ describe('AuditLogsTab', () => {
     expect(screen.queryByText('first_name')).not.toBeInTheDocument()
   })
 
+  const openSheetFor = async (log: Partial<AuditLog> & Pick<AuditLog, 'entityType'>) => {
+    useAuditLogsMock.mockImplementation(() => ({
+      ...defaultAuditResponse(),
+      data: {
+        data: [{ ...mockAuditLogs[0]!, redactedFields: [], ...log }],
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      },
+    }))
+    renderAt('/settings/audit-logs')
+    fireEvent.click(screen.getByText(`${log.entityType} - cust-uuid-1`))
+    await screen.findByText(deSettings.auditLogs.sheet.title)
+  }
+
+  const cellsOfRow = (name: string) =>
+    screen
+      .getByRole('cell', { name })
+      .closest('tr')!
+      .querySelectorAll('td')
+
+  it('AUT-3498: lists each changed account mapping of the accounting profile as category, rate, old and new account', async () => {
+    const rule = (sourceCategoryKey: string, sourceCategoryLabel: string, revenueAccount: string, buKey?: string) => ({
+      sourceCategoryKey,
+      sourceCategoryLabel,
+      taxMode: 'STANDARD',
+      taxRate: '20',
+      revenueAccount,
+      buKey,
+    })
+    const unchanged = rule('labor', 'Arbeit', '4000')
+    await openSheetFor({
+      entityType: 'LegalEntityAccountingProfile',
+      diff: {
+        mapping_rules: {
+          before: [rule('tyres', 'Reifen', '4005'), unchanged],
+          after: [rule('tyres', 'Reifen', '4006'), unchanged, rule('fees', 'Gebühren', '4100', '9')],
+        },
+      },
+      changedFields: ['mapping_rules'],
+    })
+
+    expect([...cellsOfRow('Reifen 20 %')].map((cell) => cell.textContent)).toEqual(['Reifen 20 %', '4005', '4006'])
+    expect([...cellsOfRow('Gebühren 20 %')].map((cell) => cell.textContent)).toEqual(['Gebühren 20 %', '—', '4100 · BU 9'])
+    expect(screen.queryByRole('cell', { name: 'Arbeit 20 %' })).not.toBeInTheDocument()
+  })
+
+  it('AUT-3498: shows the values of a created and of a deleted margin rule', async () => {
+    const snapshot = { id: 'rule-1', tenant_id: 'tenant-123', name: 'Reifen Aufschlag', markup_percent: '20', cost_min: null }
+    await openSheetFor({ entityType: 'MarginRule', action: 'CREATE', before: null, after: snapshot, diff: null, changedFields: [] })
+    expect([...cellsOfRow('Aufschlag (%)')].map((cell) => cell.textContent)).toEqual(['Aufschlag (%)', '—', '20'])
+    expect(screen.queryByRole('cell', { name: 'EK ab' })).not.toBeInTheDocument()
+
+    cleanup()
+    await openSheetFor({ entityType: 'MarginRule', action: 'DELETE', before: snapshot, after: null, diff: null, changedFields: [] })
+    expect([...cellsOfRow('Aufschlag (%)')].map((cell) => cell.textContent)).toEqual(['Aufschlag (%)', '20', '—'])
+  })
+
   it('folds technical fields and raw data away instead of listing them as changes', async () => {
     useAuditLogsMock.mockImplementation(() => ({
       ...defaultAuditResponse(),

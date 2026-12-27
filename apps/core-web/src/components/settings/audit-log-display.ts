@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import type { AuditLog } from '@/api/audit'
+import { mappingRuleChanges } from './audit-mapping-rules'
 
 type AuditT = TFunction<'enums'>
 
@@ -49,7 +50,7 @@ export function formatAuditTimestamp(timestamp: string, timezone: string): strin
   return formatDateTime(timestamp, { timeZone: timezone })
 }
 
-export type AuditDiffRow = { field: string; before: unknown; after: unknown }
+export type AuditDiffRow = { field: string; before: unknown; after: unknown; key?: string; label?: string }
 
 export type AuditDiffRows = { rows: AuditDiffRow[]; technical: AuditDiffRow[] }
 
@@ -62,8 +63,28 @@ function isChange(entry: unknown): entry is { before?: unknown; after?: unknown 
   return 'before' in record || 'after' in record
 }
 
+/** AUT-3498: types whose create and delete entries list the record's values; they carry no diff. */
+const SNAPSHOT_ROW_TYPES: ReadonlySet<string> = new Set(['MarginRule', 'RevenueGroup', 'LaborCategory'])
+
+function snapshotRows(log: Pick<AuditLog, 'before' | 'after'> & Partial<Pick<AuditLog, 'action' | 'entityType'>>): AuditDiffRow[] {
+  if (!SNAPSHOT_ROW_TYPES.has(log.entityType ?? '') || (log.action !== 'CREATE' && log.action !== 'DELETE')) return []
+  const created = log.action === 'CREATE'
+  return Object.entries(asRecord(created ? log.after : log.before))
+    .filter(([field, value]) => value !== null && !isTechnicalAuditField(field))
+    .map(([field, value]) => ({ field, before: created ? null : value, after: created ? value : null }))
+}
+
+/** One row per changed account mapping instead of two unreadable lists. */
+function expandMappingRules(row: AuditDiffRow, language: string): AuditDiffRow[] {
+  if (row.field !== 'mapping_rules') return [row]
+  return mappingRuleChanges(row.before, row.after, language).map((change) => ({ field: row.field, ...change }))
+}
+
 /** Rows for the before/after table; technical columns are split off so the sheet can fold them away. */
-export function buildAuditDiffRows(log: Pick<AuditLog, 'diff' | 'before' | 'after' | 'changedFields'>): AuditDiffRows {
+export function buildAuditDiffRows(
+  log: Pick<AuditLog, 'diff' | 'before' | 'after' | 'changedFields'> & Partial<Pick<AuditLog, 'action' | 'entityType'>>,
+  language: string = 'de',
+): AuditDiffRows {
   const diff = asRecord(log.diff)
   const before = asRecord(log.before)
   const after = asRecord(log.after)
@@ -76,9 +97,9 @@ export function buildAuditDiffRows(log: Pick<AuditLog, 'diff' | 'before' | 'afte
     const row: AuditDiffRow = isChange(entry)
       ? { field, before: entry.before, after: entry.after }
       : { field, before: before[field], after: after[field] }
-    ;(isTechnicalAuditField(field) ? technical : rows).push(row)
+    ;(isTechnicalAuditField(field) ? technical : rows).push(...expandMappingRules(row, language))
   }
-  return { rows, technical }
+  return { rows: rows.length > 0 ? rows : snapshotRows(log), technical }
 }
 
 /** Where a value comes from, for the fields that are stored as codes, timestamps or lists. */
