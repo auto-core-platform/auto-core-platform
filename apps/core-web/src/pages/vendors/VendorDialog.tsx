@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown } from 'lucide-react'
 import type { VendorCreateRequest } from './useVendorPendingCreate'
 import type { ReopenedCreate } from '@/features/interaction/use-list-pending-create'
 import { Button } from '@/components/ui/button'
@@ -19,7 +18,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { VendorDuplicateHint, parseAccountNumberTaken } from './vendor-duplicate'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
 import { useVendorCreateDetails } from './useVendorCreateDetails'
-import { VendorLetterheadFields, VendorTermsFields, useCreateErrorText } from './VendorDialogFields'
+import { MoreDetailsToggle, VendorEmailField, VendorLetterheadFields, VendorTermsFields } from './VendorDialogFields'
 import { useAccess } from '@/access/use-access'
 import { canManageVendorBank } from '@/features/actions/action-role-predicates'
 
@@ -78,6 +77,30 @@ function RefusalNote({ refusal, onAccountNumber = false }: { refusal: Refusal | 
     )
 }
 
+function AccountNumberField({ value, refusal, onChange }: { value: string; refusal: Refusal | null; onChange: (value: string) => void }) {
+    const { t } = useTranslation('finance')
+    const refused = refusal?.accountNumber
+    return (
+        <div className="grid gap-2">
+            <div className="flex items-center gap-1">
+                <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
+                <InfoHint label={t('vendors.dialog.accountNumberHintLabel')}>
+                    {t('vendors.dialog.accountNumberHint')}
+                </InfoHint>
+            </div>
+            <Input
+                id="accountNumber"
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
+                aria-invalid={refused ? true : undefined}
+                aria-describedby={refused ? 'accountNumber-error' : undefined}
+            />
+            <RefusalNote refusal={refusal} onAccountNumber />
+        </div>
+    )
+}
+
 interface VendorDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
@@ -98,8 +121,6 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
     const details = useVendorCreateDetails()
     const { restore } = details
     const canEditBank = canManageVendorBank(useAccess())
-    const errorText = useCreateErrorText()
-    const emailError = errorText(details.errors.email)
     const [accountNumber, setAccountNumber] = useState('')
     const [selectedBrandIds, setSelectedBrandIds] = useState<number[]>([])
     const [showErrors, setShowErrors] = useState(false)
@@ -178,59 +199,26 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
                         maxLength={VENDOR_NAME_MAX_LENGTH}
                         error={nameError}
                     />
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        className="min-h-11 justify-start px-0"
-                        aria-expanded={details.expanded}
-                        data-action-exempt="ui-state"
-                        onClick={details.toggle}
-                    >
-                        <ChevronDown className={details.expanded ? 'mr-2 h-4 w-4 rotate-180' : 'mr-2 h-4 w-4'} aria-hidden="true" />
-                        {t('vendors.dialog.moreDetails')}
-                    </Button>
-                    {details.expanded && <VendorLetterheadFields {...details.fieldProps} />}
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">{t('columns.email')}</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            value={email}
-                            onChange={(e) => {
-                                setEmail(e.target.value)
-                                details.clearError('email')
-                            }}
-                            aria-invalid={emailError ? true : undefined}
-                            aria-describedby={emailError ? 'email-error' : undefined}
-                        />
-                        {emailError && (
-                            <p id="email-error" role="alert" className="text-sm text-destructive">
-                                {emailError}
-                            </p>
-                        )}
-                    </div>
-                    {details.expanded && <VendorTermsFields {...details.fieldProps} canEditBank={canEditBank} />}
+                    <MoreDetailsToggle expanded={details.expanded} onToggle={details.toggle} />
+                    <VendorLetterheadFields {...details.fieldProps} expanded={details.expanded} />
+                    <VendorEmailField
+                        value={email}
+                        error={details.errors.email}
+                        onChange={(value) => {
+                            setEmail(value)
+                            details.clearError('email')
+                        }}
+                    />
+                    <VendorTermsFields {...details.fieldProps} expanded={details.expanded} canEditBank={canEditBank} />
                     <VendorDuplicateHint name={name} email={email} />
-                    <div className="grid gap-2">
-                        <div className="flex items-center gap-1">
-                            <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
-                            <InfoHint label={t('vendors.dialog.accountNumberHintLabel')}>
-                                {t('vendors.dialog.accountNumberHint')}
-                            </InfoHint>
-                        </div>
-                        <Input
-                            id="accountNumber"
-                            value={accountNumber}
-                            onChange={(e) => {
-                                setAccountNumber(e.target.value)
-                                setRefusal((current) => (current?.accountNumber ? null : current))
-                            }}
-                            maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
-                            aria-invalid={refusal?.accountNumber ? true : undefined}
-                            aria-describedby={refusal?.accountNumber ? 'accountNumber-error' : undefined}
-                        />
-                        <RefusalNote refusal={refusal} onAccountNumber />
-                    </div>
+                    <AccountNumberField
+                        value={accountNumber}
+                        refusal={refusal}
+                        onChange={(value) => {
+                            setAccountNumber(value)
+                            setRefusal((current) => (current?.accountNumber ? null : current))
+                        }}
+                    />
                     <div className="grid gap-2">
                         <Label>{t('columns.supportedBrands')}</Label>
                         <BrandMultiSelect 

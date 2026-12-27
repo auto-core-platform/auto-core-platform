@@ -86,6 +86,13 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
 
   const formRef = useRef<HTMLFormElement>(null)
   const changes = diffVendorFields(toBankPayload(draft), toBankPayload(base))
+  const showRefusal = async (error: unknown) => {
+    if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return
+    const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
+    if (Object.keys(issues).length > 0) setErrors(issues)
+    else toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.bank.saveFailed', { ns: 'finance' })))
+  }
+
   const save = async () => {
     // A half-typed date keeps the previous value: show it at the field instead of sending that.
     if (formRef.current && reportInvalidDateField(formRef.current)) return
@@ -105,10 +112,7 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
       setConfirmation(NO_CONFIRMATION)
       toast.success(t('vendors.detail.bank.saved', { ns: 'finance' }))
     } catch (error: unknown) {
-      if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return
-      const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
-      if (Object.keys(issues).length > 0) setErrors(issues)
-      else toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.bank.saveFailed', { ns: 'finance' })))
+      await showRefusal(error)
     }
   }
 

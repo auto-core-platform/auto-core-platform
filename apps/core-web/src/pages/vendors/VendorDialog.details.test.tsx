@@ -68,10 +68,9 @@ describe('VendorDialog more details (AUT-3710)', () => {
     renderDialog()
     fireEvent.click(more())
 
-    const fields = LETTERHEAD().map((label) => screen.getByLabelText(label))
-    fields.slice(1).forEach((field, index) => {
-      expect(fields[index].compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    })
+    // Tab follows the document order of the inputs.
+    const inDocumentOrder = Array.from(document.querySelectorAll('form input'), (input) => input.id)
+    expect(inDocumentOrder.slice(0, LETTERHEAD().length)).toEqual(LETTERHEAD().map((label) => screen.getByLabelText(label).id))
   })
 
   it('WHEN all paper data is entered THEN one save sends it all', () => {

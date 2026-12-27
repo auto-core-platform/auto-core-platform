@@ -1,16 +1,18 @@
 import { useTranslation } from 'react-i18next'
+import { ChevronDown } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_PHONE_MAX_LENGTH } from './vendor-fields'
 import type { VendorCreateErrorKey, VendorCreateErrors, VendorDetailsDraft, VendorDetailsField } from './vendor-create-details'
 
-export type DetailsProps = {
+type DetailsProps = {
   draft: VendorDetailsDraft
   errors: VendorCreateErrors
   onChange: (field: VendorDetailsField, value: string) => void
 }
 
-export function useCreateErrorText() {
+function useCreateErrorText() {
   const { t } = useTranslation(['finance', 'errors'])
   return (key: VendorCreateErrorKey | undefined) => (key ? t(key) : null)
 }
@@ -46,9 +48,43 @@ function DetailField({ field, label, draft, errors, onChange, className, ...inpu
   )
 }
 
-/** Letterhead, upper part: address and phone, before the e-mail. */
-export function VendorLetterheadFields(props: DetailsProps) {
+export function MoreDetailsToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
   const { t } = useTranslation('finance')
+  return (
+    <Button type='button' variant='ghost' className='min-h-11 justify-start px-0' aria-expanded={expanded} data-action-exempt='ui-state' onClick={onToggle}>
+      <ChevronDown className={expanded ? 'mr-2 h-4 w-4 rotate-180' : 'mr-2 h-4 w-4'} aria-hidden='true' />
+      {t('vendors.dialog.moreDetails')}
+    </Button>
+  )
+}
+
+export function VendorEmailField({ value, error, onChange }: { value: string; error: VendorCreateErrorKey | undefined; onChange: (value: string) => void }) {
+  const { t } = useTranslation('finance')
+  const text = useCreateErrorText()(error)
+  return (
+    <div className='grid gap-2'>
+      <Label htmlFor='email'>{t('columns.email')}</Label>
+      <Input
+        id='email'
+        type='email'
+        value={value}
+        aria-invalid={text ? true : undefined}
+        aria-describedby={text ? 'email-error' : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {text && (
+        <p id='email-error' role='alert' className='text-sm text-destructive'>
+          {text}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Letterhead, upper part: address and phone, before the e-mail. */
+export function VendorLetterheadFields({ expanded, ...props }: DetailsProps & { expanded: boolean }) {
+  const { t } = useTranslation('finance')
+  if (!expanded) return null
   return (
     <>
       <DetailField {...props} field='street' label={t('vendors.detail.address.street')} maxLength={200} />
@@ -65,8 +101,9 @@ export function VendorLetterheadFields(props: DetailsProps) {
 }
 
 /** Letterhead footer (VAT ID, IBAN) and our own terms with the supplier, after the e-mail. */
-export function VendorTermsFields({ canEditBank, ...props }: DetailsProps & { canEditBank: boolean }) {
+export function VendorTermsFields({ expanded, canEditBank, ...props }: DetailsProps & { expanded: boolean; canEditBank: boolean }) {
   const { t } = useTranslation('finance')
+  if (!expanded) return null
   return (
     <>
       <DetailField {...props} field='vatId' label={t('vendors.detail.address.vatId')} maxLength={32} autoCapitalize='characters' className='uppercase' />
