@@ -1,4 +1,7 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import type { Prisma } from '@prisma/client';
 
@@ -30,6 +33,8 @@ export const STOCK_TRANSFER_ERROR_CODES = [
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
   'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
+  'STOCK_TRANSFER_SHIP_QTY_INVALID',
+  'STOCK_TRANSFER_SHIP_NOTHING_SELECTED',
   'STOCK_TRANSFER_RESERVED_ELSEWHERE',
 ] as const;
 
@@ -42,6 +47,19 @@ export function transferError(
   params: Record<string, string> = {},
 ): UnprocessableEntityException {
   return new UnprocessableEntityException({ code, message, ...params });
+}
+
+/** 409: somebody else was faster (approval, edit, cancel …); the caller has to reload. */
+export function transferChanged(message: string): ConflictException {
+  return new ConflictException({ code: 'STOCK_TRANSFER_CHANGED', message });
+}
+
+/** 409: only a request that is still REQUESTED can be edited. */
+export function transferNotEditable(message: string): ConflictException {
+  return new ConflictException({
+    code: 'STOCK_TRANSFER_NOT_EDITABLE',
+    message,
+  });
 }
 
 /** Part number of a line, falling back to an empty string when the join is missing. */
