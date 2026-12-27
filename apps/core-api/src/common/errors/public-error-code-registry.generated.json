@@ -8141,6 +8141,14 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_STOCK_AS_OF_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_AS_OF_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_STOCK_LOCATION_NOT_FOUND": {
       "public": true,
       "params": []

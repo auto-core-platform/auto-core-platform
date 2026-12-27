@@ -312,7 +312,13 @@
       "priceSaved": "Einkaufspreis gespeichert",
       "priceFailed": "Der Einkaufspreis konnte nicht gespeichert werden"
     },
-    "containedNova": "Enthaltene NoVA (optional)"
+    "containedNova": "Enthaltene NoVA (optional)",
+    "pickerl": {
+      "label": "Pickerl bis (MM/JJJJ)",
+      "placeholder": "MM/JJJJ",
+      "invalid": "Monat als MM/JJJJ eingeben",
+      "onRecord": "Laut Fahrzeugakte: {{month}}"
+    }
   },
   "seller": {
     "label": "Verkäufer",
@@ -786,7 +792,14 @@
     },
     "exportCapped": "Export auf {{max}} Zeilen begrenzt – Filter eingrenzen",
     "exportFailed": "CSV-Export fehlgeschlagen. Bitte erneut versuchen.",
-    "csvAgeFilename": "fahrzeugbestand-standzeit.csv",
+    "csvAgeFilename": "fahrzeugbestand-standzeit-{{date}}.csv",
+    "asOf": "Stichtag",
+    "asOfHeading": "Stichtag: {{date}}",
+    "asOfLastMonthEnd": "Letztes Monatsende",
+    "asOfLastYearEnd": "Letztes Jahresende",
+    "asOfFuture": "Stichtag liegt in der Zukunft",
+    "asOfInvalid": "Gültiges Datum wählen",
+    "csvAgeTotal": "Summe zum {{date}}",
     "csvMarginFilename": "fahrzeugbestand-rohertrag.csv",
     "csvAge": {
       "make": "Marke",
@@ -1596,5 +1609,11 @@
       "inMarginVat": "Die Differenz-USt der Rechnung hängt an diesem Wert. Zum Ändern Rechnung gutschreiben und Verkauf zurücknehmen.",
       "notChangeable": "Der Wert kann hier nicht mehr geändert werden."
     }
+  },
+  "pickerl": {
+    "until": "Pickerl bis",
+    "expiredValue": "{{month}} – abgelaufen",
+    "unknown": "Unbekannt",
+    "saleExpired": "Pickerl abgelaufen (bis {{month}})"
   }
 }

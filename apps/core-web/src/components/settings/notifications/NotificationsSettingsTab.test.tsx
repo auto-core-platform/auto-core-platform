@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     quietEndMin: null as number | null,
     receivableEvents: undefined as string[] | undefined,
   },
+  offered: [] as string[],
   enablePushOnThisDevice: vi.fn(),
   disablePushOnThisDevice: vi.fn(),
   updatePreferences: vi.fn(),
@@ -33,7 +34,9 @@ vi.mock('@/features/push/push-device', () => ({
   disablePushOnThisDevice: mocks.disablePushOnThisDevice,
 }))
 vi.mock('@/api/push', () => ({
-  PUSH_USER_EVENT_TYPES: ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_TASK_WAITING_CUSTOMER'],
+  get PUSH_USER_EVENT_TYPES() {
+    return mocks.offered
+  },
   pushKeys: { devices: () => ['push', 'devices'] },
   usePushDevices: () => ({ data: mocks.devices }),
   usePushPreferences: () => ({ data: mocks.preferences }),
@@ -56,6 +59,7 @@ function renderTab() {
 describe('NotificationsSettingsTab', () => {
   beforeEach(() => {
     mocks.support = 'ready'
+    mocks.offered = ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_TASK_WAITING_CUSTOMER']
     mocks.permission = 'default'
     mocks.storedDeviceId = null
     mocks.devices = []
@@ -131,6 +135,27 @@ describe('NotificationsSettingsTab', () => {
       screen.getByText(t.events.recipientsLine.replace('{{who}}', t.events.recipients.CUSTOMER_ESTIMATE_DECIDED)),
     ).toBeInTheDocument()
     expect(screen.queryByText(t.events.notRecipient)).not.toBeInTheDocument()
+  })
+
+  it('can switch the stock transfer events off and names the source site for them (AUT-3555)', async () => {
+    mocks.preferences.enabledEvents = ['STOCK_TRANSFER_DISCREPANCY']
+    mocks.offered = ['STOCK_TRANSFER_DISCREPANCY']
+    renderTab()
+
+    expect(
+      screen.getByText(
+        t.events.recipientsLineSource.replace('{{who}}', t.events.recipients.STOCK_TRANSFER_DISCREPANCY),
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(t.events.STOCK_TRANSFER_DISCREPANCY.label) }))
+
+    await waitFor(() =>
+      expect(mocks.updatePreferences).toHaveBeenCalledWith({
+        enabledEvents: [],
+        quietStartMin: null,
+        quietEndMin: null,
+      }),
+    )
   })
 
   it('locks an event with the reason when the user is not among its recipients', () => {
