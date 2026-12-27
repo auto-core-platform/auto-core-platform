@@ -135,7 +135,7 @@
   "navKeywords": {
     "partsDemand": "Fehlteile Fehlmenge",
     "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
-    "inventoryValue": "Lagerwert Bestandswert Stichtag Jahresabschluss Inventurwert",
+    "inventoryValue": "Lagerwert Bestandswert Stichtag Jahresabschluss",
     "inventoryCounts": "Inventur Inventuren Zählung Bestandszählung Zählliste",
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",
     "vehicleStockReports": "Standzeit Standtage Langsteher Rohertrag Marge Bestandswert Fahrzeugbestand",

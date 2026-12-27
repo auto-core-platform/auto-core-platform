@@ -73,6 +73,12 @@ describe('global search navigation targets', () => {
     expect(found).toContain('/inventory-value')
   })
 
+  it('keeps the stocktake search word for the stocktakes page only (AUT-2132)', () => {
+    const found = filterQuickActionSections([getNavigationSection(context('ADMIN'))], 'Inventur').flatMap(hrefs)
+
+    expect(found).toEqual(['/inventory-counts'])
+  })
+
   it('deep links settings tabs and hides the admin-only ones from other roles', () => {
     const admin = hrefs(getSettingsSection(context('ADMIN'), getNavigationSection(context('ADMIN'))))
     const sales = hrefs(getSettingsSection(context('SALES'), getNavigationSection(context('SALES'))))
