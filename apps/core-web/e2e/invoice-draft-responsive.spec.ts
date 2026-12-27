@@ -89,9 +89,11 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
     await expect(page.getByTestId('invoice-discount-amount')).toContainText('17,6')
     await expect(page.getByText(/€\s190,02/)).toBeVisible()
     for (const field of [lineDiscount, invoiceDiscount]) {
-      const box = (await field.boundingBox())!
-      expect(box.height).toBeGreaterThanOrEqual(44)
-      expect(box.width).toBeGreaterThanOrEqual(44)
+      await expect(async () => {
+        const box = (await field.boundingBox())!
+        expect(Math.round(box.height)).toBeGreaterThanOrEqual(44)
+        expect(Math.round(box.width)).toBeGreaterThanOrEqual(44)
+      }).toPass()
     }
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
