@@ -38,6 +38,7 @@ import { assertInvoiceDatesIssuable } from './helpers/invoice-date-plausibility.
 import { generateInvoiceNumber } from './helpers/invoice-number.helpers.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
 import { processSaleInventoryDeduction } from './helpers/invoice-inventory.helpers.js';
+import { releaseReservationsForSale } from './helpers/sales-order-reservation.helpers.js';
 import {
   assertUnbilledQuantityConfirmed,
   recordDroppedQuantity,
@@ -224,6 +225,17 @@ export class InvoiceFinalizationService {
           const createdByUserId = await resolveInternalUserId(
             tx,
             blockContext?.userId,
+          );
+          // AUT-3363: the order's own reservation is free for this sale.
+          await releaseReservationsForSale(
+            tx,
+            {
+              tenantId,
+              siteId: prepared.ownership.siteId,
+              orderId: invoice.sales_order_id,
+              invoiceItems: fullInvoice.items,
+            },
+            this.inventoryValuationService,
           );
           await processSaleInventoryDeduction({
             tx,

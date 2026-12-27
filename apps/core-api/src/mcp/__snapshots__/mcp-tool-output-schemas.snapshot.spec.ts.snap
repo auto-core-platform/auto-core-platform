@@ -854,6 +854,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           }
         ]
       },
+      "parts_discount_percent": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "default_bill_to_customer_id": {
         "anyOf": [
           {
@@ -3242,6 +3253,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   }
                 ]
               },
+              "parts_discount_percent": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "default_bill_to_customer_id": {
                 "anyOf": [
                   {
@@ -3504,6 +3526,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 ]
               },
               "credit_limit": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "parts_discount_percent": {
                 "anyOf": [
                   {
                     "type": "string",
@@ -9419,6 +9452,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 }
               ]
             },
+            "parts_discount_percent": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "default_bill_to_customer_id": {
               "anyOf": [
                 {
@@ -11386,6 +11430,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         ]
       },
       "credit_limit": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "parts_discount_percent": {
         "anyOf": [
           {
             "type": "string",
@@ -14040,6 +14095,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   }
                 ]
               },
+              "parts_discount_percent": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "default_bill_to_customer_id": {
                 "anyOf": [
                   {
@@ -14302,6 +14368,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 ]
               },
               "credit_limit": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "parts_discount_percent": {
                 "anyOf": [
                   {
                     "type": "string",
@@ -21364,6 +21441,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               ]
             },
             "credit_limit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "parts_discount_percent": {
               "anyOf": [
                 {
                   "type": "string",

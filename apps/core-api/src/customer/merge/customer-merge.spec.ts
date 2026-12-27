@@ -47,6 +47,7 @@ function customer(overrides: Partial<Customer>): Customer {
     payment_terms_text: null,
     payment_mode: null,
     credit_limit: null,
+    parts_discount_percent: null,
     preferred_language: null,
     block_level: 'NONE',
     block_reason: null,

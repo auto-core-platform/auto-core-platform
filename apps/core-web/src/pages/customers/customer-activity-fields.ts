@@ -23,6 +23,7 @@ export const AUDIT_FIELD_LABEL_KEYS = {
   payment_terms_text: 'detail.fieldLabels.payment_terms_text',
   payment_mode: 'detail.fieldLabels.payment_mode',
   credit_limit: 'detail.fieldLabels.credit_limit',
+  parts_discount_percent: 'detail.fieldLabels.parts_discount_percent',
   default_bill_to_customer_id: 'detail.fieldLabels.default_bill_to_customer_id',
   labor_price_group_id: 'detail.fieldLabels.labor_price_group_id',
   parts_price_group_id: 'detail.fieldLabels.parts_price_group_id',

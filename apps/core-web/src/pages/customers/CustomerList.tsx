@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { CustomerDialog } from '@/components/customers/CustomerDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
+import { customFieldSearchHit } from '@/components/custom-fields/custom-field-search-hit'
 import { listEmptyState } from '@/components/custom-fields/custom-filter-empty-state'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { canCreateCustomer } from '@/features/actions/action-role-predicates'
@@ -126,7 +127,14 @@ export default function CustomerList() {
   // function on every render remounted every cell whenever the list re-rendered for an unrelated
   // reason (for example a site or saved-view query settling). A hovered tooltip closed, a focused
   // phone link lost focus, and the e2e tests measured detached nodes.
-  const renderNameCell = useCallback(({ row }: CustomerCellProps) => <CustomerNameCell customer={row.original} />, [])
+  const { definitions } = customFields
+  const { search } = queryParams
+  const renderNameCell = useCallback(
+    ({ row }: CustomerCellProps) => (
+      <CustomerNameCell customer={row.original} searchHit={customFieldSearchHit(definitions, row.original.custom_fields, search)} />
+    ),
+    [definitions, search],
+  )
 
   const columns: ColumnDef<Customer>[] = [
     {

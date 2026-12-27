@@ -219,4 +219,21 @@ describe('DataImportCustomFieldsSection', () => {
     })
     expect(onMappingChange).toHaveBeenCalledWith('custom_fields.allergie_kaffee', 'Allergie Kaffee')
   })
+
+  it('AUT-3529: an inline field named with special characters is sent without a key and mapped by the returned key', async () => {
+    mutateAsync.mockResolvedValue({ id: 'cf-new', key: 'reifen_winter' })
+    const { onMappingChange } = renderSection({ unmappedHeaders: ['Reifen (Winter)'] })
+
+    fireEvent.click(screen.getByRole('combobox', { name: /Reifen/i }))
+    fireEvent.click(await screen.findByRole('option', { name: cfCopy.createNew }))
+    fireEvent.change(screen.getByLabelText(cfCopy.purpose), { target: { value: 'Migration' } })
+    fireEvent.click(screen.getByRole('button', { name: cfCopy.createAction }))
+
+    await waitFor(() =>
+      expect(onMappingChange).toHaveBeenCalledWith('custom_fields.reifen_winter', 'Reifen (Winter)'),
+    )
+    expect(mutateAsync.mock.calls[0][0]).toMatchObject({ label: 'Reifen (Winter)' })
+    expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('key')
+  })
+
 })

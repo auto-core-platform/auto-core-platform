@@ -153,7 +153,13 @@ export function LaborOperationsSection() {
         </CardContent>
       </Card>
       <LaborOperationDialog operation={dialog?.operation ?? null} open={dialog !== null} onClose={() => setDialog(null)} />
-      <LaborBulkRateDialog open={bulkOpen} search={search.trim()} categoryId={categoryId} onClose={() => setBulkOpen(false)} />
+      <LaborBulkRateDialog
+        open={bulkOpen}
+        search={search.trim()}
+        categoryId={categoryId}
+        categoryName={flattenLaborCategories(categories).find((category) => category.id === categoryId)?.name}
+        onClose={() => setBulkOpen(false)}
+      />
     </div>
   )
 }

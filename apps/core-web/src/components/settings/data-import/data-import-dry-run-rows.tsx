@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ImportJobRow } from '@/api/imports'
@@ -19,6 +20,7 @@ import type { PriceLossAcceptance } from './data-import-loss-acceptance'
 import type { ImportEntityTypeUi } from './import-field-labels'
 import { rowPriceCheck } from './import-price-loss'
 import { DataImportRowNameInfo, type SameCustomerChoice } from './data-import-email-match'
+import { DryRunReadValues, DryRunRecordCell } from './data-import-row-record'
 import { isRowPriceJump } from './import-price-jump'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 
@@ -164,7 +166,15 @@ function DryRunOfferOnlyBadge(props: { row: ImportJobRow }) {
   )
 }
 
+const ACTION_LABEL_KEYS = {
+  CREATE: 'dataImport.dryRun.filter.create',
+  UPDATE: 'dataImport.dryRun.filter.update',
+  SKIP: 'dataImport.dryRun.filter.skip',
+  ERROR: 'dataImport.dryRun.filter.error',
+} as const
+
 function DataImportDryRunRow(props: DataImportDryRunRowProps) {
+  const [expanded, setExpanded] = React.useState(false)
   const { t } = useTranslation(['settings', 'common', 'errors'])
   const row = props.row
   const isPriceJump = isRowPriceJump(row)
@@ -187,11 +197,12 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
   const computedCode = makeScopedLaborCode(props.entityType, row)
 
   return (
+    <>
     <TableRow>
       <TableCell>{row.row_no}</TableCell>
       <TableCell>
         <div className="flex items-center gap-1">
-          <span>{row.action}</span>
+          <span>{t(ACTION_LABEL_KEYS[row.action])}</span>
           {isPriceJump ? (
             <Badge variant="destructive" className="text-xs">
               {t('dataImport.dryRun.priceJumps.badge', {
@@ -204,6 +215,14 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
         </div>
         <DryRunCreatedState row={row} show={props.markCreated} />
       </TableCell>
+      <TableCell className="min-w-32 max-w-xs">
+        <DryRunRecordCell
+          row={row}
+          entityType={props.entityType}
+          expanded={expanded}
+          onToggle={() => setExpanded((open) => !open)}
+        />
+      </TableCell>
       <TableCell className="font-mono text-xs">
         {typeof row.external_id === 'string'
           ? row.external_id
@@ -214,6 +233,7 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
         <DryRunLaborHours row={row} />
       </TableCell>
       <TableCell className="text-xs max-w-md whitespace-pre-wrap">
+        <div className="min-w-48 max-sm:max-w-64">
         {issueText(row, issues)}
         <DataImportRowNameInfo row={row} entityType={props.entityType} choice={props.sameCustomer} />
         {props.entityType === 'SUPPLIER_PRICE_LIST' && isPriceJump ? (
@@ -228,8 +248,19 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
           </label>
         ) : null}
         <DryRunRowLoss row={row} priceLosses={props.priceLosses} />
+        </div>
       </TableCell>
     </TableRow>
+    {expanded ? (
+      <TableRow>
+        <TableCell colSpan={5} className="bg-muted/30">
+          <div className="sticky left-4 w-max max-w-[calc(100vw-6rem)]">
+            <DryRunReadValues row={row} entityType={props.entityType} />
+          </div>
+        </TableCell>
+      </TableRow>
+    ) : null}
+    </>
   )
 }
 
@@ -260,6 +291,7 @@ export function DataImportDryRunRows(props: DataImportDryRunRowsProps) {
             <TableRow>
               <TableHead>#</TableHead>
               <TableHead>{t('dataImport.dryRun.columns.action')}</TableHead>
+              <TableHead>{t('dataImport.dryRun.columns.record')}</TableHead>
               <TableHead>{t('dataImport.dryRun.columns.externalId')}</TableHead>
               <TableHead>{t('dataImport.dryRun.columns.issues')}</TableHead>
             </TableRow>

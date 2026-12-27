@@ -9,6 +9,7 @@ import {
 import type { Request, Response } from 'express';
 import { Public } from '../common/decorators/public.decorator.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { LaborRateChangeApplier } from '../labor/labor-rate-change.applier.js';
 import { AuthService } from '../auth/auth.service.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { McpAuthorization } from './mcp.authorization.js';
@@ -24,6 +25,7 @@ export class McpController {
     private readonly mcpSessions: McpSessionService,
     private readonly tenantContext: TenantContextService,
     private readonly authorization: McpAuthorization,
+    private readonly laborRates: LaborRateChangeApplier,
   ) {}
 
   @Public()
@@ -35,6 +37,8 @@ export class McpController {
 
     const user = await this.resolveUser(req);
     await this.authorization.assertTenantAccess(user);
+    // AUT-3443: the global interceptor runs before this route knows its tenant.
+    if (user.tenantId) await this.laborRates.applyFor(user.tenantId);
 
     await this.mcpSessions.handleHttpRequest(req, res, req.body, user);
   }

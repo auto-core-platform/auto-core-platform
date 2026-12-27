@@ -11,6 +11,7 @@ import deSettings from '../../../../../../locales/de/settings.json'
 
 import type { SameCustomerChoice } from './data-import-email-match'
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
+import type { ImportEntityTypeUi } from './import-field-labels'
 
 const de = deSettings.dataImport.dryRun.emailMatch
 
@@ -328,6 +329,166 @@ describe('DataImportDryRunRows plate warnings (AUT-3490)', () => {
     )
     for (const text of texts) {
       expect(screen.getByRole('table').textContent).toContain(text)
+    }
+    await changeUiLanguage('de')
+  })
+})
+
+describe('DataImportDryRunRows readable records (AUT-3482)', () => {
+  const update = {
+    ...row(1, { first_name: 'Anna', last_name: 'Größl', type: 'PRIVATE', customer_id: 'internal' }),
+    action: 'UPDATE',
+    record_label: 'Anna Größl',
+    changes: [{ field: 'last_name', old: 'Groessl', new: 'Größl' }],
+  } as unknown as ImportJobRow
+
+  it.each([
+    ['de', 'Aktualisieren', 'Nachname: Groessl → Größl', 'Datensatz'],
+    ['en', 'Update', 'Last name: Groessl → Größl', 'Record'],
+  ] as const)('WHEN a row is an update THEN name, action and change show in %s', async (...expected) => {
+    const [language, action, change, column] = expected
+    await changeUiLanguage(language)
+    renderRows('CUSTOMER', [update])
+
+    expect(screen.getByRole('columnheader', { name: column })).toBeInTheDocument()
+    expect(screen.getByText(action)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anna Größl' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('dry-run-changes-1').textContent).toBe(change)
+    await changeUiLanguage('de')
+  })
+
+  it.each([
+    ['CREATE', 'Neu'],
+    ['SKIP', 'Überspringen'],
+    ['ERROR', 'Fehler'],
+  ])('WHEN the action is %s THEN it reads %s', (action, label) => {
+    renderRows('CUSTOMER', [{ ...row(1, null), action } as ImportJobRow])
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.queryByText(action)).toBeNull()
+  })
+
+  it('WHEN the record is clicked THEN all read values show with column names', () => {
+    renderRows('CUSTOMER', [update])
+    fireEvent.click(screen.getByRole('button', { name: 'Anna Größl' }))
+
+    const values = screen.getByTestId('dry-run-values-1').textContent
+    expect(values).toContain('NachnameGrößl')
+    expect(values).toContain('TypPrivat')
+    expect(values).not.toContain('internal')
+    fireEvent.click(screen.getByRole('button', { name: 'Anna Größl' }))
+    expect(screen.queryByTestId('dry-run-values-1')).toBeNull()
+  })
+
+  it('WHEN a row has no name and no values THEN the row number names it', () => {
+    renderRows('CUSTOMER', [row(1, null)])
+    fireEvent.click(screen.getByRole('button', { name: 'Zeile 1' }))
+    expect(screen.getByText('Keine gelesenen Werte')).toBeInTheDocument()
+  })
+
+  it('WHEN a price list row changes a price THEN cost and retail stand in the row', () => {
+    const priceRow = {
+      ...row(1, { supplier_article_no: 'A-1', cost_price: 12.5, retail_price: 125000 }),
+      action: 'UPDATE',
+      record_label: 'Filter · A-1',
+      changes: [{ field: 'cost_price', old: 10, new: 12.5 }],
+    } as unknown as ImportJobRow
+    render(
+      <DataImportDryRunRows
+        rows={[priceRow]}
+        isLoading={false}
+        entityType="SUPPLIER_PRICE_LIST"
+        thresholdPercent={20}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+      />,
+    )
+
+    const prices = screen.getByTestId('dry-run-prices-1').textContent?.replace(/\u00a0/g, ' ')
+    expect(prices).toContain('EK € 10,00 → € 12,50')
+    expect(prices).toContain('VK € 125.000,00')
+    expect(screen.queryByTestId('dry-run-changes-1')).toBeNull()
+  })
+})
+
+describe('DataImportDryRunRows read values of other types (AUT-3482 review)', () => {
+  function readValues(entityType: ImportEntityTypeUi, normalized: Record<string, unknown>) {
+    render(
+      <DataImportDryRunRows
+        rows={[row(1, normalized)]}
+        isLoading={false}
+        entityType={entityType}
+        thresholdPercent={10}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Zeile 1|Row 1/ }))
+    return screen.getByTestId('dry-run-values-1').textContent!.replace(/\u00a0/g, ' ')
+  }
+
+  it('WHEN lazy namespaces are not loaded THEN codes still read as words', () => {
+    const lazy = ['inventory', 'vehicleStock', 'finance']
+    const bundles = lazy.map((ns) => i18n.getResourceBundle('de', ns) as object)
+    lazy.forEach((ns) => i18n.removeResourceBundle('de', ns))
+    try {
+      const text = readValues('TYRE_SET', { rim_type: 'ALLOY', unit: 'pcs' })
+      expect(text).toContain('Alufelge')
+      expect(text).not.toContain('ALLOY')
+    } finally {
+      lazy.forEach((ns, index) => i18n.addResourceBundle('de', ns, bundles[index], true, true))
+    }
+  })
+
+  it.each([
+    ['PART', { sku: 'S1', brand_id: 17, revenue_group_id: 4 }, ['17', 'Erlösgruppe']],
+    ['LABOR_OPERATION', { code: 'A1', category_id: 'uuid-1', category_name: 'Bremsen' }, ['uuid-1']],
+  ] as const)('WHEN a %s row carries internal ids THEN they are not shown', (type, normalized, hidden) => {
+    const text = readValues(type, normalized)
+    for (const value of hidden) expect(text).not.toContain(value)
+  })
+
+  it.each([
+    ['VEHICLE_STOCK_OPENING', { purchase_price: '12500.00' }, '€ 12.500,00'],
+    ['LEGACY_OPEN_ITEM', { original_amount: '1200.50' }, '€ 1.200,50'],
+    ['VEHICLE_STOCK_OPENING', { net_value: '10416.67' }, '€ 10.416,67'],
+    ['CUSTOMER', { quantity: '4.000' }, 'Menge4'],
+    ['CUSTOMER', { name: '1987-43-2123' }, '1987-43-2123'],
+  ] as const)('WHEN a %s row sends %j THEN it reads %s', (type, normalized, expected) => {
+    expect(readValues(type, normalized)).toContain(expected)
+    expect(document.body.textContent).not.toContain('4.000')
+  })
+
+  it.each([
+    [
+      'de',
+      'TYRE_SET',
+      { season: 'WINTER', rim_type: 'ALLOY', status: 'IN_STORAGE' },
+      ['Winter', 'Alufelge', 'Eingelagert'],
+    ],
+    ['en', 'TYRE_SET', { season: 'WINTER', rim_type: 'ALLOY', status: 'IN_STORAGE' }, ['Winter', 'Alloy', 'In Storage']],
+    [
+      'de',
+      'VEHICLE_STOCK_OPENING',
+      { inventory_role: 'USED', tax_basis: 'DEALER_MARGIN' },
+      ['Gebrauchtwagen', 'Händler, Differenzbesteuerung'],
+    ],
+    ['en', 'VEHICLE_STOCK_OPENING', { inventory_role: 'USED' }, ['Used']],
+    ['de', 'VEHICLE_STOCK_OPENING_COST', { category: 'PAINT' }, ['Kostenart', 'Lackierer']],
+    ['en', 'VEHICLE_STOCK_OPENING_COST', { category: 'PAINT' }, ['Paint shop']],
+    ['de', 'LEGACY_OPEN_ITEM', { item_type: 'CREDIT_MEMO' }, ['Belegart', 'Gutschrift']],
+    ['en', 'LEGACY_OPEN_ITEM', { item_type: 'CREDIT_MEMO' }, ['Credit memo']],
+    ['de', 'PART', { unit: 'pcs' }, ['Einheit', 'Stk.']],
+    ['de', 'SUPPLIER_PRICE_LIST', { unit: 'set' }, ['Satz']],
+    ['en', 'PART', { unit: 'pcs' }, ['Unit', 'pcs']],
+    ['de', 'PART', { unit: 'Fass' }, ['Fass']],
+  ] as const)('WHEN a %s row of %s carries codes THEN they read as words', async (language, type, normalized, words) => {
+    await changeUiLanguage(language)
+    const text = readValues(type, normalized)
+    for (const word of words) expect(text).toContain(word)
+    for (const code of Object.values<string>(normalized)) {
+      if (!(words as readonly string[]).includes(code)) expect(text).not.toContain(code)
     }
     await changeUiLanguage('de')
   })

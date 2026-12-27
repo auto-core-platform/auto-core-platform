@@ -131,6 +131,7 @@ async function replaceWith(lines: Row[], article: string) {
     {
       tx: tx as never,
       tenantId: 'tenant-1',
+      siteId: 'site-1',
       snapshot,
       parts: [
         {

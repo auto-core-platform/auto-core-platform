@@ -40,6 +40,7 @@ import {
   RESERVED_CUSTOM_FIELD_KEYS,
 } from './custom-fields.constants.js';
 import {
+  deriveCustomFieldKey,
   filterVisibleCustomFieldValues,
   normalizeCustomFieldKey,
   validateAndMergeCustomFieldValues,
@@ -125,7 +126,9 @@ export class CustomFieldsService {
       });
     }
 
-    const key = normalizeCustomFieldKey(dto.key ?? dto.label);
+    const key = dto.key
+      ? normalizeCustomFieldKey(dto.key)
+      : await this.deriveFreeKey(tenantId, dto.entity, dto.label);
     assertKeyNotReserved(key);
     assertArt9FieldSafety(dto.label, key, dto.confirmNoArt9);
     const options = validateSelectOptions(dto.type, dto.options);
@@ -196,6 +199,19 @@ export class CustomFieldsService {
       }
       throw error;
     }
+  }
+
+  /** Archived definitions keep their key, so they count as taken. */
+  private async deriveFreeKey(
+    tenantId: string,
+    entity: CustomFieldEntity,
+    label: string,
+  ): Promise<string> {
+    const existing = await this.prisma.customFieldDefinition.findMany({
+      where: { tenant_id: tenantId, entity },
+      select: { key: true },
+    });
+    return deriveCustomFieldKey(label, new Set(existing.map((row) => row.key)));
   }
 
   private async requireDefinition(id: string, tenantId: string) {

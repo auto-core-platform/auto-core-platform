@@ -188,6 +188,12 @@ describe('contract card on the purchase page (AUT-4509)', () => {
     expect(screen.getByRole('combobox', { name: /Privatverkäufer/ })).toBeDisabled()
   })
 
+  it('AUT-3600: the seller type select is a 44px touch target', async () => {
+    renderPage()
+    const select = (await screen.findByText(deVehicleStock.purchase.sellerType)).parentElement?.querySelector('select')
+    expect(select).toHaveClass('h-11')
+  })
+
   it('stores a declared loan before the car is received, without a printed contract', async () => {
     renderPage()
     fireEvent.change(await card(), { target: { value: 'yes' } })

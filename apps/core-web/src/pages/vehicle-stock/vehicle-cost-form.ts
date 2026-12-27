@@ -3,6 +3,7 @@ import type { CreateVehicleCostInput, VehicleCostCategory, VehicleLedgerEntry } 
 export const VEHICLE_COST_CATEGORIES: VehicleCostCategory[] = ['PAINT', 'TRANSPORT', 'INSPECTION', 'REPAIR', 'OTHER']
 
 export type VehicleCostFormValues = {
+  kind: 'COST' | 'CREDIT'
   amount: string
   category: VehicleCostCategory
   supplier: string
@@ -24,6 +25,7 @@ export function toCostInput(values: VehicleCostFormValues): CreateVehicleCostInp
   if (amount === null) return null
   const optional = (text: string) => text.trim() || undefined
   return {
+    kind: values.kind === 'CREDIT' ? 'CREDIT' : undefined,
     amount,
     category: values.category,
     supplier: optional(values.supplier),

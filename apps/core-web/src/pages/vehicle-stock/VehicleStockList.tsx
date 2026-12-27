@@ -32,6 +32,7 @@ import { createVehicleStockDeleteDraftAction, createVehicleStockListActions } fr
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { DraftStatusCell, DraftTitleDetails } from './vehicle-stock-draft-status'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -41,6 +42,7 @@ import {
   reservedCustomerName,
   standingDays,
   standingTier,
+  vehicleCardIdentity,
   type StandingTier,
 } from './vehicle-stock-list-format'
 import { NotDeliverableBadge } from './arrival/ArrivalBlockedBadge'
@@ -125,6 +127,7 @@ export default function VehicleStockList() {
   }, [])
   const navigate = useNavigate()
   const access = useActionAccess()
+  const isPhone = useIsMobile()
   const queryClient = useQueryClient()
   const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'stock_status')?.value
@@ -159,6 +162,7 @@ export default function VehicleStockList() {
         ),
         enableSorting: false,
         enableHiding: false,
+        meta: { hideOnTablet: true },
       },
       {
         accessorKey: 'make',
@@ -188,20 +192,35 @@ export default function VehicleStockList() {
         ),
       },
       {
-        accessorKey: 'year',
-        meta: { mobile: 'subtitle' },
+        accessorKey: 'stock_status',
+        meta: { mobile: 'status' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('stockList.columns.year')} />
+          <DataTableColumnHeader column={column} title={t('stockList.columns.status')} />
+        ),
+        cell: ({ row }) => row.original.draft_purchase_id ? (
+          <DraftStatusCell row={row.original} />
+        ) : (
+          <span className="flex min-w-0 max-w-[10rem] flex-wrap items-center justify-end gap-1 sm:max-w-none sm:justify-start">
+            {row.original.stock_status && row.original.stock_status !== 'IN_STOCK' ? (
+              <StatusBadge status={row.original.stock_status} />
+            ) : null}
+            <ReservationListInfo row={row.original} />
+            {row.original.not_deliverable ? <NotDeliverableBadge /> : null}
+            {(row.original.open_notice_count ?? 0) > 0 ? (
+              <Badge variant="destructive" data-testid="stock-open-recall-badge">
+                {t('stockList.openNoticeBadge')}
+              </Badge>
+            ) : null}
+          </span>
         ),
       },
       {
-        id: 'stock_days',
-        accessorFn: (row) => row.stock_received_at ?? null,
-        meta: { mobile: 'details' },
+        accessorKey: 'mileage',
+        meta: { numeric: true },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('stockList.columns.standingDays')} />
+          <DataTableColumnHeader column={column} title={t('stockList.columns.mileage')} />
         ),
-        cell: ({ row }) => <StandingDaysCell receivedAt={row.original.stock_received_at} now={now} />,
+        cell: ({ row }) => (row.original.mileage == null ? emDash : formatNumber(row.original.mileage)),
       },
       {
         id: 'listing_price',
@@ -215,12 +234,29 @@ export default function VehicleStockList() {
         enableSorting: false,
       },
       {
-        accessorKey: 'mileage',
-        meta: { numeric: true },
+        accessorKey: 'plate',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('stockList.columns.mileage')} />
+          <DataTableColumnHeader column={column} title={t('stockList.columns.plate')} />
         ),
-        cell: ({ row }) => (row.original.mileage == null ? emDash : formatNumber(row.original.mileage)),
+        cell: ({ row }) => row.original.plate || na,
+      },
+      {
+        accessorKey: 'year',
+        meta: { mobile: 'subtitle' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('stockList.columns.year')} />
+        ),
+        // Phone cards put everything that tells two equal models apart on the line under the name.
+        cell: ({ row }) => (isPhone ? vehicleCardIdentity(row.original) : row.original.year),
+      },
+      {
+        id: 'stock_days',
+        accessorFn: (row) => row.stock_received_at ?? null,
+        meta: { mobile: 'details' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('stockList.columns.standingDays')} />
+        ),
+        cell: ({ row }) => <StandingDaysCell receivedAt={row.original.stock_received_at} now={now} />,
       },
       {
         accessorKey: 'inventory_role',
@@ -257,44 +293,14 @@ export default function VehicleStockList() {
         cell: ({ row }) => <span className="text-xs">{row.original.vin || na}</span>,
       },
       {
-        accessorKey: 'plate',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('stockList.columns.plate')} />
-        ),
-        cell: ({ row }) => row.original.plate || na,
-      },
-      {
         accessorKey: 'color',
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockList.columns.color')} />
         ),
         cell: ({ row }) => row.original.color || emDash,
       },
-      {
-        accessorKey: 'stock_status',
-        meta: { mobile: 'status' },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('stockList.columns.status')} />
-        ),
-        cell: ({ row }) => row.original.draft_purchase_id ? (
-          <DraftStatusCell row={row.original} />
-        ) : (
-          <span className="flex min-w-0 max-w-[10rem] flex-wrap items-center justify-end gap-1 sm:max-w-none sm:justify-start">
-            {row.original.stock_status && row.original.stock_status !== 'IN_STOCK' ? (
-              <StatusBadge status={row.original.stock_status} />
-            ) : null}
-            <ReservationListInfo row={row.original} />
-            {row.original.not_deliverable ? <NotDeliverableBadge /> : null}
-            {(row.original.open_notice_count ?? 0) > 0 ? (
-              <Badge variant="destructive" data-testid="stock-open-recall-badge">
-                {t('stockList.openNoticeBadge')}
-              </Badge>
-            ) : null}
-          </span>
-        ),
-      },
     ],
-    [access, deleteContext, deleteDraft, emDash, na, now, t],
+    [access, deleteContext, deleteDraft, emDash, isPhone, na, now, t],
   )
 
   const listActions = useMemo(() => createVehicleStockListActions(t), [t])
@@ -349,6 +355,8 @@ export default function VehicleStockList() {
         </Select>
       </div>
 
+      {/* Tablet: toolbar buttons wrap instead of squeezing the search field; tighter cells keep the key columns in view. */}
+      <div className="md:[&_[data-list-filter]]:min-w-72 md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5">
       <DataTable
         columns={columns}
         data={rows}
@@ -357,6 +365,8 @@ export default function VehicleStockList() {
         columnFilters={columnFilters}
         setColumnFilters={setColumnFilters}
         searchPlaceholder={t('stockList.searchPlaceholder')}
+        suggestionType="stock_vehicle"
+        suggestionsApplySearch
         rowBehaviour={{
           onRowClick: (row) => navigate(stockRowPath(row)),
           onRowPrefetch: (row) => {
@@ -374,6 +384,7 @@ export default function VehicleStockList() {
         }}
         {...tableState}
       />
+      </div>
     </>
   )
 }

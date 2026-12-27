@@ -288,6 +288,7 @@ export function useUpdateCustomer() {
 export type PaymentTermsWrite = Pick<Customer, 'payment_terms_days' | 'payment_terms_text'> & {
     payment_mode?: CustomerPaymentMode
     credit_limit?: number | null
+    parts_discount_percent?: number | null
 }
 
 export function useUpdateCustomerPaymentTerms() {

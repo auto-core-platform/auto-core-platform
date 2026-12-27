@@ -199,7 +199,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     expect(invoice.snapshot).toMatchObject({
       total_gross: '20000.00',
       in_kind_offset: {
-        description: `2016 Skoda Octavia VIN ${TRADE_IN_VIN}`,
+        description: `Skoda Octavia, Baujahr 2016, FIN ${TRADE_IN_VIN}`,
         amount: '15000.00',
       },
     });

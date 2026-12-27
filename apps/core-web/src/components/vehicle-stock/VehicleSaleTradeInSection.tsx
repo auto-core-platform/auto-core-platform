@@ -72,13 +72,23 @@ type VehicleSaleTradeInSectionProps = {
   customer: Customer | null
   /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
   onCurrentChange?: (current: TradeInSummary | null) => void
+  /** AUT-3584: whether the form holds a trade-in the sale cannot be invoiced with. */
+  onBlockedChange?: (blocked: boolean) => void
   ref?: Ref<VehicleSaleTradeInHandle>
 }
 
-/** Reports the trade-in on the form whenever one of the reported values changes. */
+/**
+ * Reports the trade-in on the form whenever one of the reported values changes, and whether it keeps the sale
+ * from being invoiced (AUT-3584): the refusals of `flush`, an invalid form or an emptied stored trade-in.
+ */
 function useReportCurrentTradeIn(
   result: ReturnType<typeof buildTradeInInput>,
-  onCurrentChange: VehicleSaleTradeInSectionProps['onCurrentChange'],
+  {
+    editable,
+    purchase,
+    onCurrentChange,
+    onBlockedChange,
+  }: Pick<VehicleSaleTradeInSectionProps, 'editable' | 'purchase' | 'onCurrentChange' | 'onBlockedChange'>,
 ) {
   const input = result.status === 'valid' ? result.input : null
   const make = input?.make
@@ -89,6 +99,10 @@ function useReportCurrentTradeIn(
     const complete = make !== undefined && model !== undefined && vin !== undefined && allowance !== undefined
     onCurrentChange?.(complete ? { make, model, vin, purchase_price: allowance } : null)
   }, [make, model, vin, allowance, onCurrentChange])
+  const blocked = editable && (result.status === 'invalid' || (result.status === 'empty' && purchase !== null))
+  useEffect(() => {
+    onBlockedChange?.(blocked)
+  }, [blocked, onBlockedChange])
 }
 
 /** What the buyer still pays after the trade-in; null until the form and the price are complete. */
@@ -119,6 +133,7 @@ export function VehicleSaleTradeInSection({
   bankAmount,
   actualValueApplies = false,
   onCurrentChange,
+  onBlockedChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
   const { t } = useTranslation('vehicleStock')
@@ -157,7 +172,7 @@ export function VehicleSaleTradeInSection({
   // Read-only once invoiced: show what the sale was taxed with.
   const showActualValue = editable ? actualValueApplies : purchase?.trade_in_actual_value != null
   const canEdit = editable && saleId !== '' && !isRemoving
-  useReportCurrentTradeIn(result, onCurrentChange)
+  useReportCurrentTradeIn(result, { editable, purchase, onCurrentChange, onBlockedChange })
 
   const saveTradeIn = (snapshot: TradeInSnapshot) => {
     savingCount.current += 1

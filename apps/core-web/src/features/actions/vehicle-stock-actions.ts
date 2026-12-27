@@ -83,6 +83,8 @@ export type VehicleSaleActionRecord = {
   internalOrderOpen?: boolean
   /** The draft has no contract date; it is required before invoicing (AUT-3582). */
   contractDateMissing?: boolean
+  /** The trade-in on the form is incomplete or invalid (AUT-3584). */
+  tradeInBlocked?: boolean
 }
 
 export type VehicleSaleActionContext = {
@@ -100,6 +102,8 @@ export function isVehicleStockSellable(
 
 export type VehicleCostActionRecord = {
   stock_status: string | null
+  /** The car's sales at the active site; an invoiced one takes late cost (AUT-3589). */
+  sales?: ReadonlyArray<{ status: string }>
   /** The ledger entry a cancel acts on. */
   entryId?: string
 }
@@ -109,11 +113,16 @@ export type VehicleCostActionContext = {
   reverse: (entryId: string) => void | Promise<void>
 }
 
-/** Same statuses as the API accepts (VehicleCostService): not ordered-only, and a sold vehicle's margin is closed. */
+/** Same statuses as the API accepts for a car in stock (VehicleCostService): not ordered-only. */
 const COST_BOOKABLE_STATUSES: readonly string[] = ['IN_STOCK', 'RESERVED', 'IN_PREP']
 
 export function isVehicleCostBookable(vehicle: Pick<VehicleCostActionRecord, 'stock_status'>): boolean {
   return vehicle.stock_status !== null && COST_BOOKABLE_STATUSES.includes(vehicle.stock_status)
+}
+
+/** A sold car takes late cost and credits, too; they count against its sale (AUT-3589). */
+export function isVehicleSold(vehicle: Pick<VehicleCostActionRecord, 'stock_status' | 'sales'>): boolean {
+  return vehicle.stock_status === null && (vehicle.sales ?? []).some((sale) => sale.status === 'INVOICED')
 }
 
 export function createVehicleCostActions(t: TFunction<'vehicleStock'>) {
@@ -123,7 +132,7 @@ export function createVehicleCostActions(t: TFunction<'vehicleStock'>) {
     label: t('stockDetail.cost.add'),
     icon: Plus,
     isAllowed: (access) => can(access, 'vehicle_stock.cost.create'),
-    isEnabled: isVehicleCostBookable,
+    isEnabled: (record) => isVehicleCostBookable(record) || isVehicleSold(record),
     run: (_record, { openDialog }) => openDialog(),
   }
 
@@ -345,6 +354,7 @@ function hasInvoiceBlocker(record: VehicleSaleActionRecord): boolean {
     record.vehicleOnLoan,
     record.internalOrderOpen,
     record.contractDateMissing,
+    record.tradeInBlocked,
   ].some(Boolean)
 }
 
