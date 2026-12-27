@@ -17640,6 +17640,11 @@ export interface components {
             data: components["schemas"]["InventoryTransactionResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        InventoryTransferReservationDto: {
+            transfer_id: string;
+            transfer_number: string;
+            quantity: number;
+        };
         InventoryStockByLocationDto: {
             location_id: string;
             location_code: string;
@@ -17650,6 +17655,8 @@ export interface components {
             quantity_reserved: number;
             /** Format: date-time */
             last_movement_at: string | null;
+            /** @description Part of the reserved quantity held by approved stock transfers */
+            transfer_reservations: components["schemas"]["InventoryTransferReservationDto"][];
         };
         InventoryOtherSiteStockDto: {
             site_id: string;
@@ -20565,7 +20572,7 @@ export interface components {
          * @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.
          * @enum {string}
          */
-        PriceSource: "MANUAL" | "PACKAGE" | "GROUP_RULE" | "COMMON_PRICE";
+        PriceSource: "MANUAL" | "PACKAGE" | "GROUP_RULE" | "COMMON_PRICE" | "CUSTOMER_DISCOUNT";
         /**
          * @description Line discount as shown to the user; null means none. Omitted keeps the stored one.
          * @enum {string}
@@ -20686,6 +20693,7 @@ export interface components {
             payment_terms_text?: string | null;
             payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
             credit_limit?: string | null;
+            parts_discount_percent?: string | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
             title?: string | null;
             title_suffix?: string | null;
@@ -21865,6 +21873,8 @@ export interface components {
              * @description Parts price group; null clears it. A new customer without the field gets the default group.
              */
             parts_price_group_id?: string | null;
+            /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
+            parts_discount_percent?: number | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
             /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
@@ -22028,6 +22038,7 @@ export interface components {
             payment_terms_text?: string | null;
             payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
             credit_limit?: string | null;
+            parts_discount_percent?: string | null;
             default_bill_to_customer_id?: string | null;
             default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
@@ -22082,6 +22093,8 @@ export interface components {
              * @description Parts price group; null clears it. A new customer without the field gets the default group.
              */
             parts_price_group_id?: string | null;
+            /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
+            parts_discount_percent?: number | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
             /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
@@ -22109,6 +22122,8 @@ export interface components {
             payment_mode?: components["schemas"]["CustomerPaymentMode"];
             /** @description Credit limit, gross; null removes it. */
             credit_limit?: number | null;
+            /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
+            parts_discount_percent?: number | null;
             /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
             expected_values?: {
                 [key: string]: unknown;
@@ -22188,6 +22203,7 @@ export interface components {
             payment_terms_text: string | null;
             payment_mode: components["schemas"]["CustomerPaymentMode"] | null;
             credit_limit: string | null;
+            parts_discount_percent: string | null;
             preferred_language: components["schemas"]["DisplayLanguage"] | null;
         };
         CustomerMergeRecordCountsDto: {
@@ -25842,6 +25858,7 @@ export interface components {
             payment_terms_text?: string | null;
             payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
             credit_limit?: string | null;
+            parts_discount_percent?: string | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
             title?: string | null;
             title_suffix?: string | null;
@@ -29652,6 +29669,7 @@ export interface components {
             credit_note_number: string | null;
             credit_note_reversal?: boolean;
             supplier_bill_correction?: boolean;
+            late_cost?: boolean;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -29766,8 +29784,11 @@ export interface components {
             expectedLocationId: string;
         };
         /** @enum {string} */
+        VehicleCostKind: "COST" | "CREDIT";
+        /** @enum {string} */
         BookableVehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
         CreateVehicleCostDto: {
+            kind?: components["schemas"]["VehicleCostKind"];
             /** @description Net amount in EUR, at most two decimals */
             amount: number;
             category: components["schemas"]["BookableVehicleCostCategory"];
@@ -34716,7 +34737,7 @@ export interface components {
         };
         InventoryCountBlockingOrderDto: {
             /** @enum {string} */
-            kind: "WORKSHOP" | "SALES";
+            kind: "WORKSHOP" | "SALES" | "TRANSFER";
             orderId: string;
             orderNumber: string;
             /** @description Quantity this order holds in the bin. */
@@ -35908,6 +35929,11 @@ export interface components {
         };
         /** @enum {string} */
         ImportRowAction: "CREATE" | "UPDATE" | "SKIP" | "ERROR";
+        ImportRowChangeDto: {
+            field: string;
+            old: (string | number | boolean) | null;
+            new: (string | number | boolean) | null;
+        };
         ImportJobRowDto: {
             row_no: number;
             external_id: Record<string, never> | null;
@@ -35916,6 +35942,10 @@ export interface components {
             errors: Record<string, never>[];
             warnings: Record<string, never>[];
             normalized: Record<string, never> | null;
+            /** @description Readable name of the record of this row */
+            record_label: string | null;
+            /** @description Fields an update row changes, only before the job is applied */
+            changes: components["schemas"]["ImportRowChangeDto"][];
         };
         ImportJobRowsResponseDto: {
             data: components["schemas"]["ImportJobRowDto"][];

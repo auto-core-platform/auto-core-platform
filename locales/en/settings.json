@@ -1287,6 +1287,8 @@
       "rawData": "Raw data"
     },
     "entityTypes": {
+      "MarginRule": "Margin rule",
+      "LegalEntityAccountingProfile": "Accounting profile",
       "AccountingExport": "Accounting export",
       "AgentPolicyRule": "Agent rule",
       "BankTransaction": "Bank transaction",
@@ -3077,7 +3079,8 @@
       "columns": {
         "action": "Action",
         "externalId": "External ID",
-        "issues": "Issues"
+        "issues": "Issues",
+        "record": "Record"
       },
       "issueError": "Error: {{message}}",
       "vatIdIgnored": "The row will be imported without a VAT ID because the VAT ID is invalid.",
@@ -3135,6 +3138,108 @@
           "DEALER_MARGIN": "Dealer margin scheme",
           "EXEMPT_NO_VAT": "No VAT (exempt)",
           "EU_TAX_FREE": "Tax-free EU"
+        }
+      },
+      "record": {
+        "costPrice": "Cost",
+        "retailPrice": "Retail",
+        "row": "Row {{row}}",
+        "noValues": "No values read",
+        "otherField": "Other field",
+        "yes": "Yes",
+        "no": "No"
+      },
+      "fields": {
+        "quantity": "Quantity",
+        "unit_price": "Unit price",
+        "unit_cost": "Unit cost",
+        "line_value": "Line value",
+        "location_code": "Bin",
+        "valid_from": "Valid from",
+        "valid_to": "Valid to",
+        "notes": "Note",
+        "due_date": "Due date",
+        "due_mileage": "Due mileage",
+        "title": "Title",
+        "status": "Status",
+        "name": "Name",
+        "description": "Description",
+        "code": "Code",
+        "hourly_rate": "Hourly rate",
+        "is_active": "Active",
+        "standard_aw": "Time units",
+        "fit_make": "Vehicle make",
+        "fit_model": "Model",
+        "fit_year_from": "Model year from",
+        "fit_year_to": "Model year to",
+        "fixed_price_net": "Fixed net price",
+        "category_id": "Category",
+        "labor_price_group_code": "Labor price group",
+        "bill_to_external_id": "Bill-to",
+        "contact": "Contact",
+        "vin": "VIN",
+        "sku": "SKU",
+        "net_value": "Net value",
+        "seller_type": "Seller",
+        "privacy_objection": "Privacy objection",
+        "mail_stop": "Mail stop"
+      },
+      "values": {
+        "type": {
+          "PRIVATE": "Private",
+          "COMPANY": "Company",
+          "LABOR": "Labor",
+          "PART": "Part",
+          "TEXT": "Text"
+        },
+        "payment_mode": {
+          "IMMEDIATE": "Immediately",
+          "ON_ACCOUNT": "On account"
+        },
+        "block_level": {
+          "NONE": "None",
+          "INVOICING": "Invoicing",
+          "ALL": "All"
+        },
+        "salutation": {
+          "MR": "Mr",
+          "MS": "Ms",
+          "NEUTRAL": "Neutral",
+          "COMPANY": "Company"
+        },
+        "status": {
+          "OPEN": "Open",
+          "DONE": "Done",
+          "DISMISSED": "Dismissed"
+        },
+        "rim_type": {
+          "NONE": "Tyres only",
+          "STEEL": "Steel rim",
+          "ALLOY": "Alloy rim"
+        },
+        "category": {
+          "PAINT": "Paint shop",
+          "TRANSPORT": "Transport",
+          "INSPECTION": "External inspection",
+          "REPAIR": "External repair",
+          "OTHER": "Other",
+          "DEPRECIATION": "Depreciation",
+          "BONUS": "Bonus"
+        },
+        "item_type": {
+          "INVOICE": "Invoice",
+          "CREDIT_MEMO": "Credit memo",
+          "PAYMENT": "Payment",
+          "REFUND": "Refund",
+          "REMINDER_FEE": "Reminder fee"
+        },
+        "seller_type": {
+          "VENDOR": "Supplier",
+          "CUSTOMER": "Customer"
+        },
+        "unit": {
+          "pcs": "pcs",
+          "set": "set"
         }
       }
     },
@@ -3612,6 +3717,7 @@
       "label": "Label",
       "labelPlaceholder": "e.g. Fleet number",
       "key": "Key",
+      "interfaces": "For interfaces",
       "keyPlaceholder": "e.g. fleet_number",
       "type": "Field type",
       "options": "Select options (one per line)",

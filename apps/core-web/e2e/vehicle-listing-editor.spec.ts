@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockListResponse, createMockVehicleStockRow } from './utils/mock-factories';
+import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout';
 
 const VEHICLE_ID = 'listing-vehicle-001';
 const PURCHASE_ID = 'purchase-received-001';
@@ -693,5 +694,49 @@ test.describe('Vehicle listing price', () => {
     await expect(history).toContainText(/14\.990,00.*→.*500,00/);
     await history.scrollIntoViewIfNeeded();
     await testInfo.attach('listing-price-history-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Vehicle listing editor on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('AUT-3600 WHEN the listing with field errors is opened at 390px THEN nothing is wider than the screen', async ({ page }, testInfo) => {
+    await mockEditorRoutes(page, []);
+    const fields = ['listing.description', 'price_gross_eur', 'vat_display', 'portal_category', 'equipment_free_text', 'images', 'vehicle.mileage_km'];
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`), (route) =>
+      route.fulfill({
+        json: {
+          channels: [{
+            platform: 'MOBILE_DE',
+            serializer_profile: 'MOBILE_DE_REFERENCE_V1',
+            serializer_supported: true,
+            issues: fields.map((field) => ({ field, code: 'LISTING_VEHICLE_MILEAGE_REQUIRED', message: 'Mileage is required.' })),
+          }],
+        },
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-equipment-options'), (route) =>
+      route.fulfill({
+        json: {
+          data: ['Anhängerkupplung', 'Adaptiver Abstandsregeltempomat', 'Einparkhilfe mit Rückfahrkamera'].map((label, index) => ({
+            id: `opt-${index}`, code: `O${index}`, label_de: label, label_en: label, category: 'COMFORT', active: true,
+          })),
+        },
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
+      route.fulfill({ json: mockListing({ description: 'Unfallfrei, Serviceheft: https://beispiel.example/fahrzeug/serviceheft-vollstaendig-und-lueckenlos-gefuehrt', photos: [{ media_id: 'ph-1', position: 0 }, { media_id: 'ph-2', position: 1 }] }) }),
+    );
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}/listing`);
+    await expect(page.locator('#listing-description')).toBeVisible();
+    await expect(page.locator('[data-action-id="vehicleListing.includePhoto.ph3"]')).toBeVisible();
+    await expect(page.getByRole('tabpanel')).toBeVisible();
+
+    await expectNoPageScroll(page);
+    expect(await controlsShorterThan44(page.locator('main'))).toEqual([]);
+    await testInfo.attach('aut3600-listing-editor-fits-de-390', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
   });
 });

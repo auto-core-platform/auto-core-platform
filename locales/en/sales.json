@@ -563,6 +563,16 @@
       "back": "Back",
       "submit": "Continue anyway"
     },
+    "discounts": {
+      "allLabel": "Discount on all lines (%)",
+      "apply": "Apply",
+      "changeTitle": "Adjust discounts?",
+      "changeText": "New customer: {{percent}} discount.",
+      "changeTextPrices": "Different prices apply to the new customer.",
+      "failed": "Could not load the customer’s prices",
+      "keep": "Keep",
+      "adjust": "Adjust"
+    },
     "walkIn": {
       "toggle": "Walk-in customer",
       "limit": "No customer data up to {{limit}} gross",

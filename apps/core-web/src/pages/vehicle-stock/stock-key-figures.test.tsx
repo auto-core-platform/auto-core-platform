@@ -6,9 +6,10 @@ import { deVehicleStock } from '@/test/de-vehicleStock'
 import { hasListingEligibility, listingPrice, originPurchase, StockKeyFigures, StockOriginPanel, stockDays, stockMargin } from './stock-key-figures'
 
 const listing = vi.hoisted(() => ({ value: { data: null as unknown, isLoading: false, isError: false } }))
+const history = vi.hoisted(() => ({ value: { data: [] as object[], isError: false } }))
 vi.mock('@/api/vehicle-listing', () => ({
   useVehicleListing: () => listing.value,
-  useVehicleListingPriceHistory: () => ({ data: [], isError: false }),
+  useVehicleListingPriceHistory: () => history.value,
 }))
 
 const vehicle = {
@@ -22,7 +23,11 @@ function renderFigures(v = vehicle) {
   return render(<MemoryRouter><StockKeyFigures vehicle={v} vehicleId="veh-1" /></MemoryRouter>)
 }
 
-afterEach(() => { cleanup(); listing.value = { data: null, isLoading: false, isError: false } })
+afterEach(() => {
+  cleanup()
+  listing.value = { data: null, isLoading: false, isError: false }
+  history.value = { data: [], isError: false }
+})
 
 describe('stock key figures (AUT-1697)', () => {
   it('computes days across Vienna days and margin', () => {
@@ -78,6 +83,30 @@ describe('stock key figures (AUT-1697)', () => {
     listing.value = { data: null, isLoading: false, isError: true }
     renderFigures()
     expect(screen.getByTestId('stock-figure-price')).toHaveTextContent(deVehicleStock.stockDetail.listingLoadFailed)
+  })
+})
+
+describe('price history on the stock car (AUT-3594)', () => {
+  const changes = [
+    { changed_at: '2026-01-20T10:00:00.000Z', changed_by_name: 'Berta Beispiel', old_price_gross_eur: '15990.00', new_price_gross_eur: '14990.00' },
+    { changed_at: '2026-01-02T10:00:00.000Z', changed_by_name: 'Anton Muster', old_price_gross_eur: '16990.00', new_price_gross_eur: '15990.00' },
+  ]
+  const keyFigures = () => screen.getByRole('region', { name: deVehicleStock.stockDetail.keyFigures })
+
+  it('WHEN the price changed THEN the key figures show since when, by whom and the old and new prices', () => {
+    listing.value = { data: { price_display: { price_gross_eur: '14990.00' } }, isLoading: false, isError: false }
+    history.value = { data: changes, isError: false }
+    renderFigures()
+    expect(within(keyFigures()).getByText('Preis zuletzt geändert am 20.01.2026 von Berta Beispiel')).toBeInTheDocument()
+    const rows = within(keyFigures()).getAllByRole('listitem', { hidden: true })
+    expect(rows[0]).toHaveTextContent(/15\.990,00 → .*14\.990,00.*Berta Beispiel/)
+    expect(rows[1]).toHaveTextContent(/16\.990,00 → .*15\.990,00.*Anton Muster/)
+  })
+
+  it('WHEN there is no listing THEN no history shows', () => {
+    history.value = { data: changes, isError: false }
+    renderFigures()
+    expect(within(keyFigures()).queryByTestId('listing-price-history')).not.toBeInTheDocument()
   })
 })
 

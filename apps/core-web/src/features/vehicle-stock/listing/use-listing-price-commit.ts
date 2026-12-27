@@ -26,6 +26,8 @@ export function useListingPriceCommit({ vehicleId, value, savedPrice, onCommit }
   const [asked, setAsked] = React.useState<{ price: string; warnings: VehicleListingPriceWarning[] } | null>(null)
   const parsed = parseListingGrossPrice(text ?? value)
   const pending = text !== null && (!parsed.valid || parsed.value !== parseListingGrossPrice(value).value)
+  /** What was typed last; a check that answers late is compared with it. */
+  const latestText = React.useRef<string | null>(null)
 
   // Asked ahead while typing, so leaving the field usually takes the price over at once.
   const typed = useDebouncedValue(pending && parsed.valid ? parsed.value : null, 300)
@@ -59,13 +61,19 @@ export function useListingPriceCommit({ vehicleId, value, savedPrice, onCommit }
     if (known) return decide(text, known)
     void queryClient
       .fetchQuery(query)
-      .then((warnings) => decide(text, warnings))
+      .then((warnings) => {
+        // Typed on while the check ran: that input is checked when the field is left again.
+        if (latestText.current === text) decide(text, warnings)
+      })
       .catch(() => toast.error(t('listing.price.checkFailed')))
   }
 
   return {
     text: text ?? value,
-    setText,
+    setText: (next: string) => {
+      latestText.current = next
+      setText(next)
+    },
     valid: parsed.valid,
     pending,
     asked,

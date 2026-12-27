@@ -78,7 +78,7 @@ type VehicleSnapshotFields = {
   first_registration_date: Date | null;
 };
 
-function buildVehicleUpdateData(
+export function buildVehicleUpdateData(
   existing: VehicleSnapshotFields,
   payload: Record<string, unknown>,
   options: ImportJobOptions,

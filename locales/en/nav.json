@@ -283,6 +283,11 @@
         "label": "Create appointment",
         "description": "Schedule a new appointment in the workshop planner."
       },
+      "buyVehicle": {
+        "label": "Buy vehicle",
+        "description": "Record a purchase or trade-in.",
+        "keywords": "purchase trade-in acquisition dealer stock"
+      },
       "createSalesOrder": {
         "label": "Create Sales Order",
         "description": "Capture a new customer order."

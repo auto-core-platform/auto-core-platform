@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   checkStatus: 200,
   historyStatus: 200,
   requests: [] as string[],
+  held: null as Promise<void> | null,
   toastError: vi.fn(),
 }))
 
@@ -19,6 +20,7 @@ vi.mock('@/api/client', () => ({
   fetchWithAuth: async (url: string) => {
     api.requests.push(url)
     const check = url.includes('/price-check')
+    if (check) await api.held
     const status = check ? api.checkStatus : api.historyStatus
     const body = check ? { warnings: api.warnings } : { items: api.history }
     return new Response(JSON.stringify(body), { status })
@@ -35,6 +37,7 @@ afterEach(() => {
   api.checkStatus = 200
   api.historyStatus = 200
   api.requests = []
+  api.held = null
   api.toastError.mockReset()
 })
 
@@ -102,6 +105,23 @@ describe('ListingPriceField (AUT-3594)', () => {
     fireEvent.blur(input)
     await waitFor(() => expect(api.toastError).toHaveBeenCalledWith('Preis nicht geprüft und nicht gespeichert'))
     expect(onCommit).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the price is typed on while the check runs THEN the late answer changes nothing', async () => {
+    let answer = () => {}
+    api.held = new Promise<void>((resolve) => { answer = resolve })
+    const { input, type, onCommit } = setup()
+    type('14990')
+    fireEvent.blur(input)
+    type('13990')
+    answer()
+    await waitFor(() => expect(api.requests.some((url) => url.includes('price_gross_eur=14990'))).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onCommit).not.toHaveBeenCalled()
+    expect(input.value).toBe('13990')
+
+    fireEvent.blur(input)
+    await waitFor(() => expect(onCommit).toHaveBeenCalledWith('13990'))
   })
 
   it('WHEN the price is cleared THEN it is taken over without a question', () => {
