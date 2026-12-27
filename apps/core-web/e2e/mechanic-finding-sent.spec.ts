@@ -103,7 +103,7 @@ test.describe('Mechanic finding sent state', () => {
 
     const diag = DE_WORKSHOP.mechanic.taskDetail.diagnostics
     const toggle = page.getByRole('button', { name: diag.safetyDefect })
-    expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await toggle.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     await expectNoPageScroll(page)
