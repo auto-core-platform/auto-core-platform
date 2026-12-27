@@ -31,12 +31,10 @@ export function usePartSuggestions(search: string, vendorId: string | undefined,
   const other = orderable(((restricted ? otherInventory?.data : undefined) ?? []) as InventoryItem[]);
   // One price request for both groups.
   const { parts } = usePartsWithCosts("order", [...own, ...other]);
-  const ownIds = new Set(own.map((item) => item.id));
-
   return {
-    filteredInventory: parts.filter((item) => ownIds.has(item.id)),
+    filteredInventory: parts.slice(0, own.length),
     otherBrandSuggestions: parts
-      .filter((item) => !ownIds.has(item.id))
+      .slice(own.length)
       .map((item): OtherBrandSuggestion => ({
         item,
         vendorNames: (item.brand_vendors ?? []).map((vendor) => vendor.name),
