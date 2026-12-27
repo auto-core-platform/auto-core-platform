@@ -64,6 +64,7 @@ import {
   sumLaborMinutes,
   type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
+import { LAST_PAUSE_SELECT, toLastPause } from './mechanic-last-pause.js';
 import { ensureMechanicClockedIn } from './mechanic-attendance.js';
 import {
   LABOR_ENTRY_ALREADY_OPEN,
@@ -153,6 +154,7 @@ export class MechanicExecutionService {
             vehicle: true,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
+            site: { select: { timezone: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -183,14 +185,30 @@ export class MechanicExecutionService {
           take: 1,
         },
       },
-      orderBy: [
-        { sequence: 'asc' },
-        { scheduled_date: 'asc' },
-        { createdAt: 'asc' },
-      ],
+      orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
     });
 
-    return sortMechanicQueueItems(tasks.map(mapToMechanicQueueItem));
+    // AUT-3200: one batched read for all cards; the entries of colleagues explain a handover.
+    const pauseEntries = tasks.length
+      ? await this.prisma.laborEntry.findMany({
+          where: {
+            tenant_id: tenantId,
+            workshop_task_id: { in: tasks.map((task) => task.id) },
+          },
+          select: LAST_PAUSE_SELECT,
+        })
+      : [];
+
+    return sortMechanicQueueItems(
+      tasks.map((task) => ({
+        ...mapToMechanicQueueItem(task),
+        lastPause: toLastPause(
+          task.status,
+          pauseEntries.filter((entry) => entry.workshop_task_id === task.id),
+          mechanicId,
+        ),
+      })),
+    );
   }
 
   /**
@@ -249,6 +267,7 @@ export class MechanicExecutionService {
             vehicle: true,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
+            site: { select: { timezone: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -298,7 +317,7 @@ export class MechanicExecutionService {
     });
     const laborEntries = await this.prisma.laborEntry.findMany({
       where: { tenant_id: tenantId, workshop_task_id: taskId },
-      select: { started_at: true, ended_at: true },
+      select: { started_at: true, ...LAST_PAUSE_SELECT },
     });
 
     const runningElsewhere =
@@ -363,6 +382,7 @@ export class MechanicExecutionService {
       ),
       mediaIds: media.map((row) => row.id).filter((id) => !sentSet.has(id)),
       sentMediaIds: media.map((row) => row.id).filter((id) => sentSet.has(id)),
+      lastPause: toLastPause(task.status, laborEntries, mechanicId),
     };
   }
 

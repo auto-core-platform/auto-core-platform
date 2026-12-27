@@ -5,6 +5,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
+import { consentKeys } from '@/api/customer-consent'
 import { privacyDeclarationKeys } from '@/api/customer-privacy-declarations'
 import { customerKeys, useUpdateCustomer } from '@/api/customers'
 import { estimateSignatureKeys } from '@/api/estimate-signature'
@@ -254,6 +255,19 @@ describe('server-confirmed edits never patch the cache', () => {
     await respond('/api/customers/rec-1', 200)
 
     expect(views.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual(views.map(() => true))
+  })
+
+  it('marks the consent permissions stale after a customer phone save (AUT-4700)', async () => {
+    const client = seed(editCases[0]!)
+    const preferences = consentKeys.preferencesCustomer('rec-1')
+    client.setQueryData(preferences, {})
+    const { result } = renderHook(() => useUpdateCustomer(), { wrapper: withClient(client) })
+
+    act(() => void result.current.mutateAsync({ id: 'rec-1', data: { phone: '+43 1 222' } }))
+    await settle()
+    await respond('/api/customers/rec-1', 200)
+
+    expect(client.getQueryState(preferences)?.isInvalidated).toBe(true)
   })
 
   it.each([

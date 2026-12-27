@@ -17,6 +17,18 @@ const termMatch = (term: string) => ({
   ],
 });
 
+/** Deactivated parts without stock are left out (AUT-3143). */
+const visible = {
+  OR: [
+    { deactivated_at: null },
+    {
+      stocks: {
+        some: { tenant_id: 'tenant-1', quantity_on_hand: { gt: 0 } },
+      },
+    },
+  ],
+};
+
 /** Every word must match; the whole input may instead be an exact EAN or a normalised OEM number (AUT-1448). */
 const wordsOrCode = (search: string) => ({
   tenant_id: 'tenant-1',
@@ -25,6 +37,7 @@ const wordsOrCode = (search: string) => ({
     { ean: search },
     { oem_normalized: { has: search.toUpperCase().replace(/[^A-Z0-9]/g, '') } },
   ],
+  AND: [visible],
 });
 
 describe('InventoryService', () => {
@@ -967,6 +980,7 @@ describe('InventoryService', () => {
             brand: {
               vendors: { some: { id: 'vendor-1', tenant_id: 'tenant-1' } },
             },
+            AND: [visible],
           },
         }),
       );
@@ -982,6 +996,7 @@ describe('InventoryService', () => {
             brand: {
               vendors: { none: { id: 'vendor-1', tenant_id: 'tenant-1' } },
             },
+            AND: [visible],
           },
         }),
       );
@@ -1067,7 +1082,7 @@ describe('InventoryService', () => {
         )[0].where;
         expect(where.tenant_id).toBe('tenant-1');
         // Codes of 4+ characters also match EAN/OEM, which wraps the word clauses in an OR (AUT-1448).
-        const words = where.AND ?? where.OR[0].AND;
+        const words = where.OR?.[0].AND ?? where.AND;
         expect(words).toContainEqual(
           expect.objectContaining({
             OR: expect.arrayContaining([
@@ -1104,7 +1119,9 @@ describe('InventoryService', () => {
       await service.findAll({ page: 1, limit: 10, search: '   ' });
 
       expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { tenant_id: 'tenant-1' } }),
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', AND: [visible] },
+        }),
       );
     });
 
@@ -1156,6 +1173,7 @@ describe('InventoryService', () => {
         expect.objectContaining({
           where: {
             tenant_id: 'tenant-1',
+            AND: [visible],
             stocks: {
               some: {
                 tenant_id: 'tenant-1',
@@ -1207,8 +1225,12 @@ describe('InventoryService', () => {
         id: 'item-42',
         sku: 'OF-1007-MAH',
       });
+      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce({
+        deactivated_at: null,
+      });
       await expect(service.findBySku(' of-1007-mah ')).resolves.toEqual({
         id: 'item-42',
+        inactive: false,
       });
       expect(mockPrismaService.catalogItem.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1238,6 +1260,7 @@ describe('InventoryService', () => {
       ]);
       await expect(service.findBySku('of-1')).resolves.toEqual({
         id: 'item-43',
+        inactive: false,
       });
       mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(null);
       mockPrismaService.catalogItem.findMany.mockResolvedValueOnce([]);

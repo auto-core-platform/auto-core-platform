@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { PartStatusBadge } from "@/components/inventory/PartStatusBadge"
 import type { InventoryItem } from "@/api/types"
 import { formatCurrency } from "@/lib/format/display"
 import {
@@ -49,6 +50,7 @@ export function InvoicePartSearchDialog({
             <CommandItem key={part.id} value={part.name + ' ' + part.sku} onSelect={() => onSelect(part)}>
               <div className="flex flex-col">
                 <span className="font-medium">{part.name}</span>
+                <PartStatusBadge inactive={part.inactive} discontinued={part.discontinued} />
                 <span className="text-xs text-muted-foreground">
                   {t('invoiceEditor.partSearch.stockLine', {
                     sku: part.sku,

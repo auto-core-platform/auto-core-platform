@@ -34,6 +34,7 @@ import {
   mockVehicleLedger,
   mockSiteAccess,
 } from './mechanic.spec.support.js';
+import { LAST_PAUSE_SELECT } from './mechanic-last-pause.js';
 
 /** The error body a client would see: code plus text, which must never carry ids or a generic HTTP_* code. */
 async function conflictBody(
@@ -216,6 +217,35 @@ describe('MechanicExecutionService', () => {
       });
     });
 
+    it('adds the latest pause to the card from one tenant-scoped read (AUT-3200)', async () => {
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
+        makeTask({ status: WorkshopTaskStatus.PAUSED }),
+      ]);
+      (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([
+        {
+          workshop_task_id: TASK_ID,
+          employee_id: MECHANIC_ID,
+          ended_at: new Date('2026-05-01T08:00:00.000Z'),
+          pause_reason: 'OTHER',
+          pause_note: 'rechte Seite fehlt noch',
+          employee: { name: 'Me' },
+        },
+      ]);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(mockPrisma.laborEntry.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID, workshop_task_id: { in: [TASK_ID] } },
+        select: LAST_PAUSE_SELECT,
+      });
+      expect(result[0].lastPause).toEqual({
+        reason: 'OTHER',
+        note: 'rechte Seite fehlt noch',
+        pausedAt: '2026-05-01T08:00:00.000Z',
+        predecessorName: null,
+      });
+    });
+
     it('loads only the requesting mechanic open labor entry and exposes its start', async () => {
       const startedAt = new Date('2026-09-10T08:12:00.000Z');
       (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
@@ -262,16 +292,26 @@ describe('MechanicExecutionService', () => {
       expect(item).not.toHaveProperty('invoice');
     });
 
-    it('formats scheduled_date as ISO date string', async () => {
+    it('dates every task by the order appointment, not by the stored task date (AUT-3194)', async () => {
+      const task = makeTask();
       (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
         makeTask({
           scheduled_date: new Date('2026-04-28T00:00:00.000Z'),
+          workshop_order: {
+            ...task.workshop_order,
+            scheduled_start_at: new Date('2026-04-30T07:00:00.000Z'),
+          },
         }),
       ]);
 
       const result = await service.getMechanicQueue(MECHANIC_ID);
 
-      expect(result[0].scheduledDate).toBe('2026-04-28');
+      expect(result[0].scheduledDate).toBe('2026-04-30');
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true },
+      });
     });
   });
 
@@ -475,7 +515,7 @@ describe('MechanicExecutionService', () => {
         expect(result.laborMinutesTotal).toBe(28);
         expect(mockPrisma.laborEntry.findMany).toHaveBeenCalledWith({
           where: { tenant_id: TENANT_ID, workshop_task_id: TASK_ID },
-          select: { started_at: true, ended_at: true },
+          select: { started_at: true, ...LAST_PAUSE_SELECT },
         });
       } finally {
         jest.useRealTimers();

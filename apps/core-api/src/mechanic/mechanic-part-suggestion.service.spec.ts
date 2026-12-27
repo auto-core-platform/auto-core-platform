@@ -63,7 +63,8 @@ describe('MechanicPartSuggestionService', () => {
     ]);
     const where = prisma.catalogItem.findMany.mock.calls[0][0].where;
     expect(where.tenant_id).toBe('tenant-1');
-    expect(where.AND).toHaveLength(2);
+    // Two words plus the filter that leaves out deactivated parts (AUT-3143).
+    expect(where.AND).toHaveLength(3);
     expect(prisma.inventoryStock.findMany.mock.calls[0][0].where).toMatchObject(
       {
         tenant_id: 'tenant-1',

@@ -419,6 +419,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'SettlementController.creditPayoutOptions': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'SettlementController.creditOffsetCandidates': op(
     'invoice.transfer.record',
     ADMINS_ACCOUNTING,
@@ -1013,6 +1019,16 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'CustomerConsentController.recordGrants': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.getNewAddressConsent': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.confirmNewAddressConsent': op(
     'customer.consent.record',
     BACK_OFFICE,
     'tenant',

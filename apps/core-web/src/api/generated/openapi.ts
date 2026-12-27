@@ -405,7 +405,8 @@ export interface paths {
         get: operations["InventoryController_findOne"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a part without bookings, positions or orders */
+        delete: operations["CatalogItemLifecycleController_deleteItem"];
         options?: never;
         head?: never;
         patch: operations["InventoryController_updateItem"];
@@ -517,6 +518,54 @@ export interface paths {
         get: operations["InventoryController_findAll"];
         put?: never;
         post: operations["InventoryController_createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{id}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogItemLifecycleController_describeItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CatalogItemLifecycleController_deactivateItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CatalogItemLifecycleController_reactivateItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1901,6 +1950,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["NotificationOutboxReplayController_replayFailed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/new-address-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerConsentController_getNewAddressConsent"];
+        put?: never;
+        post: operations["CustomerConsentController_confirmNewAddressConsent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14045,6 +14110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/credit-payout-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the customer paid and which registers can pay out (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["SettlementController_creditPayoutOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/credit-offset-candidates": {
         parameters: {
             query?: never;
@@ -14540,6 +14622,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/register-payments/{movementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One register entry, for its receipt */
+        get: operations["RegisterPaymentController_one"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites/{siteId}/register-payments/registers/{registerId}": {
         parameters: {
             query?: never;
@@ -14636,6 +14735,193 @@ export interface paths {
         put?: never;
         /** Electronic receipt, not taken, printer broken */
         post: operations["RegisterPaymentController_offer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expected cash, safe and latest entries */
+        get: operations["CashMovementController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change money, bank, safe or another till (Geldtransit) */
+        post: operations["CashMovementController_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Small expense with its voucher as file */
+        post: operations["CashMovementController_expense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/other-income": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Other money in */
+        post: operations["CashMovementController_otherIncome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/private-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Private deposit or withdrawal */
+        post: operations["CashMovementController_privateMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/old-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the payment of an old-system invoice */
+        post: operations["CashMovementController_oldPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/old-payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay out for an old-system invoice */
+        post: operations["CashMovementController_oldPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/old-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Was this old number already paid? */
+        get: operations["CashMovementController_checkOldDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/safe/bank-deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Safe to bank (cash book only, not signed) */
+        post: operations["CashMovementController_safeToBank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/safe/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count the safe; a difference needs a note */
+        post: operations["CashMovementController_countSafe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/movements/{movementId}/voucher": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voucher of an expense */
+        get: operations["CashMovementController_voucher"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16363,6 +16649,8 @@ export interface components {
         SkuLookupResultDto: {
             exists: boolean;
             itemId: string | null;
+            /** @description The part with this number is deactivated */
+            inactive: boolean;
             similar: components["schemas"]["SimilarSkuItemDto"][];
         };
         InventorySiteItemStockDto: {
@@ -16477,6 +16765,10 @@ export interface components {
         };
         InventoryItemDetailResponseDto: {
             id: string;
+            /** @description Deactivated part */
+            inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
             sku: string;
             name: string;
             brand: string;
@@ -16587,6 +16879,10 @@ export interface components {
         };
         InventoryItemResponseDto: {
             id: string;
+            /** @description Deactivated part */
+            inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
             sku: string;
             name: string;
             brand: string;
@@ -16647,6 +16943,16 @@ export interface components {
             superseded_by_id?: string | null;
             /** @description Create although an item of the same brand has a number that differs only in separators. */
             confirm_similar_sku?: boolean;
+        };
+        CatalogItemLifecycleDto: {
+            inactive: boolean;
+            /** @description Stock on hand across all sites */
+            stock: number;
+            /** @description Quantity still held by open workshop reservations and sales picks */
+            reserved: number;
+            /** @description Purchase orders not fully received */
+            openOrders: number;
+            openOrderQuantity: number;
         };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */
@@ -18508,6 +18814,26 @@ export interface components {
             /** @description Rows that went back to PENDING. A wake-up that could not be queued is logged, and the recovery sweep wakes the row later. */
             replayed: string[];
             refused: components["schemas"]["NotificationOutboxReplayRefusalDto"][];
+        };
+        NewAddressConsentPendingDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+            company_name: string;
+        };
+        NewAddressConsentResponseDto: {
+            /** @description Consents given for an earlier address that do not count for the present one. */
+            pending: components["schemas"]["NewAddressConsentPendingDto"][];
+        };
+        ConfirmNewAddressConsentDto: {
+            /** @enum {string} */
+            field: "email" | "phone";
+            /** @description The address or number the customer agreed for. */
+            address: string;
+        };
+        ConfirmNewAddressConsentResponseDto: {
+            recorded: number;
         };
         ChannelPreferenceDto: {
             /** @enum {string} */
@@ -21330,6 +21656,11 @@ export interface components {
         };
         /** @enum {string} */
         PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "TRADE_IN_OFFSET" | "PURCHASE_OFFSET";
+        /**
+         * @description AUT-4490: how a credit payout was paid; null = not recorded (older payouts).
+         * @enum {string}
+         */
+        PayoutWay: "BANK_TRANSFER" | "CASH" | "CARD";
         PaymentJournalRowDto: {
             /** @description Unique per row, also for reversal rows. */
             id: string;
@@ -21346,6 +21677,8 @@ export interface components {
             customerName: string;
             siteName: string | null;
             method: components["schemas"]["PaymentMethod"];
+            /** @description AUT-4490: how a credit payout was paid; null = not recorded (older payouts). */
+            payoutWay?: components["schemas"]["PayoutWay"] | null;
             /** @description Signed decimal, e.g. "-20.00". */
             amount: string;
             currency: string;
@@ -28135,6 +28468,18 @@ export interface components {
             /** @description True while this part line blocks completing the task (same rule as the task detail). */
             blocksCompletion: boolean;
         };
+        MechanicLastPauseDto: {
+            /**
+             * @description Null when the office ended the time, e.g. at a handover.
+             * @enum {string|null}
+             */
+            reason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | "ATTENDANCE_PUNCH" | null;
+            note: string | null;
+            /** Format: date-time */
+            pausedAt: string;
+            /** @description Name of the colleague who worked on the task last; null when it was the signed-in mechanic. */
+            predecessorName: string | null;
+        };
         MechanicQueueItemDto: {
             taskId: string;
             taskTitle: string;
@@ -28165,6 +28510,8 @@ export interface components {
             /** Format: date-time */
             laborStartedAt?: string | null;
             partLines: components["schemas"]["MechanicPartLineDto"][];
+            /** @description Latest interruption of a started task nobody is clocked in on; null otherwise. */
+            lastPause?: components["schemas"]["MechanicLastPauseDto"] | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -28259,6 +28606,8 @@ export interface components {
             latestFinding?: components["schemas"]["MechanicLatestFindingDto"] | null;
             /** Format: date-time */
             createdAt: string;
+            /** @description Latest interruption of a started task nobody is clocked in on; null otherwise. */
+            lastPause?: components["schemas"]["MechanicLastPauseDto"] | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -29803,6 +30152,8 @@ export interface components {
             binLocation: string | null;
             costPrice: number | null;
             retailPrice: number | null;
+            /** @description Deactivated stock item with stock left (AUT-3143) */
+            discontinued?: boolean;
         };
         CatalogSearchMetaDto: {
             laborCount: number;
@@ -32532,6 +32883,24 @@ export interface components {
             /** @description Other stocktake that already booked this bin. */
             bookedByCountNumber: string;
         };
+        InventoryCountBlockingOrderDto: {
+            /** @enum {string} */
+            kind: "WORKSHOP" | "SALES";
+            orderId: string;
+            orderNumber: string;
+            /** @description Quantity this order holds in the bin. */
+            quantity: string;
+        };
+        InventoryCountReservedBlockedLineDto: {
+            lineId: string;
+            sku: string;
+            locationCode: string;
+            /** @description Reserved plus staged quantity of the bin. */
+            reservedQuantity: string;
+            /** @description Stock the bin would have after posting. */
+            quantityAfterPosting: string;
+            orders: components["schemas"]["InventoryCountBlockingOrderDto"][];
+        };
         InventoryCountPostingDeviationDto: {
             /** @description Count line the posting books a difference for. */
             lineId: string;
@@ -32559,8 +32928,53 @@ export interface components {
             shortageValue: string;
             /** @description Lines another stocktake already booked after they were counted; posting is refused until they are counted again. */
             alreadyBooked: components["schemas"]["InventoryCountPostingBlockedLineDto"][];
+            /** @description Lines whose shortage would fall below reserved; they are not part of the counts and values above. */
+            blocked: components["schemas"]["InventoryCountReservedBlockedLineDto"][];
+            /** @description Value of the differences of the blocked lines. */
+            blockedValue: string;
             /** @description Up to five lines with the largest absolute value. */
             topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
+        };
+        PostInventoryCountDto: {
+            /** @description Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused. */
+            recountLineIds?: string[];
+        };
+        InventoryCountRecountRefDto: {
+            id: string;
+            countNumber: string;
+        };
+        InventoryCountPostResponseDto: {
+            id: string;
+            countNumber: string;
+            siteId: string;
+            description?: string | null;
+            /** @enum {string} */
+            scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
+            rootLocationId?: string | null;
+            rootLocationCode?: string | null;
+            itemIds: string[];
+            effectiveDate: string;
+            blindCount: boolean;
+            /** @enum {string} */
+            status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
+            version: number;
+            finishedCounterIds: string[];
+            openedAt?: string | null;
+            completedAt?: string | null;
+            postedAt?: string | null;
+            cancelledAt?: string | null;
+            cancelReason?: string | null;
+            createdAt: string;
+            createdByName?: string | null;
+            openedByName?: string | null;
+            completedByName?: string | null;
+            postedByName?: string | null;
+            cancelledByName?: string | null;
+            lineCount: number;
+            countedLineCount: number;
+            lines: components["schemas"]["InventoryCountLineResponseDto"][];
+            /** @description New count created for the lines posting left out. */
+            recountCount?: components["schemas"]["InventoryCountRecountRefDto"] | null;
         };
         CancelInventoryCountDto: {
             /** @description Why the count is cancelled; kept on the count and in the audit trail. */
@@ -34705,6 +35119,13 @@ export interface components {
             /** @enum {string} */
             status: "SETTLED" | "SETTLED_EXTERNAL" | "REVERSED";
             amount: string;
+            /**
+             * @description AUT-4490: credit payouts only; null = not recorded (older payouts).
+             * @enum {string|null}
+             */
+            payoutWay?: "BANK_TRANSFER" | "CASH" | "CARD" | null;
+            /** @description AUT-4490: a signed register movement; corrected in the cash book only. */
+            viaRegister?: boolean;
             currency: string;
             /**
              * @description Booking date of the bank transaction (YYYY-MM-DD).
@@ -34814,6 +35235,30 @@ export interface components {
             reference: string;
             /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
             fromFinancer?: boolean;
+            /** @description AUT-4490: how the money was paid back. */
+            payoutWay: components["schemas"]["PayoutWay"];
+            /** @description CASH or CARD at an ACP register: the register that pays it out. */
+            registerId?: string;
+            /** @description CASH or CARD without an ACP register: receipt number. */
+            receiptNumber?: string;
+            /** Format: date */
+            receiptDate?: string;
+            /** @description Needed when paid back another way than the customer paid. */
+            reason?: string;
+        };
+        CreditPayoutRegisterDto: {
+            id: string;
+            name: string;
+        };
+        CreditPayoutOptionsDto: {
+            /**
+             * @description What "register" means here: an ACP register, the site's own one, or not possible yet.
+             * @enum {string}
+             */
+            register: "ACP_REGISTER" | "OWN_REGISTER" | "NOT_AVAILABLE";
+            registers: components["schemas"]["CreditPayoutRegisterDto"][];
+            /** @description How the customer paid this invoice. */
+            paidBy: ("BANK_TRANSFER" | "CASH" | "CARD")[];
         };
         RecordCreditOffsetDto: {
             /** Format: uuid */
@@ -34928,6 +35373,8 @@ export interface components {
             smallExpense: number;
             /** @example 10 */
             countDifference: number;
+            /** @description AUT-4490: the legal form has a private owner; private movements are allowed. */
+            privateOwner?: boolean;
         };
         SiteCashRegistersDto: {
             /**
@@ -35154,6 +35601,168 @@ export interface components {
             /** @description Why the printer does not work. */
             reason?: string;
         };
+        CashBookRegisterDto: {
+            id: string;
+            name: string;
+            testEnvironment: boolean;
+            expectedCash: string;
+        };
+        CashBookEntryDto: {
+            id: string;
+            number: number;
+            createdAt: string;
+            state: string;
+            /** @enum {string} */
+            kind: "INVOICE_PAYMENT" | "OLD_PAYMENT" | "REFUND" | "OLD_PAYOUT" | "TRANSIT" | "EXPENSE" | "PRIVATE_DEPOSIT" | "PRIVATE_WITHDRAWAL" | "OTHER_INCOME";
+            /** @enum {string|null} */
+            counterparty: "BANK" | "SAFE" | "REGISTER" | null;
+            /** @description Signed: negative is money out of the till. */
+            cash: string;
+            card: string;
+            reference: string | null;
+            reason: string | null;
+            isCorrection: boolean;
+            corrected: boolean;
+            correctable: boolean;
+            hasReceipt: boolean;
+            hasVoucher: boolean;
+        };
+        CashSafeEntryDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "FROM_TILL" | "TO_TILL" | "TO_BANK" | "COUNT";
+            amount: string;
+            note: string | null;
+            userName: string | null;
+            createdAt: string;
+        };
+        CashBookDto: {
+            /** @description False: this site has no ACP register. */
+            usesRegister: boolean;
+            country: string;
+            privateAllowed: boolean;
+            smallExpenseLimit: number;
+            registers: components["schemas"]["CashBookRegisterDto"][];
+            registerId: string | null;
+            safeBalance: string;
+            entries: components["schemas"]["CashBookEntryDto"][];
+            safeEntries: components["schemas"]["CashSafeEntryDto"][];
+            entriesNextCursor: string | null;
+            safeEntriesNextCursor: string | null;
+        };
+        CashTransferDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /** @example 100.00 */
+            amount: string;
+            /**
+             * @description Out of the till or into it.
+             * @enum {string}
+             */
+            direction: "OUT" | "IN";
+            /**
+             * @description Destination or source. REGISTER moves to another till (OUT only).
+             * @enum {string}
+             */
+            counterparty: "BANK" | "SAFE" | "REGISTER";
+            targetRegisterId?: string;
+        };
+        CashMovementResultDto: {
+            ids: string[];
+        };
+        CashExpenseUploadDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /** @example 100.00 */
+            amount: string;
+            purpose: string;
+            /**
+             * @description VAT rate of the voucher, percent.
+             * @example 19
+             */
+            vatRate: string;
+            /** @description Set when a second person confirmed. */
+            approvalId?: string;
+            /** Format: binary */
+            voucher: string;
+        };
+        CashOtherIncomeDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /** @example 100.00 */
+            amount: string;
+            reason: string;
+            approvalId?: string;
+        };
+        CashPrivateMovementDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /** @example 100.00 */
+            amount: string;
+            /** @enum {string} */
+            kind: "DEPOSIT" | "WITHDRAWAL";
+        };
+        OldDocumentDto: {
+            /** @description Number of the old-system invoice. */
+            number: string;
+            /** Format: date */
+            date: string;
+            /** @example 250.00 */
+            amount: string;
+        };
+        OldPaymentDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            customerName: string;
+            documents: components["schemas"]["OldDocumentDto"][];
+            /** @enum {string} */
+            tender: "CASH" | "CARD";
+            /** @description An old number that was already paid is taken again. */
+            confirmAlreadyPaid?: boolean;
+            amlConfirmed?: boolean;
+        };
+        OldPayoutDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            customerName: string;
+            /** @description Credit note issued by accounting. */
+            creditNoteNumber: string;
+            /** Format: date */
+            creditNoteDate: string;
+            oldInvoiceNumber: string;
+            /** @example 30.00 */
+            amount: string;
+            /** @enum {string} */
+            tender: "CASH" | "CARD";
+            /** @description Needed when paid back another way than it was paid. */
+            reason?: string;
+            confirmAlreadyPaid?: boolean;
+        };
+        EarlierOldDocumentDto: {
+            number: number;
+            registerName: string;
+            createdAt: string;
+            amount: string;
+            /** @enum {string} */
+            tender: "CASH" | "CARD";
+        };
+        OldDocumentCheckDto: {
+            earlier: components["schemas"]["EarlierOldDocumentDto"] | null;
+        };
+        SafeBankDepositDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /** @example 100.00 */
+            amount: string;
+        };
+        SafeCountDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /** @example 200.00 */
+            counted: string;
+            /** @description Required when there is a difference. */
+            note?: string;
+        };
         SearchResultDto: {
             /** @enum {string} */
             type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "inventory_count" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
@@ -35174,6 +35783,8 @@ export interface components {
             siteId?: string;
             /** @description Parts only: available quantity at the active site, without staging totes and transit. */
             availableQuantity?: number;
+            /** @description Parts only: deactivated part with stock left */
+            discontinued?: boolean;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
             /** @description Parts only: number of further bins with available stock. */
@@ -37444,6 +38055,7 @@ export interface operations {
             query: {
                 brand: string;
                 brandId: string;
+                includeInactive?: boolean;
                 location: string;
                 search: string;
             };
@@ -37551,6 +38163,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InventoryItemDetailResponseDto"];
                 };
+            };
+        };
+    };
+    CatalogItemLifecycleController_deleteItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37764,6 +38395,7 @@ export interface operations {
                 brandId?: number;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                includeInactive?: boolean;
                 limit?: number;
                 location?: string;
                 notVendorId?: string;
@@ -37817,6 +38449,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CatalogItemResponseDto"];
                 };
+            };
+        };
+    };
+    CatalogItemLifecycleController_describeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemLifecycleDto"];
+                };
+            };
+        };
+    };
+    CatalogItemLifecycleController_deactivateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CatalogItemLifecycleController_reactivateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -40281,6 +40972,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOutboxReplayResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_getNewAddressConsent: {
+        parameters: {
+            query: {
+                field: "email" | "phone";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewAddressConsentResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_confirmNewAddressConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmNewAddressConsentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmNewAddressConsentResponseDto"];
                 };
             };
         };
@@ -59670,14 +60409,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                    "application/json": components["schemas"]["InventoryCountPostResponseDto"];
                 };
             };
         };
@@ -62481,6 +63224,27 @@ export interface operations {
             };
         };
     };
+    SettlementController_creditPayoutOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditPayoutOptionsDto"];
+                };
+            };
+        };
+    };
     SettlementController_creditOffsetCandidates: {
         parameters: {
             query?: never;
@@ -63211,6 +63975,28 @@ export interface operations {
             };
         };
     };
+    RegisterPaymentController_one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
+                };
+            };
+        };
+    };
     RegisterPaymentController_open: {
         parameters: {
             query?: never;
@@ -63359,6 +64145,282 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegisterPaymentDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_overview: {
+        parameters: {
+            query?: {
+                entriesCursor?: string;
+                registerId?: string;
+                safeCursor?: string;
+            };
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashBookDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashTransferDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMovementResultDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_expense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CashExpenseUploadDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMovementResultDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_otherIncome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashOtherIncomeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMovementResultDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_privateMovement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashPrivateMovementDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMovementResultDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_oldPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OldPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMovementResultDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_oldPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OldPayoutDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMovementResultDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_checkOldDocument: {
+        parameters: {
+            query: {
+                kind: "payment" | "payout";
+                /** @description Old invoice number, or credit note number for a payout. */
+                number: string;
+            };
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OldDocumentCheckDto"];
+                };
+            };
+        };
+    };
+    CashMovementController_safeToBank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeBankDepositDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CashMovementController_countSafe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeCountDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CashMovementController_voucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
                 };
             };
         };

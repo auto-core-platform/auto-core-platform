@@ -430,6 +430,7 @@ describe('Cash register: who may do what (AUT-4575, e2e)', () => {
       expect(list.body.limits).toEqual({
         smallExpense: 30,
         countDifference: 0,
+        privateOwner: false,
       });
     });
 

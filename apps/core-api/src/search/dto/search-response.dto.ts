@@ -46,6 +46,12 @@ export class SearchResultDto {
   })
   availableQuantity?: number;
 
+  @ApiProperty({
+    required: false,
+    description: 'Parts only: deactivated part with stock left',
+  })
+  discontinued?: boolean;
+
   @ApiPropertyOptional({
     type: String,
     nullable: true,

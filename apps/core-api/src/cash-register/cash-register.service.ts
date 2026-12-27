@@ -72,7 +72,10 @@ export class CashRegisterService {
           ),
         ),
       ),
-      limits: await loadCashLimits(this.prisma, tenantId, site.legal_entity_id),
+      limits: {
+        ...(await loadCashLimits(this.prisma, tenantId, site.legal_entity_id)),
+        privateOwner: site.legal_entity.private_owner,
+      },
     };
   }
 

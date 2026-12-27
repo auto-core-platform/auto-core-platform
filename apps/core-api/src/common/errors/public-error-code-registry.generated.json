@@ -785,11 +785,43 @@
       "public": true,
       "params": []
     },
+    "CASH_APPROVAL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CASH_APPROVAL_SAME_PERSON": {
       "public": true,
       "params": []
     },
+    "CASH_BELOW_ZERO": {
+      "public": true,
+      "params": []
+    },
     "CASH_CORRECTION_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_OLD_NUMBER_ALREADY_PAID": {
+      "public": true,
+      "params": []
+    },
+    "CASH_PAYOUT_RECEIPT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_PAYOUT_REGISTER_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_PAYOUT_REGISTER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_PRIVATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REFUND_REASON_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -841,11 +873,35 @@
       "public": true,
       "params": []
     },
+    "CASH_SAFE_BELOW_ZERO": {
+      "public": true,
+      "params": []
+    },
+    "CASH_SAFE_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_TRANSFER_TARGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CASH_VAT_RATE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ADAPTER_UNKNOWN": {
       "public": true,
       "params": []
     },
     "CATALOG_ITEM_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "CATALOG_ITEM_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "CATALOG_ITEM_IN_USE": {
       "public": true,
       "params": []
     },

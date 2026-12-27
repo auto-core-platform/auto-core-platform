@@ -571,3 +571,75 @@ describe('mechanic-queue.mapper', () => {
     });
   });
 });
+
+describe('appointment day of a task (AUT-3194)', () => {
+  const task = (
+    taskId: string,
+    orderId: string,
+    sequence: number,
+    start: string | null,
+    stored: string | null,
+    timezone = 'Europe/Vienna',
+  ): RawQueueTaskRecord => ({
+    id: taskId,
+    title: taskId,
+    status: WorkshopTaskStatus.NOT_STARTED,
+    sequence,
+    scheduled_date: stored ? new Date(`${stored}T00:00:00.000Z`) : null,
+    updatedAt: new Date('2026-12-01T08:00:00.000Z'),
+    workshop_order: {
+      id: orderId,
+      order_number: orderId,
+      reported_issue: null,
+      scheduled_start_at: start ? new Date(start) : null,
+      site: { timezone },
+      vehicle: {
+        id: 'v',
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        plate: null,
+      },
+    },
+    bay: null,
+    line_items: [],
+  });
+  const days = (records: RawQueueTaskRecord[]) =>
+    records.map((r) => mapToMechanicQueueItem(r).scheduledDate);
+
+  it('gives every task of a moved order the new day, also already diverged data', () => {
+    const moved = '2026-12-24T09:00:00.000Z';
+    expect(
+      days([
+        task('a1', 'A', 1, moved, '2026-12-22'),
+        task('a2', 'A', 2, moved, null),
+      ]),
+    ).toEqual(['2026-12-24', '2026-12-24']);
+  });
+
+  it('takes the day in the site time zone', () => {
+    const lateEvening = '2026-12-23T23:30:00.000Z';
+    expect(
+      days([
+        task('a', 'A', 1, lateEvening, null),
+        task('b', 'B', 1, lateEvening, null, 'Europe/London'),
+      ]),
+    ).toEqual(['2026-12-24', '2026-12-23']);
+  });
+
+  it('shows no date once the order has no appointment', () => {
+    expect(days([task('a', 'A', 1, null, '2026-12-22')])).toEqual([null]);
+  });
+
+  it('sorts by the new appointment, not by the stored task date', () => {
+    const items = [
+      task('a1', 'A', 1, '2026-12-24T09:00:00.000Z', '2026-12-22'),
+      task('b1', 'B', 1, '2026-12-23T09:00:00.000Z', '2026-12-23'),
+    ].map(mapToMechanicQueueItem);
+
+    expect(sortMechanicQueueItems(items).map((i) => i.taskId)).toEqual([
+      'b1',
+      'a1',
+    ]);
+  });
+});
