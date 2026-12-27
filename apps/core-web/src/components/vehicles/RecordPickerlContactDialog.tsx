@@ -161,7 +161,6 @@ export function RecordPickerlContactDialog({
 
   const recordMutation = useRecordPickerlContact()
   const needsConsentReason = requiresConsentReason(channel, phoneConsentAllowed || grantConsent)
-  const saveLabel = recordMutation.isPending ? t('common:documentSave.saving') : t('common:actions.save')
   const canSubmit = !recordMutation.isPending && (!needsConsentReason || Boolean(noConsentReason))
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -272,8 +271,14 @@ export function RecordPickerlContactDialog({
               {t('common:actions.cancel')}
             </Button>
             <Button type="submit" className="max-sm:min-h-11" disabled={!canSubmit}>
-              {recordMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {saveLabel}
+              {recordMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {t('common:documentSave.saving')}
+                </>
+              ) : (
+                t('common:actions.save')
+              )}
             </Button>
           </DialogFooter>
         </form>
