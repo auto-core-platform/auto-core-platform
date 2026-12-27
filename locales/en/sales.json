@@ -372,6 +372,11 @@
       }
     },
     "create": {
+      "payerBlock": {
+        "customerPays": "Customer pays",
+        "ownerReason": "Choose another payer or give an exception",
+        "otherReason": "Choose another payer to save"
+      },
       "backAria": "Go back",
       "title": "New Sales Order",
       "description": "Create a draft order for a customer.",

@@ -100,4 +100,78 @@ describe('invoice recipient of a sales order (AUT-3337)', () => {
       nextSalesOrderPayer(db().db, TENANT, order, { billToCustomerId: null }),
     ).resolves.toBeNull();
   });
+
+  const leased = () =>
+    db({
+      fallback: 'firm',
+      parties: [
+        {
+          id: 'p1',
+          role: 'LEASING',
+          customer_id: 'leasing',
+          valid_from: null,
+          valid_to: null,
+        },
+      ],
+    });
+  const withoutCar = { ...order, vehicle_id: null };
+  const onLeasedCar = {
+    customer_id: 'cust-1',
+    vehicle_id: 'car-1',
+    bill_to_customer_id: 'leasing',
+  };
+
+  it('WHEN a leased car is added later THEN its leasing company pays', async () => {
+    await expect(
+      nextSalesOrderPayer(leased().db, TENANT, withoutCar, {
+        vehicle_id: 'car-1',
+      }),
+    ).resolves.toBe('leasing');
+  });
+
+  it('WHEN the leased car is swapped for another THEN the new car proposes', async () => {
+    const fake = leased();
+    fake.prisma.vehicleParty.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'p1',
+          role: 'LEASING',
+          customer_id: 'leasing',
+          valid_from: null,
+          valid_to: null,
+        },
+      ])
+      .mockResolvedValue([]);
+
+    await expect(
+      nextSalesOrderPayer(fake.db, TENANT, onLeasedCar, {
+        vehicle_id: 'car-2',
+      }),
+    ).resolves.toBe('firm');
+  });
+
+  it('WHEN the leased car is removed THEN its leasing company no longer pays', async () => {
+    await expect(
+      nextSalesOrderPayer(leased().db, TENANT, onLeasedCar, {
+        vehicle_id: null,
+      }),
+    ).resolves.toBe('firm');
+  });
+
+  it.each([
+    ['another company', 'other'],
+    ['the customer', null],
+  ])(
+    'WHEN %s was set by hand THEN a car change keeps it',
+    async (_name, manual) => {
+      await expect(
+        nextSalesOrderPayer(
+          leased().db,
+          TENANT,
+          { ...onLeasedCar, bill_to_customer_id: manual },
+          { vehicle_id: null },
+        ),
+      ).resolves.toBeUndefined();
+    },
+  );
 });

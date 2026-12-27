@@ -33,7 +33,7 @@ export async function resolveSalesOrderPayer(
 
 /**
  * The recipient an order update stores: a sent one, or a new proposal when the order moves to another
- * customer. Undefined keeps the stored one.
+ * customer or car. A car change keeps a recipient set by hand. Undefined keeps the stored one.
  */
 export async function nextSalesOrderPayer(
   db: Db,
@@ -50,15 +50,26 @@ export async function nextSalesOrderPayer(
   },
 ): Promise<string | null | undefined> {
   const customerId = dto.customer_id ?? order.customer_id;
+  const vehicleId =
+    dto.vehicle_id !== undefined ? dto.vehicle_id : order.vehicle_id;
   const moved = customerId !== order.customer_id;
-  if (dto.billToCustomerId === undefined && !moved) return undefined;
-  // The same recipient again is no change.
-  if (!moved && dto.billToCustomerId === order.bill_to_customer_id) {
-    return undefined;
+  if (dto.billToCustomerId !== undefined) {
+    // The same recipient again is no change.
+    if (!moved && dto.billToCustomerId === order.bill_to_customer_id) {
+      return undefined;
+    }
+  } else if (!moved) {
+    if (vehicleId === order.vehicle_id) return undefined;
+    // Only a recipient that was proposed for the old car follows the new one.
+    const proposed = await resolveSalesOrderPayer(db, tenantId, {
+      customerId,
+      vehicleId: order.vehicle_id,
+    });
+    if (proposed !== (order.bill_to_customer_id ?? null)) return undefined;
   }
   return resolveSalesOrderPayer(db, tenantId, {
     customerId,
-    vehicleId: dto.vehicle_id !== undefined ? dto.vehicle_id : order.vehicle_id,
+    vehicleId,
     billToCustomerId: dto.billToCustomerId,
   });
 }

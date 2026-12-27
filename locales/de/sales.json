@@ -372,6 +372,11 @@
       }
     },
     "create": {
+      "payerBlock": {
+        "customerPays": "Kunde zahlt selbst",
+        "ownerReason": "Anderen Zahler wählen oder Ausnahme begründen",
+        "otherReason": "Anderen Zahler wählen, um zu speichern"
+      },
       "backAria": "Zurück",
       "title": "Neuer Kundenauftrag",
       "description": "Auftragsentwurf für einen Kunden anlegen.",

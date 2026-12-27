@@ -105,7 +105,7 @@ describe('Stored invoice recipient on both order types (e2e, AUT-3337)', () => {
     expect(snapshot.payment_terms.days).toBe(30);
   });
 
-  it('WHEN the customer has a stored recipient THEN the workshop invoice goes to it too', async () => {
+  it('WHEN the customer has a stored recipient THEN the workshop order takes it over too', async () => {
     const order = await createOrderForNewVehicle({
       app,
       prisma,
@@ -114,6 +114,39 @@ describe('Stored invoice recipient on both order types (e2e, AUT-3337)', () => {
       customerId: ordererId,
     });
     expect(order.body.bill_to_customer_id).toBe(payerId);
+  });
+
+  it('WHEN a leased car is added or removed after creation THEN the recipient follows it', async () => {
+    const lessorId = (await createCompanyPayer(prisma, tenantId, 'Leasing')).id;
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
+        make: 'VW',
+        model: 'Golf',
+        year: 2023,
+        customer_id: ordererId,
+      },
+    });
+    await prisma.vehicleParty.create({
+      data: {
+        tenant_id: tenantId,
+        vehicle_id: vehicle.id,
+        customer_id: lessorId,
+        role: 'LEASING',
+      },
+    });
+    const order = await createOrder().expect(201);
+    expect(order.body.bill_to_customer_id).toBe(payerId);
+    const setCar = (vehicleId: string | null) =>
+      asAdmin(api().patch(`/api/sales-orders/${order.body.id}`))
+        .send({ vehicle_id: vehicleId })
+        .expect(200);
+
+    const added = await setCar(vehicle.id);
+    expect(added.body.bill_to_customer_id).toBe(lessorId);
+    const removed = await setCar(null);
+    expect(removed.body.bill_to_customer_id).toBe(payerId);
   });
 
   it('WHEN the recipient is removed on the order THEN the customer is billed', async () => {
