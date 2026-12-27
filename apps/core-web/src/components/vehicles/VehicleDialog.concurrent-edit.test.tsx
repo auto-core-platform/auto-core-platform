@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +12,15 @@ import { VehicleDialog } from './VehicleDialog'
 registerGermanUiForTests()
 
 vi.mock('@/api/vehicles')
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
+vi.mock('@/components/sales/CustomerSearch', () => ({
+  CustomerSearch: ({ onChange }: { onChange: (customer: unknown) => void }) => (
+    <button type="button" onClick={() => onChange({ id: 'c2' })}>pick-customer</button>
+  ),
+}))
 vi.mock('@/components/CapabilityGate', () => ({ CapabilityGate: ({ children }: { children: React.ReactNode }) => children }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
@@ -53,6 +62,32 @@ describe('VehicleDialog edit by two people (AUT-3634)', () => {
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
     expect(mutateAsync.mock.calls[0][0].data).toEqual({ model: 'Dreier', expected_values: { model: 'Zweier' } })
+  })
+
+  it('lists the payer of a car without an owner that had one, and sends what is kept (AUT-4697)', async () => {
+    const party = (id: string, role: string, is_active: boolean) => ({
+      id, role, is_active, valid_from: null,
+      customer: { id: `cust-${id}`, type: 'PRIVATE', first_name: 'Erika', last_name: 'Zahlt', company_name: null },
+    })
+    vi.mocked(vehiclesApi.useVehicle).mockReturnValue({
+      data: { id: 'veh-1', customer: null, inventory_role: 'CUSTOMER' },
+    } as unknown as ReturnType<typeof vehiclesApi.useVehicle>)
+    vi.mocked(vehiclesApi.useVehicleParties).mockReturnValue({
+      data: { data: [party('former', 'OWNER', false), party('party-bill', 'BILL_TO', true)] },
+    } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
+    render(dialog(vehicle({ vin: null, customer: null })))
+    fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+
+    expect(screen.getByTestId('handover-parties')).toHaveTextContent('Erika Zahlt')
+    fireEvent.click(within(screen.getByTestId('handover-parties')).getByRole('checkbox'))
+    save()
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(mutateAsync.mock.calls[0][0].data).toEqual({
+      customer_id: 'c2',
+      keep_party_ids: ['party-bill'],
+      expected_values: { customer_id: null },
+    })
   })
 
   it('closes an untouched edit without asking and asks after a change', () => {

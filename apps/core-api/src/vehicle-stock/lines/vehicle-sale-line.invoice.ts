@@ -15,13 +15,16 @@ import {
 } from '../../invoices/invoice-snapshot-v2.js';
 import {
   isDiscount,
-  isPassThrough,
+  isNonRevenue,
   type SaleLine,
 } from './vehicle-sale-line.rules.js';
+import { isNovaLine, novaDetails } from './vehicle-sale-line.nova.js';
+
+type NovaLineColumns = Parameters<typeof novaDetails>[0];
 
 /** Which default revenue group (export account) each line type takes. */
 export const LINE_REVENUE_SOURCE: Record<
-  Exclude<VehicleSaleLineType, 'DISCOUNT'>,
+  Exclude<VehicleSaleLineType, 'DISCOUNT' | 'NOVA'>,
   DefaultRevenueGroupSource
 > = {
   VEHICLE: 'vehicle_standard',
@@ -33,10 +36,10 @@ export const LINE_REVENUE_SOURCE: Record<
 };
 
 /**
- * AUT-4550: money paid in the customer's name. No VAT and no revenue group (the export books it to its own
- * account), and no gross unit price, so it takes no part in the gross rounding.
+ * Money paid in the customer's name (AUT-4550) and NoVA (AUT-4555). No VAT and no revenue group (the export
+ * books each to its own account), and no gross unit price, so they take no part in the gross rounding.
  */
-function passThroughItem(line: SaleLine) {
+function nonRevenueItem(line: SaleLine) {
   return {
     line_discount_type: null,
     line_discount_value: null,
@@ -48,7 +51,12 @@ function passThroughItem(line: SaleLine) {
     tax_rate: new Prisma.Decimal(0),
     line_total: line.total_gross,
     position: line.position,
-    non_revenue: InvoiceItemNonRevenue.PASS_THROUGH,
+    ...(isNovaLine(line)
+      ? {
+          non_revenue: InvoiceItemNonRevenue.NOVA,
+          nova_details: novaDetails(line as SaleLine & NovaLineColumns),
+        }
+      : { non_revenue: InvoiceItemNonRevenue.PASS_THROUGH }),
   };
 }
 
@@ -117,8 +125,8 @@ export function buildSaleLineInvoice(input: {
   const items = input.lines
     .filter((line) => !isDiscount(line))
     .map((line, position) => ({
-      ...(isPassThrough(line)
-        ? passThroughItem(line)
+      ...(isNonRevenue(line)
+        ? nonRevenueItem(line)
         : invoiceItem(line, discounts.get(line.id), input)),
       position,
     }));

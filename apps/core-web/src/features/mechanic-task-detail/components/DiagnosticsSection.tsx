@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react'
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatTimeInZone } from '@/lib/format'
-import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { Button } from '@/components/ui/button'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { FINDING_NOTES_ID } from '../constants'
 import type { SaveState, VoiceNoteState } from '../types'
 import { SaveStateIndicator } from './SaveStateIndicator'
+import { SentFindingNote, type FindingNoteValue } from './SentFindingNote'
 import { VoiceNoteControls } from './VoiceNoteControls'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -29,44 +28,16 @@ type DiagnosticsSectionProps = {
   onDiscardVoiceDraft: () => void
   canSubmitFinding?: boolean
   submitFindingPending?: boolean
-  sentFinding?: { sentAt: string; status: string } | null
+  sentFinding?: FindingNoteValue | null
   onSubmitFinding?: () => void
   mediaSlot?: ReactNode
 }
 
-type SentFinding = NonNullable<DiagnosticsSectionProps['sentFinding']>
-
-function findingStatusLabel(t: TFunction<'workshop'>, status: string): string {
-  switch (status) {
-    case 'APPROVED':
-      return t('mechanic.taskDetail.finding.status.APPROVED')
-    case 'REJECTED':
-      return t('mechanic.taskDetail.finding.status.REJECTED')
-    case 'EXPIRED':
-      return t('mechanic.taskDetail.finding.status.EXPIRED')
-    case 'EXECUTED':
-      return t('mechanic.taskDetail.finding.status.EXECUTED')
-    case 'FAILED':
-      return t('mechanic.taskDetail.finding.status.FAILED')
-    default:
-      return t('mechanic.taskDetail.finding.status.PENDING')
-  }
-}
-
-function SentFindingNote({ sentFinding }: { sentFinding: SentFinding }) {
-  const { t } = useTranslation('workshop')
-  const time = formatTimeInZone(sentFinding.sentAt, DEFAULT_TIME_ZONE) ?? ''
-  const status = findingStatusLabel(t, sentFinding.status)
-  return (
-    <p className="text-sm text-muted-foreground" role="status">
-      {t('mechanic.taskDetail.finding.sentAt', { time })} – {status}
-    </p>
-  )
-}
-
 function NotesSaveFailed({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
   const { t } = useTranslation('workshop')
-  if (state !== 'error') return null
+  const online = useOnlineStatus()
+  // Offline a retry cannot work; the header says that the note waits for the connection.
+  if (state !== 'error' || !online) return null
   return (
     <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-destructive">{t('mechanic.taskDetail.saveState.failed')}</p>
@@ -85,7 +56,7 @@ function FindingSubmitRow({
 }: {
   canSubmit: boolean
   pending: boolean
-  sentFinding: SentFinding | null
+  sentFinding: FindingNoteValue | null
   onSubmit?: () => void
 }) {
   const { t } = useTranslation('workshop')

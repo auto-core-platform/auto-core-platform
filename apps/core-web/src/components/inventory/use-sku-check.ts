@@ -2,7 +2,7 @@ import * as React from 'react'
 
 import { lookupInventorySku, type SimilarSkuItem } from '@/api/inventory'
 
-type SkuCheck = { sku: string; itemId: string | null; similar: SimilarSkuItem[] }
+type SkuCheck = { sku: string; itemId: string | null; inactive?: boolean; similar: SimilarSkuItem[] }
 
 /**
  * Looks the part number up when the field is left; a failed lookup stays silent (the create still answers).
@@ -32,7 +32,7 @@ export function useSkuCheck(brandId: number | undefined) {
     }, [clear])
 
     const brand = brandId ?? null
-    const duplicate = result?.itemId ? { sku: result.sku, itemId: result.itemId } : null
+    const duplicate = result?.itemId ? { sku: result.sku, itemId: result.itemId, inactive: Boolean(result.inactive) } : null
     const similar = duplicate ? [] : (result?.similar ?? [])
     const sameBrandMatch = similar.find((item) => item.brandId === brand)
     const match = sameBrandMatch ?? similar[0] ?? null

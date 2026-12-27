@@ -292,11 +292,14 @@ describe('mechanic endpoints site boundary (AUT-2705)', () => {
       orderSite: MEMBER_SITE,
     });
     await controller.getQueue();
-    expect(queueWheres).toHaveLength(1);
-    expect(queueWheres[0]).toMatchObject({
-      where: {
-        workshop_order: { site_id: { in: [MEMBER_SITE] } },
-      },
-    });
+    // The queue and the done-today list (AUT-3205) both read tasks.
+    expect(queueWheres).toHaveLength(2);
+    for (const args of queueWheres) {
+      expect(args).toMatchObject({
+        where: {
+          workshop_order: { site_id: { in: [MEMBER_SITE] } },
+        },
+      });
+    }
   });
 });

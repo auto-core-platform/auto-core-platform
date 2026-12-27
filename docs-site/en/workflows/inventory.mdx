@@ -27,9 +27,11 @@ Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price*
   </Step>
 </Steps>
 
-<Warning>
-The catalog item is not hard-deleted. History hangs on that identity. Use supersession / inactive instead of wiping the SKU.
-</Warning>
+On the item ledger, the item info also shows OWNER/ADMIN users (permission **View purchase cost and margin**) the **Average cost**, **Last purchase price** with its date, **Stock value** and the margin. The values apply to the legal entity of the active site. With stock on hand the margin uses the average cost (**Margin (average)**), otherwise the item's purchase price (**Margin (purchase)**). If both differ, **Edit** shows both.
+
+<Note>
+**Deactivate** (row menu or stock ledger, OWNER/ADMIN) removes a part without stock from search and pickers. With stock left it stays sellable as **Discontinued** but cannot be ordered. **Show inactive** in the list brings deactivated parts back, **Reactivate** undoes it. **Delete** only works for parts without bookings, document lines or orders.
+</Note>
 
 ## Part labels
 
@@ -52,16 +54,17 @@ Statuses: **Draft**, **Open**, **Counting**, **Completed**, **Posted**, **Cancel
 <Steps>
   <Step title="Open and count">
     **Open** starts counting. Progress per counter lists lines and entries and **Finished**. Columns **On hand at count**, **Expected**, **Counted**, **Difference**, **Value** (**Avg cost**, **Last cost** or **Manual**). Filters **Differences only** and **Uncounted only**. **Print count sheet**.
+    A scan into the quantity field is not saved as a quantity: it opens the scanned line, and **Quantity for … is missing** names the open one. After a conspicuous quantity the cursor stays in the field until you enter the same quantity again or a plausible one. If a typed quantity equals a part number or EAN of the count, save it with the **Enter** button next to the field; the Enter key treats it as a scan.
     Without a connection, **No connection** and the number of waiting quantities show above the lines. They stay on the device and are sent with their count time once the stocktake is open with a connection. If the server refuses a waiting quantity, it shows as **Not saved** until you choose **Discard**.
   </Step>
   <Step title="Complete">
     **Complete** opens **Complete counting?** When lines are uncounted, the dialog states the count and that **Count as 0** sets stock to 0 when you post. **Uncounted only** filters the list, **Back to counting** leaves the dialog.
   </Step>
   <Step title="Post or cancel">
-    **Post** opens **Post differences** with the count and value. The difference uses **On hand at count**. Uncounted lines are not posted. **Cancel** opens **Cancel stocktake?** (*Unposted counts are discarded.*) and **Cancel stocktake**.
+    **Post** opens **Post differences** with the count and value. The difference uses **On hand at count**. Uncounted lines are not posted. If posting would take a line's stock below the reserved quantity, the dialog names it up front with the orders holding it. **Post others** books all other lines; the blocked ones go into a new stocktake to be counted again. If no line can be posted, **Request recount** is offered instead. **Cancel** opens **Cancel stocktake?** (*Unposted counts are discarded.*) and **Cancel stocktake**.
   </Step>
 </Steps>
 
 If another stocktake already counts the same bins: **… already counts these bins. Post or cancel … first.** The same difference is not booked a second time.
 
-**Export count report** downloads a completed or posted count as CSV. **ACCOUNTING** can read stocktakes. When **Four-eyes principle** is on under [Finance](/en/settings/finance), a second person posts: **Cannot post: a second person must post a count completed by you.**
+**Protocol as CSV** and **Protocol as PDF** (save from the print dialog) output a completed or posted count with count date, persons, unit and count type. Posting fixes the unit value (average cost, else last cost) and stock value; values are visible to **OWNER**, **ADMIN**, **ACCOUNTING** and roles with the right to purchase prices. **ACCOUNTING** can read stocktakes. When **Four-eyes principle** is on under [Finance](/en/settings/finance), a second person posts: **Cannot post: a second person must post a count completed by you.**

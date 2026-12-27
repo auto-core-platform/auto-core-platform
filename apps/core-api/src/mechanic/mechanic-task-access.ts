@@ -1,9 +1,17 @@
 import {
+  ConflictException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { WorkshopOrderStatus, WorkshopTaskStatus } from '@prisma/client';
-import { TASK_ALREADY_COMPLETED } from './mechanic-error-codes.js';
+import {
+  type Prisma,
+  WorkshopOrderStatus,
+  WorkshopTaskStatus,
+} from '@prisma/client';
+import {
+  MECHANIC_ORDER_CLOSED,
+  TASK_ALREADY_COMPLETED,
+} from './mechanic-error-codes.js';
 import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 
 export type MechanicAssignedTask = {
@@ -87,6 +95,41 @@ export function assertTaskNotDone(status: WorkshopTaskStatus): void {
       message: 'The task is already completed.',
     });
   }
+}
+
+/** A completed or invoiced order takes no further work and no parts from the mechanic (AUT-3203). */
+export function assertOrderTakesWork(
+  status: WorkshopOrderStatus | undefined,
+): void {
+  if (
+    status === WorkshopOrderStatus.COMPLETED ||
+    status === WorkshopOrderStatus.INVOICED
+  ) {
+    throw new ConflictException({
+      code: MECHANIC_ORDER_CLOSED,
+      message: 'The order is closed.',
+    });
+  }
+}
+
+/**
+ * AUT-3203: the record of a finished task or closed order is read-only for the mechanic. Run inside the writing
+ * transaction, so a completion or invoice that committed after the access check is seen.
+ */
+export async function assertTaskRecordOpen(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  taskId: string,
+): Promise<void> {
+  const task = await tx.workshopTask.findFirst({
+    where: { id: taskId, tenant_id: tenantId },
+    select: { status: true, workshop_order: { select: { status: true } } },
+  });
+  if (!task) {
+    throw new NotFoundException(`Task ${taskId} not found.`);
+  }
+  assertTaskNotDone(task.status);
+  assertOrderTakesWork(task.workshop_order.status);
 }
 
 /**

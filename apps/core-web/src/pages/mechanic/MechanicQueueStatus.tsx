@@ -12,6 +12,7 @@ type MechanicQueueStatusProps = {
   onRetry: () => void
   onPrefetch: (taskId: string) => void
   timeZone?: string
+  hasPlanned?: boolean
 }
 
 export function MechanicQueueStatus({
@@ -21,6 +22,7 @@ export function MechanicQueueStatus({
   onRetry,
   onPrefetch,
   timeZone,
+  hasPlanned,
 }: MechanicQueueStatusProps) {
   const { t } = useTranslation('workshop')
 
@@ -56,7 +58,9 @@ export function MechanicQueueStatus({
       return (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <h2 className="text-lg font-semibold">{t('mechanic.queue.emptyTitle')}</h2>
-          <p className="mt-1 text-muted-foreground">{t('mechanic.queue.emptyDescription')}</p>
+          <p className="mt-1 text-muted-foreground">
+            {t(hasPlanned ? 'mechanic.queue.emptyDescriptionPlanned' : 'mechanic.queue.emptyDescription')}
+          </p>
         </div>
       )
     case 'list': {

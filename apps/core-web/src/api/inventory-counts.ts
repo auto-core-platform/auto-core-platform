@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { i18n } from '@/lib/i18n'
 import { parseHttpError } from '@/lib/error-utils'
@@ -22,6 +23,9 @@ export type InventoryCountLine = components['schemas']['InventoryCountLineRespon
 export type InventoryCountEntry = components['schemas']['InventoryCountEntryResponseDto']
 export type CreateInventoryCountPayload = components['schemas']['CreateInventoryCountDto']
 export type InventoryCountPostingPreview = components['schemas']['InventoryCountPostingPreviewDto']
+export type InventoryCountProtocol = components['schemas']['InventoryCountProtocolDto']
+export type InventoryCountProtocolLine = components['schemas']['InventoryCountProtocolLineDto']
+export type InventoryCountPostResult = components['schemas']['InventoryCountPostResponseDto']
 export type InventoryCountStatus = InventoryCount['status']
 export type InventoryCountScope = InventoryCount['scope']
 
@@ -45,6 +49,13 @@ export async function readEntryAnswer(response: Response, fallback: string): Pro
     if (name === 'TimeoutError' || name === 'AbortError') throw new RequestTimeoutError({ cause: error })
     throw error
   }
+}
+
+/** AUT-3164: the protocol of a completed or posted count; fetched on demand, never cached. */
+export async function fetchInventoryCountProtocol(countId: string): Promise<InventoryCountProtocol> {
+  const response = await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/protocol`)
+  if (!response.ok) throw await parseHttpError(response, i18n.t('inventory:inventoryCounts.errors.protocolFailed'))
+  return (await response.json()) as InventoryCountProtocol
 }
 
 export function inventoryCountDetailQueryOptions(countId: string) {
@@ -126,7 +137,14 @@ export function useReadInventoryCountStatus(countId: string) {
 export type InventoryCountAction = 'open' | 'finish' | 'complete' | 'post' | 'cancel'
 
 /** An action, or completing with the user's decision to record uncounted lines as 0. */
-export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true } | { action: 'cancel'; reason: string }
+export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true } | { action: 'cancel'; reason: string } | { action: 'post'; recountLineIds: string[] }
+
+function actionPayload(input: InventoryCountActionInput) {
+  if (typeof input === 'string') return null
+  if ('reason' in input) return { reason: input.reason }
+  if ('recountLineIds' in input) return { recountLineIds: input.recountLineIds }
+  return { uncountedAsZero: input.uncountedAsZero }
+}
 
 export function useInventoryCountAction(countId: string) {
   const queryClient = useQueryClient()
@@ -134,7 +152,7 @@ export function useInventoryCountAction(countId: string) {
     mutationKey: [...inventoryCountKeys.all, 'action'],
     mutationFn: async (input: InventoryCountActionInput) => {
       const action = typeof input === 'string' ? input : input.action
-      const payload = typeof input === 'string' ? null : 'reason' in input ? { reason: input.reason } : { uncountedAsZero: input.uncountedAsZero }
+      const payload = actionPayload(input)
       return readCount(
         await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/${action}`, {
           method: 'POST',
@@ -162,6 +180,16 @@ export function useRequestInventoryRecount(countId: string) {
       ),
     onSuccess: (count) => settle(queryClient, count),
   })
+}
+
+/** Reads the verdict of the last answer, which the rendered line may not show yet. */
+export function useIsCountLineImplausible(countId: string) {
+  const queryClient = useQueryClient()
+  return useCallback(
+    (lineId: string) =>
+      queryClient.getQueryData<InventoryCount>(inventoryCountKeys.detail(countId))?.lines.find((line) => line.id === lineId)?.implausible ?? false,
+    [queryClient, countId],
+  )
 }
 
 export function useWriteInventoryCountEntry(countId: string) {

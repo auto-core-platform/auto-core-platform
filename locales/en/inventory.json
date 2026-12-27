@@ -160,7 +160,9 @@
     "lowStock": "Low stock",
     "notAvailable": "N/A",
     "onOrderPurchaseOrder": "Order {{number}}",
-    "onOrderTransfer": "Transfer {{number}}"
+    "onOrderTransfer": "Transfer {{number}}",
+    "belowMin": "Below minimum",
+    "showInactive": "Show inactive"
   },
   "bulk": {
     "heading": "Selection",
@@ -445,7 +447,8 @@
       "post": "Post",
       "cancel": "Void count",
       "print": "Print count sheet",
-      "export": "Export count report"
+      "export": "Protocol as CSV",
+      "protocolPdf": "Protocol as PDF"
     },
     "detail": {
       "back": "Back to stocktakes",
@@ -528,6 +531,10 @@
       "recountBadge": "Recount requested",
       "implausibleBadge": "Conspicuous: please recount",
       "implausibleConfirm": "Entering the same quantity again confirms it.",
+      "scanQuantityMissing": "Quantity for {{sku}} is missing",
+      "scanUnconfirmed": "Confirm the quantity for {{sku}} first",
+      "scanWhileSaving": "Saving {{sku}}. Scan again.",
+      "confirmImplausible": "Conspicuous: confirm quantity for {{sku}}",
       "unvalued": "No value",
       "valueSource": {
         "AVG": "Avg net cost",
@@ -549,7 +556,8 @@
       "sorts": {
         "default": "Default",
         "value": "Difference value"
-      }
+      },
+      "recountSkippedBadge": "Not posted – recount"
     },
     "post": {
       "success_one": "{{count}} correction posted.",
@@ -572,7 +580,17 @@
       "shortage_other": "Shortage ({{count}} lines)",
       "topDeviations": "Largest deviations",
       "postingAction": "Posting…",
-      "postingProgress": "Posting differences…"
+      "postingProgress": "Posting differences…",
+      "reservedBlocked_one": "{{count}} line below reserved, goes to a recount.",
+      "reservedBlocked_other": "{{count}} lines below reserved, go to a recount.",
+      "reservedDifference_one": "{{total}} differences, {{count}} blocked ({{value}}, not in balance).",
+      "reservedDifference_other": "{{total}} differences, {{count}} blocked ({{value}}, not in balance).",
+      "reservedLine": "Reserved {{reserved}}, after posting {{after}}",
+      "orderWorkshop": "Workshop order {{number}} ({{quantity}})",
+      "orderSales": "Sales order {{number}} ({{quantity}})",
+      "postOthers": "Post others",
+      "recountCreated": "Recount {{number}} created.",
+      "openRecount": "Open"
     },
     "finish": {
       "title": "Report count as done?",
@@ -612,7 +630,8 @@
       "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",
-      "recountFailed": "Could not request the recount."
+      "recountFailed": "Could not request the recount.",
+      "protocolFailed": "Could not load the protocol."
     },
     "cancelConfirm": {
       "title": "Void count?",
@@ -631,17 +650,64 @@
         "location": "Bin",
         "sku": "SKU",
         "item": "Item",
+        "unit": "Unit",
         "expected": "Expected",
         "counted": "Counted",
         "difference": "Difference",
         "unitValue": "Unit value (€)",
+        "stockValue": "Stock value (€)",
         "differenceValue": "Difference value (€)",
         "source": "Value source",
+        "countKind": "Count type",
+        "recount": "Recount",
         "counter": "Counter",
-        "countedAt": "Time",
-        "plus": "Total plus",
-        "minus": "Total minus",
-        "balance": "Balance"
+        "countedAt": "Time"
+      },
+      "title": "Stocktake protocol",
+      "head": {
+        "number": "Number",
+        "description": "Name",
+        "company": "Company",
+        "site": "Site",
+        "scope": "Scope",
+        "effectiveDate": "Count date",
+        "status": "Status",
+        "opened": "Opened",
+        "completed": "Completed",
+        "posted": "Posted",
+        "counters": "Counted by",
+        "valuation": "Valuation"
+      },
+      "status": {
+        "COMPLETED": "Completed, not posted",
+        "POSTED": "Posted"
+      },
+      "valuation": {
+        "FIXED": "Fixed at posting (average cost, else last cost)",
+        "PROVISIONAL": "Provisional until posting",
+        "NOT_RECORDED": "Not fixed, difference values only",
+        "HIDDEN": "No permission to see values"
+      },
+      "countKind": {
+        "COUNTED": "Counted",
+        "ASSUMED_ZERO": "Assumed 0",
+        "NOT_COUNTED": "Not counted"
+      },
+      "recount": {
+        "DONE": "Recounted",
+        "MISSING": "Missing",
+        "NOT_BOOKED": "Not booked, recount"
+      },
+      "summary": {
+        "stockValue": "Total stock value (€)",
+        "surplus": "Total surplus (€)",
+        "shortage": "Total shortage (€)",
+        "balance": "Balance (€)",
+        "unvalued": "Lines without value",
+        "uncounted": "Not counted",
+        "assumedZero": "Assumed 0",
+        "recountMissing": "Recount missing",
+        "notBooked": "Not booked"
       }
     },
     "summary": {
@@ -1467,7 +1533,17 @@
   },
   "priceMargin": {
     "figures": "Markup {{markup}} · Margin {{margin}}",
-    "belowCost": "Retail price is below cost."
+    "belowCost": "Retail price is below cost.",
+    "onCost": "Purchase price: {{figures}}",
+    "onAverage": "Average: {{figures}}",
+    "belowAverage": "Retail price is below the average cost."
+  },
+  "costSummary": {
+    "average": "Average cost",
+    "lastPurchase": "Last purchase price",
+    "stockValue": "Stock value",
+    "marginAverage": "Margin (average)",
+    "marginCost": "Margin (purchase)"
   },
   "retailSuggestion": {
     "text": "Net price by rule “{{rule}}”: {{price}}",
@@ -1496,6 +1572,42 @@
     "no": "No",
     "infoLabel": "About core and deposit",
     "info": "Work orders propose a core charge line for exchange parts, and in Germany a EUR 7.50 gross deposit for starter batteries."
+  },
+  "stockLevel": {
+    "title": "Stock limits",
+    "infoLabel": "About stock limits",
+    "info": "They apply to the active site. The list warns below the minimum; “Refill up to” sets the order quantity.",
+    "minStock": "Minimum stock",
+    "refillTo": "Refill up to",
+    "fixReason": "Check the stock limits",
+    "errors": {
+      "invalid": "Enter a number from 0",
+      "whole": "Enter a whole number",
+      "needsMin": "Minimum stock is missing",
+      "belowMin": "Not below the minimum"
+    }
+  },
+  "lifecycle": {
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "deactivateTitle": "Deactivate {{sku}}?",
+    "deactivateText": "Sellable while in stock, not orderable.",
+    "reactivateTitle": "Reactivate {{sku}}?",
+    "reactivateText": "Back in search, pickers and orders.",
+    "deleteTitle": "Delete {{sku}}?",
+    "deleteText": "Only without bookings, positions or orders.",
+    "stock": "Stock left",
+    "reserved": "Reserved",
+    "openOrders": "Open orders",
+    "openOrdersValue": "{{orders}} ({{quantity}})",
+    "loadFailed": "Stock data not loaded.",
+    "failed": "Not saved.",
+    "deactivated": "Part deactivated",
+    "reactivated": "Part reactivated",
+    "deleted": "Part deleted",
+    "skuInactive": "{{sku}} is inactive.",
+    "heading": "Part"
   },
   "labels": {
     "print": "Print label",

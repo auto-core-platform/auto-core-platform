@@ -106,10 +106,11 @@ export class VehicleService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const activeSiteId = await this.siteContext.resolveSiteId();
 
     return this.pickerlDue.listDuePage(
       query,
-      { tenantId, authorizedSiteIds },
+      { tenantId, authorizedSiteIds, activeSiteId },
       new Date(),
       page,
     );
@@ -156,11 +157,12 @@ export class VehicleService {
   async exportPickerlDueCsv(query: PickerlDueListExportQueryDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const activeSiteId = await this.siteContext.resolveSiteId();
 
     return buildPickerlDueCsv(
       await this.pickerlDue.listDueAll(
         query,
-        { tenantId, authorizedSiteIds },
+        { tenantId, authorizedSiteIds, activeSiteId },
         new Date(),
       ),
     );
@@ -177,6 +179,7 @@ export class VehicleService {
     }
     return this.pickerlDue.recordContact(vehicleId, dto, {
       tenantId,
+      activeSiteId: await this.siteContext.resolveSiteId(),
       userId,
     });
   }
@@ -360,6 +363,7 @@ export class VehicleService {
         resolveCustomFields,
         updateVehicleDto.owner_valid_from,
         updateVehicleDto.expected_values,
+        updateVehicleDto.keep_party_ids,
       );
 
       return withRegistrationWarnings(

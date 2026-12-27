@@ -27,9 +27,11 @@ Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleis
   </Step>
 </Steps>
 
-<Warning>
-Der Katalogartikel wird nicht hart gelöscht. Die Historie hängt an dieser Identität. Nutzen Sie Nachfolger oder Inaktiv statt die SKU zu entfernen.
-</Warning>
+Die **Artikelinfo** im Bestandsbuch zeigt OWNER/ADMIN (Recht **Einkaufspreis und Marge ansehen**) zusätzlich **Ø-Einstandspreis**, **Letzter EK** mit Datum, **Lagerwert** und die Marge. Die Werte gelten für die Gesellschaft des aktiven Standorts. Mit Bestand rechnet die Marge mit dem Ø-Einstandspreis (**Marge (Ø)**), sonst mit dem EK des Artikels (**Marge (EK)**). Weichen beide ab, nennt **Bearbeiten** beide.
+
+<Note>
+**Stilllegen** (Zeilenmenü oder Bestandsbuch, OWNER/ADMIN) nimmt ein Teil ohne Bestand aus Suche und Auswahl. Mit Restbestand bleibt es als **Auslaufteil** verkäuflich, aber nicht bestellbar. **Stillgelegte anzeigen** in der Liste holt stillgelegte Teile zurück, **Aktivieren** hebt die Stilllegung auf. **Löschen** geht nur für Artikel ohne Buchungen, Positionen und Bestellungen.
+</Note>
 
 ## Artikeletiketten
 
@@ -52,16 +54,17 @@ Status: **Entwurf**, **Offen**, **In Zählung**, **Abgeschlossen**, **Gebucht**,
 <Steps>
   <Step title="Öffnen und zählen">
     **Öffnen** startet die Zählung. Der Fortschritt je Zähler nennt Positionen und Einträge und **Fertig**. Spalten **Bestand beim Zählen**, **Soll**, **Gezählt**, **Differenz**, **Wert** (**Ø-EK**, **Letzter EK** oder **Manuell**). Filter **Nur Differenzen** und **Nur ungezählt**. **Zählliste drucken**.
+    Ein Scan im Mengenfeld wird nicht als Menge gespeichert: Er öffnet die gescannte Position, und **Menge für … fehlt noch** nennt die offene. Nach einer auffälligen Menge bleibt der Cursor im Feld, bis dieselbe Menge bestätigt oder eine plausible eingegeben ist. Entspricht eine getippte Menge einer Teilenummer oder EAN der Inventur, speichern Sie sie mit **Erfassen**.
     Ohne Verbindung steht über den Positionen **Keine Verbindung** mit der Zahl der wartenden Mengen. Sie bleiben auf dem Gerät und werden mit ihrem Zählzeitpunkt gesendet, sobald die Inventur mit Verbindung geöffnet ist. Lehnt der Server eine wartende Menge ab, steht sie als **Nicht gespeichert** da, bis Sie **Verwerfen** wählen.
   </Step>
   <Step title="Abschließen">
     **Abschließen** öffnet **Zählung abschließen?** Sind Positionen ungezählt, nennt der Dialog die Anzahl und dass **Als 0 zählen** den Bestand beim Buchen auf 0 setzt. **Nur ungezählt** filtert die Liste, **Zurück zum Zählen** bricht ab.
   </Step>
   <Step title="Buchen oder abbrechen">
-    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
+    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. Fiele der Bestand einer Position unter die reservierte Menge, nennt der Dialog sie vorab mit den reservierenden Aufträgen. **Übrige buchen** bucht alle anderen; die gesperrten kommen in eine neue Inventur zur Nachzählung. Ist keine Position buchbar, steht stattdessen **Nachzählen anfordern** da. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
   </Step>
 </Steps>
 
 Zählt eine andere Inventur dieselben Plätze schon, erscheint **… zählt diese Lagerplätze bereits. Bitte zuerst … buchen oder abbrechen.** Dieselbe Differenz wird nicht ein zweites Mal gebucht.
 
-**Inventurprotokoll exportieren** lädt eine abgeschlossene oder gebuchte Inventur als CSV. **ACCOUNTING** darf Inventuren lesen. Ist unter [Finanzen](/settings/finance) **Vier-Augen-Prinzip** an, bucht eine zweite Person: **Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.**
+**Protokoll als CSV** und **Protokoll als PDF** (im Druckdialog speichern) geben eine abgeschlossene oder gebuchte Inventur mit Stichtag, Personen, Einheit und Zählart aus. Beim Buchen werden Stückwert (Ø-EK, sonst letzter EK) und Bestandswert festgeschrieben; Werte sehen **OWNER**, **ADMIN**, **ACCOUNTING** und Rollen mit Recht auf Einkaufspreise. **ACCOUNTING** darf Inventuren lesen. Ist unter [Finanzen](/settings/finance) **Vier-Augen-Prinzip** an, bucht eine zweite Person: **Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.**

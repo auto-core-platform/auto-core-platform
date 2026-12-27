@@ -108,11 +108,13 @@
     "grossProfit": "Rohertrag",
     "receivables": "Offene Posten",
     "paymentJournal": "Zahlungsjournal",
+    "cashBook": "Kassenbuch",
     "payables": "Verbindlichkeiten",
     "purchaseBills": "Eingangsrechnungen",
     "finance": "Finanzeinstellungen",
     "settings": "Einstellungen",
     "openCampaigns": "Offene Aktionen",
+    "oldPayers": "Alte Zahler",
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen",
     "accountingExportSettings": "Buchhaltungsexport",
@@ -351,6 +353,11 @@
         "label": "Rückruf notieren",
         "description": "Rückruf mit Termin und Person festhalten.",
         "keywords": "rückruf anruf zurückrufen callback"
+      },
+      "refillStock": {
+        "label": "Lager auffüllen",
+        "description": "Teile unter Mindestbestand bestellen",
+        "keywords": "Mindestbestand Nachbestellen Lager"
       }
     }
   },

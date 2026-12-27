@@ -4,6 +4,7 @@ import type { InventoryItem } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { useIsTablet } from '@/components/data-table/use-tablet-column-visibility'
 import { OnOrderLinks, hasOnOrder } from '@/components/inventory/OnOrderLinks'
+import { PartStatusBadge } from '@/components/inventory/PartStatusBadge'
 import { SupersededByLink } from '@/components/inventory/SupersededByLink'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
@@ -68,7 +69,17 @@ export function InventoryDescriptionCell({
   const { t } = useTranslation('inventory')
   const tablet = useIsTablet()
   if (!isDataTablePendingRow(item)) {
-    const name = <span className="text-foreground">{item.name}</span>
+    const name = (
+      <span className="inline-flex flex-wrap items-center gap-2 text-foreground">
+        {item.name}
+        {item.inactive ? (
+          // The export reads the displayed text; the badge is no part of the description.
+          <span data-csv-skip>
+            <PartStatusBadge inactive discontinued={item.discontinued} />
+          </span>
+        ) : null}
+      </span>
+    )
     if (!tablet || statusColumnShown || !item.superseded_by) return name
     return (
       <div className="flex flex-col items-start">
@@ -122,15 +133,13 @@ export function InventoryPriceCell({ item }: { item: InventoryItem }) {
   return <div className="font-medium">{formatCurrency(item.price)}</div>
 }
 
-/** Stock at or below this quantity is highlighted. */
-const LOW_STOCK_MAX = 2
-
 /** Available quantity with unit; low stock is highlighted and labelled for screen readers. Pending rows show nothing. */
 export function InventoryQuantityCell({ item }: { item: InventoryItem }) {
   const { t } = useTranslation('inventory')
   const formatQuantity = useQuantityWithUnit()
   if (isDataTablePendingRow(item) || !Number.isFinite(item.quantity_available)) return null
-  const low = item.quantity_available <= LOW_STOCK_MAX
+  // Without a minimum stock only "nothing left" warns (AUT-3142).
+  const low = item.quantity_available <= 0 || (item.min_stock != null && item.quantity_available < item.min_stock)
   // At 0 the status column already says "Nicht auf Lager"; the low-stock label only applies above 0.
   const labelLow = low && item.quantity_available > 0
   return (

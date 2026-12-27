@@ -40,9 +40,19 @@ export interface CountPostingBlockedLine {
   bookedByCountNumber?: string;
 }
 
+/** A line whose result would fall below reserved and staged. */
+export interface CountPostingReservedLine extends CountPostingBlockedLine {
+  itemId: string;
+  locationId: string;
+  difference: Decimal;
+  currentOnHand: Decimal;
+  /** Reserved plus staged quantity of the bin. */
+  reservedQuantity: Decimal;
+}
+
 export interface CountPostingPlan {
   rows: CountPostingRow[];
-  blocked: CountPostingBlockedLine[];
+  blocked: CountPostingReservedLine[];
   /** Lines whose difference would be booked twice: another count posted since the entry. */
   alreadyBooked: CountPostingBlockedLine[];
 }
@@ -50,15 +60,16 @@ export interface CountPostingPlan {
 /**
  * Difference = counted − on-hand at the entry's ledger position, so moves
  * after the count entry stay in the books. A line whose result would fall
- * below reserved or staged (which also covers below zero) blocks the whole
- * posting, and so does a line another stocktake already posted since the
+ * below reserved or staged (which also covers below zero) is left out of the
+ * rows (posting refuses unless the user sends it to a recount). The whole
+ * posting is blocked by a line another stocktake already posted since the
  * entry (it would book the same difference twice).
  */
 export function planInventoryCountPosting(
   lines: readonly CountPostingLineInput[],
 ): CountPostingPlan {
   const rows: CountPostingRow[] = [];
-  const blocked: CountPostingBlockedLine[] = [];
+  const blocked: CountPostingReservedLine[] = [];
   const alreadyBooked: CountPostingBlockedLine[] = [];
   for (const line of lines) {
     if (line.countPostedSinceEntry) {
@@ -80,6 +91,11 @@ export function planInventoryCountPosting(
         lineId: line.lineId,
         sku: line.sku,
         locationCode: line.locationCode,
+        itemId: line.itemId,
+        locationId: line.locationId,
+        difference,
+        currentOnHand: line.currentOnHand,
+        reservedQuantity: minimumStock,
       });
       continue;
     }

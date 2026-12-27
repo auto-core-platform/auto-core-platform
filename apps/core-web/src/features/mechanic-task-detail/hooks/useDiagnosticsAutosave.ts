@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isUnsentError } from '@/api/offline-write-error'
 import { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS } from '../constants'
 import type { SaveState } from '../types'
 import { NO_MECHANIC_NOTES_DRAFT, type MechanicNotesDraft } from './useMechanicNotesDraft'
@@ -112,7 +113,7 @@ export function useDiagnosticsAutosave({
     draft.save(value, serverNotesRef.current)
     scheduleSave(() => {
       void persist(value).catch((err: unknown) => {
-        console.error('[MechanicTaskDetail] Auto-save diagnostics failed:', err)
+        if (!isUnsentError(err)) console.error('[MechanicTaskDetail] Auto-save diagnostics failed:', err)
       })
     })
   }

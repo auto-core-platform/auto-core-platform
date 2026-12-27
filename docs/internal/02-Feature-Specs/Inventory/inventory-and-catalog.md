@@ -36,7 +36,7 @@ tags:
 | `CatalogItem` | Master definition of a salable/usable part. | Contains pricing, linked generic `Brand`, and `supersession` chains. |
 | `StorageLocation` | Physical or logical place where items live. | Supports a hierarchy (`parent_id`). |
 | `InventoryStock` | Materialized cache of stock levels. | Unique constraint on `[catalog_item_id, location_id]`. |
-| `InventoryTransaction` | Immutable append-only ledger of stock movements. | The true source of stock levels. Tied to `TransactionType`. `cost_basis` is stored with 4 decimal places (`Decimal(12, 4)`). Manual `ADJUSTMENT` bookings require `reason` (`StockAdjustmentReason`), `value_source` (`AVG` \| `LAST_EK` \| `MANUAL`), `created_by_user_id`, and are reversed only via `reversal_of_transaction_id` (Gegenbuchung). |
+| `InventoryTransaction` | Immutable append-only ledger of stock movements. | The true source of stock levels. Tied to `TransactionType`. `cost_basis` is stored with 4 decimal places (`Decimal(12, 4)`). Manual `ADJUSTMENT` bookings require `reason` (`StockAdjustmentReason`), `value_source` (`AVG` \| `LAST_EK` \| `MANUAL`), `created_by_user_id`, and are reversed only via `reversal_of_transaction_id` (Gegenbuchung). A manual goods receipt without an entered price stores `value_source` (`AVG` \| `LAST_EK`); it does not count as last purchase price. |
 | `InventoryValuation` | Per-legal-entity moving-average unit cost (`gleitender Durchschnitt`) and valued quantity per article. | Unique constraint on `[tenant_id, legal_entity_id, catalog_item_id]`. Updated in the same DB transaction as `InventoryTransaction` with row locking. |
 
 ### Legacy unvalued corrections (AUT-1050, nachbewertet)
@@ -58,7 +58,7 @@ Manual `ADJUSTMENT` rows from before AUT-1048 can have `cost_basis = null`. They
 - `InventoryTransaction`: **Forbidden**. Under no circumstances can a transaction be updated or deleted (enforced by DB trigger `inventory_transactions_immutable`; exceeds 7-year minimum in BAO § 132 / UGB § 212). Adjustments are reversed only by a counter-booking (`POST /api/inventory/transactions/:transactionId/reverse`).
 - `InventoryStock`: **No**. Derived operational cache; managed by ledger operations.
 - `InventoryValuation`: **No**. Derived per-legal-entity valuation state; managed atomically by ledger operations.
-- `CatalogItem`: **No (current API)**. Inventory ledger and historical documents depend on item identity. Use supersession/inactive approach.
+- `CatalogItem`: **Conditional**. Deactivate (`POST /api/inventory/:id/deactivate`) is the normal path: without stock the part leaves search and pickers; with stock it stays sellable as "Auslaufteil" but cannot be ordered (direct goods receipt stays possible). Hard delete only for a part that was never booked, ordered or used on a document (AUT-3143).
 - `StorageLocation`: **Conditional (soft delete)**. Allow only when no child locations and no stock exists. Soft-delete via `deletedAt` timestamp.
 
 ---

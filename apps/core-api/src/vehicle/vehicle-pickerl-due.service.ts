@@ -47,6 +47,8 @@ const EXPORT_BATCH_SIZE = 500;
 export interface VehiclePickerlScope {
   tenantId: string;
   authorizedSiteIds: readonly string[];
+  /** Calls a vehicle without site. */
+  activeSiteId: string | null;
 }
 
 export interface VehiclePickerlOpenOrderScope {
@@ -57,6 +59,8 @@ export interface VehiclePickerlOpenOrderScope {
 
 export interface VehiclePickerlContactScope {
   tenantId: string;
+  /** Calls a vehicle without site. */
+  activeSiteId?: string | null;
   userId?: string | null;
 }
 
@@ -102,9 +106,9 @@ export class VehiclePickerlDueService {
             toViennaDayString(today),
           )
         : undefined;
-    const phoneConsentCustomerIds = await this.findPhoneConsentCustomerIds(
+    const phoneConsentVehicleIds = await this.findPhoneConsentVehicleIds(
       query,
-      scope.tenantId,
+      scope,
     );
     const hiddenVehicles = await this.persistence.findPickerlHiddenRows(
       scope.tenantId,
@@ -127,7 +131,7 @@ export class VehiclePickerlDueService {
         followUpDue: query.followUp === 'due' ? true : undefined,
         followUpDueMatches,
         phoneConsent: query.phoneConsent,
-        phoneConsentCustomerIds,
+        phoneConsentVehicleIds,
         hiddenVehicles,
         onlyHidden: 'hidden' in query && query.hidden === 'only',
       },
@@ -137,22 +141,25 @@ export class VehiclePickerlDueService {
     return { rows, total: ranked.total };
   }
 
-  /** Customers with active phone consent: ledger candidates, checked by the consent rules. */
-  private async findPhoneConsentCustomerIds(
+  /** Vehicles whose site may call the keeper: ledger candidates, checked by the consent rules. */
+  private async findPhoneConsentVehicleIds(
     query: VehiclePickerlQuery,
-    tenantId: string,
+    scope: VehiclePickerlScope,
   ): Promise<string[] | undefined> {
     if (!query.phoneConsent) {
       return undefined;
     }
-    const candidates =
-      await this.persistence.findPhoneConsentCandidateIds(tenantId);
-    const consent =
-      await this.customerConsent.loadPhonePickerlConsentByCustomerIds(
-        tenantId,
-        candidates,
-      );
-    return candidates.filter((id) => consent.get(id) === true);
+    const vehicles = await this.persistence.findPhoneConsentCandidateVehicles(
+      scope.tenantId,
+    );
+    const allowed = await this.customerConsent.loadPhoneConsentBySite(
+      scope.tenantId,
+      vehicles.map((vehicle) => ({
+        customerId: vehicle.customer_id,
+        siteId: vehicle.site_id ?? scope.activeSiteId,
+      })),
+    );
+    return vehicles.filter((_, index) => allowed[index]).map(({ id }) => id);
   }
 
   /** Every matching row for the CSV export, loaded in id batches. */
@@ -215,22 +222,21 @@ export class VehiclePickerlDueService {
         withDue.map((vehicle) => vehicle.id),
       ),
     );
-    const customerIds = withDue
-      .map((vehicle) => vehicle.customer_id)
-      .filter((id): id is string => Boolean(id));
-
-    const [contactLogs, phoneConsentMap] = await Promise.all([
+    const [contactLogs, phoneAllowed] = await Promise.all([
       this.persistence.findPickerlContactLogs(
         scope.tenantId,
         withDue.map((vehicle) => vehicle.id),
       ),
-      this.customerConsent.loadPhonePickerlConsentByCustomerIds(
+      this.customerConsent.loadPhoneConsentBySite(
         scope.tenantId,
-        customerIds,
+        withDue.map((vehicle) => ({
+          customerId: vehicle.customer_id,
+          siteId: byId.get(vehicle.id)?.site_id ?? scope.activeSiteId,
+        })),
       ),
     ]);
 
-    return withDue.map((vehicle) => {
+    return withDue.map((vehicle, index) => {
       const dueMonth = vehicle.pickerl_due.due_month ?? null;
       const latestContact = contactLogs.find(
         (log) =>
@@ -246,9 +252,7 @@ export class VehiclePickerlDueService {
             )
           : null,
         ...mapLatestContact(latestContact),
-        phone_consent_allowed: vehicle.customer_id
-          ? (phoneConsentMap.get(vehicle.customer_id) ?? false)
-          : false,
+        phone_consent_allowed: phoneAllowed[index],
       };
     });
   }
@@ -310,7 +314,11 @@ export class VehiclePickerlDueService {
 
     const [actorMember, hasPhoneConsent] = await Promise.all([
       this.resolveActorMember(scope.tenantId, scope.userId),
-      this.resolveHasPhoneConsent(scope.tenantId, vehicle.customer_id),
+      this.resolveHasPhoneConsent(
+        scope.tenantId,
+        vehicle.customer_id,
+        vehicle.site_id ?? scope.activeSiteId ?? null,
+      ),
     ]);
 
     assertContactAllowed({
@@ -564,16 +572,13 @@ export class VehiclePickerlDueService {
   private async resolveHasPhoneConsent(
     tenantId: string,
     customerId: string | null,
+    siteId: string | null,
   ): Promise<boolean> {
-    if (!customerId) {
-      return false;
-    }
-    const consentMap =
-      await this.customerConsent.loadPhonePickerlConsentByCustomerIds(
-        tenantId,
-        [customerId],
-      );
-    return consentMap.get(customerId) ?? false;
+    const [allowed] = await this.customerConsent.loadPhoneConsentBySite(
+      tenantId,
+      [{ customerId, siteId }],
+    );
+    return allowed;
   }
 }
 

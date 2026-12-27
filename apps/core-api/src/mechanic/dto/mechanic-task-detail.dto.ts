@@ -6,6 +6,8 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import { MechanicLastPauseDto } from './mechanic-last-pause.dto.js';
+import { SiteNameProperty } from './mechanic-queue-item.dto.js';
 
 export class MechanicTaskVehicleDto {
   @ApiProperty()
@@ -92,6 +94,19 @@ export class MechanicLatestFindingDto {
 
   @ApiProperty({ description: 'Trimmed finding text that was sent.' })
   text!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The advisor's rejection reason; null unless REJECTED.",
+  })
+  reason!: string | null;
+
+  @ApiProperty({
+    description:
+      'True once work added after the finding is in an approved estimate.',
+  })
+  customerApproved!: boolean;
 }
 
 export class MechanicRunningTaskDto {
@@ -159,6 +174,9 @@ export class MechanicTaskDetailDto {
 
   @ApiProperty()
   orderNumber!: string;
+
+  @SiteNameProperty()
+  siteName?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;
@@ -242,6 +260,15 @@ export class MechanicTaskDetailDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiProperty({
+    type: () => MechanicLastPauseDto,
+    required: false,
+    nullable: true,
+    description:
+      'Latest interruption of a started task nobody is clocked in on; null otherwise.',
+  })
+  lastPause?: MechanicLastPauseDto | null;
 
   @ApiProperty()
   updatedAt!: Date;

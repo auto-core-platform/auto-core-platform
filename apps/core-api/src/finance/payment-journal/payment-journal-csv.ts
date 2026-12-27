@@ -1,4 +1,4 @@
-import type { PaymentMethod } from '@prisma/client';
+import type { PaymentMethod, PayoutWay } from '@prisma/client';
 import { viennaToday } from '../receivables/receivables-bucket.js';
 import {
   csvCell,
@@ -35,6 +35,19 @@ const METHOD_LABELS_DE: Record<PaymentMethod, string> = {
   PURCHASE_OFFSET: 'Verrechnung Fahrzeugankauf',
 };
 
+const PAYOUT_WAY_DE: Record<PayoutWay, string> = {
+  CASH: 'Kasse bar',
+  CARD: 'Kasse Karte',
+  BANK_TRANSFER: 'Überweisung',
+};
+
+/** AUT-4490: a payout also says how it was paid. */
+function methodLabel(row: PaymentJournalRowDto): string {
+  if (row.method !== 'CREDIT_REFUND') return METHOD_LABELS_DE[row.method];
+  const way = row.payoutWay ? PAYOUT_WAY_DE[row.payoutWay] : 'nicht erfasst';
+  return `${METHOD_LABELS_DE[row.method]} (${way})`;
+}
+
 function csvLine(cells: readonly string[]): string {
   return cells.map(csvCell).join(';');
 }
@@ -50,7 +63,7 @@ export function paymentJournalCsv(
       row.invoiceNumber ?? '',
       row.customerName,
       row.siteName ?? '',
-      METHOD_LABELS_DE[row.method],
+      methodLabel(row),
       row.kind === 'REVERSAL' ? 'Storno' : 'Zahlung',
       formatAmount(row.amount),
       row.currency,

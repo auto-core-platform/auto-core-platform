@@ -235,11 +235,24 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
     const bad = [...stockRows[1]];
     bad[4] = '';
 
+    // AUT-4697: V-1 still has a payer; the dry run says that it ends.
+    await suite.prisma.vehicleParty.create({
+      data: {
+        tenant_id: suite.tenantId,
+        vehicle_id: vehicleIds.get('V-1') as string,
+        customer_id: suite.sellerCustomerId,
+        role: 'BILL_TO',
+        source: 'MANUAL',
+      },
+    });
+
     const job = await dryRun(
       ImportEntityType.VEHICLE_STOCK_OPENING,
       STOCK_HEADERS,
       [stockRows[0], bad, stockRows[2]],
     );
+
+    expect(job.body.totals.vehicle_stock.ended_parties).toBe(1);
 
     expect(job.body.totals).toMatchObject({ create: 2, error: 1 });
     expect(job.body.totals.vehicle_stock.groups).toEqual([
@@ -267,6 +280,15 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
     const costsAgain = await importCosts();
 
     expect(again.totals).toMatchObject({ create: 0, skip: 4 });
+    expect(
+      await suite.prisma.vehicleParty.count({
+        where: {
+          vehicle_id: vehicleIds.get('V-1'),
+          role: 'BILL_TO',
+          valid_to: null,
+        },
+      }),
+    ).toBe(0);
     expect(costsAgain.totals).toMatchObject({ create: 0, skip: 3 });
     const vehicle = await stockVehicle('V-2');
     expect(vehicle).toMatchObject({

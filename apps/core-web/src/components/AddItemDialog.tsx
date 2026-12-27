@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Plus } from "lucide-react"
 import { useTranslation } from 'react-i18next'
-import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -25,6 +24,7 @@ import { RevenueGroupSelect, useRevenueGroupChoice } from "@/components/inventor
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from "@/lib/inventory-unit"
 import type { CreateInventoryItemInput } from "@/api/inventory"
 import { SimilarSkuHint } from "@/components/inventory/SimilarSkuHint"
+import { SkuExistsHint } from "@/components/inventory/SkuExistsHint"
 import { useSkuCheck } from "@/components/inventory/use-sku-check"
 import { canReceiveInventoryStock } from "@/features/actions/action-role-predicates"
 import { useActionAccess } from "@/features/actions/use-action-access"
@@ -36,6 +36,8 @@ import {
 } from "@/components/inventory/InitialStockFields"
 import { useAddItemNumbers } from "@/components/inventory/useAddItemNumbers"
 import { ItemNumbersFields } from "@/components/inventory/ItemNumbersFields"
+import { StockLevelFields } from "@/components/inventory/StockLevelFields"
+import { useAddStockLevel } from "@/components/inventory/useAddStockLevel"
 import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
 
 type Values = { sku: string; name: string; cost_price: string; retail_price: string }
@@ -67,6 +69,8 @@ export function AddItemDialog({
     const { check: checkSku } = skuCheck
     const numbers = useAddItemNumbers()
     const { restore: restoreNumbers } = numbers
+    const stockLevel = useAddStockLevel()
+    const { restore: restoreStockLevel } = stockLevel
 
     React.useEffect(() => {
         if (!draft) return
@@ -86,11 +90,12 @@ export function AddItemDialog({
                 : EMPTY_INITIAL_STOCK,
         )
         restoreNumbers(payload, draft.eanConflict ?? null)
+        restoreStockLevel(payload)
         setErrors(draft.errors)
         void checkSku(payload.sku)
         setOpen(true)
         onDraftConsumed?.()
-    }, [draft, onDraftConsumed, resetRevenueGroup, checkSku, restoreNumbers])
+    }, [draft, onDraftConsumed, resetRevenueGroup, checkSku, restoreNumbers, restoreStockLevel])
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next)
@@ -104,6 +109,7 @@ export function AddItemDialog({
             setInitialStock(EMPTY_INITIAL_STOCK)
             setStockErrors({})
             numbers.reset()
+            stockLevel.reset()
         }
     }
 
@@ -121,12 +127,13 @@ export function AddItemDialog({
         const stockErrors = stock && 'errors' in stock ? stock.errors : {}
         setStockErrors(stockErrors)
         const similarAllowed = skuCheck.allowSubmit()
-        if (!result.input || Object.keys(stockErrors).length > 0 || !similarAllowed) {
+        const levels = stockLevel.submit(unit)
+        if (!result.input || Object.keys(stockErrors).length > 0 || !similarAllowed || !levels) {
             setValues({ sku: read('sku'), name: read('name'), cost_price: read('cost_price'), retail_price: read('retail_price') })
             setErrors(result.errors)
             return
         }
-        onCreate({ ...result.input, ...skuCheck.confirmation, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}), ...numbers.payload() })
+        onCreate({ ...result.input, ...skuCheck.confirmation, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}), ...numbers.payload(), ...levels })
         handleOpenChange(false)
     }
 
@@ -175,16 +182,7 @@ export function AddItemDialog({
                                 />
                                 {renderError("sku")}
                                 {skuCheck.duplicate ? (
-                                    <p id="sku-exists" role="alert" className="text-sm text-destructive">
-                                        {t('inventory:addItemDialog.skuExists', { sku: skuCheck.duplicate.sku })}{' '}
-                                        <Link
-                                            className="inline-flex min-h-11 items-center font-medium underline"
-                                            to={`/inventory/${skuCheck.duplicate.itemId}/ledger?sku=${encodeURIComponent(skuCheck.duplicate.sku)}`}
-                                            onClick={() => handleOpenChange(false)}
-                                        >
-                                            {t('inventory:addItemDialog.skuExistsOpen')}
-                                        </Link>
-                                    </p>
+                                    <SkuExistsHint duplicate={skuCheck.duplicate} onDone={() => handleOpenChange(false)} />
                                 ) : null}
                             </div>
                             <div className="grid min-w-0 gap-2">
@@ -200,6 +198,7 @@ export function AddItemDialog({
                         </div>
                         <InventoryUnitSelect id="unit" value={unit} onChange={(next) => setUnit(INVENTORY_UNITS.find((candidate) => candidate === next) ?? DEFAULT_INVENTORY_UNIT)} />
                         <RevenueGroupSelect id="revenue_group" value={revenueGroup.value} onChange={revenueGroup.setChosen} groups={revenueGroup.groups} />
+                        <StockLevelFields idPrefix="add" draft={stockLevel.draft} errors={stockLevel.errors} onChange={stockLevel.set} />
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>

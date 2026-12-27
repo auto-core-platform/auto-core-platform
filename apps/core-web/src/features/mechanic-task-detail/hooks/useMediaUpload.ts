@@ -6,9 +6,11 @@ import {
   useSaveMediaMetadata,
 } from '@/api/mechanic'
 import type { RequestMediaUploadPayload } from '@/api/mechanic'
+import { isUnsentError } from '@/api/offline-write-error'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ALLOWED_MEDIA_TYPES, MEDIA_UPLOAD_DONE_RESET_MS } from '../constants'
 import type { MediaAttachment, UploadState } from '../types'
+import { useWaitingFiles } from './useWaitingFiles'
 
 const MAX_FINDING_MEDIA = 20
 
@@ -22,23 +24,17 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
   const previewUrlsRef = useRef<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
-  const uploadDoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const uploadDoneTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => {
     const previewUrls = previewUrlsRef.current
     return () => {
       for (const url of previewUrls) URL.revokeObjectURL(url)
-      if (uploadDoneTimerRef.current !== null) {
-        clearTimeout(uploadDoneTimerRef.current)
-      }
+      clearTimeout(uploadDoneTimerRef.current)
     }
   }, [])
 
-  const handleFileSelected = async (file: File) => {
-    if (!ALLOWED_MEDIA_TYPES.has(file.type)) {
-      toast.error(t('mechanic.taskDetail.mediaToast.unsupportedType'))
-      return
-    }
+  const sendFile = async (file: File): Promise<'sent' | 'offline' | 'failed'> => {
     setUploadState('uploading')
     try {
       const mimeType = file.type as RequestMediaUploadPayload['mimeType']
@@ -61,7 +57,7 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
         )
         setUploadState('error')
         toast.error(t('mechanic.taskDetail.mediaToast.storageFailed'))
-        return
+        return 'failed'
       }
 
       const saved = await saveMediaMeta.mutateAsync({
@@ -83,17 +79,28 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
 
       setUploadState('done')
       toast.success(t('mechanic.taskDetail.mediaToast.uploaded'))
-      if (uploadDoneTimerRef.current !== null) {
-        clearTimeout(uploadDoneTimerRef.current)
-      }
-      uploadDoneTimerRef.current = setTimeout(() => {
-        setUploadState('idle')
-        uploadDoneTimerRef.current = null
-      }, MEDIA_UPLOAD_DONE_RESET_MS)
+      clearTimeout(uploadDoneTimerRef.current)
+      uploadDoneTimerRef.current = setTimeout(() => setUploadState('idle'), MEDIA_UPLOAD_DONE_RESET_MS)
+      return 'sent'
     } catch (error: unknown) {
+      if (isUnsentError(error)) {
+        setUploadState('idle')
+        return 'offline'
+      }
       setUploadState('error')
       toast.error(getErrorMessage(error, t('mechanic.taskDetail.mediaToast.uploadFailed')))
+      return 'failed'
     }
+  }
+
+  const waiting = useWaitingFiles(sendFile, uploadState === 'uploading')
+
+  const handleFileSelected = async (file: File) => {
+    if (!ALLOWED_MEDIA_TYPES.has(file.type)) {
+      toast.error(t('mechanic.taskDetail.mediaToast.unsupportedType'))
+      return
+    }
+    await waiting.sendOrHold(file)
   }
 
   const attachedMediaIds = [...new Set([...existingMediaIds, ...attachments.map((item) => item.id)])].filter(
@@ -124,6 +131,8 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
     fileInputRef,
     photoInputRef,
     handleFileSelected,
+    waitingCount: waiting.count,
+    unfinished: waiting.unfinished,
     attachments,
     attachedMediaIds,
     sentCount: sentIds.length,

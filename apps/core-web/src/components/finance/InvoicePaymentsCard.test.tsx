@@ -26,6 +26,7 @@ vi.mock('@/api/useCreditMovements', () => ({
   useOffsetCredit: () => ({ mutate: vi.fn(), isPending: false }),
   useReverseCreditMovement: () => ({ mutate: vi.fn(), isPending: false }),
   useCreditOffsetCandidates: () => ({ data: [], isLoading: false, isError: false }),
+  useCreditPayoutOptions: () => ({ data: undefined }),
 }))
 vi.mock('@/api/useTransferPayments', () => ({
   useRecordTransferPayment: () => ({ mutateAsync: recordMutate, isPending: false }),
@@ -219,10 +220,21 @@ describe('customer credit actions in the payments card (AUT-2945)', () => {
       manual({ id: 'c2', method: 'CREDIT_OFFSET', amount: '-10.00', reference: 'RE-2026-0100' }),
     ]))
     const [payout, offset] = screen.getAllByTestId('invoice-payment-row')
-    expect(within(payout).getByText(deFinance.settlement.credit.sourcePayout)).toBeInTheDocument()
+    const notRecorded = `${deFinance.settlement.credit.sourcePayout} (${deFinance.settlement.credit.wayNotRecorded})`
+    expect(within(payout).getByText(notRecorded)).toBeInTheDocument()
     expect(within(offset).getByText(deFinance.settlement.credit.sourceOffset)).toBeInTheDocument()
     fireEvent.click(within(payout).getByTestId('reverse-transfer'))
     expect(screen.getByText(deFinance.settlement.credit.reverseTitle)).toBeInTheDocument()
+  })
+
+  it('shows how a payout was paid and offers no reversal for a register payout (AUT-4490)', () => {
+    card(withCredit('0.00', [
+      manual({ id: 'c3', method: 'CREDIT_REFUND', amount: '-30.00', reference: 'K-1', payoutWay: 'CASH', viaRegister: true }),
+    ]))
+    const [row] = screen.getAllByTestId('invoice-payment-row')
+    const label = `${deFinance.settlement.credit.sourcePayout} (${deFinance.settlement.credit.ways.CASH})`
+    expect(within(row).getByText(label)).toBeInTheDocument()
+    expect(within(row).queryByTestId('reverse-transfer')).not.toBeInTheDocument()
   })
 })
 
