@@ -369,7 +369,7 @@ export function SalesOrderLinesCard({
   // Stored part numbers follow the order: another person's new line brings its own.
   const skus = { ...initialSkus, ...addedSkus }
 
-  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems)
+  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems, orderId)
 
   const prices = usePartLinePrices(form)
 

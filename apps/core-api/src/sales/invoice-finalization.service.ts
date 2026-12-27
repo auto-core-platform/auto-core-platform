@@ -37,6 +37,7 @@ import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { generateInvoiceNumber } from './helpers/invoice-number.helpers.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
 import { processSaleInventoryDeduction } from './helpers/invoice-inventory.helpers.js';
+import { releaseOrderReservations } from './helpers/sales-order-reservation.helpers.js';
 import {
   assertUnbilledQuantityConfirmed,
   recordDroppedQuantity,
@@ -221,6 +222,8 @@ export class InvoiceFinalizationService {
             tx,
             blockContext?.userId,
           );
+          // AUT-3363: the order's own reservation is free for this sale, so it is consumed exactly once.
+          await releaseOrderReservations(tx, tenantId, invoice.sales_order_id);
           await processSaleInventoryDeduction({
             tx,
             tenantId,

@@ -511,6 +511,17 @@ export class InventoryOtherSiteStockDto {
   quantity_available!: number;
 }
 
+export class InventorySiteItemSalesHoldDto {
+  @ApiProperty()
+  order_id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty()
+  quantity!: number;
+}
+
 export class InventorySiteItemStockDto {
   @ApiProperty()
   catalog_item_id!: string;
@@ -520,4 +531,10 @@ export class InventorySiteItemStockDto {
       'Available quantity at the requested site (staging/transit excluded); 0 when none',
   })
   quantity_available!: number;
+
+  @ApiProperty({
+    type: [InventorySiteItemSalesHoldDto],
+    description: 'Sales orders holding the part at the requested site',
+  })
+  sales_holds!: InventorySiteItemSalesHoldDto[];
 }

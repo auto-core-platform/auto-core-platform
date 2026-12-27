@@ -42,6 +42,7 @@ export const COUNTER_ORDER_SELECT = {
           brand_id: true,
         },
       },
+      reservations: { select: { quantity: true } },
       picks: {
         select: {
           quantity: true,

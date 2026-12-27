@@ -396,6 +396,7 @@
         "none": "out of stock",
         "short_one": "{{available}} available, {{missing}} short",
         "short_other": "{{available}} available, {{missing}} short",
+        "reserved": "{{quantity}} reserved for {{orders}}",
         "location": "Bin {{location}}"
       },
       "searchPartsBySku": "Search parts by SKU or Name...",

@@ -125,6 +125,9 @@ describe('SalesOrderService', () => {
       deleteMany: jest.fn(),
       updateMany: jest.fn(),
     },
+    salesOrderItemReservation: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     salesOrderItemPick: {
       findMany: jest.fn().mockResolvedValue([]),
     },
@@ -149,6 +152,9 @@ describe('SalesOrderService', () => {
 
   const transactionContext = {
     $queryRaw: jest.fn(),
+    salesOrderItemReservation: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     financeSettings: {
       upsert: jest.fn(),
       update: jest.fn(),
@@ -186,6 +192,7 @@ describe('SalesOrderService', () => {
   const revenueGroupDb = {
     $queryRaw: jest.fn(async () => [{ id: 'site-1', is_active: true }]),
     financeSettings: mockPrisma.financeSettings,
+    salesOrderItemReservation: mockPrisma.salesOrderItemReservation,
     revenueGroup: mockPrisma.revenueGroup,
     catalogItem: mockPrisma.catalogItem,
   };
@@ -627,6 +634,7 @@ describe('SalesOrderService', () => {
             catalog_item_id: 'cat-1',
             catalog_item: null,
             picked_quantity: '0',
+            reserved_quantity: '0',
             replaces_item_no: null,
             replacement_list_price: null,
             is_labor: false,
@@ -671,6 +679,7 @@ describe('SalesOrderService', () => {
             catalog_item_id: 'cat-1',
             catalog_item: null,
             picked_quantity: '0',
+            reserved_quantity: '0',
             replaces_item_no: null,
             replacement_list_price: null,
             is_labor: false,
@@ -742,6 +751,7 @@ describe('SalesOrderService', () => {
       catalog_item_id: `cat-${label}`,
       catalog_item: null,
       picked_quantity: '0',
+      reserved_quantity: '0',
       replaces_item_no: null,
       replacement_list_price: null,
       is_labor: false,
@@ -807,6 +817,7 @@ describe('SalesOrderService', () => {
       catalog_item_id: `cat-${label}`,
       catalog_item: null,
       picked_quantity: '0',
+      reserved_quantity: '0',
       replaces_item_no: null,
       replacement_list_price: null,
       is_labor: false,
@@ -875,6 +886,7 @@ describe('SalesOrderService', () => {
             catalog_item_id: 'cat-1',
             catalog_item: null,
             picked_quantity: '0',
+            reserved_quantity: '0',
             replaces_item_no: null,
             replacement_list_price: null,
             is_labor: false,
@@ -901,6 +913,7 @@ describe('SalesOrderService', () => {
             catalog_item_id: 'cat-2',
             catalog_item: null,
             picked_quantity: '0',
+            reserved_quantity: '0',
             replaces_item_no: null,
             replacement_list_price: null,
             is_labor: false,
@@ -971,6 +984,7 @@ describe('SalesOrderService', () => {
             catalog_item_id: 'cat-1',
             catalog_item: null,
             picked_quantity: '0',
+            reserved_quantity: '0',
             replaces_item_no: null,
             replacement_list_price: null,
             is_labor: false,
@@ -1049,6 +1063,7 @@ describe('SalesOrderService', () => {
       catalog_item_id: catalogItemId,
       catalog_item: null,
       picked_quantity: '0',
+      reserved_quantity: '0',
       replaces_item_no: null,
       replacement_list_price: null,
       is_labor: false,
@@ -1140,6 +1155,7 @@ describe('SalesOrderService', () => {
         catalog_item_id: catalogItemId,
         catalog_item: null,
         picked_quantity: '0',
+        reserved_quantity: '0',
         replaces_item_no: null,
         replacement_list_price: null,
         is_labor: false,

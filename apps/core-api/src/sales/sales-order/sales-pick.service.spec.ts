@@ -71,6 +71,7 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
           id: 'order-1',
           status: SalesOrderStatus.IN_PROGRESS,
           invoice: null,
+          items: [],
         }),
       },
       salesOrderItem: {
@@ -78,6 +79,9 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       salesOrderItemPick: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrderItemReservation: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     };
     const prisma = {
       $transaction: jest.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),

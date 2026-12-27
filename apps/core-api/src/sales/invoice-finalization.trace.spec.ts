@@ -80,6 +80,9 @@ describe('InvoiceFinalizationService span', () => {
       findMany: jest.fn(async () => []),
       updateMany: jest.fn(),
     },
+    salesOrderItemReservation: {
+      findMany: jest.fn(async () => []),
+    },
     salesOrderItemPick: {
       findMany: jest.fn(async () => []),
       updateMany: jest.fn(),

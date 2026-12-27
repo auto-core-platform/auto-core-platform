@@ -97,6 +97,12 @@ export class SalesOrderItemResponseDto {
     description: 'Picked quantity still reserved on the pick location.',
   })
   picked_quantity?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'AUT-3363: held on a bin for this line, not yet set aside',
+  })
+  reserved_quantity?: string;
 }
 
 export class ReleaseSalesOrderPicksResponseDto {

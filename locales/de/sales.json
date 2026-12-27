@@ -396,6 +396,7 @@
         "none": "nicht auf Lager",
         "short_one": "verfügbar {{available}}, {{missing}} fehlt",
         "short_other": "verfügbar {{available}}, {{missing}} fehlen",
+        "reserved": "{{quantity}} reserviert für {{orders}}",
         "location": "Lagerplatz {{location}}"
       },
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",

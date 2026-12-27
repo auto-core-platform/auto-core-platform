@@ -35,6 +35,7 @@ import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 import { assertWorkshopInvoiceNotBelowZero } from '../workshop/workshop-deduction-line.js';
+import { releaseOrderReservations } from '../sales/helpers/sales-order-reservation.helpers.js';
 
 const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
 const INVOICE_DRAFT_COST_BEARER_MISSING_CODE =
@@ -495,7 +496,7 @@ export async function executeDiscardDraftInvoice(
     throw invoiceNotDraft();
   }
   if (draft.sales_order_id) {
-    await tx.salesOrder.updateMany({
+    const reverted = await tx.salesOrder.updateMany({
       where: {
         id: draft.sales_order_id,
         tenant_id: tenantId,
@@ -503,6 +504,10 @@ export async function executeDiscardDraftInvoice(
       },
       data: { status: SalesOrderStatus.DRAFT },
     });
+    // AUT-3363: a draft holds no stock.
+    if (reverted.count > 0) {
+      await releaseOrderReservations(tx, tenantId, draft.sales_order_id);
+    }
   }
   return { id: draft.id, discarded: true as const };
 }

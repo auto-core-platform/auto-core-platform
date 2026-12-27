@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClie
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
 import { counterPartKeys } from './counter-part-keys'
+import { inventoryKeys } from './inventory'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { invoiceKeys } from './sales'
@@ -90,9 +91,13 @@ export function useSalesOrder(id: string, options?: { live?: boolean }) {
     })
 }
 
-/** A changed order moves what is short, ready, or waits for a decision at the counter. */
+/**
+ * A changed order moves what is short, ready, or waits for a decision at the counter, and what stock is still free
+ * (a confirmed order reserves it).
+ */
 function refreshCounterParts(queryClient: QueryClient) {
     void queryClient.invalidateQueries({ queryKey: counterPartKeys.all })
+    void queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
 }
 
 export function useCreateSalesOrder() {

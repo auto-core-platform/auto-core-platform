@@ -16,6 +16,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import type { SalesOrderLineReduction } from '../helpers/sales-order-update.helpers.js';
 import {
+  releaseOrderReservations,
+  syncOrderReservations,
+} from '../helpers/sales-order-reservation.helpers.js';
+import {
   openPickQuantity,
   PICK_LOCATION_SHORT,
   PICK_LOCATION_LABEL,
@@ -101,6 +105,8 @@ export class SalesPickService {
       await this.lockLines(tx, scope, [item.id]);
       // An invoice finalized while this pick waited for the line lock closes the order.
       await this.loadOpenOrder(tx, scope, order.id);
+      // AUT-3363: what the order holds is free for its own pick.
+      await releaseOrderReservations(tx, scope.tenantId, order.id);
 
       const pickedBefore = await this.openQuantityOfLine(tx, item.id);
       if (pickedBefore.add(quantity).gt(item.quantity)) {
@@ -117,6 +123,7 @@ export class SalesPickService {
         quantity,
         params.sourceLocationId,
       );
+      await syncOrderReservations(tx, { ...scope, orderId: order.id });
       return {
         itemId: item.id,
         pickedQuantity: pickedBefore.add(quantity).toString(),
@@ -152,6 +159,7 @@ export class SalesPickService {
       await this.lockLines(tx, scope, lineIds);
       // An invoice finalized while this request waited for the line locks closes the order.
       await this.loadOpenOrder(tx, scope, orderId);
+      await releaseOrderReservations(tx, scope.tenantId, orderId);
       for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
         const total = new Decimal(totals.get(item.id) as Prisma.Decimal);
         if (!item.catalog_item_id) {
@@ -179,6 +187,7 @@ export class SalesPickService {
           await this.releaseLine(tx, scope, item.id, total);
         }
       }
+      await syncOrderReservations(tx, { ...scope, orderId });
     });
   }
 
@@ -211,7 +220,12 @@ export class SalesPickService {
           },
         },
       },
-      select: { id: true, catalog_item_id: true, quantity: true },
+      select: {
+        id: true,
+        catalog_item_id: true,
+        quantity: true,
+        sales_order_id: true,
+      },
     });
     if (!item?.catalog_item_id) return;
     const open = item.quantity.sub(
@@ -219,6 +233,7 @@ export class SalesPickService {
     );
     const quantity = Decimal.min(received.quantity, open);
     if (quantity.lte(0)) return;
+    await releaseOrderReservations(tx, scope.tenantId, item.sales_order_id);
     await this.pickLocked(
       tx,
       scope,
@@ -226,6 +241,10 @@ export class SalesPickService {
       quantity,
       received.sourceLocationId,
     );
+    await syncOrderReservations(tx, {
+      ...scope,
+      orderId: item.sales_order_id,
+    });
   }
 
   /** Set aside and handed over: what the line no longer needs. */
@@ -319,7 +338,7 @@ export class SalesPickService {
           tenant_id: scope.tenantId,
           site_id: { in: authorizedSiteIds },
         },
-        select: { id: true },
+        select: { id: true, site_id: true },
       });
       if (!order) throw new NotFoundException('Sales order not found');
       const lines = await tx.salesOrderItem.findMany({
@@ -338,6 +357,12 @@ export class SalesPickService {
         scope,
         lines.map((line) => ({ id: line.id, keep: new Decimal(0) })),
       );
+      // Back on their bins, the parts stay held for a confirmed order.
+      await syncOrderReservations(tx, {
+        tenantId: scope.tenantId,
+        siteId: order.site_id ?? scope.siteId,
+        orderId: order.id,
+      });
       return { releasedQuantity: released.toString() };
     });
   }

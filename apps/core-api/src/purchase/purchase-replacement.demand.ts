@@ -29,6 +29,10 @@ import {
   syncLinkedCoreLines,
 } from '../workshop/workshop-core-lines.js';
 import { replaceCoreLines } from './purchase-replacement.core-lines.js';
+import {
+  releaseOrderReservations,
+  syncOrderReservations,
+} from '../sales/helpers/sales-order-reservation.helpers.js';
 
 export const DEMAND_ITEM_INCLUDE = {
   parts_reservation: {
@@ -79,6 +83,7 @@ export type NewPartLine = {
 export type DemandParams = {
   tx: Prisma.TransactionClient;
   tenantId: string;
+  siteId: string;
   snapshot: UndoSnapshot;
   parts: readonly NewPartLine[];
   decision?: PriceDecision;
@@ -680,6 +685,8 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
   if (!movable) return;
   const { source, moved } = movable;
   const order = source.sales_order;
+  // AUT-3363: the old article is freed before its line changes.
+  await releaseOrderReservations(params.tx, params.tenantId, order.id);
   const quantities = params.parts.map((part) =>
     shareOfQuantity(part.quantity, moved, line.units),
   );
@@ -714,6 +721,11 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
   await params.tx.salesOrder.updateMany({
     where: { id: order.id, tenant_id: params.tenantId },
     data: { total_amount: total },
+  });
+  await syncOrderReservations(params.tx, {
+    tenantId: params.tenantId,
+    siteId: params.siteId,
+    orderId: order.id,
   });
 }
 

@@ -19,6 +19,10 @@ import {
 type Tx = Prisma.TransactionClient;
 
 import Decimal = Prisma.Decimal;
+import {
+  releaseOrderReservations,
+  syncOrderReservations,
+} from '../sales/helpers/sales-order-reservation.helpers.js';
 
 function blocked(): ConflictException {
   return new ConflictException({
@@ -327,12 +331,16 @@ async function restoreJobAndCounterLines(
   tx: Tx,
   tenantId: string,
   snapshot: UndoSnapshot,
+  siteId: string,
 ): Promise<void> {
   for (const { id, before } of snapshot.workshopLines) {
     await tx.workshopTaskLineItem.updateMany({
       where: { id, tenant_id: tenantId },
       data: before as Prisma.WorkshopTaskLineItemUncheckedUpdateManyInput,
     });
+  }
+  for (const id of snapshot.salesOrderIds) {
+    await releaseOrderReservations(tx, tenantId, id);
   }
   for (const { id, before } of snapshot.salesLines) {
     await tx.salesOrderItem.updateMany({
@@ -346,6 +354,7 @@ async function restoreJobAndCounterLines(
   // From the stored lines: others may have been added or changed since the replacement.
   for (const id of snapshot.salesOrderIds) {
     await writeSalesOrderTotalFromLines(tx, { id, tenantId });
+    await syncOrderReservations(tx, { tenantId, siteId, orderId: id });
   }
   await restoreCoreLines(tx, tenantId, snapshot);
   const tasks = await tx.workshopTaskLineItem.findMany({
@@ -436,6 +445,7 @@ export async function undoReplacement(
   tenantId: string,
   replacement: {
     id: string;
+    siteId: string;
     newItemIds: string[];
     /** Units of each old line this replacement took over. */
     replacedUnits: ReadonlyMap<string, Decimal>;
@@ -449,7 +459,7 @@ export async function undoReplacement(
   // First the old reservations move back, then what was made for the new part goes.
   await restoreReservations(tx, tenantId, snapshot);
   await removeCreated(tx, tenantId, newItemIds, snapshot);
-  await restoreJobAndCounterLines(tx, tenantId, snapshot);
+  await restoreJobAndCounterLines(tx, tenantId, snapshot, replacement.siteId);
   await tx.purchaseOrderReplacement.deleteMany({
     where: { id: replacement.id, tenant_id: tenantId },
   });

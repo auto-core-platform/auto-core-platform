@@ -216,7 +216,8 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     });
     const kom = await komId();
     expect(await stockAt(kom)).toEqual({ onHand: 2, reserved: 2 });
-    expect(await stockAt(binR12)).toEqual({ onHand: 3, reserved: 0 });
+    // AUT-3363: the confirmed order keeps holding the unit that is not picked yet.
+    expect(await stockAt(binR12)).toEqual({ onHand: 3, reserved: 1 });
     const after = await call(clerk, 'GetCustomerOrder', {
       Number: `S:${f.orderNumber}`,
     });
@@ -236,7 +237,7 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     expect(result['StatusCode']).toBe('0');
     expect(result['LineItem']['ActualQuantity']).toBe('1.000');
     expect(await stockAt(await komId())).toEqual({ onHand: 1, reserved: 1 });
-    expect(await stockAt(binR12)).toEqual({ onHand: 4, reserved: 0 });
+    expect(await stockAt(binR12)).toEqual({ onHand: 4, reserved: 2 });
     const picks = await tp().salesOrderItemPick.findMany({
       where: { sales_order_item_id: f.lineId },
     });

@@ -67,6 +67,11 @@ import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-respo
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
 import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
+import {
+  releaseOrderReservations,
+  reservedQuantitiesByItem,
+  syncOrderReservations,
+} from '../helpers/sales-order-reservation.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { assertSalesOrderCreditAcknowledged } from '../../customer/credit-limit/credit-limit-check.js';
 import { findActorUserId } from '../../workshop/workshop-estimate-scope.js';
@@ -303,15 +308,18 @@ export class SalesOrderService {
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
     const orderForResponse = mapNestedCatalogItemsForHttp(order);
-    const picked = await this.pickedQuantitiesByItem(
-      order.items.map((i) => i.id),
-    );
+    const itemIds = order.items.map((i) => i.id);
+    const picked = await this.pickedQuantitiesByItem(itemIds);
+    const reserved = await reservedQuantitiesByItem(this.prisma, itemIds);
     return {
       ...orderForResponse,
       items: orderForResponse.items.map((item) => ({
         ...item,
         picked_quantity: (
           picked.get(item.id) ?? new Prisma.Decimal(0)
+        ).toString(),
+        reserved_quantity: (
+          reserved.get(item.id) ?? new Prisma.Decimal(0)
         ).toString(),
       })),
       vehicle: orderForResponse.vehicle
@@ -532,6 +540,11 @@ export class SalesOrderService {
         expectedUpdatedAt: updateDto.expectedUpdatedAt,
       });
       assertSalesOrderContentEditable(current, updateDto);
+      // AUT-3363: freed before the lines change (a removed line must hold nothing), taken again below.
+      const resyncStock = statusChanging || replacement !== undefined;
+      if (resyncStock) {
+        await releaseOrderReservations(tx, tenantId, id);
+      }
 
       if (isRetargeting) {
         // Picks sit on the old site's pick location, so they go back to their bins first.
@@ -574,6 +587,14 @@ export class SalesOrderService {
 
       if (!refreshed) {
         throw new NotFoundException('Sales order not found');
+      }
+
+      if (resyncStock) {
+        await syncOrderReservations(tx, {
+          tenantId,
+          siteId: siteIdAfterWrite,
+          orderId: id,
+        });
       }
 
       if (statusChanging) {
@@ -691,6 +712,7 @@ export class SalesOrderService {
           'Sales order can only be deleted when it is DRAFT and has no invoice.',
         );
       }
+      await releaseOrderReservations(tx, tenantId, order.id);
       await this.salesPicks.releaseForOrder(tx, order.id);
       const result = await tx.salesOrder.deleteMany({
         where: {
@@ -752,6 +774,7 @@ export class SalesOrderService {
       if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
         throw orderAlreadyHasInvoice(order.invoice?.id);
       }
+      await releaseOrderReservations(tx, tenantId, id);
       await this.salesPicks.releaseForOrder(tx, id, pickScope);
       await tx.salesOrder.updateMany({
         where: { id, tenant_id: tenantId },

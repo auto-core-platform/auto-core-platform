@@ -77,6 +77,9 @@ describe('InvoiceFinalizationService', () => {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
     },
+    salesOrderItemReservation: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     salesOrderItemPick: {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
