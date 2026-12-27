@@ -2488,6 +2488,13 @@
       "public": true,
       "params": []
     },
+    "IMPORT_DUPLICATE_PLATE_IN_FILE": {
+      "public": true,
+      "params": [
+        "plate",
+        "row"
+      ]
+    },
     "IMPORT_DUPLICATE_SKU_IN_FILE": {
       "public": true,
       "params": []
@@ -2986,6 +2993,21 @@
       "public": true,
       "params": [
         "brand"
+      ]
+    },
+    "IMPORT_PLATE_IN_USE": {
+      "public": true,
+      "params": [
+        "plate",
+        "vehicle",
+        "vin"
+      ]
+    },
+    "IMPORT_PLATE_IN_USE_NO_VIN": {
+      "public": true,
+      "params": [
+        "plate",
+        "vehicle"
       ]
     },
     "IMPORT_POSSIBLE_DUPLICATE": {
