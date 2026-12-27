@@ -124,6 +124,11 @@ export function guardDateSubmit(
   }
 }
 
+/** Which typed dates a field passes on. */
+function dateTextParser(anyYear: boolean | undefined): typeof parseDisplayDate {
+  return anyYear ? parseAnyYearDate : parseDisplayDate
+}
+
 /**
  * Lets the browser block a form submit while the text is not a real date, so Submit never saves the previous date
  * unnoticed, and tells a parent without a form when the text turns invalid or valid again.
@@ -235,7 +240,7 @@ export function DateField({
   const [isLeft, setIsLeft] = React.useState(false)
   const errorId = React.useId()
 
-  const parseText = anyYear ? parseAnyYearDate : parseDisplayDate
+  const parseText = dateTextParser(anyYear)
 
   React.useEffect(() => {
     setDraft((current) => (parseText(current) === value ? current : toDisplay(value)))
