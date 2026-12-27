@@ -37,6 +37,8 @@ import {
 } from '@/features/actions/vehicle-stock-reports-actions'
 import { DateField } from '@/components/ui/date-field'
 import { useMarginRange, type MarginRangeError } from './use-margin-range'
+import { resolveStockAsOf, type StockAsOf } from './stock-as-of'
+import { StockAsOfField } from './StockAsOfField'
 
 type ReportTab = VehicleStockReportTab
 
@@ -63,7 +65,14 @@ function marginTaxLabel(marginTaxed: boolean, t: ReportsTranslate) {
   return marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
 }
 
-export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: ReportsTranslate): string {
+/** Cost of all exported rows in cents, so that no float drift reaches the file; empty when cost is hidden. */
+function costTotal(rows: VehicleStockAgeReportRow[]): string {
+  if (rows.some((row) => !row.cost_basis)) return ''
+  const cents = rows.reduce((sum, row) => sum + Math.round(Number(row.cost_basis) * 100), 0)
+  return csvAmount((cents / 100).toFixed(2))
+}
+
+export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, asOfDay: string): string {
   const header = [
     t('reports.csvAge.make'),
     t('reports.csvAge.model'),
@@ -84,7 +93,10 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
     stockStatusLabel(row.stock_status, t), row.stock_in_date ? formatDate(row.stock_in_date) : '', row.days_in_stock === null ? '' : String(row.days_in_stock),
     csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '',
   ])
-  return serializeCsv([header, ...body])
+  const total = header.map(() => '')
+  total[0] = t('reports.csvAgeTotal', { date: formatDate(asOfDay) })
+  total[header.indexOf(t('reports.csvAge.costBasisEur'))] = costTotal(rows)
+  return serializeCsv([header, ...body, total])
 }
 
 export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: ReportsTranslate): string {
@@ -121,13 +133,14 @@ async function exportReportCsv(
   tab: ReportTab,
   ageFilters: AgeExportFilters,
   marginFilters: MarginExportFilters,
+  asOfDay: string,
   t: ReportsTranslate,
 ) {
   try {
     const max = formatNumber(INFINITE_LIST_ROW_CAP)
     if (tab === 'age') {
       const { rows, capped } = await fetchAllVehicleStockAgeRows(ageFilters, INFINITE_LIST_ROW_CAP)
-      downloadCsv(serializeStockAgeCsv(rows, t), t('reports.csvAgeFilename'))
+      downloadCsv(serializeStockAgeCsv(rows, t, asOfDay), t('reports.csvAgeFilename', { date: asOfDay }))
       if (capped) toast.warning(t('reports.exportCapped', { max }))
     } else {
       const { rows, capped } = await fetchAllVehicleStockMarginRows(marginFilters, INFINITE_LIST_ROW_CAP)
@@ -342,14 +355,15 @@ export default function VehicleStockReportsPage() {
   const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, setSort, changeSearch } = useReportSortSearch(tab, urlState, update)
 
   const marginRange = useMarginRange(from, to, update)
-  const rangeInvalid = tab === 'margin' && marginRange.invalid
+  const stockAsOf = resolveStockAsOf(urlState.asOf)
+  const rangeInvalid = tab === 'margin' ? marginRange.invalid : Boolean(stockAsOf.error)
 
   const emDash = t('shared.emDash')
 
   // Cost fields are absent (undefined) for members without the cost right.
   const formatMoney = (value: string | null | undefined) => (value == null ? emDash : formatCurrency(value))
 
-  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
+  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, stockAsOf, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
   const activeRows = (tab === 'age' ? ageReport : marginReport).data?.data ?? []
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
@@ -361,13 +375,13 @@ export default function VehicleStockReportsPage() {
   const actionRecord = { tab, page, pageCount: totalPages, rangeInvalid }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
-    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, t) },
+    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, stockAsOf.day, t) },
     exportVatCorrections: () => { void exportVatCorrectionsCsv(t) },
     changeTab,
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
     resetFilters: () => update(tab === 'age'
-      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
+      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', asOf: '', q: '', page: 1 }
       : { ...yearToDateInputRange(), seller: 'ALL', page: 1 }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
@@ -387,6 +401,7 @@ export default function VehicleStockReportsPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
           <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
+          <StockAsOfHeading tab={tab} asOf={stockAsOf} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
@@ -403,7 +418,7 @@ export default function VehicleStockReportsPage() {
       </div>
 
       {tab === 'age'
-        ? <AgeSection base={section} ageReport={ageReport} filters={{ urlState, update, searchTerm, changeSearch, reportActions }} />
+        ? <AgeSection base={section} ageReport={ageReport} filters={{ urlState, update, searchTerm, changeSearch, reportActions, asOf: stockAsOf }} />
         : <MarginSection {...section} marginReport={marginReport} range={marginRange} seller={seller} update={update} />}
 
       <ReportFooter
@@ -479,6 +494,13 @@ type AgeFilterState = {
   searchTerm: string
   changeSearch: (next: string) => void
   reportActions: ReportActions
+  asOf: StockAsOf
+}
+
+function StockAsOfHeading({ tab, asOf }: { tab: ReportTab; asOf: StockAsOf }) {
+  const { t } = useTranslation('vehicleStock')
+  if (tab !== 'age' || asOf.error) return null
+  return <p className="text-sm font-medium">{t('reports.asOfHeading', { date: formatDate(asOf.day) })}</p>
 }
 
 function AgeFilterBar({ base, ageReport, filters }: {
@@ -505,10 +527,15 @@ function AgeSection({ base, ageReport, filters }: {
   filters: AgeFilterState
 }) {
   const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, showCost } = base
+  const { asOf, update } = filters
   const ageRows = ageReport.data?.data ?? []
   const table = ageTable(ageRows, t, formatMoney, emDash, siteCell, showCost)
+  const asOfField = <StockAsOfField asOf={asOf} onChange={(day) => update({ asOf: day, page: 1 })} />
+  // An invalid Stichtag has no report: nothing of another day is shown under it.
+  if (asOf.error) return asOfField
   return (
     <>
+      {asOfField}
       <AgeFilterBar base={base} ageReport={ageReport} filters={filters} />
       <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} showCost={showCost} />
       <GuardedReportTable
@@ -523,7 +550,7 @@ function AgeSection({ base, ageReport, filters }: {
         cards={table.cards}
         onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
       />
-      {showCost && <CalcProfitLine report={ageReport} t={t} formatMoney={formatMoney} />}
+      {showCost && !asOf.past && <CalcProfitLine report={ageReport} t={t} formatMoney={formatMoney} />}
     </>
   )
 }

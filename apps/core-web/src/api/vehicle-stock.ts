@@ -124,6 +124,8 @@ export type VehicleStockAgeBucket = Exclude<VehicleStockAgeReportRow['age_bucket
 export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string
+  /** Stichtag (`YYYY-MM-DD`); omitted = today. */
+  asOf?: string
   bucket?: VehicleStockAgeBucket
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
@@ -158,8 +160,9 @@ function reportQuery(filters: Record<string, string | number | undefined>): stri
   return params.toString()
 }
 
-export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters = {}, options: CardRequestOptions = {}) {
+export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters = {}, { enabled = true, ...options }: CardRequestOptions & { enabled?: boolean } = {}) {
   return useQuery<VehicleStockAgeReportResponse>({
+    enabled,
     queryKey: vehicleStockKeys.stockAgeReport(filters),
     queryFn: async ({ signal }) => {
       const query = reportQuery(filters)

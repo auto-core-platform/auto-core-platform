@@ -82,7 +82,7 @@ describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
   it('runs palette tab and page actions with the page gate', async () => {
     renderPage('/vehicle-stock/reports?action=vehicleStockReports.nextPage')
     await waitFor(() => expect(screen.getByText(/2/, { selector: 'span' })).toBeInTheDocument())
-    expect(vehicleStockApi.useVehicleStockAgeReport).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
+    expect(vehicleStockApi.useVehicleStockAgeReport).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), { enabled: true })
   })
 
   it('keeps the actions for SALES and hides them for a member without access', () => {
