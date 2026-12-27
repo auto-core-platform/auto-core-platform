@@ -135,7 +135,8 @@
         "totalSavings": "Total Savings",
         "total": "Total",
         "paid": "Paid",
-        "outstanding": "Outstanding"
+        "outstanding": "Outstanding",
+        "nova": "NoVA (no VAT)"
       },
       "vehicle": "Vehicle",
       "salesOrder": "Sales order",

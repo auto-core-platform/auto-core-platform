@@ -39,7 +39,7 @@ export type MockReadinessOptions = {
   /** Drafts in the requested range (AUT-2894); default none. */
   drafts?: { purchaseInvoices: number; creditNotes: number };
   /** Rows of "not in the booking file" and the single items of every row (AUT-4527); default nothing missing. */
-  notExported?: { rows: Record<string, unknown>[]; items: Record<string, unknown>[] };
+  notExported?: { rows: Record<string, unknown>[]; items: Record<string, unknown>[]; controlSums?: Record<string, unknown>[] };
 };
 
 async function mockSession(page: Page, { role, locale = 'de' }: { role: string; locale?: string }) {
@@ -164,6 +164,7 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
   for (const [path, body] of [
     ['/api/finance/accounting-export-readiness/drafts', JSON.stringify(options.drafts ?? { purchaseInvoices: 0, creditNotes: 0 })],
     ['/api/finance/accounting-export-not-exported', JSON.stringify(options.notExported?.rows ?? [])],
+    ['/api/finance/accounting-export-not-exported/control-sums', JSON.stringify(options.notExported?.controlSums ?? [])],
     ['/api/finance/accounting-export-not-exported/items', JSON.stringify(options.notExported?.items ?? [])],
     ['/api/me/sites', '[]'],
     ['/api/saved-views', JSON.stringify({ data: [] })],

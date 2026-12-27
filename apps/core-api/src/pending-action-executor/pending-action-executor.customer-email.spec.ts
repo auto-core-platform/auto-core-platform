@@ -3,6 +3,7 @@ import { PendingActionExecutorService } from './pending-action-executor.service.
 // An approved customer.update must withdraw the advisor's email confirmation when the address changes (ADR-0025 §8).
 describe('customer.update and the estimate email confirmation', () => {
   const mockPrisma = {
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     customer: {
       findFirst: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),

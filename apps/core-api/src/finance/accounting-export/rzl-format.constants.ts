@@ -5,9 +5,8 @@ import {
 } from './datev-format.constants.js';
 
 /**
- * Official RZL FIBU Euro-Version import field order (41 columns), evidenced from
- * RZL "Handbuch Datenimport" Buchungen chapter 2.2.1 (source S1, August 2026).
- * ACP does not emit this shape; see `RZL_BOOKING_COLUMNS` for the draft K/C/B file.
+ * Booking import columns of the official RZL FIBU Euro-Version, in order: handbook
+ * "Datenimport" (August 2026), chapter 2.2.1. The file has no header row.
  */
 export const RZL_FIBU_EURO_PUBLIC_FIELD_NAMES = [
   'Kontonummer',
@@ -53,65 +52,35 @@ export const RZL_FIBU_EURO_PUBLIC_FIELD_NAMES = [
   'DMS-GUID',
 ] as const;
 
-/**
- * ACP draft RZL FIBU import layout (see rzl-fibu-import.serializer.ts and the
- * RZL spec). K/C/B booking columns are ACP's own pinned reading, not the official
- * Euro-Version column list above.
- */
+export type RzlColumn = (typeof RZL_FIBU_EURO_PUBLIC_FIELD_NAMES)[number];
+
 export const RZL_FIELD_SEPARATOR = ';';
 export const RZL_LINE_BREAK = '\r\n';
 
-export const RZL_RECORD_HEADER = 'K';
-export const RZL_RECORD_COLUMNS = 'C';
-export const RZL_RECORD_BOOKING = 'B';
-
-/** Booking record fields in order. The column record repeats these names. */
-export const RZL_BOOKING_COLUMNS = [
-  'SATZART',
-  'BUCHUNGSART',
-  'BELEGDATUM',
-  'BELEGNUMMER',
-  'SOLL_HABEN',
-  'BETRAG',
-  'KONTO',
-  'GEGENKONTO',
-  'STEUERCODE',
-  'BUCHUNGSTEXT',
-  'OP_BELEGNUMMER',
-  'OP_MODUS',
-  'KOSTENSTELLE',
-] as const;
-
-export type RzlBookingColumn = (typeof RZL_BOOKING_COLUMNS)[number];
-
 export const RZL_CURRENCY = 'EUR';
+/** USt-Land of Austria (handbook 2.2.2 and appendix I). */
+export const RZL_UST_LAND_AT = '1';
+export const RZL_UST_CODE_INPUT_TAX = '1';
+export const RZL_UST_CODE_OUTPUT_TAX = '2';
+/** Sondercode of a payment that settles an open item (handbook example 12). */
+export const RZL_SONDERCODE_PAYMENT = '99';
+/** Sondercode of a sale where the tax liability passes to the buyer; USt-Schluessel 01 only. */
+export const RZL_SONDERCODE_REVERSE_CHARGE = '14';
 
-/** Buchungsart per document kind: sales invoice (AR), credit note (AG), incoming bill (ER), stock adjustment (BV). */
-export const RZL_BUCHUNGSART_BY_DOCUMENT_KIND = {
-  INVOICE: 'AR',
-  CREDIT_NOTE: 'AG',
-  CREDIT_NOTE_REVERSAL: 'AR',
-  PURCHASE_INVOICE: 'ER',
-  VENDOR_CREDIT_NOTE: 'ER',
-  STOCK_ADJUSTMENT: 'BV',
+/** Buchungsart (handbook 2.2.2). */
+export const RZL_BUCHUNGSART = {
+  WITH_COUNTER_LINE: '1',
+  SPLIT_COUNTER_LINE: '3',
+  SPLIT_TOTAL_LINE: '4',
 } as const;
 
-/**
- * Open-item handling: an invoice opens an open item in the collective debtor
- * account (E = eröffnen); a credit note reduces it, referencing the original
- * invoice (M = mindern); an incoming bill opens one in the creditor account;
- * stock adjustments have no open item.
- */
-export const RZL_OP_MODUS_BY_DOCUMENT_KIND = {
-  INVOICE: 'E',
-  CREDIT_NOTE: 'M',
-  // AUT-2954: reopens the open item of the original invoice.
-  CREDIT_NOTE_REVERSAL: 'E',
-  PURCHASE_INVOICE: 'E',
-  // Reduces the bill it refers to; a note without bill reference opens its own item (see serializer).
-  VENDOR_CREDIT_NOTE: 'M',
-  STOCK_ADJUSTMENT: '',
-} as const;
+export const RZL_MAX_BELEGNUMMER_LENGTH = 15;
+export const RZL_MAX_OP_NUMBER_LENGTH = 16;
+export const RZL_MAX_TEXT_LINE_LENGTH = 40;
+/** Konto and Gegenkonto are 9 digits at most; 0 is not an account. */
+export const RZL_ACCOUNT_PATTERN = /^[1-9]\d{0,8}$/;
+export const RZL_UST_KEY_PATTERN = /^\d{1,2}$/;
+export const RZL_UID_PATTERN = /^[A-Z0-9]{4,14}$/;
 
 export type RzlSteuercodeKey = keyof RzlSteuercodes;
 

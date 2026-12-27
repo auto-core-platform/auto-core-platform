@@ -761,6 +761,25 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  // AUT-4555: the NoVA line of a draft sale.
+  'VehicleSaleController.proposeNova': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleSaleController.saveNova': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleSaleController.confirmNova': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'VehicleSaleController.updateLine': op(
     'vehicle_sale.update',
     BACK_OFFICE,

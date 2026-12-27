@@ -3,6 +3,7 @@ import {
   ImportEntityType,
   ImportRowAction,
 } from '@prisma/client';
+import { findErasedCustomerIds } from '../audit/audit-erased-customers.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 import { FileBillToIndex } from './customer-import.file-bill-to.js';
@@ -82,8 +83,9 @@ async function loadCustomerMatchContext(
     mappings.map((row) => [row.external_id, row.entity_id]),
   );
 
-  const [customers, priceGroups] = await Promise.all([
+  const [customers, erasedCustomerIds, priceGroups] = await Promise.all([
     prisma.customer.findMany({ where: { tenant_id: tenantId } }),
+    findErasedCustomerIds(prisma, tenantId),
     includePriceGroups
       ? prisma.laborPriceGroup.findMany({
           where: { tenant_id: tenantId },
@@ -129,6 +131,7 @@ async function loadCustomerMatchContext(
   }
 
   return {
+    erasedCustomerIds,
     mappingByExternalId,
     customerByEmail,
     customerById,

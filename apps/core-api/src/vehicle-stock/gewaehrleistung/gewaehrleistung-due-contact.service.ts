@@ -9,18 +9,22 @@ import { CustomerConsentService } from '../../customer-consent/customer-consent.
 export class GewaehrleistungDueContactService {
   constructor(private readonly customerConsent: CustomerConsentService) {}
 
-  async withPhoneConsent<T extends { customer_id: string }>(
+  async withPhoneConsent<
+    T extends { customer_id: string; site?: { id: string } | null },
+  >(
     tenantId: string,
     rows: T[],
   ): Promise<Array<T & { phone_consent_allowed: boolean }>> {
-    const consentByCustomer =
-      await this.customerConsent.loadPhonePickerlConsentByCustomerIds(
-        tenantId,
-        rows.map((row) => row.customer_id),
-      );
-    return rows.map((row) => ({
+    const allowed = await this.customerConsent.loadPhoneConsentBySite(
+      tenantId,
+      rows.map((row) => ({
+        customerId: row.customer_id,
+        siteId: row.site?.id ?? null,
+      })),
+    );
+    return rows.map((row, index) => ({
       ...row,
-      phone_consent_allowed: consentByCustomer.get(row.customer_id) ?? false,
+      phone_consent_allowed: allowed[index],
     }));
   }
 }

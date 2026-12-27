@@ -11,6 +11,8 @@ import {
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
   mapToMechanicTaskDetail,
+  type RawQueueTaskRecord,
+  type RawTaskDetailRecord,
   sortMechanicQueueItems,
 } from './mechanic-queue.mapper.js';
 
@@ -101,6 +103,8 @@ describe('mechanic-queue.mapper', () => {
       scheduledDate: '2026-09-10',
       orderScheduledStartAt: '2026-09-10T08:00:00.000Z',
       orderScheduledEndAt: null,
+      priority: null,
+      pickupPromisedAt: null,
       hasOpenLaborEntry: false,
       laborStartedAt: null,
       partLines: [
@@ -202,6 +206,7 @@ describe('mechanic-queue.mapper', () => {
       orderNumber: 'WO-102',
       reportedComplaint: 'Routine maintenance',
       odometer: 45000,
+      priority: null,
       vehicle: {
         id: 'v-2',
         make: 'BMW',
@@ -445,5 +450,196 @@ describe('mechanic-queue.mapper', () => {
     ])('%s', (_name, input, expected) => {
       expect(ids(sortMechanicQueueItems(input))).toEqual(expected);
     });
+
+    // AUT-3195: fixed clock, so the dates never depend on the real day.
+    const now = new Date('2026-09-10T10:00:00Z');
+    const sorted = (input: MechanicQueueItemDto[]) =>
+      ids(sortMechanicQueueItems(input, now));
+    const urgent = { priority: 'URGENT' as const };
+
+    it('orders running, urgent, overdue, by date, without date', () => {
+      expect(
+        sorted([
+          item('none', 'N', 1, NS),
+          item('dated', 'D', 1, NS, { scheduledDate: '2026-09-11' }),
+          item('overdue', 'O', 1, NS, { scheduledDate: '2026-09-09' }),
+          item('urgent', 'U', 1, NS, urgent),
+          item('run', 'R', 1, IP, running),
+        ]),
+      ).toEqual(['run', 'urgent', 'overdue', 'dated', 'none']);
+    });
+
+    it('puts an urgent order before the rest of the running order', () => {
+      expect(
+        sorted([
+          item('run', 'R', 1, IP, running),
+          item('next', 'R', 2, NS),
+          item('urgent', 'U', 1, NS, urgent),
+        ]),
+      ).toEqual(['run', 'urgent', 'next']);
+    });
+
+    it('does not move a HIGH order ahead of its date', () => {
+      expect(
+        sorted([
+          item('high', 'H', 1, NS, { priority: 'HIGH' }),
+          item('dated', 'D', 1, NS, { scheduledDate: '2026-09-11' }),
+        ]),
+      ).toEqual(['dated', 'high']);
+    });
+
+    it('counts a passed pickup promise as overdue and a later one as its date', () => {
+      expect(
+        sorted([
+          item('tomorrow', 'T', 1, NS, { scheduledDate: '2026-09-11' }),
+          item('later', 'L', 1, NS, {
+            pickupPromisedAt: '2026-09-10T15:00:00.000Z',
+          }),
+          item('sooner', 'S', 1, NS, {
+            pickupPromisedAt: '2026-09-10T12:00:00.000Z',
+          }),
+          item('today', 'D', 1, NS, { scheduledDate: '2026-09-10' }),
+          item('late', 'P', 1, NS, {
+            scheduledDate: '2026-09-10',
+            pickupPromisedAt: '2026-09-10T09:00:00.000Z',
+          }),
+        ]),
+      ).toEqual(['late', 'sooner', 'later', 'today', 'tomorrow']);
+    });
+
+    it('takes the appointment day in Vienna when there is no task date', () => {
+      expect(
+        sorted([
+          item('b', 'B', 1, NS, { scheduledDate: '2026-09-12' }),
+          // 22:30 UTC on the 10th is the 11th in Vienna.
+          item('a', 'A', 1, NS, {
+            orderScheduledStartAt: '2026-09-10T22:30:00.000Z',
+          }),
+          item('c', 'C', 1, NS, { scheduledDate: '2026-09-10' }),
+        ]),
+      ).toEqual(['c', 'a', 'b']);
+    });
+  });
+
+  describe('priority and pickup promise (AUT-3195)', () => {
+    const raw = (order: object) =>
+      ({
+        id: 't',
+        title: 't',
+        status: WorkshopTaskStatus.NOT_STARTED,
+        sequence: 1,
+        scheduled_date: null,
+        updatedAt: new Date('2026-09-10T08:00:00Z'),
+        bay: null,
+        line_items: [],
+        workshop_order: {
+          id: 'o',
+          order_number: 'WO-1',
+          reported_issue: null,
+          vehicle: { id: 'v', make: 'A', model: 'B', year: 2020, plate: null },
+          ...order,
+        },
+      }) as unknown as RawQueueTaskRecord;
+
+    it('returns both, and null when unset', () => {
+      expect(
+        mapToMechanicQueueItem(
+          raw({
+            priority: 'URGENT',
+            pickup_promised_at: new Date('2026-09-10T14:00:00Z'),
+          }),
+        ),
+      ).toMatchObject({
+        priority: 'URGENT',
+        pickupPromisedAt: '2026-09-10T14:00:00.000Z',
+      });
+      expect(mapToMechanicQueueItem(raw({}))).toMatchObject({
+        priority: null,
+        pickupPromisedAt: null,
+      });
+    });
+
+    it('returns the priority on the task detail', () => {
+      const detail = mapToMechanicTaskDetail(
+        {
+          ...raw({ priority: 'HIGH', odometer: null }),
+          line_items: [],
+        } as unknown as RawTaskDetailRecord,
+        false,
+      );
+      expect(detail.priority).toBe('HIGH');
+    });
+  });
+});
+
+describe('appointment day of a task (AUT-3194)', () => {
+  const task = (
+    taskId: string,
+    orderId: string,
+    sequence: number,
+    start: string | null,
+    stored: string | null,
+    timezone = 'Europe/Vienna',
+  ): RawQueueTaskRecord => ({
+    id: taskId,
+    title: taskId,
+    status: WorkshopTaskStatus.NOT_STARTED,
+    sequence,
+    scheduled_date: stored ? new Date(`${stored}T00:00:00.000Z`) : null,
+    updatedAt: new Date('2026-12-01T08:00:00.000Z'),
+    workshop_order: {
+      id: orderId,
+      order_number: orderId,
+      reported_issue: null,
+      scheduled_start_at: start ? new Date(start) : null,
+      site: { timezone },
+      vehicle: {
+        id: 'v',
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        plate: null,
+      },
+    },
+    bay: null,
+    line_items: [],
+  });
+  const days = (records: RawQueueTaskRecord[]) =>
+    records.map((r) => mapToMechanicQueueItem(r).scheduledDate);
+
+  it('gives every task of a moved order the new day, also already diverged data', () => {
+    const moved = '2026-12-24T09:00:00.000Z';
+    expect(
+      days([
+        task('a1', 'A', 1, moved, '2026-12-22'),
+        task('a2', 'A', 2, moved, null),
+      ]),
+    ).toEqual(['2026-12-24', '2026-12-24']);
+  });
+
+  it('takes the day in the site time zone', () => {
+    const lateEvening = '2026-12-23T23:30:00.000Z';
+    expect(
+      days([
+        task('a', 'A', 1, lateEvening, null),
+        task('b', 'B', 1, lateEvening, null, 'Europe/London'),
+      ]),
+    ).toEqual(['2026-12-24', '2026-12-23']);
+  });
+
+  it('shows no date once the order has no appointment', () => {
+    expect(days([task('a', 'A', 1, null, '2026-12-22')])).toEqual([null]);
+  });
+
+  it('sorts by the new appointment, not by the stored task date', () => {
+    const items = [
+      task('a1', 'A', 1, '2026-12-24T09:00:00.000Z', '2026-12-22'),
+      task('b1', 'B', 1, '2026-12-23T09:00:00.000Z', '2026-12-23'),
+    ].map(mapToMechanicQueueItem);
+
+    expect(sortMechanicQueueItems(items).map((i) => i.taskId)).toEqual([
+      'b1',
+      'a1',
+    ]);
   });
 });

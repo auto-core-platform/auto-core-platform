@@ -123,7 +123,8 @@ function toLine(
   };
 }
 
-async function customerNames(
+/** The customer of each filed open item, by item id. */
+export async function loadFilingCustomerNames(
   db: Pick<Prisma.TransactionClient, 'legacyDocument'>,
   tenantId: string,
   documentIds: string[],
@@ -160,7 +161,7 @@ export async function loadPendingLegacyFilings(
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
   const names = pending.length
-    ? await customerNames(
+    ? await loadFilingCustomerNames(
         db,
         tenantId,
         pending.map((filing) => filing.legacy_document_id),

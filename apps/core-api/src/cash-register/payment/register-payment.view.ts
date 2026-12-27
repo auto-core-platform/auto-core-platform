@@ -14,7 +14,12 @@ import type {
 export const MOVEMENT_VIEW_INCLUDE = {
   register: { select: { name: true, env: true } },
   tenders: true,
-  lines: { include: { invoice: { select: { invoice_number: true } } } },
+  lines: {
+    include: {
+      invoice: { select: { invoice_number: true } },
+      credit_note: { select: { original_invoice_id: true } },
+    },
+  },
   corrections: { select: { signing_state: true } },
   receipt_events: { select: { kind: true } },
 } satisfies Prisma.CashMovementInclude;
@@ -50,8 +55,12 @@ export function toRegisterPaymentDto(
     state: movement.signing_state,
     createdAt: movement.createdAt.toISOString(),
     invoices: movement.lines.map((line) => ({
-      invoiceId: line.invoice_id!,
-      invoiceNumber: line.invoice?.invoice_number ?? '',
+      invoiceId: line.invoice_id ?? line.credit_note?.original_invoice_id ?? '',
+      invoiceNumber:
+        line.invoice?.invoice_number ??
+        line.old_document_number ??
+        line.accounting_credit_note_number ??
+        '',
       amount: line.amount.toFixed(2),
     })),
     total: sumOf(movement.tenders.map((tender) => tender.amount)).toFixed(2),

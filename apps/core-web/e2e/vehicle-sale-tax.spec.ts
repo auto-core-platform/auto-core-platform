@@ -263,6 +263,33 @@ test.describe('Vehicle sale positions (AUT-4545)', () => {
   })
 })
 
+test.describe('Vehicle sale NoVA (AUT-4555)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN NoVA is added at an Austrian site THEN the dialog proposes the tax base', async ({ page }, testInfo) => {
+    await mockDraftSale(page, soldWithPositions)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      json(route, {
+        userId: 'user-1', email: 'admin@example.com', activeTenant: { id: 'tenant-1', name: 'Test', slug: 'test' },
+        activeRole: 'ADMIN', activeSiteId: 'site-1', memberships: [], locale: 'de', effectiveLocale: 'de',
+        defaultLocale: 'de', formatLocale: 'de-AT',
+        effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: false },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/nova-line`), (route) =>
+      json(route, { net_price: '13095.00', tax_date: '2026-03-02', co2_g_km: 160, contract_date: null, paid: null }),
+    )
+    await page.goto(`/vehicle-stock/sales/${SALE_ID}`)
+
+    await page.getByRole('button', { name: s.nova.add, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: s.nova.title })
+    await expect(dialog.getByLabel(s.nova.netBase)).toHaveValue(/13\.095/)
+    await expect(dialog.getByRole('button', { name: s.nova.take })).toBeEnabled()
+    await expectNoPageScroll(page)
+    await testInfo.attach('vehicle-sale-nova-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
 test.describe('Vehicle sale internal order (AUT-4551)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
 

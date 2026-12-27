@@ -13,6 +13,11 @@ import errorsDe from '../../../../../locales/de/errors.json'
 import { CustomerContactCard } from './CustomerContactCard'
 
 vi.mock('@/api/customers')
+const newAddress = vi.hoisted(() => ({ pending: [] as { purpose: string; channel: string; company_name: string }[], failed: false, confirm: vi.fn() }))
+vi.mock('@/api/customer-consent', () => ({
+  useNewAddressConsent: () => ({ data: newAddress.failed ? undefined : { pending: newAddress.pending }, isError: newAddress.failed }),
+  useConfirmNewAddressConsent: () => ({ mutateAsync: newAddress.confirm, isPending: false }),
+}))
 vi.mock('@/api/customer-duplicates', () => ({ findCustomersByEmail: vi.fn() }))
 vi.mock('sonner', () => ({
   toast: {
@@ -81,6 +86,9 @@ describe('CustomerContactCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     tyreSummary.hidden = false
+    newAddress.pending = []
+    newAddress.failed = false
+    newAddress.confirm.mockResolvedValue({ recorded: 1 })
     signedIn.role = 'ADMIN'
     vi.mocked(findCustomersByEmail).mockResolvedValue([])
     mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
@@ -579,5 +587,84 @@ describe('CustomerContactCard of a company without a contact person (AUT-2994)',
     render(<CustomerContactCard customer={CUSTOMER as never} />)
     expect(screen.queryByText(deCustomers.detail.noContactPerson)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Max' })).toBeInTheDocument()
+  })
+})
+
+describe('CustomerContactCard — consent for a new address (AUT-4700)', () => {
+  const text = deCustomers.consent.newAddress
+  const PENDING = { purpose: 'SERVICE_REMINDER', channel: 'EMAIL', company_name: 'Demo GmbH' }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    signedIn.role = 'ADMIN'
+    newAddress.pending = [PENDING]
+    newAddress.failed = false
+    newAddress.confirm.mockResolvedValue({ recorded: 1 })
+    vi.mocked(findCustomersByEmail).mockResolvedValue([])
+    mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
+    vi.mocked(customersApi.useUpdateCustomerPaymentTerms).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+  })
+
+  afterEach(() => cleanup())
+
+  function changeContact(field: 'email' | 'phone', value: string) {
+    render(
+      <MemoryRouter>
+        <CustomerContactCard customer={CUSTOMER as never} />
+      </MemoryRouter>,
+    )
+    const label = deCustomers.detail.aria[field]
+    fireEvent.click(screen.getByRole('button', { name: editLabel(label) }))
+    const input = screen.getByLabelText(label)
+    fireEvent.change(input, { target: { value } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+  }
+
+  it('asks after a changed e-mail address and records the agreement', async () => {
+    changeContact('email', 'neu@example.test')
+
+    const dialog = await screen.findByRole('alertdialog', { name: text.title.email })
+    expect(dialog).toHaveTextContent('neu@example.test')
+    expect(dialog).toHaveTextContent('Demo GmbH')
+    fireEvent.click(within(dialog).getByRole('button', { name: text.agree }))
+
+    await waitFor(() => expect(newAddress.confirm).toHaveBeenCalledWith({ field: 'email', address: 'neu@example.test' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  it('records nothing when the answer is no', async () => {
+    changeContact('phone', '+43 664 7654321')
+
+    const dialog = await screen.findByRole('alertdialog', { name: text.title.phone })
+    fireEvent.click(within(dialog).getByRole('button', { name: text.decline }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(newAddress.confirm).not.toHaveBeenCalled()
+  })
+
+  it('keeps the question open when saving the agreement fails', async () => {
+    newAddress.confirm.mockRejectedValue(new Error('offline'))
+    changeContact('email', 'neu@example.test')
+
+    fireEvent.click(await screen.findByRole('button', { name: text.agree }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  it('asks nothing when no earlier consent is affected', async () => {
+    newAddress.pending = []
+    changeContact('email', 'neu@example.test')
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('says so when the consents cannot be read', async () => {
+    newAddress.failed = true
+    changeContact('email', 'neu@example.test')
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.loadFailed))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })

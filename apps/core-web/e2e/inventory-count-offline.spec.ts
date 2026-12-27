@@ -91,7 +91,7 @@ async function goOnline(page: Page, server: Server) {
   await page.context().setOffline(false)
 }
 
-const field = (page: Page, line: number) => page.getByTestId('inventory-count-line').nth(line).locator('input[type="number"]')
+const field = (page: Page, line: number) => page.getByTestId('inventory-count-line').nth(line).locator('input[data-count-quantity]')
 
 async function enter(page: Page, line: number, quantity: string) {
   await field(page, line).fill(quantity)

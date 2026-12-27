@@ -12,8 +12,8 @@ import {
   type ExportVehicleOffset,
   type ExportVehiclePurchase,
 } from './accounting-export-vehicle-purchases.js';
-import { RZL_BOOKING_COLUMNS } from './rzl-format.constants.js';
-import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
+import { RZL_FIBU_EURO_PUBLIC_FIELD_NAMES } from './rzl-format.constants.js';
+import { buildRzlFibuImportLines } from './rzl-fibu-import.serializer.js';
 
 const rules = {
   ...DATEV_ALLOCATION_RULES,
@@ -399,22 +399,26 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
         },
       );
       expect(candidate.blockers).toEqual([]);
-      const fields = buildRzlFibuImportBookingFields(candidate.rows[0], {
+      const [fields] = buildRzlFibuImportLines([candidate.rows[0]], {
         vat20: '20',
         vat13: null,
         vat10: null,
       });
       const booking = Object.fromEntries(
-        RZL_BOOKING_COLUMNS.map((column, index) => [column, fields[index]]),
+        RZL_FIBU_EURO_PUBLIC_FIELD_NAMES.map((column, index) => [
+          column,
+          fields[index],
+        ]),
       );
       expect(booking).toMatchObject({
-        BUCHUNGSART: 'ER',
-        OP_BELEGNUMMER: '"VP-1"',
-        STEUERCODE: '20',
-        SOLL_HABEN: polarity,
-        BETRAG: '1200,00',
-        KONTO: '"70000"',
-        GEGENKONTO: '"3200"',
+        Belegkreis: 'ER',
+        'OP-Nummer': '1',
+        'USt-Schluessel': '20',
+        'USt-Code': '1',
+        Sollbetrag: polarity === 'S' ? '1200,00' : '0,00',
+        Habenbetrag: polarity === 'H' ? '1200,00' : '0,00',
+        Kontonummer: '70000',
+        Gegenkonto: '3200',
       });
     },
   );

@@ -38,9 +38,13 @@ Im Rechtsträger-Profil (DATEV, RZL) nennt **Konten je Kostenart** ein Konto je 
 <Tip>
 Der Text auf dem Bildschirm nennt DATEV Buchungsstapel-CSV, weil das das Standardprofil in der Demo-Oberfläche ist. Österreichische Rechtsträger mit **RZL-Export aktiviert** oder BMD-Profil `ACP-BMD-AT-EUR-1` (wenn freigegeben) nutzen denselben Vorschau- und Erzeugen-Flow; Dateiname und Spaltenlayout folgen dem Profil-Code des Rechtsträgers.
 
+Die RZL-Datei hat das offizielle RZL-Importformat (Buchungen, Euro-Version). Der Steuercode im Profil ist der RZL-USt-Schlüssel. Von Hand zu buchen sind innergemeinschaftliche Lieferungen und Reverse-Charge-Rechnungen ohne UID-Nummer des Kunden sowie Eingangsrechnungen mit Steuer und Kennzeichen IG, Reverse Charge oder Drittland. Machen Sie vor dem ersten Import mit dem Steuerberater einen Probelauf in RZL.
+
 Rundungsdifferenzen aus brutto erfassten Werkstattpreisen erhalten eine eigene Buchungszeile ohne Umsatzsteuer. Tragen Sie unter **Einstellungen → Finanzen → Buchhaltungsexport** im Profil des Rechtsträgers bei **Rundung** ein **Rundungskonto** ohne automatische Umsatzsteuer ein. RZL und BMD benötigen zusätzlich **Steuercode ohne USt**. Fehlt die Angabe, sind Exportläufe mit betroffenen Rechnungen oder Gutschriften mit dem Grund **Rundungskonto fehlt** gesperrt. Negative Rundungsbeträge werden mit umgekehrter Buchungsseite (Soll/Haben) und ohne Minuszeichen exportiert.
 
 Durchlaufende Posten aus Fahrzeugverkäufen (Geld im Namen und auf Rechnung des Käufers) werden ohne Steuercode auf ein eigenes Konto gebucht. Tragen Sie es im selben Abschnitt als **Konto für durchlaufende Posten** ein. Fehlt es, sind betroffene Belege mit dem Grund **Konto für durchlaufende Posten fehlt** gesperrt.
+
+Die NoVA aus Fahrzeugverkäufen wird ebenso auf ein eigenes Konto gebucht, das **NoVA-Konto**. Fehlt es, sind betroffene Belege mit dem Grund **NoVA-Konto fehlt** gesperrt.
 </Tip>
 
 <Warning>
@@ -94,3 +98,9 @@ Wählen Sie im Exportprofil unter **Kundenzahlungen** bei **Bankzahlungen kommen
 Verrechnungen werden in beiden Fällen gegen das **Verrechnungskonto Guthaben** exportiert. Solange eine Angabe fehlt, ist der Export für Zeiträume mit solchen Vorgängen gesperrt.
 
 Wird eine Zahlung erfasst, nachdem ihr Monat schon exportiert war (zum Beispiel eine Reservierungsanzahlung, die erst beim Verkauf angerechnet wird), bucht der nächste Export sie am Tag der Erfassung. Ein Storno zu einer exportierten Zahlung wird immer geschrieben, auch wenn die Einstellung inzwischen geändert wurde. Eine Zahlung zu einer Rechnung, die kein Kundenkonto mehr bekommen kann, wird weggelassen und gemeldet; buchen Sie diese von Hand.
+
+## Zahlungseingänge, die nicht in der Buchungsdatei stehen
+
+Die Liste **Nicht in der Buchungsdatei** auf der Seite Exportbereitschaft enthält auch Geld, das laut Bank eingegangen ist: **Zahlung auf Altposten** (mit Kunde und alter Belegnummer), **Ignorierter Zahlungseingang** (mit Grund) und **Rest einer Überzahlung**.
+
+Die **Kontrollsumme Bank** zeigt je Bankkonto und Monat: Eingang laut Bank, exportiert, nicht exportiert und Differenz. Eine Differenz sind Eingänge, die noch in keiner Buchungsdatei und nicht in der Liste stehen, zum Beispiel offene Umsätze im Bankabgleich oder Zuordnungen vor dem nächsten Export. **Gesamte Liste (CSV)** enthält alle Posten des Zeitraums samt Kontrollsumme für die Steuerberatung.

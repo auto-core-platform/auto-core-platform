@@ -22,6 +22,7 @@ import type {
   RecordConsentGrantsDto,
   RecordConsentGrantsResponseDto,
 } from './dto/customer-consent-grant.dto.js';
+import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 const FALLBACK_LANGUAGE = 'de';
 
@@ -125,6 +126,7 @@ export class CustomerConsentTemplateGrantService {
       controllerId,
     );
     const customer = await this.loadCustomer(tenantId, customerId);
+    await assertCustomerNotErased(this.prisma, tenantId, customerId);
     const template = await this.publishedTemplate(
       tenantId,
       controllerId,

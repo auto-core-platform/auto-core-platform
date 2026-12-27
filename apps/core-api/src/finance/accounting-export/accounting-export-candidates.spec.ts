@@ -9,20 +9,25 @@ import {
 import {
   buildCreditRows,
   buildInvoiceRows,
+  novaIssue,
   passThroughIssue,
   buildStockAdjustmentRows,
 } from './accounting-export-booking-rows.js';
 import {
+  collectBlockersForInvoice,
   computeSignedTotals,
   loadAccountingExportCandidates,
 } from './accounting-export-candidates.js';
-import { passThroughAllocation } from '../accounting-profile/pass-through-allocation.js';
+import {
+  novaAllocation,
+  passThroughAllocation,
+} from '../accounting-profile/pass-through-allocation.js';
 import { listAccountingExportSites } from './accounting-export-scope.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 import { buildBmdNtcsBookingFields } from './bmd-ntcs-import.serializer.js';
 import { BMD_MTF_PUBLIC_FIELD_NAMES } from './bmd-format.constants.js';
-import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
-import { RZL_BOOKING_COLUMNS } from './rzl-format.constants.js';
+import { buildRzlFibuImportLines } from './rzl-fibu-import.serializer.js';
+import { RZL_FIBU_EURO_PUBLIC_FIELD_NAMES } from './rzl-format.constants.js';
 
 describe('computeSignedTotals', () => {
   const baseRow = (
@@ -443,13 +448,13 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
             if (!rounding || !serializer) return undefined;
             const fields =
               serializer === 'rzl'
-                ? buildRzlFibuImportBookingFields(rounding, configuredCodes)
+                ? buildRzlFibuImportLines([rounding], configuredCodes)[0]
                 : buildBmdNtcsBookingFields(rounding, configuredCodes);
             return fields[names.indexOf(name)];
           };
           const columns: readonly string[] =
             serializer === 'rzl'
-              ? RZL_BOOKING_COLUMNS
+              ? RZL_FIBU_EURO_PUBLIC_FIELD_NAMES
               : BMD_MTF_PUBLIC_FIELD_NAMES;
           return {
             kind,
@@ -469,12 +474,13 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
             },
             code: field(
               columns,
-              serializer === 'rzl' ? 'STEUERCODE' : 'Steuercode',
+              serializer === 'rzl' ? 'USt-Schluessel' : 'Steuercode',
             ),
-            side: field(
-              columns,
-              serializer === 'rzl' ? 'SOLL_HABEN' : 'Sollhabenkennzeichen',
-            ),
+            side:
+              serializer === 'rzl'
+                ? field(columns, 'Sollbetrag') &&
+                  (field(columns, 'Sollbetrag') === '0,00' ? 'H' : 'S')
+                : field(columns, 'Sollhabenkennzeichen'),
             polarity: rounding?.polarity,
           };
         }),
@@ -591,8 +597,8 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
     ]);
   });
 
-  const withPassThrough = () => {
-    const fee = passThroughAllocation(allocation);
+  const withOwnAccountLine = (own = passThroughAllocation) => {
+    const fee = own(allocation);
     const base = baseSnapshot('6.01', '36.07');
     const snapshot = {
       ...base,
@@ -626,17 +632,46 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
     };
   };
 
-  it('AUT-4550: books money paid for the customer to its own account without a tax code', () => {
-    const rows = buildInvoiceRows(withPassThrough(), '2026-10-01', {
-      ...DATEV_ALLOCATION_RULES,
-      passThroughAccount: '1590',
-    });
-    const fee = rows.find((row) => row.revenueAccount === '1590');
-    expect(fee).toMatchObject({ roundingSteuercode: '' });
-    expect(computeSignedTotals(rows).map((row) => row.account)).toEqual([
+  it.each([
+    [
+      'AUT-4550: money paid for the customer',
+      passThroughAllocation,
+      { passThroughAccount: '1590' },
       '1590',
-      '8400',
-    ]);
+    ],
+    ['AUT-4555: NoVA', novaAllocation, { novaAccount: '3540' }, '3540'],
+  ])(
+    '%s books to its own account without a tax code',
+    (_case, own, accounts, account) => {
+      const rows = buildInvoiceRows(withOwnAccountLine(own), '2026-10-01', {
+        ...DATEV_ALLOCATION_RULES,
+        passThroughAccount: '9999',
+        novaAccount: '8888',
+        ...accounts,
+      });
+      const fee = rows.find((row) => row.revenueAccount === account);
+      expect(fee).toMatchObject({ roundingSteuercode: '' });
+      expect(computeSignedTotals(rows).map((row) => row.account)).toEqual([
+        account,
+        '8400',
+      ]);
+    },
+  );
+
+  it('AUT-4555 case 24: blocks an invoice with a NoVA line while the NoVA account is missing', () => {
+    const invoice = {
+      ...withOwnAccountLine(novaAllocation),
+      status: InvoiceStatus.ISSUED,
+      site_id: 'site-1',
+      legal_entity_id: 'le-1',
+      tax_mode: InvoiceTaxMode.STANDARD,
+    };
+    const codes = (rules: typeof DATEV_ALLOCATION_RULES) =>
+      collectBlockersForInvoice(invoice, rules).map((blocker) => blocker.code);
+    expect(codes(DATEV_ALLOCATION_RULES)).toContain('NOVA_ACCOUNT_MISSING');
+    expect(codes({ ...DATEV_ALLOCATION_RULES, novaAccount: '3540' })).toEqual(
+      [],
+    );
   });
 
   it('AUT-4550: names the missing pass-through account in the readiness check', () => {
@@ -648,6 +683,15 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
         ...DATEV_ALLOCATION_RULES,
         passThroughAccount: '1590',
       }),
+    ).toBeNull();
+  });
+
+  it('AUT-4555 case 24: names the missing NoVA account in the readiness check', () => {
+    expect(novaIssue(DATEV_ALLOCATION_RULES)?.code).toBe(
+      'NOVA_ACCOUNT_MISSING',
+    );
+    expect(
+      novaIssue({ ...DATEV_ALLOCATION_RULES, novaAccount: '3540' }),
     ).toBeNull();
   });
 

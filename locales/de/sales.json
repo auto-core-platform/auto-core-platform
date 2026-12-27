@@ -135,7 +135,8 @@
         "totalSavings": "Ersparnis gesamt",
         "total": "Summe",
         "paid": "Bezahlt",
-        "outstanding": "Offen"
+        "outstanding": "Offen",
+        "nova": "NoVA (ohne USt)"
       },
       "vehicle": "Fahrzeug",
       "salesOrder": "Kundenauftrag",

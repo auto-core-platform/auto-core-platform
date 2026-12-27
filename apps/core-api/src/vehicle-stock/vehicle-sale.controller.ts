@@ -20,6 +20,11 @@ import * as Sentry from '@sentry/node';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 import { PdfWorker } from '../common/pdf/index.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+import { VehicleSaleNovaService } from './lines/vehicle-sale-nova.service.js';
+import {
+  SaveVehicleSaleNovaDto,
+  VehicleSaleNovaProposalDto,
+} from './dto/vehicle-sale-nova.dto.js';
 import { VehicleSaleLineService } from './lines/vehicle-sale-line.service.js';
 import {
   CreateVehicleSaleLineDto,
@@ -102,6 +107,7 @@ export class VehicleSaleController {
     private readonly financing: VehicleSaleFinancingService,
     private readonly internalOrders: VehicleSaleInternalOrderService,
     private readonly accessories: VehicleSaleAccessoryService,
+    private readonly nova: VehicleSaleNovaService,
   ) {}
 
   @Post()
@@ -122,6 +128,25 @@ export class VehicleSaleController {
   @Post(':id/lines')
   addLine(@Param('id') id: string, @Body() dto: CreateVehicleSaleLineDto) {
     return this.costVisibility.project(this.lines.add(id, dto));
+  }
+
+  @Get(':id/nova-line')
+  @RequireCapability('nova')
+  @ApiOkResponse({ type: VehicleSaleNovaProposalDto })
+  proposeNova(@Param('id') id: string) {
+    return this.nova.proposal(id);
+  }
+
+  @Put(':id/nova-line')
+  @RequireCapability('nova')
+  saveNova(@Param('id') id: string, @Body() dto: SaveVehicleSaleNovaDto) {
+    return this.costVisibility.project(this.nova.save(id, dto));
+  }
+
+  @Post(':id/nova-line/confirm')
+  @RequireCapability('nova')
+  confirmNova(@Param('id') id: string) {
+    return this.costVisibility.project(this.nova.confirm(id));
   }
 
   @Patch(':id/lines/:lineId')

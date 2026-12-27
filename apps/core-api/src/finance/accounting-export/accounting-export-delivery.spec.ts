@@ -5,7 +5,7 @@ import {
   toCounterBooking,
 } from './accounting-export-delivery.js';
 import { buildBmdNtcsBookingFields } from './bmd-ntcs-import.serializer.js';
-import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
+import { buildRzlFibuImportLines } from './rzl-fibu-import.serializer.js';
 import type {
   AccountingExportBookingRow,
   AccountingExportCandidate,
@@ -97,9 +97,17 @@ describe('accounting export delivery (AUT-4672)', () => {
   it('is written by the RZL and BMD formats like any credit', () => {
     const [counterRow] = toCounterBooking(candidate).rows;
 
-    expect(buildRzlFibuImportBookingFields(counterRow, steuercodes)).toEqual(
-      expect.arrayContaining(['H']),
+    // Debtor line in Haben, counter line in Soll with the tax taken back.
+    const [debtor, revenue] = buildRzlFibuImportLines(
+      [counterRow],
+      steuercodes,
     );
+    expect([debtor[6], debtor[7]]).toEqual(['0,00', '120,00']);
+    expect([revenue[6], revenue[7], revenue[8]]).toEqual([
+      '100,00',
+      '0,00',
+      '-20,00',
+    ]);
     expect(buildBmdNtcsBookingFields(counterRow, steuercodes)).toEqual(
       expect.arrayContaining(['H']),
     );

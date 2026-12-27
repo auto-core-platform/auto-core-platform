@@ -382,6 +382,22 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
     expect(JSON.stringify(listed.body)).not.toContain('1234567');
   });
 
+  it('erases a refilled record again and keeps the first driver record of a loan (AUT-4698)', async () => {
+    await createBooking('RETURNED', -3);
+    await erase().expect(201);
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { first_name: 'Wieder', last_name: 'Da' },
+    });
+
+    await erase().expect(201);
+
+    const listed = await records().expect(200);
+    expect(listed.body.data).toEqual([
+      expect.objectContaining({ firstName: 'Erika', lastName: 'Lenkerin' }),
+    ]);
+  });
+
   it('hides the loan texts of audit rows written before the field policy', async () => {
     const booking = await createBooking('RETURNED', -3);
     const oldRow = { id: booking.id, status: 'RETURNED', notes: SECRET };

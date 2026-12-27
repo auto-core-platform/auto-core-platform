@@ -64,6 +64,7 @@ function erasureStatus(items: Blocker[] = [], overrides: Partial<CustomerErasure
     customerId: 'c1',
     state: items.length > 0 ? 'BLOCKED' : 'ELIGIBLE',
     erased: false,
+    dataReturned: false,
     erasureRequestedAt: null,
     erasureResponseDueAt: null,
     erasureResponseCompletedAt: null,
@@ -117,6 +118,24 @@ describe('CustomerGdprCard', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it('says that an erased record holds data again and still offers the erasure (AUT-4698)', async () => {
+    mockApi([erasureStatus([], { dataReturned: true })])
+    renderCard()
+    openDialog()
+    expect(await screen.findByTestId('gdpr-data-returned')).toHaveProperty(
+      'textContent',
+      'Wieder Daten vorhanden. Bitte erneut löschen.',
+    )
+    expect(await nameField()).toBeTruthy()
+  })
+
+  it('shows no such line for a record that was never erased (AUT-4698)', async () => {
+    renderCard()
+    openDialog()
+    await nameField()
+    expect(screen.queryByTestId('gdpr-data-returned')).toBeNull()
   })
 
   it.each(['SALES', 'ACCOUNTING', 'TECH'] as const)('renders nothing for %s', (role) => {

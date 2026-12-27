@@ -391,7 +391,9 @@ export function useUpdateTyreStorageSettings() {
         },
       ),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: tyreStorageKeys.settings() })
+      // Also the sets: swap days, fee and grace period decide which fees are open.
+      void queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
+      void refreshInfiniteLists(queryClient, tyreStorageKeys.cursorLists())
       void queryClient.invalidateQueries({ queryKey: authSessionKeys.all })
     },
   })

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Pencil, Plus, Trash2, Wrench } from 'lucide-react'
+import { Check, Pencil, Percent, Plus, Trash2, Wrench } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -18,6 +18,8 @@ export type VehicleSaleLineRunContext = {
   openEdit: (lineId: string) => void
   remove: (lineId: string) => void
   createInternalOrder: () => void
+  openAddNova: () => void
+  confirmNova: () => void
 }
 
 type Definition = EntityActionDefinition<VehicleSaleLineActionRecord, VehicleSaleLineRunContext>
@@ -72,5 +74,24 @@ export function createVehicleSaleLineActions(t: TFunction<'vehicleStock'>) {
     icon: Wrench,
     run: (_record, context) => context.createInternalOrder(),
   }
-  return { add, edit, remove, createInternalOrder }
+  // AUT-4555: the NoVA position, and keeping its amount after the sale changed.
+  const addNova: Definition = {
+    ...shared,
+    id: ENTITY_ACTION_IDS.vehicleSaleAddNova,
+    kind: 'dialog',
+    label: t('sale.nova.add'),
+    searchKeywords: 'nova normverbrauchsabgabe',
+    icon: Percent,
+    run: (_record, context) => context.openAddNova(),
+  }
+  const confirmNova: Definition = {
+    ...shared,
+    id: ENTITY_ACTION_IDS.vehicleSaleConfirmNova,
+    kind: 'run',
+    label: t('sale.nova.keep'),
+    searchKeywords: 'nova prüfen check',
+    icon: Check,
+    run: (_record, context) => context.confirmNova(),
+  }
+  return { add, edit, remove, createInternalOrder, addNova, confirmNova }
 }
