@@ -16,6 +16,8 @@ import { CustomerBlockOverrideControl } from "@/components/customers/CustomerBlo
 import { InvoiceNumberSettingsLink } from "./InvoiceNumberSettingsLink"
 import { EditCustomerLink } from "./EditCustomerLink"
 import { UnbilledQuantityNotice } from "./UnbilledQuantityNotice"
+import { UnusualDatesNotice } from "./UnusualDatesNotice"
+import type { unusualInvoiceDates } from "@/lib/invoice-date-plausibility"
 import type { UnbilledLine } from "@/lib/invoice-unbilled-lines"
 
 interface InvoiceFinalizeDialogProps {
@@ -30,6 +32,8 @@ interface InvoiceFinalizeDialogProps {
   onConfirm: () => void
   /** Set when the invoice bills less than the order; confirming then drops the rest. */
   unbilledLines?: UnbilledLine[] | null
+  /** Unusual dates of the draft; confirming the dialog confirms them. */
+  unusualDates?: ReturnType<typeof unusualInvoiceDates>
   customerBlockLevel?: string | null
   customerBlockReason?: string | null
   isOwner?: boolean
@@ -61,6 +65,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
     customerFixPath,
     onConfirm,
     unbilledLines,
+    unusualDates,
     customerBlockLevel,
     customerBlockReason,
     isOwner = false,
@@ -92,6 +97,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
             />
           ) : null}
           {unbilledLines ? <UnbilledQuantityNotice lines={unbilledLines} /> : null}
+          <UnusualDatesNotice dates={unusualDates} />
           {errorMessage ? (
             <p className="text-sm text-destructive" role="alert">
               {errorMessage}

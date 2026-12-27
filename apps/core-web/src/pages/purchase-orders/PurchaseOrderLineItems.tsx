@@ -21,10 +21,11 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { BilledGoodsComplaintDialog } from "./BilledGoodsComplaint";
 import { PurchaseOrderLineCards } from "./PurchaseOrderLineCards";
 import {
-  DeleteItemButton,
   ItemNameCell,
+  LineRemoveAction,
   LineSku,
   QuantityCell,
+  useCancellableLines,
   useLineLabels,
   useReceiptedItemIds,
   type LineViewProps,
@@ -36,7 +37,7 @@ import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total"
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
-function LineItemRow({ orderId, item, highlighted, popped, editing, editable, onDelete, hasReceipts }: LineViewProps) {
+function LineItemRow({ orderId, item, highlighted, popped, editing, editable, onDelete, hasReceipts, cancellation, sentJobLine }: LineViewProps) {
   const { sku, name, isReceived } = useLineLabels(item);
 
   return (
@@ -73,7 +74,9 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
         {formatLineTotal(purchaseOrderLineTotal(item))}
       </TableCell>
       <TableCell className="text-right">
-        <DeleteItemButton
+        <LineRemoveAction
+          cancellation={cancellation}
+          sentJobLine={sentJobLine}
           itemId={item.id}
           label={`${sku} ${name}`}
           disabled={isReceived || !editable || hasReplacement(item)}
@@ -102,6 +105,7 @@ export function LineItemsTable({
   const deleteItem = useDeletePOItem();
   const isMobile = useIsMobile();
   const receiptedItemIds = useReceiptedItemIds(po.id);
+  const cancellationOf = useCancellableLines(po);
 
   const deleteLine = (input: { orderId: string; itemId: string; complaintForBilledGoods?: boolean }) => {
     deleteItem.mutate(input, {
@@ -152,6 +156,7 @@ export function LineItemsTable({
         editable={editable}
         onDelete={handleDeleteItem}
         receiptedItemIds={receiptedItemIds}
+        cancellationOf={cancellationOf}
       />
       {complaintDialog}
       </>
@@ -193,6 +198,7 @@ export function LineItemsTable({
               editable={editable}
               onDelete={handleDeleteItem}
               hasReceipts={receiptedItemIds.has(item.id)}
+              {...cancellationOf(item)}
             />
           ))}
         </TableBody>

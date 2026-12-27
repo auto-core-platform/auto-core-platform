@@ -36,6 +36,7 @@ import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
+import { CustomerFreeInvoiceLink } from './CustomerFreeInvoiceLink'
 import { CustomerMergeDialog } from './merge/CustomerMergeDialog'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 import { DunningRecordSection } from '@/components/finance/dunning/record-section'
@@ -137,6 +138,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
               ) : null}
               <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
               {newSalesOrder}
+              <CustomerFreeInvoiceLink customerId={customer.id} />
               <RegistryActionButton
                 variant='secondary'
                 className='max-sm:min-h-11'

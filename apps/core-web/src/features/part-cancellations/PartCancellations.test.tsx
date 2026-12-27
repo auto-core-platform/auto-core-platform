@@ -47,6 +47,7 @@ const entry = (patch: Partial<PartCancellation> = {}): PartCancellation => ({
   requestedAt: null,
   costAmount: null,
   costNote: null,
+  reason: null,
   ...patch,
 })
 

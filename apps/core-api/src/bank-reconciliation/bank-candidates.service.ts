@@ -46,7 +46,8 @@ function wordWhere(word: string, tenantId: string): Prisma.InvoiceWhereInput {
         return [
           { invoice_number: number },
           { workshop_order: { is: order } },
-          { sales_order: { is: order } },
+          // AUT-3333: not the hidden order of a free invoice.
+          { sales_order: { is: { ...order, invoice_only: false } } },
         ];
       }),
       {

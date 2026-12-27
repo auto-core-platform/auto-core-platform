@@ -1,4 +1,10 @@
-import { IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -32,6 +38,14 @@ export class UpdatePurchaseOrderDto {
   @ValidateIf((_, value) => value !== null)
   @IsCalendarDate('DATE_INVALID')
   expectedDeliveryDate?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmDeliveryDate?: boolean;
 
   @ApiPropertyOptional({
     description:

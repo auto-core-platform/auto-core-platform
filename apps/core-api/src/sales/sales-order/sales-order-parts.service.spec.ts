@@ -39,7 +39,11 @@ describe('SalesOrderPartsService (AUT-3362)', () => {
       },
       select: { site_id: true },
     });
-    expect(findAll).toHaveBeenCalledWith({ search: 'OIL', pageSize: 10 });
+    expect(findAll).toHaveBeenCalledWith({
+      search: 'OIL',
+      pageSize: 10,
+      withSuccessors: true,
+    });
     expect(searchedAt).toEqual(['site-b']);
     expect(getExplicitSiteId()).toBeUndefined();
   });

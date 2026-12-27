@@ -10,7 +10,7 @@ import { InvoiceDiscardDraftButton } from "./InvoiceDiscardDraftButton"
 import { InvoiceFinalizeButton } from "./InvoiceFinalizeButton"
 
 export interface InvoiceDraftActionsProps {
-  invoice: Pick<Invoice, "id" | "status" | "invoice_number" | "draft_number" | "sales_order_id">
+  invoice: Pick<Invoice, "id" | "status" | "invoice_number" | "draft_number" | "sales_order_id" | "sales_order">
   access: Access
   saveStatus: DocumentSaveStatus
   salesOrderStatus: SalesOrderStatus | undefined

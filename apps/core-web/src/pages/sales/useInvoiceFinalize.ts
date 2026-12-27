@@ -31,6 +31,8 @@ interface UseInvoiceFinalizeOptions {
   autosave: DraftAutosave
   buildPayload: () => CreateInvoicePayload | null
   updateInvoiceMutation: UpdateInvoiceMutation
+  /** AUT-3328: the dialog names unusual dates, so confirming it confirms them. */
+  confirmUnusualDates?: boolean
 }
 
 /** AUT-2376: names the invoice line that lacks an accounting mapping for its tax rate. */
@@ -47,12 +49,14 @@ function finalizeInput(
   invoiceId: string,
   overrideReason: string | null,
   dropUnbilledQuantity: boolean,
+  confirmUnusualDates: boolean,
 ): FinalizeInvoiceInput {
-  if (overrideReason === null && !dropUnbilledQuantity) return invoiceId
+  if (overrideReason === null && !dropUnbilledQuantity && !confirmUnusualDates) return invoiceId
   return {
     invoiceId,
     ...(overrideReason === null ? {} : { overrideCustomerBlock: true, blockOverrideReason: overrideReason }),
     ...(dropUnbilledQuantity ? { dropUnbilledQuantity } : {}),
+    ...(confirmUnusualDates ? { confirmUnusualDates } : {}),
   }
 }
 
@@ -63,6 +67,7 @@ export function useInvoiceFinalize({
   autosave,
   buildPayload,
   updateInvoiceMutation,
+  confirmUnusualDates = false,
 }: UseInvoiceFinalizeOptions) {
   const { t } = useTranslation("sales")
   const navigate = useNavigate()
@@ -156,7 +161,7 @@ export function useInvoiceFinalize({
       })
 
       const finalized = await finalizeInvoiceMutation.mutateAsync(
-        finalizeInput(invoiceId, overrideEnabled ? overrideReason.trim() : null, unbilledLines !== null),
+        finalizeInput(invoiceId, overrideEnabled ? overrideReason.trim() : null, unbilledLines !== null, confirmUnusualDates),
       )
       assertFinalizedInvoice(finalized)
 

@@ -825,6 +825,10 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_CLOSINGS_NOT_TRANSFERRED": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_NAME_TAKEN": {
       "public": true,
       "params": []
@@ -3506,6 +3510,17 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DATES_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "INVOICE_DISCOUNT_INVALID": {
       "public": true,
       "params": []
@@ -4740,6 +4755,13 @@
       "public": false,
       "params": []
     },
+    "PAYMENT_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "paymentWarnings"
+      ]
+    },
     "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -4995,6 +5017,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DELIVERY_BEFORE_ORDER_DATE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DELIVERY_TOO_FAR_AHEAD": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_LOCKED": {
       "public": true,
       "params": []
@@ -5201,6 +5231,19 @@
     "PURCHASE_ORDER_ITEM_REPLACED": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_ITEM_RESERVED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "quantity"
+      ]
+    },
+    "PURCHASE_ORDER_ITEM_RESERVED_SENT": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
     },
     "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
       "public": true,
@@ -6002,6 +6045,20 @@
       "public": true,
       "params": []
     },
+    "SETTLEMENT_RECEIPT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
+    "SETTLEMENT_RECEIPT_NUMBER_REQUIRED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "SHORTAGE_ALREADY_ORDERED": {
       "public": true,
       "params": [
@@ -6491,7 +6548,10 @@
     },
     "TRANSFER_DATE_IN_FUTURE": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "TRANSFER_PAYMENT_NOT_REVERSIBLE": {
       "public": true,

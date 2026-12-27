@@ -48,13 +48,13 @@ export interface ReceiveLinesProps {
 }
 
 /** SKU (never broken mid-token), name, job link and receive target of one line. No link to the part here. */
-function ReceiveLineInfo({ item, full, warehouseName, needsWarehouse }: Pick<ReceiveLinesProps, "warehouseName" | "needsWarehouse"> & { item: PurchaseOrderItem; full: boolean }) {
+function ReceiveLineInfo({ item, full, quantity, warehouseName, needsWarehouse }: Pick<ReceiveLinesProps, "warehouseName" | "needsWarehouse"> & { item: PurchaseOrderItem; full: boolean; quantity: number | undefined }) {
   return (
     <>
       <div className="whitespace-nowrap font-medium">{item.catalog_item?.sku}</div>
       <div className="text-sm text-muted-foreground">{item.catalog_item?.name}</div>
       <LineJobTarget item={item} />
-      <ReceiveTarget item={item} surplusOnly={full} warehouseName={warehouseName} needsWarehouse={needsWarehouse} />
+      <ReceiveTarget item={item} surplusOnly={full} quantity={quantity} warehouseName={warehouseName} needsWarehouse={needsWarehouse} />
     </>
   );
 }
@@ -153,7 +153,7 @@ function ReceiveLineTable(props: ReceiveLinesProps & { showFull: boolean }) {
           <Fragment key={item.id}>
             <TableRow>
               <TableCell>
-                <ReceiveLineInfo item={item} full={full} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
+                <ReceiveLineInfo item={item} full={full} quantity={props.quantities[item.id]} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
               </TableCell>
               <TableCell className="text-right">{formatQuantity(remaining)}</TableCell>
               <TableCell>
@@ -188,7 +188,7 @@ function ReceiveLineCards(props: ReceiveLinesProps & { showFull: boolean }) {
     <ul data-testid="receive-line-cards" className="divide-y rounded-md border">
       {shownLines(props).map((line) => { const { item, full, remaining, excess } = line; return (
         <li key={item.id} className="space-y-2 p-3">
-          <ReceiveLineInfo item={item} full={full} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
+          <ReceiveLineInfo item={item} full={full} quantity={props.quantities[item.id]} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
           <div className="text-sm text-muted-foreground">
             {t("columns.remaining")}: <span className="font-medium text-foreground">{formatQuantity(remaining)}</span>
           </div>

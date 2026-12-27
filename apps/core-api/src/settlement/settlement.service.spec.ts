@@ -862,7 +862,11 @@ describe('SettlementService', () => {
           payments: [],
         }),
       },
-      payment: { findFirst: jest.fn().mockResolvedValue(null), create },
+      payment: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+        create,
+      },
       fiscalReceipt: { findFirst: jest.fn().mockResolvedValue(null), create },
     });
     const invoiceRow = (status: string) => ({
@@ -878,6 +882,7 @@ describe('SettlementService', () => {
       total_gross: new Prisma.Decimal('120.00'),
       currency: 'EUR',
       date: new Date('2026-11-30T10:00:00.000Z'),
+      date_day: new Date('2026-11-30'),
       snapshot: buildSettlementSnapshot(invoiceId),
       credit_notes: [],
       payments: [],

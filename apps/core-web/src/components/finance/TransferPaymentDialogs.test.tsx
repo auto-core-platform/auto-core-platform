@@ -67,3 +67,54 @@ describe('RecordTransferDialog double submit (AUT-4218)', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 })
+
+describe('RecordTransferDialog date rules (AUT-3327)', () => {
+  const sent = () =>
+    vi.mocked(fetchWithAuth).mock.calls.map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+  const asksThenBooks = () =>
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ code: 'PAYMENT_CONFIRMATION_REQUIRED', paymentWarnings: [{ kind: 'OLD_DATE' }] }),
+          { status: 409 },
+        ),
+      )
+      .mockImplementation(async () => new Response('{}', { status: 201 }))
+
+  it('WHEN the date is in the future THEN the field says so and nothing can be sent', () => {
+    const button = open(vi.fn())
+    const date = screen.getByPlaceholderText('TT.MM.JJJJ')
+
+    fireEvent.change(date, { target: { value: `31.12.${new Date().getFullYear() + 1}` } })
+
+    expect(screen.getByTestId('field-error')).toHaveTextContent('Das Datum darf nicht in der Zukunft liegen.')
+    expect(date).toHaveAttribute('aria-invalid', 'true')
+    expect(button).toBeDisabled()
+  })
+
+  it('WHEN the API asks back THEN confirming books the same request with confirmWarnings', async () => {
+    asksThenBooks()
+    const onOpenChange = vi.fn()
+
+    fireEvent.click(open(onOpenChange))
+    await screen.findByText(deFinance.settlement.check.oldDate)
+    fireEvent.click(screen.getByRole('button', { name: deFinance.settlement.check.confirm }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    const [first, second] = sent()
+    expect(first).not.toHaveProperty('confirmWarnings')
+    expect(second).toEqual({ ...first, confirmWarnings: true })
+  })
+
+  it('WHEN the question is dismissed THEN nothing more is sent and the dialog stays', async () => {
+    asksThenBooks()
+    const onOpenChange = vi.fn()
+
+    fireEvent.click(open(onOpenChange))
+    fireEvent.click(await screen.findByRole('button', { name: deFinance.settlement.check.back }))
+
+    await waitFor(() => expect(screen.queryByText(deFinance.settlement.check.title)).not.toBeInTheDocument())
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})

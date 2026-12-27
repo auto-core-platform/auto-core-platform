@@ -13,6 +13,7 @@ import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js'
 import {
   INVOICE_CURSOR_ENDPOINT,
   buildInvoiceListWhere,
+  findInvoiceIdsByCompactNumber,
   findInvoiceIdsWithBalance,
   invoiceListNeedsBalance,
   invoiceListFilterContext,
@@ -37,17 +38,31 @@ export class InvoiceListService {
     return { AND: [where, await this.readScope.siteWhere()] };
   }
 
+  /** The list filter of the query, limited to the authorized sites. */
+  private async listWhere(
+    tx: Parameters<typeof findInvoiceIdsByCompactNumber>[0],
+    tenantId: string,
+    query: InvoiceListQuery,
+  ): Promise<Prisma.InvoiceWhereInput> {
+    const balanceIds = invoiceListNeedsBalance(query)
+      ? await findInvoiceIdsWithBalance(tx, tenantId)
+      : [];
+    const numberIds = await findInvoiceIdsByCompactNumber(
+      tx,
+      tenantId,
+      query.search,
+    );
+    return this.withAuthorizedSites(
+      buildInvoiceListWhere(tenantId, query, new Date(), balanceIds, numberIds),
+    );
+  }
+
   findAllWithCursor(query: InvoiceListQuery, scopeContextHeader?: string) {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'SalesController.findAll', scope: 'tenant' },
       async ({ tx, tenantId, siteId, scopeContextDigest }) => {
-        const balanceIds = invoiceListNeedsBalance(query)
-          ? await findInvoiceIdsWithBalance(tx, tenantId)
-          : [];
-        const baseWhere = await this.withAuthorizedSites(
-          buildInvoiceListWhere(tenantId, query, new Date(), balanceIds),
-        );
+        const baseWhere = await this.listWhere(tx, tenantId, query);
         const { field, direction, config } = resolveInvoiceCursorSort(
           query.sortField,
           query.sortDirection,
@@ -77,7 +92,9 @@ export class InvoiceListService {
                   items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
                   vehicle: true,
                   site: { select: { name: true } },
-                  sales_order: { select: { order_number: true } },
+                  sales_order: {
+                    select: { order_number: true, invoice_only: true },
+                  },
                   workshop_order: { select: { order_number: true } },
                   credit_notes,
                   payments,
@@ -102,19 +119,7 @@ export class InvoiceListService {
       scopeContextHeader,
       { id: 'SalesController.cappedCount', scope: 'tenant' },
       async ({ tx, tenantId }) =>
-        cappedInvoiceListCount(
-          tx,
-          await this.withAuthorizedSites(
-            buildInvoiceListWhere(
-              tenantId,
-              query,
-              new Date(),
-              invoiceListNeedsBalance(query)
-                ? await findInvoiceIdsWithBalance(tx, tenantId)
-                : [],
-            ),
-          ),
-        ),
+        cappedInvoiceListCount(tx, await this.listWhere(tx, tenantId, query)),
     );
   }
 
@@ -123,19 +128,13 @@ export class InvoiceListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'SalesController.aggregate', scope: 'tenant' },
-      async ({ tx, tenantId }) => {
-        const balanceIds = invoiceListNeedsBalance(query)
-          ? await findInvoiceIdsWithBalance(tx, tenantId)
-          : [];
-        return aggregateInvoices(
+      async ({ tx, tenantId }) =>
+        aggregateInvoices(
           await tx.invoice.findMany({
-            where: await this.withAuthorizedSites(
-              buildInvoiceListWhere(tenantId, query, new Date(), balanceIds),
-            ),
+            where: await this.listWhere(tx, tenantId, query),
             select: { status: true, ...invoiceBalanceSelect(tenantId) },
           }),
-        );
-      },
+        ),
     );
   }
 }
