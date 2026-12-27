@@ -1484,7 +1484,17 @@
   },
   "priceMargin": {
     "figures": "Markup {{markup}} · Margin {{margin}}",
-    "belowCost": "Retail price is below cost."
+    "belowCost": "Retail price is below cost.",
+    "onCost": "Purchase price: {{figures}}",
+    "onAverage": "Average: {{figures}}",
+    "belowAverage": "Retail price is below the average cost."
+  },
+  "costSummary": {
+    "average": "Average cost",
+    "lastPurchase": "Last purchase price",
+    "stockValue": "Stock value",
+    "marginAverage": "Margin (average)",
+    "marginCost": "Margin (purchase)"
   },
   "retailSuggestion": {
     "text": "Net price by rule “{{rule}}”: {{price}}",

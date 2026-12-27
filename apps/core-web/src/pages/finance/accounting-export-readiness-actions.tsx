@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { AccountingExportBlockerCode } from '@/api/useAccountingExportReadiness'
 import { can } from '@/access/access'
-import { PASS_THROUGH_ACCOUNT_FIELD_ID, ROUNDING_ACCOUNT_FIELD_ID } from '@/components/settings/rounding-account-anchor'
+import { NOVA_ACCOUNT_FIELD_ID, PASS_THROUGH_ACCOUNT_FIELD_ID, ROUNDING_ACCOUNT_FIELD_ID } from '@/components/settings/rounding-account-anchor'
 import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
@@ -23,6 +23,7 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   ACCOUNTING_MAPPING_INCOMPLETE: 'settings',
   ROUNDING_ACCOUNT_MISSING: 'settings',
   PASS_THROUGH_ACCOUNT_MISSING: 'settings',
+  NOVA_ACCOUNT_MISSING: 'settings',
   MISSING_OWNERSHIP_EVIDENCE: 'document',
   CANCELLED_DOCUMENT: 'none',
   INACTIVE_SITE_BLOCKED: 'document',
@@ -49,6 +50,7 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
 const PROFILE_FIELD_BY_CODE: Partial<Record<AccountingExportBlockerCode, string>> = {
   ROUNDING_ACCOUNT_MISSING: ROUNDING_ACCOUNT_FIELD_ID,
   PASS_THROUGH_ACCOUNT_MISSING: PASS_THROUGH_ACCOUNT_FIELD_ID,
+  NOVA_ACCOUNT_MISSING: NOVA_ACCOUNT_FIELD_ID,
 }
 
 const settingsHref = (legalEntityId: string, code: AccountingExportBlockerCode) =>
@@ -69,6 +71,7 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
       ACCOUNTING_MAPPING_INCOMPLETE: t('accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE'),
       ROUNDING_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.ROUNDING_ACCOUNT_MISSING'),
       PASS_THROUGH_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.PASS_THROUGH_ACCOUNT_MISSING'),
+      NOVA_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.NOVA_ACCOUNT_MISSING'),
       MISSING_OWNERSHIP_EVIDENCE: t('accountingExportReadiness.whatToDo.MISSING_OWNERSHIP_EVIDENCE'),
       CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
       INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),

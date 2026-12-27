@@ -731,5 +731,20 @@ describe('useTaskLifecycle', () => {
       expect(toast.error).toHaveBeenCalledWith(notesFailed)
       expect(toast.success).not.toHaveBeenCalled()
     })
+
+    it.each(actions)('$name offline says that there is no network (AUT-3198)', async ({ mutate, open, run }) => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      mockFlushPendingNotes.mockResolvedValue(false)
+      const { result } = setupHook()
+      act(() => open(result.current))
+
+      await act(async () => {
+        await run(result.current)
+      })
+
+      expect(mutate).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith('Kein Netz. Nicht gespeichert, bitte erneut versuchen.')
+      vi.restoreAllMocks()
+    })
   })
 })

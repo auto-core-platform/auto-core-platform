@@ -7646,6 +7646,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/nova-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_proposeNova"];
+        put: operations["VehicleSaleController_saveNova"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/nova-line/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_confirmNova"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales/{id}/lines/{lineId}": {
         parameters: {
             query?: never;
@@ -16784,6 +16816,21 @@ export interface components {
             /** @description Available quantity at the active site */
             quantity_available: number;
         };
+        InventoryLastPurchaseDto: {
+            /** @example 30.0000 */
+            unit_cost: string;
+            /** Format: date-time */
+            booked_at: string;
+        };
+        InventoryCostSummaryDto: {
+            /** @example 25.0000 */
+            average_unit_cost: string | null;
+            /** @description Valued quantity of the legal entity */
+            valued_quantity: string;
+            /** @example 250.00 */
+            stock_value: string | null;
+            last_purchase: components["schemas"]["InventoryLastPurchaseDto"] | null;
+        };
         InventoryItemDetailResponseDto: {
             id: string;
             /** @description Deactivated part */
@@ -16836,6 +16883,8 @@ export interface components {
             oem_numbers: string[];
             /** @description True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554). */
             unit_locked: boolean;
+            /** @description Purchase figures of the active legal entity; only with vehicle_stock.cost.read */
+            cost_summary?: components["schemas"]["InventoryCostSummaryDto"];
         };
         ReceiveInventoryStockDto: {
             /** Format: uuid */
@@ -18621,6 +18670,8 @@ export interface components {
             roundingAccount?: string | null;
             /** @description Account for money paid in the name of the customer (AUT-4550), booked without a tax code. No default. */
             passThroughAccount?: string | null;
+            /** @description Account for NoVA on vehicle sales. */
+            novaAccount?: string | null;
             /** @description Non-VAT posting code for document rounding in RZL or BMD. */
             roundingSteuercode?: string | null;
             /** @description Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default. */
@@ -19797,6 +19848,11 @@ export interface components {
              * @example 180.00
              */
             pass_through_total?: string;
+            /**
+             * @description NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue.
+             * @example 1210.00
+             */
+            nova_total?: string;
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
             tax_case?: components["schemas"]["InvoiceTaxCase"];
@@ -19986,6 +20042,11 @@ export interface components {
              * @example 180.00
              */
             pass_through_total?: string;
+            /**
+             * @description NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue.
+             * @example 1210.00
+             */
+            nova_total?: string;
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
             tax_case?: components["schemas"]["InvoiceTaxCase"];
@@ -20161,6 +20222,11 @@ export interface components {
              * @example 180.00
              */
             pass_through_total?: string;
+            /**
+             * @description NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue.
+             * @example 1210.00
+             */
+            nova_total?: string;
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
             tax_case?: components["schemas"]["InvoiceTaxCase"];
@@ -22015,7 +22081,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -22044,7 +22110,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
             /** @description Invoice lines without a frozen account; an account can be added. */
             lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
@@ -27487,6 +27553,43 @@ export interface components {
              */
             discount_target_line_id?: string;
         };
+        VehicleSaleNovaPaidDto: {
+            /** Format: date */
+            paid_on: string | null;
+            amount: string | null;
+        };
+        VehicleSaleNovaProposalDto: {
+            /** @description Net of car and accessories after discounts. */
+            net_price: string;
+            /** Format: date */
+            tax_date: string;
+            co2_g_km: number | null;
+            /** Format: date */
+            contract_date: string | null;
+            paid: components["schemas"]["VehicleSaleNovaPaidDto"] | null;
+        };
+        SaveVehicleSaleNovaDto: {
+            /** @enum {string} */
+            source: "CALCULATOR" | "MANUAL";
+            /** @description CALCULATOR: net tax base. */
+            net_price?: number;
+            /**
+             * Format: date
+             * @description CALCULATOR: tax day.
+             */
+            tax_date?: string;
+            /**
+             * Format: date
+             * @description CALCULATOR: day of the written contract (§ 6 Abs. 7 NoVAG).
+             */
+            contract_date?: string;
+            /** @description MANUAL: the amount; 0 is allowed. */
+            amount?: number;
+            /** @description MANUAL: where the amount comes from. */
+            source_text?: string;
+            /** @description Required when the car already counts as NoVA paid. */
+            paid_reason?: string;
+        };
         PatchVehicleSaleLineDto: {
             /**
              * @description PASS_THROUGH: money paid in the name of the customer, only for registration fee and other.
@@ -28542,6 +28645,8 @@ export interface components {
             taskStatus: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             orderId: string;
             orderNumber: string;
+            /** @description Name of the order site; null when the mechanic has only one site. */
+            siteName?: string | null;
             reportedComplaint?: string | null;
             vehicle: components["schemas"]["MechanicVehicleDto"];
             bay?: components["schemas"]["MechanicBayDto"] | null;
@@ -28570,8 +28675,33 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        MechanicPlannedOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            vehicle: components["schemas"]["MechanicVehicleDto"];
+            bay?: components["schemas"]["MechanicBayDto"] | null;
+            /** @description Planned calendar day (YYYY-MM-DD). */
+            day: string;
+            isToday: boolean;
+            /** @description Appointment start (ISO instant). */
+            startAt?: string | null;
+            /** @description False while the order is still SCHEDULED. */
+            carArrived: boolean;
+            taskTitles: string[];
+        };
+        MechanicDoneTaskDto: {
+            taskId: string;
+            taskTitle: string;
+            orderNumber: string;
+            vehicle: components["schemas"]["MechanicVehicleDto"];
+            /** @description Minutes the requesting mechanic booked on the task. */
+            bookedMinutes: number;
+        };
         MechanicQueueResponseDto: {
             data: components["schemas"]["MechanicQueueItemDto"][];
+            /** @description Own orders for today and the next working day that are not in the queue. */
+            planned: components["schemas"]["MechanicPlannedOrderDto"][];
+            doneToday: components["schemas"]["MechanicDoneTaskDto"][];
         };
         MechanicRunningTaskDto: {
             taskId: string;
@@ -28635,6 +28765,8 @@ export interface components {
             mechanicNotes?: string | null;
             orderId: string;
             orderNumber: string;
+            /** @description Name of the order site; null when the mechanic has only one site. */
+            siteName?: string | null;
             reportedComplaint?: string | null;
             odometer: number | null;
             /**
@@ -44742,7 +44874,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -51521,6 +51653,69 @@ export interface operations {
                 "application/json": components["schemas"]["CreateVehicleSaleLineDto"];
             };
         };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_proposeNova: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleNovaProposalDto"];
+                };
+            };
+        };
+    };
+    VehicleSaleController_saveNova: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveVehicleSaleNovaDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_confirmNova: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {

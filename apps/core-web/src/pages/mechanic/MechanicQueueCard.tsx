@@ -170,6 +170,11 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
             </div>
             <PauseReasonLine item={item} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {item.siteName ? (
+                <span className="break-words font-medium text-foreground">
+                  {t('mechanic.siteName', { name: item.siteName })}
+                </span>
+              ) : null}
               <span className="whitespace-nowrap">{item.orderNumber}</span>
               <span className="whitespace-nowrap">{item.vehicle.plate ?? t('mechanic.queue.noPlate')}</span>
               <span>{formatVehicle(item)}</span>

@@ -250,6 +250,83 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(task.taskStatus).toBe('NOT_STARTED');
   });
 
+  it('GET /queue lists a SCHEDULED order as planned and a completed task under done today (AUT-3205)', async () => {
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+    });
+    const now = new Date();
+    const scheduled = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        order_number: `WO-PLAN-${Date.now()}`,
+        customer_id: order.customer_id,
+        vehicle_id: order.vehicle_id,
+        mechanic_id: mechanicId,
+        odometer: 80000,
+        fuel_level: 60,
+        status: 'SCHEDULED',
+        scheduled_start_at: now,
+      },
+    });
+    await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: scheduled.id,
+        title: 'Planned Service',
+      },
+    });
+    const done = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        title: 'Finished Check',
+        status: 'DONE',
+        sequence: 9,
+      },
+    });
+    await prisma.laborEntry.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: done.id,
+        employee_id: mechanicId,
+        started_at: new Date(now.getTime() - 30 * 60_000),
+        ended_at: now,
+      },
+    });
+
+    try {
+      const res = await request(app.getHttpServer())
+        .get('/api/mechanic/queue')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      expect(res.body.planned).toEqual([
+        expect.objectContaining({
+          orderId: scheduled.id,
+          isToday: true,
+          carArrived: false,
+          taskTitles: ['Planned Service'],
+        }),
+      ]);
+      expect(res.body.doneToday).toEqual([
+        expect.objectContaining({ taskId: done.id, bookedMinutes: 30 }),
+      ]);
+      expect(JSON.stringify(res.body)).not.toContain('MechCustomer');
+    } finally {
+      await prisma.laborEntry.deleteMany({
+        where: { tenant_id: tenantId, workshop_task_id: done.id },
+      });
+      await prisma.workshopTask.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          OR: [{ id: done.id }, { workshop_order_id: scheduled.id }],
+        },
+      });
+      await prisma.workshopOrder.delete({ where: { id: scheduled.id } });
+    }
+  });
+
   it('GET /tasks/:taskId projects the assigned task and rejects an unassigned task for the same technician', async () => {
     const res = await request(app.getHttpServer())
       .get(`/api/mechanic/tasks/${taskId}`)
@@ -2448,6 +2525,70 @@ describe('Mechanic Execution Engine (e2e)', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
       expect(complete.body.taskStatus).toBe('DONE');
+    });
+
+    it('names the site and lists the active site first only with a second membership (AUT-3193)', async () => {
+      const mainTaskId = await runWithTenantContext(tenantId, async () => {
+        const source = await basePrisma.workshopTask.findFirstOrThrow({
+          where: { id: otherSiteTaskId, tenant_id: tenantId },
+          select: { workshop_order: true },
+        });
+        const order = await basePrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: mainSiteId,
+            order_number: `WO-SITE-A-${Date.now()}`,
+            customer_id: source.workshop_order.customer_id,
+            vehicle_id: source.workshop_order.vehicle_id,
+            mechanic_id: mechanicId,
+            odometer: 1000,
+            fuel_level: 50,
+            status: 'INTAKE',
+          },
+        });
+        const task = await basePrisma.workshopTask.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: order.id,
+            title: 'Active site task',
+            sequence: 1,
+            status: 'NOT_STARTED',
+          },
+        });
+        return task.id;
+      });
+      const readQueue = async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/mechanic/queue')
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        return res.body.data as { taskId: string; siteName: string | null }[];
+      };
+      const setOtherMembership = (isActive: boolean) =>
+        runWithTenantContext(tenantId, async () => {
+          await basePrisma.siteMembership.update({
+            where: { id: otherSiteMembershipId },
+            data: { is_active: isActive },
+          });
+        });
+
+      await setOtherMembership(true);
+      const both = await readQueue();
+      const ids = both.map((item) => item.taskId);
+      expect(ids.indexOf(mainTaskId)).toBeLessThan(
+        ids.indexOf(otherSiteTaskId),
+      );
+      expect(
+        both.find((item) => item.taskId === otherSiteTaskId)?.siteName,
+      ).toBe('Second site');
+      const detail = await get(otherSiteTaskId).expect(200);
+      expect(detail.body.siteName).toBe('Second site');
+
+      await setOtherMembership(false);
+      const single = await readQueue();
+      expect(single.every((item) => item.siteName === null)).toBe(true);
+      expect((await get(mainTaskId).expect(200)).body.siteName).toBeNull();
+      await setOtherMembership(true);
     });
 
     it('answers 404 for a task at a member site that is assigned to another technician', async () => {

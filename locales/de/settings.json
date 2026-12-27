@@ -2408,7 +2408,8 @@
         "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
         "accountLabel": "Rundungskonto",
         "steuercodeLabel": "Steuercode ohne USt",
-        "passThroughLabel": "Konto für durchlaufende Posten"
+        "passThroughLabel": "Konto für durchlaufende Posten",
+        "novaLabel": "NoVA-Konto"
       },
       "vehicleAccounts": {
         "title": "Fahrzeugkonten",
@@ -2635,7 +2636,8 @@
       "sites": "Standorteinstellungen öffnen",
       "default": "Einstellungen öffnen",
       "roundingAccount": "Rundungskonto eintragen",
-      "passThroughAccount": "Konto für durchlaufende Posten eintragen"
+      "passThroughAccount": "Konto für durchlaufende Posten eintragen",
+      "novaAccount": "NoVA-Konto eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {

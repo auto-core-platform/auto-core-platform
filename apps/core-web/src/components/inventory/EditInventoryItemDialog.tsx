@@ -8,6 +8,7 @@ import { useSaveItemEdit } from './useSaveItemEdit'
 import { CorePartFields, readCoreCharge } from './CorePartFields'
 import { RetailSuggestion } from '@/components/inventory/RetailSuggestion'
 import { PriceMarginHint } from '@/components/inventory/PriceMarginHint'
+import { stockAverageOf } from './stock-average'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
 import { RevenueGroupSelect } from '@/components/inventory/RevenueGroupSelect'
@@ -157,7 +158,7 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
         </div>
         <StockLevelFields idPrefix="edit" draft={values} errors={stockLevel.errors} onChange={(field, next) => set(field, next)} />
         <CorePartFields values={values} onChange={(field, next) => set(field, next)} />
-        <PriceMarginHint costText={values.cost} retailText={values.retail} />
+        <PriceMarginHint costText={values.cost} retailText={values.retail} averageCost={stockAverageOf(item.cost_summary)} />
         <RetailSuggestion
           costText={values.cost === base.cost ? '' : values.cost}
           brandId={values.brandId}

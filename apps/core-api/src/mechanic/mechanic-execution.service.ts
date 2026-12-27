@@ -53,12 +53,14 @@ import {
   mechanicSiteWhere,
 } from './mechanic-task-access.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
+import { loadMechanicDayOverview } from './mechanic-day-overview.js';
 import {
   ACTIVE_OR_BLOCKED_STATUSES,
   QUEUE_ORDER_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
   sortMechanicQueueItems,
+  putActiveSiteFirst,
   mapToMechanicTaskDetail,
   sumLaborMinutes,
   type RunningTaskRecord,
@@ -120,6 +122,8 @@ export class MechanicExecutionService {
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    // AUT-3193: with several member sites every task names its site; with one nothing changes.
+    const multiSite = memberSiteIds.length > 1;
 
     // One findMany — no secondary row-level lookups (ADR-0014 §3.2 constraint).
     const tasks = await this.prisma.workshopTask.findMany({
@@ -153,7 +157,9 @@ export class MechanicExecutionService {
             vehicle: true,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
-            site: { select: { timezone: true } },
+            site: {
+              select: { timezone: true, ...(multiSite && { name: true }) },
+            },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -198,7 +204,7 @@ export class MechanicExecutionService {
         })
       : [];
 
-    return sortMechanicQueueItems(
+    const items = sortMechanicQueueItems(
       tasks.map((task) => ({
         ...mapToMechanicQueueItem(task),
         lastPause: toLastPause(
@@ -208,6 +214,26 @@ export class MechanicExecutionService {
         ),
       })),
     );
+    if (!multiSite) return items;
+
+    const activeSiteId = await this.siteContext.findSiteId();
+    const activeOrderIds = tasks
+      .filter((task) => task.workshop_order.site_id === activeSiteId)
+      .map((task) => task.workshop_order_id);
+    return putActiveSiteFirst(items, new Set(activeOrderIds));
+  }
+
+  /** AUT-3205: planned orders and today's completed tasks, shown below the queue. */
+  async getMechanicDayOverview(
+    mechanicId: string,
+    queue: ReadonlyArray<{ taskId: string }>,
+  ) {
+    return loadMechanicDayOverview(this.prisma, {
+      tenantId: await this.tenantContext.getTenantId(),
+      mechanicId,
+      memberSiteIds: await this.siteAccess.memberSiteIds(),
+      queueTaskIds: new Set(queue.map((item) => item.taskId)),
+    });
   }
 
   /**
@@ -254,6 +280,7 @@ export class MechanicExecutionService {
     taskId: string,
   ): Promise<MechanicTaskDetailDto> {
     const tenantId = await this.tenantContext.getTenantId();
+    const memberSiteIds = await this.siteAccess.memberSiteIds();
 
     const task = await this.prisma.workshopTask.findFirst({
       where: {
@@ -266,7 +293,12 @@ export class MechanicExecutionService {
             vehicle: true,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
-            site: { select: { timezone: true } },
+            site: {
+              select: {
+                timezone: true,
+                ...(memberSiteIds.length > 1 && { name: true }),
+              },
+            },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -297,12 +329,7 @@ export class MechanicExecutionService {
       },
     });
 
-    assertTaskAccessible(
-      task,
-      taskId,
-      mechanicId,
-      await this.siteAccess.memberSiteIds(),
-    );
+    assertTaskAccessible(task, taskId, mechanicId, memberSiteIds);
     assertOrderNotCancelled(task.workshop_order.status, taskId);
 
     const openLaborEntry = await this.prisma.laborEntry.findFirst({

@@ -41,6 +41,10 @@ const {
 const buyerRecord = vi.hoisted(() => ({ value: undefined as { block_level: string; block_reason: string | null } | undefined }))
 
 // The tax case card has its own test (components/tax-case).
+vi.mock('@/api/vehicle-sale-nova', () => ({
+  useSaveVehicleSaleNova: () => ({ mutateAsync: vi.fn() }),
+  useConfirmVehicleSaleNova: () => ({ mutateAsync: vi.fn() }),
+}))
 vi.mock('@/components/tax-case/TaxCaseCard', () => ({ TaxCaseCard: () => null }))
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/components/down-payments/DownPaymentsCard', () => ({ DownPaymentsCard: () => null }))

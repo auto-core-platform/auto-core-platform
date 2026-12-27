@@ -42,6 +42,34 @@ describe('InventoryItemForm', () => {
     cleanup()
   })
 
+  it('names both margins in the edit dialog when the stock average differs from the purchase price (AUT-3145)', () => {
+    render(
+      <EditInventoryItemDialog
+        open
+        onOpenChange={vi.fn()}
+        item={{
+          id: 'item-1',
+          sku: 'SKU-1',
+          name: 'Filter',
+          brand: 'OEM',
+          price: 20,
+          cost_price: 10,
+          status: 'IN_STOCK',
+          quantity_available: 10,
+          unit: 'pcs',
+          warehouse_location: 'Bin A',
+          revision: 1,
+          cost_summary: { average_unit_cost: '25.0000', valued_quantity: '10.000', stock_value: '250.00', last_purchase: null },
+        }}
+      />,
+    )
+
+    const hint = screen.getByTestId('price-margin-hint')
+    expect(hint).toHaveTextContent('EK:')
+    expect(hint).toHaveTextContent('Ø:')
+    expect(screen.getByText(deInventory.priceMargin.belowAverage)).toBeInTheDocument()
+  })
+
   it('sends the revision the dialog was opened with (AUT-4435)', async () => {
     render(
       <EditInventoryItemDialog

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { PASS_THROUGH_ACCOUNT_FIELD_ID, ROUNDING_ACCOUNT_FIELD_ID } from './rounding-account-anchor'
+import { NOVA_ACCOUNT_FIELD_ID, PASS_THROUGH_ACCOUNT_FIELD_ID, ROUNDING_ACCOUNT_FIELD_ID } from './rounding-account-anchor'
 
 /** A blocker link ends here: the form loads after the navigation, so focus on mount. */
 function focusIfLinked(node: HTMLInputElement | null) {
@@ -19,6 +19,7 @@ export function RoundingAccountFields({
   account,
   steuercode,
   passThroughAccount,
+  novaAccount,
   onChange,
 }: {
   /** Country of the selected accounting system; no system, no fields. */
@@ -26,7 +27,8 @@ export function RoundingAccountFields({
   account: string
   steuercode: string
   passThroughAccount: string
-  onChange: (patch: { roundingAccount?: string; roundingSteuercode?: string; passThroughAccount?: string }) => void
+  novaAccount: string
+  onChange: (patch: { roundingAccount?: string; roundingSteuercode?: string; passThroughAccount?: string; novaAccount?: string }) => void
 }) {
   const { t } = useTranslation('settings')
   if (!systemCountry) return null
@@ -79,6 +81,19 @@ export function RoundingAccountFields({
           onChange={(event) => onChange({ passThroughAccount: event.target.value })}
         />
       </div>
+      <div className="grid gap-2">
+        <Label htmlFor={NOVA_ACCOUNT_FIELD_ID}>{t('legalEntities.profile.rounding.novaLabel')}</Label>
+        <Input
+          ref={focusIfLinked}
+          id={NOVA_ACCOUNT_FIELD_ID}
+          className="min-h-11"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
+          maxLength={9}
+          value={novaAccount}
+          onChange={(event) => onChange({ novaAccount: event.target.value })}
+        />
+      </div>
     </div>
   )
 }
@@ -101,6 +116,7 @@ export function RoundingFieldLink({
       id: PASS_THROUGH_ACCOUNT_FIELD_ID,
       label: t('accountingExport.settingsLinks.passThroughAccount'),
     },
+    NOVA_ACCOUNT_MISSING: { id: NOVA_ACCOUNT_FIELD_ID, label: t('accountingExport.settingsLinks.novaAccount') },
   }
   const field = fields[code]
   if (!field || hidden) return null

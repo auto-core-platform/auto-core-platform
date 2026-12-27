@@ -43,6 +43,8 @@ Die RZL-Datei hat das offizielle RZL-Importformat (Buchungen, Euro-Version). Der
 Rundungsdifferenzen aus brutto erfassten Werkstattpreisen erhalten eine eigene Buchungszeile ohne Umsatzsteuer. Tragen Sie unter **Einstellungen → Finanzen → Buchhaltungsexport** im Profil des Rechtsträgers bei **Rundung** ein **Rundungskonto** ohne automatische Umsatzsteuer ein. RZL und BMD benötigen zusätzlich **Steuercode ohne USt**. Fehlt die Angabe, sind Exportläufe mit betroffenen Rechnungen oder Gutschriften mit dem Grund **Rundungskonto fehlt** gesperrt. Negative Rundungsbeträge werden mit umgekehrter Buchungsseite (Soll/Haben) und ohne Minuszeichen exportiert.
 
 Durchlaufende Posten aus Fahrzeugverkäufen (Geld im Namen und auf Rechnung des Käufers) werden ohne Steuercode auf ein eigenes Konto gebucht. Tragen Sie es im selben Abschnitt als **Konto für durchlaufende Posten** ein. Fehlt es, sind betroffene Belege mit dem Grund **Konto für durchlaufende Posten fehlt** gesperrt.
+
+Die NoVA aus Fahrzeugverkäufen wird ebenso auf ein eigenes Konto gebucht, das **NoVA-Konto**. Fehlt es, sind betroffene Belege mit dem Grund **NoVA-Konto fehlt** gesperrt.
 </Tip>
 
 <Warning>
