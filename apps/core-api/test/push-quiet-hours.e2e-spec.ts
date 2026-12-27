@@ -225,26 +225,32 @@ describe('Push quiet hours (e2e)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
-  it('sends at once before the quiet hours, holds during them and sends one summary after', async () => {
-    const before = await waitingCustomerPush();
-    const start = new Date();
-    await setQuietAround(new Date(start.getTime() + 30 * MINUTE));
-    await expect(deliverAt(before.outboxId, start)).resolves.toMatchObject({
+  it('sends at once before the quiet hours', async () => {
+    const push = await waitingCustomerPush();
+    const now = new Date();
+    await setQuietAround(new Date(now.getTime() + 30 * MINUTE));
+    const sentBefore = gateway.sent.length;
+
+    await expect(deliverAt(push.outboxId, now)).resolves.toMatchObject({
       status: 'ACCEPTED',
     });
-    expect(gateway.sent).toHaveLength(1);
+    expect(gateway.sent).toHaveLength(sentBefore + 1);
+  });
 
+  it('holds during the quiet hours and sends one summary of the open items after them', async () => {
     const first = await waitingCustomerPush();
     const second = await waitingCustomerPush();
     const done = await waitingCustomerPush();
     const during = new Date(Date.now() + 30 * MINUTE);
+    await setQuietAround(during);
+    const sentBefore = gateway.sent.length;
     for (const push of [first, second, done]) {
       await expect(deliverAt(push.outboxId, during)).resolves.toMatchObject({
         status: 'SUPPRESSED',
         suppressed_reason: 'QUIET_HOURS_HELD',
       });
     }
-    expect(gateway.sent).toHaveLength(1);
+    expect(gateway.sent).toHaveLength(sentBefore);
     const queued = await digests();
     expect(queued).toHaveLength(1);
     await db().workshopTask.update({
@@ -255,8 +261,8 @@ describe('Push quiet hours (e2e)', () => {
     const sent = await deliverAt(queued[0].id, queued[0].next_attempt_at);
 
     expect(sent.status).toBe('ACCEPTED');
-    expect(gateway.sent).toHaveLength(2);
-    expect(gateway.sent[1]).toMatchObject({
+    expect(gateway.sent).toHaveLength(sentBefore + 1);
+    expect(gateway.sent[sentBefore]).toMatchObject({
       eventType: 'PUSH_QUIET_DIGEST',
       body: '2 Aufgaben warten auf den Kunden',
     });
