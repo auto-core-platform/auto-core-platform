@@ -134,21 +134,26 @@ describe('Shop supplies revenue group (AUT-3400, e2e)', () => {
     }
   });
 
-  it.each([
-    ['unknown', 'Kleinmatrial'],
-    ['inactive', 'Alt'],
-    ["another tenant's", 'Fremdgruppe'],
-  ])(
-    'WHEN an %s group is saved THEN 400 and nothing changes',
-    async (_, name) => {
-      const before = await storedGroup();
+  async function expectRejected(name: string) {
+    const before = await storedGroup();
 
-      const res = await saveGroup(name).expect(400);
+    const res = await saveGroup(name).expect(400);
 
-      expect(res.body.code).toBe('SHOP_SUPPLIES_REVENUE_GROUP_INVALID');
-      expect(await storedGroup()).toBe(before);
-    },
-  );
+    expect(res.body.code).toBe('SHOP_SUPPLIES_REVENUE_GROUP_INVALID');
+    expect(await storedGroup()).toBe(before);
+  }
+
+  it('WHEN an unknown group is saved THEN 400 and nothing changes', async () => {
+    await expectRejected('Kleinmatrial');
+  });
+
+  it('WHEN an inactive group is saved THEN 400 and nothing changes', async () => {
+    await expectRejected('Alt');
+  });
+
+  it("WHEN another tenant's group is saved THEN 400 and nothing changes", async () => {
+    await expectRejected('Fremdgruppe');
+  });
 
   it('WHEN an active group is chosen and a workshop invoice is issued THEN the snapshot books its account', async () => {
     await saveGroup('Kleinmaterial').expect(200);
