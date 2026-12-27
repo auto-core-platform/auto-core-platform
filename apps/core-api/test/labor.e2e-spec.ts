@@ -799,6 +799,12 @@ describe('Labor Module (e2e)', () => {
       ).toBe(0);
       await plan(105);
 
+      const { created_by_user_id: planner } =
+        await prisma.laborRateChange.findFirstOrThrow({
+          where: { tenant_id: tenantId, labor_category_id: categoryId },
+        });
+      expect(planner).toEqual(expect.any(String));
+
       // The cutover day arrives: move the planned day to today.
       await prisma.laborRateChange.updateMany({
         where: { tenant_id: tenantId },
@@ -808,20 +814,16 @@ describe('Labor Module (e2e)', () => {
       expect(await rateOf(standard[1])).toBe(105);
       expect(await rateOf(special)).toBe(140);
       expect(await categoryRate()).toBe(105);
-      const auditOf = (action: 'CREATE' | 'UPDATE') =>
-        prisma.auditLog.findFirstOrThrow({
-          where: {
-            tenant_id: tenantId,
-            entity_type: 'LaborCategory',
-            entity_id: categoryId,
-            action,
-          },
-          orderBy: { occurred_at: 'desc' },
-        });
-      // The planner is named as in their own requests; the CREATE entry is one of those.
-      const planner = (await auditOf('CREATE')).actor_user_id;
-      expect(planner).toEqual(expect.any(String));
-      expect(await auditOf('UPDATE')).toMatchObject({
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: {
+          tenant_id: tenantId,
+          entity_type: 'LaborCategory',
+          entity_id: categoryId,
+          action: 'UPDATE',
+        },
+        orderBy: { occurred_at: 'desc' },
+      });
+      expect(audit).toMatchObject({
         actor_type: 'SYSTEM',
         actor_user_id: planner,
       });
