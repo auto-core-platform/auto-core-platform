@@ -1,4 +1,8 @@
 {
+  "orderPriorityBadge": {
+    "URGENT": "Dringend",
+    "HIGH": "Hoch"
+  },
   "taskPayer": {
     "change": "Zahler ändern",
     "label": "Zahler",
@@ -351,7 +355,8 @@
         "dateAt": "{{date}}, {{time}}",
         "readyByTime": "Fertig bis {{time}}",
         "readyByTimeOverdue": "Fertig bis {{time}} – überfällig",
-        "readyByDateTime": "Fertig bis {{date}}, {{time}}"
+        "readyByDateTime": "Fertig bis {{date}}, {{time}}",
+        "readyByDateTimeOverdue": "Fertig bis {{date}}, {{time}} – überfällig"
       },
       "scanLabel": "Etikett scannen",
       "leaveLink": "Mein Urlaub",

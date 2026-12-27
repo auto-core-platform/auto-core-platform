@@ -62,7 +62,7 @@ describe('TyreStorageService', () => {
         }),
       },
       tyreStorageSettings: {
-        findUnique: jest.fn().mockResolvedValue({
+        findFirst: jest.fn().mockResolvedValue({
           due_for_swap_days: 30,
           winter_swap_month: 10,
           winter_swap_day: 15,
@@ -1009,6 +1009,7 @@ describe('TyreStorageService', () => {
       winter_swap_day: 15,
       summer_swap_month: 4,
       summer_swap_day: 15,
+      storage_fee_grace_weeks: 6,
       storage_fee_cents: 4500,
       storage_fee_description: 'Einlagerung Saison',
     };
@@ -1016,6 +1017,7 @@ describe('TyreStorageService', () => {
     beforeEach(() => {
       clock.setOverride(new Date('2026-11-20T10:00:00Z'));
       mockPrisma.tyreStorageSettings.upsert.mockResolvedValue(feeSettings);
+      mockPrisma.tyreStorageSettings.findFirst.mockResolvedValue(feeSettings);
       mockPrisma.workshopOrder = {
         findFirst: jest.fn().mockResolvedValue({
           id: orderId,
@@ -1143,6 +1145,26 @@ describe('TyreStorageService', () => {
       ).rejects.toMatchObject({
         response: { code: 'TYRE_FEE_ORDER_REQUIRED' },
       });
+    });
+
+    it('tells which sets still owe a fee, and nobody without fee access (AUT-4694)', async () => {
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+      const due = await service.checkIn(setId, { locationId });
+      expect(due.storageFeeOpen).toBe(true);
+      await service.checkOut(setId, {});
+      const paid = await service.checkIn(setId, {
+        locationId,
+        workshopOrderId: orderId,
+        billStorageFee: true,
+      });
+      expect(paid.storageFeeOpen).toBe(false);
+
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId,
+        role: 'TECH',
+      });
+      const floor = await service.findOne(setId);
+      expect(floor).not.toHaveProperty('storageFeeOpen');
     });
 
     it('rejects a second fee for the same season', async () => {

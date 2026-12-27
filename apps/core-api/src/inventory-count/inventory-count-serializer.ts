@@ -41,7 +41,13 @@ export const INVENTORY_COUNT_INCLUDE = {
   lines: {
     include: {
       catalog_item: {
-        select: { sku: true, name: true, ean: true, oem_normalized: true },
+        select: {
+          sku: true,
+          name: true,
+          unit: true,
+          ean: true,
+          oem_normalized: true,
+        },
       },
       location: { select: { code: true, type: true } },
       entries: {
@@ -139,6 +145,7 @@ function serializeLine(
     catalogItemId: line.catalog_item_id,
     sku: line.catalog_item.sku,
     itemName: line.catalog_item.name,
+    unit: line.catalog_item.unit,
     ean: line.catalog_item.ean ?? null,
     oemNormalized: line.catalog_item.oem_normalized ?? [],
     locationId: line.location_id,

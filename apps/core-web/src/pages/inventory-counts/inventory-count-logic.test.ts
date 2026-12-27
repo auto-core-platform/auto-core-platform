@@ -34,6 +34,7 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     catalogItemId: 'c1',
     sku: 'SKU-1',
     itemName: 'Filter',
+    unit: 'pcs',
     ean: null,
     oemNormalized: [],
     locationId: 'b1',

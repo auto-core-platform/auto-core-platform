@@ -1,7 +1,9 @@
+import { siteDay } from '../common/i18n/vienna-date-time.js';
 import { laborLineHours } from '../common/labor/labor-line-hours.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import {
   Prisma,
+  WorkshopOrderPriority,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -82,6 +84,8 @@ export type RawQueueTaskRecord = {
     order_number: string;
     reported_issue: string | null;
     scheduled_end_at?: Date | null;
+    priority?: WorkshopOrderPriority | null;
+    pickup_promised_at?: Date | null;
     bay?: { id: string; name: string } | null;
     stagingLocation?: { code: string } | null;
     vehicle: {
@@ -121,6 +125,7 @@ export type RawTaskDetailRecord = {
     order_number: string;
     reported_issue: string | null;
     odometer: number | null;
+    priority?: WorkshopOrderPriority | null;
     mechanic_id: string | null;
     bay_id: string | null;
     bay?: { id: string; name: string } | null;
@@ -185,6 +190,8 @@ export function mapToMechanicQueueItem(
     scheduledDate: appointmentDay(order),
     orderScheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
     orderScheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
+    priority: order.priority ?? null,
+    pickupPromisedAt: order.pickup_promised_at?.toISOString() ?? null,
     hasOpenLaborEntry: openLabor !== null,
     laborStartedAt: openLabor ? openLabor.started_at : null,
     partLines: task.line_items.map((li) => ({
@@ -267,6 +274,7 @@ export function mapToMechanicTaskDetail(
     orderNumber: order.order_number,
     reportedComplaint: order.reported_issue ?? null,
     odometer: order.odometer,
+    priority: order.priority ?? null,
     vehicle: {
       id: vehicle.id,
       make: vehicle.make,
@@ -307,29 +315,75 @@ const INTERRUPTED_STATUSES: ReadonlySet<WorkshopTaskStatus> = new Set([
   WorkshopTaskStatus.PAUSED,
 ]);
 
-/** 0 = running (open labor), 1 = interrupted/started, 2 = not yet started. */
-function queueTier(item: MechanicQueueItemDto): number {
-  if (item.hasOpenLaborEntry) return 0;
+/** 0 = running task's order, 1 = interrupted/started, 2 = not yet started. */
+function queueTier(
+  item: MechanicQueueItemDto,
+  runningOrderIds: ReadonlySet<string>,
+): number {
+  if (runningOrderIds.has(item.orderId)) return 0;
   return INTERRUPTED_STATUSES.has(item.taskStatus) ? 1 : 2;
 }
 
-function compareDateStrings(a?: string | null, b?: string | null): number {
+interface QueueRank {
+  /** 0 = urgent, 1 = overdue, 2 = with a date, 3 = without a date. */
+  bucket: number;
+  /** Due day, followed by the deadline instant when it falls on that day. */
+  due: string | null;
+  tier: number;
+}
+
+/** Due day is the earlier of the planned day and the deadline day. */
+function queueDue(item: MechanicQueueItemDto, now: Date) {
+  // The promised pickup is the deadline; without one the appointment end is.
+  const deadline = item.pickupPromisedAt ?? item.orderScheduledEndAt ?? null;
+  const start = item.orderScheduledStartAt;
+  const planned =
+    item.scheduledDate ?? (start ? siteDay(new Date(start)) : null);
+  const deadlineDay = deadline ? siteDay(new Date(deadline)) : null;
+  const day = [planned, deadlineDay].filter((d) => d !== null).sort()[0];
+  if (!day) return { due: null, overdue: false };
+  const overdue = deadline ? new Date(deadline) < now : day < siteDay(now);
+  // '~' sorts behind any time: a day without a deadline comes after timed ones.
+  return { due: `${day} ${day === deadlineDay ? deadline : '~'}`, overdue };
+}
+
+function queueRank(
+  item: MechanicQueueItemDto,
+  runningOrderIds: ReadonlySet<string>,
+  now: Date,
+): QueueRank {
+  const { due, overdue } = queueDue(item, now);
+  let bucket = due ? 2 : 3;
+  if (overdue) bucket = 1;
+  if (item.priority === WorkshopOrderPriority.URGENT) bucket = 0;
+  return { bucket, due, tier: queueTier(item, runningOrderIds) };
+}
+
+function compareDateStrings(a: string | null, b: string | null): number {
   if (a === b) return 0;
   if (!a) return 1;
   if (!b) return -1;
   return a < b ? -1 : 1;
 }
 
+function compareRanks(a: QueueRank, b: QueueRank): number {
+  return (
+    a.bucket - b.bucket || compareDateStrings(a.due, b.due) || a.tier - b.tier
+  );
+}
+
 /**
- * Orders queue items for the mechanic (AUT-1489):
+ * Orders queue items for the mechanic (AUT-1489, AUT-3195):
  *  1. running tasks (open labor entry) first, newest start first;
- *  2. remaining tasks grouped per order; the order of a running task first,
- *     then orders ranked by their most urgent
- *     task (interrupted before open), then planned date, then input order;
+ *  2. remaining tasks grouped per order, each order ranked by its most urgent
+ *     task: urgent, overdue, by due date, without a date;
+ *     on a tie the order of a running task, then interrupted before open,
+ *     then input order;
  *  3. inside an order by task sequence.
  */
 export function sortMechanicQueueItems(
   items: MechanicQueueItemDto[],
+  now: Date = new Date(),
 ): MechanicQueueItemDto[] {
   const running = items
     .filter((i) => i.hasOpenLaborEntry)
@@ -338,45 +392,22 @@ export function sortMechanicQueueItems(
         (b.laborStartedAt?.getTime() ?? 0) - (a.laborStartedAt?.getTime() ?? 0),
     );
   const rest = items.filter((i) => !i.hasOpenLaborEntry);
+  const runningOrderIds = new Set(running.map((i) => i.orderId));
 
-  const rank = new Map<
-    string,
-    { tier: number; date: string | null; pos: number }
-  >();
-  // An order holding the running task stays right behind the running block.
-  running.forEach((item, pos) => {
-    if (!rank.has(item.orderId)) {
-      rank.set(item.orderId, {
-        tier: -1,
-        date: null,
-        pos: pos - running.length,
-      });
-    }
-  });
+  const ranks = new Map<string, QueueRank & { pos: number }>();
   rest.forEach((item, pos) => {
-    const tier = queueTier(item);
-    const date = item.scheduledDate ?? null;
-    const current = rank.get(item.orderId);
-    if (
-      !current ||
-      tier < current.tier ||
-      (tier === current.tier && compareDateStrings(date, current.date) < 0)
-    ) {
-      rank.set(item.orderId, { tier, date, pos: current?.pos ?? pos });
+    const rank = queueRank(item, runningOrderIds, now);
+    const current = ranks.get(item.orderId);
+    if (!current || compareRanks(rank, current) < 0) {
+      ranks.set(item.orderId, { ...rank, pos: current?.pos ?? pos });
     }
   });
 
   const sortedRest = [...rest].sort((a, b) => {
-    if (a.orderId !== b.orderId) {
-      const ra = rank.get(a.orderId)!;
-      const rb = rank.get(b.orderId)!;
-      return (
-        ra.tier - rb.tier ||
-        compareDateStrings(ra.date, rb.date) ||
-        ra.pos - rb.pos
-      );
-    }
-    return a.sequence - b.sequence;
+    if (a.orderId === b.orderId) return a.sequence - b.sequence;
+    const ra = ranks.get(a.orderId)!;
+    const rb = ranks.get(b.orderId)!;
+    return compareRanks(ra, rb) || ra.pos - rb.pos;
   });
 
   return [...running, ...sortedRest];

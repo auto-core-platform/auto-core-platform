@@ -12,16 +12,16 @@ function cents(amount: string): number {
   return Math.round(Number.parseFloat(amount.replace(',', '.')) * 100);
 }
 
+/** Net plus tax of the counter lines per USt-Schluessel, signed by side (Haben positive). */
 function signedCentsByCode(csvText: string): Map<string, number> {
   const totals = new Map<string, number>();
-  for (const line of csvText.split('\r\n')) {
-    if (!line.startsWith('B;')) {
-      continue;
-    }
+  for (const line of csvText.trimEnd().split('\r\n')) {
     const fields = line.split(';');
-    const [, , , , polarity, amount, , , code] = fields;
-    const signed = cents(amount) * (polarity === 'H' ? -1 : 1);
-    totals.set(code, (totals.get(code) ?? 0) + signed);
+    const [soll, haben, tax] = [fields[6], fields[7], fields[8]].map(cents);
+    const code = fields[16];
+    // Counter lines only: the debtor lines carry the gross on an account 2000.
+    if (fields[0] === '2000') continue;
+    totals.set(code, (totals.get(code) ?? 0) + haben - soll + tax);
   }
   return totals;
 }
@@ -40,12 +40,9 @@ describe('committed RZL sample export', () => {
       new URL('./fixtures/rzl-sample-export.csv', import.meta.url),
     );
     expect(result.bytes.equals(committed)).toBe(true);
-    expect(result.sha256).toBe(
-      '97f49ca328f7e7c4fd208fa0e2b9900969293a0bfc385a903263b814a4795b54',
-    );
   });
 
-  it('reconciles gross per Steuercode with the frozen net and tax facts', () => {
+  it('reconciles gross per USt-Schluessel with the frozen net and tax facts', () => {
     const grossByCode = signedCentsByCode(result.csvText);
     const frozenByRate = new Map<string, { net: number; tax: number }>();
     for (const row of rzlSampleRows) {

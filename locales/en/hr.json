@@ -651,6 +651,11 @@
       "note": "Note",
       "type": "Type"
     },
+    "loadError": {
+      "team": "Team leave could not be loaded",
+      "pending": "Open requests could not be loaded",
+      "own": "My leave could not be loaded"
+    },
     "missingEmployee": {
       "title": "No employee record linked",
       "description": "Ask an owner or administrator to link your account to an employee record.",
