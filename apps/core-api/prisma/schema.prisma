@@ -317,6 +317,7 @@ model Tenant {
   dashboardHiddenCards             DashboardHiddenCards[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
+  inventoryRevaluations            InventoryRevaluation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
   vendorCreditNotes VendorCreditNote[]
@@ -330,6 +331,7 @@ model Tenant {
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
   german_tse_units GermanTseUnit[]
+  germanRegisterArchives GermanRegisterArchive[]
   cash_register_users              CashRegisterUser[]
   cash_approvals                   CashApproval[]
   cash_limits                      CashLimits[]
@@ -955,6 +957,8 @@ model LegalEntity {
   vat_taxation                     VatTaxation?
   /// AUT-4490: a legal form with a private owner; only then are private movements allowed.
   private_owner                    Boolean                               @default(false)
+  /// AUT-3275: freight and packaging billed with goods are part of their stock value.
+  freight_in_inventory_cost        Boolean                               @default(true)
   cash_limits                      CashLimits?
   cash_registers                   CashRegister[]
   sites                            Site[]
@@ -989,6 +993,7 @@ model LegalEntity {
   customerConsentUnsubscribeTokens CustomerConsentUnsubscribeToken[]
   inspectionSourceConnections      InspectionSourceConnection[]
   inventoryValuations              InventoryValuation[]
+  inventoryRevaluations            InventoryRevaluation[]
   createdAt                        DateTime                              @default(now())
   updatedAt                        DateTime                              @updatedAt
   vendorCreditNotes VendorCreditNote[]
@@ -1684,6 +1689,11 @@ model CashClosing {
   terminal_resolved_name   String?
   terminal_resolution_note String?
   export_state    CashClosingExportState @default(PENDING)
+  /// AUT-4495: why the last transfer to the DSFinV-K API failed, or the provider's reason for ERROR.
+  export_error        String?
+  export_attempted_at DateTime?
+  /// AUT-4495: the closing id at the provider; a new one for a closing that is sent again after ERROR.
+  export_ref          String?
   /// Set by the database: movements join a closing only in the transaction that writes it.
   created_txid    BigInt                 @default(0)
   movements       CashMovement[]
@@ -1770,6 +1780,51 @@ model GermanTseUnit {
   @@unique([tenant_id, provider_tss_id])
   @@index([tenant_id, site_id])
   @@map("german_tse_units")
+}
+
+enum GermanArchiveKind {
+  TSE
+  DSFINVK
+}
+
+enum GermanArchiveState {
+  REQUESTED
+  READY
+  FAILED
+}
+
+/// AUT-4495: a TSE export or DSFinV-K file of the German register; the provider deletes its data after
+/// three months. A database trigger keeps every READY row unchanged.
+model GermanRegisterArchive {
+  id                   String             @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant             @relation(fields: [tenant_id], references: [id])
+  legal_entity_id      String
+  /// TSE only.
+  site_id              String?
+  kind                 GermanArchiveKind
+  /// TSE: the provider TSS id. DSFinV-K: the key pair of company and environment (`secret_ref`).
+  scope                String
+  /// "YYYY-MM" for the monthly archive, "FINAL" before the TSS ends, null for a file a user asked for.
+  month                String?
+  /// Calendar days "YYYY-MM-DD"; null for everything the provider has.
+  from_day             String?
+  to_day               String?
+  provider_export_id   String?
+  state                GermanArchiveState @default(REQUESTED)
+  failure              String?
+  failed_at            DateTime?
+  content              Bytes?
+  sha256               String?
+  ready_at             DateTime?
+  requested_by_user_id String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, kind, scope, month])
+  @@index([tenant_id, legal_entity_id, createdAt])
+  @@map("german_register_archives")
 }
 
 /// AUT-4498: a receipt the provider created itself, with the result of the FinanzOnline check.
@@ -2660,6 +2715,7 @@ model CatalogItem {
   vendorArticles           VendorArticle[]
   catalogPriceHistories    CatalogPriceHistory[]
   inventoryValuations      InventoryValuation[]
+  inventoryRevaluations    InventoryRevaluation[]
   /// AUT-644: exchange part (Austauschteil); a core charge is proposed with it.
   is_exchange_part         Boolean                      @default(false)
   /// AUT-644: net core charge (Pfand) per unit.
@@ -2924,6 +2980,38 @@ model InventoryValuation {
   @@index([tenant_id, legal_entity_id])
   @@index([tenant_id, catalog_item_id])
   @@map("inventory_valuations")
+}
+
+/// AUT-3275 value-only booking of a supplier bill on the valuation pool (no stock movement).
+model InventoryRevaluation {
+  id                      String                 @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant                 @relation(fields: [tenant_id], references: [id])
+  legal_entity_id         String
+  legal_entity            LegalEntity            @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  catalog_item_id         String
+  catalog_item            CatalogItem            @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  purchase_invoice_id     String
+  purchase_invoice        PurchaseInvoice        @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id])
+  /// Quantity in stock the amount was booked on.
+  quantity                Decimal                @db.Decimal(10, 3)
+  /// Change of the stock value; negative for a cheaper bill.
+  stock_amount            Decimal                @db.Decimal(12, 2)
+  /// The rest, booked to the price difference account (expense).
+  price_difference_amount Decimal                @db.Decimal(12, 2)
+  /// `last_booking_seq` of the pool when booked: a backfill replays the row at this place.
+  after_booking_seq       BigInt?
+  /// Set on the row that undoes another one.
+  reverses_id             String?
+  reverses                InventoryRevaluation?  @relation("InventoryRevaluationReversal", fields: [tenant_id, reverses_id], references: [tenant_id, id])
+  reversed_by             InventoryRevaluation[] @relation("InventoryRevaluationReversal")
+  createdAt               DateTime               @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, reverses_id])
+  @@index([tenant_id, purchase_invoice_id])
+  @@index([tenant_id, legal_entity_id, catalog_item_id])
+  @@map("inventory_revaluations")
 }
 
 // =====================================================================// Same-GmbH Stock Transfers (ADR-0022)
@@ -3623,6 +3711,12 @@ model PurchaseOrder {
   sent_at                DateTime?
   /// AUT-3290: reservation of a running e-mail dispatch, so the supplier gets one e-mail only.
   send_started_at        DateTime?
+  /// AUT-3294: the order changed (or was cancelled) after sending and the supplier was not told yet.
+  supplier_change_pending Boolean  @default(false)
+  /// AUT-3294: version the supplier has when the pending change started; later line changes are marked.
+  supplier_change_since   DateTime?
+  /// AUT-3294: last re-send or phone call to the supplier.
+  supplier_informed_at    DateTime?
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
   cancelled_at  DateTime?
   cancel_reason String?
@@ -6850,6 +6944,7 @@ model PurchaseInvoice {
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
+  inventoryRevaluations InventoryRevaluation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -6962,6 +7057,7 @@ model VendorCreditNote {
 enum PurchaseCostType {
   PARTS
   FREIGHT
+  PACKAGING
   RENT
   ENERGY
   EXTERNAL_SERVICE
@@ -6993,6 +7089,8 @@ model PurchaseInvoiceLine {
   line_total      Decimal         @db.Decimal(10, 2)
   /// AUT-3274: null books on the default purchase expense account.
   cost_type       PurchaseCostType?
+  /// AUT-3275: price difference per unit booked at posting; null = posted without revaluation.
+  booked_unit_difference Decimal?        @db.Decimal(12, 4)
   /// AUT-3265: rounds the bill to the total on the paper document; no VAT, books on the rounding account.
   is_rounding     Boolean           @default(false)
 

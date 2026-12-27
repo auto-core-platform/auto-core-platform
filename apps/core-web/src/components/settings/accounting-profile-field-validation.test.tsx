@@ -88,7 +88,7 @@ function values(overrides: Record<string, unknown> = {}) {
     customerOffsetAccount: '',
     stockAdjustmentStockAccount: '',
     stockAdjustmentAccount: '',
-    purchaseCostTypeAccounts: { PARTS: '', FREIGHT: '', RENT: '', ENERGY: '', EXTERNAL_SERVICE: '', OTHER: '' },
+    purchaseCostTypeAccounts: { PARTS: '', FREIGHT: '', PACKAGING: '', RENT: '', ENERGY: '', EXTERNAL_SERVICE: '', OTHER: '' },
     datevPurchaseTax: {
       intraCommunity19: '19',
       intraCommunity7: '18',

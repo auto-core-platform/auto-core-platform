@@ -12,7 +12,11 @@ import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.help
 import type { FinalizeInvoiceDto } from './dto/finalize-invoice.dto.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { UpdateInvoiceDraftDto } from './dto/update-invoice-draft.dto.js';
-import { InvoiceStatus } from '@prisma/client';
+import { InvoiceStatus, type Prisma } from '@prisma/client';
+import {
+  buildInvoiceListWhere,
+  findInvoiceIdsByCompactNumber,
+} from './invoice-list-cursor.js';
 import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -41,6 +45,7 @@ import {
 } from './helpers/invoice-item-validation.helpers.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
+import { draftRecipientUidThreshold } from '../invoices/invoice-snapshot-v2.helpers.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
@@ -220,13 +225,36 @@ export class SalesService {
    * One bounded page of the offset list (AUT-2538): `limit` rows (validated, 1 to 100), newest first, line items only
    * in the detail view.
    */
-  async findAll(limit: number, page: number) {
+  /** The list filter of a search (same rules as the cursor list) within the given sites. */
+  private async searchedInvoices(
+    tenantId: string,
+    siteWhere: Prisma.InvoiceWhereInput,
+    search: string,
+  ): Promise<Prisma.InvoiceWhereInput> {
+    const numberIds = await findInvoiceIdsByCompactNumber(
+      this.prisma,
+      tenantId,
+      search,
+    );
+    const searchWhere = buildInvoiceListWhere(
+      tenantId,
+      { search },
+      new Date(),
+      [],
+      numberIds,
+    );
+    return { tenant_id: tenantId, AND: [siteWhere, searchWhere] };
+  }
+
+  async findAll(limit: number, page: number, search?: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteWhere = await this.invoiceReadScope.siteWhere();
     const { credit_notes, payments, write_offs } =
       invoiceBalanceSelect(tenantId);
     const invoices = await this.prisma.invoice.findMany({
-      where: { tenant_id: tenantId, ...siteWhere },
+      where: search?.trim()
+        ? await this.searchedInvoices(tenantId, siteWhere, search)
+        : { tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
         credit_notes,
@@ -293,6 +321,11 @@ export class SalesService {
       throw new NotFoundException(`Invoice with ID ${id} not found`);
     }
     const { eInvoiceDocument, ...ordered } = orderItemsBySnapshot(invoice);
+    const taxCountry = await resolveInvoiceTaxCountry(
+      this.prisma,
+      tenantId,
+      invoice,
+    );
     return omitInvoiceSnapshot({
       ...ordered,
       // AUT-4300: only a structured document has an e-invoice to show.
@@ -304,11 +337,8 @@ export class SalesService {
           sku: catalog_item?.sku ?? null,
         }),
       ),
-      allowed_tax_rates: [
-        ...allowedInvoiceTaxRates(
-          await resolveInvoiceTaxCountry(this.prisma, tenantId, invoice),
-        ),
-      ],
+      allowed_tax_rates: [...allowedInvoiceTaxRates(taxCountry)],
+      ...draftRecipientUidThreshold(invoice.status, taxCountry),
       vehicle: invoice.vehicle
         ? stripVehicleIdentityResolutionState(invoice.vehicle)
         : invoice.vehicle,

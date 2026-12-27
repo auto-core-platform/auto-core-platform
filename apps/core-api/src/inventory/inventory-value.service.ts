@@ -25,6 +25,10 @@ import {
 } from './inventory-value.calc.js';
 import { findLateCountRows } from './inventory-value-late-counts.js';
 import type { ValuationState } from './inventory-valuation.math.js';
+import {
+  createRevaluationReplay,
+  REVALUATION_REPLAY_ORDER,
+} from './inventory-valuation-replay.js';
 
 const ITEM_CHUNK = 5_000;
 const LEDGER_BATCH = 5_000;
@@ -246,10 +250,18 @@ export class InventoryValueService {
   }
 
   /** A past Stichtag: replayed from the ledger, batch by batch. */
-  private poolsAt(
+  private async poolsAt(
     scope: Scope,
     cutoff: Date,
   ): Promise<Map<string, ValuationState>> {
+    const revaluations = await this.prisma.inventoryRevaluation.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        legal_entity_id: scope.legalEntityId,
+        createdAt: { lt: cutoff },
+      },
+      orderBy: REVALUATION_REPLAY_ORDER,
+    });
     return replayPoolsInBatches(
       (after) =>
         this.prisma.inventoryTransaction.findMany({
@@ -273,6 +285,7 @@ export class InventoryValueService {
           },
         }),
       LEDGER_BATCH,
+      createRevaluationReplay(revaluations, (row) => row.catalog_item_id),
     );
   }
 

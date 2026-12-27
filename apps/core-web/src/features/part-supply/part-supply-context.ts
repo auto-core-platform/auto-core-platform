@@ -1,0 +1,21 @@
+import { createContext, useContext } from 'react'
+import type { PartSupplyLine, PartSupplyOrder } from '@/api/part-supply'
+
+export type SupplyOrder = PartSupplyOrder & {
+  /** Delivery is expected after the day the car is promised to the customer. */
+  afterPromised: boolean
+}
+export type SupplyLine = Omit<PartSupplyLine, 'orders'> & { orders: SupplyOrder[] }
+
+export interface PartSupplyState {
+  lines: ReadonlyMap<string, SupplyLine>
+  isError: boolean
+  retry: () => void
+}
+
+/** Null outside a provider (e.g. the new sales order form): nothing is shown there. */
+export const PartSupplyContext = createContext<PartSupplyState | null>(null)
+
+export function usePartSupplyState(): PartSupplyState | null {
+  return useContext(PartSupplyContext)
+}

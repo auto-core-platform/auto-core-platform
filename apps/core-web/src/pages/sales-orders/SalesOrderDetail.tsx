@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { PartSupplyProvider } from '@/features/part-supply/PartSupplyProvider'
+import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError'
 import { useIsMutating } from '@tanstack/react-query'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -274,7 +276,10 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         </div>
 
         <div className="lg:col-span-2">
-          <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
+          <PartSupplyProvider kind="sales" orderId={order.id}>
+            <PartSupplyLoadError />
+            <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
+          </PartSupplyProvider>
         </div>
       </div>
     </div>

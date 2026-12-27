@@ -482,11 +482,6 @@
     "de": "Das Buchungsdatum darf nicht vor dem Belegdatum liegen.",
     "public": true
   },
-  "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
-    "en": "The ordered quantity of a line with a reservation cannot be raised. Return the extra units instead.",
-    "de": "Die Bestellmenge einer Position mit Reservierung kann nicht erhöht werden. Bitte senden Sie die Mehrmenge zurück.",
-    "public": true
-  },
   "PURCHASE_RECEIPT_ALREADY_REVERSED": {
     "en": "This goods receipt was already reversed.",
     "de": "Dieser Wareneingang wurde bereits zurückgenommen.",
@@ -634,7 +629,10 @@
     "en": "The new part costs more. Choose the customer price.",
     "de": "Das neue Teil ist teurer. Bitte Kundenpreis wählen.",
     "public": true,
-    "params": ["oldPrice", "newPrice"]
+    "params": [
+      "oldPrice",
+      "newPrice"
+    ]
   },
   "PURCHASE_REPLACEMENT_SAME_PART": {
     "en": "The replacement is the ordered part itself.",
@@ -649,6 +647,16 @@
   "PURCHASE_REPLACEMENT_UNDO_BLOCKED": {
     "en": "Received, picked or changed since. Reverse the receipt or undo later changes first.",
     "de": "Eingegangen, entnommen oder geändert. Zuerst stornieren bzw. spätere Änderung zurücknehmen.",
+    "public": true
+  },
+  "PURCHASE_ORDER_NOTHING_TO_REPORT": {
+    "en": "The supplier has no open change.",
+    "de": "Für den Lieferanten ist keine Änderung offen.",
+    "public": true
+  },
+  "PURCHASE_ORDER_RESEND_NOT_ALLOWED": {
+    "en": "This order cannot be sent again.",
+    "de": "Diese Bestellung kann nicht erneut gesendet werden.",
     "public": true
   }
 }

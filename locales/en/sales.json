@@ -129,6 +129,9 @@
       "totals": {
         "taxBreakdownTitle": "VAT breakdown",
         "taxRateRow": "{{rate}}% VAT (net {{net}})",
+        "taxRateRowDiscounted": "{{rate}}% VAT (net {{net}}, discount {{discount}})",
+        "subtotal": "Subtotal",
+        "invoiceDiscount": "Invoice discount",
         "passThrough": "Paid in your name (no VAT)",
         "net": "Net",
         "tax": "Tax",
@@ -215,7 +218,9 @@
         "supplyRange": "Supply period: end is before start",
         "dueBeforeDate": "Due date before issue date"
       },
-      "billedFor": "for {{name}}"
+      "billedFor": "for {{name}}",
+      "editCustomer": "Edit customer",
+      "recipientUidHint": "Above €10,000 gross, the invoice needs the company's VAT ID."
     }
   },
   "lineNumber": {

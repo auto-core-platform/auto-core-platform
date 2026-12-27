@@ -3,7 +3,7 @@ title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
-status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489), slice 4 cash movements and refunds implemented (AUT-4490); setup and end of use from ACP implemented (AUT-4687); slice 5 count and daily closing implemented (AUT-4491)"
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489), slice 4 cash movements and refunds implemented (AUT-4490); setup and end of use from ACP implemented (AUT-4687); slice 5 count and daily closing implemented (AUT-4491); slice 6 export and archive implemented (AUT-4495)"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -13,7 +13,7 @@ tags: [feature-spec, finance, cash-register, germany]
 
 ## Summary
 
-ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; slice 1, the slice 2 adapter and slices 3 to 5 are implemented.
+ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; slice 1, the slice 2 adapter and slices 3 to 6 are implemented.
 
 ## User Stories
 
@@ -284,7 +284,7 @@ The provider then holds two signatures for the same money: the lost one and the 
 ## Slice 6: Export, Archive, Reporting
 
 - Every closing is sent to the provider's DSFinV-K API. The API checks it later: ACP asks until the state is `COMPLETED`, because only such closings are in an export. A network failure is repeated. `ERROR` is shown to an admin with the provider's reason; the mapping is corrected and the closing is sent again, the stored movements do not change. The register works on meanwhile.
-- An owner, admin or accountant can create the DSFinV-K file and the TSE export for a period. Both can be handed to an auditor on a data carrier.
+- An owner, admin or accountant can create the DSFinV-K file and the TSE export for a period. Both can be handed to an auditor on a data carrier. Such a period starts at most three months back, because the provider has no older data (older months are in the archive), and the DSFinV-K file waits until every closing of the period is transferred.
 - ACP archives the complete TSE export **and** the DSFinV-K file every month and before a TSS is taken out of use, with a checksum, and warns if this fails. The provider deletes after three months. TSE exports run after the closing, because an export can block signing.
 - Retention follows the country rule of AUT-4346. For Germany the longest period counts for register data: 10 years.
 - "Data for the tax office" lists everything § 146a (4) AO asks for: kind, serial number and certification id of the TSE, kind and serial number of each register, number of registers, dates of purchase and end of use. The dealership sends the report itself. ACP reminds of the one-month period.

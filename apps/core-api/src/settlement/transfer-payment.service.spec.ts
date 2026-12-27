@@ -8,6 +8,7 @@ function invoice(status: string, gross = '100.00', paid: string[] = []) {
     id: 'inv-1',
     status,
     date: new Date('2026-12-01'),
+    date_day: new Date('2026-12-01'),
     legal_entity_id: 'le-1',
     site_id: 'site-1',
     total_gross: new Prisma.Decimal(gross),

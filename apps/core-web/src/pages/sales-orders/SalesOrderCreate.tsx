@@ -38,6 +38,7 @@ import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
 import { LaborLineMark } from './LaborLineMark'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
+import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
@@ -185,6 +186,7 @@ function LineRow({
               ) : null}
               <PriceNote {...priceNote} />
               {stock && <SalesOrderStockBadge {...stock} />}
+              <LineSupplyInfo lineId={form.getValues(`items.${index}.order_item_id`)} />
             </>
           )}
         />
