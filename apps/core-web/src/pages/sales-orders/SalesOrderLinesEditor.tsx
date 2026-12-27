@@ -2,15 +2,13 @@ import { useEffect, useMemo } from 'react'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { useQueryClient } from '@tanstack/react-query'
-import { salesOrderDetailQueryOptions } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { InfoHint } from '@/components/ui/info-hint'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
-import { registerOrderFlush } from './sales-order-edit-flush'
+import { useRegisterOrderFlush } from './useRegisterOrderFlush'
 import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
@@ -40,20 +38,15 @@ export function SalesOrderLinesEditor({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
+  // Line prices are previewed for the order's customer, who can change while the editor is open.
+  useEffect(() => form.setValue('customer_id', order.customer.id), [form, order.customer.id])
   const draft = useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
   const { saveStatus, flush, conflict, saveOwnChanges, hasUnsavedEntries, keepsLineId } = draft
   const leaveDialog = useSalesOrderLeaveGuard(form, { ...draft, held: Boolean(conflict) })
   // Unsaved input counts too: the invoice prompt names the price warnings of the stored lines.
   const blocked =
     Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid' || hasUnsavedEntries()
-  const queryClient = useQueryClient()
-  useEffect(() =>
-    registerOrderFlush(order.id, flush, {
-      hasUnsaved: hasUnsavedEntries,
-      // The save has written its lines into this cache entry already.
-      savedOrder: () => queryClient.ensureQueryData(salesOrderDetailQueryOptions(order.id)),
-    }),
-  )
+  useRegisterOrderFlush(order.id, flush, hasUnsavedEntries)
   useEffect(() => {
     onBlockedChange(blocked)
     return () => onBlockedChange(false)

@@ -5,6 +5,7 @@ import {
   slotUnavailable,
 } from './workshop-public-appointment.errors.js';
 import {
+  appointmentEnd,
   loadSiteSlotData,
   roundUpToSlotGrid,
 } from './workshop-planner.slot-data.js';
@@ -107,7 +108,10 @@ export class WorkshopPublicAppointmentSlotService {
     if (startMs > now.getTime() + PUBLIC_APPOINTMENT_MAX_AHEAD_MS) {
       throw appointmentInvalid('TOO_FAR_AHEAD');
     }
-    const endAt = new Date(startMs + input.durationMinutes * 60_000);
+    const endAt = await this.resolveEnd(tenantId, siteId, input);
+    if (!endAt) {
+      throw appointmentInvalid('OUTSIDE_HOURS');
+    }
     const range = { from: input.startAt, to: endAt };
     const data = await this.loadSiteData(tenantId, siteId, range);
     const slotInput = {
@@ -150,6 +154,25 @@ export class WorkshopPublicAppointmentSlotService {
         slot.startAt.getTime() < startMs && slot.endAt.getTime() > startMs,
     );
     throw appointmentInvalid(coversStart ? 'OFF_GRID' : 'OUTSIDE_HOURS');
+  }
+
+  /** End of the requested work by the site calendar; null when it would start in the break (AUT-3440). */
+  private async resolveEnd(
+    tenantId: string,
+    siteId: string,
+    input: { startAt: Date; durationMinutes: number },
+  ): Promise<Date | null> {
+    const [settings, holidays] = await Promise.all([
+      this.settings.getSettingsForSite(tenantId, siteId),
+      this.prisma.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+      }),
+    ]);
+    return appointmentEnd(input.startAt, input.durationMinutes, {
+      timeZone: settings.timezone,
+      holidays,
+      openingHours: settings.openingHours,
+    });
   }
 
   private loadSiteData(

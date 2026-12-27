@@ -313,6 +313,14 @@
       }
     },
     "detail": {
+      "partial": {
+        "action": "Invoice in-stock only",
+        "title": "Invoice in-stock only?",
+        "confirm": "The rest moves to a follow-up order.",
+        "linkedTitle": "Partial delivery",
+        "followUp": "Follow-up order {{number}}",
+        "followUpOf": "Rest of {{number}}"
+      },
       "lineRemoved": "Line removed",
       "undoRemove": "Undo",
       "removePickedTitle": "Remove picked line?",
@@ -342,6 +350,11 @@
       "createInvoiceDraftConfirm": "This confirms the sales order and creates a draft invoice linked to it. Review and finalize the invoice from the draft editor.",
       "createInvoiceLinkedConfirm": "This creates a draft invoice linked to this sales order. Review and finalize it from the draft editor.",
       "openInvoice": "Open invoice",
+      "invoiceOutstanding": "Open amount: {{amount}}",
+      "return": "Return",
+      "returnGuidance": "Return: credit note by owner, admin or accounting.",
+      "invoiceStateFailed": "Invoice status not loaded.",
+      "invoiceStateReload": "Reload",
       "invoiceCardTitle": "Invoice",
       "openInvoiceDraft": "Open invoice draft",
       "invoiceDraftCreated": "Invoice draft created",
@@ -349,6 +362,10 @@
       "invoiced": "Invoiced",
       "customer": "Customer",
       "viewProfile": "View Profile",
+      "change": "Change",
+      "changeCustomer": "Change customer",
+      "changeCancel": "Cancel",
+      "selectCustomer": "New customer",
       "vehicle": "Vehicle",
       "vinLabel": "VIN: {{vin}}",
       "notes": "Notes",
@@ -461,6 +478,7 @@
       "selectCustomer": "Select customer",
       "lineItems": "Line Items",
       "addLine": "Add line",
+      "quantityRaised": "Quantity raised: {{name}} × {{quantity}}",
       "searchParts": "Search parts...",
       "noParts": "No parts found.",
       "searchingParts": "Searching parts …",
@@ -543,6 +561,16 @@
       "reasonRequired": "Please enter a reason.",
       "back": "Back",
       "submit": "Continue anyway"
+    },
+    "walkIn": {
+      "toggle": "Walk-in customer",
+      "limit": "No customer data up to {{limit}} gross",
+      "aboveLimit": "Above {{limit}}: pick a customer with name and address",
+      "cashReceipt": "Cash: register receipt required",
+      "cashReceiptInfo": "In Austria every cash payment needs a receipt, even 1 €. It comes from the external cash register; ACP does not replace it.",
+      "cashReceiptInfoAria": "About the cash receipt",
+      "companyInvoice": "Invoice with company data",
+      "failed": "Walk-in sale not available"
     }
   },
   "invoiceEditor": {

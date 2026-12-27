@@ -23,8 +23,11 @@ import {
   type SellerValidatedField,
 } from '@/lib/legal-entity-seller-validation'
 import { Textarea } from '@/components/ui/textarea'
+import { parseSmallAmountLimit } from './small-amount-limit'
+import { SmallAmountLimitField } from './small-amount-limit-field'
 import { FiscalModeFields } from './fiscal-mode-fields'
 import { SellerReadinessBox } from './readiness-boxes'
+import { RegistrationFields } from './registration-fields'
 import {
   SERVER_NORMALIZED_FIELDS,
   type SellerFormState,
@@ -118,14 +121,17 @@ export function LegalEntitySellerForm({
       enqueueSave(async () => {
         const saved = lastSavedFormRef.current
         const outcome = await saveSellerSnapshot({
-          snapshot: keepSavedFiscalMode(keepSavedRequiredFields(formRef.current, saved, t), saved),
+          snapshot: keepSavedFiscalMode(
+            keepSavedRequiredFields(formRef.current, saved, t, entity.country_iso),
+            saved,
+          ),
           saved,
           country: entity.country_iso,
           serverErrors: serverErrorsRef.current,
           send: async (sendable) => {
             const changes = changedFields(
-              buildSellerUpdatePayload(entity.id, sendable),
-              buildSellerUpdatePayload(entity.id, saved),
+              buildSellerUpdatePayload(entity.id, sendable, entity.country_iso),
+              buildSellerUpdatePayload(entity.id, saved, entity.country_iso),
             )
             // Only the id left: nothing but surrounding blanks differs.
             return Object.keys(changes).length > 1 ? updateMutationRef.current.mutateAsync(changes) : null
@@ -177,6 +183,7 @@ export function LegalEntitySellerForm({
       Object.keys(validateSellerFields(form, entity.country_iso)).length > 0 ||
       Object.keys(serverErrorsRef.current).length > 0 ||
       // A refused fiscal mode is never saved.
+      parseSmallAmountLimit(form.smallAmountLimit, entity.country_iso, i18n.language) === undefined ||
       (fiscalModeBlocker(form) !== null && form.rksvMode !== lastSavedFormRef.current.rksvMode) ||
       // An untouched stored gap loses nothing on leaving; a typed one is never saved.
       (Object.keys(requiredErrors).length > 0 && JSON.stringify(form) !== JSON.stringify(lastSavedFormRef.current)),
@@ -344,22 +351,12 @@ export function LegalEntitySellerForm({
           />
         </div>
 
-        <div className="grid gap-2">
-          <Label htmlFor="seller-registration-number">{t('legalEntities.seller.fields.registrationNumber')}</Label>
-          <Input
-            id="seller-registration-number"
-            value={form.registrationNumber}
-            onChange={(event) => updateField('registrationNumber', event.target.value)}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-registration-court">{t('legalEntities.seller.fields.registrationCourt')}</Label>
-          <Input
-            id="seller-registration-court"
-            value={form.registrationCourt}
-            onChange={(event) => updateField('registrationCourt', event.target.value)}
-          />
-        </div>
+        <RegistrationFields
+          country={entity.country_iso}
+          form={form}
+          onNumberChange={(value) => updateField('registrationNumber', value)}
+          onCourtChange={(value) => updateField('registrationCourt', value)}
+        />
 
         <div className="grid gap-2 md:col-span-2">
           <Label htmlFor="seller-representatives">{t('legalEntities.seller.fields.representatives')}</Label>
@@ -376,6 +373,12 @@ export function LegalEntitySellerForm({
           form={form}
           onModeChange={(value) => updateField('rksvMode', value)}
           onTaxationChange={(value) => updateField('vatTaxation', value)}
+        />
+
+        <SmallAmountLimitField
+          country={entity.country_iso}
+          value={form.smallAmountLimit}
+          onChange={(value) => updateField('smallAmountLimit', value)}
         />
 
         <div className="grid gap-2">

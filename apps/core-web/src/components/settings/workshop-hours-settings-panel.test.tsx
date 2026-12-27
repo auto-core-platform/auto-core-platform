@@ -142,6 +142,7 @@ describe('WorkshopHoursSettingsPanel', () => {
     mocks.updateSettingsMutateAsync.mockResolvedValue({ ...defaultSettings, leaveRecalc: { recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 } })
     mocks.importHolidaysMutateAsync.mockResolvedValue({
       imported: 2,
+      removed: 0,
       skipped: 0,
       yearFrom: 2026,
       yearTo: 2027,
@@ -395,6 +396,29 @@ describe('WorkshopHoursSettingsPanel', () => {
     await waitFor(() => {
       expect(mocks.importHolidaysMutateAsync).toHaveBeenCalledWith({})
     })
+  })
+
+  it('announces added, removed and skipped holidays after the import (AUT-3436)', async () => {
+    mocks.importHolidaysMutateAsync.mockResolvedValue({ imported: 3, removed: 2, skipped: 1, recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidays.import }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('3 neu, 2 entfernt, 1 übersprungen'))
+  })
+
+  it('blocks the import until a changed country is saved (AUT-3436)', async () => {
+    renderTab()
+    const button = () => screen.getByRole('button', { name: deSettings.workshopHours.holidays.import })
+    expect(button()).toBeEnabled()
+
+    fireEvent.keyDown(screen.getByRole('combobox', { name: deSettings.workshopHours.holidayCountry }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('option', { name: 'Deutschland' }))
+
+    expect(button()).toBeDisabled()
+    expect(button()).toHaveAccessibleDescription(deSettings.workshopHours.holidays.importNeedsSave)
+    fireEvent.click(button())
+    expect(mocks.importHolidaysMutateAsync).not.toHaveBeenCalled()
   })
 
   it('shows translated sources and the covered-until hint (AUT-2157)', () => {

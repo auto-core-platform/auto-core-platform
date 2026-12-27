@@ -45,13 +45,16 @@ export function buildShopSuppliesPayload(
   id: string,
   form: ShopSuppliesForm,
   language: string,
+  storedRevenueGroup: string | null = null,
 ): UpdateLegalEntityPayload {
+  const revenueGroup = form.revenueGroup.trim()
   return {
     id,
     shopSuppliesEnabled: form.enabled,
     shopSuppliesPercent: parseLocalizedAmount(form.percent, language),
     shopSuppliesBase: form.base,
     shopSuppliesCapNet: parseLocalizedAmount(form.capNet, language),
-    shopSuppliesRevenueGroup: form.revenueGroup.trim() === '' ? null : form.revenueGroup.trim(),
+    // AUT-3400: an untouched value is left out, so a stored invalid group does not block the other settings.
+    ...(revenueGroup === (storedRevenueGroup ?? '') ? {} : { shopSuppliesRevenueGroup: revenueGroup || null }),
   }
 }

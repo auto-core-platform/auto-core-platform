@@ -47,6 +47,7 @@ import {
   ReleaseSalesOrderPicksResponseDto,
   SalesOrderResponseDto,
 } from './dto/sales-order-response.dto.js';
+import { WalkInSaleResponseDto } from './dto/walk-in-sale-response.dto.js';
 import { InvoiceResponseDto } from '../dto/invoice-response.dto.js';
 import {
   QueryBuilder,
@@ -93,6 +94,17 @@ export class SalesOrderController {
       (id) => this.salesOrderService.findOne(id),
       SALES_ORDER_CREATE_IDEMPOTENCY_SCOPE,
     );
+  }
+
+  @Post('walk-in-customer')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'The walk-in customer and the gross limit for a sale without customer data',
+  })
+  @ApiOkResponse({ type: WalkInSaleResponseDto })
+  walkInSale() {
+    return this.salesOrderService.walkInSale();
   }
 
   @Get('capped-count')
@@ -347,6 +359,22 @@ export class SalesOrderController {
     @Body() dto: CreateSalesOrderInvoiceDto,
   ) {
     return this.salesOrderService.createInvoiceFromOrder(
+      id,
+      dto.creditLimitReason,
+    );
+  }
+
+  @Post(':id/create-partial-invoice')
+  @ApiOperation({
+    summary:
+      'Draft an invoice for what is in stock; the rest moves to a follow-up order',
+  })
+  @ApiCreatedResponse({ type: InvoiceResponseDto })
+  createPartialInvoice(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: CreateSalesOrderInvoiceDto,
+  ) {
+    return this.salesOrderService.createPartialInvoiceFromOrder(
       id,
       dto.creditLimitReason,
     );

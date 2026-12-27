@@ -11,6 +11,15 @@ Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). So
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
+## Verkauf an Laufkundschaft
+
+Kleine Teileverkäufe brauchen keinen Kundenstammsatz. Auf **+ Neuer Auftrag** setzen Sie **Laufkundschaft**.
+
+- Möglich bis **€ 400 brutto** (Österreich) bzw. **€ 250 brutto** (Deutschland), jeweils einschließlich. Maßgeblich ist das Land der verkaufenden Firma. Darüber wählen Sie einen Kunden mit Name und Adresse.
+- Beim [Rechtsträger](/settings/legal-entities) können **OWNER** und **ADMIN** die Grenze senken, aber nicht anheben.
+- Die Rechnung nennt keinen Empfänger. Braucht ein Betrieb den Vorsteuerabzug, wählen Sie **Rechnung mit Firmendaten** und erfassen den Kunden.
+- **Bar in Österreich:** Ein Beleg aus der Registrierkasse ist immer Pflicht, auch bei € 1. ACP ersetzt ihn nicht.
+- Steuerfreie EU-Lieferungen und Reverse Charge gibt es nur mit erfasstem Kunden.
 ## Rechnung an jemand anderen
 
 Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn unter **Rechnung an**; **Empfänger ändern** (auch über Strg+K) geht, solange es keine Rechnung gibt. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
@@ -52,6 +61,10 @@ Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 
 Die Spalte **Kommissioniert** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
 
+## Teillieferung
+
+Fehlt ein Teil, bietet der Hinweis **Teile fehlen** **Nur Vorhandenes verrechnen** an, solange mindestens ein Teil lagernd ist. Nach der Bestätigung bleiben auf dem Auftrag nur die lagernden Mengen (samt Arbeit und freien Positionen) und es entsteht der Rechnungsentwurf dafür. Der Rest kommt mit gleichem Preis und Rabatt in einen bestätigten **Folgeauftrag**. Beide Aufträge verlinken aufeinander (Karte **Teillieferung**); offene Lieferantenbestellungen für fehlende Teile wandern mit. Ist die Anzahlung höher als der lagernde Teil, wird nicht geteilt.
+
 ## Belege drucken
 
 Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
@@ -61,6 +74,10 @@ Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
 - **Auftragsbestätigung**: mit Preisen und Summen.
 
 Interne Notizen stehen auf keinem dieser Belege. Ein stornierter Auftrag lässt sich nicht drucken. Sobald es eine Rechnung gibt, auch als Entwurf, entfällt der Kommissionierschein. Das Drucken bucht nichts.
+
+## Zahlungsstand und Rückgabe
+
+Die Karte **Rechnung** im Auftrag zeigt denselben Zahlungsstand wie die Rechnung (offen, teilweise bezahlt, bezahlt, gutgeschrieben), den offenen Betrag und die zugehörigen Gutschriften. **Rückgabe** (auch über Strg+K) öffnet die Gutschrift zur Rechnung. Gutschriften stellen Inhaber, Admin oder Buchhaltung aus. Ware buchen Sie über die [Gutschrift](/workflows/invoices) zurück ins Lager.
 
 ## Anzahlung verlangen
 

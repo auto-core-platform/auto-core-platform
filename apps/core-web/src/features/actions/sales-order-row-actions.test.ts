@@ -7,7 +7,7 @@ import {
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
-import { createSalesOrderRowActions } from './sales-order-row-actions'
+import { createSalesOrderPartialInvoiceAction, createSalesOrderRowActions } from './sales-order-row-actions'
 import { ENTITY_ACTION_IDS, filterEntityActions, toDataTableContextActions } from './entity-action'
 
 const t = ((key: string) => key) as import('i18next').TFunction<'sales'>
@@ -50,6 +50,10 @@ describe('sales order row actions', () => {
     expect(prompt?.description).toContain('• Filter: orders.priceWarning.belowMinimum')
     expect(prompt?.description).toContain('• Zugabe: orders.priceWarning.zero')
     expect(prompt?.description).not.toContain('Belag')
+    const partial = createSalesOrderPartialInvoiceAction(t)
+    const partialPrompt = typeof partial.confirm === 'function' ? partial.confirm(order) : null
+    expect(partialPrompt?.description).toContain('orders.detail.partial.confirm')
+    expect(partialPrompt?.description).toContain('• Filter: orders.priceWarning.belowMinimum')
   })
 
   it('disables invoice creation for an order without items (AUT-1630)', () => {

@@ -267,8 +267,8 @@ export function usePurchaseOrderReceipts(orderId: string | undefined) {
   });
 }
 
-/** Everything a changed or reversed receipt moves: order, its receipts and history, stock, billable rows. */
-function useInvalidateReceipts() {
+/** Everything a booked, changed or reversed receipt moves: order, its receipts and history, stock, billable rows. */
+export function useInvalidateReceipts() {
   const queryClient = useQueryClient();
   return (orderId: string) =>
     Promise.all([
@@ -326,7 +326,7 @@ export function useCorrectReceipt() {
 }
 
 export function useReceiveGoods() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateReceipts();
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, "receive"],
     mutationFn: async ({
@@ -381,17 +381,7 @@ export function useReceiveGoods() {
       }
       return res.json();
     },
-    onSuccess: (_, variables) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: purchaseOrderKeys.detail(variables.orderId),
-        }),
-        // A receipt moves the order between status chips: list and counts must refetch.
-        queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
-        queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
-        queryClient.invalidateQueries({ queryKey: counterPartKeys.all }),
-      ]),
+    onSuccess: (_, variables) => invalidate(variables.orderId),
   });
 }
 

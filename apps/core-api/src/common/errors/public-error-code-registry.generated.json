@@ -5885,7 +5885,15 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_NOTHING_IN_STOCK": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_PARTIAL_DOWN_PAYMENT": {
       "public": true,
       "params": []
     },
@@ -6107,6 +6115,10 @@
         "field_issues"
       ]
     },
+    "SHOP_SUPPLIES_REVENUE_GROUP_INVALID": {
+      "public": true,
+      "params": []
+    },
     "SHORTAGE_ALREADY_ORDERED": {
       "public": true,
       "params": [
@@ -6197,6 +6209,13 @@
     "SITE_MISMATCH": {
       "public": true,
       "params": []
+    },
+    "SMALL_AMOUNT_LIMIT_TOO_HIGH": {
+      "public": true,
+      "params": [
+        "limit",
+        "currency"
+      ]
     },
     "SOURCE_CONFLICT": {
       "public": false,
@@ -7898,6 +7917,17 @@
     "VENDOR_VAT_ID_INVALID": {
       "public": true,
       "params": []
+    },
+    "WALK_IN_CUSTOMER_PROTECTED": {
+      "public": true,
+      "params": []
+    },
+    "WALK_IN_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "limit",
+        "currency"
+      ]
     },
     "WARRANTY_ANSWER_FILE_INVALID": {
       "public": true,

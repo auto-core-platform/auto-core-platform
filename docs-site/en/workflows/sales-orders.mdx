@@ -11,6 +11,15 @@ Scrolling loads further rows (at most **2,000**). Sort by customer, status or am
 
 Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, **INVOICED**. The header action you use every day is **Create Invoice**. It starts a linked invoice draft; it does not issue the tax invoice immediately.
 
+## Walk-in sales
+
+Small parts sales need no customer record. On the new order page, tick **Walk-in customer**.
+
+- Allowed up to **€400 gross** (Austria) or **€250 gross** (Germany), inclusive. The country of the selling company counts. Above that, choose a customer with name and address.
+- On the [legal entity](/en/settings/legal-entities), **OWNER** and **ADMIN** can lower the limit, never raise it.
+- The invoice names no recipient. If a business needs to deduct input VAT, choose **Invoice with company data** and record the customer.
+- **Cash in Austria:** a receipt from the cash register is always mandatory, even for €1. ACP does not replace it.
+- Tax-free EU supplies and reverse charge need a recorded customer.
 ## Invoicing someone else
 
 If the car or the customer has a different bill-to stored (leasing company, firm), a new sales order takes it over like a workshop order does. The detail page shows it under **Bill to**; **Change recipient** (also via Ctrl+K) works until there is an invoice. Payment terms, blocks and the credit limit apply to the recipient. The invoice draft also shows **for** with the name of the ordering customer.
@@ -52,6 +61,10 @@ Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
 The **Picked** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
 
+## Partial delivery
+
+When a part is missing, the **Parts missing** notice offers **Invoice in-stock only** as long as at least one part is in stock. After you confirm, the order keeps only the quantities in stock (plus labor and free-text lines) and gets an invoice draft for them. The rest moves to a confirmed **follow-up order** with the same price and discount. The two orders link to each other (**Partial delivery** card); supplier orders for the missing parts move with them. If the down payment exceeds what is in stock, the order is not split.
+
 ## Printing documents
 
 On the order, **Print** (also in Ctrl+K) offers three PDFs:
@@ -61,6 +74,10 @@ On the order, **Print** (also in Ctrl+K) offers three PDFs:
 - **Order confirmation**: with prices and totals.
 
 None of them shows the internal notes. A cancelled order cannot be printed. Once an invoice exists, a draft included, there is no pick list. Printing books nothing.
+
+## Payment status and returns
+
+The **Invoice** card on the order shows the same payment status as the invoice (open, partially paid, paid, credited), the open amount and the related credit notes. **Return** (also in Ctrl+K) opens the credit note for that invoice. Owners, admins and accounting issue credit notes. Book goods back into stock from the [credit note](/en/workflows/invoices).
 
 ## Requesting a down payment
 

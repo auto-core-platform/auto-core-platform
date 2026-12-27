@@ -7,6 +7,7 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockReturnLine, createMockSupplierReturn } from './utils/supplier-return-mocks'
 import { trackErrors } from './utils/track-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import { mockDeliveryTargets } from './utils/mock-delivery-targets'
 
 const PO_ID = 'po-return-1'
 const VENDOR_ID = 'vendor-return-1'
@@ -48,6 +49,7 @@ test('AUT-3298: WHEN 1 of 4 delivered parts is damaged THEN the receipt books 3 
   await mock(page, `/api/vendors/${VENDOR_ID}/unbilled-receipts`, [])
   await mock(page, '/api/inventory/locations', [createMockStorageLocation({ id: 'wh-parts', code: 'WH-VIE-01', name: 'Teilelager', type: 'warehouse' })])
   let sent: unknown = null
+  await mockDeliveryTargets(page)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), (route) => {
     sent = route.request().postDataJSON()
     return route.fulfill({ json: order })
