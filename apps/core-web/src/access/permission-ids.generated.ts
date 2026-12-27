@@ -284,6 +284,7 @@ export type PermissionId =
   | 'stock.transfer.reject'
   | 'stock.transfer.return'
   | 'stock.transfer.ship'
+  | 'stock.valuation.read'
   | 'task.create'
   | 'task.read'
   | 'task.update'

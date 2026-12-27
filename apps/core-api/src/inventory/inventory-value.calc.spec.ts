@@ -1,0 +1,83 @@
+import { describe, expect, it } from '@jest/globals';
+import { Prisma } from '@prisma/client';
+import {
+  buildValueLines,
+  replayPools,
+  sumLateDifferences,
+  sumValues,
+} from './inventory-value.calc.js';
+
+const d = (value: string | number) => new Prisma.Decimal(value);
+
+const row = (
+  type: 'PURCHASE_RECEIPT' | 'SALE_ISSUE' | 'TRANSFER_OUT',
+  quantity: number,
+  cost: number | null,
+) => ({
+  item_id: 'item',
+  type,
+  quantity: d(quantity),
+  cost_basis: cost === null ? null : d(cost),
+  note: null,
+  reference_id: null,
+  reversal_of_transaction_id: null,
+});
+
+describe('inventory value calculation', () => {
+  it('replays receipts and issues into the moving average and ignores transfers', () => {
+    const pool = replayPools([
+      row('PURCHASE_RECEIPT', 10, 4),
+      row('PURCHASE_RECEIPT', 10, 6),
+      row('SALE_ISSUE', -5, null),
+      row('TRANSFER_OUT', -5, null),
+    ]).get('item')!;
+
+    expect(pool.valuedQuantity.toString()).toBe('15');
+    expect(pool.averageUnitCost?.toString()).toBe('5');
+  });
+
+  it('values the pool for a legal entity and the site stock for one site', () => {
+    const pools = new Map([
+      ['a', { valuedQuantity: d(8), averageUnitCost: d('2.5') }],
+    ]);
+    const stock = new Map([
+      ['a', d(10)],
+      ['b', d(3)],
+    ]);
+
+    const entity = buildValueLines(pools, stock, false);
+    const site = buildValueLines(pools, stock, true);
+
+    expect(entity.map((l) => [l.itemId, l.quantity.toString()])).toEqual([
+      ['a', '8'],
+      ['b', '3'],
+    ]);
+    expect(entity[0].value?.toString()).toBe('20');
+    expect(entity[0].stockQuantity.toString()).toBe('10');
+    expect(entity[1].value).toBeNull();
+    expect(site[0].value?.toString()).toBe('25');
+  });
+
+  it('drops items without quantity and stock, and sums only priced values', () => {
+    const lines = buildValueLines(
+      new Map([['a', { valuedQuantity: d(0), averageUnitCost: d(2) }]]),
+      new Map([['a', d(0)]]),
+      false,
+    );
+
+    expect(lines).toEqual([]);
+    expect(sumValues([d('1.10'), null, d('2.20')]).toFixed(2)).toBe('3.30');
+  });
+
+  it('sums late count differences signed and counts rows without a cost', () => {
+    const late = sumLateDifferences([
+      { quantity: d(-2), cost_basis: d(4) },
+      { quantity: d(1), cost_basis: null },
+    ])!;
+
+    expect(late.quantity.toString()).toBe('-1');
+    expect(late.value.toString()).toBe('-8');
+    expect(late.unvaluedCount).toBe(1);
+    expect(sumLateDifferences([])).toBeNull();
+  });
+});

@@ -22,6 +22,8 @@ import { InventoryRevaluationController } from './inventory-revaluation.controll
 import { StockMoveService } from './stock-move.service.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustments.service.js';
+import { InventoryValueController } from './inventory-value.controller.js';
+import { InventoryValueService } from './inventory-value.service.js';
 
 @Module({
   imports: [
@@ -35,6 +37,7 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
     InventoryPriceOperationsController,
     InventoryRevaluationController,
     InventoryController,
+    InventoryValueController,
   ],
   providers: [
     InventoryService,
@@ -52,6 +55,7 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
     StockMoveService,
     CatalogItemDefaultLocationService,
     PermissionResolver,
+    InventoryValueService,
   ],
   exports: [
     InventoryItemMutationsService,

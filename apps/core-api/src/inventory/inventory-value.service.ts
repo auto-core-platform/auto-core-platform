@@ -1,0 +1,252 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { viennaDayStart } from '../cash-register/austria/register-periods.js';
+import { SiteContextService } from '../common/services/site-context.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { chunkArray } from '../common/utils/promise.util.js';
+import { loadMemberSiteIds } from '../finance/receivables/member-site-ids.js';
+import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { addCalendarDays } from '../sales/helpers/invoice-number.helpers.js';
+import type {
+  InventoryValueQueryDto,
+  InventoryValueReportDto,
+} from './dto/inventory-value.dto.js';
+import {
+  buildValueLines,
+  replayPools,
+  sumLateDifferences,
+  sumValues,
+} from './inventory-value.calc.js';
+import { findLateCountRows } from './inventory-value-late-counts.js';
+import type { ValuationState } from './inventory-valuation.math.js';
+
+const ITEM_CHUNK = 5_000;
+
+interface Scope {
+  tenantId: string;
+  legalEntityId: string;
+  legalEntities: { id: string; name: string }[];
+  /** All sites of the legal entity (the pool spans them). */
+  entitySiteIds: string[];
+  /** Sites of the legal entity the member may select. */
+  sites: { id: string; name: string }[];
+}
+
+/** Stock value at a Stichtag (AUT-3146). Read only. */
+@Injectable()
+export class InventoryValueService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
+  ) {}
+
+  async report(
+    query: InventoryValueQueryDto,
+    now: Date = new Date(),
+  ): Promise<InventoryValueReportDto> {
+    const today = viennaToday(now);
+    const date = query.date ?? today;
+    if (date > today) {
+      throw new BadRequestException('date must not be in the future');
+    }
+    const scope = await this.resolveScope(query);
+    const siteId = query.siteId ?? null;
+    const stockSiteIds = siteId ? [siteId] : scope.entitySiteIds;
+    const cutoff = viennaDayStart(addCalendarDays(date, 1));
+
+    const stock = await this.stockAt(scope.tenantId, stockSiteIds, cutoff);
+    const pools =
+      date === today
+        ? await this.currentPools(scope)
+        : await this.poolsAt(scope, cutoff);
+    const lines = buildValueLines(pools, stock, siteId !== null);
+    const items = await this.itemsById(
+      scope.tenantId,
+      lines.map((line) => line.itemId),
+    );
+    const late = sumLateDifferences(
+      date === today
+        ? []
+        : await findLateCountRows(this.prisma, {
+            tenantId: scope.tenantId,
+            siteIds: stockSiteIds,
+            date,
+            cutoff,
+          }),
+    );
+    const total = sumValues(lines.map((line) => line.value));
+
+    return {
+      date,
+      today,
+      legalEntityId: scope.legalEntityId,
+      siteId,
+      legalEntities: scope.legalEntities,
+      sites: scope.sites,
+      rows: lines
+        .map((line) => ({
+          itemId: line.itemId,
+          sku: items.get(line.itemId)?.sku ?? '',
+          name: items.get(line.itemId)?.name ?? '',
+          unit: items.get(line.itemId)?.unit ?? '',
+          quantity: line.quantity.toString(),
+          averageUnitCost: line.averageUnitCost?.toFixed(4) ?? null,
+          value: line.value?.toFixed(2) ?? null,
+          stockQuantity: line.stockQuantity.toString(),
+        }))
+        .sort(
+          (a, b) =>
+            a.name.localeCompare(b.name, 'de') || a.sku.localeCompare(b.sku),
+        ),
+      totalValue: total.toFixed(2),
+      unvaluedCount: lines.filter((line) => line.value === null).length,
+      lateCountDifferences: late && {
+        quantity: late.quantity.toString(),
+        value: late.value.toFixed(2),
+        unvaluedCount: late.unvaluedCount,
+      },
+      totalValueWithLate: total.add(late?.value ?? 0).toFixed(2),
+    };
+  }
+
+  /** Legal entities the member works in; an unknown or foreign entity or site answers 404. */
+  private async resolveScope(query: InventoryValueQueryDto): Promise<Scope> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const memberSiteIds = await loadMemberSiteIds(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const memberSites = await this.prisma.site.findMany({
+      where: { tenant_id: tenantId, id: { in: memberSiteIds } },
+      select: {
+        id: true,
+        name: true,
+        legal_entity_id: true,
+        legal_entity: { select: { name: true } },
+      },
+      orderBy: { name: 'asc' },
+    });
+    const entities = new Map(
+      memberSites.map((s) => [s.legal_entity_id, s.legal_entity.name]),
+    );
+    const activeSiteId = await this.siteContext.findSiteId();
+    const legalEntityId =
+      query.legalEntityId ??
+      memberSites.find((s) => s.id === activeSiteId)?.legal_entity_id ??
+      memberSites[0]?.legal_entity_id;
+    if (!legalEntityId || !entities.has(legalEntityId)) {
+      throw new NotFoundException();
+    }
+    const sites = memberSites
+      .filter((s) => s.legal_entity_id === legalEntityId)
+      .map((s) => ({ id: s.id, name: s.name }));
+    if (query.siteId && !sites.some((s) => s.id === query.siteId)) {
+      throw new NotFoundException();
+    }
+    const entitySites = await this.prisma.site.findMany({
+      where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+      select: { id: true },
+    });
+    return {
+      tenantId,
+      legalEntityId,
+      legalEntities: [...entities]
+        .map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'de')),
+      entitySiteIds: entitySites.map((s) => s.id),
+      sites,
+    };
+  }
+
+  private async stockAt(
+    tenantId: string,
+    siteIds: string[],
+    cutoff: Date,
+  ): Promise<Map<string, Prisma.Decimal>> {
+    const groups = await this.prisma.inventoryTransaction.groupBy({
+      by: ['item_id'],
+      where: {
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+        createdAt: { lt: cutoff },
+      },
+      _sum: { quantity: true },
+    });
+    return new Map(
+      groups.map((g) => [g.item_id, g._sum.quantity ?? new Prisma.Decimal(0)]),
+    );
+  }
+
+  /** Today: the persisted pool, which every booking keeps up to date. */
+  private async currentPools(
+    scope: Scope,
+  ): Promise<Map<string, ValuationState>> {
+    const rows = await this.prisma.inventoryValuation.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        legal_entity_id: scope.legalEntityId,
+      },
+      select: {
+        catalog_item_id: true,
+        average_unit_cost: true,
+        valued_quantity: true,
+      },
+    });
+    return new Map(
+      rows.map((row) => [
+        row.catalog_item_id,
+        {
+          averageUnitCost: row.average_unit_cost,
+          valuedQuantity: row.valued_quantity,
+        },
+      ]),
+    );
+  }
+
+  /** A past Stichtag: replayed from the ledger. */
+  private async poolsAt(
+    scope: Scope,
+    cutoff: Date,
+  ): Promise<Map<string, ValuationState>> {
+    const rows = await this.prisma.inventoryTransaction.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        site_id: { in: scope.entitySiteIds },
+        createdAt: { lt: cutoff },
+      },
+      orderBy: { seq: 'asc' },
+      select: {
+        item_id: true,
+        type: true,
+        quantity: true,
+        cost_basis: true,
+        note: true,
+        reference_id: true,
+        reversal_of_transaction_id: true,
+      },
+    });
+    return replayPools(rows);
+  }
+
+  private async itemsById(tenantId: string, ids: string[]) {
+    const items = new Map<
+      string,
+      { id: string; sku: string; name: string; unit: string }
+    >();
+    for (const chunk of chunkArray(ids, ITEM_CHUNK)) {
+      const found = await this.prisma.catalogItem.findMany({
+        where: { tenant_id: tenantId, id: { in: chunk } },
+        select: { id: true, sku: true, name: true, unit: true },
+      });
+      for (const item of found) items.set(item.id, item);
+    }
+    return items;
+  }
+}

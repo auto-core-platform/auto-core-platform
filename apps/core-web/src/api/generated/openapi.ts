@@ -523,6 +523,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryValueController_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit-logs": {
         parameters: {
             query?: never;
@@ -16615,6 +16631,50 @@ export interface components {
             superseded_by_id?: string | null;
             /** @description Create although an item of the same brand has a number that differs only in separators. */
             confirm_similar_sku?: boolean;
+        };
+        InventoryValueOptionDto: {
+            id: string;
+            name: string;
+        };
+        InventoryValueRowDto: {
+            itemId: string;
+            sku: string;
+            name: string;
+            unit: string;
+            /** @example 3 */
+            quantity: string;
+            /** @example 12.5000 */
+            averageUnitCost: string | null;
+            /** @example 37.50 */
+            value: string | null;
+            /** @description Ledger stock; differs when units never got a price. */
+            stockQuantity: string;
+        };
+        InventoryValueLateDifferencesDto: {
+            /** @example -2 */
+            quantity: string;
+            /** @example -25.00 */
+            value: string;
+            /** @description Late rows without a cost. */
+            unvaluedCount: number;
+        };
+        InventoryValueReportDto: {
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            today: string;
+            legalEntityId: string;
+            siteId: string | null;
+            legalEntities: components["schemas"]["InventoryValueOptionDto"][];
+            sites: components["schemas"]["InventoryValueOptionDto"][];
+            rows: components["schemas"]["InventoryValueRowDto"][];
+            /** @example 1234.50 */
+            totalValue: string;
+            /** @description Items with stock but no average price. */
+            unvaluedCount: number;
+            lateCountDifferences: components["schemas"]["InventoryValueLateDifferencesDto"] | null;
+            /** @description `totalValue` plus the late count differences. */
+            totalValueWithLate: string;
         };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */
@@ -37732,6 +37792,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogItemResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryValueController_report: {
+        parameters: {
+            query?: {
+                /** @description Stichtag (Europe/Vienna calendar day); today when omitted. */
+                date?: string;
+                /** @description Legal entity; the active site’s when omitted. */
+                legalEntityId?: string;
+                /** @description One site of the legal entity; all sites when omitted. */
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryValueReportDto"];
                 };
             };
         };

@@ -1,4 +1,40 @@
 {
+  "value": {
+    "title": "Lagerwert",
+    "pageHintLabel": "So wird gerechnet",
+    "pageHint": "Menge × Ø-Preis. Frühere Stichtage rechnen aus den Buchungen. Je Standort: Standortbestand zum Ø-Preis des Rechtsträgers.",
+    "export": "CSV",
+    "fileName": "lagerwert",
+    "loadFailed": "Lagerwert konnte nicht geladen werden.",
+    "empty": "Kein Bestand zum Stichtag.",
+    "total": "Summe",
+    "totalWithoutLate": "Summe ohne Differenzen",
+    "late": "Inventurdifferenzen, später gebucht",
+    "lateQuantity": "Menge {{quantity}}",
+    "totalWithLate": "Summe mit Differenzen",
+    "unvalued_one": "{{count}} Artikel ohne Preis, nicht in der Summe.",
+    "unvalued_other": "{{count}} Artikel ohne Preis, nicht in der Summe.",
+    "lateUnvalued_one": "{{count}} Differenz ohne Preis.",
+    "lateUnvalued_other": "{{count}} Differenzen ohne Preis.",
+    "noPrice": "ohne Preis",
+    "stockDiffers": "Bestand: {{quantity}}",
+    "filters": {
+      "region": "Filter",
+      "date": "Stichtag",
+      "legalEntity": "Rechtsträger",
+      "site": "Standort",
+      "allSites": "Alle Standorte"
+    },
+    "columns": {
+      "sku": "Artikelnummer",
+      "item": "Artikel",
+      "unit": "Einheit",
+      "quantity": "Menge",
+      "averageUnitCost": "Ø-Preis",
+      "value": "Wert",
+      "stockQuantity": "Bestand laut Buchungen"
+    }
+  },
   "actions": {
     "receive": "Einbuchen",
     "adjust": "Korrigieren",
