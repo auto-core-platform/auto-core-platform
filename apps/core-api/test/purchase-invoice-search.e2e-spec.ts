@@ -16,6 +16,12 @@ import {
 import { teardownTestApp } from './test-lifecycle.js';
 
 const BILLS = '/api/purchase-invoices';
+/** Bill date of the searched bill; the other fixture days count from it and none meets the clock. */
+const fixtureDate = new Date(Date.UTC(2026, 11, 20));
+const daysFromFixture = (days: number) =>
+  new Date(fixtureDate.getTime() + days * 86_400_000);
+const isoDay = fixtureDate.toISOString().slice(0, 10);
+const germanDay = isoDay.split('-').reverse().join('.');
 
 describe('Incoming bill search (AUT-3272 e2e)', () => {
   let app: INestApplication;
@@ -62,8 +68,8 @@ describe('Incoming bill search (AUT-3272 e2e)', () => {
         vendor_invoice_number: 'BO-4711',
         invoice_number: 'ER-2026-0003',
         status: PurchaseInvoiceStatus.POSTED,
-        invoice_date: new Date('2026-12-20T00:00:00.000Z'),
-        due_date: new Date('2027-01-19T00:00:00.000Z'),
+        invoice_date: fixtureDate,
+        due_date: daysFromFixture(30),
         total_amount: 412.8,
         lines: {
           create: {
@@ -82,8 +88,8 @@ describe('Incoming bill search (AUT-3272 e2e)', () => {
         tenant_id,
         vendor_id: other.id,
         vendor_invoice_number: 'ZZ-9',
-        invoice_date: new Date('2026-11-01T00:00:00.000Z'),
-        due_date: new Date('2026-12-01T00:00:00.000Z'),
+        invoice_date: daysFromFixture(-49),
+        due_date: daysFromFixture(-19),
         total_amount: 99,
       },
     });
@@ -109,6 +115,8 @@ describe('Incoming bill search (AUT-3272 e2e)', () => {
   });
 
   afterAll(async () => {
+    // Raw, like the insert: deleting 10,000 audited rows overruns the cleanup transaction. Lines cascade.
+    await basePrisma.$executeRaw`DELETE FROM "purchase_invoices" WHERE "tenant_id" = ${tenants[0].tenantId} AND "vendor_invoice_number" LIKE 'BULK-%'`;
     for (const tenant of tenants) {
       await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
     }
@@ -133,8 +141,8 @@ describe('Incoming bill search (AUT-3272 e2e)', () => {
     'ER20260003',
     'parts hella',
     'Hella Parts',
-    '20.12.2026',
-    '2026-12-20',
+    germanDay,
+    isoDay,
     'Bremsscheibe',
     'scheibe vorne',
     '412,80',
@@ -218,26 +226,16 @@ describe('Incoming bill search (AUT-3272 e2e)', () => {
       where: { tenant_id, vendor_invoice_number: 'ZZ-9' },
       select: { vendor_id: true },
     });
-    const rows = Array.from({ length: 10_000 }, (_, index) => ({
-      id: `${tenant_id}-bulk-${index}`,
-      tenant_id,
-      vendor_id,
-      vendor_invoice_number: `BULK-${String(index).padStart(5, '0')}`,
-      invoice_date: new Date('2026-03-01T00:00:00.000Z'),
-      due_date: new Date('2026-04-01T00:00:00.000Z'),
-      total_amount: 10,
-    }));
-    await prisma.purchaseInvoice.createMany({ data: rows });
-    await prisma.purchaseInvoiceLine.createMany({
-      data: rows.map((row) => ({
-        tenant_id,
-        purchase_invoice_id: row.id,
-        description: `Filter ${row.vendor_invoice_number}`,
-        quantity: 1,
-        unit_price: 10,
-        line_total: 10,
-      })),
-    });
+    // Raw on purpose: the audit extension would write one record per row.
+    await basePrisma.$executeRaw`
+      INSERT INTO "purchase_invoices" ("id", "tenant_id", "vendor_id", "vendor_invoice_number", "invoice_date", "due_date", "total_amount", "updatedAt")
+      SELECT ${tenant_id} || '-bulk-' || n, ${tenant_id}, ${vendor_id}, 'BULK-' || lpad(n::text, 5, '0'), ${daysFromFixture(-300)}, ${daysFromFixture(-270)}, 10, now()
+      FROM generate_series(1, 10000) AS n`;
+    await basePrisma.$executeRaw`
+      INSERT INTO "purchase_invoice_lines" ("id", "tenant_id", "purchase_invoice_id", "description", "quantity", "unit_price", "line_total", "updatedAt")
+      SELECT "id" || '-line', "tenant_id", "id", 'Filter ' || "vendor_invoice_number", 1, 10, 10, now()
+      FROM "purchase_invoices"
+      WHERE "tenant_id" = ${tenant_id} AND "vendor_invoice_number" LIKE 'BULK-%'`;
     await basePrisma.$executeRawUnsafe(
       'ANALYZE "purchase_invoices", "purchase_invoice_lines"',
     );
