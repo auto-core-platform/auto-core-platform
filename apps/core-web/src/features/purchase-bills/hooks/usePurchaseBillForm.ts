@@ -48,6 +48,7 @@ import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-documen
 import { useBillReceipts } from './useBillReceipts'
 import { usePresetReceipt } from './usePresetReceipt'
 import { useVendorTermsLoader, type LoadVendorTerms } from './useVendorTermsLoader'
+import { useBillDueDate } from './useBillDueDate'
 
 export type PurchaseBillFormProps = {
   initialData?: PurchaseInvoice
@@ -749,23 +750,26 @@ export function usePurchaseBillLines(params: {
   }
 }
 
-/** A saved bill keeps its due date; a new one follows invoice date + vendor terms until the user types a date. */
+/** Due date (see useBillDueDate) and Skonto of the bill form. */
 export function useBillPaymentTerms(params: {
   savedDueDate: string | undefined
+  savedInvoiceDate?: string
+  savedVendor?: VendorPaymentTerms
   savedSkonto?: SavedBillSkonto
   vendorId: string
   invoiceDate: string
   vendor: VendorPaymentTerms | undefined
   grossTotal: number
 }) {
-  const [manualDueDate, setDueDate] = useState<string | null>(() =>
-    params.savedDueDate ? formatDateField(params.savedDueDate, () => '') : null,
-  )
-  return {
-    dueDate: manualDueDate ?? computeDueDate(params.invoiceDate, params.vendor),
-    setDueDate,
-    skonto: billFormSkonto(params.savedSkonto, params, params.vendor, params.grossTotal),
-  }
+  const due = useBillDueDate({
+    saved: params.savedDueDate
+      ? { invoiceDate: params.savedInvoiceDate ?? params.invoiceDate, dueDate: formatDateField(params.savedDueDate, () => '') }
+      : undefined,
+    savedVendor: params.savedVendor,
+    invoiceDate: params.invoiceDate,
+    vendor: params.vendor,
+  })
+  return { ...due, skonto: billFormSkonto(params.savedSkonto, params, params.vendor, params.grossTotal) }
 }
 
 function initialBillFields(initialData: PurchaseInvoice | undefined, initialVendorId?: string) {
@@ -806,13 +810,15 @@ async function saveBillSnapshot(
 ) {
   if (!initialData) return
   const vendorTerms = await loadVendorTerms(snapshot.vendorId)
+  // After a supplier change the terms of the new one are known only here.
+  const dueDate = snapshot.dueFollows ? computeDueDate(snapshot.invoiceDate, vendorTerms) : snapshot.dueDate
   const saved = (await updateMutation.mutateAsync({
     id: initialData.id,
     payload: buildPurchaseInvoiceMutationPayload(
       snapshot.vendorId,
       snapshot.vendorInvoiceNumber,
       snapshot.invoiceDate,
-      snapshot.dueDate,
+      dueDate,
       snapshot.lines,
       snapshot.documentTotal,
       vendorTerms,
@@ -999,6 +1005,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
         { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, postingDate: posting.choice, documentTotal, lines: linesManager.lines },
         next,
       ),
+      ...queuedDueDate(next),
       immediate,
     })
   }
@@ -1034,8 +1041,11 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   })
 
   const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
-  const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
+  const { data: savedVendor } = useVendor(initialData?.vendor_id ?? '')
+  const { dueDate, setDueDate, dueSuggestion, queuedDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
+    savedInvoiceDate: initial.invoiceDate,
+    savedVendor,
     savedSkonto: initial.savedSkonto,
     vendorId,
     invoiceDate,
@@ -1084,6 +1094,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     posting,
     dueDate,
     setDueDate,
+    dueSuggestion,
     documentTotal,
     setDocumentTotal,
     documentFile,
