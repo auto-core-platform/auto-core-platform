@@ -124,6 +124,12 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   'PurchaseController.send': op('purchase.order.send', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'PurchaseController.supplierInformed': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'PurchaseController.getPdf': op(
     'purchase.order.read',
     BACK_OFFICE_DEMO,

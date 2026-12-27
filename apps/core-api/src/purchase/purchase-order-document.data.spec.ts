@@ -194,6 +194,65 @@ describe('purchase order document data (AUT-1568)', () => {
     expect(map.get('c1')).toBe('A1');
   });
 
+  it('AUT-3294: cancels only the units that did not arrive, also as a replacement part', () => {
+    const catalog_item = { sku: 'S', name: 'N', unit: 'pcs' };
+    const replacedBy = (new_item_id: string, quantity: number) => ({
+      replacement_id: 'r1',
+      new_item_id,
+      quantity,
+    });
+    const cancelled = (received: number) =>
+      buildPurchaseOrderDocumentData(
+        {
+          ...base,
+          site: null,
+          items: [
+            {
+              id: 'old',
+              catalog_item_id: 'c1',
+              quantity: 0,
+              quantity_replaced: 10,
+              quantity_received: 0,
+              replaced_by: [replacedBy('new', 10)],
+              unit_cost: 2,
+              catalog_item,
+            },
+            {
+              id: 'new',
+              catalog_item_id: 'c2',
+              quantity: 20,
+              quantity_received: received,
+              replaces: [{}],
+              unit_cost: 1,
+              catalog_item,
+            },
+          ],
+        },
+        new Map(),
+        { kind: 'cancellation' },
+      ).lines;
+
+    expect(cancelled(20)[0].mark).toBeUndefined();
+    expect(cancelled(5)[0].mark).toEqual({ kind: 'cancelled', open: '7,5' });
+    expect(cancelled(0)[0].mark).toEqual({ kind: 'cancelled', open: '10' });
+  });
+
+  it('AUT-3294: prints a dash for a price the supplier did not have', () => {
+    const [line] = buildPurchaseOrderDocumentData(
+      { ...base, site: null, items: [{ ...base.items[0], id: 'a' }] },
+      new Map(),
+      {
+        kind: 'change',
+        changes: {
+          marks: new Map([['a', { kind: 'changed', unitCostFrom: null }]]),
+          removed: [],
+        },
+        removedItems: [],
+      },
+    ).lines;
+    expect(line.mark).toEqual({ kind: 'changed', unitCostFrom: '–' });
+  });
+
   it('computes line and order totals and uses the legal entity as buyer', () => {
     const doc = buildPurchaseOrderDocumentData(
       {
@@ -333,5 +392,53 @@ describe('purchase order document data (AUT-1568)', () => {
       expect(blocks).toContain('"text":"V"');
       expect(blocks).not.toContain('UID');
     });
+  });
+});
+
+describe('purchase order change and cancellation documents (AUT-3294)', () => {
+  const marked: PurchaseOrderDocumentData = {
+    ...data,
+    lines: [
+      {
+        ...data.lines[0],
+        mark: { kind: 'changed', quantityFrom: '55', unitCostFrom: '€ 4,00' },
+      },
+      { ...data.lines[1], mark: { kind: 'removed' } },
+    ],
+  };
+
+  it('names a change in title, subject and the changed lines, in both languages', () => {
+    const change = { ...marked, notice: 'change' as const };
+
+    expect(printed(change, 'de')).toContain(
+      'Änderung zu Bestellung PO-2026-0006',
+    );
+    expect(printed(change, 'de')).toContain(
+      'Ölfilter – GEÄNDERT (Menge bisher 55, EK bisher € 4,00)',
+    );
+    expect(printed(change, 'de')).toContain('Luftfilter – ENTFÄLLT');
+    expect(printed(change, 'en')).toContain(
+      'Ölfilter – CHANGED (previous qty 55, previous unit cost € 4,00)',
+    );
+    expect(buildPurchaseOrderEmail(change, 'de').subject).toBe(
+      'Änderung zu Bestellung PO-2026-0006 von Autohaus <Muster>',
+    );
+    expect(buildPurchaseOrderEmail(change, 'en').subject).toBe(
+      'Change to purchase order PO-2026-0006 from Autohaus <Muster>',
+    );
+  });
+
+  it('names a cancellation in subject and title, in both languages', () => {
+    const cancelled = { ...data, notice: 'cancellation' as const };
+
+    expect(buildPurchaseOrderEmail(cancelled, 'de').subject).toContain(
+      'Storno zu Bestellung PO-2026-0006',
+    );
+    expect(buildPurchaseOrderEmail(cancelled, 'en').subject).toContain(
+      'Cancellation of purchase order PO-2026-0006',
+    );
+    expect(printed(cancelled, 'en')).toContain(
+      'Cancellation of purchase order PO-2026-0006',
+    );
   });
 });

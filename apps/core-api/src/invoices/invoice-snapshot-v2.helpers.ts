@@ -12,6 +12,7 @@ import {
   DiscountType,
   InvoiceItemNonRevenue,
   InvoiceLineKind,
+  InvoiceStatus,
   InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
@@ -733,6 +734,19 @@ export const AT_HIGH_VALUE_INVOICE_GROSS_THRESHOLD_EUR = new Prisma.Decimal(
 );
 
 export const AT_RECIPIENT_UID_REQUIRED_CODE = 'AT_RECIPIENT_UID_REQUIRED';
+
+/** The gross above which this draft needs the recipient's UID, so the editor can say so before issuing. */
+export function draftRecipientUidThreshold(
+  status: InvoiceStatus,
+  sellerCountry: string | null,
+): { recipient_uid_threshold_gross?: string } {
+  return status === InvoiceStatus.DRAFT && sellerCountry === 'AT'
+    ? {
+        recipient_uid_threshold_gross:
+          AT_HIGH_VALUE_INVOICE_GROSS_THRESHOLD_EUR.toFixed(2),
+      }
+    : {};
+}
 
 export function assertAtHighValueBusinessRecipientUid(params: {
   seller: Pick<LegalEntity, 'country_iso'>;

@@ -2402,7 +2402,38 @@
             }
           }
         },
-        "summary": "E-mail the purchase order PDF to the vendor and mark it sent",
+        "summary": "E-mail the order PDF to the vendor: first send, or again as change or cancellation",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/supplier-informed": {
+      "post": {
+        "operationId": "PurchaseController_supplierInformed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Note that the vendor was told about a change on the phone",
         "tags": [
           "Purchase"
         ]
@@ -16807,6 +16838,66 @@
         },
         "tags": [
           "counter-parts"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/part-supply": {
+      "get": {
+        "operationId": "PartSupplyController_workshopOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartSupplyDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "part-supply"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/part-supply": {
+      "get": {
+        "operationId": "PartSupplyController_salesOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartSupplyDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "part-supply"
         ]
       }
     },
@@ -54064,6 +54155,7 @@
         "enum": [
           "PARTS",
           "FREIGHT",
+          "PACKAGING",
           "RENT",
           "ENERGY",
           "EXTERNAL_SERVICE",
@@ -54509,6 +54601,10 @@
             "format": "date-time",
             "nullable": true
           },
+          "supplier_change_pending": {
+            "type": "boolean",
+            "description": "Changed or cancelled after sending and the vendor was not told yet."
+          },
           "invoices": {
             "description": "Purchase bills (not cancelled) billing lines of this order. Detail only.",
             "type": "array",
@@ -54572,7 +54668,7 @@
               "ACCEPT",
               "REJECT"
             ],
-            "description": "Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest."
+            "description": "Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything, also on a fully received line; a job-reserved line gets its ordered units and the excess goes to free stock. REJECT books only the open rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest."
           }
         },
         "required": [
@@ -54811,6 +54907,10 @@
               "en"
             ],
             "default": "de"
+          },
+          "resend": {
+            "type": "boolean",
+            "description": "Send a sent or cancelled order again. Without it only a draft can be sent."
           }
         }
       },
@@ -54855,6 +54955,10 @@
         "enum": [
           "ORDER_CREATED",
           "ORDER_SENT",
+          "ORDER_RESENT",
+          "CHANGE_SENT",
+          "CANCELLATION_SENT",
+          "SUPPLIER_INFORMED_BY_PHONE",
           "ORDER_CANCELLED",
           "ITEM_ADDED",
           "ITEM_REMOVED",
@@ -58351,6 +58455,9 @@
           "at_core_value_taxation": {
             "type": "boolean"
           },
+          "freight_in_inventory_cost": {
+            "type": "boolean"
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -58404,6 +58511,7 @@
           "is_active",
           "payment_terms_days",
           "at_core_value_taxation",
+          "freight_in_inventory_cost",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -58419,6 +58527,10 @@
             "nullable": true
           },
           "FREIGHT": {
+            "type": "string",
+            "nullable": true
+          },
+          "PACKAGING": {
             "type": "string",
             "nullable": true
           },
@@ -59139,6 +59251,10 @@
           "atCoreValueTaxation": {
             "type": "boolean",
             "description": "AT only: allow the manual taxable \"Wert Altteil (Tausch)\" line. Default off."
+          },
+          "freightInInventoryCost": {
+            "type": "boolean",
+            "description": "Freight and packaging billed with goods are part of their stock value. Default on."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",
@@ -62450,6 +62566,11 @@
               "type": "number"
             }
           },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
+          },
           "site_id": {
             "type": "string",
             "nullable": true,
@@ -62929,6 +63050,11 @@
             "items": {
               "type": "number"
             }
+          },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
           },
           "site_id": {
             "type": "string",
@@ -63436,6 +63562,11 @@
             "items": {
               "type": "number"
             }
+          },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
           },
           "site_id": {
             "type": "string",
@@ -74999,6 +75130,103 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "PartSupplyOrderDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          },
+          "expectedDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Expected delivery day of the purchase order."
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "The expected delivery day has passed."
+          }
+        },
+        "required": [
+          "purchaseOrderId",
+          "orderNumber",
+          "vendorName",
+          "expectedDate",
+          "overdue"
+        ]
+      },
+      "PartSupplyTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string"
+          },
+          "transferNumber": {
+            "type": "string"
+          },
+          "fromSiteName": {
+            "type": "string"
+          },
+          "neededBy": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "neededBy"
+        ]
+      },
+      "PartSupplyLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "Work order line or sales order item."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyOrderDto"
+            }
+          },
+          "transfers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyTransferDto"
+            }
+          }
+        },
+        "required": [
+          "lineId",
+          "orders",
+          "transfers"
+        ]
+      },
+      "PartSupplyDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "Only lines with something on the way.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "PublicEstimateDecision": {
