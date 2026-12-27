@@ -724,6 +724,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.catalogProviderSettings.deleteMany(),
   },
   { table: 'labor_fitments', clean: (p) => p.laborFitment.deleteMany() },
+  {
+    table: 'labor_rate_changes',
+    clean: (p) => p.laborRateChange.deleteMany(),
+  },
   { table: 'labor_operations', clean: (p) => p.laborOperation.deleteMany() },
   {
     table: 'labor_categories',

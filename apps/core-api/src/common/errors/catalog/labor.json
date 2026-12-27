@@ -1,4 +1,16 @@
 {
+  "LABOR_BULK_RATE_DATE_PAST": {
+    "en": "The start date must be today or later.",
+    "de": "„Gültig ab“ darf nicht in der Vergangenheit liegen.",
+    "public": true,
+    "note": "AUT-3443: bulk rate change."
+  },
+  "LABOR_BULK_RATE_NOT_POSITIVE": {
+    "en": "The change would give an hourly rate of zero or less.",
+    "de": "Die Änderung ergäbe einen Stundensatz von null oder weniger.",
+    "public": true,
+    "note": "AUT-3443: bulk rate change."
+  },
   "LABOR_PACKAGE_CODE_TAKEN": {
     "en": "A package with this code already exists.",
     "de": "Ein Paket mit diesem Code existiert bereits.",
