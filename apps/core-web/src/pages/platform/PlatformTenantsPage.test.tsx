@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
-import { type PlatformTenant, usePlatformTenants } from '@/api/platform-tenants'
+import { type PlatformTenant, usePlatformTenantMembers, usePlatformTenants } from '@/api/platform-tenants'
 import deErrors from '../../../../../locales/de/errors.json'
 import dePlatform from '../../../../../locales/de/platform.json'
 import PlatformTenantsPage from './PlatformTenantsPage'
@@ -332,12 +332,21 @@ describe('PlatformTenantsPage', () => {
       memberCount: 0,
       hasOwner: false,
     })
-    inviteMutateAsync.mockResolvedValue({
-      tenantId: 'tenant-2',
-      email: 'chef@example.com',
-      invitationStatus: 'INVITED',
-      emailSent: false,
-      inviteLink: 'https://auth.example/set-password',
+    // The new tenant is not on the loaded list page; only its member list refetches after the invite.
+    const listMembers = vi.mocked(usePlatformTenantMembers).getMockImplementation()!
+    let members: unknown[] = []
+    vi.mocked(usePlatformTenantMembers).mockImplementation(
+      () => ({ data: members, isLoading: false, isError: false }) as ReturnType<typeof usePlatformTenantMembers>,
+    )
+    inviteMutateAsync.mockImplementation(async () => {
+      members = [{ id: 'm2', userId: 'u2', email: 'chef@example.com', displayName: null, role: 'OWNER', isActive: true, createdAt: '2026-04-23T10:00:00.000Z' }]
+      return {
+        tenantId: 'tenant-2',
+        email: 'chef@example.com',
+        invitationStatus: 'INVITED',
+        emailSent: false,
+        inviteLink: 'https://auth.example/set-password',
+      }
     })
 
     render(
@@ -371,6 +380,12 @@ describe('PlatformTenantsPage', () => {
     expect(toast.warning).toHaveBeenCalledWith(
       dePlatform.tenants.inviteResult.notSent.replace('{{email}}', 'chef@example.com'),
     )
+    expect(screen.queryByTestId('platform-tenant-owner-missing')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('platform-tenant-invite-empty')).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: dePlatform.tenants.invite.role })).toHaveTextContent(
+      dePlatform.tenants.invite.roleAdmin,
+    )
+    vi.mocked(usePlatformTenantMembers).mockImplementation(listMembers)
   })
 
   it('shows one toast naming tenant created and failed invitation when the invite fails', async () => {

@@ -52,6 +52,7 @@ import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
 import { OwnerMissingBadge } from './OwnerMissingBadge'
 import { TenantStatusFilter } from './TenantStatusFilter'
+import { useDetailTenant } from './useDetailTenant'
 import { useTenantList } from './useTenantList'
 
 type TenantFormState = {
@@ -100,10 +101,6 @@ function TenantStatusRow({
       <TenantStatusAction tenant={tenant} isPending={isPending} isOwnTenant={isOwnTenant} onConfirm={onConfirm} />
     </div>
   )
-}
-
-function resolveDetailTenant(tenants: PlatformTenant[], selected: PlatformTenant | null) {
-  return tenants.find((tenant) => tenant.id === selected?.id) ?? selected
 }
 
 function TenantsLoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
@@ -175,7 +172,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [inviteResult, setInviteResult] = React.useState<PlatformTenantInvite | null>(null)
 
-  const detailTenant = resolveDetailTenant(loadedTenants, selectedTenant)
+  const detailTenant = useDetailTenant(loadedTenants, selectedTenant)
 
   const columns = React.useMemo<ColumnDef<PlatformTenant>[]>(
     () => [
