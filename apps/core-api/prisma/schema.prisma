@@ -3928,6 +3928,8 @@ model PartCancellation {
   part_name              String
   status                 PartCancellationStatus   @default(OPEN)
   wish                   PartCancellationWish?
+  /// AUT-3293: why the line was cancelled from the order.
+  reason                 String?                  @db.VarChar(500)
   /// Open quantity when the cancellation was requested.
   quantity               Decimal?                 @db.Decimal(10, 3)
   channel                PartCancellationChannel?

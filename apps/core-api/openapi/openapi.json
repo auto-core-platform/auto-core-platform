@@ -54539,6 +54539,10 @@
               }
             ]
           },
+          "outstandingQuantity": {
+            "type": "number",
+            "description": "What the job still waits for; a delivery above it goes to stock."
+          },
           "workshopOrderId": {
             "type": "string",
             "format": "uuid"
@@ -54568,6 +54572,7 @@
         },
         "required": [
           "status",
+          "outstandingQuantity",
           "workshopOrderId",
           "workshopOrderNumber",
           "plate",
@@ -57628,6 +57633,10 @@
           "costNote": {
             "type": "string",
             "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -57649,7 +57658,8 @@
           "contactName",
           "requestedAt",
           "costAmount",
-          "costNote"
+          "costNote",
+          "reason"
         ]
       },
       "OnOrderPartDto": {
@@ -57795,6 +57805,10 @@
               "PORTAL",
               "PHONE"
             ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the line is cancelled."
           },
           "contactName": {
             "type": "string",

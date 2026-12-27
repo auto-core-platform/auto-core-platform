@@ -167,6 +167,7 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
       state: string;
       quantity: string;
       costAmount: string | null;
+      reason: string | null;
     }[];
   const entry = async (itemId: string, query = '') =>
     (await list(query)).find((row) => row.purchaseOrderItemId === itemId);
@@ -476,6 +477,170 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
 
     expect(refused.body.code).toBe('PART_CANCELLATION_CONTACT_REQUIRED');
     expect(await entry(ordered.itemId)).toMatchObject({ state: 'OPEN' });
+  });
+
+  const patchLine = (poId: string, itemId: string, quantity: number) =>
+    request(app.getHttpServer())
+      .patch(`/api/purchase-orders/${poId}/items/${itemId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quantity });
+  /** A second line without a job: the job line is then not the order's last one. */
+  const addFreeLine = async (poId: string) => {
+    const item = await part();
+    await call('post', `/purchase-orders/${poId}/items`)
+      .send({ items: [{ catalogItemId: item.id, quantity: 1 }] })
+      .expect(201);
+    return item;
+  };
+  const sliceOf = (lineId: string) =>
+    db().partsReservation.findFirstOrThrow({
+      where: { workshop_task_line_item_id: lineId, kind: 'REQUISITION' },
+    });
+  const shortageLineIds = async (orderId: string) =>
+    (
+      await call(
+        'get',
+        `/parts-requisitions/shortages?workshopOrderId=${orderId}`,
+      ).expect(200)
+    ).body.data.map(
+      (row: { workshopTaskLineItemId: string }) => row.workshopTaskLineItemId,
+    ) as string[];
+  const onHand = async (catalogItemId: string) => {
+    const rows = await db().inventoryStock.findMany({
+      where: { catalog_item_id: catalogItemId },
+      include: { location: true },
+    });
+    return Object.fromEntries(
+      rows.map((row) => [row.location.code, Number(row.quantity_on_hand)]),
+    );
+  };
+
+  it('WHEN a job line is raised from 4 to 10 THEN the job keeps 4 and the surplus is stock (AUT-3293)', async () => {
+    const ordered = await orderedJob(4);
+    const warehouse = await db().storageLocation.findFirstOrThrow({
+      where: { code: 'WH-4593' },
+    });
+    await db().storageLocation.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        code: 'TOTE-4593',
+        name: 'Tote',
+        type: 'staging_tote',
+        parent_id: warehouse.id,
+      },
+    });
+
+    await patchLine(ordered.poId, ordered.itemId, 10).expect(200);
+    await call('post', `/purchase-orders/${ordered.poId}/receive`)
+      .send({ items: [{ itemId: ordered.itemId, quantity: 10 }] })
+      .expect(201);
+
+    const slice = await sliceOf(ordered.lineId);
+    expect([
+      slice.quantity.toString(),
+      slice.quantity_received.toString(),
+      slice.quantity_staged.toString(),
+    ]).toEqual(['4', '4', '4']);
+    const lines = await db().purchaseReceiptLine.findMany({
+      where: { purchase_order_item_id: ordered.itemId },
+    });
+    expect(lines.map((line) => Number(line.quantity)).sort()).toEqual([4, 6]);
+    const stock = await onHand(ordered.catalogItemId);
+    expect(stock['TOTE-4593']).toBe(4);
+    expect(Object.values(stock).sort()).toEqual([4, 6]);
+
+    const receipt = await db().purchaseReceipt.findFirstOrThrow({
+      where: { purchase_order_id: ordered.poId },
+    });
+    await call(
+      'post',
+      `/purchase-orders/${ordered.poId}/receipts/${receipt.id}/reverse`,
+    )
+      .send({ reason: 'Wrong delivery' })
+      .expect(204);
+    const line = await db().purchaseOrderItem.findFirstOrThrow({
+      where: { id: ordered.itemId },
+    });
+    expect(line.quantity_received.toString()).toBe('0');
+    expect((await sliceOf(ordered.lineId)).quantity_staged.toString()).toBe(
+      '0',
+    );
+    const left = Object.values(await onHand(ordered.catalogItemId));
+    expect(left.reduce((sum, value) => sum + value, 0)).toBe(0);
+  });
+
+  it('WHEN the job share arrives without a free tote THEN the open surplus is not "no longer needed" and the line keeps it (AUT-3293)', async () => {
+    // No free tote: the job share is reserved on the general bin instead.
+    await db().storageLocation.updateMany({
+      where: { tenant_id: tenant.tenantId, type: 'staging_tote' },
+      data: { deletedAt: new Date() },
+    });
+    const ordered = await orderedJob(4);
+    await patchLine(ordered.poId, ordered.itemId, 10).expect(200);
+    await call('post', `/purchase-orders/${ordered.poId}/receive`)
+      .send({ items: [{ itemId: ordered.itemId, quantity: 2 }] })
+      .expect(201);
+
+    const refused = await patchLine(ordered.poId, ordered.itemId, 3).expect(
+      409,
+    );
+    expect(refused.body).toMatchObject({
+      code: 'PURCHASE_ORDER_ITEM_RESERVED',
+      quantity: '4',
+    });
+
+    await call('post', `/purchase-orders/${ordered.poId}/receive`)
+      .send({ items: [{ itemId: ordered.itemId, quantity: 2 }] })
+      .expect(201);
+    expect((await sliceOf(ordered.lineId)).quantity.toString()).toBe('0');
+    const listed = await call('get', '/part-cancellations').expect(200);
+    expect(JSON.stringify(listed.body)).not.toContain(ordered.itemId);
+  });
+
+  it('WHEN a job line is lowered or deleted after sending THEN the refusal names the job (AUT-3293)', async () => {
+    const ordered = await orderedJob(4);
+    const order = await db().workshopOrder.findFirstOrThrow({
+      where: { id: ordered.orderId },
+    });
+
+    const lowered = await patchLine(ordered.poId, ordered.itemId, 3).expect(
+      409,
+    );
+    expect(lowered.body).toMatchObject({
+      code: 'PURCHASE_ORDER_ITEM_RESERVED',
+      orderNumber: order.order_number,
+      quantity: '4',
+    });
+    const second = await addFreeLine(ordered.poId);
+    const deleted = await request(app.getHttpServer())
+      .delete(`/api/purchase-orders/${ordered.poId}/items/${ordered.itemId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(409);
+    expect(deleted.body).toMatchObject({
+      code: 'PURCHASE_ORDER_ITEM_RESERVED_SENT',
+      orderNumber: order.order_number,
+    });
+  });
+
+  it('WHEN one sent line is cancelled with a reason THEN the other stays ordered and the demand returns (AUT-3293)', async () => {
+    const ordered = await orderedJob(2);
+    const second = await addFreeLine(ordered.poId);
+    expect(await shortageLineIds(ordered.orderId)).not.toContain(
+      ordered.lineId,
+    );
+
+    await requestByPhone(ordered.itemId)
+      .send({ reason: 'Customer declined' })
+      .expect(204);
+    expect(
+      await entry(ordered.itemId, `?purchaseOrderId=${ordered.poId}`),
+    ).toMatchObject({ state: 'REQUESTED', reason: 'Customer declined' });
+    await answer(ordered.itemId, 'CONFIRMED').expect(204);
+
+    expect(await onOrderQuantity(ordered.catalogItemId)).toBe(0);
+    expect(await onOrderQuantity(second.id)).toBe(1);
+    expect(await shortageLineIds(ordered.orderId)).toContain(ordered.lineId);
   });
 
   it('WHEN a technician calls the cancellation routes THEN every one is refused', async () => {

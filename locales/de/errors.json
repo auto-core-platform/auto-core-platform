@@ -1211,6 +1211,8 @@
     "PURCHASE_ORDER_ITEM_HAS_RECEIPTS": "Eine Position mit Wareneingang kann nicht gelöscht werden, auch nach einer Rücknahme.",
     "PURCHASE_ORDER_ITEM_NOT_FOUND": "Bestellposition nicht gefunden.",
     "PURCHASE_ORDER_ITEM_REPLACED": "Position hat ein Ersatzteil. Zuerst den Ersatz rückgängig machen.",
+    "PURCHASE_ORDER_ITEM_RESERVED": "Auftrag {{orderNumber}} braucht {{quantity}} davon. Weniger geht nicht.",
+    "PURCHASE_ORDER_ITEM_RESERVED_SENT": "Position ist für Auftrag {{orderNumber}} bestellt. Nutzen Sie „Position stornieren“.",
     "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": "Die letzte Position einer gesendeten Bestellung kann nicht gelöscht werden. Stornieren Sie die Bestellung.",
     "PURCHASE_ORDER_NOTHING_TO_REPORT": "Für den Lieferanten ist keine Änderung offen.",
     "PURCHASE_ORDER_NOT_FOUND": "Bestellung nicht gefunden.",

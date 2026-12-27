@@ -17816,6 +17816,8 @@ export interface components {
         PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
         PurchaseOrderJobReservationDto: {
             status: components["schemas"]["PartsReservationStatus"];
+            /** @description What the job still waits for; a delivery above it goes to stock. */
+            outstandingQuantity: number;
             /** Format: uuid */
             workshopOrderId: string;
             workshopOrderNumber: string;
@@ -18787,6 +18789,7 @@ export interface components {
             requestedAt: string | null;
             costAmount: string | null;
             costNote: string | null;
+            reason: string | null;
         };
         OnOrderPartDto: {
             purchaseOrderItemId: string;
@@ -18825,6 +18828,8 @@ export interface components {
             costNote?: string;
             /** @enum {string} */
             channel: "EMAIL" | "PORTAL" | "PHONE";
+            /** @description Why the line is cancelled. */
+            reason?: string;
             /** @description Who was called (channel PHONE). */
             contactName?: string;
             recipientEmail?: string;
