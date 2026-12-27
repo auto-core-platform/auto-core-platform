@@ -117,56 +117,60 @@ export class CatalogItemLifecycleService {
     const item = await this.requireItem(this.prisma, tenantId, id);
     const [stock, reservations, picks, orderLines, transferHolds] =
       await Promise.all([
-      // site-scope-exempt: deactivating hits every site, so the dialog names all stock
-      this.prisma.inventoryStock.aggregate({
-        where: { tenant_id: tenantId, catalog_item_id: id },
-        _sum: { quantity_on_hand: true },
-      }),
-      this.prisma.partsReservation.findMany({
-        where: {
-          tenant_id: tenantId,
-          status: { in: OPEN_RESERVATION_STATUSES },
-          detached_at: null,
-          workshop_task_line_item: {
+        // site-scope-exempt: deactivating hits every site, so the dialog names all stock
+        this.prisma.inventoryStock.aggregate({
+          where: { tenant_id: tenantId, catalog_item_id: id },
+          _sum: { quantity_on_hand: true },
+        }),
+        this.prisma.partsReservation.findMany({
+          where: {
+            tenant_id: tenantId,
+            status: { in: OPEN_RESERVATION_STATUSES },
+            detached_at: null,
+            workshop_task_line_item: {
+              tenant_id: tenantId,
+              catalog_item_id: id,
+            },
+          },
+          select: {
+            quantity: true,
+            quantity_consumed: true,
+            quantity_returned: true,
+          },
+        }),
+        // Sales picks hold their stock until invoiced or released; they are no parts reservations.
+        this.prisma.salesOrderItemPick.findMany({
+          where: { tenant_id: tenantId, catalog_item_id: id },
+          select: {
+            quantity: true,
+            released_quantity: true,
+            consumed_quantity: true,
+          },
+        }),
+        this.prisma.purchaseOrderItem.findMany({
+          where: {
             tenant_id: tenantId,
             catalog_item_id: id,
+            purchase_order: {
+              tenant_id: tenantId,
+              status: { in: OPEN_ORDER_STATUSES },
+            },
           },
-        },
-        select: {
-          quantity: true,
-          quantity_consumed: true,
-          quantity_returned: true,
-        },
-      }),
-      // Sales picks hold their stock until invoiced or released; they are no parts reservations.
-      this.prisma.salesOrderItemPick.findMany({
-        where: { tenant_id: tenantId, catalog_item_id: id },
-        select: {
-          quantity: true,
-          released_quantity: true,
-          consumed_quantity: true,
-        },
-      }),
-      this.prisma.purchaseOrderItem.findMany({
-        where: {
-          tenant_id: tenantId,
-          catalog_item_id: id,
-          purchase_order: {
+          select: {
+            purchase_order_id: true,
+            quantity: true,
+            quantity_received: true,
+          },
+        }),
+        this.prisma.stockTransferReservation.aggregate({
+          where: {
             tenant_id: tenantId,
-            status: { in: OPEN_ORDER_STATUSES },
+            catalog_item_id: id,
+            released_at: null,
           },
-        },
-        select: {
-          purchase_order_id: true,
-          quantity: true,
-          quantity_received: true,
-        },
-      }),
-      this.prisma.stockTransferReservation.aggregate({
-        where: { tenant_id: tenantId, catalog_item_id: id, released_at: null },
-        _sum: { quantity: true },
-      }),
-    ]);
+          _sum: { quantity: true },
+        }),
+      ]);
     const zero = new Prisma.Decimal(0);
     const open = orderLines.filter((line) =>
       new Prisma.Decimal(line.quantity).gt(line.quantity_received),
