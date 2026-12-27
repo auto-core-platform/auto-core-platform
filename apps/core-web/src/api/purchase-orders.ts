@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { PURCHASE_ORDER_SORT_FIELD_MAP } from "./purchase-order-status-filter";
 import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
@@ -62,7 +63,7 @@ export function usePurchaseOrders(
       readScopedOffset(scopeDigest, () =>
         readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
           const url = buildDataTableUrl(PO_API, queryParams, {
-            sortFieldMap: { vendor: "vendor.name" },
+            sortFieldMap: PURCHASE_ORDER_SORT_FIELD_MAP,
             searchFallbackFilterFields: ["order_number"],
             exactFilterMap: { status: "status" },
           });
@@ -120,11 +121,11 @@ export function useSendPurchaseOrder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, "send"],
-    mutationFn: async (input: { id: string; recipientEmail: string; language: "de" | "en" }) => {
+    mutationFn: async (input: { id: string; recipientEmail: string; language: "de" | "en"; resend?: boolean }) => {
       const res = await fetchWithAuth(`${PO_API}/${input.id}/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipientEmail: input.recipientEmail, language: input.language }),
+        body: JSON.stringify({ recipientEmail: input.recipientEmail, language: input.language, resend: input.resend }),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.sendFailed"));
@@ -132,6 +133,27 @@ export function useSendPurchaseOrder() {
       return res.json();
     },
     onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    },
+  });
+}
+
+/** AUT-3294: notes that the vendor was told about a change or cancellation on the phone. */
+export function useSupplierInformedByPhone() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "supplier-informed"],
+    mutationFn: async (id: string) => {
+      const res = await fetchWithAuth(`${PO_API}/${id}/supplier-informed`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.sendFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
     },

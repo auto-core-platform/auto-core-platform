@@ -14,6 +14,7 @@ import {
 import { isCustomerBlocked } from "@/components/customers/CustomerBlockBadge"
 import { CustomerBlockOverrideControl } from "@/components/customers/CustomerBlockOverrideControl"
 import { InvoiceNumberSettingsLink } from "./InvoiceNumberSettingsLink"
+import { EditCustomerLink } from "./EditCustomerLink"
 import { UnbilledQuantityNotice } from "./UnbilledQuantityNotice"
 import { UnusualDatesNotice } from "./UnusualDatesNotice"
 import type { unusualInvoiceDates } from "@/lib/invoice-date-plausibility"
@@ -26,6 +27,8 @@ interface InvoiceFinalizeDialogProps {
   errorMessage: string | null
   /** Set when the error is fixed in the settings (taken invoice number). */
   errorSettingsPath?: string | null
+  /** Set when the error is fixed on the customer's record (missing UID or address). */
+  customerFixPath?: string
   onConfirm: () => void
   /** Set when the invoice bills less than the order; confirming then drops the rest. */
   unbilledLines?: UnbilledLine[] | null
@@ -59,6 +62,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
     isFinalizing,
     errorMessage,
     errorSettingsPath,
+    customerFixPath,
     onConfirm,
     unbilledLines,
     unusualDates,
@@ -100,6 +104,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
             </p>
           ) : null}
           {errorSettingsPath ? <InvoiceNumberSettingsLink to={errorSettingsPath} /> : null}
+          {customerFixPath ? <EditCustomerLink to={customerFixPath} /> : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isFinalizing}>{t('common:actions.cancel')}</AlertDialogCancel>

@@ -111,6 +111,7 @@ describe('PurchaseOrderDetail autosave', () => {
       mutateAsync: markAsSent,
       isPending: false,
     })
+    asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({
       mutateAsync: vi.fn().mockResolvedValue({}),
       isPending: false,
@@ -277,6 +278,7 @@ describe('PurchaseOrderDetail behavior', () => {
       mutateAsync: markAsSentAsync,
       isPending: false,
     })
+    asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({
       mutateAsync: vi.fn().mockResolvedValue({}),
       isPending: false,
@@ -426,7 +428,7 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByText(/@/)).not.toBeInTheDocument()
     })
 
-    it('hides the draft-only actions for a sent order and the receive action for a completed order', () => {
+    it('hides the draft-only actions for a sent order and keeps goods receipt on a completed order (AUT-3292)', () => {
       setPo({ ...draftPurchaseOrder, status: 'SENT' })
       const { unmount } = renderPage()
       expect(screen.queryByRole('button', { name: deFinance.actions.markAsSent })).not.toBeInTheDocument()
@@ -434,6 +436,11 @@ describe('PurchaseOrderDetail behavior', () => {
       unmount()
 
       setPo({ ...draftPurchaseOrder, status: 'COMPLETED' })
+      const completed = renderPage()
+      expect(screen.getByRole('button', { name: deFinance.actions.receiveGoods })).toBeInTheDocument()
+      completed.unmount()
+
+      setPo({ ...draftPurchaseOrder, status: 'CANCELLED' })
       renderPage()
       expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
     })
@@ -1495,6 +1502,53 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(dialog.getByText('BRK-001')).toHaveClass('whitespace-nowrap')
     })
 
+    describe('AUT-3292: surplus on a full line', () => {
+      const line = draftPurchaseOrder.items[0]
+      const full = { ...line, id: 'item-full', catalog_item: { sku: 'OF-100', name: 'Oil filter' }, quantity: 4, quantity_received: 4 }
+      const job = { status: 'ORDERED', toteCode: 'W-01', workshopOrderId: 'wo-1', workshopOrderNumber: 'WO-1', plate: null, scheduledStartAt: null }
+      const acceptOption = () => screen.getByRole('radio', { name: detail.receiveDialog.overDelivery.accept })
+
+      it('WHEN full lines are shown and a surplus is accepted THEN it is sent with ACCEPT', () => {
+        setPo({ ...draftPurchaseOrder, status: 'PARTIAL', items: [line, full] })
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        expect(dialog.queryByText('OF-100')).not.toBeInTheDocument()
+
+        fireEvent.click(dialog.getByRole('button', { name: detail.receiveDialog.showFull }))
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ }), { target: { value: '2' } })
+        // Nothing is open on the line, so there is nothing a return could book.
+        expect(dialog.queryByRole('radio', { name: detail.receiveDialog.overDelivery.reject })).not.toBeInTheDocument()
+        fireEvent.click(acceptOption())
+        // A filled line stays in sight when the full lines are hidden again.
+        fireEvent.click(dialog.getByRole('button', { name: detail.receiveDialog.hideFull }))
+        expect(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ })).toHaveValue('2')
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+        expect(receiveMutate.mock.calls[0][0].items).toEqual([{ itemId: 'item-full', quantity: 2, overDelivery: 'ACCEPT' }])
+      })
+
+      it('WHEN the order is completed THEN its full lines are listed at once, targeting the warehouse', () => {
+        setPo({ ...draftPurchaseOrder, status: 'COMPLETED', items: [{ ...full, job_reservation: job }] })
+        const dialog = openDialog()
+
+        expect(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ })).toBeInTheDocument()
+        expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Teilelager')
+        expect(dialog.queryByRole('button', { name: detail.receiveDialog.showFull })).not.toBeInTheDocument()
+        expect(dialog.queryByRole('button', { name: detail.receiveDialog.receiveAll })).not.toBeInTheDocument()
+        expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(detail.receiveDialog.quantityRequired)
+      })
+
+      it('WHEN a job line gets more than ordered and it is accepted THEN the dialog says the extra goes to free stock', () => {
+        setPo({ ...draftPurchaseOrder, status: 'SENT', items: [{ ...full, quantity_received: 0, job_reservation: job }] })
+        const dialog = openDialog()
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ }), { target: { value: '5' } })
+        expect(dialog.queryByText(detail.receiveDialog.overDelivery.toStock)).not.toBeInTheDocument()
+
+        fireEvent.click(acceptOption())
+        expect(dialog.getByText(detail.receiveDialog.overDelivery.toStock)).toBeInTheDocument()
+      })
+    })
+
     it('lists only lines with a remaining quantity', () => {
       const dialog = openDialog()
       expect(dialog.getByText('Wareneingang für PO-2026-0001')).toBeInTheDocument()
@@ -1579,6 +1633,22 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(receiveMutate.mock.calls[1][0]).toEqual(receiveMutate.mock.calls[0][0])
       })
 
+      it('AUT-3292: WHEN the refreshed line is already full THEN the repeat asks for no surplus decision', () => {
+        receiveMutate.mockImplementationOnce((_vars, options) => options.onError(new TypeError('Failed to fetch')))
+        const dialog = openDialog()
+        enterOne(dialog)
+        setPo({
+          ...draftPurchaseOrder,
+          status: 'COMPLETED',
+          items: [{ ...draftPurchaseOrder.items[0], quantity_received: 1 }],
+        })
+        fireEvent.click(confirmButton(dialog))
+
+        expect(dialog.queryByTestId('over-delivery-item-1')).not.toBeInTheDocument()
+        fireEvent.click(confirmButton(dialog))
+        expect(receiveMutate.mock.calls[1][0]).toEqual(receiveMutate.mock.calls[0][0])
+      })
+
       it('WHEN the dialog is opened again THEN it has a new key', () => {
         receiveMutate.mockImplementation((_vars, options) => options.onError(new TypeError('Failed to fetch')))
         const dialog = openDialog()
@@ -1586,7 +1656,9 @@ describe('PurchaseOrderDetail behavior', () => {
         fireEvent.click(confirmButton(dialog))
         fireEvent.click(dialog.getByRole('button', { name: deCommon.actions.cancel }))
         fireEvent.click(screen.getByRole('button', { name: deFinance.actions.receiveGoods }))
-        fireEvent.click(confirmButton(within(screen.getByRole('dialog'))))
+        const reopened = within(screen.getByRole('dialog'))
+        enterOne(reopened)
+        fireEvent.click(confirmButton(reopened))
 
         expect(receiveMutate).toHaveBeenCalledTimes(2)
         expect(sentKey(1)).not.toBe(sentKey(0))
@@ -1603,6 +1675,80 @@ describe('PurchaseOrderDetail behavior', () => {
         const texts = language === 'de' ? deFinance : enFinance
         expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(texts.purchaseOrders.detail.receiveDialog.offlineQueued)
         await changeUiLanguage('de')
+      })
+    })
+
+    describe('AUT-3311: closing the dialog empties the input', () => {
+      const quantityField = (dialog: ReturnType<typeof openDialog>) => dialog.getByRole('textbox', { name: /Empfangsmenge/ })
+      const noteField = (dialog: ReturnType<typeof openDialog>) => dialog.getByLabelText(detail.receiveDialog.deliveryNoteNumber)
+      const priceField = (dialog: ReturnType<typeof openDialog>) => dialog.getByRole('textbox', { name: detail.receiveDialog.priceLabel.replace('{{item}}', 'BRK-001') })
+      const enter = (dialog: ReturnType<typeof openDialog>) => {
+        fireEvent.change(quantityField(dialog), { target: { value: '1' } })
+        fireEvent.change(noteField(dialog), { target: { value: 'LS-1' } })
+        fireEvent.change(priceField(dialog), { target: { value: '12,50' } })
+      }
+      const pressEscape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      const reopen = () => {
+        fireEvent.click(screen.getByRole('button', { name: deFinance.actions.receiveGoods }))
+        return within(screen.getByRole('dialog'))
+      }
+      const expectEmpty = (dialog: ReturnType<typeof openDialog>) => {
+        expect(quantityField(dialog)).toHaveValue('')
+        expect(noteField(dialog)).toHaveValue('')
+        expect(priceField(dialog)).toHaveValue('10')
+        expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeDisabled()
+      }
+
+      it('WHEN quantities are entered and Cancel is clicked THEN the dialog closes unasked and reopens empty', () => {
+        const dialog = openDialog()
+        enter(dialog)
+        fireEvent.click(dialog.getByRole('button', { name: deCommon.actions.cancel }))
+
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expectEmpty(reopen())
+      })
+
+      it('WHEN Escape is pressed with quantities and discarding is confirmed THEN the dialog reopens empty', () => {
+        enter(openDialog())
+        pressEscape()
+
+        const question = within(screen.getByRole('alertdialog'))
+        expect(question.getByText(deCommon.discardChanges.title)).toBeInTheDocument()
+        fireEvent.click(question.getByRole('button', { name: deCommon.discardChanges.confirm }))
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expectEmpty(reopen())
+      })
+
+      it('WHEN the question is answered with keep editing THEN the input stays', () => {
+        const dialog = openDialog()
+        enter(dialog)
+        pressEscape()
+        fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deCommon.discardChanges.keep }))
+
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+        expect(quantityField(dialog)).toHaveValue('1')
+        expect(noteField(dialog)).toHaveValue('LS-1')
+      })
+
+      it('WHEN Escape is pressed without quantities THEN the dialog closes without a question', () => {
+        openDialog()
+        pressEscape()
+
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+      it('WHEN the server refuses the receipt THEN the input stays', () => {
+        receiveMutate.mockImplementationOnce((_vars, options) => options.onError(createHttpError('Bad request', 400, {})))
+        const dialog = openDialog()
+        enter(dialog)
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+        expect(toast.error).toHaveBeenCalled()
+        expect(quantityField(dialog)).toHaveValue('1')
+        expect(noteField(dialog)).toHaveValue('LS-1')
       })
     })
 
@@ -1987,6 +2133,50 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByRole('button', { name: deFinance.actions.cancelOrder })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('supplier not informed (AUT-3294)', () => {
+    const sentOrder = { ...draftPurchaseOrder, status: 'SENT' as const, sent_at: '2026-08-19T00:00:00.000Z' }
+    const actions = deFinance.actions
+    const outdated = deFinance.purchaseOrders.detail.supplierOutdated
+
+    beforeEach(() => {
+      asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    })
+
+    it('WHEN a sent order was changed THEN the header says so and offers to send the change', () => {
+      setPo({ ...sentOrder, supplier_change_pending: true })
+      renderPage()
+
+      expect(screen.getByTestId('po-supplier-outdated')).toHaveTextContent(outdated.changed)
+      fireEvent.click(screen.getByRole('button', { name: actions.sendChange }))
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getByRole('button', { name: deFinance.purchaseOrders.detail.send.byPhone })).toBeInTheDocument()
+    })
+
+    it('WHEN nothing changed THEN there is no hint and the order can be sent again', () => {
+      setPo(sentOrder)
+      renderPage()
+
+      expect(screen.queryByTestId('po-supplier-outdated')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: actions.resend })).toBeInTheDocument()
+    })
+
+    it('WHEN a sent order was cancelled THEN the header offers to send the cancellation', () => {
+      setPo({ ...sentOrder, status: 'CANCELLED', supplier_change_pending: true })
+      renderPage()
+
+      expect(screen.getByTestId('po-supplier-outdated')).toHaveTextContent(outdated.cancelled)
+      expect(screen.getByRole('button', { name: actions.sendCancellation })).toBeInTheDocument()
+    })
+
+    it('WHEN the role may not send THEN no send button shows', () => {
+      roleMock.role = 'DEMO'
+      setPo({ ...sentOrder, supplier_change_pending: true })
+      renderPage()
+
+      expect(screen.queryByRole('button', { name: actions.sendChange })).not.toBeInTheDocument()
     })
   })
 

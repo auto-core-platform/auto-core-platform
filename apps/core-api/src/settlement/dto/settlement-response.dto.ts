@@ -238,6 +238,12 @@ export class SettlementResponseDto {
   })
   fiscalisationBlocker?: string | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Cash and card are taken in the cash register screen. Set on GET only.',
+  })
+  usesCashRegister?: boolean;
+
   @ApiPropertyOptional({ example: 'Europe/Vienna' })
   siteTimezone?: string;
 

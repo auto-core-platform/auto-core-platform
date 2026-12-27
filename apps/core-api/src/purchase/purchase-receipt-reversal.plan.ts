@@ -190,6 +190,8 @@ export function planReceiptReversal(input: {
 
   const items = new Map(input.order.items.map((item) => [item.id, item]));
   const taken = new Map<string, Decimal>();
+  // A receipt can post one order line in two rows (job and surplus, AUT-3292).
+  const takenFromItem = new Map<string, Decimal>();
   const lines: ReversalPlanLine[] = [];
   for (const line of input.receipt.lines) {
     const item = items.get(line.purchase_order_item_id);
@@ -199,7 +201,11 @@ export function planReceiptReversal(input: {
         block: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_REVERSAL_UNLINKED,
       };
     }
-    if (item.quantity_received.sub(item.quantity_invoiced).lt(line.quantity)) {
+    const ofItem = (takenFromItem.get(item.id) ?? new Decimal(0)).add(
+      line.quantity,
+    );
+    takenFromItem.set(item.id, ofItem);
+    if (item.quantity_received.sub(item.quantity_invoiced).lt(ofItem)) {
       return {
         block: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_REVERSAL_INVOICED,
       };

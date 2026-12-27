@@ -14,7 +14,7 @@ import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
 import { WithoutOrderBadge } from "./WithoutOrderBadge";
 import { usePurchaseOrderPdfView } from "./purchase-order-pdf-view";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
+import { RegistryActionButton, type RegistryActionButtonProps } from "@/features/actions/RegistryActionButton";
 import {
   createPurchaseOrderDetailActions,
   setPurchaseOrderDetailMarkSent,
@@ -40,6 +40,37 @@ function VendorInactiveReason({ po }: { po: PurchaseOrder }) {
  */
 const keepFieldFocus = (event: React.MouseEvent) => event.preventDefault();
 
+/** AUT-3294: the vendor still has the version from before a change or cancellation. */
+function SupplierOutdatedHint({ po }: { po: PurchaseOrder }) {
+  const { t } = useTranslation("finance");
+  if (!po.supplier_change_pending) return null;
+  return (
+    <span className="text-sm font-medium text-warning" data-testid="po-supplier-outdated">
+      {po.status === "CANCELLED"
+        ? t("purchaseOrders.detail.supplierOutdated.cancelled")
+        : t("purchaseOrders.detail.supplierOutdated.changed")}
+    </span>
+  );
+}
+
+/** AUT-3294: send a sent order again; the primary button while the vendor has an outdated version. */
+function ResendButton<TRecord, TRunContext>({
+  po,
+  ...button
+}: { po: PurchaseOrder } & Pick<
+  RegistryActionButtonProps<TRecord, TRunContext>,
+  "action" | "onMouseDown" | "record" | "runContext" | "access"
+>) {
+  return (
+    <RegistryActionButton
+      {...button}
+      variant={po.supplier_change_pending ? "default" : "outline"}
+      className="max-sm:min-h-11"
+      showIcon={false}
+    />
+  );
+}
+
 /** Save indicator, status badge and the empty-draft hint. */
 function DraftStatusCluster({ po, saveStatus }: { po: PurchaseOrder; saveStatus: DocumentSaveStatus }) {
   const { t } = useTranslation("finance");
@@ -49,6 +80,7 @@ function DraftStatusCluster({ po, saveStatus }: { po: PurchaseOrder; saveStatus:
       {isDraft && <DocumentSaveIndicator status={saveStatus} />}
       <StatusBadge status={po.status} />
       <WithoutOrderBadge withoutOrder={po.without_order} />
+      <SupplierOutdatedHint po={po} />
       {isDraft && po.items.length === 0 && (
         <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
           {t("purchaseOrders.detail.noItemsHint")}
@@ -83,8 +115,8 @@ export function PurchaseOrderHeader({
   const onDelete = usePurchaseOrderDelete(po.id);
   const access = useAccess();
   const vendorInactiveDescribedBy = vendorInactiveReasonId(po);
-  const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount, po.status),
-    [t, unbilledCount, po.status],);
+  const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount, po.status, po.supplier_change_pending),
+    [t, unbilledCount, po.status, po.supplier_change_pending],);
   // AUT-4579: files per brand replace send and mark as sent.
   const perFile = useOrderFiles(po.id).data?.perFile === true;
   const record = useMemo(() => ({ ...po, unbilledCount, perFile }), [po, unbilledCount, perFile]);
@@ -133,6 +165,15 @@ export function PurchaseOrderHeader({
             className="max-sm:min-h-11"
             showIcon={false}
             aria-describedby={vendorInactiveDescribedBy}
+          />
+
+          <ResendButton
+            po={po}
+            action={actions.resend}
+            onMouseDown={keepFieldFocus}
+            record={record}
+            runContext={runContext}
+            access={access}
           />
 
           <RegistryActionButton

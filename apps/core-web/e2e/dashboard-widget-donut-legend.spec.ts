@@ -4,6 +4,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockListResponse, createMockVehicle } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock'
 
 // AUT-2864: a donut with many values keeps its legend outside the circle, sums the small values and repeats no colour.
 const widget = (sourceKey: string, groupByField: string) => ({
@@ -25,6 +26,8 @@ const VEHICLES = MODEL_COUNTS.flatMap((count, model) =>
 const CUSTOMERS = Array.from({ length: 21 }, (_, n) => createMockCustomer({ id: `c-${n}`, last_name: `Nachname ${n + 1}` }))
 
 async function openDashboard(page: Page, donut: ReturnType<typeof widget>, rows: unknown[]) {
+  // The setup checklist is not under test: nothing left to do, so it stays away.
+  await routeSetupStatus(page, mockSetupStatus(SETUP_STEP_IDS))
   const errors = trackErrors(page)
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => route.fulfill(json({ data: [donut] })))

@@ -289,3 +289,32 @@ describe('purchase-receipt.helpers', () => {
     });
   });
 });
+
+describe('surplus on a full line (AUT-3292)', () => {
+  const full = {
+    id: 'poi-1',
+    catalog_item_id: 'cat-1',
+    quantity: 4,
+    quantity_received: 4,
+    unit_cost: 1,
+  };
+  const receive = (overDelivery?: 'ACCEPT' | 'REJECT') =>
+    aggregateAndValidateReceiptItems(
+      [{ itemId: 'poi-1', quantity: 2, overDelivery }],
+      [full],
+      new Map([[full.id, full]]),
+    );
+
+  it('takes it by ACCEPT', () => {
+    const [item] = receive('ACCEPT');
+    expect(item.quantity.toNumber()).toBe(2);
+    expect(item.excess.toNumber()).toBe(2);
+  });
+
+  it.each([['REJECT' as const], [undefined]])(
+    'refuses it with decision %s',
+    (decision) => {
+      expect(() => receive(decision)).toThrow(BadRequestException);
+    },
+  );
+});

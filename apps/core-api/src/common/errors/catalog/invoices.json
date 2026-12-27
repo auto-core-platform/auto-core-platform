@@ -1,8 +1,8 @@
 {
   "AT_RECIPIENT_UID_REQUIRED": {
-    "en": "At recipient uid required.",
-    "de": "Empfänger-UID ist erforderlich.",
-    "public": false
+    "en": "Above €10,000 gross, the invoice needs the company's VAT ID.",
+    "de": "Ab € 10.000 brutto braucht die Rechnung die UID-Nummer der Firma.",
+    "public": true
   },
   "COST_BEARER_PAYER_AMBIGUOUS": {
     "en": "Several payers are set for this cost bearer. Clean up the finance settings.",

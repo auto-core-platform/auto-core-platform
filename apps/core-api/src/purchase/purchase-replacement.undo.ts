@@ -15,6 +15,7 @@ import {
   restoreCoreLines,
   syncTaskCoreLines,
 } from './purchase-replacement.core-lines.js';
+import { settleSupplierLines } from './purchase-order-supplier-change.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -436,6 +437,7 @@ export async function undoReplacement(
   tenantId: string,
   replacement: {
     id: string;
+    orderId: string;
     newItemIds: string[];
     /** Units of each old line this replacement took over. */
     replacedUnits: ReadonlyMap<string, Decimal>;
@@ -454,6 +456,8 @@ export async function undoReplacement(
     where: { id: replacement.id, tenant_id: tenantId },
   });
   await removeNewOrderLines(tx, tenantId, newItemIds);
+  // AUT-3294: replacement lines were never part of what the supplier got as the order.
+  await settleSupplierLines(tx, replacement.orderId, newItemIds);
   await restoreOldOrderLines(tx, tenantId, replacement.replacedUnits, snapshot);
   if (snapshot.successor) {
     await tx.catalogItem.updateMany({

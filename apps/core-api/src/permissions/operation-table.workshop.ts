@@ -137,6 +137,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'PartSupplyController.workshopOrder': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.intakeChanges': op(
     'workshop.order.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -1298,6 +1303,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ]),
   'MechanicController.completeTask': op(
     'mechanic.task.complete',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment', 'business_state'],
+  ),
+  'MechanicController.undoTaskAction': op(
+    'mechanic.task.start',
     TECH_ONLY,
     'site',
     ['employee_identity', 'task_assignment', 'business_state'],

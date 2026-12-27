@@ -327,12 +327,11 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
       const seeded = rows.find((row) => row.id === target.tenantId);
       const bare = rows.find((row) => row.id === empty.id);
       expect(seeded?.onboarding.steps).toMatchObject({
-        adminInvited: true,
-        legalEntity: true,
         site: true,
-        firstData: false,
+        firstOrder: false,
+        firstInvoice: false,
       });
-      expect(bare?.onboarding).toMatchObject({ doneCount: 0, totalCount: 5 });
+      expect(bare?.onboarding).toMatchObject({ doneCount: 0, totalCount: 7 });
     } finally {
       await cleanupE2eTenantGraph(prisma, empty.id);
     }

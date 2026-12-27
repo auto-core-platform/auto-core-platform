@@ -65,16 +65,19 @@ export function LineJobTarget({ item }: { item: PurchaseOrderItem }) {
 
 export function ReceiveTarget({
   item,
+  surplusOnly = false,
   warehouseName,
   needsWarehouse,
 }: {
   item: PurchaseOrderItem
+  /** Only a surplus can arrive on the line: it is free stock, whatever job the line was bought for. */
+  surplusOnly?: boolean
   /** Chosen target warehouse; null while none is chosen. */
   warehouseName: string | null
   needsWarehouse: boolean
 }) {
   const { t } = useTranslation('finance')
-  const target = receiveTargetOf(item)
+  const target: ReceiveTargetKind = surplusOnly ? { kind: 'stock' } : receiveTargetOf(item)
   const tote = target.kind === 'tote' ? t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code }) : null
   const stock =
     target.kind !== 'stock'

@@ -8,6 +8,8 @@ import { formatCurrency } from '@/lib/format'
 import deFinance from '../../../../../locales/de/finance.json'
 import CashBookPage from './CashBookPage'
 
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: toastError } }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-1' } }) }))
 let role: 'OWNER' | 'SALES' = 'OWNER'
@@ -74,6 +76,9 @@ beforeEach(() => {
     if (path.endsWith('/approvals')) return answer({ data: [], nextCursor: null })
     if (path.endsWith('/clearances/expense')) return answer({ approvalId: 'approval-1' })
     if (path.endsWith('/old-documents')) return answer({ earlier: null })
+    if (path.endsWith('/zero-receipt')) {
+      return answer({ id: 'mov-0', number: 9, total: '0.00', change: null, state: 'SIGNED', qrCodeData: 'QR' })
+    }
     const booking =
       /\/(registers\/reg-1\/(transfers|expenses|other-income|private-movements|old-payments|old-payouts)|safe\/(counts|bank-deposits)|register-payments\/mov-1\/correct)$/
     if (booking.test(path)) return answer({ ids: ['mov-2'] })
@@ -126,12 +131,37 @@ describe('CashBookPage (AUT-4490)', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 
-  it('offers no old-system money in Austria and no private money without a private owner', async () => {
+  it('offers old-system money and the zero receipt in Austria, no private money without a private owner', async () => {
     book = { ...germanBook, country: 'AT', privateAllowed: false }
     show()
-    expect(await screen.findByRole('button', { name: text.actions.transfer })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: text.actions.oldPayment })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: text.actions.oldPayment })).toBeInTheDocument()
+    expect(button(text.actions.zeroReceipt)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: text.actions.private })).not.toBeInTheDocument()
+  })
+
+  it('offers no zero receipt in Germany', async () => {
+    show()
+    expect(await screen.findByRole('button', { name: text.actions.transfer })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: text.actions.zeroReceipt })).not.toBeInTheDocument()
+  })
+
+  it('creates a zero receipt at once and opens it for printing (AUT-4499)', async () => {
+    book = { ...germanBook, country: 'AT' }
+    show()
+    await openAction(text.actions.zeroReceipt)
+
+    expect(await screen.findByRole('button', { name: deFinance.register.receipt.printThermal })).toBeInTheDocument()
+    expect(posted('/registers/reg-1/zero-receipt')).toEqual({ idempotencyKey: expect.any(String) })
+  })
+
+  it('says why a zero receipt could not be created (AUT-4499)', async () => {
+    book = { ...germanBook, country: 'AT' }
+    failures = { '/zero-receipt': { status: 422, code: 'CASH_REGISTER_NOT_READY' } }
+    show()
+    await openAction(text.actions.zeroReceipt)
+
+    await waitFor(() => expect(toastError).toHaveBeenCalled())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows a cashier no private money and no old-system payout', async () => {

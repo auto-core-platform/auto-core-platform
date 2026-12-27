@@ -18,12 +18,11 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { DiscardGuardDialog } from "@/components/ui/discard-changes-dialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
@@ -34,14 +33,11 @@ import {
 } from "@/features/actions/purchasing-vendor-actions";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import {
-  allRemaining,
   hasInvalidQuantity,
   hasReceiveQuantity,
-  quantityTexts,
   readReceiveQuantities,
   type ReceiveTexts,
 } from "./receive-quantities";
-import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { MissingCostNotice } from "./MissingCostNotice";
 import { OrderFilesCard } from "./order-files/OrderFilesCard";
@@ -68,7 +64,7 @@ import {
 } from "./ReceiveDocumentFields";
 import { PickupLabels } from "@/features/counter-parts/PickupLabels";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
-import { ReceiveLines } from "./ReceiveGoodsLines";
+import { ReceiveAllButton, ReceiveLines } from "./ReceiveGoodsLines";
 import { useReceivePrices } from "./receive-prices";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import {
@@ -460,6 +456,17 @@ function ReceiveGoodsDialog({
     (item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0,
   );
 
+  // Every close empties the dialog, so an unbooked input never reaches the next delivery.
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      setReceiveTexts({});
+      prices.reset();
+      setDecisions({});
+      receiveDocument.reset();
+    }
+    onOpenChange(next);
+  };
+
   const handleSubmit = () => {
     const itemsToReceive = Object.entries(receiveQuantities)
       .filter(([, qty]) => qty > 0)
@@ -495,11 +502,7 @@ function ReceiveGoodsDialog({
                 ),
             },
           });
-          onOpenChange(false);
-          setReceiveTexts({});
-          prices.reset();
-          receiveDocument.reset();
-          setDecisions({});
+          handleOpenChange(false);
         },
         onError: (error) => {
           toast.error(
@@ -514,87 +517,85 @@ function ReceiveGoodsDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent fullScreenOnPhone className="max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>
-            {t("purchaseOrders.detail.receiveDialog.title", {
-              orderNumber: po.order_number,
-            })}
-          </DialogTitle>
-        </DialogHeader>
+    <DiscardGuardDialog
+      isOpen={open}
+      // Entered quantities: Escape, a click outside and the close button ask first.
+      extras={() => [receiveTexts, {}]}
+      onOpenChange={handleOpenChange}
+      fullScreenOnPhone
+      className="max-w-3xl"
+    >
+      <DialogHeader>
+        <DialogTitle>
+          {t("purchaseOrders.detail.receiveDialog.title", {
+            orderNumber: po.order_number,
+          })}
+        </DialogTitle>
+      </DialogHeader>
 
-        <ReceiveWarehouseSelect
-          warehouses={warehouses}
-          value={warehouseId}
-          onChange={setWarehouseId}
+      <ReceiveWarehouseSelect
+        warehouses={warehouses}
+        value={warehouseId}
+        onChange={setWarehouseId}
+      />
+      <ReceiveAllButton items={po.items} onFill={setReceiveTexts} />
+
+      <div className="py-4">
+        <ReceiveLines
+          items={po.items}
+          texts={receiveTexts}
+          quantities={receiveQuantities}
+          prices={prices.texts}
+          onPrice={prices.setPrice}
+          decisions={decisions}
+          warehouseName={targetWarehouse?.name ?? null}
+          needsWarehouse={needsWarehouse}
+          isRetry={receipt.isRetry}
+          onQuantity={handleQuantityChange}
+          onDecision={(itemId, decision) =>
+            setDecisions((prev) => ({ ...prev, [itemId]: decision }))
+          }
         />
+      </div>
 
-        <div className="flex justify-end pt-4">
-          <ReceiveQuantityButton
-            variant="secondary"
-            onClick={() => setReceiveTexts(quantityTexts(allRemaining(po.items)))}
-          >
-            {t("purchaseOrders.detail.receiveDialog.receiveAll")}
-          </ReceiveQuantityButton>
-        </div>
+      {hasExcess && !receipt.isRetry && (
+        <OverDeliveryHint undecided={undecided} />
+      )}
 
-        <div className="py-4">
-          <ReceiveLines
-            items={po.items}
-            texts={receiveTexts}
-            quantities={receiveQuantities}
-            prices={prices.texts}
-            onPrice={prices.setPrice}
-            decisions={decisions}
-            warehouseName={targetWarehouse?.name ?? null}
-            needsWarehouse={needsWarehouse}
-            onQuantity={handleQuantityChange}
-            onDecision={(itemId, decision) =>
-              setDecisions((prev) => ({ ...prev, [itemId]: decision }))
-            }
+      <MissingCostNotice items={prices.priced()} context="receive" />
+
+      <ReceiveDocumentFields
+        values={receiveDocument.values}
+        onChange={receiveDocument.setValues}
+      />
+      <BookedDeliveryNoteWarning booked={receipt.booked} />
+
+      <DialogFooter>
+        <Button
+          variant="outline"
+          className="min-h-11"
+          onClick={() => handleOpenChange(false)}
+        >
+          {t("actions.cancel")}
+        </Button>
+        <div className="grid gap-1 sm:justify-items-end">
+          <SubmitButtonPending
+            pending={receipt.isPending}
+            label={receipt.submitLabel}
+            onClick={guardDateSave(handleSubmit)}
+            disabled={locations.isLoading || receipt.blockedReason !== null}
+            describedBy={disabledReasonDescribedBy(
+              "receive-confirm-reason",
+              receipt.reasonLine,
+            )}
+            className="min-h-11"
+          />
+          <DisabledReason
+            id="receive-confirm-reason"
+            reason={receipt.reasonLine}
           />
         </div>
-
-        {hasExcess && !receipt.isRetry && (
-          <OverDeliveryHint undecided={undecided} />
-        )}
-
-        <MissingCostNotice items={prices.priced()} context="receive" />
-
-        <ReceiveDocumentFields
-          values={receiveDocument.values}
-          onChange={receiveDocument.setValues}
-        />
-        <BookedDeliveryNoteWarning booked={receipt.booked} />
-
-        <DialogFooter>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() => onOpenChange(false)}
-          >
-            {t("actions.cancel")}
-          </Button>
-          <div className="grid gap-1 sm:justify-items-end">
-            <SubmitButtonPending
-              pending={receipt.isPending}
-              label={receipt.submitLabel}
-              onClick={guardDateSave(handleSubmit)}
-              disabled={locations.isLoading || receipt.blockedReason !== null}
-              describedBy={disabledReasonDescribedBy(
-                "receive-confirm-reason",
-                receipt.reasonLine,
-              )}
-              className="min-h-11"
-            />
-            <DisabledReason
-              id="receive-confirm-reason"
-              reason={receipt.reasonLine}
-            />
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </DialogFooter>
+    </DiscardGuardDialog>
   );
 }

@@ -7,6 +7,7 @@ import {
   recomputeLinkedRequisitions,
   syncPurchaseOrderStatusAndFetch,
 } from '../purchase-order-mutation.helpers.js';
+import { settleSupplierLines } from '../purchase-order-supplier-change.js';
 import { unlinkReleasedSlices } from './part-cancellation.draft-lines.js';
 import type { CancellationItem, Scope } from './part-cancellation.loader.js';
 
@@ -48,6 +49,7 @@ export async function removeOpenQuantity(
         tenantId,
         siteId,
         complaintForBilledGoods,
+        { supplierAlreadyInformed: true },
       );
     } else {
       await executeCancelPurchaseOrder(
@@ -57,8 +59,11 @@ export async function removeOpenQuantity(
         siteId,
         CANCEL_REASON,
         complaintForBilledGoods,
+        { supplierAlreadyInformed: true },
       );
     }
+    // AUT-3294: the supplier confirmed it, so no later change notice names this line's removal.
+    await settleSupplierLines(tx, orderId, [item.id]);
     return;
   }
   await complainAboutCancelledGoods(
@@ -72,6 +77,7 @@ export async function removeOpenQuantity(
     where: { id: item.id, tenant_id: tenantId },
     data: { quantity: item.quantity_received },
   });
+  await settleSupplierLines(tx, orderId, [item.id]);
   await syncPurchaseOrderStatusAndFetch(
     tx,
     { orderId, tenantId, siteId },
