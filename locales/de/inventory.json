@@ -67,7 +67,8 @@
     "dueForSwap": "Fällig zum Wechsel",
     "foundMissing": "Doch gefunden, zurück ins Regal",
     "writeOffLoss": "Verlust ausbuchen",
-    "acceptReturn": "Rückware annehmen"
+    "acceptReturn": "Rückware annehmen",
+    "editTransfer": "Bearbeiten"
   },
   "supersession": {
     "supersededBy": "Ersetzt durch {{sku}}",
@@ -951,10 +952,19 @@
           "RETURN_ANNOUNCED": "Rückweg gemeldet",
           "RETURN_BLOCKED": "Rückware angenommen: gesperrt",
           "RETURNED": "Zurück ins Regal gebucht",
-          "LOST": "Verlust ausgebucht"
+          "LOST": "Verlust ausgebucht",
+          "CHANGED": "Anfrage geändert",
+          "REMAINDER_LATER": "Rest folgt später",
+          "REMAINDER_DROPPED": "Rest entfällt",
+          "FOLLOW_UP_OF": "Restlieferung zu"
         },
         "by": "von {{name}}",
-        "lineQty": "{{qty}} × {{label}}"
+        "lineQty": "{{qty}} × {{label}}",
+        "fields": {
+          "note": "Notiz",
+          "neededBy": "Termin",
+          "workshopOrder": "Werkstattauftrag"
+        }
       },
       "approveSourceBin": "Quell-Lagerplatz (optional)",
       "approveQtyLabel": "Freigeben: {{part}}",
@@ -1000,7 +1010,16 @@
       },
       "returningNote": "Auf dem Rückweg: {{qty}}",
       "blockedNote": "Gesperrt: {{qty}}",
-      "wrongItemFound": "Stattdessen geliefert: {{item}}"
+      "wrongItemFound": "Stattdessen geliefert: {{item}}",
+      "ship": {
+        "qtyLabel": "Versandmenge: {{part}}",
+        "rest": "Rest: {{qty}}",
+        "restLabel": "Rest: {{part}}",
+        "later": "Später",
+        "drop": "Entfällt",
+        "blockedQty": "Versandmenge prüfen",
+        "blockedNothing": "Versandmenge eingeben"
+      }
     },
     "create": {
       "title": "Umlagerung anfordern",
@@ -1046,7 +1065,8 @@
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
       "historyLoadFailed": "Verlauf konnte nicht geladen werden",
       "resolveFailed": "Klärung konnte nicht gebucht werden",
-      "acceptReturnFailed": "Rückware konnte nicht angenommen werden"
+      "acceptReturnFailed": "Rückware konnte nicht angenommen werden",
+      "updateFailed": "Anfrage konnte nicht geändert werden"
     },
     "notices": {
       "requested": "Neue Anfrage {{number}} aus {{site}}",
@@ -1054,6 +1074,14 @@
       "rejected": "{{number}} abgelehnt: {{reason}}",
       "shipped": "{{number}} versendet ({{count}} Pos.)",
       "rejectedNoReason": "{{number}} abgelehnt"
+    },
+    "edit": {
+      "title": "Anfrage bearbeiten",
+      "save": "Speichern",
+      "remove": "Entfernen",
+      "removeAria": "{{sku}} entfernen",
+      "saved": "Anfrage geändert",
+      "noLines": "Mindestens eine Position"
     }
   },
   "tyreStorage": {

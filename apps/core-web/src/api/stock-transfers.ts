@@ -21,6 +21,8 @@ export type StockTransferHistoryEvent =
   components["schemas"]["StockTransferHistoryEventDto"];
 export type CreateStockTransferPayload =
   components["schemas"]["CreateStockTransferDto"];
+export type UpdateStockTransferPayload =
+  components["schemas"]["UpdateStockTransferDto"];
 export type ApproveStockTransferPayload =
   components["schemas"]["ApproveStockTransferDto"];
 export type RejectStockTransferPayload =
@@ -143,6 +145,25 @@ export function useCreateStockTransfer() {
   });
 }
 
+/** AUT-3553: edits a requested transfer. A conflict reloads it, so the page shows what happened. */
+export function useUpdateStockTransfer(transferId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...stockTransferKeys.all, "update"],
+    mutationFn: async (payload: UpdateStockTransferPayload) => {
+      const response = await fetchWithAuth(`${STOCK_TRANSFER_API}/${transferId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return parseStockTransferResponse(response, i18n.t("inventory:stockTransfers.errors.updateFailed"));
+    },
+    onSuccess: (transfer) => settleStockTransferMutation(queryClient, transfer),
+    onError: () => queryClient.invalidateQueries({ queryKey: stockTransferKeys.all }),
+  });
+}
+
 export function useApproveStockTransfer(transferId: string) {
   const queryClient = useQueryClient();
 
@@ -160,6 +181,8 @@ export function useApproveStockTransfer(transferId: string) {
       return parseStockTransferResponse(response, i18n.t("inventory:stockTransfers.errors.approveFailed"));
     },
     onSuccess: (transfer) => settleStockTransferMutation(queryClient, transfer),
+    // AUT-3553: the request may have been edited meanwhile; show the current one.
+    onError: () => queryClient.invalidateQueries({ queryKey: stockTransferKeys.all }),
   });
 }
 

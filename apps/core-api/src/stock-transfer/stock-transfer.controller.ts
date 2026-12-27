@@ -8,6 +8,7 @@ import {
   Header,
   Param,
   ParseEnumPipe,
+  Patch,
   Post,
   Query,
   StreamableFile,
@@ -31,6 +32,7 @@ import {
   StockTransferOpenStepsQueryDto,
   ReturnStockTransferDto,
   ShipStockTransferDto,
+  UpdateStockTransferDto,
   WriteOffStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import {
@@ -127,6 +129,19 @@ export class StockTransferController {
     return this.stockTransferService.create(dto);
   }
 
+  @Patch(':id')
+  @ApiOperation({
+    summary:
+      'Edit a requested transfer (requester only; 409 once approved or changed meanwhile)',
+  })
+  @ApiOkResponse({ type: StockTransferResponseDto })
+  update(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: UpdateStockTransferDto,
+  ) {
+    return this.stockTransferService.update(id, dto);
+  }
+
   @Post(':id/approve')
   @ApiOperation({ summary: 'Approve a requested transfer (from OWNER/ADMIN)' })
   @ApiCreatedResponse({ type: StockTransferResponseDto })
@@ -163,7 +178,7 @@ export class StockTransferController {
   @Post(':id/ship')
   @ApiOperation({
     summary:
-      'Ship an approved transfer one-shot and full (from-site membership)',
+      'Ship an approved transfer, in full or per line in part; the rest follows in a new approved transfer or is dropped (from-site membership)',
   })
   @ApiCreatedResponse({ type: StockTransferResponseDto })
   ship(

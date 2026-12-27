@@ -39551,6 +39551,45 @@
         "tags": [
           "stock-transfers"
         ]
+      },
+      "patch": {
+        "operationId": "StockTransferController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Edit a requested transfer (requester only; 409 once approved or changed meanwhile)",
+        "tags": [
+          "stock-transfers"
+        ]
       }
     },
     "/api/stock-transfers/{id}/history": {
@@ -39785,7 +39824,7 @@
             }
           }
         },
-        "summary": "Ship an approved transfer one-shot and full (from-site membership)",
+        "summary": "Ship an approved transfer, in full or per line in part; the rest follows in a new approved transfer or is dropped (from-site membership)",
         "tags": [
           "stock-transfers"
         ]
@@ -109138,6 +109177,10 @@
             "nullable": true,
             "example": "A01",
             "description": "Source bin of a shipped or returned quantity; source-site members only."
+          },
+          "previousQuantity": {
+            "type": "string",
+            "description": "CHANGED only: the quantity before the edit."
           }
         },
         "required": [
@@ -109145,6 +109188,22 @@
           "name",
           "quantity",
           "binCode"
+        ]
+      },
+      "StockTransferHistoryRelatedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "example": "TR-2030-0002"
+          }
+        },
+        "required": [
+          "id",
+          "number"
         ]
       },
       "StockTransferHistoryEventDto": {
@@ -109165,7 +109224,11 @@
               "RETURN_ANNOUNCED",
               "RETURN_BLOCKED",
               "RETURNED",
-              "LOST"
+              "LOST",
+              "CHANGED",
+              "REMAINDER_LATER",
+              "REMAINDER_DROPPED",
+              "FOLLOW_UP_OF"
             ]
           },
           "occurredAt": {
@@ -109187,6 +109250,20 @@
             "items": {
               "$ref": "#/components/schemas/StockTransferHistoryLineDto"
             }
+          },
+          "changedFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "note",
+                "neededBy",
+                "workshopOrder"
+              ]
+            }
+          },
+          "relatedTransfer": {
+            "$ref": "#/components/schemas/StockTransferHistoryRelatedDto"
           }
         },
         "required": [
@@ -109251,6 +109328,59 @@
         "required": [
           "fromSiteId",
           "toSiteId",
+          "lines"
+        ]
+      },
+      "UpdateStockTransferLineDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "requestedQty": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "requestedQty"
+        ]
+      },
+      "UpdateStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "lines": {
+            "minItems": 1,
+            "description": "All positions of the request. A part that stays keeps its source bin.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpdateStockTransferLineDto"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Omitted keeps the note; null removes it."
+          },
+          "neededBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "2030-01-15",
+            "description": "Omitted keeps the date; null removes it. A changed date must not be before today."
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Omitted keeps the workshop order; null removes it."
+          }
+        },
+        "required": [
+          "expectedVersion",
           "lines"
         ]
       },
@@ -109349,6 +109479,18 @@
             "items": {
               "$ref": "#/components/schemas/ShipStockTransferSourceDto"
             }
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity to ship now, 0 up to the approved quantity (default). 0 takes no source bin."
+          },
+          "remainder": {
+            "type": "string",
+            "enum": [
+              "LATER",
+              "DROP"
+            ],
+            "description": "What happens with the quantity not shipped now: LATER (default) opens an approved follow-up transfer, DROP strikes it."
           }
         },
         "required": [

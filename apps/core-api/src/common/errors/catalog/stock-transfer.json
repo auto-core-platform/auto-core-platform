@@ -37,6 +37,12 @@
     "public": true,
     "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
   },
+  "STOCK_TRANSFER_CHANGED": {
+    "en": "This transfer was just changed. Reload it and try again.",
+    "de": "Die Umlagerung wurde gerade geändert. Bitte neu laden und erneut versuchen.",
+    "public": true,
+    "note": "AUT-3553: edit a request, partial shipment and concurrent changes."
+  },
   "STOCK_TRANSFER_CLARIFICATION_EXCEEDS_MISSING": {
     "en": "{{sku}}: only {{missing}} pcs are under clarification.",
     "de": "{{sku}}: Es sind nur {{missing}} Stk. in Klärung.",
@@ -138,6 +144,12 @@
     ],
     "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
   },
+  "STOCK_TRANSFER_NOT_EDITABLE": {
+    "en": "This request was already processed and can no longer be edited.",
+    "de": "Die Anfrage wurde schon bearbeitet und kann nicht mehr geändert werden.",
+    "public": true,
+    "note": "AUT-3553: edit a request, partial shipment and concurrent changes."
+  },
   "STOCK_TRANSFER_NO_TRANSIT_LOCATION": {
     "en": "The sending site has no transit location.",
     "de": "Der Sendestandort hat keinen Transitplatz.",
@@ -191,6 +203,12 @@
     ],
     "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
   },
+  "STOCK_TRANSFER_SHIP_NOTHING_SELECTED": {
+    "en": "Enter a ship quantity for at least one position.",
+    "de": "Für mindestens eine Position eine Versandmenge angeben.",
+    "public": true,
+    "note": "AUT-3553: edit a request, partial shipment and concurrent changes."
+  },
   "STOCK_TRANSFER_SHIP_NO_APPROVED_LINES": {
     "en": "No position has an approved quantity.",
     "de": "Keine Position hat eine freigegebene Menge.",
@@ -206,6 +224,17 @@
       "sku"
     ],
     "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_SHIP_QTY_INVALID": {
+    "en": "{{sku}}: ship between 0 and {{approved}} pcs.",
+    "de": "{{sku}}: Versand nur von 0 bis {{approved}} Stk.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "approved"
+    ],
+    "note": "AUT-3553: edit a request, partial shipment and concurrent changes."
   },
   "STOCK_TRANSFER_SHIP_SOURCE_REQUIRED": {
     "en": "{{sku}}: choose a source bin.",
