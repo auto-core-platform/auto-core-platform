@@ -9,6 +9,7 @@ import {
   cappedVehicleListCount,
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { projectVehicleListOperationalFields } from '../common/projections/vehicle-entity.projection.js';
 import { buildCustomFieldSearchClauses } from '../custom-fields/custom-field-search.js';
 import {
@@ -33,6 +34,7 @@ import {
 } from './vehicle-list-cursor.js';
 import {
   VehicleQueryBuilder,
+  vehicleSearchOptionsFor,
   type VehicleKind,
 } from './vehicle-query.builder.js';
 
@@ -50,6 +52,7 @@ function buildVehicleListWhere(
     search,
     kind,
     authorizedSiteIds,
+    vehicleSearchOptionsFor(TenantContextStorage.getUser()?.role),
   );
   const baseAnd = baseWhere.AND;
   const searchOr: Prisma.VehicleWhereInput[] = [
