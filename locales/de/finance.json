@@ -802,6 +802,7 @@
       "title": "Bestellungen",
       "subtitle": "Bestellungen verwalten und Wareneingänge verfolgen.",
       "create": "Bestellung",
+      "searchMatch": "Treffer: {{value}}",
       "saveViewTitle": "Bestellungen",
       "searchPlaceholder": "Bestellungen durchsuchen…",
       "deleteConfirmTitle": "Bestellung löschen",

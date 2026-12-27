@@ -75,9 +75,8 @@ describe('PurchaseOrderQueryBuilder', () => {
 
       expect(prismaQuery.skip).toBe(10);
       expect(prismaQuery.take).toBe(10);
-      expect(prismaQuery.where).toEqual(
-        purchaseOrderFilterWhere({ status: 'SENT', search: 'vendor' }),
-      );
+      // The search is applied on top (AUT-3296, `purchase-order-search-list.ts`).
+      expect(prismaQuery.where).toEqual({ status: 'SENT' });
       expect(prismaQuery.orderBy).toEqual([{ createdAt: 'desc' }]);
     });
   });

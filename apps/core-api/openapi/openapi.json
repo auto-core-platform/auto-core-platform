@@ -54738,6 +54738,10 @@
           "order_number": {
             "type": "string"
           },
+          "search_match": {
+            "type": "string",
+            "description": "List search only: why the order matches when neither number nor supplier name says so (e.g. delivery note)."
+          },
           "items": {
             "type": "array",
             "items": {
