@@ -8,6 +8,7 @@ export class UpdateCustomerPaymentTermsDto extends PickType(CreateCustomerDto, [
   'payment_terms_text',
   'payment_mode',
   'credit_limit',
+  'parts_discount_percent',
 ] as const) {
   @ApiPropertyOptional({
     type: Object,

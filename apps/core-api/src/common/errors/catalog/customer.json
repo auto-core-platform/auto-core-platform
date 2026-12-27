@@ -232,8 +232,8 @@
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },
   "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
-    "en": "Only accounting, admins or owners change payment terms.",
-    "de": "Das Zahlungsziel ändern nur Buchhaltung, Admin oder Inhaber.",
+    "en": "Only accounting, admins or owners change payment terms and discounts.",
+    "de": "Zahlungsziel und Rabatt ändern nur Buchhaltung, Admin oder Inhaber.",
     "public": true
   },
   "CUSTOMER_PRICE_GROUP_INACTIVE": {

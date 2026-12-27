@@ -16,6 +16,7 @@ const PARTS: Record<CustomerMergeFieldGroup, (customer: MergeCustomer, formatDay
     formatDays(c.payment_mode === 'IMMEDIATE' ? 0 : c.payment_terms_days),
     c.payment_terms_text,
     c.credit_limit ? formatCurrency(Number(c.credit_limit)) : null,
+    c.parts_discount_percent ? `${Number(c.parts_discount_percent)} %` : null,
   ],
   language: (c) => [c.preferred_language?.toString().toUpperCase()],
 }

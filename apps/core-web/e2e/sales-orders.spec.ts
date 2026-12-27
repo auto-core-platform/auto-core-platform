@@ -446,7 +446,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
   const addOilFilterLine = async (page: Page) => {
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4) // quantity, price, discount and the discount for all lines
   }
 
   const openSidebarCustomers = async (page: Page) => {
@@ -467,7 +467,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
 
     await openSidebarCustomers(page)
@@ -494,7 +494,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
 
     const reloadPrompted = await page.evaluate(() => {
@@ -588,7 +588,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
 
     await expect(page.getByText(deSales.orders.create.customerRequired)).toBeVisible()
     await expect(page.getByRole('combobox').first()).toBeFocused()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
     expect(writes).toEqual([])
     expect(errors).toEqual([])
