@@ -9,12 +9,15 @@ import {
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import {
-  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
+import {
+  cleanupTenantsAndApp,
+  createCompanyPayer,
+  createOrderForNewVehicle,
+} from './bill-to-test-utils.js';
 
 describe('Invoice issued to the bill-to customer (AUT-1171, e2e)', () => {
   let app: INestApplication;
@@ -31,45 +34,18 @@ describe('Invoice issued to the bill-to customer (AUT-1171, e2e)', () => {
   const asAdmin = (req: request.Test) =>
     req.set('Authorization', `Bearer ${token}`);
 
-  async function createPayer(extra: Record<string, unknown> = {}) {
-    return prisma.customer.create({
-      data: {
-        tenant_id: tenantId,
-        type: 'COMPANY',
-        company_name: 'Synthetic Leasing GmbH',
-        first_name: 'Synthetic',
-        last_name: 'Leasing',
-        email: `billing-${randomUUID()}@leasing.example`,
-        address_street: 'Leasingweg 1',
-        address_zip: '1010',
-        address_city: 'Wien',
-        address_country: 'AT',
-        payment_terms_days: 30,
-        ...extra,
-      },
-    });
-  }
+  const createPayer = (extra: Record<string, unknown> = {}) =>
+    createCompanyPayer(prisma, tenantId, 'Leasing', extra);
 
   async function completedOrder(billToCustomerId?: string) {
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenantId,
-        vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
-        make: 'VW',
-        model: 'Golf',
-        year: 2022,
-        customer_id: ordererId,
-      },
+    const order = await createOrderForNewVehicle({
+      app,
+      prisma,
+      tenantId,
+      token,
+      customerId: ordererId,
+      billToCustomerId,
     });
-    const order = await asAdmin(api().post('/api/workshop/orders'))
-      .send({
-        customerId: ordererId,
-        vehicleId: vehicle.id,
-        odometer: 1000,
-        fuelLevel: 50,
-        ...(billToCustomerId ? { billToCustomerId } : {}),
-      })
-      .expect(201);
     const task = await asAdmin(
       api().post(`/api/workshop/orders/${order.body.id}/tasks`),
     )
@@ -125,10 +101,7 @@ describe('Invoice issued to the bill-to customer (AUT-1171, e2e)', () => {
   });
 
   afterAll(async () => {
-    for (const id of [tenantId, foreignTenantId]) {
-      if (basePrisma && id) await cleanupTestTenantGraph(basePrisma, id);
-    }
-    if (app) await teardownTestApp(app);
+    await cleanupTenantsAndApp(app, basePrisma, [tenantId, foreignTenantId]);
   });
 
   it('issues the invoice to the bill-to customer and keeps the order customer as ordering customer', async () => {

@@ -38,7 +38,7 @@ export const PAYER_PARTY_ROLES: VehiclePartyRole[] = [
 export async function resolveOrderPayer(
   db: Db,
   tenantId: string,
-  input: { vehicleId: string; billToCustomerId?: string | null },
+  input: { vehicleId?: string | null; billToCustomerId?: string | null },
   customer: PayerCustomer | null,
   today: string = viennaIsoDay(new Date()),
 ): Promise<OrderPayer> {
@@ -51,13 +51,16 @@ export async function resolveOrderPayer(
     }
     return { billToCustomerId: input.billToCustomerId, source: 'EXPLICIT' };
   }
-  const parties = await db.vehicleParty.findMany({
-    where: {
-      tenant_id: tenantId,
-      vehicle_id: input.vehicleId,
-      role: { in: PAYER_PARTY_ROLES },
-    },
-  });
+  // Without a vehicle there are no parties to read (an undefined filter would match every car).
+  const parties = input.vehicleId
+    ? await db.vehicleParty.findMany({
+        where: {
+          tenant_id: tenantId,
+          vehicle_id: input.vehicleId,
+          role: { in: PAYER_PARTY_ROLES },
+        },
+      })
+    : [];
   return pickStoredPayer(parties.map(toPartyInterval), customer, today);
 }
 
@@ -119,9 +122,9 @@ export function orderPayerRecordOf<
 }
 
 /** `orderPayerOf` as a query: the orders this customer pays. */
-export function ordersPaidByWhere(
-  payerId: string,
-): Prisma.WorkshopOrderWhereInput {
+export function ordersPaidByWhere(payerId: string): {
+  OR: Array<{ bill_to_customer_id: string | null; customer_id?: string }>;
+} {
   return {
     OR: [
       { bill_to_customer_id: payerId },

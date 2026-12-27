@@ -75,11 +75,18 @@ import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { assertSalesOrderCreditAcknowledged } from '../../customer/credit-limit/credit-limit-check.js';
 import { findActorUserId } from '../../workshop/workshop-estimate-scope.js';
+import {
+  nextSalesOrderPayer,
+  resolveSalesOrderPayer,
+} from '../helpers/sales-order-payer.helpers.js';
+import { orderPayerOf } from '../../invoices/payer/order-payer.js';
+import { checkPayerBlock } from '../../workshop/workshop-payer-block.helpers.js';
 import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
 import {
   DownPaymentCancellationService,
   type DownPaymentResolution,
 } from '../../credit-notes/down-payment-cancellation.service.js';
+import { withSalesOrderSearch } from './sales-order-search-where.js';
 
 /** Optional on purpose: an idempotent replay returns the stored order without it. */
 function priceChangedFlag(changed: boolean): { price_changed?: boolean } {
@@ -137,6 +144,24 @@ export class SalesOrderService {
     );
   }
 
+  /** AUT-3337: an order-blocked recipient is refused like on a workshop order (AUT-4624). */
+  private assertPayerMayOrder(
+    tenantId: string,
+    payerId: string | null | undefined,
+    customerId: string,
+    dto: CreateSalesOrderDto | UpdateSalesOrderDto,
+  ) {
+    return checkPayerBlock({
+      db: this.prisma,
+      tenantId,
+      payerId,
+      customerId,
+      override: dto,
+      entityType: 'SalesOrder',
+      getUser: () => this.tenantContext.getAuthenticatedUser(),
+    });
+  }
+
   async create(createDto: CreateSalesOrderDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -159,6 +184,22 @@ export class SalesOrderService {
         tenantId,
       );
     }
+
+    const billToCustomerId = await resolveSalesOrderPayer(
+      this.prisma,
+      tenantId,
+      {
+        customerId: createDto.customer_id,
+        vehicleId: createDto.vehicle_id,
+        billToCustomerId: createDto.billToCustomerId,
+      },
+    );
+    const recordPayerException = await this.assertPayerMayOrder(
+      tenantId,
+      billToCustomerId,
+      createDto.customer_id,
+      createDto,
+    );
 
     const catalogItemIds = createDto.items
       .map((item) => item.catalog_item_id)
@@ -192,7 +233,10 @@ export class SalesOrderService {
     const printDiscount = await showPartsDiscount(
       this.prisma,
       tenantId,
-      createDto.customer_id,
+      orderPayerOf({
+        customer_id: createDto.customer_id,
+        bill_to_customer_id: billToCustomerId,
+      }).customerId,
     );
     const totalAmount = sumSalesOrderItemTotals(lines);
 
@@ -237,6 +281,7 @@ export class SalesOrderService {
           site_id: siteId,
           order_number: orderNumber,
           customer_id: createDto.customer_id,
+          bill_to_customer_id: billToCustomerId,
           vehicle_id: createDto.vehicle_id,
           notes: createDto.notes,
           status: SalesOrderStatus.DRAFT,
@@ -249,10 +294,17 @@ export class SalesOrderService {
         include: {
           items: { include: { catalog_item: LINE_COST_SELECT } },
           customer: true,
+          bill_to_customer: true,
           vehicle: true,
         },
       });
       await recordBlockOverride(tx, created.id);
+      await recordPayerException({
+        orderId: created.id,
+        auditService: this.auditService,
+        tx,
+        action: AuditLogAction.CREATE,
+      });
       return created;
     });
 
@@ -274,6 +326,7 @@ export class SalesOrderService {
 
   async findAll(
     params?: Prisma.SalesOrderFindManyArgs | SalesOrderStatus,
+    search?: string,
   ): Promise<{
     data: PublicSalesOrder[];
     total: number;
@@ -282,7 +335,12 @@ export class SalesOrderService {
     const siteId = await this.siteContext.getSiteId();
 
     if (isSalesOrderFindManyArgs(params)) {
-      return findPaginatedSalesOrders(this.prisma, tenantId, params, siteId);
+      return findPaginatedSalesOrders(
+        this.prisma,
+        tenantId,
+        withSalesOrderSearch(tenantId, params, search),
+        siteId,
+      );
     }
 
     const status = typeof params === 'string' ? params : undefined;
@@ -302,6 +360,7 @@ export class SalesOrderService {
           orderBy: [...DOCUMENT_LINE_ORDER],
         },
         customer: true,
+        bill_to_customer: true,
         vehicle: true,
         invoice: SALES_ORDER_INVOICE_SELECT,
       },
@@ -418,14 +477,14 @@ export class SalesOrderService {
     return isRetargeting;
   }
 
-  /** AUT-4354: the discount switch of a newly chosen customer; undefined keeps the stored one. */
+  /** AUT-4354: the discount switch of a newly chosen recipient; undefined keeps the stored one. */
   private async newRecipientSwitch(
     tenantId: string,
-    currentCustomerId: string,
-    customerId: string | undefined,
+    currentRecipientId: string,
+    recipientId: string,
   ) {
-    if (!customerId || customerId === currentCustomerId) return undefined;
-    return showPartsDiscount(this.prisma, tenantId, customerId);
+    if (recipientId === currentRecipientId) return undefined;
+    return showPartsDiscount(this.prisma, tenantId, recipientId);
   }
 
   /** The submitted lines with their server prices, ready to replace the stored ones. */
@@ -482,15 +541,33 @@ export class SalesOrderService {
       assertSalesOrderStatusTransition(order.status, nextStatus);
     }
 
+    const nextPayer = await nextSalesOrderPayer(
+      this.prisma,
+      tenantId,
+      order,
+      updateDto,
+    );
+    const recordPayerException = await this.assertPayerMayOrder(
+      tenantId,
+      nextPayer,
+      updateDto.customer_id ?? order.customer_id,
+      updateDto,
+    );
+
     const fieldData: Prisma.SalesOrderUncheckedUpdateManyInput = {
+      bill_to_customer_id: nextPayer,
       customer_id: updateDto.customer_id,
       vehicle_id: updateDto.vehicle_id,
       notes: updateDto.notes,
     };
     fieldData.show_parts_discount = await this.newRecipientSwitch(
       tenantId,
-      order.customer_id,
-      updateDto.customer_id,
+      orderPayerOf(order).customerId,
+      orderPayerOf({
+        customer_id: updateDto.customer_id ?? order.customer_id,
+        bill_to_customer_id:
+          nextPayer === undefined ? order.bill_to_customer_id : nextPayer,
+      }).customerId,
     );
 
     if (isRetargeting) {
@@ -556,6 +633,11 @@ export class SalesOrderService {
         touchesContent: touchesSalesOrderContent(current, updateDto),
       });
       await recordBlockOverride(tx, id);
+      await recordPayerException({
+        orderId: id,
+        auditService: this.auditService,
+        tx,
+      });
 
       if (replacement) {
         await reconcileSalesOrderItems(tx, {

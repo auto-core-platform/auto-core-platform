@@ -131,6 +131,22 @@ describe('InvoiceDraftParties', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)
   })
 
+  const orderedBy = { id: 'cust-9', type: 'PRIVATE' as const, first_name: 'Andrea', last_name: 'Steiner' }
+
+  it('WHEN someone else is billed THEN the draft names who ordered (AUT-3337)', () => {
+    render(<InvoiceDraftParties editor={editorWith({ customer })} orderedBy={orderedBy} />)
+
+    expect(screen.getByTestId('invoice-draft-ordered-by')).toHaveTextContent(
+      deSales.invoices.draft.billedFor.replace('{{name}}', 'Andrea Steiner'),
+    )
+  })
+
+  it('WHEN the ordering customer is billed THEN there is no extra line (AUT-3337)', () => {
+    render(<InvoiceDraftParties editor={editorWith({ customer })} orderedBy={{ ...orderedBy, id: 'cust-1' }} />)
+
+    expect(screen.queryByTestId('invoice-draft-ordered-by')).not.toBeInTheDocument()
+  })
+
   it.each(['01.12.2126', '01.12.0026'])('AUT-3328: refuses %s typed into a date field with the year reason', (text) => {
     render(<DraftHarness />)
 

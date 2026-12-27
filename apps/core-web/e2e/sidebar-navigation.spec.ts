@@ -5,12 +5,12 @@ import { DE_SHELL } from './helpers/de-shell';
  * AUT-656: the grouped sidebar. On a 1366x768 laptop every entry is reachable in the scroll area, icon
  * mode keeps each entry named with its label in a tooltip, the mobile sheet opens from the header and
  * closes after a navigation, and the collapse and group state survive a reload. The e2e session is an
- * ADMIN with the agent flag on, so the navigation lists 48 entries.
+ * ADMIN with the agent flag on, so the navigation lists 49 entries.
  */
 
 const LAPTOP = { width: 1366, height: 768 };
 const MOBILE = { width: 390, height: 844 };
-const ADMIN_ENTRY_COUNT = 48;
+const ADMIN_ENTRY_COUNT = 49;
 const GROUP_LABELS = ['Übersicht', 'Verkauf', 'Werkstatt', 'Fahrzeuge', 'Lager & Einkauf', 'Finanzen', 'Verwaltung'];
 
 function mainNavigation(page: Page) {
@@ -26,7 +26,7 @@ function iconModeSidebar(page: Page) {
 }
 
 test.describe('AUT-656: grouped sidebar', { tag: ['@smoke'] }, () => {
-  test('every entry is reachable in the scroll area at 1366x768', async ({ page }) => {
+  test('every entry is reachable in the scroll area at 1366x768', async ({ page }, testInfo) => {
     await page.setViewportSize(LAPTOP);
     await page.goto('/dashboard');
 
@@ -40,9 +40,10 @@ test.describe('AUT-656: grouped sidebar', { tag: ['@smoke'] }, () => {
       await links.nth(index).scrollIntoViewIfNeeded();
       await expect(links.nth(index)).toBeInViewport();
     }
+    await testInfo.attach('sidebar-all-entries-de-1366', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('icon mode keeps every entry reachable in the scroll area at 1366x768', async ({ page }) => {
+  test('icon mode keeps every entry reachable in the scroll area at 1366x768', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('acp:sidebar-collapsed', 'true'));
     await page.setViewportSize(LAPTOP);
     await page.goto('/dashboard');
@@ -55,6 +56,7 @@ test.describe('AUT-656: grouped sidebar', { tag: ['@smoke'] }, () => {
       await links.nth(index).scrollIntoViewIfNeeded();
       await expect(links.nth(index)).toBeInViewport();
     }
+    await testInfo.attach('sidebar-icon-mode-de-1366', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('icon mode keeps every entry named and shows its label in a tooltip', async ({ page }) => {

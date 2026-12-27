@@ -136,8 +136,9 @@ function DataTableGridBodyRows<TData extends object>({
 }
 
 function applySearch<TData extends object>(table: DataTableGridBodyProps<TData>['table'], searchColumn: string | undefined, term: string) {
+  // A `?search=` link fills the global filter, which wins over the column's search box: replace it.
+  table.setGlobalFilter(searchColumn ? '' : term)
   if (searchColumn) table.getColumn(searchColumn)?.setFilterValue(term)
-  else table.setGlobalFilter(term)
 }
 
 function DataTableGridBodyContent<TData extends object>(

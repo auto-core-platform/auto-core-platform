@@ -37,6 +37,7 @@ export const SALES_ORDER_INVOICE_SELECT = {
 
 export const SALES_ORDER_LIST_INCLUDE = {
   customer: true,
+  bill_to_customer: true,
   vehicle: true,
   // The part's cost only feeds `below_cost`, which the invoice prompt of a row names (AUT-3378).
   items: { include: { catalog_item: LINE_COST_SELECT } },

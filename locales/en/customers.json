@@ -61,7 +61,10 @@
   "search": {
     "selectPlaceholder": "Select customer…",
     "searchPlaceholder": "Search customers…",
-    "empty": "No customer found."
+    "empty": "No customer found.",
+    "similar": "Did you mean?",
+    "more": "{{shown}} of {{total}} – refine your search",
+    "create": "Create customer “{{name}}”"
   },
   "block": {
     "label": "Block level",
