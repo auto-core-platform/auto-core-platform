@@ -1345,6 +1345,110 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(403);
   });
 
+  it('GET /tasks/:taskId/vehicle-file returns technical data and own-site visits without prices or contacts (AUT-3641)', async () => {
+    const stamp = Date.now();
+    const firstRegistration = new Date(Date.UTC(2016, 2, 15));
+    const seeded = await runWithTenantContext(tenantId, async () => {
+      const customer = await basePrisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Secret',
+          last_name: 'Holder',
+          email: `secret-${stamp}@example.com`,
+          phone: '+43 660 0000000',
+          type: 'PRIVATE',
+        },
+      });
+      const vehicle = await basePrisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          make: 'Skoda',
+          model: 'Fabia',
+          year: 2016,
+          engine_code: 'CHZB',
+          fuel_type: 'PETROL',
+          power_kw: 66,
+          first_registration_date: firstRegistration,
+          customer_id: customer.id,
+        },
+      });
+      const mainSite = await basePrisma.site.findFirstOrThrow({
+        where: { id: mainSiteId, tenant_id: tenantId },
+        select: { legal_entity_id: true },
+      });
+      const otherSite = await basePrisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: mainSite.legal_entity_id,
+          code: `VF${stamp}`,
+          name: `Other ${stamp}`,
+        },
+      });
+      const order = async (
+        suffix: string,
+        siteId: string,
+        status: 'INTAKE' | 'COMPLETED',
+        title: string,
+      ) =>
+        basePrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            order_number: `WO-VF-${suffix}-${stamp}`,
+            customer_id: customer.id,
+            vehicle_id: vehicle.id,
+            mechanic_id: mechanicId,
+            odometer: 61000,
+            status,
+            tasks: {
+              create: {
+                title,
+                status: status === 'COMPLETED' ? 'DONE' : 'NOT_STARTED',
+                line_items: {
+                  create: {
+                    type: 'LABOR',
+                    item_no: 'AW',
+                    description: `${title} labor`,
+                    quantity: 1,
+                    unit_price: 99.99,
+                  },
+                },
+              },
+            },
+          },
+          include: { tasks: true },
+        });
+      const current = await order('now', mainSiteId, 'INTAKE', 'Current job');
+      await order('old', mainSiteId, 'COMPLETED', 'Timing belt');
+      await order('far', otherSite.id, 'COMPLETED', 'Foreign site job');
+      return { taskId: current.tasks[0].id };
+    });
+
+    const url = `/api/mechanic/tasks/${seeded.taskId}/vehicle-file`;
+    const res = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      engineCode: 'CHZB',
+      firstRegistrationDate: firstRegistration.toISOString().slice(0, 10),
+      fuelType: 'PETROL',
+      powerKw: 66,
+      visits: [{ odometer: 61000, work: ['Timing belt', 'Timing belt labor'] }],
+    });
+    expect(res.body.visits).toHaveLength(1);
+    expect(JSON.stringify(res.body)).not.toMatch(
+      /price|99\.99|secret|660 0000000|customer/i,
+    );
+
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
+  });
+
   // ─── Parts handover (AUT-2039) ────────────────────────────────────────────
 
   /** A task of the assigned mechanic with one catalog part line, fully STAGED in the order's job tote. */

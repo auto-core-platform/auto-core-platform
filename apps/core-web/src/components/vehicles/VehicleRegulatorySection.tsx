@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ClientValidationError } from '@/api/api-error'
 import type { components } from '@/api/generated/openapi'
 import { CapabilityGate } from '@/components/CapabilityGate'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import {
@@ -42,6 +45,8 @@ type VehicleRegulatorySectionProps = {
   /** Form mode: CO₂ fields to flag with the range message (set by the dialog on submit). */
   co2Errors?: Partial<Record<'co2_wltp_g_km' | 'co2_nedc_g_km', true>>
   co2ErrorMessage?: string
+  /** Inline mode: empty CO₂, Typenschein and emission class fields start collapsed. */
+  collapseEmpty?: boolean
   renderInlineField?: (
     field: keyof VehicleRegulatoryValues,
     label: string,
@@ -122,6 +127,57 @@ function NovaClassSelect({
   )
 }
 
+type InlineEmissionFieldsProps = Pick<VehicleRegulatorySectionProps, 'values' | 'onChange' | 'collapseEmpty'> & {
+  renderInlineField: NonNullable<VehicleRegulatorySectionProps['renderInlineField']>
+}
+
+/** CO₂, Typenschein and emission class; with `collapseEmpty` the empty ones wait behind a toggle (AUT-3650). */
+function InlineEmissionFields({ values, onChange, renderInlineField, collapseEmpty }: InlineEmissionFieldsProps) {
+  const localized = useLocalizedCopy()
+  const { t } = useTranslation('vehicles')
+  const co2Error = localized(CO2_INLINE_VALIDATION_ERROR)
+  const fields = [
+    {
+      field: 'co2_wltp_g_km' as const,
+      label: VEHICLE_REGULATORY_FIELDS.co2Wltp,
+      save: async (next: string) => { await applyInlineCo2Change('co2_wltp_g_km', next, onChange, co2Error) },
+    },
+    {
+      field: 'co2_nedc_g_km' as const,
+      label: VEHICLE_REGULATORY_FIELDS.co2Nedc,
+      save: async (next: string) => { await applyInlineCo2Change('co2_nedc_g_km', next, onChange, co2Error) },
+    },
+    {
+      field: 'typenschein_no' as const,
+      label: VEHICLE_REGULATORY_FIELDS.typenscheinNo,
+      save: async (next: string) => { await onChange({ typenschein_no: next || null }) },
+    },
+    {
+      field: 'emission_class' as const,
+      label: VEHICLE_REGULATORY_FIELDS.emissionClass,
+      save: async (next: string) => { await onChange({ emission_class: next || null }) },
+    },
+  ]
+  const render = ({ field, label, save }: (typeof fields)[number]) =>
+    renderInlineField(field, localized(label), toInputString(values[field]), save)
+  const hidden = collapseEmpty ? fields.filter(({ field }) => toInputString(values[field]) === '') : []
+  return (
+    <>
+      {fields.filter((entry) => !hidden.includes(entry)).map(render)}
+      {hidden.length > 0 ? (
+        <Collapsible className="col-span-2">
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="px-0 max-sm:min-h-11">
+              {t('detail.emptyEmissionFields', { count: hidden.length })}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="grid grid-cols-2 gap-3 pt-2">{hidden.map(render)}</CollapsibleContent>
+        </Collapsible>
+      ) : null}
+    </>
+  )
+}
+
 export function VehicleRegulatorySection({
   values,
   onChange,
@@ -129,6 +185,7 @@ export function VehicleRegulatorySection({
   co2Errors,
   co2ErrorMessage,
   renderInlineField,
+  collapseEmpty,
 }: VehicleRegulatorySectionProps) {
   const localized = useLocalizedCopy()
   const sectionTitle = localized(VEHICLE_REGULATORY_SECTION)
@@ -144,30 +201,12 @@ export function VehicleRegulatorySection({
             toInputString(values.first_registration_date),
             async (next) => { await onChange({ first_registration_date: next || null }) },
           )}
-          {renderInlineField(
-            'co2_wltp_g_km',
-            localized(VEHICLE_REGULATORY_FIELDS.co2Wltp),
-            toInputString(values.co2_wltp_g_km),
-            async (next) => { await applyInlineCo2Change('co2_wltp_g_km', next, onChange, localized(CO2_INLINE_VALIDATION_ERROR)) },
-          )}
-          {renderInlineField(
-            'co2_nedc_g_km',
-            localized(VEHICLE_REGULATORY_FIELDS.co2Nedc),
-            toInputString(values.co2_nedc_g_km),
-            async (next) => { await applyInlineCo2Change('co2_nedc_g_km', next, onChange, localized(CO2_INLINE_VALIDATION_ERROR)) },
-          )}
-          {renderInlineField(
-            'typenschein_no',
-            localized(VEHICLE_REGULATORY_FIELDS.typenscheinNo),
-            toInputString(values.typenschein_no),
-            async (next) => { await onChange({ typenschein_no: next || null }) },
-          )}
-          {renderInlineField(
-            'emission_class',
-            localized(VEHICLE_REGULATORY_FIELDS.emissionClass),
-            toInputString(values.emission_class),
-            async (next) => { await onChange({ emission_class: next || null }) },
-          )}
+          <InlineEmissionFields
+            values={values}
+            onChange={onChange}
+            renderInlineField={renderInlineField}
+            collapseEmpty={collapseEmpty}
+          />
         </div>
         <CapabilityGate capability="nova">
           <div>

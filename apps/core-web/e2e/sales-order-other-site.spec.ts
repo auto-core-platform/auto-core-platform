@@ -70,7 +70,7 @@ for (const viewport of [
 
     await openPartSearch(page)
     const option = page.getByRole('option', { name: /AF-1006-BOS/ })
-    await expect(option).toContainText('verfügbar 12')
+    await expect(option).toContainText('12 verfügbar')
     await expect(option).toContainText('WH-VIE-01-BIN-01')
     expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     expect(inventoryReads).toEqual([])

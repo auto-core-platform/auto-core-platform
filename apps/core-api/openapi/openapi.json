@@ -27483,7 +27483,8 @@
                 "IN_PREP",
                 "SOLD",
                 "PURCHASE_DRAFT",
-                "RESERVATION_EXPIRED"
+                "RESERVATION_EXPIRED",
+                "SALE_DRAFT"
               ]
             }
           },
@@ -30121,6 +30122,37 @@
             }
           }
         },
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/vehicle-file": {
+      "get": {
+        "operationId": "MechanicController_getTaskVehicleFile",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicVehicleFileDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Technical data and last visits of the task vehicle (no prices or contacts)",
         "tags": [
           "mechanic"
         ]
@@ -34679,6 +34711,76 @@
         },
         "tags": [
           "Vehicle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/mileage": {
+      "get": {
+        "operationId": "VehicleMileageController_read",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleMileageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Current odometer reading and earlier readings",
+        "tags": [
+          "VehicleMileage"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleMileageController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordVehicleMileageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleMileageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record an odometer reading on the vehicle",
+        "tags": [
+          "VehicleMileage"
         ]
       }
     },
@@ -64085,6 +64187,39 @@
           "scheduled_start_at"
         ]
       },
+      "VehicleMileageReadingDto": {
+        "type": "object",
+        "properties": {
+          "mileage": {
+            "type": "number"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null for a value with no dated source (import, master data)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "ORDER",
+              "LOANER",
+              "VEHICLE"
+            ]
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "mileage",
+          "recordedAt",
+          "source",
+          "orderNumber"
+        ]
+      },
       "PickerlDueStatus": {
         "type": "string",
         "enum": [
@@ -64657,6 +64792,16 @@
           "mileage": {
             "type": "number",
             "nullable": true
+          },
+          "mileage_reading": {
+            "nullable": true,
+            "description": "Detail only: the mileage with date and origin.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleMileageReadingDto"
+              }
+            ]
           },
           "color": {
             "type": "string",
@@ -80180,6 +80325,16 @@
             "type": "number",
             "nullable": true
           },
+          "mileage_reading": {
+            "nullable": true,
+            "description": "Detail only: the mileage with date and origin.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleMileageReadingDto"
+              }
+            ]
+          },
           "color": {
             "type": "string",
             "nullable": true
@@ -80510,6 +80665,16 @@
             "type": "number",
             "nullable": true
           },
+          "mileage_reading": {
+            "nullable": true,
+            "description": "Detail only: the mileage with date and origin.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleMileageReadingDto"
+              }
+            ]
+          },
           "color": {
             "type": "string",
             "nullable": true
@@ -80806,6 +80971,16 @@
           "mileage": {
             "type": "number",
             "nullable": true
+          },
+          "mileage_reading": {
+            "nullable": true,
+            "description": "Detail only: the mileage with date and origin.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleMileageReadingDto"
+              }
+            ]
           },
           "color": {
             "type": "string",
@@ -92330,6 +92505,10 @@
           "customer_id": {
             "type": "string"
           },
+          "allow_additional_draft": {
+            "type": "boolean",
+            "description": "Create the draft although the vehicle already has an open one. Without it the request is refused."
+          },
           "seller_employee_id": {
             "type": "string",
             "format": "uuid",
@@ -97249,6 +97428,72 @@
           "lineItems",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "MechanicVehicleVisitDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Planned start, else the day the order was made."
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "work": {
+            "description": "Titles of the finished tasks and their labor lines.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "date",
+          "odometer",
+          "work"
+        ]
+      },
+      "MechanicVehicleFileDto": {
+        "type": "object",
+        "properties": {
+          "engineCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstRegistrationDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2018-03-01"
+          },
+          "fuelType": {
+            "type": "string",
+            "nullable": true
+          },
+          "powerKw": {
+            "type": "number",
+            "nullable": true
+          },
+          "visits": {
+            "description": "The last five finished visits at the own sites, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicVehicleVisitDto"
+            }
+          }
+        },
+        "required": [
+          "engineCode",
+          "firstRegistrationDate",
+          "fuelType",
+          "powerKw",
+          "visits"
         ]
       },
       "StartTaskDto": {
@@ -102933,6 +103178,48 @@
             "description": "Tenant-defined custom field values keyed by definition key."
           }
         }
+      },
+      "VehicleMileageResponseDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleMileageReadingDto"
+              }
+            ]
+          },
+          "history": {
+            "description": "Dated readings, newest first (at most 50).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleMileageReadingDto"
+            }
+          }
+        },
+        "required": [
+          "current",
+          "history"
+        ]
+      },
+      "RecordVehicleMileageDto": {
+        "type": "object",
+        "properties": {
+          "mileage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999
+          },
+          "confirmLower": {
+            "type": "boolean",
+            "description": "Confirms a reading below the one on the vehicle."
+          }
+        },
+        "required": [
+          "mileage"
+        ]
       },
       "VehicleInspectionType": {
         "type": "string",

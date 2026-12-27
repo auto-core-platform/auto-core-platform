@@ -25,6 +25,7 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
+import { vehicleSearchFilters } from '../../vehicle/vehicle-query.builder.js';
 import { vehicleMatchWhere } from './vehicle-match.js';
 import {
   VEHICLE_SEARCH_ORDER_BY,
@@ -84,12 +85,14 @@ export class StockVehicleSearchProvider implements SearchProvider {
       (tier) => ({ tier, match: vehicleMatchWhere(ctx.query, tier) }),
       async ({ tier, match }) => {
         if (tier !== 'contains') return match ? find(match) : [];
-        // The contains tier also matches everything the stock list search finds (AUT-3591).
+        // The contains tier also matches everything the stock list search (AUT-3591) and the vehicle list find, so
+        // "Skoda" finds a "Škoda" lot as the list does (AUT-3640).
         const stock = stockVehicleSearchWhere(
           ctx.query.text,
           await loadStockSearchValues(this.prisma, ctx.query.text, scope),
         );
-        return find(match ? { OR: [match, stock] } : stock);
+        const list = { OR: vehicleSearchFilters(ctx.query.text) };
+        return find({ OR: [stock, list] });
       },
     );
     const rows = await appendFuzzyMatches<VehicleSearchRow>({

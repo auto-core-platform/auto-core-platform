@@ -75,7 +75,7 @@ async function attach(page: Page, testInfo: import('@playwright/test').TestInfo,
 }
 
 for (const [language, sales, shortText, partLine] of [
-  ['de', deSales, 'verfügbar 22, 78 fehlen', 'OF-1025-VAL · Oil filter: 100 benötigt, 22 verfügbar'],
+  ['de', deSales, '22 verfügbar, 78 fehlen', 'OF-1025-VAL · Oil filter: 100 benötigt, 22 verfügbar'],
   ['en', enSales, '22 available, 78 short', 'OF-1025-VAL · Oil filter: 100 needed, 22 available'],
 ] as const) {
   test(`WHEN two lines of one part need more than the site holds THEN the ${language} detail page marks both and names the part`, async ({ page }, testInfo) => {
@@ -137,13 +137,13 @@ test('WHEN the order has an invoice draft THEN the read-only lines still show th
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
   await expect(page.getByTestId('sales-order-locked-notice')).toBeVisible()
-  await expect(page.locator('[data-stock-state="short"]')).toHaveText('verfügbar 22, 78 fehlen')
+  await expect(page.locator('[data-stock-state="short"]')).toHaveText('22 verfügbar, 78 fehlen')
   await expect(page.getByTestId('sales-order-shortage')).toBeVisible()
   expect(problems).toEqual([])
   await attach(page, testInfo, 'sales-order-stock-short-locked-de')
 })
 
-test('WHEN the stock covers every line THEN the lines stay green and no shortage is shown', async ({ page }, testInfo) => {
+test('WHEN the stock covers every line THEN the lines stay grey and no shortage is shown', async ({ page }, testInfo) => {
   await page.setViewportSize(PHONE)
   const problems = trackErrors(page)
   await mockBase(page)
@@ -151,7 +151,7 @@ test('WHEN the stock covers every line THEN the lines stay green and no shortage
   await mockOrder(page, [filter('a', 22)])
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
-  await expect(page.locator('[data-stock-state="in-stock"]')).toHaveText('verfügbar 22')
+  await expect(page.locator('[data-stock-state="in-stock"]')).toHaveText('22 verfügbar')
   await expect(page.getByTestId('sales-order-shortage')).toHaveCount(0)
   expect(problems).toEqual([])
   await attach(page, testInfo, 'sales-order-stock-covered-detail-de-375')
@@ -191,10 +191,10 @@ test('WHEN a new order line asks for more than is available THEN the line turns 
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: new RegExp(sku) }).click()
   }
-  await expect(page.locator('[data-stock-state="short"]')).toHaveText('verfügbar 0, 1 fehlt')
+  await expect(page.locator('[data-stock-state="short"]')).toHaveText('0 verfügbar, 1 fehlt')
   await page.locator('#line-0-quantity').fill('100')
   const firstLine = page.locator('[data-stock-state="short"]').first()
-  await expect(firstLine).toHaveText('verfügbar 22, 78 fehlen')
+  await expect(firstLine).toHaveText('22 verfügbar, 78 fehlen')
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   expect(problems).toEqual([])
   // Mid-screen, so no sticky bar covers it: the trial click fails if something lies on top of the text.
