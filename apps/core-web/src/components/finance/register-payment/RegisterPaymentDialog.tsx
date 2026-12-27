@@ -63,7 +63,7 @@ function RegisterHead({
         </div>
       ) : null}
       {register.testEnvironment ? <p className="text-sm font-medium text-warning">{t('register.test')}</p> : null}
-      {tseDown ? <p role="status" className="text-sm font-medium text-warning">{t('register.tseDown')}</p> : null}
+      {tseDown ? <p role="status" className="text-sm font-medium text-warning">{t(register.country === 'AT' ? 'register.atDown' : 'register.tseDown')}</p> : null}
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
     </>
   )

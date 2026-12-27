@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { useAuthSession, type AuthSession } from '@/api/auth-session'
 import { fetchWithAuth } from '@/api/client'
+import { SETUP_STEP_IDS } from './onboarding-checklist-config'
 import { OnboardingChecklist } from './OnboardingChecklist'
+import { setupStatus } from './setup-status.test-fixture'
 
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
@@ -43,11 +45,8 @@ function mockSession(session: AuthSession | undefined) {
   vi.mocked(useAuthSession).mockReturnValue({ data: session } as ReturnType<typeof useAuthSession>)
 }
 
-/** Every one-row list read answers empty, so the card shows for an unconfigured tenant. */
-function mockEmptyStepLists() {
-  vi.mocked(fetchWithAuth).mockImplementation(async () =>
-    new Response(JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false } }), { status: 200 }),
-  )
+function mockStatus(status = setupStatus(), httpStatus = 200) {
+  vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(status), { status: httpStatus }))
 }
 
 function renderChecklist() {
@@ -73,7 +72,7 @@ function queryHeading() {
 
 beforeEach(() => {
   window.localStorage.clear()
-  mockEmptyStepLists()
+  mockStatus()
 })
 
 afterEach(cleanup)
@@ -102,19 +101,64 @@ describe('OnboardingChecklist role gating', () => {
 })
 
 describe('OnboardingChecklist steps', () => {
-  it('links each step to its page', async () => {
+  it('links every open step of the shared list to the place that finishes it', async () => {
     mockSession(sessionFor('ADMIN'))
+    mockStatus(
+      setupStatus([], {
+        incompleteLegalEntityIds: ['le-1'],
+        unmappedLegalEntityIds: ['le-2'],
+        unmappedTaxRates: ['13.00', '10.00'],
+      }),
+    )
     renderChecklist()
     await findHeading()
 
-    expect(screen.getByRole('link', { name: 'Kunden öffnen' })).toHaveAttribute('href', '/customers')
-    expect(screen.getByRole('link', { name: 'Fahrzeuge öffnen' })).toHaveAttribute('href', '/vehicles')
-    expect(screen.getByRole('link', { name: 'Lager öffnen' })).toHaveAttribute('href', '/inventory')
-    expect(screen.getByRole('link', { name: 'Werkstattaufträge öffnen' })).toHaveAttribute('href', '/workshop/orders')
-    expect(screen.queryByText('Vier Schritte bis zum ersten Auftrag am Board.')).not.toBeInTheDocument()
-    expect(
-      screen.queryByText('Erfassen Sie Privat- und Firmenkunden, die Sie abrechnen und betreuen.'),
-    ).not.toBeInTheDocument()
+    const links = await screen.findAllByRole('link')
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Firma vervollständigen', '/settings/legal-entities?entity=le-1'],
+      ['Standort anlegen', '/settings/sites'],
+      ['Team zuordnen', '/settings/sites'],
+      ['Arbeitsplätze anlegen', '/settings/bays'],
+      ['Konten zuordnen', '/settings/finance?subtab=accounting-export&legalEntityId=le-2'],
+      ['Auftrag anlegen', '/workshop/orders'],
+      ['Rechnung erstellen', '/sales/invoices/new'],
+    ])
+    expect(screen.getByTestId('onboarding-progress')).toHaveTextContent('0 von 7 erledigt')
+    expect(screen.getByText('Ohne Konto: 13 %, 10 %')).toBeInTheDocument()
+  })
+
+  it('checks off done steps without a link', async () => {
+    mockSession(sessionFor('ADMIN'))
+    mockStatus(setupStatus(['company', 'site', 'team']))
+    renderChecklist()
+
+    expect(await screen.findByTestId('onboarding-progress')).toHaveTextContent('3 von 7 erledigt')
+    expect(screen.queryByRole('link', { name: 'Standort anlegen' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Erledigt')).toHaveLength(3)
+  })
+
+  it('renders nothing once every step is done', async () => {
+    mockSession(sessionFor('ADMIN'))
+    mockStatus(setupStatus(SETUP_STEP_IDS))
+    renderChecklist()
+
+    await vi.waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(queryHeading()).not.toBeInTheDocument()
+  })
+
+  it('says that the status did not load and reads it again on retry', async () => {
+    mockSession(sessionFor('ADMIN'))
+    mockStatus(setupStatus(), 500)
+    renderChecklist()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Einrichtungsstand nicht geladen.')
+    expect(screen.queryByTestId('onboarding-progress')).not.toBeInTheDocument()
+
+    mockStatus(setupStatus(['site']))
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+
+    expect(await screen.findByTestId('onboarding-progress')).toHaveTextContent('1 von 7 erledigt')
   })
 })
 
@@ -171,7 +215,7 @@ describe('OnboardingChecklist dismissal', () => {
 })
 
 describe('OnboardingChecklist progress', () => {
-  it('does not query the lists for roles without access', async () => {
+  it('does not read the status for roles without access', async () => {
     mockSession(sessionFor('TECH'))
     renderChecklist()
 

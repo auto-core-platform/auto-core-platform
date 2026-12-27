@@ -5,6 +5,9 @@ export const PURCHASE_ORDER_STATUS_FILTERS = ['OPEN', 'OVERDUE', 'DRAFT', 'COMPL
 
 export type PurchaseOrderStatusFilter = (typeof PURCHASE_ORDER_STATUS_FILTERS)[number]
 
+/** Column ids of the list whose API sort field differs; the list and its dashboard widget both send the API name. */
+export const PURCHASE_ORDER_SORT_FIELD_MAP = { vendor: 'vendor.name' }
+
 /** `status` value the list and the count endpoint expect for a chip; `undefined` is no status restriction. */
 const API_STATUS: Record<PurchaseOrderStatusFilter, string | undefined> = {
   OPEN: 'in_transit',

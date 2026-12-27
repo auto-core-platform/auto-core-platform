@@ -9,15 +9,15 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { getVisibleTabs, type SettingsTab } from './settings-page-tabs'
 import { SettingsOverview } from '@/components/settings/SettingsOverview'
 
-const setupStatus = vi.hoisted(() => ({ current: { steps: [], hints: {} } as import('@/components/settings/settings-setup-status').SetupStatus }))
+const setupStatus = vi.hoisted(() => ({ current: { steps: [], hints: {}, unmappedTaxRates: [] } as import('@/components/settings/settings-setup-status').SetupStatus }))
 vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
-  useSettingsSetupStatus: () => setupStatus.current,
+  useSettingsSetupStatus: () => ({ failed: false, retry: vi.fn(), ...setupStatus.current }),
 }))
 
 registerGermanUiForTests()
 afterEach(() => {
   cleanup()
-  setupStatus.current = { steps: [], hints: {} }
+  setupStatus.current = { steps: [], hints: {}, unmappedTaxRates: [] }
 })
 
 const EXPECTED_GROUPS: Record<string, readonly SettingsTab[]> = {
@@ -122,9 +122,10 @@ describe('SettingsOverview (AUT-1051)', () => {
     async ({ language, copy, hint, title }) => {
       await changeUiLanguage(language)
       setupStatus.current = {
-        steps: [
-          { id: 'legalEntity', done: false },
-          { id: 'site', done: true },
+        unmappedTaxRates: [],
+      steps: [
+          { id: 'company', done: false, href: '/settings/legal-entities?entity=le-1' },
+          { id: 'site', done: true, href: '/settings/sites' },
         ],
         hints: {
           'legal-entities': { kind: 'legalEntitiesIncomplete', count: 1, href: '/settings/legal-entities?entity=le-1' },
@@ -142,9 +143,10 @@ describe('SettingsOverview (AUT-1051)', () => {
 
   it('WHEN a legal entity is incomplete THEN the tile links to it, and the hint is gone once data is complete', () => {
     setupStatus.current = {
+      unmappedTaxRates: [],
       steps: [
-        { id: 'legalEntity', done: false },
-        { id: 'site', done: true },
+        { id: 'company', done: false, href: '/settings/legal-entities?entity=le-1' },
+        { id: 'site', done: true, href: '/settings/sites' },
       ],
       hints: {
         'legal-entities': { kind: 'legalEntitiesIncomplete', count: 1, href: '/settings/legal-entities?entity=le-1' },
@@ -157,13 +159,14 @@ describe('SettingsOverview (AUT-1051)', () => {
       '/settings/legal-entities?entity=le-1',
     )
     expect(screen.getByTestId('settings-setup-progress')).toHaveTextContent('Einrichtung: 1 von 2 erledigt')
-    expect(screen.getByTestId('settings-setup-step-legalEntity')).toHaveAttribute('data-done', 'false')
+    expect(screen.getByTestId('settings-setup-step-company')).toHaveAttribute('data-done', 'false')
     expect(screen.getByTestId('settings-setup-step-site')).toHaveAttribute('data-done', 'true')
 
     setupStatus.current = {
+      unmappedTaxRates: [],
       steps: [
-        { id: 'legalEntity', done: true },
-        { id: 'site', done: true },
+        { id: 'company', done: true, href: '/settings/legal-entities' },
+        { id: 'site', done: true, href: '/settings/sites' },
       ],
       hints: {},
     }

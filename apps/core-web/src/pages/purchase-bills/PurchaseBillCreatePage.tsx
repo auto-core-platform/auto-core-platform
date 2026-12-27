@@ -3,6 +3,8 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { PurchaseBillForm } from '@/components/purchase-bills/PurchaseBillForm'
 import { usePurchaseInvoice } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
+import { postDraftState, useOpenNextBill, type BillNavigationState } from '@/features/purchase-bills/hooks/useBillKeyboardFlow'
+import type { PurchaseBillAfterSubmit } from '@/features/purchase-bills/hooks/usePurchaseBillForm'
 import type { PurchaseInvoice } from '@/api/types'
 
 /** AUT-3262: the draft the form created by itself. It stays on this page, so typing is not interrupted. */
@@ -37,28 +39,46 @@ function useAutomaticDraft(formId: string) {
     return { redirectId, draft, reload, handleDraftCreated }
 }
 
+/** Where the page goes after a manual create or a post. */
+function useCreatedBillNavigation() {
+    const navigate = useNavigate()
+    const openNextBill = useOpenNextBill()
+
+    return (invoice: PurchaseInvoice, after?: PurchaseBillAfterSubmit) => {
+        // AUT-3261: the automatic draft can be posted right here.
+        if (after === 'next') return openNextBill(invoice)
+        navigate(`/purchase-bills/${invoice.id}`, after === 'post' ? { state: postDraftState } : undefined)
+    }
+}
+
+/** AUT-2585: the vendor is fetched by id (not found in the first list page); an unknown or foreign id leaves the field empty. */
+function usePresetVendor(vendorIdParam: string) {
+    const { data: presetVendor, isLoading } = useVendor(vendorIdParam)
+    return {
+        presetVendorId: presetVendor && presetVendor.is_active !== false ? presetVendor.id : '',
+        isWaiting: Boolean(vendorIdParam) && isLoading,
+    }
+}
+
 function NewPurchaseBill({ formId }: { formId: string }) {
     const navigate = useNavigate()
     const [searchParams] = useSearchParams()
-    const vendorIdParam = searchParams.get('vendorId') ?? ''
+    const carried = useLocation().state as BillNavigationState | null
     const poIdParam = searchParams.get('poId') ?? ''
-    // AUT-2585: the vendor is fetched by id (not found in the first list page); an unknown or foreign id leaves the field empty.
-    const { data: presetVendor, isLoading } = useVendor(vendorIdParam)
-    const presetVendorId = presetVendor && presetVendor.is_active !== false ? presetVendor.id : ''
+    const { presetVendorId, isWaiting } = usePresetVendor(searchParams.get('vendorId') ?? '')
     const { redirectId, draft, reload, handleDraftCreated } = useAutomaticDraft(formId)
 
-    const handleSuccess = (invoice: PurchaseInvoice) => {
-        navigate(`/purchase-bills/${invoice.id}`)
-    }
+    const handleSuccess = useCreatedBillNavigation()
 
     if (redirectId) return <Navigate to={`/purchase-bills/${redirectId}`} replace />
-    if (vendorIdParam && isLoading) return null
+    if (isWaiting) return null
 
     return (
         <PurchaseBillForm
             initialData={draft}
             initialVendorId={presetVendorId}
             initialReceiptId={presetVendorId ? poIdParam : ''}
+            initialInvoiceDate={carried?.invoiceDate}
             onSuccess={handleSuccess}
             onDraftCreated={handleDraftCreated}
             onReload={reload}

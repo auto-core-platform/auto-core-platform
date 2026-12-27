@@ -109,6 +109,22 @@ export function useDecommissionCashRegister(siteId: string) {
   })
 }
 
+/** AUT-4499, Austria: report an outage to FinanzOnline; without a time, through the provider. */
+export function useReportRegisterOutage(siteId: string, registerId: string) {
+  const refresh = useRefreshRegisters(siteId)
+  return useMutation({
+    mutationKey: ['cash-registers', 'outage-report'],
+    mutationFn: (reportedAt?: string) =>
+      send<components['schemas']['RegisterOutageReportResultDto']>(
+        `${path(siteId)}/${registerId}/outage-report`,
+        'POST',
+        i18n.t('settings:cashRegisters.outage.failed'),
+        reportedAt ? { reportedAt } : {},
+      ),
+    onSettled: refresh,
+  })
+}
+
 export function useRegisterReceipts(siteId: string, registerId: string, enabled: boolean) {
   return useQuery<RegisterReceipt[]>({
     queryKey: cashRegisterKeys.receipts(siteId, registerId),

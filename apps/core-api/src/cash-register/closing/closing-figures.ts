@@ -9,6 +9,10 @@ import { BOOKED_STATES } from '../movements/cash-balance.js';
 /** AUT-4491: what a period adds up to. Pure, so the report and the closing cannot differ. */
 
 const ZERO = new Prisma.Decimal(0);
+const UNSIGNED_STATES: CashMovementState[] = [
+  CashMovementState.UNSIGNED_TSE_FAILURE,
+  CashMovementState.UNSIGNED_REPLAY_PENDING,
+];
 
 export type PeriodMovement = {
   signing_state: CashMovementState;
@@ -23,7 +27,7 @@ export type ClosingTotals = {
   card: string;
   businessCases: { businessCase: CashBusinessCase; amount: string }[];
   users: { userId: string; name: string | null; cash: string; card: string }[];
-  /** Signed by nobody: the TSE failed. `NOT_REQUIRED` needs no signature. */
+  /** Unsigned: the TSE failed, or Austria signs later. `NOT_REQUIRED` needs no signature. */
   unsignedCount: number;
   movementCount: number;
   cancelledCount: number;
@@ -73,9 +77,8 @@ export function closingTotals(
         card: tenderSum(own, CashTenderKind.CARD).toFixed(2),
       };
     }),
-    unsignedCount: booked.filter(
-      (movement) =>
-        movement.signing_state === CashMovementState.UNSIGNED_TSE_FAILURE,
+    unsignedCount: booked.filter((movement) =>
+      UNSIGNED_STATES.includes(movement.signing_state),
     ).length,
     movementCount: booked.length,
     cancelledCount: movements.filter(

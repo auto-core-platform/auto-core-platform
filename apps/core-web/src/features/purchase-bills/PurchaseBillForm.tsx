@@ -12,11 +12,13 @@ import { PurchaseBillReceiptPicker } from './components/PurchaseBillReceiptPicke
 import { PurchaseBillSimilarDialog } from './components/PurchaseBillSimilar'
 import { PurchaseBillLeaveGuard } from './components/PurchaseBillLeaveGuard'
 import { usePurchaseBillAutoCreate } from './hooks/usePurchaseBillAutoCreate'
+import { useInitialBillFocus } from './hooks/useBillKeyboardFlow'
 import { usePurchaseBillForm } from './hooks/usePurchaseBillForm'
 import type { PurchaseBillFormProps } from './hooks/usePurchaseBillForm'
 
 export function PurchaseBillForm(props: PurchaseBillFormProps) {
   const form = usePurchaseBillForm(props)
+  useInitialBillFocus(form.isEdit, form.vendorId)
   useEffect(() => () => setLegalEntityChoice(''), [])
   usePurchaseBillAutoCreate(form)
 

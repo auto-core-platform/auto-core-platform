@@ -55,13 +55,18 @@ import { usePresetReceipt } from './usePresetReceipt'
 import { useVendorTermsLoader, type LoadVendorTerms } from './useVendorTermsLoader'
 import { useBillDueDate } from './useBillDueDate'
 
+/** What follows the submit: open the post dialog of the new draft, or start the next bill (AUT-3261). */
+export type PurchaseBillAfterSubmit = 'post' | 'next'
+
 export type PurchaseBillFormProps = {
   initialData?: PurchaseInvoice
   /** Vendor preselected on a new bill (e.g. from the vendor detail page). */
   initialVendorId?: string
   /** Purchase order whose open receipts are preselected on a new bill. */
   initialReceiptId?: string
-  onSuccess: (invoice: PurchaseInvoice) => void
+  /** Invoice date of a new bill, carried over by "post and next" (AUT-3261). */
+  initialInvoiceDate?: string
+  onSuccess: (invoice: PurchaseInvoice, after?: PurchaseBillAfterSubmit) => void
   onCancel: () => void
   /** AUT-3262: a complete new bill is saved as a draft by itself; without this the form never does that. */
   onDraftCreated?: (invoice: PurchaseInvoice) => void
@@ -804,11 +809,11 @@ export function useBillPaymentTerms(params: {
   return { ...due, skonto: billFormSkonto(params.savedSkonto, params, params.vendor, params.grossTotal) }
 }
 
-function initialBillFields(initialData: PurchaseInvoice | undefined, initialVendorId?: string) {
+function initialBillFields(initialData: PurchaseInvoice | undefined, initialVendorId?: string, initialInvoiceDate?: string) {
   const fields = {
     vendorId: resolveInitialVendorId(initialData?.vendor_id, initialVendorId),
     vendorInvoiceNumber: initialData?.vendor_invoice_number ?? '',
-    invoiceDate: formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
+    invoiceDate: formatDateField(initialData?.invoice_date, () => initialInvoiceDate ?? format(new Date(), 'yyyy-MM-dd')),
     documentTotal: formatDocumentTotalInput(initialData?.document_total),
     // Frozen with invoice date and supplier: a refetch after a save must not turn the due date into a typed one.
     savedVendorId: initialData?.vendor_id ?? '',
@@ -921,7 +926,7 @@ type SubmitParams = {
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
   hasConflict: () => boolean
   clearPendingSave: () => void
-  onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
+  onSuccess: PurchaseBillFormProps['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
   onDraftCreated: (invoice: PurchaseInvoice) => void
 }
@@ -934,6 +939,8 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   const [isCreating, setIsCreating] = useState(false)
   const { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation } = params.mutations
   const similarBill = useSimilarBillConfirm({ ...params.fields, lines: params.lines })
+
+  const successThen = (after?: PurchaseBillAfterSubmit) => (invoice: PurchaseInvoice) => params.onSuccess(invoice, after)
 
   // One lock for the button and the automatic draft, so only one bill is ever created (AUT-3262).
   const createLock = useRef(false)
@@ -960,7 +967,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
     })
     if (!created) createLock.current = false
   }
-  const handleCreateDraft = () => createDraft(similarBill.confirm, params.onSuccess)
+  const handleCreateDraft = (after?: 'post') => createDraft(similarBill.confirm, successThen(after))
   const handleAutoCreate = () => createDraft(similarBill.isUnique, params.onDraftCreated)
 
   const handleReturn = (reason: string) => {
@@ -977,7 +984,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
     })
   }
 
-  const handlePost = (differences?: DifferenceChoice[]) => {
+  const handlePost = (differences?: DifferenceChoice[], after?: 'next') => {
     if (!params.isEdit || !params.initialId || isPosting) return
     return executePostPurchaseBill({
       ...params.fields,
@@ -991,7 +998,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       postMutation,
       flush: params.flush,
       clearPendingSave: params.clearPendingSave,
-      onSuccess: params.onSuccess,
+      onSuccess: successThen(after),
       setIsPosting,
       onInvalid: params.onInvalid,
     })
@@ -1016,10 +1023,10 @@ function useBillTotals(serverInvoice: PurchaseInvoice | undefined, lines: BillLi
   return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
 }
 
-export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel, onDraftCreated }: PurchaseBillFormProps) {
+export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, initialInvoiceDate, onSuccess, onCancel, onDraftCreated }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
-  const [initial] = useState(() => initialBillFields(initialData, initialVendorId))
+  const [initial] = useState(() => initialBillFields(initialData, initialVendorId, initialInvoiceDate))
   const [vendorId, setVendorId] = useState(initial.vendorId)
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(initial.vendorInvoiceNumber)
   const [documentTotal, setDocumentTotal] = useState(initial.documentTotal)

@@ -64,6 +64,8 @@ const numberField = () => screen.getByLabelText(text.form.vendorBillNumber)
 
 async function addPricedLine(cost = '10') {
   const search = screen.getByPlaceholderText(text.form.searchPartsPlaceholder)
+  // As in the browser: typing the part moves the focus out of the number field, where a new bill starts.
+  act(() => search.focus())
   fireEvent.change(search, { target: { value: 'Fracht' } })
   await wait(400)
   fireEvent.keyDown(search, { key: 'Enter' })
@@ -211,6 +213,20 @@ describe('new purchase bill: automatic draft (AUT-3262)', () => {
       expect.objectContaining({ id: 'bill-9', payload: expect.objectContaining({ vendorInvoiceNumber: 'RE-9a' }) }),
     )
     expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN the automatic draft is posted with "post and next" THEN an empty form opens', async () => {
+    const posted = { ...draft, status: 'POSTED', invoice_date: '2026-03-02T00:00:00.000Z' }
+    asMock(purchaseApi.usePostPurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue(posted) })
+    await fillBill()
+    await wait(AUTO_CREATE_DELAY_MS + 100)
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.postBill }))
+    await wait(100)
+    fireEvent.click(screen.getByRole('button', { name: text.form.postAndNext }))
+    await wait(100)
+
+    expect(address()).toBe('/purchase-bills/new')
+    expect(numberField()).toHaveValue('')
   })
 
   it('WHEN someone else saved the new draft first THEN the conflict shows and "reload" opens the bill', async () => {

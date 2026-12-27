@@ -21,7 +21,7 @@ import { CashActorService } from '../cash-actor.service.js';
 import { CashRegisterSiteService } from '../cash-register-site.service.js';
 import type { RegisterPaymentOptionsDto } from './dto/register-payment.dto.js';
 import { sumOf } from './payment-allocation.js';
-import { hasTse } from './register-context.service.js';
+import { canSign } from './register-context.service.js';
 
 const MAX_OPEN_INVOICES = 100;
 
@@ -155,7 +155,9 @@ export class RegisterPaymentOptionsService {
     const balance = computeInvoiceBalance(invoice);
     if (balance.outstanding.lte(0) || balance.pending.gt(0)) return false;
     try {
-      assertSettlementInvoiceSlice(invoice as never, entity);
+      assertSettlementInvoiceSlice(invoice as never, entity, {
+        cashRegister: true,
+      });
       return true;
     } catch (error) {
       if (error instanceof UnprocessableEntityException) return false;
@@ -174,7 +176,12 @@ export class RegisterPaymentOptionsService {
       include: {
         users: { select: { user_id: true } },
         outages: {
-          where: { kind: RegisterOutageKind.TSE, ended_at: null },
+          where: {
+            kind: {
+              in: [RegisterOutageKind.TSE, RegisterOutageKind.PROVIDER],
+            },
+            ended_at: null,
+          },
           take: 1,
           select: { id: true },
         },
@@ -187,9 +194,10 @@ export class RegisterPaymentOptionsService {
         register.users.length === 0 ||
         register.users.some((entry) => entry.user_id === userId),
     );
-    return mine.filter(hasTse).map((register) => ({
+    return mine.filter(canSign).map((register) => ({
       id: register.id,
       name: register.name,
+      country: register.country,
       testEnvironment: register.env === 'TEST',
       tseDown: register.outages.length > 0,
     }));

@@ -61,6 +61,7 @@ function EntryTitle({ entry }: { entry: CashBookEntry }) {
       {entry.isCorrection ? <Badge variant="outline">{t('cashBook.entry.correction')}</Badge> : null}
       {entry.corrected ? <Badge variant="outline">{t('cashBook.entry.corrected')}</Badge> : null}
       {entry.state === 'UNSIGNED_TSE_FAILURE' ? <Badge variant="outline">{t('cashBook.entry.unsigned')}</Badge> : null}
+      {entry.state === 'UNSIGNED_REPLAY_PENDING' ? <Badge variant="outline">{t('cashBook.entry.waiting')}</Badge> : null}
     </div>
   )
 }
