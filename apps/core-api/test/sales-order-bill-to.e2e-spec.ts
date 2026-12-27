@@ -3,19 +3,22 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  cleanupTenantsAndApp,
+  createCompanyPayer,
+  createOrderForNewVehicle,
+} from './bill-to-test-utils.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import {
-  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
 } from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Stored invoice recipient on both order types (e2e, AUT-3337)', () => {
   let app: INestApplication;
@@ -58,23 +61,7 @@ describe('Stored invoice recipient on both order types (e2e, AUT-3337)', () => {
     await resolveTestMainSiteId(prisma, tenantId);
     await seedReadySellerAndAccountingProfile(basePrisma, tenantId);
     ordererId = (await seedInvoiceReadyCustomer(basePrisma, tenantId)).id;
-    payerId = (
-      await prisma.customer.create({
-        data: {
-          tenant_id: tenantId,
-          type: 'COMPANY',
-          company_name: 'Synthetic Bau GmbH',
-          first_name: 'Synthetic',
-          last_name: 'Bau',
-          email: `billing-${randomUUID()}@bau.example`,
-          address_street: 'Bauweg 1',
-          address_zip: '1010',
-          address_city: 'Wien',
-          address_country: 'AT',
-          payment_terms_days: 30,
-        },
-      })
-    ).id;
+    payerId = (await createCompanyPayer(prisma, tenantId, 'Bau')).id;
     await prisma.customer.update({
       where: { id: ordererId },
       data: { default_bill_to_customer_id: payerId },
@@ -89,10 +76,7 @@ describe('Stored invoice recipient on both order types (e2e, AUT-3337)', () => {
   });
 
   afterAll(async () => {
-    for (const id of [tenantId, foreignTenantId]) {
-      if (basePrisma && id) await cleanupTestTenantGraph(basePrisma, id);
-    }
-    if (app) await teardownTestApp(app);
+    await cleanupTenantsAndApp(app, basePrisma, [tenantId, foreignTenantId]);
   });
 
   it('WHEN the customer has a stored recipient THEN the sales invoice goes to it with its payment terms', async () => {
@@ -122,24 +106,13 @@ describe('Stored invoice recipient on both order types (e2e, AUT-3337)', () => {
   });
 
   it('WHEN the customer has a stored recipient THEN the workshop invoice goes to it too', async () => {
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenantId,
-        vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
-        make: 'VW',
-        model: 'Golf',
-        year: 2022,
-        customer_id: ordererId,
-      },
+    const order = await createOrderForNewVehicle({
+      app,
+      prisma,
+      tenantId,
+      token,
+      customerId: ordererId,
     });
-    const order = await asAdmin(api().post('/api/workshop/orders'))
-      .send({
-        customerId: ordererId,
-        vehicleId: vehicle.id,
-        odometer: 1000,
-        fuelLevel: 50,
-      })
-      .expect(201);
     expect(order.body.bill_to_customer_id).toBe(payerId);
   });
 
