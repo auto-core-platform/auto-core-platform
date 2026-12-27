@@ -474,6 +474,14 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
       .patch(`/api/purchase-orders/${poId}/items/${itemId}`)
       .set('Authorization', `Bearer ${token}`)
       .send({ quantity });
+  /** A second line without a job: the job line is then not the order's last one. */
+  const addFreeLine = async (poId: string) => {
+    const item = await part();
+    await call('post', `/purchase-orders/${poId}/items`)
+      .send({ items: [{ catalogItemId: item.id, quantity: 1 }] })
+      .expect(201);
+    return item;
+  };
   const sliceOf = (lineId: string) =>
     db().partsReservation.findFirstOrThrow({
       where: { workshop_task_line_item_id: lineId, kind: 'REQUISITION' },
@@ -566,12 +574,7 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
       orderNumber: order.order_number,
       quantity: '4',
     });
-    const second = await part();
-    await request(app.getHttpServer())
-      .post(`/api/purchase-orders/${ordered.poId}/items`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({ items: [{ catalogItemId: second.id, quantity: 1 }] })
-      .expect(201);
+    const second = await addFreeLine(ordered.poId);
     const deleted = await request(app.getHttpServer())
       .delete(`/api/purchase-orders/${ordered.poId}/items/${ordered.itemId}`)
       .set('Authorization', `Bearer ${token}`)
@@ -584,12 +587,7 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
 
   it('WHEN one sent line is cancelled with a reason THEN the other stays ordered and the demand returns (AUT-3293)', async () => {
     const ordered = await orderedJob(2);
-    const second = await part();
-    await request(app.getHttpServer())
-      .post(`/api/purchase-orders/${ordered.poId}/items`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({ items: [{ catalogItemId: second.id, quantity: 1 }] })
-      .expect(201);
+    const second = await addFreeLine(ordered.poId);
     expect(await shortageLineIds(ordered.orderId)).not.toContain(
       ordered.lineId,
     );
