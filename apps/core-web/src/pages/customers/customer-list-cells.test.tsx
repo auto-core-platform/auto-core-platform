@@ -9,6 +9,6 @@ describe('CustomerNameCell search hit (AUT-3527)', () => {
   it('shows the matching custom field under the name', () => {
     render(<CustomerNameCell customer={customer} searchHit="Flotte: Fuhrpark West" />)
 
-    expect(screen.getByText('Flotte: Fuhrpark West')).toBeTruthy()
+    expect(screen.getByText('Erika Musterfrau').closest('div')?.parentElement?.textContent).toBe('Erika MusterfrauFlotte: Fuhrpark West')
   })
 })
