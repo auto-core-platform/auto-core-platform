@@ -743,7 +743,7 @@
     "IMPORT_UNKNOWN_SITE": "Der Standort wurde nicht gefunden. Der Altbeleg wird ohne Standort gespeichert.",
     "IMPORT_UNKNOWN_SOURCE": "Die Importquelle ist nicht konfiguriert. Bitte legen Sie sie zuerst in den Einstellungen an.",
     "IMPORT_UNKNOWN_SUPERSESSION_TARGET": "Der Nachfolgeartikel wurde nicht gefunden. Bitte prüfen Sie die Artikelnummer oder importieren Sie den Artikel zuerst.",
-    "IMPORT_UNKNOWN_UNIT": "Unbekannte Einheit. Sie wird unverändert übernommen.",
+    "IMPORT_UNKNOWN_UNIT": "Unbekannte Einheit.",
     "IMPORT_UNKNOWN_VEHICLE": "Das Fahrzeug wurde nicht gefunden. Bitte prüfen Sie die externe Fahrzeugnummer oder importieren Sie das Fahrzeug zuerst.",
     "IMPORT_UNKNOWN_VENDOR": "Der Lieferant wurde nicht gefunden. Der Artikel wird ohne Lieferantenzuordnung angelegt.",
     "IMPORT_UPDATE_NOT_ENABLED": "Der bestehende Eintrag wurde nicht geändert. Bitte aktivieren Sie „Bestehende aktualisieren“, um die Änderungen zu übernehmen.",

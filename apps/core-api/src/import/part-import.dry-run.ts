@@ -2,9 +2,8 @@ import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import { skuKey } from '../inventory/catalog-item-sku.js';
 import {
   CATALOG_ITEM_UNIT_LOCKED,
-  hasUnitLockingActivity,
+  findUnitLockedItemIds,
 } from '../inventory/catalog-item-unit-lock.js';
-import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { cell, errorRow } from './canonical-csv-cell.util.js';
 import type { ParsedCsv } from './csv-parse.util.js';
@@ -14,6 +13,7 @@ import {
 } from './import-dry-run-group-limit.js';
 import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import { isSameImportUnit } from './import-german-values.js';
+import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
 import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
 import {
@@ -172,6 +172,24 @@ function changesUnit(
   );
 }
 
+function unitLockedRow(row: DryRunRowResult): DryRunRowResult {
+  return errorRow(
+    row.row_no,
+    row.external_id,
+    [
+      {
+        code: CATALOG_ITEM_UNIT_LOCKED,
+        message: 'unit cannot be changed',
+        field: 'unit',
+      },
+    ],
+    // The refused unit is not imported, so no warning about it.
+    row.warnings.filter(
+      (warning) => warning.code !== IMPORT_ERROR_CODES.UNKNOWN_UNIT,
+    ),
+  );
+}
+
 /** The unit lock of apply, so that the dry run already reports the row. */
 async function refuseLockedUnitChanges(
   prisma: PrismaService,
@@ -179,32 +197,15 @@ async function refuseLockedUnitChanges(
   context: PartMatchContext,
   rows: DryRunRowResult[],
 ): Promise<DryRunRowResult[]> {
-  const locked = new Set<DryRunRowResult>();
-  await chunkedPromiseAll(
+  const changing = new Set(
     rows.filter((row) => changesUnit(row, context, input.options)),
-    async (row) => {
-      if (
-        await hasUnitLockingActivity(prisma, input.tenantId, row.entity_id!)
-      ) {
-        locked.add(row);
-      }
-    },
-    5,
   );
+  const lockedIds = await findUnitLockedItemIds(prisma, input.tenantId, [
+    ...new Set([...changing].map((row) => row.entity_id!)),
+  ]);
   return rows.map((row) =>
-    locked.has(row)
-      ? errorRow(
-          row.row_no,
-          row.external_id,
-          [
-            {
-              code: CATALOG_ITEM_UNIT_LOCKED,
-              message: 'unit cannot be changed',
-              field: 'unit',
-            },
-          ],
-          row.warnings,
-        )
+    changing.has(row) && lockedIds.has(row.entity_id!)
+      ? unitLockedRow(row)
       : row,
   );
 }

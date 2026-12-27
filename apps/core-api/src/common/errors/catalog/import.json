@@ -817,8 +817,8 @@
     "public": true
   },
   "IMPORT_UNKNOWN_UNIT": {
-    "en": "Unknown unit. It is imported as written.",
-    "de": "Unbekannte Einheit. Sie wird unverändert übernommen.",
+    "en": "Unknown unit.",
+    "de": "Unbekannte Einheit.",
     "public": true
   },
   "IMPORT_UNKNOWN_VEHICLE": {
