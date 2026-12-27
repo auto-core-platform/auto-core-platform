@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import type { PurchaseBillFormModel } from '../form-model'
+import { isPlainEnter } from './useBillKeyboardFlow'
 
 export const FREE_TEXT_OPTION = 'free-text-line'
 
@@ -35,8 +36,7 @@ export function useSuggestionKeyboard(form: PurchaseBillFormModel, open: boolean
       setActive(stepOption(options, current, event.key === 'ArrowDown' ? 1 : -1))
       return
     }
-    // Ctrl/Cmd+Enter belongs to the submit shortcut of the form (AUT-3261).
-    if (event.key !== 'Enter' || event.ctrlKey || event.metaKey) return
+    if (!isPlainEnter(event)) return
     event.preventDefault()
     // A stale list would stage the article of an earlier search text.
     if (!isSearchSettled(form)) return

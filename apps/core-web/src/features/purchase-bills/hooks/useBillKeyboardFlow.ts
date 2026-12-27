@@ -43,9 +43,19 @@ export function useNewLineCostFocus(lines: BillLine[]) {
   }, [])
 }
 
+type KeyPress = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>
+
+/** Enter on its own: Ctrl/Cmd+Enter belongs to the submit shortcut of the form. */
+export const isPlainEnter = ({ key, ctrlKey, metaKey }: Pick<KeyPress, 'key' | 'ctrlKey' | 'metaKey'>) =>
+  key === 'Enter' && !ctrlKey && !metaKey
+
+function isSubmitChord({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyPress) {
+  return key === 'Enter' && (ctrlKey || metaKey) && !altKey && !shiftKey
+}
+
 /** Enter in a unit cost goes back to the part search for the next line. */
 export function returnToSearchOnEnter(event: ReactKeyboardEvent<HTMLInputElement>) {
-  if (event.key !== 'Enter' || event.ctrlKey || event.metaKey) return
+  if (!isPlainEnter(event)) return
   event.preventDefault()
   document.getElementById('bill-item-search')?.focus()
 }
@@ -83,7 +93,7 @@ type FormRecord = { id: string; enabled: boolean }
 type FormContext = { run: () => void }
 type PostRecord = { id: string; status: string }
 
-export type BillSubmitShortcut = {
+type BillSubmitShortcut = {
   isEdit: boolean
   canPost: boolean
   createDraft: SubmitAction<FormRecord> & {
@@ -99,7 +109,7 @@ export type BillSubmitShortcut = {
 }
 
 /** The label and effect of Ctrl/Cmd+Enter; null when the user may do neither. */
-export function billSubmitCommand({ isEdit, canPost, createDraft, post }: BillSubmitShortcut) {
+function billSubmitCommand({ isEdit, canPost, createDraft, post }: BillSubmitShortcut) {
   if (isEdit) {
     if (!canPost || !post.postDraft.isAllowed(post.access)) return null
     return { label: post.postDraft.label, run: () => post.postDraft.run?.(post.record, post.context) }
@@ -127,7 +137,7 @@ export function useBillSubmitShortcut(params: BillSubmitShortcut) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+      if (!isSubmitChord(event)) return
       if (event.repeat || event.defaultPrevented || isComposingKeyEvent(event) || isShortcutLayerSuspended()) return
       event.preventDefault()
       latest.current?.run()
