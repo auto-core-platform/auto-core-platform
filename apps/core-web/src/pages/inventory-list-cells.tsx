@@ -4,6 +4,7 @@ import type { InventoryItem } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { useIsTablet } from '@/components/data-table/use-tablet-column-visibility'
 import { OnOrderLinks, hasOnOrder } from '@/components/inventory/OnOrderLinks'
+import { PartStatusBadge } from '@/components/inventory/PartStatusBadge'
 import { SupersededByLink } from '@/components/inventory/SupersededByLink'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
@@ -68,7 +69,17 @@ export function InventoryDescriptionCell({
   const { t } = useTranslation('inventory')
   const tablet = useIsTablet()
   if (!isDataTablePendingRow(item)) {
-    const name = <span className="text-foreground">{item.name}</span>
+    const name = (
+      <span className="inline-flex flex-wrap items-center gap-2 text-foreground">
+        {item.name}
+        {item.inactive ? (
+          // The export reads the displayed text; the badge is no part of the description.
+          <span data-csv-skip>
+            <PartStatusBadge inactive discontinued={item.discontinued} />
+          </span>
+        ) : null}
+      </span>
+    )
     if (!tablet || statusColumnShown || !item.superseded_by) return name
     return (
       <div className="flex flex-col items-start">

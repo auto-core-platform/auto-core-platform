@@ -218,6 +218,8 @@
     "CASH_VAT_RATE_INVALID": "Choose a VAT rate of the country.",
     "CATALOG_ADAPTER_UNKNOWN": "Unknown adapter. Pick one from the list.",
     "CATALOG_ITEM_CHANGED": "Changed meanwhile. Check the values and save again.",
+    "CATALOG_ITEM_INACTIVE": "This part is deactivated and cannot be ordered. Reactivate it first.",
+    "CATALOG_ITEM_IN_USE": "This part has bookings, positions or orders. Deactivate it instead.",
     "CATALOG_ITEM_NAME_BLANK": "The name is required.",
     "CATALOG_ITEM_NAME_TOO_LONG": "The name is too long (max. 200 characters).",
     "CATALOG_ITEM_NOT_FOUND": "Catalog item not found.",

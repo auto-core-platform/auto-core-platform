@@ -405,7 +405,8 @@ export interface paths {
         get: operations["InventoryController_findOne"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a part without bookings, positions or orders */
+        delete: operations["CatalogItemLifecycleController_deleteItem"];
         options?: never;
         head?: never;
         patch: operations["InventoryController_updateItem"];
@@ -517,6 +518,54 @@ export interface paths {
         get: operations["InventoryController_findAll"];
         put?: never;
         post: operations["InventoryController_createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{id}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogItemLifecycleController_describeItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CatalogItemLifecycleController_deactivateItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CatalogItemLifecycleController_reactivateItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16600,6 +16649,8 @@ export interface components {
         SkuLookupResultDto: {
             exists: boolean;
             itemId: string | null;
+            /** @description The part with this number is deactivated */
+            inactive: boolean;
             similar: components["schemas"]["SimilarSkuItemDto"][];
         };
         InventorySiteItemStockDto: {
@@ -16714,6 +16765,10 @@ export interface components {
         };
         InventoryItemDetailResponseDto: {
             id: string;
+            /** @description Deactivated part */
+            inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
             sku: string;
             name: string;
             brand: string;
@@ -16824,6 +16879,10 @@ export interface components {
         };
         InventoryItemResponseDto: {
             id: string;
+            /** @description Deactivated part */
+            inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
             sku: string;
             name: string;
             brand: string;
@@ -16884,6 +16943,16 @@ export interface components {
             superseded_by_id?: string | null;
             /** @description Create although an item of the same brand has a number that differs only in separators. */
             confirm_similar_sku?: boolean;
+        };
+        CatalogItemLifecycleDto: {
+            inactive: boolean;
+            /** @description Stock on hand across all sites */
+            stock: number;
+            /** @description Quantity still held by open workshop reservations and sales picks */
+            reserved: number;
+            /** @description Purchase orders not fully received */
+            openOrders: number;
+            openOrderQuantity: number;
         };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */
@@ -30083,6 +30152,8 @@ export interface components {
             binLocation: string | null;
             costPrice: number | null;
             retailPrice: number | null;
+            /** @description Deactivated stock item with stock left (AUT-3143) */
+            discontinued?: boolean;
         };
         CatalogSearchMetaDto: {
             laborCount: number;
@@ -35712,6 +35783,8 @@ export interface components {
             siteId?: string;
             /** @description Parts only: available quantity at the active site, without staging totes and transit. */
             availableQuantity?: number;
+            /** @description Parts only: deactivated part with stock left */
+            discontinued?: boolean;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
             /** @description Parts only: number of further bins with available stock. */
@@ -37982,6 +38055,7 @@ export interface operations {
             query: {
                 brand: string;
                 brandId: string;
+                includeInactive?: boolean;
                 location: string;
                 search: string;
             };
@@ -38089,6 +38163,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InventoryItemDetailResponseDto"];
                 };
+            };
+        };
+    };
+    CatalogItemLifecycleController_deleteItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -38302,6 +38395,7 @@ export interface operations {
                 brandId?: number;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                includeInactive?: boolean;
                 limit?: number;
                 location?: string;
                 notVendorId?: string;
@@ -38355,6 +38449,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CatalogItemResponseDto"];
                 };
+            };
+        };
+    };
+    CatalogItemLifecycleController_describeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemLifecycleDto"];
+                };
+            };
+        };
+    };
+    CatalogItemLifecycleController_deactivateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CatalogItemLifecycleController_reactivateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

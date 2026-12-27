@@ -160,7 +160,8 @@
     "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
-    "onOrderTransfer": "Umlagerung {{number}}"
+    "onOrderTransfer": "Umlagerung {{number}}",
+    "showInactive": "Stillgelegte anzeigen"
   },
   "bulk": {
     "heading": "Auswahl",
@@ -1511,6 +1512,28 @@
     "no": "Nein",
     "infoLabel": "Hinweis zu Altteil und Pfand",
     "info": "Im Werkstattauftrag wird bei Austauschteilen eine Pfandzeile vorgeschlagen; in Deutschland bei Starterbatterien ein Pfand von EUR 7,50 brutto."
+  },
+  "lifecycle": {
+    "deactivate": "Stilllegen",
+    "reactivate": "Aktivieren",
+    "delete": "Löschen",
+    "deactivateTitle": "{{sku}} stilllegen?",
+    "deactivateText": "Mit Bestand weiter verkäuflich, nicht bestellbar.",
+    "reactivateTitle": "{{sku}} aktivieren?",
+    "reactivateText": "Wieder in Suche, Auswahl und Bestellung.",
+    "deleteTitle": "{{sku}} löschen?",
+    "deleteText": "Geht nur ohne Buchungen, Positionen und Bestellungen.",
+    "stock": "Restbestand",
+    "reserved": "Reserviert",
+    "openOrders": "Offene Bestellungen",
+    "openOrdersValue": "{{orders}} ({{quantity}})",
+    "loadFailed": "Bestandsdaten nicht geladen.",
+    "failed": "Nicht gespeichert.",
+    "deactivated": "Artikel stillgelegt",
+    "reactivated": "Artikel aktiviert",
+    "deleted": "Artikel gelöscht",
+    "skuInactive": "{{sku}} ist stillgelegt.",
+    "heading": "Artikel"
   },
   "labels": {
     "print": "Etikett drucken",

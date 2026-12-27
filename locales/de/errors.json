@@ -218,6 +218,8 @@
     "CASH_VAT_RATE_INVALID": "Bitte einen USt-Satz des Landes wählen.",
     "CATALOG_ADAPTER_UNKNOWN": "Unbekannter Adapter. Bitte aus der Liste wählen.",
     "CATALOG_ITEM_CHANGED": "Inzwischen geändert. Werte prüfen und erneut speichern.",
+    "CATALOG_ITEM_INACTIVE": "Stillgelegtes Teil, nicht bestellbar. Zuerst aktivieren.",
+    "CATALOG_ITEM_IN_USE": "Artikel hat Buchungen, Positionen oder Bestellungen. Stattdessen stilllegen.",
     "CATALOG_ITEM_NAME_BLANK": "Die Bezeichnung ist ein Pflichtfeld.",
     "CATALOG_ITEM_NAME_TOO_LONG": "Die Bezeichnung ist zu lang (max. 200 Zeichen).",
     "CATALOG_ITEM_NOT_FOUND": "Katalogteil nicht gefunden.",

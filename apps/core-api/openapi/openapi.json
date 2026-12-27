@@ -749,6 +749,14 @@
             }
           },
           {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "location",
             "required": true,
             "in": "query",
@@ -1047,6 +1055,28 @@
         "tags": [
           "Inventory"
         ]
+      },
+      "delete": {
+        "operationId": "CatalogItemLifecycleController_deleteItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete a part without bookings, positions or orders",
+        "tags": [
+          "CatalogItemLifecycle"
+        ]
       }
     },
     "/api/inventory/{id}/receive": {
@@ -1296,6 +1326,14 @@
             }
           },
           {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -1459,6 +1497,82 @@
         },
         "tags": [
           "Inventory"
+        ]
+      }
+    },
+    "/api/inventory/{id}/lifecycle": {
+      "get": {
+        "operationId": "CatalogItemLifecycleController_describeItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogItemLifecycleDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CatalogItemLifecycle"
+        ]
+      }
+    },
+    "/api/inventory/{id}/deactivate": {
+      "post": {
+        "operationId": "CatalogItemLifecycleController_deactivateItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CatalogItemLifecycle"
+        ]
+      }
+    },
+    "/api/inventory/{id}/reactivate": {
+      "post": {
+        "operationId": "CatalogItemLifecycleController_reactivateItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CatalogItemLifecycle"
         ]
       }
     },
@@ -50902,6 +51016,10 @@
             "type": "string",
             "nullable": true
           },
+          "inactive": {
+            "type": "boolean",
+            "description": "The part with this number is deactivated"
+          },
           "similar": {
             "type": "array",
             "items": {
@@ -50912,6 +51030,7 @@
         "required": [
           "exists",
           "itemId",
+          "inactive",
           "similar"
         ]
       },
@@ -51349,6 +51468,14 @@
           "id": {
             "type": "string"
           },
+          "inactive": {
+            "type": "boolean",
+            "description": "Deactivated part"
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated part with stock left at any site: sellable, \"Auslaufteil\""
+          },
           "sku": {
             "type": "string"
           },
@@ -51751,6 +51878,14 @@
           "id": {
             "type": "string"
           },
+          "inactive": {
+            "type": "boolean",
+            "description": "Deactivated part"
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated part with stock left at any site: sellable, \"Auslaufteil\""
+          },
           "sku": {
             "type": "string"
           },
@@ -51930,6 +52065,36 @@
             "description": "Create although an item of the same brand has a number that differs only in separators."
           }
         }
+      },
+      "CatalogItemLifecycleDto": {
+        "type": "object",
+        "properties": {
+          "inactive": {
+            "type": "boolean"
+          },
+          "stock": {
+            "type": "number",
+            "description": "Stock on hand across all sites"
+          },
+          "reserved": {
+            "type": "number",
+            "description": "Quantity still held by open workshop reservations and sales picks"
+          },
+          "openOrders": {
+            "type": "number",
+            "description": "Purchase orders not fully received"
+          },
+          "openOrderQuantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "inactive",
+          "stock",
+          "reserved",
+          "openOrders",
+          "openOrderQuantity"
+        ]
       },
       "AuditLogResponseDto": {
         "type": "object",
@@ -96034,6 +96199,10 @@
           "retailPrice": {
             "type": "number",
             "nullable": true
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated stock item with stock left (AUT-3143)"
           }
         },
         "required": [
@@ -113707,6 +113876,10 @@
           "availableQuantity": {
             "type": "number",
             "description": "Parts only: available quantity at the active site, without staging totes and transit."
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Parts only: deactivated part with stock left"
           },
           "binLocation": {
             "type": "string",

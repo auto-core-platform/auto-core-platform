@@ -2612,7 +2612,7 @@ model CatalogItem {
   oem_normalized           String[]                     @default([])
   specs                    Json?
   superseded_by_id         String?
-  superseded_by            CatalogItem?                 @relation("Supersession", fields: [superseded_by_id], references: [id])
+  superseded_by            CatalogItem?                 @relation("Supersession", fields: [superseded_by_id], references: [id], onDelete: NoAction)
   supersedes               CatalogItem[]                @relation("Supersession")
   revenue_group_id         Int?
   revenue_group            RevenueGroup?                @relation(fields: [revenue_group_id], references: [id])
@@ -2636,6 +2636,8 @@ model CatalogItem {
   core_charge_net          Decimal?                     @db.Decimal(10, 2)
   is_starter_battery       Boolean                      @default(false)
   revision                 BigInt                       @default(0)
+  /// AUT-3143: set when the part is deactivated; hidden from search and selection once no stock is left.
+  deactivated_at           DateTime?
   vehicle_sale_lines  VehicleSaleLine[]
   createdAt                DateTime                     @default(now())
   updatedAt                DateTime                     @updatedAt
@@ -6207,7 +6209,7 @@ model SalesOrderItem {
   sales_order    SalesOrder @relation(fields: [sales_order_id], references: [id], onDelete: Cascade)
 
   catalog_item_id String?
-  catalog_item    CatalogItem? @relation(fields: [catalog_item_id], references: [id])
+  catalog_item    CatalogItem? @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict)
 
   /// AUT-4581: part number this line was ordered as before the supplier replaced it.
   replaces_item_no       String?
@@ -6500,7 +6502,7 @@ model InvoiceItem {
   invoice    Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
 
   catalog_item_id String?
-  catalog_item    CatalogItem? @relation(fields: [catalog_item_id], references: [id])
+  catalog_item    CatalogItem? @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict)
 
   workshop_task_line_item_id String?
   workshop_task_line_item    WorkshopTaskLineItem? @relation(fields: [workshop_task_line_item_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -9591,7 +9593,7 @@ model LaborPackageItem {
   labor_operation_id String?              @db.Uuid
   labor_operation    LaborOperation?      @relation(fields: [tenant_id, labor_operation_id], references: [tenant_id, id], onDelete: Restrict)
   catalog_item_id    String?
-  catalog_item       CatalogItem?         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: SetNull, onUpdate: Cascade)
+  catalog_item       CatalogItem?         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
   quantity           Decimal              @default(1) @db.Decimal(10, 3)
   unit_price         Decimal?             @db.Decimal(10, 2)
 
