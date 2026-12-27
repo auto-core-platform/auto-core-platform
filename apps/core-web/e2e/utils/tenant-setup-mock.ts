@@ -25,3 +25,8 @@ export async function routeSetupStatus(page: Page, body: unknown, status = 200) 
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }),
   )
 }
+
+/** For specs that are not about the setup checklist: nothing left to do, so it stays away. */
+export async function mockSetupDone(page: Page) {
+  await routeSetupStatus(page, mockSetupStatus(SETUP_STEP_IDS))
+}

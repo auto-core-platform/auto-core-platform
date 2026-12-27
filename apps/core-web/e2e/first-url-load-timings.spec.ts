@@ -3,6 +3,7 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import { isShellApiDefault } from '../vite-plugins/e2e-shell-api-defaults'
 import { CPU_SLOWDOWN } from './utils/cpu-slowdown'
 import { createMockListResponse } from './utils/mock-factories'
+import { mockSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 const SIMULATED_API_RTT_MS = 80
@@ -170,6 +171,10 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
     if (path === '/api/workshop/resources') {
       workshopResourcesRequests += 1
       await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+      return
+    }
+    if (path === '/api/tenant-setup/status') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockSetupStatus(SETUP_STEP_IDS)) })
       return
     }
     if (path === '/api/me/sites' || path === '/api/saved-views') {
