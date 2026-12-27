@@ -95,7 +95,9 @@ export function VehicleSaleTitle({
         </p>
         {vehicle?.vin ? <p className="text-sm text-muted-foreground">{t('sale.vinLine', { vin: vehicle.vin })}</p> : null}
       </div>
-      {sale ? <StatusBadge status={sale.status} /> : null}
+      {sale ? (
+        <StatusBadge status={sale.status} label={sale.status === 'CANCELLED' ? t('sale.cancel.badge') : undefined} />
+      ) : null}
       {vehicle?.not_deliverable ? <NotDeliverableBadge /> : null}
       {sale?.invoice ? (
         <Link

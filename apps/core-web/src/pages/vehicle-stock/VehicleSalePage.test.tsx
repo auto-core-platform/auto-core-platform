@@ -1755,6 +1755,59 @@ describe('VehicleSalePage contract date before the invoice (AUT-3582)', () => {
   })
 })
 
+describe('VehicleSalePage second draft of a car (AUT-3581)', () => {
+  const openDraft = { id: 'sale-0', sale_number: 'VS-2026-0007', status: 'DRAFT', customer: { first_name: 'Max', last_name: 'Mustermann' } }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    listingState.value = null
+    vi.useFakeTimers()
+    createSale.mockResolvedValue({ id: 'sale-2' })
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: undefined })
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: { ...stockVehicle, sales: [openDraft] } })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  const renderNewSale = () =>
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+  it('names the open draft with a link and creates nothing without an answer', async () => {
+    renderNewSale()
+
+    const dialog = screen.getByTestId('vehicle-sale-second-draft')
+    expect(dialog).toHaveTextContent('VS-2026-0007')
+    expect(dialog).toHaveTextContent('Max Mustermann')
+    expect(within(dialog).getByRole('link', { name: deVehicleStock.sale.otherDraft.open })).toHaveAttribute('href', '/vehicle-stock/sales/sale-0')
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(createSale).not.toHaveBeenCalled()
+  })
+
+  it('saves a second draft with the confirmation after "create new draft"', async () => {
+    renderNewSale()
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.otherDraft.create }))
+    expect(screen.queryByTestId('vehicle-sale-second-draft')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Pick other buyer' }))
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.salePriceGross), { target: { value: '15000' } })
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+
+    expect(createSale).toHaveBeenCalledWith(expect.objectContaining({ allow_additional_draft: true, sale_price: 15000 }))
+  })
+})
+
 describe('leaving a new sale held back by an expired reservation (AUT-3596)', () => {
   const reserved = {
     ...stockVehicle,

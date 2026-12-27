@@ -311,7 +311,7 @@ describe('vehicle-propose (AUT-614)', () => {
       const prisma = createMockPrisma();
       prisma.vehicle.findMany.mockImplementation(
         async (args: { where: Record<string, unknown> }) => {
-          if ('OR' in args.where || 'plate_normalized' in args.where) {
+          if ('plate_search_key' in args.where) {
             return [
               {
                 id: OTHER_VEHICLE_ID,

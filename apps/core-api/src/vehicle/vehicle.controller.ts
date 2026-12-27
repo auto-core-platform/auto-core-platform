@@ -12,6 +12,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
@@ -38,6 +39,7 @@ import {
 } from '../common/list-cursor/index.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { VehicleMileageReadingInterceptor } from './vehicle-mileage-reading.interceptor.js';
 import { VehicleService } from './vehicle.service.js';
 import { VehicleListService } from './vehicle-list.service.js';
 import { VehicleIdentityService } from './vehicle-identity.service.js';
@@ -231,6 +233,7 @@ export class VehicleController {
   }
 
   @Get(':id')
+  @UseInterceptors(VehicleMileageReadingInterceptor)
   @ApiQuery({
     name: 'historyPage',
     required: false,

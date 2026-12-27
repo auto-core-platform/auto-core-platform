@@ -6,6 +6,7 @@ import {
   type VehicleInventoryRole,
 } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
+import { PLATE_SEPARATORS } from '../vehicle/vehicle-plate.util.js';
 import { foldSearchText } from '../search/phonetic.js';
 import {
   customerNameTermWhere,
@@ -102,7 +103,7 @@ export async function loadStockDraftSearchValues(
 
 /** Strips whitespace and separators so "E12 5", "e125" and "E12-5" are one key. */
 function compactSearchKey(term: string): string {
-  return term.replace(/[\s.-]+/g, '');
+  return term.replace(PLATE_SEPARATORS, '');
 }
 
 function containsText(value: string) {

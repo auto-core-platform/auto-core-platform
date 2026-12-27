@@ -4,6 +4,7 @@ import { formatDateShort } from '@/lib/format'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { MechanicTaskDetail } from '@/api/mechanic'
 import { formatOdometerKm } from '@/lib/format'
+import { VehicleFileSection } from './VehicleFileSection'
 
 export function VehicleInfoCard({ task }: { task: MechanicTaskDetail }) {
   const { t } = useTranslation('workshop')
@@ -49,6 +50,7 @@ export function VehicleInfoCard({ task }: { task: MechanicTaskDetail }) {
             <p className="font-medium">{formatDateShort(scheduledDate)}</p>
           </div>
         )}
+        <VehicleFileSection taskId={task.taskId} vehicleId={vehicle.id} />
       </CardContent>
     </Card>
   )
