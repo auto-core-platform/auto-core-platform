@@ -85,13 +85,13 @@ export function buildTradeInInput(
   const allowanceText = draft.allowance.trim()
   const allowance = Number(allowanceText)
   if (!allowanceText || !Number.isFinite(allowance) || allowance <= 0) {
-    return { status: 'invalid', field: 'allowance', message: 'Enter a trade-in allowance greater than zero.' }
+    return { status: 'invalid', field: 'allowance', message: i18n.t('sale.tradeIn.validation.allowanceRequired', { ns: 'vehicleStock' }) }
   }
   if (!/^\d+(\.\d{1,2})?$/.test(allowanceText)) {
-    return { status: 'invalid', field: 'allowance', message: 'The allowance can have at most two decimal places.' }
+    return { status: 'invalid', field: 'allowance', message: i18n.t('sale.tradeIn.validation.allowanceDecimals', { ns: 'vehicleStock' }) }
   }
   if (Number.isFinite(salePrice) && salePrice > 0 && allowance > salePrice) {
-    return { status: 'invalid', field: 'allowance', message: 'The allowance cannot exceed the sale price.' }
+    return { status: 'invalid', field: 'allowance', message: i18n.t('sale.tradeIn.validation.allowanceAbovePrice', { ns: 'vehicleStock' }) }
   }
 
   if (actualValueApplies && !isActualValueValid(draft.actualValue, allowance)) {
@@ -104,7 +104,7 @@ export function buildTradeInInput(
 
   const vin = draft.vin.trim().toUpperCase()
   if (!TRADE_IN_VIN_PATTERN.test(vin)) {
-    return { status: 'invalid', field: 'vin', message: 'The VIN must have 17 characters and no I, O or Q.' }
+    return { status: 'invalid', field: 'vin', message: i18n.t('sale.tradeIn.validation.vinInvalid', { ns: 'vehicleStock' }) }
   }
 
   const make = draft.make.trim()
@@ -113,24 +113,24 @@ export function buildTradeInInput(
     return {
       status: 'invalid',
       field: make ? 'model' : 'make',
-      message: 'Enter the make and model of the trade-in vehicle.',
+      message: i18n.t('sale.tradeIn.validation.makeModelRequired', { ns: 'vehicleStock' }),
     }
   }
 
   const year = Number(draft.year)
   if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-    return { status: 'invalid', field: 'year', message: 'Enter a valid model year.' }
+    return { status: 'invalid', field: 'year', message: i18n.t('sale.tradeIn.validation.yearInvalid', { ns: 'vehicleStock' }) }
   }
 
   const mileageText = draft.mileage.trim()
   const mileage = mileageText === '' ? undefined : Number(mileageText)
   if (mileage !== undefined && (!Number.isInteger(mileage) || mileage < 0)) {
-    return { status: 'invalid', field: 'mileage', message: 'Mileage must be a whole number of zero or more.' }
+    return { status: 'invalid', field: 'mileage', message: i18n.t('sale.tradeIn.validation.mileageInvalid', { ns: 'vehicleStock' }) }
   }
 
   const firstRegistration = draft.firstRegistrationDate.trim()
   if (firstRegistration && new Date(firstRegistration).getTime() > today.getTime()) {
-    return { status: 'invalid', field: 'firstRegistrationDate', message: 'First registration cannot be in the future.' }
+    return { status: 'invalid', field: 'firstRegistrationDate', message: i18n.t('sale.tradeIn.validation.firstRegistrationFuture', { ns: 'vehicleStock' }) }
   }
 
   return {

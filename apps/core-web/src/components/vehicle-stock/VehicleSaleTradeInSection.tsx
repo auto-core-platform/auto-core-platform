@@ -72,6 +72,8 @@ type VehicleSaleTradeInSectionProps = {
   customer: Customer | null
   /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
   onCurrentChange?: (current: TradeInSummary | null) => void
+  /** AUT-3584: whether the form holds a trade-in the sale cannot be invoiced with. */
+  onBlockedChange?: (blocked: boolean) => void
   ref?: Ref<VehicleSaleTradeInHandle>
 }
 
@@ -91,6 +93,17 @@ function useReportCurrentTradeIn(
   }, [make, model, vin, allowance, onCurrentChange])
 }
 
+/** Mirrors the refusals of `flush`: an invalid form, or a stored trade-in whose form was emptied. */
+function useReportTradeInBlocked(
+  result: ReturnType<typeof buildTradeInInput>,
+  { editable, purchase, onBlockedChange }: Pick<VehicleSaleTradeInSectionProps, 'editable' | 'purchase' | 'onBlockedChange'>,
+) {
+  const blocked = editable && (result.status === 'invalid' || (result.status === 'empty' && purchase !== null))
+  useEffect(() => {
+    onBlockedChange?.(blocked)
+  }, [blocked, onBlockedChange])
+}
+
 /** What the buyer still pays after the trade-in; null until the form and the price are complete. */
 function formatAmountDue(result: ReturnType<typeof buildTradeInInput>, salePrice: number, bankAmount: string | null | undefined) {
   if (result.status !== 'valid' || !Number.isFinite(salePrice) || salePrice <= 0) return null
@@ -106,6 +119,7 @@ export function VehicleSaleTradeInSection({
   bankAmount,
   actualValueApplies = false,
   onCurrentChange,
+  onBlockedChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
   const { t } = useTranslation('vehicleStock')
@@ -145,6 +159,7 @@ export function VehicleSaleTradeInSection({
   const showActualValue = editable ? actualValueApplies : purchase?.trade_in_actual_value != null
   const canEdit = editable && saleId !== '' && !isRemoving
   useReportCurrentTradeIn(result, onCurrentChange)
+  useReportTradeInBlocked(result, { editable, purchase, onBlockedChange })
 
   const saveTradeIn = (snapshot: TradeInSnapshot) => {
     savingCount.current += 1
