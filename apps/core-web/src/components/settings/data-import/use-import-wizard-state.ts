@@ -60,8 +60,6 @@ export type ImportWizardState = {
   setOptions: React.Dispatch<React.SetStateAction<ImportWizardOptions>>
   updateOptions: (patch: Partial<ImportWizardOptions>) => void
   updateOptionsKeepingDryRun: (patch: Partial<ImportWizardOptions>) => void
-  errorThreshold: number
-  setErrorThreshold: (value: number) => void
   rowFilter: ImportRowFilter
   setRowFilter: (filter: ImportRowFilter) => void
   rowsPage: number
@@ -112,7 +110,6 @@ export function useImportWizardState(params: {
     ...DEFAULT_IMPORT_OPTIONS,
     vendor_id: params.initialVendorId ?? undefined,
   })
-  const [errorThreshold, setErrorThreshold] = React.useState(0)
   const [rowFilter, setRowFilter] = React.useState<ImportRowFilter>('ALL')
   const [rowsPage, setRowsPage] = React.useState(1)
   const [dryRunJob, setDryRunJob] = React.useState<ImportJob | null>(null)
@@ -281,8 +278,6 @@ export function useImportWizardState(params: {
     setOptions,
     updateOptions,
     updateOptionsKeepingDryRun,
-    errorThreshold,
-    setErrorThreshold,
     rowFilter,
     setRowFilter,
     rowsPage,

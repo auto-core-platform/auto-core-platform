@@ -3014,7 +3014,6 @@
         "nextStep": "Der neue Stand wird erst übernommen, wenn alle Zeilen stimmen. Fehlerliste laden, Datei korrigieren und ganz neu einspielen.",
         "reason": "Fehlerzeilen: Datei korrigieren und neu einspielen"
       },
-      "maxErrors": "Max. Fehler für Import",
       "rowFilter": "Zeilenfilter",
       "filter": {
         "all": "Alle",
@@ -3040,6 +3039,12 @@
       "nextPage": "Nächste Seite",
       "editMapping": "Zuordnung bearbeiten",
       "applyImport": "Import anwenden",
+      "importRows": "{{value}} von {{total}} Zeilen importieren",
+      "applyBlocked": {
+        "noValidRows": "Keine gültige Zeile: Datei korrigieren",
+        "rerun": "Testlauf neu starten",
+        "running": "Import läuft"
+      },
       "offerOnlyBadge": "Nur Angebot",
       "uploadAgain": "Erneut hochladen",
       "expired": {
@@ -3116,7 +3121,8 @@
       "create": "Neu: {{value}}",
       "update": "Aktualisiert: {{value}}",
       "skip": "Übersprungen: {{value}}",
-      "errors": "Fehler (übersprungen): {{value}}",
+      "skippedErrors_one": "{{value}} Zeile mit Fehlern wird ausgelassen.",
+      "skippedErrors_other": "{{value}} Zeilen mit Fehlern werden ausgelassen.",
       "priceJumps": "Preissprünge akzeptiert: {{value}}",
       "priceJumpsAll": "Alle",
       "priceJumpsRows": "{{rows}} Zeilen",
