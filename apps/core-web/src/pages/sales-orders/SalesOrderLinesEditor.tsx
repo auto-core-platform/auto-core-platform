@@ -13,6 +13,7 @@ import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
+import { useSalesOrderPickHandler } from './use-sales-order-pick-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Order lines stay editable until the order is cancelled or an invoice exists for it. */
@@ -49,6 +50,7 @@ export function SalesOrderLinesEditor({
   }, [blocked, onBlockedChange])
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
+  const pickLine = useSalesOrderPickHandler()
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])
   const initialSkus = useMemo(
     () =>
@@ -96,6 +98,7 @@ export function SalesOrderLinesEditor({
         picks={{
           storedItems,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,
+          onPickLine: canRelease ? (itemId) => pickLine(order.id, itemId) : undefined,
         }}
       />
     </div>

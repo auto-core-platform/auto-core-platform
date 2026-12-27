@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ArrowRight, Ban, FileText, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, Ban, FileText, PackageCheck, RotateCcw, Trash2 } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -10,7 +10,9 @@ import {
   canDeleteSalesOrder,
   canInvoiceSalesOrder,
   canUpdateSalesOrder,
+  hasSalesOrderOpenPicks,
   hasSalesOrderPicks,
+  isSalesLinePickable,
   isSalesOrderCancellable,
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
@@ -25,6 +27,7 @@ export type SalesOrderRowActionContext = {
   t: TFunction<'sales'>
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
+  onPick?: (orderId: string) => void | Promise<void>
   onAdvanceStatus?: (orderId: string, status: SalesOrder['status']) => void | Promise<void>
   /** Opens the cancel dialog; without it the detail page opens it from the link. */
   onCancel?: (order: SalesOrder) => void
@@ -123,6 +126,40 @@ export function createSalesOrderReleasePicksAction(
   }
 }
 
+/** "Alles bereitgelegt": every article line up to its ordered quantity, without a scanner. */
+export function createSalesOrderPickAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'onPick'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderPick,
+    kind: 'run',
+    label: t('orders.detail.pickAll'),
+    icon: PackageCheck,
+    isAllowed: canUpdateSalesOrder,
+    isEnabled: hasSalesOrderOpenPicks,
+    run: (order, { onPick }) => {
+      void onPick?.(order.id)
+    },
+  }
+}
+
+/** "Bereitgelegt" for one order line (the record is the line). */
+export function createSalesOrderLinePickAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrder['items'][number], { onPickLine: (itemId: string) => void | Promise<void> }> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderLinePick,
+    kind: 'run',
+    label: t('orders.detail.pickLine'),
+    icon: PackageCheck,
+    isAllowed: canUpdateSalesOrder,
+    isEnabled: isSalesLinePickable,
+    run: (item, { onPickLine }) => {
+      void onPickLine(item.id)
+    },
+  }
+}
+
 /** Ends an order without an invoice; the dialog asks for the reason (AUT-3360). */
 export function createSalesOrderCancelAction(
   t: TFunction<'sales'>,
@@ -170,6 +207,7 @@ export function createSalesOrderRowActions(
   return [
     createSalesOrderAdvanceStatusAction(t),
     createSalesOrderInvoiceAction(t),
+    createSalesOrderPickAction(t),
     createSalesOrderReleasePicksAction(t),
     createSalesOrderCancelAction(t),
     {

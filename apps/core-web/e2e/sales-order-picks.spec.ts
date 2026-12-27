@@ -232,3 +232,42 @@ test('WHEN the quantity of a picked line is reduced THEN the picked value follow
     contentType: 'image/png',
   })
 })
+
+test('WHEN one line and then "Alles bereitgelegt" are clicked without a scanner THEN every line shows its ordered quantity', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  let picked = { brake: '1', wiper: '0' }
+  const picks: unknown[] = []
+  const stored = () => {
+    const order = pickedOrder(picked)
+    return { ...order, items: order.items.map((item) => ({ ...item, catalog_item_id: `cat-${item.id}` })) }
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), (route) =>
+    route.fulfill({ json: stored() }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/picks`), async (route) => {
+    const body = route.request().postDataJSON() as { item_id?: string }
+    picks.push(body)
+    picked = body.item_id === 'line-brake' ? { ...picked, brake: '3' } : { brake: '3', wiper: '1' }
+    await route.fulfill({ status: 204 })
+  })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  const lineButtons = page.getByRole('button', { name: deSales.orders.detail.pickLine, exact: true })
+  await expect(lineButtons).toHaveCount(2)
+  for (const button of [lineButtons.first(), page.getByRole('button', { name: deSales.orders.detail.pickAll })]) {
+    const box = await button.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+  }
+  expect(await pageOverflow(page)).toBe(0)
+  expect(await elementsPastTheScreen(page)).toEqual([])
+
+  await lineButtons.first().click()
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('3')
+  await page.getByRole('button', { name: deSales.orders.detail.pickAll }).click()
+  await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('1')
+  await expect(lineButtons).toHaveCount(0)
+  expect(picks).toEqual([{ item_id: 'line-brake' }, {}])
+  await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
+  await testInfo.attach('sales-order-all-picked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})

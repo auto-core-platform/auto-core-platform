@@ -4,7 +4,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { LocationType, Prisma, SalesOrderStatus } from '@prisma/client';
+import {
+  InvoiceStatus,
+  LocationType,
+  Prisma,
+  SalesOrderStatus,
+} from '@prisma/client';
 import { NOT_YET_ISSUED } from '../counter-parts/counter-parts.helpers.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { AtpService } from '../../inventory/atp.service.js';
@@ -135,51 +140,113 @@ export class SalesPickService {
     totals: ReadonlyMap<string, Prisma.Decimal>,
   ): Promise<void> {
     const scope = await this.getScope();
+    await this.prisma.$transaction((tx) =>
+      this.applyTotals(
+        tx,
+        scope,
+        orderId,
+        [...totals.keys()],
+        (item) => totals.get(item.id) as Prisma.Decimal,
+      ),
+    );
+  }
+
+  /**
+   * Web "Bereitgelegt" (AUT-3372): one line, or every article line, up to its ordered quantity, in the order's
+   * own site. Absolute totals under the line locks, so a second click books nothing.
+   */
+  async pickToOrdered(orderId: string, itemId?: string): Promise<void> {
+    const scope = await this.findOrderScope(orderId);
     await this.prisma.$transaction(async (tx) => {
-      await this.loadOpenOrder(tx, scope, orderId);
-      const lineIds = [...totals.keys()].sort();
-      const items = await tx.salesOrderItem.findMany({
+      const lines = await tx.salesOrderItem.findMany({
         where: {
-          id: { in: lineIds },
           sales_order_id: orderId,
           tenant_id: scope.tenantId,
+          ...(itemId ? { id: itemId } : { catalog_item_id: { not: null } }),
         },
-        select: { id: true, catalog_item_id: true, quantity: true },
+        select: { id: true },
       });
-      if (items.length !== lineIds.length) {
+      if (itemId && lines.length === 0) {
         throw new NotFoundException('Sales order item not found');
       }
+      const lineIds = lines.map((line) => line.id);
+      // Locked before the quantities are read: a running line edit finishes first.
       await this.lockLines(tx, scope, lineIds);
-      // An invoice finalized while this request waited for the line locks closes the order.
-      await this.loadOpenOrder(tx, scope, orderId);
-      for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
-        const total = new Decimal(totals.get(item.id) as Prisma.Decimal);
-        if (!item.catalog_item_id) {
-          throw new UnprocessableEntityException({
-            code: 'SALES_PICK_LINE_NOT_PICKABLE',
-            message: 'Only lines with an article can be picked.',
-          });
-        }
-        if (total.gt(item.quantity)) {
-          throw new UnprocessableEntityException({
-            code: 'SALES_PICK_EXCEEDS_LINE',
-            message: 'Pick quantity exceeds the ordered quantity.',
-          });
-        }
-        const before = await this.openQuantityOfLine(tx, item.id);
-        if (total.gt(before)) {
-          await this.pickLocked(
-            tx,
-            scope,
-            { id: item.id, catalog_item_id: item.catalog_item_id },
-            total.sub(before),
-            undefined,
-          );
-        } else if (total.lt(before)) {
-          await this.releaseLine(tx, scope, item.id, total);
-        }
-      }
+      await this.applyTotals(
+        tx,
+        scope,
+        orderId,
+        lineIds,
+        (item) => item.quantity,
+      );
     });
+  }
+
+  private async findOrderScope(orderId: string): Promise<SiteScope> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const order = await this.prisma.salesOrder.findFirst({
+      where: {
+        id: orderId,
+        tenant_id: tenantId,
+        site_id: { in: authorizedSiteIds },
+      },
+      select: { site_id: true },
+    });
+    if (!order?.site_id) throw new NotFoundException('Sales order not found');
+    return { tenantId, siteId: order.site_id };
+  }
+
+  private async applyTotals(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    orderId: string,
+    ids: readonly string[],
+    totalOf: (item: { id: string; quantity: Prisma.Decimal }) => Prisma.Decimal,
+  ): Promise<void> {
+    await this.loadOpenOrder(tx, scope, orderId);
+    const lineIds = [...ids].sort();
+    const items = await tx.salesOrderItem.findMany({
+      where: {
+        id: { in: lineIds },
+        sales_order_id: orderId,
+        tenant_id: scope.tenantId,
+      },
+      select: { id: true, catalog_item_id: true, quantity: true },
+    });
+    if (items.length !== lineIds.length) {
+      throw new NotFoundException('Sales order item not found');
+    }
+    await this.lockLines(tx, scope, lineIds);
+    // An invoice finalized while this request waited for the line locks closes the order.
+    await this.loadOpenOrder(tx, scope, orderId);
+    for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
+      const total = new Decimal(totalOf(item));
+      if (!item.catalog_item_id) {
+        throw new UnprocessableEntityException({
+          code: 'SALES_PICK_LINE_NOT_PICKABLE',
+          message: 'Only lines with an article can be picked.',
+        });
+      }
+      if (total.gt(item.quantity)) {
+        throw new UnprocessableEntityException({
+          code: 'SALES_PICK_EXCEEDS_LINE',
+          message: 'Pick quantity exceeds the ordered quantity.',
+        });
+      }
+      const before = await this.openQuantityOfLine(tx, item.id);
+      if (total.gt(before)) {
+        await this.pickLocked(
+          tx,
+          scope,
+          { id: item.id, catalog_item_id: item.catalog_item_id },
+          total.sub(before),
+          undefined,
+        );
+      } else if (total.lt(before)) {
+        await this.releaseLine(tx, scope, item.id, total);
+      }
+    }
   }
 
   /**
@@ -279,7 +346,7 @@ export class SalesPickService {
         pickLocationId,
       );
       await this.atp.reserveOnHand(
-        { stockId, quantity: allocation.quantity },
+        { stockId, quantity: allocation.quantity, siteId: scope.siteId },
         tx,
       );
       const created = await tx.salesOrderItemPick.create({
@@ -300,7 +367,7 @@ export class SalesPickService {
         sourceLocationId: allocation.locationId,
         quantity: allocation.quantity.toString(),
       });
-      await this.atp.reconcileStock(stockId, tx);
+      await this.atp.reconcileStock(stockId, tx, scope.siteId);
     }
     return picks;
   }
@@ -407,7 +474,7 @@ export class SalesPickService {
         tenant_id: scope.tenantId,
         site_id: scope.siteId,
       },
-      select: { id: true, status: true, invoice: { select: { id: true } } },
+      select: { id: true, status: true, invoice: { select: { status: true } } },
     });
     if (!order) throw new NotFoundException('Sales order not found');
     if (order.status === SalesOrderStatus.CANCELLED) {
@@ -416,7 +483,11 @@ export class SalesPickService {
         message: SALES_ORDER_CANCELLED_MESSAGE,
       });
     }
-    if (order.status === SalesOrderStatus.INVOICED || order.invoice) {
+    // Picking stays open until the invoice is issued; a draft does not count (AUT-3372).
+    if (
+      order.status === SalesOrderStatus.INVOICED ||
+      (order.invoice && order.invoice.status !== InvoiceStatus.DRAFT)
+    ) {
       throw new UnprocessableEntityException({
         code: 'SALES_PICK_ORDER_CLOSED',
         message: 'An invoiced sales order cannot be picked.',

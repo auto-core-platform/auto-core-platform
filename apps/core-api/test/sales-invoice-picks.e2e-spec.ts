@@ -252,12 +252,20 @@ describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => 
     await expectCleanKom(order.orderId);
   });
 
-  it('refuses a pick once the order has an invoice (scenario 5)', async () => {
+  it('takes a pick while the invoice is a draft and refuses it once issued (scenario 5, AUT-3372)', async () => {
     const order = await createOrder(3);
     await pick(order.orderId, order.itemId, 1);
-    await http('post', `/sales-orders/${order.orderId}/create-invoice`)
+    const draft = await http(
+      'post',
+      `/sales-orders/${order.orderId}/create-invoice`,
+    )
       .send()
       .expect(201);
+
+    await pick(order.orderId, order.itemId, 1);
+    await http('put', `/sales/invoices/${draft.body.id}/finalize`)
+      .send()
+      .expect(200);
 
     await expect(pick(order.orderId, order.itemId, 1)).rejects.toMatchObject({
       response: { code: 'SALES_PICK_ORDER_CLOSED' },

@@ -121,6 +121,24 @@ export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>):
   return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
 }
 
+/** The invoice is issued (a draft does not count): picking is over and the picked column says nothing. */
+export function isSalesOrderIssued(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
+  return order.status === 'INVOICED' || Boolean(order.invoice && order.invoice.status !== 'DRAFT')
+}
+
+/** An article line that still has parts to set aside. Without `picked_quantity` (list rows) nothing is offered. */
+export function isSalesLinePickable(item: SalesOrder['items'][number]): boolean {
+  return (
+    Boolean(item.catalog_item_id) &&
+    item.picked_quantity != null &&
+    Number(item.picked_quantity) < Number(item.quantity)
+  )
+}
+
+export function hasSalesOrderOpenPicks(order: Pick<SalesOrder, 'status' | 'invoice' | 'items'>): boolean {
+  return order.status !== 'CANCELLED' && !isSalesOrderIssued(order) && order.items.some(isSalesLinePickable)
+}
+
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
 export function canEditInventoryItems(access: Access | null | undefined): boolean {
   return can(access, 'stock.item.update')

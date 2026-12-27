@@ -5,7 +5,7 @@ import { useIsMutating } from '@tanstack/react-query'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
-import { ADVANCE_STATUS_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
+import { ADVANCE_STATUS_MUTATION_KEY, PICK_SALES_ORDER_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
@@ -43,15 +43,17 @@ import {
   createSalesOrderAdvanceStatusAction,
   createSalesOrderInvoiceAction,
   isSalesOrderInvoiceBlockedByNoItems,
+  createSalesOrderPickAction,
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
 } from '@/features/actions/sales-order-row-actions'
-import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
+import { canUpdateSalesOrder, isSalesOrderIssued } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
+import { useSalesOrderPickHandler } from './use-sales-order-pick-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
@@ -146,8 +148,11 @@ function SalesOrderItemsWithPicking({
 }) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
+  const pickLine = useSalesOrderPickHandler()
   const cancelled = order.status === 'CANCELLED'
   const canRelease = order.status !== 'INVOICED' && !cancelled && canUpdateSalesOrder(access)
+  // Picking stays open with an invoice draft, until it is issued.
+  const canPick = canRelease && !isSalesOrderIssued(order)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
     return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
@@ -157,6 +162,7 @@ function SalesOrderItemsWithPicking({
       <SalesOrderItemsCard
         order={order}
         onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
+        onPickLine={canPick ? (itemId) => pickLine(order.id, itemId) : undefined}
       />
     </div>
   )
@@ -172,6 +178,28 @@ function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
   return (
     <RegistryActionButton
       action={action}
+      record={order}
+      runContext={runContext}
+      access={access}
+      variant="outline"
+      size="lg"
+      className="gap-2 max-sm:min-h-11"
+    />
+  )
+}
+
+function SalesOrderPickHeaderButton({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const onPick = useSalesOrderPickHandler()
+  const pending = useIsMutating({ mutationKey: PICK_SALES_ORDER_MUTATION_KEY }) > 0
+  const action = useMemo(() => createSalesOrderPickAction(t), [t])
+  const runContext = useMemo(() => ({ onPick: (orderId: string) => onPick(orderId) }), [onPick])
+
+  return (
+    <RegistryActionButton
+      action={action}
+      loading={pending}
       record={order}
       runContext={runContext}
       access={access}
@@ -233,6 +261,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <SalesOrderPickHeaderButton order={order} />
             <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderCancelControl order={order} />

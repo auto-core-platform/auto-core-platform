@@ -26,7 +26,7 @@ const order = {
     order_number: 'SO-2026-0900',
     status: 'CONFIRMED',
     total_amount: '134.00',
-    invoice: { id: 'inv-lines-1', invoice_number: null },
+    invoice: { id: 'inv-lines-1', invoice_number: null, status: 'DRAFT' },
   }),
   items: [
     { id: 'l1', description: 'Ölfilter Mahle Modell 7', quantity: '2', picked_quantity: '1', tax_rate: 20, unit_price: '67', total: '134', catalog_item: { sku: 'OF-1007-MAH' } },

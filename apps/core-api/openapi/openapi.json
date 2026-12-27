@@ -15790,6 +15790,40 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/picks": {
+      "post": {
+        "operationId": "SalesOrderController_pick",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickSalesOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Bereitlegen (order or line) up to the ordered quantity",
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
     "/api/sales-orders/{id}/release-picks": {
       "post": {
         "operationId": "SalesOrderController_releasePicks",
@@ -74344,6 +74378,16 @@
         "required": [
           "reason"
         ]
+      },
+      "PickSalesOrderDto": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Line to pick; without it every article line is picked."
+          }
+        }
       },
       "ReleaseSalesOrderPicksDto": {
         "type": "object",

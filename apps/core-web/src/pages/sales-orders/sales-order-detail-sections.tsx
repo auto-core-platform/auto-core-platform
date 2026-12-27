@@ -5,8 +5,12 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
-import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
+import {
+  createSalesOrderLinePickAction,
+  createSalesOrderLineReleasePicksAction,
+} from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { isSalesOrderIssued } from '@/features/actions/action-role-predicates'
 import { formatDate } from '@/lib/format'
 import { formatInvoiceNumber } from '@/lib/format/display'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -25,7 +29,9 @@ import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
-const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
+const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_8rem_5.5rem_3.5rem_6rem]'
+/** Once the invoice is issued the parts are handed over: no picked column. */
+const ISSUED_ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_3.5rem_6rem]'
 
 export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesOrder['invoice']> }) {
   const { t } = useTranslation('sales')
@@ -176,21 +182,92 @@ export function SalesOrderNotesCard({
   )
 }
 
-type ReleaseLine = (itemId: string) => void | Promise<void>
+type LineCallback = (itemId: string) => void | Promise<void>
+
+function SalesOrderPickedCell({
+  item,
+  onReleaseLine,
+  onPickLine,
+}: {
+  item: SalesOrder['items'][number]
+  onReleaseLine?: LineCallback
+  onPickLine?: LineCallback
+}) {
+  const { t } = useTranslation('sales')
+  return (
+    <div role="cell">
+      <CardLabel>{t('orders.detail.columns.picked')}</CardLabel>
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <span data-testid={`sales-order-picked-${item.id}`}>{Number(item.picked_quantity ?? 0)}</span>
+        <SalesOrderLinePickButtons item={item} onReleaseLine={onReleaseLine} onPickLine={onPickLine} />
+      </span>
+    </div>
+  )
+}
+
+/** "Bereitgelegt" and its reset for one line; each shows only when it has something to do. */
+export function SalesOrderLinePickButtons({
+  item,
+  onReleaseLine,
+  onPickLine,
+}: {
+  item: SalesOrder['items'][number]
+  onReleaseLine?: LineCallback
+  onPickLine?: LineCallback
+}) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const pickAction = useMemo(() => createSalesOrderLinePickAction(t), [t])
+  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
+  const pickContext = useMemo(() => (onPickLine ? { onPickLine } : null), [onPickLine])
+  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
+  const buttonProps = {
+    record: item,
+    access,
+    variant: 'ghost',
+    size: 'icon',
+    label: '',
+    iconClassName: 'mr-0',
+    className: 'min-h-11 min-w-11',
+  } as const
+
+  return (
+    <>
+      {pickContext && (
+        <RegistryActionButton
+          {...buttonProps}
+          action={pickAction}
+          runContext={pickContext}
+          aria-label={t('orders.detail.pickLine')}
+          title={t('orders.detail.pickLine')}
+        />
+      )}
+      {releaseContext && (
+        <RegistryActionButton
+          {...buttonProps}
+          action={releaseAction}
+          runContext={releaseContext}
+          aria-label={t('orders.detail.releaseLinePicks')}
+        />
+      )}
+    </>
+  )
+}
 
 function SalesOrderItemRows({
   items,
   stocks,
+  showPicked,
   onReleaseLine,
+  onPickLine,
 }: {
   items: SalesOrder['items']
   stocks: ReadonlyMap<string, PartStock>
-  onReleaseLine?: ReleaseLine
+  showPicked: boolean
+  onReleaseLine?: LineCallback
+  onPickLine?: LineCallback
 }) {
   const { t } = useTranslation('sales')
-  const access = useAccess()
-  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
-  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
 
   if (items.length === 0) {
     return (
@@ -208,7 +285,7 @@ function SalesOrderItemRows({
   }
 
   return items.map((item) => (
-    <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2', ITEM_COLUMNS)}>
+    <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2', showPicked ? ITEM_COLUMNS : ISSUED_ITEM_COLUMNS)}>
       <div role="cell" className="col-span-2 min-w-0 @xl:col-span-1">
         <div className="font-medium">{item.description}</div>
         <LaborLineMark isLabor={item.is_labor} />
@@ -221,26 +298,9 @@ function SalesOrderItemRows({
         <CardLabel>{t('orders.detail.columns.qty')}</CardLabel>
         {Number(item.quantity)}
       </div>
-      <div role="cell">
-        <CardLabel>{t('orders.detail.columns.picked')}</CardLabel>
-        <span className="inline-flex items-center gap-1">
-          <span data-testid={`sales-order-picked-${item.id}`}>{Number(item.picked_quantity ?? 0)}</span>
-          {releaseContext && (
-            <RegistryActionButton
-              action={releaseAction}
-              record={item}
-              runContext={releaseContext}
-              access={access}
-              variant="ghost"
-              size="icon"
-              label=""
-              iconClassName="mr-0"
-              className="min-h-11 min-w-11"
-              aria-label={t('orders.detail.releaseLinePicks')}
-            />
-          )}
-        </span>
-      </div>
+      {showPicked && (
+        <SalesOrderPickedCell item={item} onReleaseLine={onReleaseLine} onPickLine={onPickLine} />
+      )}
       <div role="cell">
         <CardLabel>{t('orders.detail.columns.price')}</CardLabel>
         {formatCurrency(Number(item.unit_price))}
@@ -287,8 +347,17 @@ function SalesOrderDiscountSummary({ items }: { items: SalesOrder['items'] }) {
   )
 }
 
-export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrder; onReleaseLine?: ReleaseLine }) {
+export function SalesOrderItemsCard({
+  order,
+  onReleaseLine,
+  onPickLine,
+}: {
+  order: SalesOrder
+  onReleaseLine?: LineCallback
+  onPickLine?: LineCallback
+}) {
   const { t } = useTranslation('sales')
+  const showPicked = !isSalesOrderIssued(order)
   const stocks = useOpenSalesOrderStock(order)
 
   return (
@@ -298,15 +367,21 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.detail.tableAria')}>
-          <LineHeaderRow columns={ITEM_COLUMNS}>
+          <LineHeaderRow columns={showPicked ? ITEM_COLUMNS : ISSUED_ITEM_COLUMNS}>
             <span role="columnheader">{t('orders.detail.columns.description')}</span>
             <span role="columnheader">{t('orders.detail.columns.qty')}</span>
-            <span role="columnheader">{t('orders.detail.columns.picked')}</span>
+            {showPicked && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
             <span role="columnheader">{t('orders.detail.columns.price')}</span>
             <span role="columnheader">{t('orders.detail.columns.tax')}</span>
             <span role="columnheader" className="text-right">{t('orders.detail.columns.total')}</span>
           </LineHeaderRow>
-          <SalesOrderItemRows items={order.items} stocks={stocks} onReleaseLine={onReleaseLine} />
+          <SalesOrderItemRows
+            items={order.items}
+            stocks={stocks}
+            showPicked={showPicked}
+            onReleaseLine={onReleaseLine}
+            onPickLine={onPickLine}
+          />
         </div>
         <SalesOrderDiscountSummary items={order.items} />
         <OrderTotalsFooter

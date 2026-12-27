@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -15,9 +15,8 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
-import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
+import { SalesOrderLinePickButtons } from './sales-order-detail-sections'
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   calculateOrderDiscount,
@@ -55,7 +54,7 @@ import { SalesOrderSaveState } from './SalesOrderSaveState'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
-const LINE_COLUMNS_WITH_PICKS = '@3xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_7rem_5.5rem_6rem_2.75rem]'
+const LINE_COLUMNS_WITH_PICKS = '@3xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_8rem_5.5rem_6rem_2.75rem]'
 
 /** Table-layout classes of a line row, per container width at which the row becomes a table row. */
 const LINE_TABLE_CELLS = {
@@ -79,34 +78,20 @@ const LINE_TABLE_CELLS = {
 export type SalesOrderLinePicks = {
   storedItems: Record<string, SalesOrderItem>
   onReleaseLine?: (itemId: string) => void
+  onPickLine?: (itemId: string) => void
 }
 
 function PickedCell({ itemId, picks, at }: { itemId?: string; picks: SalesOrderLinePicks; at: LineTableAt }) {
   const { t } = useTranslation('sales')
-  const access = useAccess()
-  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
-  const { onReleaseLine } = picks
-  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
   const item = itemId ? picks.storedItems[itemId] : undefined
 
   return (
     <div role="cell" className="min-w-0">
       <CardLabel at={at}>{t('orders.detail.columns.picked')}</CardLabel>
-      <span className={cn('inline-flex min-h-11 items-center gap-1', LINE_TABLE_CELLS[at].compact)}>
+      <span className={cn('inline-flex min-h-11 flex-wrap items-center gap-1', LINE_TABLE_CELLS[at].compact)}>
         <span data-testid={itemId ? `sales-order-picked-${itemId}` : undefined}>{Number(item?.picked_quantity ?? 0)}</span>
-        {releaseContext && item && (
-          <RegistryActionButton
-            action={releaseAction}
-            record={item}
-            runContext={releaseContext}
-            access={access}
-            variant="ghost"
-            size="icon"
-            label=""
-            iconClassName="mr-0"
-            className="min-h-11 min-w-11"
-            aria-label={t('orders.detail.releaseLinePicks')}
-          />
+        {item && (
+          <SalesOrderLinePickButtons item={item} onReleaseLine={picks.onReleaseLine} onPickLine={picks.onPickLine} />
         )}
       </span>
     </div>

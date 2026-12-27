@@ -18,6 +18,7 @@ const WRITES: Route[] = [
     method: 'POST',
     path: '/api/sales-orders/o1/create-invoice',
   },
+  { handler: 'pick', method: 'POST', path: '/api/sales-orders/o1/picks' },
   {
     handler: 'releasePicks',
     method: 'POST',
@@ -86,6 +87,11 @@ describe('SalesOrderController permissions (AUT-1614)', () => {
       );
     },
   );
+
+  it('denies TECH on pick with 403 (AUT-3372)', async () => {
+    const pick = WRITES.find((route) => route.handler === 'pick')!;
+    await expect(canActivate('TECH', pick)).rejects.toThrow(ForbiddenException);
+  });
 
   it.each(['ACCOUNTING', 'TECH'])(
     'denies %s on the order part search with 403 (AUT-3362)',

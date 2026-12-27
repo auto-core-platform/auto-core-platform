@@ -4921,6 +4921,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bereitlegen (order or line) up to the ordered quantity */
+        post: operations["SalesOrderController_pick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/{id}/release-picks": {
         parameters: {
             query?: never;
@@ -23811,6 +23828,13 @@ export interface components {
             reason: string;
             /** @enum {string} */
             down_payment_resolution?: "PAY_BACK" | "KEEP_AS_CREDIT";
+        };
+        PickSalesOrderDto: {
+            /**
+             * Format: uuid
+             * @description Line to pick; without it every article line is picked.
+             */
+            item_id?: string;
         };
         ReleaseSalesOrderPicksDto: {
             /**
@@ -47569,6 +47593,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SalesOrderResponseDto"];
                 };
+            };
+        };
+    };
+    SalesOrderController_pick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickSalesOrderDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -773,6 +773,11 @@ export class SalesOrderService {
     return this.findOne(id);
   }
 
+  /** "Bereitgelegt": picks one line or every article line up to its ordered quantity. */
+  pickToOrdered(orderId: string, itemId?: string) {
+    return this.salesPicks.pickToOrdered(orderId, itemId);
+  }
+
   /** "Kommissionierung zurücksetzen": releases the picks of the order or of one line. */
   releasePicks(orderId: string, itemId?: string) {
     return this.salesPicks.releasePicks(orderId, itemId);

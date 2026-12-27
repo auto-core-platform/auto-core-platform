@@ -251,6 +251,9 @@ export const SALES_OPERATIONS: OperationTable = {
   'SalesOrderController.cancel': op('sales.order.update', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'SalesOrderController.pick': op('sales.order.update', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
   'SalesOrderController.releasePicks': op(
     'sales.order.update',
     BACK_OFFICE,
