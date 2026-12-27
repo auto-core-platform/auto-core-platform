@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -119,5 +119,120 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
     }
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-lines-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+/** AUT-3375: a stored, editable order is the same compact table as the new order, with the totals in view. */
+const editableOrder = {
+  ...createMockSalesOrder({ id: 'so-lines-2', order_number: 'SO-2026-0901', status: 'CONFIRMED', total_amount: '804.00' }),
+  site_id: 'site-1',
+  scanner_number: 'KA-2026-0901',
+  scanner_barcode_svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><rect width="200" height="40"/></svg>',
+  notes: 'Abholung Freitag',
+  items: Array.from({ length: 6 }, (_, index) => ({
+    id: `e${index}`,
+    catalog_item_id: `part-${index}`,
+    catalog_item: { sku: `OF-100${index}-MAH` },
+    description: `Ölfilter Mahle Modell ${index + 1}`,
+    quantity: '2',
+    picked_quantity: '0',
+    tax_rate: '20',
+    unit_price: '67',
+    total: '134',
+  })),
+}
+
+async function openEditableOrder(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  await mockShell(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) =>
+    route.fulfill({ json: editableOrder.items.map((item) => ({ catalog_item_id: item.catalog_item_id, quantity_available: '12' })) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${editableOrder.id}`), (route) =>
+    route.fulfill({ json: editableOrder }),
+  )
+  await new AutoCorePage(page, editableOrder.order_number).navigate(`/sales-orders/${editableOrder.id}`)
+  await expect(page.locator('#line-5-price')).toHaveValue('67,00')
+}
+
+/** Space between the page header and the block below it. */
+const gapBelowHeader = (page: Page) =>
+  page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).last().evaluate((header) => {
+    let next = header.nextElementSibling
+    while (next && next.getBoundingClientRect().height === 0) next = next.nextElementSibling
+    return Math.round((next?.getBoundingClientRect().top ?? 0) - header.getBoundingClientRect().bottom)
+  })
+
+test.describe('Stored sales order as a compact table (AUT-3375)', () => {
+  test('WHEN an order with six lines opens at 1440x900 THEN all lines and the gross total are visible without scrolling', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await openEditableOrder(page, 1440, 900)
+    await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.discount })).toBeVisible()
+    await expect(page.locator('#line-5-description')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('#line-5-discount')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('order-total-gross')).toBeInViewport({ ratio: 1 })
+    // The totals are sticky: the last line has to end above them, not merely inside the screen.
+    await expect.poll(async () => {
+      const [line, totals] = await Promise.all([page.locator('#line-5-discount').boundingBox(), page.getByTestId('order-totals').boundingBox()])
+      return (totals?.y ?? 0) - ((line?.y ?? 9999) + (line?.height ?? 0))
+    }).toBeGreaterThanOrEqual(0)
+    // Discount sits in the row of its line.
+    await expect.poll(async () => {
+      const [price, discount] = await Promise.all([page.locator('#line-0-price').boundingBox(), page.locator('#line-0-discount').boundingBox()])
+      return Math.abs((price?.y ?? 0) - (discount?.y ?? 999))
+    }).toBeLessThan(4)
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach('sales-order-detail-table-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a line is added to a new order at 1440x900 THEN it is the same one-row table with the discount inline', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await mockShell(page)
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'OF-1007-MAH', name: 'Ölfilter Mahle Modell 7', price: 67 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([part]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) => route.fulfill({ json: createMockListResponse([]) }))
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
+    await expect(page.locator('#line-0-price')).toHaveValue('67,00')
+    await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.discount })).toBeVisible()
+    await expect.poll(async () => {
+      const [price, discount] = await Promise.all([page.locator('#line-0-price').boundingBox(), page.locator('#line-0-discount').boundingBox()])
+      return Math.abs((price?.y ?? 0) - (discount?.y ?? 999))
+    }).toBeLessThan(4)
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach('sales-order-create-table-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN an order opens at 768x1024 THEN the lines start on the first screen', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await openEditableOrder(page, 768, 1024)
+    await expect(page.locator('#line-0-quantity')).toBeInViewport({ ratio: 1 })
+    // A field reached by keyboard is not left behind the sticky totals.
+    await page.locator('#line-1-price').focus()
+    await expect.poll(async () => {
+      const [field, totals] = await Promise.all([page.locator('#line-1-price').boundingBox(), page.getByTestId('order-totals').boundingBox()])
+      return (totals?.y ?? 0) - ((field?.y ?? 9999) + (field?.height ?? 0))
+    }).toBeGreaterThanOrEqual(0)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach('sales-order-detail-table-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN an order opens at 390x844 THEN the lines stay cards below a spaced header', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await openEditableOrder(page, 390, 844)
+    await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.price })).toBeHidden()
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach('sales-order-detail-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

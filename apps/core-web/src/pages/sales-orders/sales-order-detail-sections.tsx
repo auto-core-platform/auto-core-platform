@@ -18,7 +18,7 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { vehicleOptionLabel } from './sales-order-form'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { summarizeTax } from './sales-order-tax'
-import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
+import { CardLabel, LINE_ROW_BASE, LineHeaderRow, StickyTotals } from './sales-order-line-layout'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
@@ -32,10 +32,10 @@ export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesO
 
   return (
     <Card data-testid="sales-order-invoice-card">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-1 px-4 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
           <StatusBadge status={invoice.status} />
@@ -57,10 +57,10 @@ export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
 
   return (
     <Card data-testid="sales-order-cancelled-card">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.cancel.cardTitle')}</CardTitle>
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.cancel.cardTitle')}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-1">
+      <CardContent className="space-y-1 px-4 pb-3">
         <p className="whitespace-pre-wrap break-words">{order.cancel_reason}</p>
         {order.cancelled_at && (
           <p className="text-sm text-muted-foreground">{formatDate(order.cancelled_at)}</p>
@@ -75,29 +75,29 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.customer')}</CardTitle>
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.customer')}</CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="font-medium text-lg">
-          {customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`}
+      <CardContent className="px-4 pb-3 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3">
+          <span className="text-base font-medium">
+            {customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`}
+          </span>
+          <Button variant="link" className="h-auto px-0 max-sm:min-h-11" asChild>
+            <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
+          </Button>
         </div>
         <OverdueInvoicesHint customerId={customer.id} />
         <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
-        <div className="text-sm text-muted-foreground mt-2">
-          <div>{customer.email}</div>
-          <div>{customer.phone}</div>
+        <div className="flex flex-wrap gap-x-3 break-all text-muted-foreground">
+          <span>{customer.email}</span>
+          <span>{customer.phone}</span>
         </div>
-        <div className="mt-4 pt-4 border-t text-sm">
-          <div>{customer.address_street}</div>
-          <div>
-            {customer.address_zip} {customer.address_city}
-          </div>
-          <div>{customer.address_country}</div>
+        <div>
+          {[customer.address_street, [customer.address_zip, customer.address_city].filter(Boolean).join(' '), customer.address_country]
+            .filter(Boolean)
+            .join(', ')}
         </div>
-        <Button variant="link" className="px-0 mt-2" asChild>
-          <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
-        </Button>
       </CardContent>
     </Card>
   )
@@ -110,14 +110,14 @@ export function SalesOrderScannerCard({ order }: { order: SalesOrder }) {
 
   return (
     <Card data-testid="sales-order-barcode">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.scannerCode')}</CardTitle>
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.scannerCode')}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-1">
+      <CardContent className="space-y-1 px-4 pb-3">
         <img
           src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(order.scanner_barcode_svg)}`}
           alt={order.scanner_number}
-          className="h-12 max-w-full"
+          className="h-10 max-w-full"
         />
         <div className="font-mono text-xs">{order.scanner_number}</div>
       </CardContent>
@@ -130,15 +130,15 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.vehicle')}</CardTitle>
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.vehicle')}</CardTitle>
       </CardHeader>
-      <CardContent>
-        <Button variant="link" className="h-auto px-0 font-medium" asChild>
+      <CardContent className="px-4 pb-3 text-sm">
+        <Button variant="link" className="h-auto px-0 font-medium max-sm:min-h-11" asChild>
           <Link to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</Link>
         </Button>
-        <div className="text-sm text-muted-foreground">{vehicle.year}</div>
-        <div className="mt-2 text-sm">{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
+        <div className="text-muted-foreground">{vehicle.year}</div>
+        <div>{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
       </CardContent>
     </Card>
   )
@@ -157,13 +157,13 @@ export function SalesOrderNotesCard({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.notes')}</CardTitle>
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.notes')}</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-4 pb-3 text-sm">
         <InlineEdit
           mode="textarea"
-          rows={5}
+          rows={2}
           value={notes ?? ''}
           onSave={onSave}
           placeholder={t('orders.detail.notesPlaceholder')}
@@ -208,7 +208,7 @@ function SalesOrderItemRows({
   }
 
   return items.map((item) => (
-    <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2', ITEM_COLUMNS)}>
+    <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2 @xl:py-1', ITEM_COLUMNS)}>
       <div role="cell" className="col-span-2 min-w-0 @xl:col-span-1">
         <div className="font-medium">{item.description}</div>
         <LaborLineMark isLabor={item.is_labor} />
@@ -274,7 +274,7 @@ function SalesOrderDiscountSummary({ items }: { items: SalesOrder['items'] }) {
   if (discount <= 0.004) return null
 
   return (
-    <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50" data-testid="sales-order-discount-summary">
+    <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50 md:flex md:justify-end md:gap-x-6 md:space-y-0 md:pt-1" data-testid="sales-order-discount-summary">
       <div className="flex justify-end gap-4">
         <dt>{t('orders.detail.subtotal')}</dt>
         <dd>{formatCurrency(subtotal)}</dd>
@@ -293,7 +293,7 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="px-4 py-3">
         <CardTitle className="text-base font-semibold">{t('orders.detail.orderItems')}</CardTitle>
       </CardHeader>
       <CardContent className="@container p-0">
@@ -308,12 +308,14 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
           </LineHeaderRow>
           <SalesOrderItemRows items={order.items} stocks={stocks} onReleaseLine={onReleaseLine} />
         </div>
-        <SalesOrderDiscountSummary items={order.items} />
-        <OrderTotalsFooter
-          summary={summarizeTax(
-            order.items.map((item) => ({ net: Number(item.total), rate: Number(item.tax_rate) })),
-          )}
-        />
+        <StickyTotals>
+          <SalesOrderDiscountSummary items={order.items} />
+          <OrderTotalsFooter
+            summary={summarizeTax(
+              order.items.map((item) => ({ net: Number(item.total), rate: Number(item.tax_rate) })),
+            )}
+          />
+        </StickyTotals>
       </CardContent>
     </Card>
   )

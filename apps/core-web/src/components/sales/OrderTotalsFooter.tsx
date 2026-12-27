@@ -7,7 +7,7 @@ export function OrderTotalsFooter({ summary }: { summary: TaxSummary }) {
   const { t } = useTranslation('sales')
   return (
     <dl
-      className="p-4 flex flex-col items-end gap-1 border-t bg-muted/50 text-sm"
+      className="p-4 flex flex-col items-end gap-1 border-t bg-muted/50 text-sm md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-x-6 md:py-2"
       data-testid="order-totals"
     >
       <div className="flex gap-4">

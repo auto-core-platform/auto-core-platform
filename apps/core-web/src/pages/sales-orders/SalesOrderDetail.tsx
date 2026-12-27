@@ -213,9 +213,9 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
     useSalesOrderInvoiceAfterSave(createInvoice)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
-        className="mb-0"
+        className="mb-4"
         leading={
           <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" asChild>
             <Link to="/sales-orders" aria-label={t('orders.detail.backAria')}>
@@ -249,33 +249,29 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       <SalesOrderShortageAlert order={order} />
       <SalesOrderCounterParts orderId={order.id} />
 
-      <RecordTasksCard type="sales_order" id={order.id} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div className="space-y-6 lg:col-span-1">
-          <SalesOrderCancelledCard order={order} />
-          <SalesOrderCustomerCard customer={order.customer} />
-          {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
-          {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
-          <DownPaymentsCard
-            source={{ salesOrderId: order.id }}
-            canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
-          />
-          <SalesOrderScannerCard order={order} />
-          <SalesOrderNotesCard
-            notes={order.notes}
-            readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
-            onSave={(next) => saveNotes(order, next)}
-          />
-        </div>
-
-        <div className="lg:col-span-2">
-          <PartSupplyProvider kind="sales" orderId={order.id}>
-            <PartSupplyLoadError />
-            <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
-          </PartSupplyProvider>
-        </div>
+      <div className="grid items-start gap-4 md:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
+        <SalesOrderCancelledCard order={order} />
+        <SalesOrderCustomerCard customer={order.customer} />
+        {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
+        {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
+        <SalesOrderScannerCard order={order} />
+        <SalesOrderNotesCard
+          notes={order.notes}
+          readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
+          onSave={(next) => saveNotes(order, next)}
+        />
       </div>
+
+      <PartSupplyProvider kind="sales" orderId={order.id}>
+        <PartSupplyLoadError />
+        <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
+      </PartSupplyProvider>
+
+      <DownPaymentsCard
+        source={{ salesOrderId: order.id }}
+        canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
+      />
+      <RecordTasksCard type="sales_order" id={order.id} />
     </div>
   )
 }
