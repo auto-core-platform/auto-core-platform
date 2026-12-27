@@ -5,10 +5,59 @@ import {
 } from '@nestjs/common';
 import { assertCatalogItemsOrderable } from '../inventory/catalog-item-lifecycle.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
-import { PurchaseOrderStatus, Prisma } from '@prisma/client';
+import {
+  PartsReservationStatus,
+  PurchaseOrderStatus,
+  Prisma,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { assertOtherBrandsConfirmed } from './vendor-brand.js';
+
+/** The job a reserved line was ordered for, as the guards read it. */
+type ReservedLine = {
+  status?: PartsReservationStatus;
+  detached_at?: Date | null;
+  quantity?: Prisma.Decimal | number;
+  quantity_received?: Prisma.Decimal | number;
+  quantity_staged: Prisma.Decimal | number;
+  workshop_task_line_item?: {
+    workshop_task: { workshop_order: { order_number: string } };
+  };
+};
+
+const jobNumberOf = (reservation: ReservedLine): string =>
+  reservation.workshop_task_line_item?.workshop_task.workshop_order
+    .order_number ?? '';
+
+/**
+ * The line keeps what it received plus what the job still waits for. Without a tote the received units leave the
+ * reservation, so its quantity alone is too little. A released reservation asks for nothing (AUT-3293).
+ */
+function assertKeepsJobQuantity(
+  poItem: {
+    quantity_received: Prisma.Decimal | number;
+    parts_reservation?: ReservedLine | null;
+  },
+  quantity: number | undefined,
+): void {
+  const reservation = poItem.parts_reservation;
+  if (quantity === undefined || !reservation || reservation.detached_at) return;
+  if (reservation.status === PartsReservationStatus.CANCELLED) return;
+  const outstanding = new Prisma.Decimal(reservation.quantity ?? 0).sub(
+    reservation.quantity_received ?? 0,
+  );
+  const needed = new Prisma.Decimal(poItem.quantity_received).add(
+    Prisma.Decimal.max(outstanding, 0),
+  );
+  if (needed.lte(quantity)) return;
+  throw new ConflictException({
+    code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_ITEM_RESERVED,
+    message: `Job ${jobNumberOf(reservation)} needs ${needed.toString()} of this part.`,
+    orderNumber: jobNumberOf(reservation),
+    quantity: needed.toString(),
+  });
+}
 
 /** A deactivated vendor takes no new orders and no dispatch; open orders stay serviceable (AUT-2574). */
 /** The vendor exists (404) and may take orders (409 while inactive). */
@@ -312,7 +361,7 @@ export function assertPurchaseOrderItemCanBeDeleted(
   poStatus: PurchaseOrderStatus,
   item: {
     quantity_received: Decimal | number;
-    parts_reservation?: { quantity_staged: Decimal | number } | null;
+    parts_reservation?: ReservedLine | null;
     _count?: { receipt_lines: number };
   },
 ): void {
@@ -337,9 +386,11 @@ export function assertPurchaseOrderItemCanBeDeleted(
       poStatus !== PurchaseOrderStatus.DRAFT ||
       new Decimal(linkedReservation.quantity_staged).gt(0)
     ) {
-      throw new ConflictException(
-        'A linked reservation slice must be released before deleting a sent purchase order item.',
-      );
+      throw new ConflictException({
+        code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_ITEM_RESERVED_SENT,
+        message: `This line was sent for job ${jobNumberOf(linkedReservation)}. Cancel the line instead.`,
+        orderNumber: jobNumberOf(linkedReservation),
+      });
     }
   }
 }
@@ -347,15 +398,11 @@ export function assertPurchaseOrderItemCanBeDeleted(
 export function assertPurchaseOrderItemCanBeUpdated(
   poItem: {
     quantity_received: Decimal | number;
-    parts_reservation?: unknown;
+    parts_reservation?: ReservedLine | null;
   },
   updates: { quantity?: number; unitCost?: number },
 ): void {
-  if (poItem.parts_reservation && updates.quantity !== undefined) {
-    throw new ConflictException(
-      'Cannot update quantity of a purchase order item linked to a parts reservation. Adjust via reservation slice.',
-    );
-  }
+  assertKeepsJobQuantity(poItem, updates.quantity);
 
   if (
     updates.quantity !== undefined &&

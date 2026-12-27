@@ -39,6 +39,27 @@ describe('InvoiceFinalizeDialog (AUT-4437)', () => {
   })
 })
 
+describe('InvoiceFinalizeDialog (AUT-3328)', () => {
+  it('names each unusual date again', async () => {
+    render(
+      <MemoryRouter>
+        <InvoiceFinalizeDialog
+          open
+          onOpenChange={vi.fn()}
+          isFinalizing={false}
+          errorMessage={null}
+          onConfirm={vi.fn()}
+          unusualDates={[{ field: 'supplyDate', date: new Date(2028, 0, 5), note: 'supplyFuture' }]}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('invoice-unusual-dates')).toHaveTextContent(
+      `${deSales.invoices.draft.supplyDate} 05.01.2028: ${deSales.invoices.draft.dateNotes.supplyFuture}`,
+    )
+  })
+})
+
 describe('InvoiceFinalizeDialog (AUT-3329)', () => {
   it('links to the customer beside the refusal, and only when it is fixed there', async () => {
     const dialog = (customerFixPath?: string) => (

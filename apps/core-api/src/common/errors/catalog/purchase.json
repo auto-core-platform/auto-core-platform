@@ -89,6 +89,18 @@
     "de": "Hier ist nichts mehr zu entscheiden. Bitte neu laden.",
     "public": true
   },
+  "PURCHASE_DELIVERY_BEFORE_ORDER_DATE": {
+    "en": "The delivery date is before the order date.",
+    "de": "Der Liefertermin liegt vor dem Bestelldatum.",
+    "public": true,
+    "note": "AUT-3305: stored only with confirmDeliveryDate."
+  },
+  "PURCHASE_DELIVERY_TOO_FAR_AHEAD": {
+    "en": "The delivery date is more than one year ahead.",
+    "de": "Der Liefertermin liegt mehr als ein Jahr voraus.",
+    "public": true,
+    "note": "AUT-3305: stored only with confirmDeliveryDate."
+  },
   "PURCHASE_DOCUMENT_LOCKED": {
     "en": "Document can only change on a draft; posted bills are locked.",
     "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",
@@ -360,6 +372,25 @@
     "en": "Purchase order item not found.",
     "de": "Bestellposition nicht gefunden.",
     "public": true
+  },
+  "PURCHASE_ORDER_ITEM_RESERVED": {
+    "en": "Job {{orderNumber}} needs {{quantity}} of this part. The quantity cannot be lower.",
+    "de": "Auftrag {{orderNumber}} braucht {{quantity}} davon. Weniger geht nicht.",
+    "public": true,
+    "params": [
+      "orderNumber",
+      "quantity"
+    ],
+    "note": "AUT-3293: a line reserved for a workshop order."
+  },
+  "PURCHASE_ORDER_ITEM_RESERVED_SENT": {
+    "en": "This line was sent for job {{orderNumber}}. Use \"Cancel line\".",
+    "de": "Position ist für Auftrag {{orderNumber}} bestellt. Nutzen Sie „Position stornieren“.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-3293: a sent line reserved for a workshop order is cancelled with the supplier, not deleted."
   },
   "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
     "en": "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",

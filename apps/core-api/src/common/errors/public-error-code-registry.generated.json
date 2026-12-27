@@ -3510,6 +3510,17 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DATES_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "INVOICE_DISCOUNT_INVALID": {
       "public": true,
       "params": []
@@ -5006,6 +5017,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DELIVERY_BEFORE_ORDER_DATE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DELIVERY_TOO_FAR_AHEAD": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_LOCKED": {
       "public": true,
       "params": []
@@ -5212,6 +5231,19 @@
     "PURCHASE_ORDER_ITEM_REPLACED": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_ITEM_RESERVED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "quantity"
+      ]
+    },
+    "PURCHASE_ORDER_ITEM_RESERVED_SENT": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
     },
     "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
       "public": true,

@@ -177,7 +177,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
   return { downloadPdf, createCreditNote, requestCreditNote, preview, switchSite }
 }
 
-/** Invoice list: opens the order picker that creates the draft. */
+/** Invoice list: the order picker and the invoice without an order (AUT-3333). */
 export function createInvoiceListActions(t: TFunction<'sales'>) {
   const createFromOrder: EntityActionDefinition<Record<string, never>, { onOpenPicker: () => void }> = {
     id: ENTITY_ACTION_IDS.invoiceCreateFromOrder,
@@ -188,7 +188,16 @@ export function createInvoiceListActions(t: TFunction<'sales'>) {
     isEnabled: () => true,
     run: (_record, { onOpenPicker }) => onOpenPicker(),
   }
-  return { createFromOrder }
+  const createFree: EntityActionDefinition<Record<string, never>, { onOpenFree: () => void }> = {
+    id: ENTITY_ACTION_IDS.invoiceCreateFree,
+    kind: 'dialog',
+    label: t('invoices.free.title'),
+    icon: Plus,
+    isAllowed: canCreateInvoiceDraft,
+    isEnabled: () => true,
+    run: (_record, { onOpenFree }) => onOpenFree(),
+  }
+  return { createFromOrder, createFree }
 }
 
 export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefinition<
