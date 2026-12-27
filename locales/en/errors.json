@@ -1232,7 +1232,6 @@
     "PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE": "The posting date must not be before the document date.",
     "PURCHASE_PROFILE_UNSUPPORTED": "The export profile does not support purchase bills.",
     "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older IG, § 13b or third-country bill with VAT: it cannot be exported. Post it manually.",
-    "PURCHASE_RECEIPT_ACCEPT_RESERVED": "The ordered quantity of a line with a reservation cannot be raised. Return the extra units instead.",
     "PURCHASE_RECEIPT_ALREADY_REVERSED": "This goods receipt was already reversed.",
     "PURCHASE_RECEIPT_DATE_IN_FUTURE": "The delivery date must not be in the future.",
     "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "At most {{remaining}} of {{sku}} still open.",

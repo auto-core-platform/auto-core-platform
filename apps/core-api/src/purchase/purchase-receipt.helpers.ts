@@ -55,7 +55,8 @@ function applyOverDelivery(
   if (quantity.lte(rest)) {
     return;
   }
-  if (!overDelivery || rest.lte(0)) {
+  // A full line takes a surplus delivery only by ACCEPT: there is no open rest a REJECT could book.
+  if (!overDelivery || (rest.lte(0) && overDelivery === 'REJECT')) {
     const sku = currentItem.catalog_item?.sku ?? currentItem.catalog_item_id;
     throw new BadRequestException({
       code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
@@ -76,7 +77,7 @@ function applyOverDelivery(
  * - itemId belongs to the purchase order
  * - Item exists in current database snapshot
  * - Aggregated received quantity does not exceed ordered quantity, unless an over-delivery decision was given
- *   (ACCEPT books everything, REJECT books only the open rest)
+ *   (ACCEPT books everything, also on a full line; REJECT books only the open rest)
  */
 export function aggregateAndValidateReceiptItems(
   receivedItems: IncomingReceiptItem[],
@@ -186,6 +187,24 @@ export function isAllocatedReservation<T extends ReceivedReservationState>(
     reservation.status !== PartsReservationStatus.CANCELLED &&
     reservation.detached_at === null,
   );
+}
+
+/**
+ * How a receipt of a line divides between its job and free stock: the job gets what was ordered for it,
+ * an accepted excess is free stock (AUT-3292). Without a live reservation everything is free stock.
+ */
+export function splitReservedReceipt(
+  item: Pick<
+    ValidatedAggregatedReceiptItem,
+    'quantity' | 'excess' | 'overDelivery'
+  >,
+  reservation: ReceivedReservationState | null | undefined,
+): { reserved: Decimal; free: Decimal } {
+  if (!isAllocatedReservation(reservation)) {
+    return { reserved: new Decimal(0), free: item.quantity };
+  }
+  const surplus = item.overDelivery === 'ACCEPT' ? item.excess : new Decimal(0);
+  return { reserved: item.quantity.sub(surplus), free: surplus };
 }
 
 /**
