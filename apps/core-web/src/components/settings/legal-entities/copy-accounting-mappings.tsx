@@ -13,6 +13,7 @@ import {
 } from '@/features/actions/accounting-profile-actions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
 import { hasCopyableMappings } from './accounting-mapping-copy'
 
 const NONE = {}
@@ -35,13 +36,26 @@ export function CopyAccountingMappings({
   const profiles = useAccountingProfiles(candidates.map((other) => other.id))
   const sources = candidates.flatMap((other, index) => {
     const profile = profiles[index]?.data
-    return profile && hasCopyableMappings(profile)
-      ? [{ id: other.id, name: other.name, copy: () => onCopy(profile) }]
-      : []
+    return profile && hasCopyableMappings(profile) ? [{ id: other.id, name: other.name, profile }] : []
   })
-  const sourcesKey = sources.map((source) => `${source.id}:${source.name}`).join('|')
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const definitions = useMemo(() => createCopyAccountingMappingsActions(t, sources), [t, sourcesKey])
+  const copy = useStableRun((sourceId: string) => {
+    const source = sources.find((candidate) => candidate.id === sourceId)
+    if (source) onCopy(source.profile)
+  })
+  // A string, so the palette entry is only published again when the offered companies change.
+  const sourcesKey = JSON.stringify(sources.map(({ id, name }) => ({ id, name })))
+  const definitions = useMemo(
+    () =>
+      createCopyAccountingMappingsActions(
+        t,
+        (JSON.parse(sourcesKey) as { id: string; name: string }[]).map(({ id, name }) => ({
+          id,
+          name,
+          copy: () => copy(id),
+        })),
+      ),
+    [t, sourcesKey, copy],
+  )
   usePublishPageActions(definitions, NONE, NONE, access)
 
   return sources.length === 0 ? null : (
