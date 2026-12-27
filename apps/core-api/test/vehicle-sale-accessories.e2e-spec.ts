@@ -1,6 +1,6 @@
-import request from 'supertest';
 import { TenantMemberRole } from '@prisma/client';
 import { useVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
+import { saleRequests } from './helpers/vehicle-sale-requests.js';
 import { createRoleBearer } from './helpers/role-session.js';
 
 /** AUT-4551: accessories from the parts store on a vehicle sale, fitted through one internal order. */
@@ -57,17 +57,7 @@ describe('Vehicle sale accessories and internal order (e2e)', () => {
     }
   });
 
-  const call = (
-    method: 'get' | 'post' | 'patch' | 'delete',
-    url: string,
-    body?: object,
-    bearer = `Bearer ${suite.authToken}`,
-  ) => {
-    const req = request(suite.app.getHttpServer())
-      [method](url)
-      .set('Authorization', bearer);
-    return body ? req.send(body) : req;
-  };
+  const call = saleRequests(suite);
 
   type Line = {
     id: string;

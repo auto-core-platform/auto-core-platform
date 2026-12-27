@@ -12475,6 +12475,7 @@
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "ROUNDING_ACCOUNT_MISSING",
                 "PASS_THROUGH_ACCOUNT_MISSING",
+                "NOVA_ACCOUNT_MISSING",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
@@ -24095,6 +24096,90 @@
             }
           }
         },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/nova-line": {
+      "get": {
+        "operationId": "VehicleSaleController_proposeNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleNovaProposalDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "put": {
+        "operationId": "VehicleSaleController_saveNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveVehicleSaleNovaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/nova-line/confirm": {
+      "post": {
+        "operationId": "VehicleSaleController_confirmNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": ""
@@ -57100,6 +57185,11 @@
             "nullable": true,
             "description": "Account for money paid in the name of the customer (AUT-4550), booked without a tax code. No default."
           },
+          "novaAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account for NoVA on vehicle sales."
+          },
           "roundingSteuercode": {
             "type": "string",
             "nullable": true,
@@ -61050,6 +61140,11 @@
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
           },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
+          },
           "payment_terms": {
             "nullable": true,
             "type": "object",
@@ -61524,6 +61619,11 @@
             "type": "string",
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
+          },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
           },
           "payment_terms": {
             "nullable": true,
@@ -62026,6 +62126,11 @@
             "type": "string",
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
+          },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
           },
           "payment_terms": {
             "nullable": true,
@@ -68661,6 +68766,7 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
               "PASS_THROUGH_ACCOUNT_MISSING",
+              "NOVA_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -68772,6 +68878,7 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
               "PASS_THROUGH_ACCOUNT_MISSING",
+              "NOVA_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -86785,6 +86892,105 @@
           "line_type",
           "description",
           "unit_price_gross"
+        ]
+      },
+      "VehicleSaleNovaPaidDto": {
+        "type": "object",
+        "properties": {
+          "paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "paid_on",
+          "amount"
+        ]
+      },
+      "VehicleSaleNovaProposalDto": {
+        "type": "object",
+        "properties": {
+          "net_price": {
+            "type": "string",
+            "description": "Net of car and accessories after discounts."
+          },
+          "tax_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "co2_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "contract_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "paid": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleNovaPaidDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "net_price",
+          "tax_date",
+          "co2_g_km",
+          "contract_date",
+          "paid"
+        ]
+      },
+      "SaveVehicleSaleNovaDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "CALCULATOR",
+              "MANUAL"
+            ]
+          },
+          "net_price": {
+            "type": "number",
+            "description": "CALCULATOR: net tax base."
+          },
+          "tax_date": {
+            "type": "string",
+            "format": "date",
+            "description": "CALCULATOR: tax day."
+          },
+          "contract_date": {
+            "type": "string",
+            "format": "date",
+            "description": "CALCULATOR: day of the written contract (§ 6 Abs. 7 NoVAG)."
+          },
+          "amount": {
+            "type": "number",
+            "description": "MANUAL: the amount; 0 is allowed."
+          },
+          "source_text": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "MANUAL: where the amount comes from."
+          },
+          "paid_reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Required when the car already counts as NoVA paid."
+          }
+        },
+        "required": [
+          "source"
         ]
       },
       "PatchVehicleSaleLineDto": {

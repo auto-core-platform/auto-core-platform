@@ -215,6 +215,18 @@ function InvoiceTaxBreakdownSection({ taxBreakdown }: { taxBreakdown: NonNullabl
   )
 }
 
+/** AUT-4555: NoVA carries no VAT and stands on its own, as on the PDF. */
+function InvoiceNovaRow({ total }: { total: Invoice['nova_total'] }) {
+  const { t } = useTranslation('sales')
+  if (!total) return null
+  return (
+    <div className="flex justify-between gap-4">
+      <span className="text-muted-foreground">{t('invoices.detail.totals.nova')}</span>
+      <span className="tabular-nums shrink-0">{formatCurrency(Number(total))}</span>
+    </div>
+  )
+}
+
 /** AUT-4550: money paid for the customer carries no VAT and stands on its own, as on the PDF. */
 function InvoicePassThroughRow({ total }: { total: Invoice['pass_through_total'] }) {
   const { t } = useTranslation('sales')
@@ -252,12 +264,13 @@ function InvoiceTotals({ invoice, totalSavings }: { invoice: Invoice; totalSavin
       <InvoiceTaxBreakdownSection taxBreakdown={invoice.tax_breakdown ?? []} />
       <div className="flex justify-between">
         <span className="text-muted-foreground">{t('invoices.detail.totals.net')}</span>
-        <span>{formatCurrency(Number(invoice.total_net) - Number(invoice.pass_through_total ?? 0))}</span>
+        <span>{formatCurrency(Number(invoice.total_net) - Number(invoice.pass_through_total ?? 0) - Number(invoice.nova_total ?? 0))}</span>
       </div>
       <div className="flex justify-between">
         <span className="text-muted-foreground">{t('invoices.detail.totals.tax')}</span>
         <span>{formatCurrency(Number(invoice.total_tax))}</span>
       </div>
+      <InvoiceNovaRow total={invoice.nova_total} />
       <InvoicePassThroughRow total={invoice.pass_through_total} />
       {totalSavings > 0 && (
         <div className="flex justify-between">

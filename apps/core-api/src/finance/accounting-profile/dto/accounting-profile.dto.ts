@@ -328,6 +328,16 @@ export class AccountingProfileSerializerParamsDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
+    description: 'Account for NoVA on vehicle sales.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  novaAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
     description: 'Non-VAT posting code for document rounding in RZL or BMD.',
   })
   @IsOptional()

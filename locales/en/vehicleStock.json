@@ -373,7 +373,8 @@
         "TRANSFER": "Transfer",
         "REGISTRATION_FEE": "Registration fee",
         "OTHER": "Other",
-        "DISCOUNT": "Discount"
+        "DISCOUNT": "Discount",
+        "NOVA": "NoVA"
       },
       "accessory": {
         "search": "Search parts store articles",
@@ -610,6 +611,40 @@
       "paymentMethod": "Payment method",
       "paymentTerms": "Different payment due date",
       "oralPromises": "Oral promises"
+    },
+    "nova": {
+      "add": "NoVA",
+      "keep": "Keep amount",
+      "title": "NoVA",
+      "source": "Origin",
+      "fromCalculator": "Take from calculator",
+      "byHand": "By hand",
+      "netBase": "Tax base (net)",
+      "taxDate": "Delivery date",
+      "contractDate": "Contract date",
+      "calculate": "Calculate",
+      "amount": "NoVA amount",
+      "sourceText": "Source",
+      "take": "Take over",
+      "missingBase": "Tax base or date missing",
+      "missingAmount": "Amount or source missing",
+      "missingReason": "Reason missing",
+      "alreadyPaid": "NoVA already paid: {{amount}} on {{date}}.",
+      "reason": "Reason for charging NoVA again",
+      "calculatedDetail": "Rate {{rate}} % · CO₂ {{co2}} g/km · malus {{malus}} · deduction {{deduction}}",
+      "sourceDetail": "Source: {{source}}",
+      "check": "Check NoVA: base, date or CO₂ changed",
+      "missingHint": "New car without a NoVA position.",
+      "loadFailed": "Could not load NoVA",
+      "warnings": {
+        "wertentwicklung_not_applied": "Market value development not applied.",
+        "eu_import_tariff_hint": "Historical EU import tariff for the first registration not included.",
+        "nedc_fractional_co2_unverified": "CO₂ rounding (NEDC) not yet confirmed by the tax adviser.",
+        "fractional_co2_unverified": "CO₂ rounding not yet confirmed by the tax adviser.",
+        "phev_weighted_wltp": "PHEV: weighted WLTP value used.",
+        "tariff_outside_taxable_event_date": "Tariff is outside the taxable event date.",
+        "tariff_outside_registration_date": "Tariff is outside the first registration date."
+      }
     }
   },
   "reports": {
