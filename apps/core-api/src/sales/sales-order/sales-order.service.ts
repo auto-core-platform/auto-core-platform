@@ -62,6 +62,11 @@ import {
   writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
 import { repriceLines } from '../../parts-pricing/reprice-lines.js';
+import {
+  flagBelowCost,
+  LINE_COST_SELECT,
+  toFlaggedLines,
+} from '../helpers/sales-order-below-cost.js';
 import { showPartsDiscount } from '../../parts-pricing/parts-pricing.load.js';
 import { repriceOrderLines } from '../helpers/sales-order-reprice.helpers.js';
 import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
@@ -269,7 +274,7 @@ export class SalesOrderService {
           },
         },
         include: {
-          items: true,
+          items: { include: { catalog_item: LINE_COST_SELECT } },
           customer: true,
           bill_to_customer: true,
           vehicle: true,
@@ -291,7 +296,7 @@ export class SalesOrderService {
     );
     return {
       ...createdOrder,
-      items: [...createdOrder.items].sort(
+      items: toFlaggedLines(createdOrder.items).sort(
         (a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
       ),
       ...priceChangedFlag(priced.some((line) => line.price_changed)),
@@ -374,8 +379,10 @@ export class SalesOrderService {
     );
     return {
       ...orderForResponse,
-      items: orderForResponse.items.map((item) => ({
+      items: orderForResponse.items.map((item, index) => ({
         ...item,
+        // From the stored row: the mapper above turns the cost into a string.
+        below_cost: flagBelowCost(order.items[index]).below_cost,
         picked_quantity: (
           picked.get(item.id) ?? new Prisma.Decimal(0)
         ).toString(),
@@ -658,7 +665,12 @@ export class SalesOrderService {
         : persistedSiteId;
       const refreshed = await tx.salesOrder.findFirst({
         where: { id, tenant_id: tenantId, site_id: siteIdAfterWrite },
-        include: { items: { orderBy: [...DOCUMENT_LINE_ORDER] } },
+        include: {
+          items: {
+            include: { catalog_item: LINE_COST_SELECT },
+            orderBy: [...DOCUMENT_LINE_ORDER],
+          },
+        },
       });
 
       if (!refreshed) {
@@ -678,7 +690,10 @@ export class SalesOrderService {
       }
 
       return {
-        ...sortItemsByRequest(refreshed, replacement?.items),
+        ...sortItemsByRequest(
+          { ...refreshed, items: toFlaggedLines(refreshed.items) },
+          replacement?.items,
+        ),
         price_changed: repriced?.priceChanged ?? false,
       };
     });

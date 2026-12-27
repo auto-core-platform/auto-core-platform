@@ -254,6 +254,7 @@ export type AccountingProfileRecord = {
   required_source_categories: SourceCategoryDefinition[]
   optional_source_categories: SourceCategoryDefinition[]
   mapping_readiness: AccountingProfileReadiness
+  issuance_unmapped_tax_rates: string[]
 }
 
 export type UpdateAccountingProfilePayload = {
