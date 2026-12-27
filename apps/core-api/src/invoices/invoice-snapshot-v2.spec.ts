@@ -656,6 +656,56 @@ describe('buildInvoiceSnapshotV2', () => {
     },
   );
 
+  it.each([
+    ['de', 14, 'Zahlbar innerhalb von 14 Tagen ohne Abzug.'],
+    ['de', 1, 'Zahlbar innerhalb von 1 Tag ohne Abzug.'],
+    ['de', 0, 'Zahlbar sofort ohne Abzug.'],
+    ['en', 30, 'Payable within 30 days without deduction.'],
+    ['en', 1, 'Payable within 1 day without deduction.'],
+  ] as const)(
+    'AUT-3404: prints the standard text without an own text (%s, %i days)',
+    (documentLocale, days, text) => {
+      const snapshot = buildInvoiceSnapshotV2({
+        invoice: buildInvoice(),
+        seller: {
+          ...seller,
+          payment_terms_days: days,
+          payment_terms_text: null,
+        },
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+        documentLocale,
+      });
+
+      expect(snapshot.payment_terms).toEqual({ days, text });
+    },
+  );
+
+  it.each([
+    ['company', 'Netto {tage} Tage.', null],
+    ['customer', 'Seller text', 'Netto {Days} Tage.'],
+  ])(
+    'AUT-3404: fills the day placeholder of the %s text with the days that apply',
+    (_source, sellerText, customerText) => {
+      const snapshot = buildInvoiceSnapshotV2({
+        invoice: buildInvoice({
+          customer: {
+            ...buildInvoice().customer,
+            payment_terms_days: 30,
+            payment_terms_text: customerText,
+          },
+        }),
+        seller: { ...seller, payment_terms_text: sellerText },
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+      });
+
+      expect(snapshot.payment_terms.text).toBe('Netto 30 Tage.');
+    },
+  );
+
   it('keeps 0 customer days as 0 instead of falling back to the seller days', () => {
     const snapshot = buildInvoiceSnapshotV2({
       invoice: buildInvoice({
@@ -1016,9 +1066,7 @@ describe('invoice discount on the printed invoice (AUT-3334)', () => {
   const freeze = (globalDiscount: string | null, secondRate?: string) =>
     buildInvoiceSnapshotV2({
       invoice: buildInvoice({
-        global_discount_type: globalDiscount
-          ? DiscountType.FLAT_AMOUNT
-          : null,
+        global_discount_type: globalDiscount ? DiscountType.FLAT_AMOUNT : null,
         global_discount_value: globalDiscount ? d(globalDiscount) : null,
       }),
       seller,
@@ -1056,10 +1104,7 @@ describe('invoice discount on the printed invoice (AUT-3334)', () => {
       total_tax: '97.54',
       total_gross: '585.24',
     });
-    expect(snapshot.items.map((item) => item.net)).toEqual([
-      '70.20',
-      '417.50',
-    ]);
+    expect(snapshot.items.map((item) => item.net)).toEqual(['70.20', '417.50']);
   });
 
   it('WHEN the lines have different VAT rates THEN each VAT row names its share of the invoice discount', () => {
