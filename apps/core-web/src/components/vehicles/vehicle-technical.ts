@@ -2,14 +2,14 @@ import type { components } from '@/api/generated/openapi'
 
 export type VehicleType = NonNullable<components['schemas']['CreateVehicleDto']['vehicle_type']>
 
-export const VEHICLE_TYPES = ['CAR', 'LIGHT_TRUCK', 'MOTORCYCLE', 'TRAILER'] as const satisfies readonly VehicleType[]
+export const VEHICLE_KIND_TYPES = ['CAR', 'LIGHT_TRUCK', 'MOTORCYCLE', 'TRAILER'] as const satisfies readonly VehicleType[]
 export const FUEL_TYPES = ['PETROL', 'DIESEL', 'ELECTRIC', 'HYBRID', 'PHEV', 'HYDROGEN', 'LPG'] as const
 
 export const POWER_KW_MAX = 2000
 export const COLOR_MAX_LENGTH = 50
 export const NATIONAL_CODE_MAX_LENGTH = 16
 
-export const isVehicleType = (value: unknown): value is VehicleType => (VEHICLE_TYPES as readonly unknown[]).includes(value)
+export const isVehicleType = (value: unknown): value is VehicleType => (VEHICLE_KIND_TYPES as readonly unknown[]).includes(value)
 export const isFuelType = (value: unknown): value is (typeof FUEL_TYPES)[number] => (FUEL_TYPES as readonly unknown[]).includes(value)
 
 /** A trailer has no engine, so no motor fields and no drive badge. */

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
-import { FUEL_TYPES, VEHICLE_TYPES, isFuelType, isVehicleType } from './vehicle-technical'
+import { FUEL_TYPES, VEHICLE_KIND_TYPES, isFuelType, isVehicleType } from './vehicle-technical'
 
 type Props = {
   kind: 'vehicleType' | 'fuelType'
@@ -13,7 +13,7 @@ type Props = {
 /** Native select for vehicle type and fuel type; keeps a stored value that is not in the list. */
 export function VehicleTechnicalSelect({ kind, value, onChange, ...props }: Props) {
   const { t } = useTranslation('common')
-  const options: readonly string[] = kind === 'vehicleType' ? VEHICLE_TYPES : FUEL_TYPES
+  const options: readonly string[] = kind === 'vehicleType' ? VEHICLE_KIND_TYPES : FUEL_TYPES
   const label = (option: string) => {
     if (kind === 'vehicleType' && isVehicleType(option)) return t(`vehicleType.${option}`)
     return kind === 'fuelType' && isFuelType(option) ? t(`fuelType.${option}`) : option
