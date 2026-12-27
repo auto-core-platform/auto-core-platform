@@ -2,8 +2,10 @@ import {
   CashMovementState,
   CashReceiptEventKind,
   FiscalRegisterEnv,
+  LegalEntityCountry,
   Prisma,
 } from '@prisma/client';
+import type { AtSignedReceipt } from '../austria/at-sign-body.js';
 import type { RegisterPaymentDto } from './dto/register-payment.dto.js';
 import { sumOf } from './payment-allocation.js';
 import type {
@@ -32,7 +34,41 @@ export type ViewedMovement = Prisma.CashMovementGetPayload<{
 export function hasReceipt(state: CashMovementState): boolean {
   return (
     state === CashMovementState.SIGNED ||
-    state === CashMovementState.UNSIGNED_TSE_FAILURE
+    state === CashMovementState.UNSIGNED_TSE_FAILURE ||
+    state === CashMovementState.UNSIGNED_REPLAY_PENDING
+  );
+}
+
+/** Austrian receipts print this text, also as their QR code (AUT-4499). */
+export const AT_SIGNATURE_FAILED_TEXT = 'Sicherheitseinrichtung ausgefallen';
+
+type Signature = Pick<
+  ViewedMovement,
+  'country' | 'signing_state' | 'response_body'
+>;
+
+/** No signature on the receipt: the TSE failed, or the Austrian security unit did. */
+export function signatureFailed(movement: Signature): boolean {
+  return (
+    movement.signing_state === CashMovementState.UNSIGNED_TSE_FAILURE ||
+    movement.signing_state === CashMovementState.UNSIGNED_REPLAY_PENDING ||
+    (movement.country === LegalEntityCountry.AT &&
+      (movement.response_body as AtSignedReceipt | null)?.signed === false)
+  );
+}
+
+function qrCodeData(
+  movement: Signature,
+  tse: StoredTseTransaction | null,
+): string | null {
+  if (movement.country !== LegalEntityCountry.AT) {
+    return tse?.qrCodeData ?? null;
+  }
+  if (movement.signing_state === CashMovementState.UNSIGNED_REPLAY_PENDING) {
+    return AT_SIGNATURE_FAILED_TEXT;
+  }
+  return (
+    (movement.response_body as AtSignedReceipt | null)?.qr_code_data ?? null
   );
 }
 
@@ -67,8 +103,11 @@ export function toRegisterPaymentDto(
     cash: amountOf('CASH'),
     card: amountOf('CARD'),
     change: snapshot?.change ?? null,
-    qrCodeData: tse?.qrCodeData ?? null,
+    qrCodeData: qrCodeData(movement, tse),
+    signatureFailed: signatureFailed(movement),
     testEnvironment: movement.register.env === FiscalRegisterEnv.TEST,
+    country: movement.country,
+    zeroReceipt: snapshot?.zeroReceipt === true,
     isCorrection: movement.corrects_movement_id !== null,
     corrected: movement.corrections.length > 0,
     receiptOffered: offers.some(

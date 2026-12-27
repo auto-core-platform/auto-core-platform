@@ -17,7 +17,7 @@ const tenants = [
     isActive: true,
     memberCount: 3,
     hasOwner: true,
-    onboarding: mockOnboarding(['adminInvited']),
+    onboarding: mockOnboarding(['site']),
     createdAt: "2026-04-23T10:00:00.000Z",
     updatedAt: "2026-04-23T10:00:00.000Z",
   },

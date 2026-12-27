@@ -10,6 +10,7 @@ import { RequestContextService } from '../../common/services/request-context.ser
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SystemPrismaService } from '../../prisma/system-prisma.service.js';
 import { runForEachTenant } from '../../scheduler/run-for-each-tenant.js';
+import { AtSigningService } from '../austria/at-signing.service.js';
 import {
   GERMAN_TSE_PROVIDER,
   TseProviderError,
@@ -34,7 +35,8 @@ type Unsigned = Prisma.CashMovementGetPayload<{ include: { register: true } }>;
 /**
  * AUT-4489: gives every movement a decision. PENDING after a crash ends signed or unsigned, an
  * abandoned dialog is cancelled, and after an outage the open TSE transaction is closed (or a
- * signature that turns out to exist is noted once).
+ * signature that turns out to exist is noted once). AUT-4499: Austrian movements are signed
+ * later from here.
  */
 @Injectable()
 export class RegisterRecoveryService {
@@ -46,6 +48,7 @@ export class RegisterRecoveryService {
     private readonly prisma: PrismaService,
     private readonly signing: RegisterSigningService,
     private readonly payments: RegisterPaymentService,
+    private readonly austria: AtSigningService,
     @Inject(GERMAN_TSE_PROVIDER)
     private readonly tse: GermanTseProvider,
   ) {}
@@ -73,6 +76,8 @@ export class RegisterRecoveryService {
   }
 
   async runTenant(tenantId: string, now: Date = new Date()): Promise<void> {
+    await this.austria.recover(tenantId, now);
+    await this.cancelAbandoned(tenantId, now);
     const german = { tenant_id: tenantId, country: LegalEntityCountry.DE };
     const stuck = await this.prisma.cashMovement.findMany({
       where: {
@@ -84,19 +89,6 @@ export class RegisterRecoveryService {
       take: BATCH,
     });
     for (const { id } of stuck) await this.signing.recover(tenantId, id);
-
-    const abandoned = await this.prisma.cashMovement.findMany({
-      where: {
-        ...german,
-        signing_state: CashMovementState.DRAFT,
-        started_at: { lt: new Date(now.getTime() - DRAFT_LIMIT_MS) },
-      },
-      include: { register: true },
-      take: BATCH,
-    });
-    for (const movement of abandoned) {
-      await this.payments.abandon(tenantId, movement.register, movement.id);
-    }
 
     const unsigned = await this.prisma.cashMovement.findMany({
       where: {
@@ -110,6 +102,21 @@ export class RegisterRecoveryService {
       take: BATCH,
     });
     for (const movement of unsigned) await this.followUp(movement);
+  }
+
+  private async cancelAbandoned(tenantId: string, now: Date) {
+    const abandoned = await this.prisma.cashMovement.findMany({
+      where: {
+        tenant_id: tenantId,
+        signing_state: CashMovementState.DRAFT,
+        started_at: { lt: new Date(now.getTime() - DRAFT_LIMIT_MS) },
+      },
+      include: { register: true },
+      take: BATCH,
+    });
+    for (const movement of abandoned) {
+      await this.payments.abandon(tenantId, movement.register, movement.id);
+    }
   }
 
   /** Never signs: an open transaction is cancelled, a finished one is only noted. */

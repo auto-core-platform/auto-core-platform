@@ -159,6 +159,11 @@
     "de": "Diese Filter- oder Sortierparameter werden beim blockweisen Laden dieser Liste nicht unterstützt.",
     "public": true
   },
+  "LIST_SORT_UNSUPPORTED": {
+    "en": "This list cannot be sorted by this column.",
+    "de": "Nach dieser Spalte kann diese Liste nicht sortiert werden.",
+    "public": true
+  },
   "LIST_STATUS_INVALID": {
     "en": "The selected status filter is not valid.",
     "de": "Der ausgewählte Statusfilter ist ungültig.",

@@ -59,6 +59,19 @@ export async function openRegisterPayment(
   return (await request(`${path(siteId)}/registers/${registerId}`, body)).json()
 }
 
+/** AUT-4499, Austria: a signed receipt with 0.00. */
+export function useZeroReceipt(siteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...registerPaymentKeys.all, 'zero-receipt'],
+    mutationFn: async (registerId: string) =>
+      (
+        await request(`${path(siteId)}/registers/${registerId}/zero-receipt`, { idempotencyKey: crypto.randomUUID() })
+      ).json() as Promise<RegisterPayment>,
+    onSettled: () => void queryClient.invalidateQueries(),
+  })
+}
+
 export async function cancelRegisterPayment(siteId: string, movementId: string): Promise<void> {
   await request(`${path(siteId)}/${movementId}/cancel`, {})
 }

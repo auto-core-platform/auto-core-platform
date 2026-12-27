@@ -1212,4 +1212,44 @@ describe('PurchaseInvoice (e2e)', () => {
       expect(posted.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
     });
   });
+
+  it('keeps who created and posted a bill and logs its creation (AUT-3270)', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const created = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vendorId,
+        vendorInvoiceNumber: `HIST-${Date.now()}`,
+        invoiceDate: today,
+        dueDate: today,
+        documentTotal: 13,
+        items: [{ description: 'History line', quantity: 1, unitPrice: 10 }],
+      })
+      .expect(201);
+    const id = created.body.id as string;
+
+    const posted = await request(app.getHttpServer())
+      .patch(`/purchase-invoices/${id}/post`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ acknowledgeTotalDifference: true })
+      .expect(200);
+
+    expect(posted.body.created_by_user).toMatchObject({
+      id: expect.any(String),
+    });
+    expect(posted.body.posted_by_user.id).toBe(posted.body.created_by_user.id);
+    expect(Date.parse(posted.body.posted_at)).not.toBeNaN();
+
+    const logged = await prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'PurchaseInvoice',
+        entity_id: id,
+        action: 'CREATE',
+      },
+    });
+    expect(logged).toHaveLength(1);
+    expect(logged[0].actor_user_id).not.toBeNull();
+  });
 });

@@ -15,45 +15,69 @@ import {
   type SettingsTab,
 } from '@/pages/settings-page-tabs'
 import type { TFunction } from 'i18next'
-import type { SetupStatus, SetupStepId, TileHint } from './settings-setup-status'
-import { useSettingsSetupStatus } from './useSettingsSetupStatus'
+import type { SetupStep, TileHint } from './settings-setup-status'
+import { useSettingsSetupStatus, type SettingsSetup } from './useSettingsSetupStatus'
+import { formatMissingRates } from '@/features/onboarding-checklist/onboarding-checklist-config'
+import { SetupStatusError } from '@/features/onboarding-checklist/SetupStatusError'
 
-function SetupProgress({ steps }: { steps: SetupStatus['steps'] }) {
-  const { t } = useTranslation('settings')
-  if (steps.length === 0) return null
+function SetupProgress({ setup }: { setup: SettingsSetup }) {
+  const { t } = useTranslation(['settings', 'common'])
+  const { steps, failed } = setup
+  if (steps.length === 0 && !failed) return null
   const done = steps.filter((step) => step.done).length
+  const rates = formatMissingRates(setup.unmappedTaxRates)
   return (
     <Card data-testid="settings-setup-progress">
-      <CardHeader className="pb-3">
-        <CardTitle as="h2" className="text-base font-semibold">
-          {t('overview.setup.title', { done, total: steps.length })}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="flex flex-wrap gap-x-6 gap-y-2">
-          {steps.map((step) => {
-            const StepIcon = step.done ? CheckCircle2 : Circle
-            return (
-              <li
-                key={step.id}
-                data-testid={`settings-setup-step-${step.id}`}
-                data-done={step.done ? 'true' : 'false'}
-                className="flex items-center gap-2 text-sm"
-              >
-                <StepIcon
-                  aria-hidden="true"
-                  className={step.done ? 'h-4 w-4 text-success' : 'h-4 w-4 text-muted-foreground'}
-                />
-                <span>{stepLabel(t, step.id)}</span>
-                <span className="sr-only">
-                  {step.done ? t('overview.setup.done') : t('overview.setup.open')}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      </CardContent>
+      {failed ? (
+        <CardContent className="pt-6">
+          <SetupStatusError onRetry={setup.retry} />
+        </CardContent>
+      ) : (
+        <>
+          <CardHeader className="pb-3">
+            <CardTitle as="h2" className="text-base font-semibold">
+              {t('overview.setup.title', { done, total: steps.length })}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex flex-wrap gap-x-6 gap-y-2">
+              {steps.map((step) => (
+                <SetupStepItem key={step.id} step={step} />
+              ))}
+            </ul>
+            {rates ? (
+              <p className="mt-2 text-xs text-muted-foreground">{t('common:onboarding.missingRates', { rates })}</p>
+            ) : null}
+          </CardContent>
+        </>
+      )}
     </Card>
+  )
+}
+
+function SetupStepItem({ step }: { step: SetupStep }) {
+  const { t } = useTranslation(['settings', 'common'])
+  const StepIcon = step.done ? CheckCircle2 : Circle
+  const label = t(`common:onboarding.steps.${step.id}.title`)
+  return (
+    <li
+      data-testid={`settings-setup-step-${step.id}`}
+      data-done={step.done ? 'true' : 'false'}
+      className="flex min-h-11 items-center gap-2 text-sm"
+    >
+      <StepIcon
+        aria-hidden="true"
+        className={step.done ? 'h-4 w-4 text-success' : 'h-4 w-4 text-muted-foreground'}
+      />
+      {step.done ? (
+        <span>{label}</span>
+      ) : (
+        <Link to={step.href} className="flex min-h-11 min-w-11 items-center font-medium underline underline-offset-4">
+          {label}
+        </Link>
+      )}
+      <span className="sr-only">{step.done ? t('overview.setup.done') : t('overview.setup.open')}</span>
+    </li>
   )
 }
 
@@ -63,21 +87,8 @@ function hintLabel(t: TFunction<'settings'>, hint: TileHint): string {
       return t('overview.hints.legalEntitiesIncomplete', { count: hint.count })
     case 'sitesWithoutMembers':
       return t('overview.hints.sitesWithoutMembers', { count: hint.count })
-    case 'accountingInactive':
-      return t('overview.hints.accountingInactive', { count: hint.count })
-  }
-}
-
-function stepLabel(t: TFunction<'settings'>, id: SetupStepId): string {
-  switch (id) {
-    case 'legalEntity':
-      return t('overview.setup.steps.legalEntity')
-    case 'site':
-      return t('overview.setup.steps.site')
-    case 'team':
-      return t('overview.setup.steps.team')
-    case 'accounting':
-      return t('overview.setup.steps.accounting')
+    case 'accountingIncomplete':
+      return t('overview.hints.accountingIncomplete', { count: hint.count })
   }
 }
 
@@ -171,7 +182,7 @@ export function SettingsOverview({ visibleTabs }: SettingsOverviewProps) {
         }
       />
 
-      {normalizedQuery ? null : <SetupProgress steps={setup.steps} />}
+      {normalizedQuery ? null : <SetupProgress setup={setup} />}
 
       {filteredGroups.length === 0 ? (
         <Empty className="rounded-lg border border-border bg-card">

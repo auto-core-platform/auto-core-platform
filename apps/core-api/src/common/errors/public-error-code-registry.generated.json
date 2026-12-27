@@ -4040,6 +4040,10 @@
       "public": true,
       "params": []
     },
+    "LIST_SORT_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "LIST_STATUS_INVALID": {
       "public": true,
       "params": []

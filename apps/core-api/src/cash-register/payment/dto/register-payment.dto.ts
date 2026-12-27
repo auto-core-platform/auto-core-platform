@@ -107,6 +107,12 @@ export class PayRegisterPaymentDto {
   lateEntry?: LateEntryDto;
 }
 
+export class ZeroReceiptDto {
+  @ApiProperty()
+  @IsUUID()
+  idempotencyKey!: string;
+}
+
 export class CorrectRegisterPaymentDto {
   @ApiProperty()
   @IsUUID()
@@ -150,6 +156,7 @@ export class RegisterPaymentRegisterDto {
   @ApiProperty() testEnvironment!: boolean;
   @ApiProperty({ description: 'The last signature failed.' })
   tseDown!: boolean;
+  @ApiProperty({ enum: ['AT', 'DE'] }) country!: 'AT' | 'DE';
 }
 
 export class RegisterPaymentInvoiceDto {
@@ -190,7 +197,14 @@ export class RegisterPaymentDto {
   @ApiProperty() number!: number;
   @ApiProperty() registerName!: string;
   @ApiProperty({
-    enum: ['PENDING', 'SIGNED', 'UNSIGNED_TSE_FAILURE', 'CANCELLED', 'DRAFT'],
+    enum: [
+      'PENDING',
+      'SIGNED',
+      'UNSIGNED_TSE_FAILURE',
+      'UNSIGNED_REPLAY_PENDING',
+      'CANCELLED',
+      'DRAFT',
+    ],
   })
   state!: string;
   @ApiProperty() createdAt!: string;
@@ -204,6 +218,13 @@ export class RegisterPaymentDto {
   @ApiProperty({ type: String, nullable: true })
   qrCodeData!: string | null;
   @ApiProperty() testEnvironment!: boolean;
+  @ApiProperty({ enum: ['AT', 'DE'] }) country!: 'AT' | 'DE';
+  @ApiProperty({
+    description: 'The receipt says that the security unit failed.',
+  })
+  signatureFailed!: boolean;
+  @ApiProperty({ description: 'Austria: 0.00 receipt without a payment.' })
+  zeroReceipt!: boolean;
   @ApiProperty({ description: 'Set on a correction entry.' })
   isCorrection!: boolean;
   @ApiProperty({ description: 'A correction of this entry exists.' })

@@ -113,7 +113,10 @@ export class OldDocumentService {
     registerId: string,
     dto: OldPaymentDto,
   ): Promise<CashMovementResultDto> {
-    const { actor, register } = await this.atGermanRegister(siteId, registerId);
+    const { actor, register } = await this.atSigningRegister(
+      siteId,
+      registerId,
+    );
     const amounts = dto.documents.map((document) => positive(document.amount));
     const total = sumOf(amounts);
     const snapshot = await this.snapshot(actor, register, {
@@ -178,7 +181,10 @@ export class OldDocumentService {
     registerId: string,
     dto: OldPayoutDto,
   ): Promise<CashMovementResultDto> {
-    const { actor, register } = await this.atGermanRegister(siteId, registerId);
+    const { actor, register } = await this.atSigningRegister(
+      siteId,
+      registerId,
+    );
     const amount = positive(dto.amount).negated();
     const snapshot = await this.snapshot(actor, register, {
       tender: dto.tender,
@@ -248,8 +254,8 @@ export class OldDocumentService {
     return { ids };
   }
 
-  /** Signed like every payment; the Austrian register takes payments with AUT-4499. */
-  private async atGermanRegister(siteId: string, registerId: string) {
+  /** Signed like every payment, in both countries. */
+  private async atSigningRegister(siteId: string, registerId: string) {
     const at = await this.registers.atRegister(siteId, registerId);
     await this.registers.assertTakesPayments(at.actor, at.register);
     await assertDayBeforeClosed(this.prisma, at.register);
