@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
@@ -301,6 +302,7 @@ export function DraftLineRow({
   available,
   onChange,
   onEnter,
+  onRemove,
 }: {
   line: DraftLine
   /** Available stock at the source site; undefined while unknown. */
@@ -310,6 +312,8 @@ export function DraftLineRow({
   onChange: (patch: Partial<DraftLine>) => void
   /** Enter in the quantity field, e.g. to return to the part search. */
   onEnter?: () => void
+  /** Set where a position can be taken out again. */
+  onRemove?: () => void
 }) {
   const { t } = useTranslation(['inventory', 'common'])
   const issue = draftQtyIssue(line)
@@ -321,6 +325,19 @@ export function DraftLineRow({
       <div>
         <p className="text-sm font-medium">{line.sku}</p>
         <p className="text-xs text-muted-foreground">{line.name}</p>
+        {onRemove ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="min-h-11 px-2"
+            data-action-exempt="ui-state"
+            aria-label={t('inventory:stockTransfers.edit.removeAria', { sku: line.sku })}
+            onClick={onRemove}
+          >
+            {t('inventory:stockTransfers.edit.remove')}
+          </Button>
+        ) : null}
       </div>
       <div className="space-y-2">
         <Label htmlFor={transferQtyInputId(line.catalogItemId)} className={REQUIRED_LABEL_CLASS}>

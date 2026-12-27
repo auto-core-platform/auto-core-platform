@@ -40,13 +40,13 @@ const request: BookingRequestItem = {
   openOrder: null,
 }
 
-function renderHint(matcher: Parameters<typeof OpenBookingRequestsHint>[0]['matcher']) {
+function renderHint(matcher: Parameters<typeof OpenBookingRequestsHint>[0]['matcher'], holder?: Parameters<typeof OpenBookingRequestsHint>[0]['holder']) {
   vi.mocked(onlineBookingApi.useBookingRequests).mockReturnValue({
     data: [request],
   } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequests>)
   return render(
     <MemoryRouter>
-      <OpenBookingRequestsHint matcher={matcher} />
+      <OpenBookingRequestsHint matcher={matcher} holder={holder} />
     </MemoryRouter>,
   )
 }
@@ -87,5 +87,22 @@ describe('OpenBookingRequestsHint', () => {
     state.enabled = false
     renderHint({ plate: 'IL-4WD1' })
     expect(screen.queryByTestId('open-booking-requests-hint')).toBeNull()
+  })
+
+  it('names the requester on a vehicle record when it is not the holder (AUT-3638)', () => {
+    const otherHolder = { first_name: 'Klaus', last_name: 'Kombi', email: 'klaus@kombi.at' }
+    renderHint({ plate: 'IL-4WD1' }, otherHolder)
+    expect(screen.getByTestId('open-booking-request').textContent).toContain('Anfrage von Anna Alpin, nicht Halter')
+    cleanup()
+    renderHint({ plate: 'IL-4WD1' }, null)
+    expect(screen.getByTestId('open-booking-request').textContent).toContain('Anfrage von Anna Alpin')
+  })
+
+  it('names nobody for the holder’s own request or on a customer record (AUT-3638)', () => {
+    for (const holder of [{ email: 'ANNA@alpin.at' }, { first_name: 'Anna', last_name: 'Alpin' }, undefined]) {
+      renderHint({ plate: 'IL-4WD1' }, holder)
+      expect(screen.getByTestId('open-booking-request').textContent).not.toContain('Anfrage von')
+      cleanup()
+    }
   })
 })

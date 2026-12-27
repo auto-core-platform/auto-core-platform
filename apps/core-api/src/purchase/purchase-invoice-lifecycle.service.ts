@@ -17,6 +17,7 @@ import {
   sumLineTotals,
 } from './purchase-invoice.helpers.js';
 import {
+  BILLED_LINES_SELECT,
   resolveDifferenceChoices,
   type DifferenceChoice,
 } from './purchase-billed-goods.helpers.js';
@@ -125,7 +126,10 @@ async function storeDifferenceChoices(
   await lockPurchaseOrderItems(tx, tenantId, itemIds);
   const items = await tx.purchaseOrderItem.findMany({
     where: { id: { in: itemIds }, tenant_id: tenantId },
-    include: { purchase_order: { select: { status: true } } },
+    include: {
+      purchase_order: { select: { status: true } },
+      purchase_invoice_lines: BILLED_LINES_SELECT,
+    },
   });
   const updates = resolveDifferenceChoices(
     lines,

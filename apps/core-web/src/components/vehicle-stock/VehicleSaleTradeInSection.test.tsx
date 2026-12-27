@@ -81,6 +81,15 @@ describe('VehicleSaleTradeInSection unsaved state', () => {
     expect(ref.current?.unsaved()).toEqual({ pending: false, failed: false, unsavable: true })
   })
 
+  it.each([
+    ['DRAFT', 0],
+    ['RECEIVED', 1],
+  ] as const)('says on removal that a %s trade-in leaves stock: %i (AUT-3586)', (status, lines) => {
+    render(<VehicleSaleTradeInSection saleId="sale-1" salePrice={14990} purchase={{ ...stored, status }} editable customer={null} />)
+
+    expect(screen.queryAllByText(deVehicleStock.sale.tradeIn.removeBooked)).toHaveLength(lines)
+  })
+
   it('takes only the seller part off the amount due when the car has a loan (AUT-4601)', () => {
     render(<VehicleSaleTradeInSection saleId="sale-1" salePrice={14990} purchase={stored} bankAmount="3000.00" editable customer={null} />)
 

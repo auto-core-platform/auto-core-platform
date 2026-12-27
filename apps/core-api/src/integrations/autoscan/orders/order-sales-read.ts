@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
+import { NOT_YET_ISSUED } from '../../../sales/counter-parts/counter-parts.helpers.js';
 import { openPickQuantity } from '../../../sales/sales-order/sales-pick.helpers.js';
 import { customerName } from '../articles/scanner-article-read.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
@@ -10,7 +11,7 @@ import type {
   OrderView,
 } from './order-view.js';
 
-/** Statuses the scanner offers: a confirmed or started order that has no invoice yet. */
+/** Statuses the scanner offers: a confirmed or started order whose invoice is not issued yet. */
 export const SALES_ELIGIBLE = ['CONFIRMED', 'IN_PROGRESS'] as const;
 const MAX_SUMMARIES = 200;
 const ZERO = new Prisma.Decimal(0);
@@ -62,13 +63,13 @@ const salesSelect = {
 
 type SalesRow = Prisma.SalesOrderGetPayload<{ select: typeof salesSelect }>;
 
-/** Where a sales order is shown to the scanner: its site, an open status and no invoice. */
+/** Where a sales order is shown to the scanner: its site, an open status and no issued invoice. */
 export const salesVisible = (
   target: ScannerSiteTarget,
 ): Prisma.SalesOrderWhereInput => ({
   site_id: target.siteId,
   status: { in: [...SALES_ELIGIBLE] },
-  invoice: null,
+  ...NOT_YET_ISSUED,
   invoice_only: false,
 });
 

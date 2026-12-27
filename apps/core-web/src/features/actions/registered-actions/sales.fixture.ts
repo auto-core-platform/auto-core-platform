@@ -28,6 +28,7 @@ import {
   createSalesOrderSaveOwnChangesAction,
 } from '../page-control-actions'
 import {
+  createSalesOrderLinePickAction,
   createSalesOrderLineReleasePicksAction,
   createSalesOrderReturnAction,
   createSalesOrderRowActions,
@@ -51,6 +52,7 @@ export const registeredSalesActions = () => [
   ...Object.values(createInvoiceListActions(t)),
   createSalesOrderBillToAction(t),
   createSalesOrderFinishAction(t),
+  createSalesOrderLinePickAction(t),
   createSalesOrderLineReleasePicksAction(t),
   createSalesOrderReturnAction(t),
   createSalesOrderRemoveLineAction(t),

@@ -117,9 +117,11 @@ type RoleCase = {
 /** `/vehicles` follows `vehicle.read`: ACCOUNTING and TECH do not hold it (AUT-1757). */
 const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
 /** `/vehicles/pickerl-due` follows `vehicle.pickerl.read`: ACCOUNTING and TECH do not hold it (AUT-1805). */
-/** Warranty, stock list and stock reports follow `vehicle_stock.*`: ACCOUNTING and TECH lack them (AUT-1776). */
+/** Warranty and stock list follow `vehicle_stock.*`: ACCOUNTING and TECH lack them (AUT-1776). */
 const STOCK_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
-const STOCK_ROUTES = ['/vehicles/gewaehrleistung-due', '/vehicle-stock', '/vehicle-stock/transport-damages', '/vehicle-stock/reports']
+const STOCK_ROUTES = ['/vehicles/gewaehrleistung-due', '/vehicle-stock', '/vehicle-stock/transport-damages']
+/** The stock reports follow `vehicle_stock.report.read`: ACCOUNTING reads them (AUT-3609), TECH does not. */
+const STOCK_REPORT_ROLES: readonly FixtureRole[] = [...VEHICLE_ROLES, 'ACCOUNTING']
 /** The arrival check writes (`vehicle_stock.update`): DEMO may not (AUT-4603). */
 const ARRIVAL_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES']
 const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
@@ -315,6 +317,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity', '/workshop/planner'] : []
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
+    const stockReports = STOCK_REPORT_ROLES.includes(roleCase.role) ? ['/vehicle-stock/reports'] : []
     const arrival = ARRIVAL_ROLES.includes(roleCase.role) ? ['/vehicle-stock/arrival'] : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
     const orders = ORDER_ROLES.includes(roleCase.role) ? ['/vehicle-stock/orders'] : []
@@ -323,11 +326,17 @@ describe('nav config: visibility per role (ticket table)', () => {
     const stockRead = STOCK_READ_ROLES.includes(roleCase.role) ? STOCK_READ_ROUTES : []
     const returns = roleCase.gated.includes(PURCHASE_ORDERS) ? [SUPPLIER_RETURNS] : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...arrival, ...vendors, ...orders, ...pick, ...partsDemand, ...stockRead, ...returns, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...stockReports, ...arrival, ...vendors, ...orders, ...pick, ...partsDemand, ...stockRead, ...returns, ...roleCase.gated].sort(),
     )
   })
 
-  it.each(['ACCOUNTING', 'TECH'] as const)('hides warranty, stock and stock report entries from %s', (role) => {
+  it('shows ACCOUNTING the stock reports, and TECH not (AUT-3609)', () => {
+    const routesOf = (role: 'ACCOUNTING' | 'TECH') => visibleRoutes({ access: accessForRole(role), platformRole: null })
+    expect(routesOf('ACCOUNTING')).toContain('/vehicle-stock/reports')
+    expect(routesOf('TECH')).not.toContain('/vehicle-stock/reports')
+  })
+
+  it.each(['ACCOUNTING', 'TECH'] as const)('hides warranty and stock entries from %s', (role) => {
     const visible = visibleRoutes({
       access: accessForRole(role),
       platformRole: null,

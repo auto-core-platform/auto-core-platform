@@ -263,6 +263,19 @@ export class StockTransferHistoryLineDto {
       'Source bin of a shipped or returned quantity; source-site members only.',
   })
   binCode!: string | null;
+
+  @ApiPropertyOptional({
+    description: 'CHANGED only: the quantity before the edit.',
+  })
+  previousQuantity?: string;
+}
+
+export class StockTransferHistoryRelatedDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ example: 'TR-2030-0002' })
+  number!: string;
 }
 
 export class StockTransferHistoryEventDto {
@@ -281,6 +294,10 @@ export class StockTransferHistoryEventDto {
       'RETURN_BLOCKED',
       'RETURNED',
       'LOST',
+      'CHANGED',
+      'REMAINDER_LATER',
+      'REMAINDER_DROPPED',
+      'FOLLOW_UP_OF',
     ],
   })
   kind!: string;
@@ -301,4 +318,13 @@ export class StockTransferHistoryEventDto {
 
   @ApiProperty({ type: [StockTransferHistoryLineDto] })
   lines!: StockTransferHistoryLineDto[];
+
+  @ApiPropertyOptional({
+    enum: ['note', 'neededBy', 'workshopOrder'],
+    isArray: true,
+  })
+  changedFields?: string[];
+
+  @ApiPropertyOptional({ type: StockTransferHistoryRelatedDto })
+  relatedTransfer?: StockTransferHistoryRelatedDto;
 }

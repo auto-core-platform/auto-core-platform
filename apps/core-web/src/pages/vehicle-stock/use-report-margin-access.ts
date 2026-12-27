@@ -3,7 +3,7 @@ import { canViewVehicleStockMargin } from '@/features/actions/action-role-predic
 
 type ReportTab = 'age' | 'margin'
 
-/** The margin report needs `vehicle_stock.cost.read`: without it a shared `?tab=margin` link falls back to the age report. */
+/** The margin report needs `vehicle_stock.report.margin`: without it a shared `?tab=margin` link falls back to the age report. */
 export function useReportMarginAccess(requestedTab: ReportTab): { canViewMargin: boolean; tab: ReportTab } {
   const canViewMargin = canViewVehicleStockMargin(useAccess())
   return { canViewMargin, tab: canViewMargin ? requestedTab : 'age' }

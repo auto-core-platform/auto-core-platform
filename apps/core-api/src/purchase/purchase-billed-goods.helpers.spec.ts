@@ -29,12 +29,14 @@ const line = (
 
 const item = (
   received: number,
-  invoiced: number,
+  billedByOthers = 0,
   status: DifferenceOrderItem['purchase_order']['status'] = 'PARTIAL',
 ): DifferenceOrderItem => ({
   id: 'item',
   quantity_received: d(received),
-  quantity_invoiced: d(invoiced),
+  purchase_invoice_lines: billedByOthers
+    ? [{ quantity: d(billedByOthers) }]
+    : [],
   unit_cost: d(10),
   purchase_order: { status },
 });
@@ -54,7 +56,7 @@ describe('billed goods (AUT-4594)', () => {
   it('finds the quantity not delivered and the price above the order', () => {
     const [difference] = findBillDifferences(
       [line('a', 10, 11)],
-      items(item(6, 10)),
+      items(item(6)),
     );
 
     expect(difference.shortageQuantity.toString()).toBe('4');
@@ -66,39 +68,54 @@ describe('billed goods (AUT-4594)', () => {
     expect(
       findBillDifferences(
         [line('a', 6, 9), line('free', 1, 5, null)],
-        items(item(6, 6)),
+        items(item(6)),
       ),
     ).toEqual([]);
   });
 
   it('does not compare the bill price with an estimated cost', () => {
-    const estimated = { ...item(10, 10), cost_estimated: true };
+    const estimated = { ...item(10), cost_estimated: true };
 
     expect(findBillDifferences([line('a', 10, 11)], items(estimated))).toEqual(
       [],
     );
   });
 
-  it('does not count what another bill already billed as delivered', () => {
-    const [difference] = findBillDifferences(
-      [line('a', 4)],
-      items(item(6, 10)),
-    );
+  it('does not count what another posted or paid bill already billed as delivered', () => {
+    const [difference] = findBillDifferences([line('a', 4)], items(item(6, 6)));
 
     expect(difference.shortageQuantity.toString()).toBe('4');
+  });
+
+  it('counts its own lines only while no other bill is posted (AUT-4717)', () => {
+    // `quantity_invoiced` also holds other drafts, so it must not be read.
+    const delivered = { ...item(10), quantity_invoiced: d(30) };
+
+    expect(findBillDifferences([line('a', 10)], items(delivered))).toEqual([]);
+  });
+
+  it('gives back the complained pieces another bill released (AUT-4717)', () => {
+    const released = {
+      ...item(6),
+      purchase_invoice_lines: [{ quantity: d(10), released_quantity: d(4) }],
+    };
+
+    expect(findBillDifferences([line('a', 4)], items(released))[0]).toEqual(
+      expect.objectContaining({ shortageQuantity: d(4) }),
+    );
   });
 
   it('refuses a missing choice, and "goods follow" on a closed order', () => {
     expect(
       codeOf(() =>
-        resolveDifferenceChoices([line('a', 10)], items(item(6, 10)), []),
+        resolveDifferenceChoices([line('a', 10)], items(item(6)), []),
       ),
     ).toBe('PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED');
     expect(
       codeOf(() =>
         resolveDifferenceChoices(
           [line('a', 10)],
-          items(item(6, 10, 'CANCELLED')),
+          items(item(6, 0, 'CANCELLED')),
           [{ purchaseOrderItemId: 'item', shortageChoice: 'GOODS_FOLLOW' }],
         ),
       ),
@@ -108,7 +125,7 @@ describe('billed goods (AUT-4594)', () => {
   it('puts the shortage on the last lines and expects the gross credit of a complaint', () => {
     const updates = resolveDifferenceChoices(
       [line('a', 5, 11), line('b', 5, 11)],
-      items(item(4, 10)),
+      items(item(4)),
       [
         {
           purchaseOrderItemId: 'item',
@@ -132,11 +149,9 @@ describe('billed goods (AUT-4594)', () => {
   });
 
   it('expects no credit while the goods follow at the ordered price', () => {
-    const [update] = resolveDifferenceChoices(
-      [line('a', 10)],
-      items(item(6, 10)),
-      [{ purchaseOrderItemId: 'item', shortageChoice: 'GOODS_FOLLOW' }],
-    );
+    const [update] = resolveDifferenceChoices([line('a', 10)], items(item(6)), [
+      { purchaseOrderItemId: 'item', shortageChoice: 'GOODS_FOLLOW' },
+    ]);
 
     expect(update.data.expected_credit.toString()).toBe('0');
     expect(update.data.price_choice).toBeNull();
@@ -194,10 +209,7 @@ describe('billed goods (AUT-4594)', () => {
         {
           ...line('a', 10),
           shortage_quantity: d(4),
-          purchase_order_item: {
-            ...item(6, 10),
-            purchase_invoice_lines: [{ quantity: d(10) }],
-          },
+          purchase_order_item: item(6, status === 'DRAFT' ? 0 : 10),
         },
       ],
     });
@@ -206,11 +218,12 @@ describe('billed goods (AUT-4594)', () => {
     expect(draft.differences).toEqual([
       expect.objectContaining({ shortageQuantity: '4', priceExcess: '0.00' }),
     ]);
-    expect(draft.lines[0].missing_quantity).toBe('4');
     expect(draft.lines[0].purchase_order_item).not.toHaveProperty(
       'purchase_invoice_lines',
     );
     expect(draft).not.toHaveProperty('vendorCreditNotes');
-    expect(toBilledGoodsDetail(invoice('POSTED')).differences).toEqual([]);
+    const posted = toBilledGoodsDetail(invoice('POSTED'));
+    expect(posted.differences).toEqual([]);
+    expect(posted.lines[0].missing_quantity).toBe('4');
   });
 });
