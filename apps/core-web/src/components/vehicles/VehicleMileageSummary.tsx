@@ -29,6 +29,8 @@ export function VehicleMileageLine({ reading }: { reading: VehicleMileageReading
 /** Current mileage with date and origin, for the vehicle file and the quick view. */
 export function VehicleMileageSummary({ reading }: { reading: VehicleMileageReading | null | undefined }) {
   const { t } = useTranslation('vehicles')
+  // Undefined: a cached vehicle without the detail-only field, until the refetch brings it.
+  if (reading === undefined) return <span className='text-muted-foreground'>{t('detail.mileage.loading')}</span>
   if (!reading) return <span className='text-muted-foreground'>{t('detail.mileage.none')}</span>
   return <VehicleMileageLine reading={reading} />
 }

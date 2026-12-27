@@ -5605,7 +5605,7 @@ enum PickerlNoConsentReason {
   MARKETING_CALL_WITHOUT_CONSENT
 }
 
-/// Retention class: OPERATIONAL. Included in customer erasure cleanup.
+/// Retention class: OPERATIONAL. Belongs to the vehicle and is removed with it.
 /// AUT-3636: odometer readings typed in the vehicle file; order and loaner readings stay on their own rows.
 model VehicleMileageEntry {
   id          String   @id @default(uuid())
@@ -5620,6 +5620,7 @@ model VehicleMileageEntry {
   @@map("vehicle_mileage_entries")
 }
 
+/// Retention class: OPERATIONAL. Included in customer erasure cleanup.
 model PickerlContactLog {
   id                String                  @id @default(uuid())
   tenant_id         String
@@ -7876,6 +7877,8 @@ model WorkshopOrder {
 
   /// AUT-1815: null = not captured yet (phone-booked §57a, online request); the real intake records it.
   odometer                        Int?
+  /// AUT-3636: when `odometer` was last read; set by a DB trigger on every write path, never by the app.
+  odometer_recorded_at            DateTime?
   fuel_level                      Int? // 0-100
   reported_issue                  String?
   /// AUT-1938: null = nobody set a priority (no badge).

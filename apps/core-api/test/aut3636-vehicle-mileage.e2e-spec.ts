@@ -9,6 +9,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  resolveTestMainSiteId,
 } from './tenant-test-utils.js';
 
 describe('Vehicle mileage (e2e, AUT-3636)', () => {
@@ -77,6 +78,61 @@ describe('Vehicle mileage (e2e, AUT-3636)', () => {
       .set('Authorization', admin)
       .expect(200);
     expect(detail.body.mileage_reading).toEqual(body.current);
+  });
+
+  it('WHEN the order is edited after a correction THEN its reading keeps date and place', async () => {
+    const prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        type: 'PRIVATE',
+        first_name: 'Werkstatt',
+        last_name: 'Kunde',
+      },
+    });
+    const car = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customer.id,
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+      },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: await resolveTestMainSiteId(basePrisma, tenantId),
+        customer_id: customer.id,
+        vehicle_id: car.id,
+        order_number: 'WO-AUT3636',
+        odometer: 1125000,
+        fuel_level: 50,
+        status: 'INTAKE',
+      },
+    });
+    const carUrl = `/api/vehicles/${car.id}/mileage`;
+    const history = async () =>
+      (
+        await request(app.getHttpServer())
+          .get(carUrl)
+          .set('Authorization', admin)
+          .expect(200)
+      ).body.history as { mileage: number; recordedAt: string }[];
+    await request(app.getHttpServer())
+      .post(carUrl)
+      .set('Authorization', admin)
+      .send({ mileage: 112500 })
+      .expect(201);
+    const before = await history();
+
+    await prisma.workshopOrder.update({
+      where: { id: order.id },
+      data: { notes: 'Handed over' },
+    });
+
+    expect(before.map((entry) => entry.mileage)).toEqual([112500, 1125000]);
+    expect(await history()).toEqual(before);
   });
 
   it('WHEN another tenant asks THEN the vehicle is not found', async () => {

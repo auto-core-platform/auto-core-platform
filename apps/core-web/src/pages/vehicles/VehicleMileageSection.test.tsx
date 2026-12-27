@@ -120,6 +120,14 @@ describe('VehicleMileageSection (AUT-3636)', () => {
     expect(screen.queryByRole('button', { name: 'Frühere Stände' })).not.toBeInTheDocument()
   })
 
+  it('does not claim "not recorded" while the reading is not loaded yet', () => {
+    serve(filled)
+    renderWith(<VehiclePeekContent vehicle={{ id: 'v1', year: 2019 } as Vehicle} t={i18n.getFixedT('de', 'vehicles')} />)
+
+    expect(screen.getByText('Wird geladen…')).toBeInTheDocument()
+    expect(screen.queryByText('Noch nicht erfasst')).not.toBeInTheDocument()
+  })
+
   it('shows the load error of the earlier readings', async () => {
     serve('error')
     renderSection()

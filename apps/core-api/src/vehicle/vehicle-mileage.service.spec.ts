@@ -17,7 +17,9 @@ function setup(mileage: number | null | 'missing') {
         {
           odometer: 112500,
           order_number: 'WO-2026-0071',
-          updatedAt: new Date('2026-03-20T08:00:00.000Z'),
+          odometer_recorded_at: new Date('2026-03-20T08:00:00.000Z'),
+          // A later edit of the order (handover) must not move the reading.
+          updatedAt: new Date('2026-03-27T08:00:00.000Z'),
         },
       ]),
     },

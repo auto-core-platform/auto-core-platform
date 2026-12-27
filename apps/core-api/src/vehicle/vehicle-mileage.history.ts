@@ -27,13 +27,21 @@ async function orderReadings(tx: Prisma.TransactionClient, scope: Scope) {
       vehicle_id: scope.vehicleId,
       odometer: { not: null },
     },
-    // updatedAt, not createdAt: the same date as "last known" at intake.
-    orderBy: { updatedAt: 'desc' },
+    orderBy: { odometer_recorded_at: 'desc' },
     take: HISTORY_LIMIT,
-    select: { odometer: true, order_number: true, updatedAt: true },
+    select: {
+      odometer: true,
+      order_number: true,
+      odometer_recorded_at: true,
+    },
   });
   return orders.flatMap((order) =>
-    reading(order.odometer, order.updatedAt, 'ORDER', order.order_number),
+    reading(
+      order.odometer,
+      order.odometer_recorded_at,
+      'ORDER',
+      order.order_number,
+    ),
   );
 }
 

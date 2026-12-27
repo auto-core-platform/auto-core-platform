@@ -29,11 +29,13 @@ export class LastOdometerResponseDto {
 
 /**
  * A reading typed in the vehicle file wins while it still is the value on the vehicle, i.e. no later
- * reading replaced it (AUT-3636: a typo correction must reach the intake).
+ * reading replaced it (AUT-3636: a typo correction must reach the intake). An order reading taken after it
+ * counts as later even when it left the vehicle value alone (signed Annahme, intake-value correction).
  */
 async function findStandingCorrection(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteId: string,
   vehicleId: string,
 ): Promise<LastOdometerResponseDto | null> {
   const entry = await tx.vehicleMileageEntry.findFirst({
@@ -48,14 +50,26 @@ async function findStandingCorrection(
     where: { id: vehicleId, tenant_id: tenantId },
     select: { mileage: true },
   });
-  return vehicle?.mileage === entry.mileage
-    ? {
+  if (vehicle?.mileage !== entry.mileage) {
+    return null;
+  }
+  const laterOrder = await tx.workshopOrder.findFirst({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      vehicle_id: vehicleId,
+      odometer_recorded_at: { gt: entry.recorded_at },
+    },
+    select: { id: true },
+  });
+  return laterOrder
+    ? null
+    : {
         odometer: entry.mileage,
         recordedAt: entry.recorded_at.toISOString(),
         orderNumber: null,
         source: 'VEHICLE',
-      }
-    : null;
+      };
 }
 
 /**
@@ -68,7 +82,12 @@ export async function findLastKnownOdometer(
   siteId: string,
   vehicleId: string,
 ): Promise<LastOdometerResponseDto> {
-  const corrected = await findStandingCorrection(tx, tenantId, vehicleId);
+  const corrected = await findStandingCorrection(
+    tx,
+    tenantId,
+    siteId,
+    vehicleId,
+  );
   if (corrected) {
     return corrected;
   }
