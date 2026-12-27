@@ -120,7 +120,8 @@
     "vehicleArrival": "Ankunftsprüfung",
     "transportDamages": "Transportschäden",
     "vehicleOrders": "Fahrzeugbestellungen",
-    "recapitulativeStatement": "Zusammenfassende Meldung"
+    "recapitulativeStatement": "Zusammenfassende Meldung",
+    "dunning": "Mahnwesen"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",

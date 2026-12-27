@@ -19,6 +19,7 @@ export function mapTenantMember(
     role: membership.role,
     isActive: membership.is_active,
     canCollectPayment: membership.can_collect_payment,
+    canApproveDunning: membership.can_approve_dunning,
     invitationStatus,
     createdAt: membership.createdAt,
     updatedAt: membership.updatedAt,

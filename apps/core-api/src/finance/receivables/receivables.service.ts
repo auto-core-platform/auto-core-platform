@@ -22,9 +22,11 @@ import {
   loadOpenBalances,
   withDisplay,
   type CustomerLabel,
+  type OpenBalance,
   type OpenItem,
   type ReceivablesQueryContext,
 } from './receivables-items.js';
+import { isDunningEnabled, loadDunningMarks } from './receivables-dunning.js';
 import {
   decodeKeyset,
   itemSortValue,
@@ -61,6 +63,7 @@ type Scope = {
   tenantId: string;
   activeSiteId: string;
   siteIds: string[];
+  dunning: boolean;
 };
 
 const money = (value: Prisma.Decimal): string => value.toFixed(2);
@@ -91,6 +94,12 @@ function toRowDto(item: OpenItem): ReceivableRowDto {
     overpayment: item.signedBalance.lt(0),
     customerCredit: money(Prisma.Decimal.max(0, item.signedBalance.negated())),
     payoutOpen: item.payoutOpen,
+    ...(item.dunning
+      ? {
+          dunningLevel: item.dunning.level,
+          dunningBlocked: item.dunning.blocked,
+        }
+      : {}),
   };
 }
 
@@ -149,6 +158,8 @@ function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
     dueTo: query.dueTo,
     customerType: query.customerType,
     search: query.search?.trim() || undefined,
+    dunningLevel: query.dunningLevel,
+    dunningBlocked: query.dunningBlocked || undefined,
   };
 }
 
@@ -187,9 +198,13 @@ export class ReceivablesService {
       if (!entity) throw new NotFoundException();
     }
     const activeSiteId = (await this.siteContext.findSiteId()) ?? '';
+    const dunning = await isDunningEnabled(this.prisma, tenantId);
+    const applied = dunning
+      ? filter
+      : { ...filter, dunningLevel: undefined, dunningBlocked: undefined };
     return {
-      scope: { tenantId, activeSiteId, siteIds },
-      context: { tenantId, siteIds, today: viennaToday(now), filter },
+      scope: { tenantId, activeSiteId, siteIds, dunning },
+      context: { tenantId, siteIds, today: viennaToday(now), filter: applied },
     };
   }
 
@@ -212,6 +227,23 @@ export class ReceivablesService {
       sortField,
       direction,
     };
+  }
+
+  /** Display rows; level and block only while dunning is on. */
+  private async rowItems(
+    scope: Scope,
+    today: string,
+    page: readonly OpenBalance[],
+  ): Promise<OpenItem[]> {
+    const items = await withDisplay(this.prisma, scope.tenantId, page);
+    if (!scope.dunning) return items;
+    const marks = await loadDunningMarks(
+      this.prisma,
+      scope.tenantId,
+      items,
+      today,
+    );
+    return items.map((item) => ({ ...item, dunning: marks.get(item.id) }));
   }
 
   async list(
@@ -249,7 +281,7 @@ export class ReceivablesService {
     } = splitPage(rows, limit, (last) =>
       nextCursor(binding, itemSortValue(sort, last), last.id),
     );
-    const items = await withDisplay(this.prisma, scope.tenantId, page);
+    const items = await this.rowItems(scope, context.today, page);
     return {
       data: items.map(toRowDto),
       meta: {

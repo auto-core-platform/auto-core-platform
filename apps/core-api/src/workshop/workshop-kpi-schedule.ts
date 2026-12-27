@@ -155,7 +155,11 @@ export function leaveMinutesByEmployeeDate(
         (leave.minutes_charged * day.minutes) / totalScheduledMinutes,
       );
       const key = `${leave.employee_id}:${day.siteId}:${day.date}`;
-      allocations.set(key, (allocations.get(key) ?? 0) + minutes);
+      // Sick leave inside vacation covers the same day twice: never more than the scheduled day.
+      allocations.set(
+        key,
+        Math.min(day.minutes, (allocations.get(key) ?? 0) + minutes),
+      );
     }
   }
   return allocations;

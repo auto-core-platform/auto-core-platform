@@ -84,12 +84,13 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
     return created.body.id as string;
   }
 
-  /** An order in work that holds a bay for the whole of today and tomorrow. */
+  /** An order in work that holds a bay from now until after `slotStart`, a time on the next open weekday. */
   async function runningOrder() {
     const orderId = await createOrder();
     const bayId = await createBay();
     const start = new Date(Date.now() - HOUR);
-    const end = new Date(Date.now() + DAY);
+    const slotStart = weekdayMorning(1);
+    const end = new Date(slotStart.getTime() + 2 * HOUR);
     await prisma.workshopOrder.update({
       where: { id: orderId },
       data: {
@@ -99,7 +100,7 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
         scheduled_end_at: end,
       },
     });
-    return { orderId, bayId, start, end };
+    return { orderId, bayId, start, slotStart, end };
   }
 
   const takeBody = {
@@ -172,11 +173,6 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
       where: { tenant_id: tenantId },
     });
     siteId = site.id;
-    // Slots here start "in an hour": on any day of the week, also shortly before a Sunday.
-    await prisma.workshopOpeningHour.updateMany({
-      where: { site_id: siteId },
-      data: { is_closed: false },
-    });
     const customer = await prisma.customer.create({
       data: {
         address_street: 'Teststraße 1',
@@ -215,11 +211,11 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
   });
 
   it('frees the bay at once for another order and takes the car off the board', async () => {
-    const { orderId, bayId, end } = await runningOrder();
+    const { orderId, bayId, slotStart, end } = await runningOrder();
     const other = await createOrder();
     const slot = {
       bayId,
-      scheduledStartAt: new Date(Date.now() + HOUR).toISOString(),
+      scheduledStartAt: slotStart.toISOString(),
       scheduledEndAt: end.toISOString(),
     };
     await api()
@@ -483,7 +479,7 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
       .set(auth())
       .send({
         bayId: taken.bayId,
-        scheduledStartAt: new Date(Date.now() + HOUR).toISOString(),
+        scheduledStartAt: taken.slotStart.toISOString(),
         scheduledEndAt: taken.end.toISOString(),
       })
       .expect(200);

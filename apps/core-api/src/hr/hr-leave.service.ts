@@ -43,6 +43,7 @@ import {
   recordLeaveRequestedOutboxInTx,
   toLeaveNoticeDto,
 } from './hr-leave-notices.helper.js';
+import { sickOnVacationFilter } from './hr-leave-sick.helpers.js';
 import type {
   CreateLeaveBookingInput,
   LeaveBalanceAdjustmentInput,
@@ -258,12 +259,7 @@ export class HrLeaveService {
     this.identityService.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
 
-    const employee = await this.prisma.employee.findFirst({
-      where: { id: dto.employeeId, tenant_id: tenantId },
-    });
-    if (!employee) {
-      throw new NotFoundException(`Employee ${dto.employeeId} not found`);
-    }
+    const employee = await this.requireEmployee(tenantId, dto.employeeId);
 
     const createdByUserId = await this.resolvePostgresUserId();
 
@@ -626,6 +622,10 @@ export class HrLeaveService {
         existing.employee_id,
         range,
         existing.id,
+        // A new type is a new booking on these days: it may not share them with the counterpart.
+        leaveType === existing.leave_type
+          ? sickOnVacationFilter(existing)
+          : undefined,
       );
 
       if (deductsFromBalance(leaveType)) {
@@ -1114,12 +1114,13 @@ export class HrLeaveService {
    * given range. When excludeId is provided that booking is excluded from
    * the check (used during updates).
    */
-  private async assertNoOverlap(
+  async assertNoOverlap(
     db: LeaveDb,
     tenantId: string,
     employeeId: string,
-    range: ValidatedDateRange,
+    range: Pick<ValidatedDateRange, 'startOnDate' | 'endOnDate'>,
     excludeId?: string,
+    filter?: Prisma.LeaveRequestWhereInput,
   ): Promise<void> {
     const overlapping = await db.leaveRequest.findFirst({
       where: {
@@ -1129,6 +1130,7 @@ export class HrLeaveService {
         ...(excludeId && { id: { not: excludeId } }),
         start_on: { lte: range.endOnDate },
         end_on: { gte: range.startOnDate },
+        ...filter,
       },
     });
     if (overlapping) {
@@ -1139,6 +1141,50 @@ export class HrLeaveService {
         endOn: formatUtcDateOnly(overlapping.end_on),
       });
     }
+  }
+
+  /** The employee of this tenant, or 404. */
+  async requireEmployee(tenantId: string, employeeId: string) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: employeeId, tenant_id: tenantId },
+    });
+    if (!employee) {
+      throw new NotFoundException(`Employee ${employeeId} not found`);
+    }
+    return employee;
+  }
+
+  /** Throws 409 unless the remaining leave of the year covers the minutes. */
+  async assertVacationCovered(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      employeeId: string;
+      year: number;
+      minutes: number;
+    },
+  ): Promise<void> {
+    const { tenantId, employeeId, year, minutes } = input;
+    const employee = await tx.employee.findFirstOrThrow({
+      where: { id: employeeId, tenant_id: tenantId },
+      select: { annual_leave_minutes: true, hired_on: true },
+    });
+    const balance = await this.getOrUpsertBalance(
+      tx,
+      tenantId,
+      employeeId,
+      year,
+      employee.annual_leave_minutes,
+    );
+    const country = await loadLeaveCountry(this.prisma, tenantId);
+    await this.assertSufficientBalance(
+      tx,
+      tenantId,
+      employeeId,
+      year,
+      entitledBalance(balance, employee.hired_on, year, country),
+      minutes,
+    );
   }
 
   /**
@@ -1378,7 +1424,7 @@ export class HrLeaveService {
     return employee?.id ?? null;
   }
 
-  private async resolvePostgresUserId(): Promise<string | null> {
+  async resolvePostgresUserId(): Promise<string | null> {
     const user = this.tenantContext.getAuthenticatedUser();
     if (!user?.userId && !user?.email) {
       return null;

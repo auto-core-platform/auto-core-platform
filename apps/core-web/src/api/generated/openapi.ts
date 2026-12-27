@@ -3570,6 +3570,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/approvals/{approvalId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DunningApprovalController_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dunning/notices": {
         parameters: {
             query?: never;
@@ -4570,7 +4586,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DunningBlockController_getCustomerBlock"];
         put: operations["DunningBlockController_setCustomerBlock"];
         post?: never;
         delete: operations["DunningBlockController_clearCustomerBlock"];
@@ -4586,7 +4602,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DunningBlockController_getInvoiceBlock"];
         put: operations["DunningBlockController_setInvoiceBlock"];
         post?: never;
         delete: operations["DunningBlockController_clearInvoiceBlock"];
@@ -11348,6 +11364,40 @@ export interface paths {
         put?: never;
         /** Book leave for an employee (OWNER/ADMIN only) */
         post: operations["HrController_createEmployeeLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/sick-interruption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book sick leave during booked vacation in one step (OWNER/ADMIN only) */
+        post: operations["HrController_createSickInterruption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/sick-interruption/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a sick interruption (OWNER/ADMIN only) */
+        post: operations["HrController_undoSickInterruption"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21016,6 +21066,9 @@ export interface components {
             /** @description Approved positions left out because they changed meanwhile. */
             dropped: components["schemas"]["DunningDroppedPositionDto"][];
         };
+        CancelDunningNoticeDto: {
+            reason: string;
+        };
         DunningNoticeRecordDto: {
             id: string;
             /** @description MA-YYYY-NNNN. */
@@ -21035,6 +21088,8 @@ export interface components {
             /** @description Outstanding plus fee. */
             total: string;
             positions: components["schemas"]["DunningNoticePositionDto"][];
+            /** @description As printed on the letter. */
+            customerName: string;
             /** @enum {string} */
             status: "APPROVED" | "SENT" | "CANCELLED";
             /** Format: date-time */
@@ -21048,9 +21103,6 @@ export interface components {
         SendDunningNoticeDto: {
             /** @enum {string} */
             channel: "POST" | "IN_PERSON" | "EXTERNAL_EMAIL" | "ACP_EMAIL";
-        };
-        CancelDunningNoticeDto: {
-            reason: string;
         };
         DunningNoticePdfDto: {
             noticeId: string;
@@ -21105,6 +21157,10 @@ export interface components {
             customerCredit: string;
             /** @description A cancelled order: this customer credit still has to be paid back. */
             payoutOpen: boolean;
+            /** @description Level of the last sent notice (0 = none); only while dunning is on. */
+            dunningLevel?: number;
+            /** @description Invoice or customer block is active; only while dunning is on. */
+            dunningBlocked?: boolean;
         };
         ReceivablesListMetaDto: {
             nextCursor: string | null;
@@ -22478,16 +22534,16 @@ export interface components {
         };
         /** @enum {string} */
         DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
-        SetDunningBlockDto: {
-            reason?: components["schemas"]["DunningBlockReason"];
-            /** @description Block ends after this calendar day (YYYY-MM-DD). */
-            blockUntil?: Record<string, never> | null;
-        };
         DunningBlockStateDto: {
             blocked: boolean;
             reason: components["schemas"]["DunningBlockReason"] | null;
             /** @description YYYY-MM-DD */
-            blockUntil: Record<string, never> | null;
+            blockUntil: string | null;
+        };
+        SetDunningBlockDto: {
+            reason?: components["schemas"]["DunningBlockReason"];
+            /** @description Block ends after this calendar day (YYYY-MM-DD). */
+            blockUntil?: string | null;
         };
         CreateBrandDto: {
             name: string;
@@ -31334,6 +31390,39 @@ export interface components {
              */
             leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
         };
+        SickInterruptionDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @example 2026-12-29
+             */
+            startOn: string;
+            /**
+             * Format: date
+             * @example 2026-12-30
+             */
+            endOn: string;
+            /** @description True: the sick days are given back and the vacation is split around them. False: the vacation stays charged. */
+            creditVacation: boolean;
+            note?: string;
+        };
+        SickInterruptionUndoDto: {
+            sickLeaveIds: string[];
+            /** @description Vacations that were split */
+            replacedLeaveIds: string[];
+            /** @description Remaining vacation parts */
+            createdLeaveIds: string[];
+        };
+        SickInterruptionResponseDto: {
+            sickLeave: components["schemas"]["LeaveRequestResponseDto"];
+            /**
+             * @description Vacation minutes given back
+             * @example 1020
+             */
+            creditedMinutes: number;
+            undo: components["schemas"]["SickInterruptionUndoDto"];
+        };
         LeaveSettingsDto: {
             /** @description Self-booked leave needs OWNER/ADMIN approval */
             requiresApproval: boolean;
@@ -31797,6 +31886,7 @@ export interface components {
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
             canCollectPayment: boolean;
+            canApproveDunning: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -31836,6 +31926,7 @@ export interface components {
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
             canCollectPayment: boolean;
+            canApproveDunning: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -31858,6 +31949,8 @@ export interface components {
             isActive?: boolean;
             /** @description Right to collect cash and card payments; only kept for SALES members. */
             canCollectPayment?: boolean;
+            /** @description Right to approve dunning notices; only kept for ACCOUNTING members. */
+            canApproveDunning?: boolean;
         };
         BayResponseDto: {
             /** Format: uuid */
@@ -43077,11 +43170,39 @@ export interface operations {
             };
         };
     };
+    DunningApprovalController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDunningNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticeRecordDto"][];
+                };
+            };
+        };
+    };
     DunningNoticeStatusController_history: {
         parameters: {
             query?: {
+                /** @description Without customerId, invoiceId or recent=true: 400. */
                 customerId?: string;
                 invoiceId?: string;
+                /** @description Latest notices of all customers (work list of the page). */
+                recent?: "true";
             };
             header?: never;
             path?: never;
@@ -43202,6 +43323,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -43240,6 +43365,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -43276,6 +43405,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -43394,6 +43527,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -44813,6 +44950,27 @@ export interface operations {
             };
         };
     };
+    DunningBlockController_getCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
     DunningBlockController_setCustomerBlock: {
         parameters: {
             query?: never;
@@ -44844,6 +45002,27 @@ export interface operations {
             header?: never;
             path: {
                 customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_getInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
             };
             cookie?: never;
         };
@@ -57527,6 +57706,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LeaveRequestResponseDto"];
                 };
+            };
+        };
+    };
+    HrController_createSickInterruption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SickInterruptionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SickInterruptionResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_undoSickInterruption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SickInterruptionUndoDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
