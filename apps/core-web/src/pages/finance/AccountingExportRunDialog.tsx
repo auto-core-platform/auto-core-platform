@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Download, Loader2, Play } from 'lucide-react'
 import { OverlapDialogChanges } from '@/components/settings/accounting-export-changes'
 import { AccountingExportPreviewCard } from '@/components/settings/accounting-export-preview-card'
-import { exportTargetLabel, RZL_PROFILE_CODE } from '@/components/settings/accounting-export-target-label'
-import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
+import { exportTargetLabel } from '@/components/settings/accounting-export-target-label'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Button } from '@/components/ui/button'
 import {
@@ -61,7 +60,6 @@ function RunPreview({ run, scope, onClose }: { run: ExportRun; scope: Accounting
   }
   return (
     <div className="min-w-0 space-y-3">
-      {preview.profileCode === RZL_PROFILE_CODE ? <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" /> : null}
       <AccountingExportPreviewCard
         preview={preview}
         scope={scope}

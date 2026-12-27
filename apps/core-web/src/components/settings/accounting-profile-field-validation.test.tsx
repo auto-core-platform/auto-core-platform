@@ -112,7 +112,7 @@ beforeEach(() => {
     version: 1,
     is_enabled: false,
     profile_code: 'ACP-RZL-AT-EUR-1',
-    format_version: 'RZL-FIBU-IMPORT-ACP-DRAFT-1',
+    format_version: 'RZL-FIBU-IMPORT-EURO-1',
     chart: 'UGB',
     account_length: 4,
     advisor_number: null,

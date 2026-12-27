@@ -26,6 +26,8 @@ export class InventoryCountLineResponseDto {
   @ApiProperty() catalogItemId!: string;
   @ApiProperty() sku!: string;
   @ApiProperty() itemName!: string;
+  @ApiProperty({ description: 'Unit of the catalog item (pcs, l, ...).' })
+  unit!: string;
   @ApiPropertyOptional({ type: String, nullable: true }) ean!: string | null;
   @ApiProperty({ type: [String] }) oemNormalized!: string[];
   @ApiProperty() locationId!: string;

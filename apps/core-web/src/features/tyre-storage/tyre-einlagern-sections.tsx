@@ -192,7 +192,7 @@ type StorageSectionProps = {
   /** Value of a known set: preselected until another one is picked. */
   storedRimType?: TyreSet['rimType']
   /** Season the set was last billed for: the fee is offered while it differs from the current one. */
-  billedPeriod?: string | null
+  feeOpen?: boolean
   bin: BinOccupancyGate
 }
 
@@ -200,9 +200,9 @@ function locationLabel(location: StorageLocation): string {
   return location.name && location.name !== location.code ? `${location.name} · ${location.code}` : location.code
 }
 
-export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, billedPeriod, bin, storedRimType }: StorageSectionProps) {
+export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, feeOpen, bin, storedRimType }: StorageSectionProps) {
   const { t } = useTranslation('inventory')
-  const { feeCents } = useStorageFeeChoice(true, draft.workshopOrderId, billedPeriod, draft.billStorageFee)
+  const { feeCents } = useStorageFeeChoice(true, draft.workshopOrderId, feeOpen, draft.billStorageFee)
   const noRack = showErrors && !draft.locationId ? t('tyreStorage.einlagern.errors.rack') : null
   return (
     <>
@@ -276,7 +276,7 @@ export function EinlagernSections(props: SectionsProps) {
       </EinlagernSection>
       <EinlagernSection id="storage" active={step === 'storage'}>
         <StorageSectionFields draft={draft} update={update} hydrate={hydrate} locations={props.locations}
-          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} billedPeriod={existing?.storageFeePeriod} storedRimType={existing?.rimType} bin={props.bin} />
+          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} feeOpen={existing?.storageFeeOpen} storedRimType={existing?.rimType} bin={props.bin} />
       </EinlagernSection>
     </>
   )

@@ -2588,7 +2588,7 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
     await countedAtField.fill(localInput)
 
     const lines = page.getByTestId('inventory-count-line')
-    await lines.nth(0).locator('input[type="number"]').fill('48')
+    await lines.nth(0).locator('input[data-count-quantity]').fill('48')
     await lines.nth(0).getByRole('button', { name: T.detail.enter, exact: true }).click()
 
     await expect(lines.nth(0).getByTestId('inventory-count-difference')).toHaveText('0')
@@ -2596,7 +2596,7 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
     await expect(lines.nth(0).getByTestId('inventory-count-moved-between')).toContainText('-1')
 
     // Second line uses the same session counted-at without re-entering it.
-    await lines.nth(1).locator('input[type="number"]').fill('10')
+    await lines.nth(1).locator('input[data-count-quantity]').fill('10')
     await lines.nth(1).getByRole('button', { name: T.detail.enter, exact: true }).click()
     await expect(lines.nth(1).getByTestId('inventory-count-difference')).toHaveText('0')
 
@@ -2670,7 +2670,7 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
     await expect(page.getByTestId('inventory-count-counted-at-error')).toBeVisible()
 
     const firstLine = page.getByTestId('inventory-count-line').first()
-    await firstLine.locator('input[type="number"]').fill('10')
+    await firstLine.locator('input[data-count-quantity]').fill('10')
     await firstLine.getByRole('button', { name: T.detail.enter, exact: true }).click()
     await expect(page.getByText('Der Zählzeitpunkt muss zwischen dem Öffnen der Inventur und jetzt liegen.')).toBeVisible()
     await attach(page, testInfo, 'inventory-count-counted-at-error-de-1280')

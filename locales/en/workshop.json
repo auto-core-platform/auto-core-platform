@@ -1,4 +1,8 @@
 {
+  "orderPriorityBadge": {
+    "URGENT": "Urgent",
+    "HIGH": "High"
+  },
   "taskPayer": {
     "change": "Change payer",
     "label": "Payer",
@@ -351,7 +355,8 @@
         "dateAt": "{{date}}, {{time}}",
         "readyByTime": "Ready by {{time}}",
         "readyByTimeOverdue": "Ready by {{time}} – overdue",
-        "readyByDateTime": "Ready by {{date}}, {{time}}"
+        "readyByDateTime": "Ready by {{date}}, {{time}}",
+        "readyByDateTimeOverdue": "Ready by {{date}}, {{time}} – overdue"
       },
       "scanLabel": "Scan label",
       "leaveLink": "My leave",
