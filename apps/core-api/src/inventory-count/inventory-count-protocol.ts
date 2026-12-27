@@ -79,28 +79,44 @@ function valueOf(quantity: Decimal | null, value: ProtocolValue | null) {
   return quantity && value ? cents(quantity.mul(value.unitValue)) : null;
 }
 
-function protocolLine(line: ProtocolLineInput): ProtocolLine {
+const text = (value: Decimal | null | undefined) => value?.toString() ?? null;
+
+function valueFields(line: ProtocolLineInput) {
+  const money = (quantity: Decimal | null) =>
+    valueOf(quantity, line.value)?.toFixed(2) ?? null;
+  return {
+    unitValue: text(line.value?.unitValue),
+    valueSource: line.value?.valueSource ?? null,
+    stockValue: money(line.countedQty),
+    differenceValue: money(line.difference),
+  };
+}
+
+function countFields(line: ProtocolLineInput) {
   const latest = line.entries[0];
   const countKind = countKindOf(line);
+  // Nobody counted an assumed 0: the person who completed the count is not its counter.
+  const counter = countKind === 'COUNTED' ? latest?.countedByName : null;
+  return {
+    countKind,
+    recount: recountOf(line),
+    countedByName: counter ?? null,
+    countedAt: latest?.countedAt.toISOString() ?? null,
+  };
+}
+
+function protocolLine(line: ProtocolLineInput): ProtocolLine {
   return {
     lineId: line.lineId,
     locationCode: line.locationCode,
     sku: line.sku,
     itemName: line.itemName,
     unit: line.unit,
-    expectedQty: line.expectedQty?.toString() ?? null,
-    countedQty: line.countedQty?.toString() ?? null,
-    difference: line.difference?.toString() ?? null,
-    unitValue: line.value?.unitValue.toString() ?? null,
-    valueSource: line.value?.valueSource ?? null,
-    stockValue: valueOf(line.countedQty, line.value)?.toFixed(2) ?? null,
-    differenceValue: valueOf(line.difference, line.value)?.toFixed(2) ?? null,
-    countKind,
-    recount: recountOf(line),
-    // Nobody counted an assumed 0: the person who completed the count is not its counter.
-    countedByName:
-      countKind === 'COUNTED' ? (latest?.countedByName ?? null) : null,
-    countedAt: latest?.countedAt.toISOString() ?? null,
+    expectedQty: text(line.expectedQty),
+    countedQty: text(line.countedQty),
+    difference: text(line.difference),
+    ...valueFields(line),
+    ...countFields(line),
   };
 }
 
