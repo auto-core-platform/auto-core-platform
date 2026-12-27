@@ -105921,6 +105921,10 @@
           "onboarding": {
             "$ref": "#/components/schemas/PlatformTenantOnboardingDto"
           },
+          "hasOwner": {
+            "type": "boolean",
+            "description": "An active member holds the OWNER role"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -105939,6 +105943,7 @@
           "publicApiWriteEnabled",
           "memberCount",
           "onboarding",
+          "hasOwner",
           "createdAt",
           "updatedAt"
         ]

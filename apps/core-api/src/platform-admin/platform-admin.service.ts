@@ -37,7 +37,7 @@ import {
   buildOnboarding,
   loadTenantOnboarding,
   NEW_TENANT_STEPS,
-  type PlatformTenantOnboarding,
+  type PlatformTenantSetup,
 } from './platform-tenant-onboarding.js';
 import {
   mapPlatformTenantHistoryEntry,
@@ -99,7 +99,7 @@ export class PlatformAdminService {
       this.systemPrisma.tenant.count({ where }),
     ]);
 
-    const onboarding = await loadTenantOnboarding(
+    const setups = await loadTenantOnboarding(
       this.systemPrisma,
       this.prisma,
       tenants.map((tenant) => tenant.id),
@@ -107,7 +107,7 @@ export class PlatformAdminService {
 
     return {
       data: tenants.map((tenant) =>
-        this.mapTenant(tenant, onboarding.get(tenant.id)),
+        this.mapTenant(tenant, setups.get(tenant.id)),
       ),
       meta: {
         total,
@@ -154,7 +154,10 @@ export class PlatformAdminService {
       });
 
       // A tenant that was just created has no members, legal entities, sites or customers yet.
-      return this.mapTenant(tenant, buildOnboarding(NEW_TENANT_STEPS));
+      return this.mapTenant(tenant, {
+        onboarding: buildOnboarding(NEW_TENANT_STEPS),
+        hasOwner: false,
+      });
     } catch (error) {
       throw await this.mapPersistenceError(error, dto.slug);
     }
@@ -319,7 +322,7 @@ export class PlatformAdminService {
 
       return this.mapTenant(
         updatedTenant,
-        await this.loadOnboardingFor(updatedTenant.id),
+        await this.loadSetupFor(updatedTenant.id),
       );
     } catch (error) {
       throw await this.mapPersistenceError(error, dto.slug, id);
@@ -454,7 +457,7 @@ export class PlatformAdminService {
     };
   }
 
-  private async loadOnboardingFor(tenantId: string) {
+  private async loadSetupFor(tenantId: string) {
     return (
       await loadTenantOnboarding(this.systemPrisma, this.prisma, [tenantId])
     ).get(tenantId);
@@ -462,7 +465,7 @@ export class PlatformAdminService {
 
   private mapTenant(
     tenant: PlatformTenantRecord,
-    onboarding: PlatformTenantOnboarding | undefined,
+    setup: PlatformTenantSetup | undefined,
   ) {
     return {
       id: tenant.id,
@@ -472,7 +475,8 @@ export class PlatformAdminService {
       customFieldsEnabled: tenant.custom_fields_enabled,
       publicApiWriteEnabled: tenant.public_api_write_enabled,
       memberCount: tenant._count.memberships,
-      onboarding,
+      onboarding: setup?.onboarding,
+      hasOwner: setup?.hasOwner,
       createdAt: tenant.created_at,
       updatedAt: tenant.updated_at,
     };

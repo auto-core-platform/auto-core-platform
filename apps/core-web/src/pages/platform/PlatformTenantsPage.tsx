@@ -50,6 +50,7 @@ import { TenantCharsLeft } from './TenantCharsLeft'
 import { TENANT_NAME_MAX_LENGTH } from './tenant-slug'
 import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
+import { OwnerMissingBadge } from './OwnerMissingBadge'
 import { TenantStatusFilter } from './TenantStatusFilter'
 import { useTenantList } from './useTenantList'
 
@@ -194,6 +195,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           <div>
             <div className='max-w-[70vw] truncate font-medium sm:max-w-md lg:max-w-xs' title={row.original.name} data-csv-part='name'>{row.original.name}</div>
             <div className='max-w-[70vw] truncate text-xs text-muted-foreground sm:max-w-md lg:max-w-xs' title={row.original.slug} data-csv-part='slug'>{row.original.slug}</div>
+            <OwnerMissingBadge tenant={row.original} />
           </div>
         ),
       },
@@ -244,9 +246,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     return <Navigate to='/dashboard' replace />
   }
 
-  const inviteFirstAdmin = async (tenantId: string, email: string) => {
+  const inviteOwner = async (tenantId: string, email: string) => {
     try {
-      const invite = await inviteMutation.mutateAsync({ id: tenantId, data: { email, role: 'ADMIN' } })
+      const invite = await inviteMutation.mutateAsync({ id: tenantId, data: { email, role: 'OWNER' } })
       toast.success(t('tenants.toast.created'))
       announceInvite(invite, t)
       setInviteResult(invite)
@@ -270,7 +272,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       setEditFormState(toEditFormState(created))
       setSheetOpen(true)
       if (adminEmail) {
-        await inviteFirstAdmin(created.id, adminEmail)
+        await inviteOwner(created.id, adminEmail)
       } else {
         toast.success(t('tenants.toast.created'))
       }
@@ -437,6 +439,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                 {t('tenants.editSheet.currentMembers', { count: detailTenant.memberCount })}
               </div>
+
+              <OwnerMissingBadge tenant={detailTenant} />
 
               <OnboardingChecklist onboarding={detailTenant.onboarding} />
 

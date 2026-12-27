@@ -23,6 +23,7 @@ const platformTenantsResult = {
         slug: 'north-branch',
         isActive: true,
         memberCount: 7,
+        hasOwner: true,
         onboarding: {
           steps: { adminInvited: true, legalEntity: true, site: false, financeSettings: false, firstData: false },
           doneCount: 2,
@@ -329,6 +330,7 @@ describe('PlatformTenantsPage', () => {
       name: 'South Branch',
       slug: 'south-branch',
       memberCount: 0,
+      hasOwner: false,
     })
     inviteMutateAsync.mockResolvedValue({
       tenantId: 'tenant-2',
@@ -358,7 +360,7 @@ describe('PlatformTenantsPage', () => {
     await waitFor(() =>
       expect(inviteMutateAsync).toHaveBeenCalledWith({
         id: 'tenant-2',
-        data: { email: 'chef@example.com', role: 'ADMIN' },
+        data: { email: 'chef@example.com', role: 'OWNER' },
       }),
     )
     expect(await screen.findByText(dePlatform.tenants.editSheet.title)).toBeInTheDocument()
@@ -465,6 +467,37 @@ describe('PlatformTenantsPage', () => {
     const deactivate = screen.getByRole('button', { name: dePlatform.tenants.deactivate.button })
     if (locked) expect(deactivate).toBeDisabled()
     else expect(deactivate).toBeEnabled()
+  })
+})
+
+describe('owner missing hint (AUT-3230)', () => {
+  const ownerless = {
+    ...platformTenantsResult,
+    data: { ...platformTenantsResult.data, data: [{ ...platformTenantsResult.data.data[0], hasOwner: false }] },
+  }
+  afterEach(() => {
+    vi.mocked(usePlatformTenants).mockReturnValue(platformTenantsResult as unknown as ReturnType<typeof usePlatformTenants>)
+  })
+
+  it('shows Inhaber fehlt in the list and the detail of a tenant without an owner', () => {
+    vi.mocked(usePlatformTenants).mockReturnValue(ownerless as unknown as ReturnType<typeof usePlatformTenants>)
+    renderAsSuperAdmin()
+    expect(screen.getByText(dePlatform.tenants.ownerMissing)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('North Branch'))
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).getByText(dePlatform.tenants.ownerMissing)).toBeInTheDocument()
+    expect(within(sheet).getByRole('combobox', { name: dePlatform.tenants.invite.role })).toHaveTextContent(
+      dePlatform.tenants.invite.roleOwner,
+    )
+  })
+
+  it('shows no hint and preselects Admin once the tenant has an owner', () => {
+    renderAsSuperAdmin()
+    fireEvent.click(screen.getByText('North Branch'))
+    expect(screen.queryByText(dePlatform.tenants.ownerMissing)).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: dePlatform.tenants.invite.role })).toHaveTextContent(
+      dePlatform.tenants.invite.roleAdmin,
+    )
   })
 })
 

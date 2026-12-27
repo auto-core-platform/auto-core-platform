@@ -33141,6 +33141,8 @@ export interface components {
             publicApiWriteEnabled: boolean;
             memberCount: number;
             onboarding: components["schemas"]["PlatformTenantOnboardingDto"];
+            /** @description An active member holds the OWNER role */
+            hasOwner: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
