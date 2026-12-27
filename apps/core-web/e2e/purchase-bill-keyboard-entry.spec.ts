@@ -109,7 +109,7 @@ async function mockBillStack(page: Page) {
     route.fulfill(json({ duplicate: null, similar: null })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) => {
-    const sent = route.request().postDataJSON() as { vendorInvoiceNumber: string; invoiceDate: string }
+    const sent = route.request().postDataJSON() as { vendorInvoiceNumber: string; invoiceDate: string; documentTotal: number }
     const id = `bill-stack-${bills.size + 1}`
     const bill = createMockPurchaseBill({
       id,
@@ -118,6 +118,7 @@ async function mockBillStack(page: Page) {
       invoice_date: sent.invoiceDate,
       status: 'DRAFT',
       total_amount: '120.00',
+      document_total: String(sent.documentTotal),
       lines: [{ id: `${id}-line`, purchase_invoice_id: id, purchase_order_item_id: null, description: 'Fracht', quantity: '1', unit_price: '100', tax_rate: '20', line_total: '100' }],
     })
     bills.set(id, bill)
@@ -163,7 +164,8 @@ test.describe('Purchase bill stack by keyboard (AUT-3261)', () => {
       // Invoice date, due date (each with its calendar button), then the document total.
       for (let step = 0; step < 5; step += 1) await press('Tab')
       await expect(page.locator('#documentTotal')).toBeFocused()
-      await type('120')
+      // The second paper bill is 2 cents off, so its dialog offers the longer "round" label.
+      await type(index === 0 ? '120' : '120,02')
       for (let step = 0; step < 6 && !(await search.evaluate((el) => el === document.activeElement)); step += 1) {
         await press('Tab')
       }
@@ -179,7 +181,12 @@ test.describe('Purchase bill stack by keyboard (AUT-3261)', () => {
       await press('Control+Enter')
       const next = page.getByRole('button', { name: deFinance.purchaseBills.form.postAndNext })
       await expect(next).toBeEnabled()
-      if (index === 0) await shot(page, testInfo, 'bill-stack-post-and-next-de-1280')
+      if (index === 1) {
+        await expect(page.getByRole('button', { name: deFinance.purchaseBills.form.postRound })).toBeVisible()
+        const dialog = page.getByRole('alertdialog')
+        expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+        await shot(page, testInfo, 'bill-stack-round-and-next-dialog-de-1280')
+      }
       await press('Tab')
       await press('Tab')
       await expect(next).toBeFocused()
@@ -189,6 +196,7 @@ test.describe('Purchase bill stack by keyboard (AUT-3261)', () => {
     }
 
     await expect(vendorField).toBeFocused()
+    await shot(page, testInfo, 'bill-stack-next-empty-form-de-1280')
     expect(posted).toEqual(['RE-3261-1', 'RE-3261-2'])
     expect(errors.failedResponses).toEqual([])
     expect(errors.consoleErrors).toEqual([])

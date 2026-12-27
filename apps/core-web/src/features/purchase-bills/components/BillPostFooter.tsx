@@ -35,10 +35,11 @@ export function BillPostFooter({
   const block = checking ? 'checking' : decision.block
   const reason = block ? t(BLOCK_KEYS[block]) : null
   return (
-    <AlertDialogFooter className="gap-2">
+    <AlertDialogFooter className="gap-2 sm:items-start">
       <AlertDialogCancel className="min-h-11 sm:min-h-10">{t('actions.cancel')}</AlertDialogCancel>
-      <div className="flex flex-col gap-1 sm:items-end">
-        <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex min-w-0 flex-col gap-1 sm:items-end">
+        {/* Wraps: with the longer "round to document total" label the buttons do not fit in one row. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
           <AlertDialogAction
             className="min-h-11 sm:min-h-10"
             onClick={() => (decision.wrongBill ? onReturn(decision.reason.trim()) : onPost())}

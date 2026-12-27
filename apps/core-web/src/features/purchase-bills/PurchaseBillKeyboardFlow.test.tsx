@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
@@ -191,6 +192,8 @@ describe('Purchase bill keyboard flow (AUT-3261)', () => {
     const next = await screen.findByRole('button', { name: 'Buchen und nächste' })
     await waitFor(() => expect(next).toBeEnabled())
     await act(async () => fireEvent.click(next))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(post).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('where')).toHaveTextContent('/purchase-bills/bill-1')
   })
 
