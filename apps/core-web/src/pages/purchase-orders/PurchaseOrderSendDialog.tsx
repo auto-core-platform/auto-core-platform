@@ -34,34 +34,25 @@ function titleKey(po: PurchaseOrder) {
     : ("purchaseOrders.detail.send.titleChange" as const);
 }
 
-export function PurchaseOrderSendDialog({
-  open,
-  onOpenChange,
+/** The dialog's three requests; each one first lets the page save an open quantity. */
+function usePurchaseOrderSendActions({
   po,
+  recipient,
   beforeSend,
-  onMarkOnly,
+  onDone,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   po: PurchaseOrder;
-  /** Resolves `false` when the order must not go out, e.g. a quantity was not saved. */
+  recipient: string;
   beforeSend: () => Promise<boolean> | undefined;
-  onMarkOnly: () => void;
+  onDone: () => void;
 }) {
   const { t, i18n } = useTranslation("finance");
   const language: Language = i18n.language?.startsWith("en") ? "en" : "de";
-  const [recipient, setRecipient] = useState(po.vendor?.email ?? "");
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const send = useSendPurchaseOrder();
   const phone = useSupplierInformedByPhone();
   const isResend = po.status !== "DRAFT";
-  // AUT-4579: an order confirmed file by file cannot go out as one e-mail; only the phone note remains.
-  const perFile = useOrderFiles(po.id).data?.perFile === true;
-
-  useEffect(() => {
-    if (open) setRecipient(po.vendor?.email ?? "");
-  }, [open, po.vendor?.email]);
 
   const preview = async () => {
     setIsPreviewing(true);
@@ -94,7 +85,7 @@ export function PurchaseOrderSendDialog({
           ? t("purchaseOrders.detail.send.resent", { email })
           : t("purchaseOrders.detail.send.sent", { email }),
       );
-      onOpenChange(false);
+      onDone();
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("purchaseOrders.detail.send.sendFailed")));
     } finally {
@@ -107,11 +98,49 @@ export function PurchaseOrderSendDialog({
       if ((await beforeSend()) === false) return;
       await phone.mutateAsync(po.id);
       toast.success(t("purchaseOrders.detail.send.informed"));
-      onOpenChange(false);
+      onDone();
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("purchaseOrders.detail.send.sendFailed")));
     }
   };
+
+  return {
+    preview,
+    submit,
+    informByPhone,
+    isPreviewing,
+    isSubmitting,
+    isSending: send.isPending,
+    isInforming: phone.isPending,
+  };
+}
+
+export function PurchaseOrderSendDialog({
+  open,
+  onOpenChange,
+  po,
+  beforeSend,
+  onMarkOnly,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  po: PurchaseOrder;
+  /** Resolves `false` when the order must not go out, e.g. a quantity was not saved. */
+  beforeSend: () => Promise<boolean> | undefined;
+  onMarkOnly: () => void;
+}) {
+  const { t } = useTranslation("finance");
+  const [recipient, setRecipient] = useState(po.vendor?.email ?? "");
+  const isResend = po.status !== "DRAFT";
+  // AUT-4579: an order confirmed file by file cannot go out as one e-mail; only the phone note remains.
+  const perFile = useOrderFiles(po.id).data?.perFile === true;
+
+  useEffect(() => {
+    if (open) setRecipient(po.vendor?.email ?? "");
+  }, [open, po.vendor?.email]);
+
+  const { preview, submit, informByPhone, isPreviewing, isSubmitting, isSending, isInforming } =
+    usePurchaseOrderSendActions({ po, recipient, beforeSend, onDone: () => onOpenChange(false) });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -161,7 +190,7 @@ export function PurchaseOrderSendDialog({
               type="button"
               variant="outline"
               className="max-sm:min-h-11"
-              disabled={isSubmitting || phone.isPending}
+              disabled={isSubmitting || isInforming}
               onClick={informByPhone}
             >
               {t("purchaseOrders.detail.send.byPhone")}
@@ -169,7 +198,7 @@ export function PurchaseOrderSendDialog({
           )}
           {!perFile && (
             <SubmitButtonPending
-              pending={isSubmitting || send.isPending}
+              pending={isSubmitting || isSending}
               label={t("purchaseOrders.detail.send.submit")}
               className="max-sm:min-h-11"
               disabled={recipient.trim() === ""}

@@ -14,7 +14,7 @@ import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
 import { WithoutOrderBadge } from "./WithoutOrderBadge";
 import { usePurchaseOrderPdfView } from "./purchase-order-pdf-view";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
+import { RegistryActionButton, type RegistryActionButtonProps } from "@/features/actions/RegistryActionButton";
 import {
   createPurchaseOrderDetailActions,
   setPurchaseOrderDetailMarkSent,
@@ -50,6 +50,24 @@ function SupplierOutdatedHint({ po }: { po: PurchaseOrder }) {
         ? t("purchaseOrders.detail.supplierOutdated.cancelled")
         : t("purchaseOrders.detail.supplierOutdated.changed")}
     </span>
+  );
+}
+
+/** AUT-3294: send a sent order again; the primary button while the vendor has an outdated version. */
+function ResendButton<TRecord, TRunContext>({
+  po,
+  ...button
+}: { po: PurchaseOrder } & Pick<
+  RegistryActionButtonProps<TRecord, TRunContext>,
+  "action" | "onMouseDown" | "record" | "runContext" | "access"
+>) {
+  return (
+    <RegistryActionButton
+      {...button}
+      variant={po.supplier_change_pending ? "default" : "outline"}
+      className="max-sm:min-h-11"
+      showIcon={false}
+    />
   );
 }
 
@@ -149,15 +167,13 @@ export function PurchaseOrderHeader({
             aria-describedby={vendorInactiveDescribedBy}
           />
 
-          <RegistryActionButton
+          <ResendButton
+            po={po}
             action={actions.resend}
             onMouseDown={keepFieldFocus}
             record={record}
             runContext={runContext}
             access={access}
-            variant={po.supplier_change_pending ? "default" : "outline"}
-            className="max-sm:min-h-11"
-            showIcon={false}
           />
 
           <RegistryActionButton

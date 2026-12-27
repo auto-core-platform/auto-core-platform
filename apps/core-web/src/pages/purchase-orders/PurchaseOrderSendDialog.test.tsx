@@ -40,6 +40,7 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
     onMarkOnly = vi.fn<() => void>()
     beforeSend = vi.fn<() => Promise<boolean> | undefined>().mockResolvedValue(true)
     asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({ mutateAsync: sendAsync, isPending: false })
+    asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseOrderApi.fetchPurchaseOrderPdf).mockResolvedValue(new Blob(['%PDF']))
   })
   afterEach(cleanup)

@@ -111,6 +111,7 @@ describe('PurchaseOrderDetail autosave', () => {
       mutateAsync: markAsSent,
       isPending: false,
     })
+    asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({
       mutateAsync: vi.fn().mockResolvedValue({}),
       isPending: false,
@@ -277,6 +278,7 @@ describe('PurchaseOrderDetail behavior', () => {
       mutateAsync: markAsSentAsync,
       isPending: false,
     })
+    asMock(purchaseOrderApi.useSupplierInformedByPhone).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({
       mutateAsync: vi.fn().mockResolvedValue({}),
       isPending: false,
