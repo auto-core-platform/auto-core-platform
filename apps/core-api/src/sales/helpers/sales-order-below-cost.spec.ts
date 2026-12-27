@@ -14,6 +14,7 @@ describe('sales order below cost flag (AUT-3378)', () => {
     ['a discounted value under cost', line(2, 63, 35), true],
     ['a free line of a part with a cost', line(1, 0, 35), true],
     ['a value at cost', line(2, 70, 35), false],
+    ['a fractional quantity sold at cost', line(0.333, 11.67, 35.05), false],
     ['a part without cost', line(1, 0, null), false],
     ['a part with cost 0', line(1, 0, 0), false],
   ])('flags %s', (_name, input, expected) => {

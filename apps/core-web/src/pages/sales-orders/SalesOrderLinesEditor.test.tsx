@@ -12,6 +12,9 @@ import { accessForRole } from '@/access/test-access'
 import { guardedNavigation } from '@/lib/navigation-guard'
 import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import type { SalesOrder } from '@/api/types'
+import { i18n } from '@/lib/i18n'
+import { executeEntityAction } from '@/features/actions/entity-action'
+import { createSalesOrderInvoiceAction } from '@/features/actions/sales-order-row-actions'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 
 let role: 'ADMIN' | 'ACCOUNTING' = 'ADMIN'
@@ -245,6 +248,24 @@ describe('SalesOrderDetail price warnings (AUT-3378)', () => {
     fireEvent.change(document.getElementById('line-0-discount') as HTMLInputElement, { target: { value: '70' } })
     expect(createInvoiceButton()).toBeDisabled()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  })
+
+  it('WHEN Cmd+K creates the invoice before the autosave THEN it saves first and names the lines', async () => {
+    asMock(salesOrdersApi.salesOrderDetailQueryOptions).mockReturnValue({
+      queryKey: ['saved-order'],
+      queryFn: async () => withLines(cheap),
+    })
+    const update = renderDetail(order)
+    fireEvent.change(document.getElementById('line-0-price') as HTMLInputElement, { target: { value: '20' } })
+    // What Cmd+K runs: the same action on the order as last read, which still has the old price.
+    const action = createSalesOrderInvoiceAction(i18n.getFixedT(null, 'sales'))
+    act(() => executeEntityAction(action, order, { navigate: vi.fn(), onCreateInvoice: vi.fn() }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(dialog).toHaveTextContent(`Bremsscheibe: ${deSales.orders.priceWarning.belowMinimum}`)
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
   it('WHEN the invoice is created THEN it asks once and names the lines', async () => {

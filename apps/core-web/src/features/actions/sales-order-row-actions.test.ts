@@ -36,6 +36,22 @@ describe('sales order row actions', () => {
     })
   })
 
+  it('names the lines with a price warning in the invoice question of a list row (AUT-3378)', () => {
+    const order = {
+      ...draftOrder,
+      items: [
+        { id: 'l1', description: 'Filter', total: '20', below_cost: true },
+        { id: 'l2', description: 'Zugabe', total: '0', below_cost: false },
+        { id: 'l3', description: 'Belag', total: '90', below_cost: false },
+      ],
+    } as unknown as SalesOrder
+    const action = createSalesOrderRowActions(t).find(({ id }) => id === 'salesOrder.createInvoice')!
+    const prompt = typeof action.confirm === 'function' ? action.confirm(order) : null
+    expect(prompt?.description).toContain('• Filter: orders.priceWarning.belowMinimum')
+    expect(prompt?.description).toContain('• Zugabe: orders.priceWarning.zero')
+    expect(prompt?.description).not.toContain('Belag')
+  })
+
   it('disables invoice creation for an order without items (AUT-1630)', () => {
     const empty = { ...draftOrder, items: [] } as unknown as SalesOrder
     const action = createSalesOrderRowActions(t).find(({ id }) => id === 'salesOrder.createInvoice')!

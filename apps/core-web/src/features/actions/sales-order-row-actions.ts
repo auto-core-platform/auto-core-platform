@@ -5,6 +5,7 @@ import { ArrowRight, Ban, FileText, RotateCcw, Trash2 } from 'lucide-react'
 import type { SalesOrder } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
+import { saveOfUnsavedOrder } from '@/pages/sales-orders/sales-order-edit-flush'
 import { storedPriceWarning } from '@/pages/sales-orders/sales-order-price-warning'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
@@ -15,7 +16,7 @@ import {
   isSalesOrderCancellable,
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
-import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { ENTITY_ACTION_IDS, executeEntityAction, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 
 export type SalesOrderRowActionRecord = SalesOrder
@@ -89,7 +90,10 @@ function invoiceConfirmDescription(t: TFunction<'sales'>, order: SalesOrderRowAc
 export function createSalesOrderInvoiceAction(
   t: TFunction<'sales'>,
 ): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCreateInvoice'>> {
-  return {
+  const action: EntityActionDefinition<
+    SalesOrderRowActionRecord,
+    Pick<SalesOrderRowActionContext, 'navigate' | 'onCreateInvoice'>
+  > = {
     id: ENTITY_ACTION_IDS.salesOrderCreateInvoice,
     kind: 'run',
     label: t('orders.detail.createInvoice'),
@@ -99,18 +103,27 @@ export function createSalesOrderInvoiceAction(
     isAllowed: canInvoiceSalesOrder,
     isEnabled: (order) => !isSalesOrderClosed(order) && !isSalesOrderInvoiceBlockedByNoItems(order),
     whenUnavailable: (order) => (isSalesOrderClosed(order) ? 'hide' : 'disable'),
-    confirm: (order) => order.invoice ? null : ({
+    // Unsaved editor input (Cmd+K): no question yet, `run` saves first and then asks from the saved order.
+    confirm: (order) => order.invoice || saveOfUnsavedOrder(order.id) ? null : ({
       title: t('orders.detail.createInvoiceTitle'),
       description: invoiceConfirmDescription(t, order),
       confirmLabel: t('orders.detail.createInvoice'),
       cancelLabel: t('shared.cancel'),
     }),
-    run: (order, { onCreateInvoice, navigate }) => {
-      if (order.invoice) navigate(salesOrderInvoiceHref(order.invoice))
-      else if (onCreateInvoice) onCreateInvoice(order)
+    run: (order, context) => {
+      const { onCreateInvoice, navigate } = context
+      if (order.invoice) return navigate(salesOrderInvoiceHref(order.invoice))
+      const save = saveOfUnsavedOrder(order.id)
+      if (save) {
+        return save().then((saved) => {
+          if (saved) executeEntityAction(action, saved, context)
+        })
+      }
+      if (onCreateInvoice) onCreateInvoice(order)
       else handOffInvoiceDraft(order, navigate)
     },
   }
+  return action
 }
 
 export function createSalesOrderReleasePicksAction(

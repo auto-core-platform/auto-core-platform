@@ -2,6 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
+import { salesOrderDetailQueryOptions } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -44,7 +46,14 @@ export function SalesOrderLinesEditor({
   // Unsaved input counts too: the invoice prompt names the price warnings of the stored lines.
   const blocked =
     Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid' || hasUnsavedEntries()
-  useEffect(() => registerOrderFlush(order.id, flush))
+  const queryClient = useQueryClient()
+  useEffect(() =>
+    registerOrderFlush(order.id, flush, {
+      hasUnsaved: hasUnsavedEntries,
+      // The save has written its lines into this cache entry already.
+      savedOrder: () => queryClient.ensureQueryData(salesOrderDetailQueryOptions(order.id)),
+    }),
+  )
   useEffect(() => {
     onBlockedChange(blocked)
     return () => onBlockedChange(false)
