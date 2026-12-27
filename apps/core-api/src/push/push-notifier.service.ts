@@ -37,6 +37,8 @@ export interface AdminPushEvent {
 
 export interface UserPushEvent extends AdminPushEvent {
   userId: string;
+  /** Set for an order event: the recipient must work at its site, and the push names the order. */
+  workshopOrderId?: string;
 }
 
 /** Writes the PUSH rows of an order event and wakes the worker for them after the commit (ADR-0033 §2). */
@@ -131,6 +133,7 @@ export class PushNotifierService {
           recipientKind: NotificationRecipientKind.INTERNAL_TEAM,
           recipientKey: `user:${event.userId}`,
           recipientUserId: event.userId,
+          workshopOrderId: event.workshopOrderId,
           sourceEntityType: event.sourceEntityType,
           sourceEntityId: event.sourceEntityId,
           payload: event.payload,

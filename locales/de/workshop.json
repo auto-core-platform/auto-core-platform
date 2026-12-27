@@ -342,6 +342,7 @@
       "runningSince": "Läuft seit {{time}}",
       "resume": "Fortsetzen",
       "resumeFailed": "Fortsetzen fehlgeschlagen",
+      "findingAnswered": "Befund beantwortet",
       "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
@@ -591,14 +592,16 @@
           "sendFailed": "Befund konnte nicht gesendet werden"
         },
         "sentAt": "Befund gesendet um {{time}}",
+        "sentOn": "Befund gesendet am {{dateTime}}",
         "status": {
-          "PENDING": "wartet auf Berater",
-          "APPROVED": "freigegeben",
-          "REJECTED": "abgelehnt",
-          "EXPIRED": "abgelaufen",
-          "EXECUTED": "erledigt",
-          "FAILED": "fehlgeschlagen"
-        }
+            "PENDING": "wartet auf Berater",
+            "ACCEPTED": "Vom Berater übernommen – auf Kundenfreigabe warten",
+            "CUSTOMER_APPROVED": "Freigegeben – Arbeit kann beginnen",
+            "REJECTED": "abgelehnt",
+            "REJECTED_REASON": "Abgelehnt: {{reason}}",
+            "EXPIRED": "abgelaufen",
+            "FAILED": "fehlgeschlagen"
+          }
       },
       "mediaToast": {
         "unsupportedType": "Dateityp nicht unterstützt. JPEG, PNG, WebP, MP4 oder MOV verwenden.",

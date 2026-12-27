@@ -7996,6 +7996,8 @@ enum NotificationEventType {
   SALES_ORDER_PICKUP_READY
   /// AUT-4603: an arrival check found damage or missing parts; push to the salesperson of the car.
   VEHICLE_ARRIVAL_FINDING
+  /// AUT-3196: the advisor accepted or rejected a mechanic finding; push to the mechanic who sent it.
+  WORKSHOP_FINDING_DECIDED
 }
 
 enum NotificationChannel {
