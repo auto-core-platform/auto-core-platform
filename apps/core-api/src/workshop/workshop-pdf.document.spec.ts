@@ -147,6 +147,15 @@ describe('buildWorkshopOrderDocument', () => {
     expect(text).not.toContain('Note to the workshop');
   });
 
+  it('AUT-3207: prints no empty box for a whitespace-only workshop note', async () => {
+    const text = await textOf(
+      buildWorkshopPdfFixtureOrder({ workshop_note: '   ' }),
+      'en',
+    );
+
+    expect(text).not.toContain('Note to the workshop');
+  });
+
   it('prints mechanic notes and the workshop note under their titles', async () => {
     const text = await textOf(buildWorkshopPdfFixtureOrder(), 'en');
 

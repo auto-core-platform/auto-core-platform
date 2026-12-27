@@ -209,13 +209,14 @@ export async function buildWorkshopOrderDocument(
       )
     : { blocks: [], images: {} };
   // The job card goes to the mechanic: the workshop note is on it, the office's internal notes are not (AUT-3207).
-  const workshopNote: TypstBlock[] = order.workshop_note
+  const noteText = order.workshop_note?.trim();
+  const workshopNote: TypstBlock[] = noteText
     ? [
         {
           type: 'box',
           blocks: [
             { type: 'text', text: copy.workshopNoteTitle, style: 'strong' },
-            { type: 'text', text: order.workshop_note },
+            { type: 'text', text: noteText },
           ],
         },
       ]
