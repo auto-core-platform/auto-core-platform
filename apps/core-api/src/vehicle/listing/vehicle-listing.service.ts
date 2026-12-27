@@ -479,14 +479,13 @@ export class VehicleListingService {
         });
       }
 
-      if (dto.price_gross_eur !== undefined) {
-        await recordListingPriceChange(
-          tx,
-          current,
-          current.price_gross_eur,
-          merged.price_gross_eur,
-        );
-      }
+      // Writes nothing when the price stays as it is.
+      await recordListingPriceChange(
+        tx,
+        current,
+        current.price_gross_eur,
+        merged.price_gross_eur,
+      );
 
       if (
         hashChanged &&

@@ -13,7 +13,6 @@ export type VehicleListingExportValidationResponse =
   components['schemas']['VehicleListingExportValidationResponseDto']
 export type VehicleListingExportFieldIssue =
   components['schemas']['VehicleListingExportFieldIssueDto']
-export type VehicleListingPriceChange = components['schemas']['VehicleListingPriceChangeDto']
 export type VehicleListingPriceWarning =
   components['schemas']['VehicleListingPriceCheckDto']['warnings'][number]
 

@@ -52,6 +52,15 @@ export function listingToDraft(listing: VehicleListingDto): ListingDraft {
   }
 }
 
+/** Something on the page is not on the server yet; a price still in its field counts. */
+export function hasUnsavedListingEdits(
+  draft: ListingDraft,
+  saved: ListingDraft | null,
+  pricePending: boolean,
+): boolean {
+  return pricePending || (saved !== null && !draftsEqual(draft, saved))
+}
+
 export function draftToPatchPayload(
   draft: ListingDraft,
   expectedRevision: number,

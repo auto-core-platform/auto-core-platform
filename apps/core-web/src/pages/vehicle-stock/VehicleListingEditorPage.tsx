@@ -63,6 +63,7 @@ import { useVehicleStockPhotos, type VehicleMediaDto } from '@/api/vehicle-stock
 import {
   draftToPatchPayload,
   draftsEqual,
+  hasUnsavedListingEdits,
   listingToDraft,
   type ListingDraft,
 } from '@/features/vehicle-stock/listing/listing-draft'
@@ -598,8 +599,7 @@ export default function VehicleListingEditorPage() {
 
   const listing = listingQuery.data
   const visibleChannels = visibleListingChannels(listing.channels, capabilities)
-  const hasUnsavedDraftEdits =
-    pricePending || (savedDraft !== null && draft !== null && !draftsEqual(draft, savedDraft))
+  const hasUnsavedDraftEdits = hasUnsavedListingEdits(draft, savedDraft, pricePending)
   const displaySaveStatus =
     hasUnsavedDraftEdits && saveStatus === 'saved' ? 'idle' : saveStatus
 
