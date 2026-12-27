@@ -331,6 +331,36 @@ describe('Mechanic task undo (e2e)', () => {
     });
   });
 
+  it('WHEN the mechanic clocked out after completing THEN undo is refused and nothing changes', async () => {
+    const { orderId, taskIds } = await createOrder(1);
+    await post(taskIds[0], 'start').expect(200);
+    await post(taskIds[0], 'complete').expect(200);
+    const punch = (type: 'CLOCK_IN' | 'CLOCK_OUT') =>
+      inTenant(() =>
+        db.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            type,
+            source: 'SELF',
+            occurred_at: new Date(),
+          },
+        }),
+      );
+    await punch('CLOCK_OUT');
+
+    const res = await undo(taskIds[0], 'COMPLETE');
+    await punch('CLOCK_IN');
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
+    const after = await state(orderId, taskIds);
+    expect(after).toMatchObject({ order: 'COMPLETED', tasks: ['DONE'] });
+    expect(after.entries).toEqual([
+      expect.objectContaining({ ended_at: expect.any(Date) }),
+    ]);
+  });
+
   it('WHEN the order is invoiced or the customer was informed THEN undo is locked', async () => {
     const invoiced = await createOrder(1);
     await post(invoiced.taskIds[0], 'start').expect(200);

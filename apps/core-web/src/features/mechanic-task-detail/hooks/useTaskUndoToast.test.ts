@@ -5,9 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import * as mechanicApi from '@/api/mechanic'
 import { deWorkshop } from '@/test/de-workshop'
+import deErrors from '../../../../../../locales/de/errors.json'
 import { useTaskUndoToast } from './useTaskUndoToast'
 
-vi.mock('@/api/mechanic')
+vi.mock('@/api/mechanic', async (importOriginal) => ({
+  ...(await importOriginal<typeof mechanicApi>()),
+  undoMechanicTaskAction: vi.fn(),
+}))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const lifecycle = deWorkshop.mechanic.taskDetail.lifecycle
@@ -45,16 +49,21 @@ describe('useTaskUndoToast', () => {
     await waitFor(() => expect(onUndone).toHaveBeenCalled())
     expect(mechanicApi.undoMechanicTaskAction).toHaveBeenCalledWith('task-1', 'COMPLETE')
     expect(toast.success).toHaveBeenLastCalledWith(lifecycle.toast.undone)
-    expect(invalidate).toHaveBeenCalled()
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: mechanicApi.mechanicQueueKeys.all })
   })
 
-  it('shows the reason when the server refuses and keeps the state', async () => {
-    vi.mocked(mechanicApi.undoMechanicTaskAction).mockRejectedValue(new Error('refused'))
-    const { options, onUndone } = showToast('START')
+  it.each(['MECHANIC_UNDO_LOCKED', 'MECHANIC_UNDO_EXPIRED', 'MECHANIC_ATTENDANCE_REQUIRED'] as const)(
+    'shows the reason when the server refuses with %s and keeps the state',
+    async (code) => {
+      vi.mocked(mechanicApi.undoMechanicTaskAction).mockRejectedValue(
+        Object.assign(new Error('refused'), { response: { status: 409, data: { code } } }),
+      )
+      const { options, onUndone } = showToast('START')
 
-    act(() => options.action.onClick())
+      act(() => options.action.onClick())
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(onUndone).not.toHaveBeenCalled()
-  })
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deErrors.codes[code]))
+      expect(onUndone).not.toHaveBeenCalled()
+    },
+  )
 })

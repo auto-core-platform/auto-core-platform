@@ -16,6 +16,7 @@ import {
   READY_PHONE_AUDIT_SOURCE,
 } from '../workshop/workshop-order-ready.constants.js';
 import { lockWorkshopRows } from '../workshop/workshop-task.helpers.js';
+import { ensureMechanicClockedIn } from './mechanic-attendance.js';
 import {
   findLastMechanicAction,
   logMechanicUndo,
@@ -280,12 +281,20 @@ async function undoStart(
   await restoreOrderAfterStart(tx, domainEventStore, params, record);
 }
 
-/** The time closed by the completion runs on, unless the mechanic already works on something else. */
+/**
+ * The time closed by the completion runs on, unless the mechanic already works on something else or is no longer
+ * clocked in: order time must lie inside the attendance (AUT-1492).
+ */
 async function reopenClosedTime(
   tx: Prisma.TransactionClient,
   { tenantId, mechanicId }: UndoTaskActionParams,
   entryId: string,
 ): Promise<void> {
+  await ensureMechanicClockedIn(tx, {
+    tenantId,
+    employeeId: mechanicId,
+    clockIn: false,
+  });
   const running = await tx.laborEntry.findFirst({
     where: { tenant_id: tenantId, employee_id: mechanicId, ended_at: null },
     select: { workshop_task_id: true },
