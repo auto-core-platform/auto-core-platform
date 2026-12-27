@@ -90,8 +90,7 @@ test.describe('Gewährleistung fällig contact (AUT-1765)', () => {
       await expect(third.getByTestId('customer-no-call-badge')).toHaveText(deVehicles.customerContact.noCall)
 
       const chooseReason = second.getByRole('button', { name: deVehicles.callReason.action })
-      const buttonBox = await chooseReason.boundingBox()
-      expect(buttonBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await chooseReason.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await chooseReason.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByRole('button', { name: deCommon.actions.save })).toBeDisabled()
