@@ -3,6 +3,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { assertCatalogItemsOrderable } from '../inventory/catalog-item-lifecycle.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -10,8 +11,7 @@ import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { assertOtherBrandsConfirmed } from './vendor-brand.js';
 
 /** A deactivated vendor takes no new orders and no dispatch; open orders stay serviceable (AUT-2574). */
-/** The vendor exists (404) and may take orders (409 while inactive). */ import { assertCatalogItemsOrderable } from '../inventory/catalog-item-lifecycle.js';
-
+/** The vendor exists (404) and may take orders (409 while inactive). */
 export function assertVendorOrderable<T extends { is_active?: boolean }>(
   vendor: T | null,
 ): asserts vendor is T {

@@ -16446,8 +16446,10 @@ export interface components {
         };
         InventoryItemDetailResponseDto: {
             id: string;
-            /** @description Deactivated part: with stock it stays sellable (Auslaufteil) */
+            /** @description Deactivated part */
             inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
             sku: string;
             name: string;
             brand: string;
@@ -16558,8 +16560,10 @@ export interface components {
         };
         InventoryItemResponseDto: {
             id: string;
-            /** @description Deactivated part: with stock it stays sellable (Auslaufteil) */
+            /** @description Deactivated part */
             inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
             sku: string;
             name: string;
             brand: string;

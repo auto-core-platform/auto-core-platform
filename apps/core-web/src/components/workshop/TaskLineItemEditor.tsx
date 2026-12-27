@@ -345,7 +345,7 @@ function PartGroup({ tw, items, onSelect }: {
                   <div className='truncate text-xs text-muted-foreground'>
                     {partBrandDescription(part.brand, part.description)}
                   </div>
-                  <PartStatusBadge inactive={part.discontinued} stock={part.quantityOnHand} />
+                  <PartStatusBadge inactive={part.discontinued} discontinued={part.discontinued} />
                 </div>
                 <div className='shrink-0 text-right text-xs text-muted-foreground'>
                   <div>{formatCurrency(part.retailPrice ?? 0)}</div>

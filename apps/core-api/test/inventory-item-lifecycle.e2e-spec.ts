@@ -96,6 +96,102 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
       items: [{ catalogItemId: itemId, quantity: 1 }],
     });
 
+  const tenantDb = () => createTenantAwarePrisma(prisma, tenantId);
+  const createCustomer = async () =>
+    (
+      await tenantDb().customer.create({
+        data: { tenant_id: tenantId, first_name: 'Ada', last_name: 'Kunde' },
+      })
+    ).id;
+  const createSalesLine = async (quantity: number) => {
+    const order = await tenantDb().salesOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: await resolveTestMainSiteId(prisma, tenantId),
+        customer_id: await createCustomer(),
+        order_number: 'SO-3143',
+        total_amount: 10,
+      },
+    });
+    return tenantDb().salesOrderItem.create({
+      data: {
+        tenant_id: tenantId,
+        sales_order_id: order.id,
+        catalog_item_id: itemId,
+        description: 'Filter',
+        quantity,
+        unit_price: 10,
+        total: 10 * quantity,
+      },
+    });
+  };
+  const createInvoiceLine = async () => {
+    const invoice = await tenantDb().invoice.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: await createCustomer(),
+        due_date: new Date(),
+        total_net: 10,
+        total_tax: 2,
+        total_gross: 12,
+      },
+    });
+    await tenantDb().invoiceItem.create({
+      data: {
+        tenant_id: tenantId,
+        invoice_id: invoice.id,
+        catalog_item_id: itemId,
+        description: 'Filter',
+        quantity: 1,
+        unit_price: 10,
+        tax_rate: 20,
+      },
+    });
+  };
+  const createWorkshopLine = async (quantity: number) => {
+    const db = tenantDb();
+    const vehicle = await db.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        vin: 'e2e-aut-3143',
+        make: 'Toyota',
+        model: 'Corolla',
+        year: 2020,
+      },
+    });
+    const order = await db.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: await resolveTestMainSiteId(prisma, tenantId),
+        customer_id: await createCustomer(),
+        vehicle_id: vehicle.id,
+        order_number: 'WO-3143',
+        status: 'INTAKE',
+        odometer: 0,
+        fuel_level: 50,
+      },
+    });
+    const task = await db.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: order.id,
+        title: 'Filter',
+      },
+    });
+    return db.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: 'PART',
+        catalog_item_id: itemId,
+        item_no: 'OLD-4711',
+        description: 'Filter',
+        quantity,
+        unit_price: 10,
+      },
+    });
+  };
+
   it('WHEN a part without stock is deactivated THEN list and search drop it until it is reactivated', async () => {
     await post(`/api/inventory/${itemId}/deactivate`).expect(204);
 
@@ -137,6 +233,86 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
     });
   });
 
+  it('WHEN a job reservation and a sales pick hold stock THEN both count as reserved', async () => {
+    await bookStock(10);
+    const line = await createWorkshopLine(2);
+    await tenantDb().partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: line.id,
+        quantity: 2,
+        kind: 'ON_HAND',
+      },
+    });
+    const salesLine = await createSalesLine(5);
+    await tenantDb().salesOrderItemPick.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: await resolveTestMainSiteId(prisma, tenantId),
+        sales_order_item_id: salesLine.id,
+        catalog_item_id: itemId,
+        source_location_id: binId,
+        pick_location_id: binId,
+        quantity: 5,
+        released_quantity: 1,
+        consumed_quantity: 1,
+      },
+    });
+
+    const res = await get(`/api/inventory/${itemId}/lifecycle`).expect(200);
+
+    // 2 for the job, 3 still picked for the customer.
+    expect(res.body).toMatchObject({ stock: 10, reserved: 5 });
+  });
+
+  it('WHEN the stock of a deactivated part is fully reserved or at another site THEN it is marked discontinued', async () => {
+    const main = await tenantDb().site.findFirstOrThrow({
+      where: { tenant_id: tenantId, code: 'MAIN' },
+    });
+    const site = await tenantDb().site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: main.legal_entity_id,
+        code: 'S2',
+        name: 'Second',
+        is_active: true,
+      },
+    });
+    const location = await tenantDb().storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: site.id,
+        code: 'S2-BIN',
+        name: 'Bin 2',
+        type: LocationType.bin,
+      },
+    });
+    await post(`/api/inventory/${itemId}/deactivate`).expect(204);
+    const listed = async () =>
+      (await get(`/api/inventory/${itemId}`).expect(200)).body as object;
+    expect(await listed()).not.toHaveProperty('discontinued');
+
+    const stock = await tenantDb().inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: site.id,
+        location_id: location.id,
+        catalog_item_id: itemId,
+        quantity_on_hand: 4,
+      },
+    });
+    expect(await listed()).toMatchObject({
+      discontinued: true,
+      quantity_available: 0,
+    });
+
+    await tenantDb().inventoryStock.updateMany({
+      where: { id: stock.id, tenant_id: tenantId },
+      data: { quantity_reserved: 4 },
+    });
+    expect(await listed()).toMatchObject({ discontinued: true });
+  });
+
   it('WHEN an unused part is deleted THEN it is gone and audited', async () => {
     await remove(`/api/inventory/${itemId}`).expect(204);
 
@@ -153,6 +329,9 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
   it.each([
     ['a purchase order line', async () => void (await order().expect(201))],
     ['a stock booking', async () => void (await bookStock(1))],
+    ['a sales order line', async () => void (await createSalesLine(1))],
+    ['an invoice line', createInvoiceLine],
+    ['a workshop line', async () => void (await createWorkshopLine(1))],
   ])(
     'WHEN a part with %s is deleted THEN it is refused with CATALOG_ITEM_IN_USE',
     async (_case, use) => {
@@ -162,6 +341,20 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
 
       expect(res.body.code).toBe('CATALOG_ITEM_IN_USE');
       await get(`/api/inventory/${itemId}`).expect(200);
+    },
+  );
+
+  it.each([
+    ['sales order', async () => void (await createSalesLine(1))],
+    ['invoice', createInvoiceLine],
+  ])(
+    'WHEN a %s line refers to the part THEN the database refuses a raw delete',
+    async (_case, use) => {
+      await use();
+
+      await expect(
+        tenantDb().catalogItem.delete({ where: { id: itemId } }),
+      ).rejects.toMatchObject({ code: 'P2003' });
     },
   );
 

@@ -158,12 +158,13 @@ describe('creating a taken part number (AUT-3143)', () => {
 })
 
 describe('PartStatusBadge (AUT-3143)', () => {
+  // The server flags stock that is fully reserved or only at another site: the row then has 0 available.
   it.each([
-    [true, 2, 'Auslaufteil'],
-    [true, 0, 'Stillgelegt'],
-    [false, 2, ''],
-  ])('WHEN inactive=%s with stock %s THEN it reads "%s"', (inactive, stock, text) => {
-    const { container } = render(<PartStatusBadge inactive={inactive} stock={stock} />)
+    [true, true, 'Auslaufteil'],
+    [true, false, 'Stillgelegt'],
+    [false, false, ''],
+  ])('WHEN inactive=%s and discontinued=%s THEN it reads "%s"', (inactive, discontinued, text) => {
+    const { container } = render(<PartStatusBadge inactive={inactive} discontinued={discontinued} />)
     expect(container).toHaveTextContent(new RegExp(`^${text}$`))
   })
 })

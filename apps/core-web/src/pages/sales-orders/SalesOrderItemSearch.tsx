@@ -98,7 +98,7 @@ export function SalesOrderItemSearch({
                     <span className="text-xs text-muted-foreground">{item.name}</span>
                     <span className="flex flex-wrap items-center gap-x-2">
                       <SalesOrderStockBadge available={item.quantity_available} />
-                      <PartStatusBadge inactive={item.inactive} stock={item.quantity_available} />
+                      <PartStatusBadge inactive={item.inactive} discontinued={item.discontinued} />
                       {pickLocation(item) ? (
                         <span className="text-xs text-muted-foreground">
                           {t('orders.create.stock.location', { location: pickLocation(item) })}

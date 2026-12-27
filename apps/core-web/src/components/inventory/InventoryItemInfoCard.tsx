@@ -54,7 +54,7 @@ export function InventoryItemInfoCard({
         <div>
           <CardTitle className="text-base font-semibold">{t('itemInfoCard.title')}</CardTitle>
         </div>
-        <PartStatusBadge inactive={item.inactive} stock={item.quantity_available} />
+        <PartStatusBadge inactive={item.inactive} discontinued={item.discontinued} />
         {action && <div>{action}</div>}
       </CardHeader>
       <CardContent className={cn('space-y-4 text-sm', isExpanded && 'space-y-5', contentClassName)}>

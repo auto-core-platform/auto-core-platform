@@ -50432,7 +50432,11 @@
           },
           "inactive": {
             "type": "boolean",
-            "description": "Deactivated part: with stock it stays sellable (Auslaufteil)"
+            "description": "Deactivated part"
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated part with stock left at any site: sellable, \"Auslaufteil\""
           },
           "sku": {
             "type": "string"
@@ -50838,7 +50842,11 @@
           },
           "inactive": {
             "type": "boolean",
-            "description": "Deactivated part: with stock it stays sellable (Auslaufteil)"
+            "description": "Deactivated part"
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated part with stock left at any site: sellable, \"Auslaufteil\""
           },
           "sku": {
             "type": "string"

@@ -3,6 +3,7 @@ import type { AtpService, AtpStockInput } from './atp.service.js';
 import { pickPrimaryStockLocation } from './primary-stock-location.js';
 import { catalogItemRevisionToJsonInteger } from './catalog-item-revision-json.util.js';
 import { toOemNumberList } from './catalog-item-numbers.js';
+import { deactivationMarks } from './catalog-item-lifecycle.js';
 
 type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
   include: {
@@ -20,7 +21,10 @@ type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
       };
     };
   };
-}>;
+}> & {
+  /** Stocks of any site with quantity, see `deactivationMarks`. */
+  _count?: { stocks: number };
+};
 
 export function toAtpStockInput(
   stock: CatalogItemWithStocksAndBrand['stocks'][number],
@@ -151,7 +155,7 @@ export function transformInventoryListItem(
     default_location: pickListDefaultLocationName(item.defaultLocations),
     default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),
-    ...(item.deactivated_at ? { inactive: true } : {}),
+    ...deactivationMarks(item),
     superseded_by: item.superseded_by
       ? { id: item.superseded_by.id, sku: item.superseded_by.sku }
       : null,

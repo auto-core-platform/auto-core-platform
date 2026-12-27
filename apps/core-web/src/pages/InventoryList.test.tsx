@@ -302,7 +302,6 @@ describe('InventoryList row actions', () => {
     },
   )
 
-  // AUT-890 scenario 4: a sort the cursor API does not whitelist falls back to the working offset list.
   it('AUT-3143: WHEN "Stillgelegte anzeigen" is ticked THEN the list also asks for deactivated parts', () => {
     renderAt('/inventory')
     const lastFilters = () => asMock(inventoryApi.useInventoryCursorList).mock.lastCall?.[0]
@@ -313,6 +312,7 @@ describe('InventoryList row actions', () => {
     expect(lastFilters().includeInactive).toBe('true')
   })
 
+  // AUT-890 scenario 4: a sort the cursor API does not whitelist falls back to the working offset list.
   it('WHEN the URL sorts by a non-cursor field THEN the offset list is enabled and the cursor list idle', () => {
     renderAt('/inventory?sortField=status&sortDirection=asc')
 

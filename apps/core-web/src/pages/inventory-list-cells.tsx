@@ -54,7 +54,7 @@ export function InventoryDescriptionCell({
     return (
       <span className="inline-flex flex-wrap items-center gap-2 text-foreground">
         {item.name}
-        <PartStatusBadge inactive={item.inactive} stock={item.quantity_available} />
+        <PartStatusBadge inactive={item.inactive} discontinued={item.discontinued} />
       </span>
     )
   }

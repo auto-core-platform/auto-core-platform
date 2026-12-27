@@ -64,6 +64,14 @@ function buildCatalogItemInclude(
   withBrandVendors = false,
 ) {
   return {
+    // Decides "Auslaufteil": stock of the whole tenant, unlike the site's `stocks` below.
+    _count: {
+      select: {
+        stocks: {
+          where: { tenant_id: tenantId, quantity_on_hand: { gt: 0 } },
+        },
+      },
+    },
     // Other-brand search hits name the vendors that supply the brand.
     brand: withBrandVendors
       ? {

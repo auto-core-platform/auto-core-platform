@@ -23,6 +23,21 @@ function visibleCatalogItemWhere(
   };
 }
 
+/**
+ * Markers of a deactivated part in the inventory answers. `discontinued` follows the visibility rule
+ * above (stock at any site, reserved or not), so it needs the `_count` of stocks with quantity.
+ */
+export function deactivationMarks(item: {
+  deactivated_at?: Date | null;
+  _count?: { stocks: number };
+}): { inactive?: true; discontinued?: true } {
+  if (!item.deactivated_at) return {};
+  return {
+    inactive: true,
+    ...(item._count?.stocks ? { discontinued: true } : {}),
+  };
+}
+
 /** Search result marker of a deactivated part, "Auslaufteil" in the UI. */
 export function discontinuedMark(item: { deactivated_at?: Date | null }): {
   discontinued?: true;

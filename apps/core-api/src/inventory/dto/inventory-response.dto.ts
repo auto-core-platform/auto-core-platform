@@ -130,9 +130,16 @@ export class InventoryItemResponseDto {
 
   @ApiProperty({
     required: false,
-    description: 'Deactivated part: with stock it stays sellable (Auslaufteil)',
+    description: 'Deactivated part',
   })
   inactive?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Deactivated part with stock left at any site: sellable, "Auslaufteil"',
+  })
+  discontinued?: boolean;
 
   @ApiProperty()
   sku!: string;

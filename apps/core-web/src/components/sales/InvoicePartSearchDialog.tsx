@@ -50,7 +50,7 @@ export function InvoicePartSearchDialog({
             <CommandItem key={part.id} value={part.name + ' ' + part.sku} onSelect={() => onSelect(part)}>
               <div className="flex flex-col">
                 <span className="font-medium">{part.name}</span>
-                <PartStatusBadge inactive={part.inactive} stock={part.quantity_available} />
+                <PartStatusBadge inactive={part.inactive} discontinued={part.discontinued} />
                 <span className="text-xs text-muted-foreground">
                   {t('invoiceEditor.partSearch.stockLine', {
                     sku: part.sku,
