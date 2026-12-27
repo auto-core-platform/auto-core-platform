@@ -11,7 +11,7 @@ In der Liste erscheint eine gebuchte, unbezahlte Rechnung als **Offen** (Status 
 
 <Steps>
   <Step title="Entwurf">
-    **Rechnung**, oder **Eingangsrechnung anlegen** aus einer Bestellung. Ein **Entwurf** öffnet das Formular mit Autospeichern. Die Lieferanten-Rechnungsnummer ist die, die Sie der Papierrechnung zuordnen. Bei mehreren Firmen zeigt das Formular nur gelieferte Ware der Firma der Rechnung, je mit Standort (ältere Bestellungen: **Ohne Standort**).
+    **Rechnung**, oder **Eingangsrechnung anlegen** aus einer Bestellung. Ein **Entwurf** öffnet das Formular mit Autospeichern. Die Lieferanten-Rechnungsnummer ist die, die Sie der Papierrechnung zuordnen. Bei mehreren Firmen zeigt das Formular nur gelieferte Ware der Firma der Rechnung, je mit Standort (ältere Bestellungen: **Ohne Standort**). Ein Rechnungsdatum mehr als 5 Jahre zurück oder 1 Jahr voraus wird abgelehnt. Bei einem Datum in der Zukunft, im Vorjahr oder älter als 12 Monate sowie bei einer Fälligkeit mehr als 2 Jahre danach erscheint ein Hinweis.
   </Step>
   <Step title="Rechnung buchen">
     **Rechnung buchen** fordert eine Bestätigung. Nach dem Buchen ist die Rechnung für Bearbeitung gesperrt. Das **Buchungsdatum** ist das Rechnungsdatum. Ist dessen Monat abgeschlossen, schlägt ACP den ersten offenen Tag vor (z. B. **Jänner ist abgeschlossen, Buchung am 01.02.**); Sie können einen anderen offenen Tag wählen. Fälligkeit und Skonto rechnen ab dem Rechnungsdatum, die Sperre und der Buchhaltungsexport nach dem Buchungsdatum. Für Lieferantengutschriften gilt dasselbe.
@@ -20,6 +20,10 @@ In der Liste erscheint eine gebuchte, unbezahlte Rechnung als **Offen** (Status 
     Auf einer gebuchten Rechnung **Zahlung erfassen**: **Zahlungsdatum**, **Betrag**, **Skonto**, **Notiz**, **Zahlung speichern**. Toast **Zahlung erfasst**. **Zahlungsverlauf** bietet **Stornieren** (**Zahlung stornieren**, **Grund**, Toast **Zahlung storniert**). Ein Tag in einem gesperrten Monat wird abgelehnt: offenen Tag wählen und den echten Zahltag in die **Notiz** schreiben. Die Stornierung hat ein eigenes **Stornodatum** (vorbelegt mit heute), so lässt sich auch eine Zahlung aus einem gesperrten Monat korrigieren. **Rechnung stornieren** verlangt einen **Grund** (Toast **Rechnung storniert**); danach **Als Entwurf kopieren**. **Originalbeleg** hängt die Lieferantenrechnung an (PDF, JPG, PNG oder HEIC). Am Handy und Tablet öffnet **Foto aufnehmen** die Kamera; mehrere Fotos werden in der gewählten Reihenfolge ein PDF. **USt (%)** ist eine Auswahl, **Steuerkennz.** heißt **Inland**, **Ig. Erwerb**, **Reverse Charge** oder **Drittland**. Die interne Nummer steht als **Belegnr.** Preisabweichungen zur Bestellung zeigen **… ggü. Bestellung**. Gebuchte Eingangsrechnungen erscheinen im [Buchhaltungsexport](/workflows/accounting-export).
   </Step>
 </Steps>
+
+## Verlauf
+
+Das Detail einer gebuchten oder stornierten Rechnung zeigt unter **Verlauf**, wer die Rechnung angelegt, gebucht, bezahlt und storniert hat, jeweils mit Zeit. Wurde trotz Abweichung zum Beleg gebucht, stehen Belegbetrag und Differenz dabei. Bei Rechnungen, die vor Einführung dieser Angaben gebucht wurden, fehlt der Schritt **Gebucht**.
 
 ## Mehr berechnet als geliefert
 
@@ -31,6 +35,6 @@ Erfassen Sie immer Menge und Preis der Papierrechnung, auch vor dem Wareneingang
 
 Wird berechnete, fehlende Ware auf der Bestellung storniert, gekürzt, gelöscht oder durch eine andere Teilenummer ersetzt, ist eine Reklamation nötig. Die Vorsteuer vor der Lieferung klären Sie mit der Buchhaltung; ACP rechnet hier nichts anders.
 
-**Filtern…** sucht die **Lieferanten-Rechnungsnr.** Dieselbe Nummer beim selben Lieferanten wird abgelehnt: **Zu diesem Lieferanten gibt es diese Nummer schon**, mit **Rechnung öffnen**.
+**Filtern…** sucht Lieferanten-Rechnungsnr., interne Nummer, Lieferant, Bestellnummer, Positionstext, Bruttobetrag und Rechnungs- oder Fälligkeitsdatum (**20.12.2026**). Bei mehreren Wörtern muss jedes passen. In Nummern zählen Trennzeichen nicht: **BO4711** findet **BO-4711**. Dieselbe Nummer beim selben Lieferanten wird abgelehnt: **Zu diesem Lieferanten gibt es diese Nummer schon**, mit **Rechnung öffnen**.
 
 Eine freie Position: **„…“ als freie Position hinzufügen (Enter)**, Schnellkosten **Fracht**, **Verpackung**, **Pfand**. Manuelle Zeilen nutzen den Einkaufspreis (**EK …**, sonst **Einkaufspreis für manuell hinzugefügte Positionen angeben**). Bei der Standardsortierung lädt die Liste beim Scrollen nach (bis **2.000**).

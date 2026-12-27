@@ -29,7 +29,10 @@ const POSTED = ROWS[4]
 const rowLocator = (page: Page, width: number) =>
   width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
 
-/** Server stand-in: filters by `search` on internal number, bill number and vendor name, like the API, for list and capped count. */
+/** AUT-3272: order numbers of billed orders, which the list rows do not carry. */
+const ORDER_NUMBERS: Record<string, string> = { 'pi-vw-2': 'PO-2026-0008' }
+
+/** Server stand-in: filters by `search` on internal number, bill number, vendor name and order number, like the API, for list and capped count. */
 async function mockSearchingApi(page: Page) {
   const requests = await mockCursorList(page, { path: '/api/purchase-invoices', rows: ROWS })
   for (const path of ['/api/me/sites', '/api/saved-views']) {
@@ -45,7 +48,8 @@ async function mockSearchingApi(page: Page) {
         !search ||
         (row.invoice_number ?? '').toLowerCase().includes(search) ||
         row.vendor_invoice_number.toLowerCase().includes(search) ||
-        row.vendor.name.toLowerCase().includes(search),
+        row.vendor.name.toLowerCase().includes(search) ||
+        (ORDER_NUMBERS[row.id] ?? '').toLowerCase().includes(search),
     )
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/capped-count'), async (route) => {
@@ -191,3 +195,23 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('Eingangsrechnungen search by order number (AUT-3272)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN an order number is typed THEN the bill of that order is shown', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const requests = await mockSearchingApi(page)
+    await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
+    await expect(rowLocator(page, 375)).toHaveCount(ROWS.length)
+
+    await page.getByPlaceholder('Filtern…').fill('PO-2026-0008')
+
+    await expect(rowLocator(page, 375)).toHaveCount(1)
+    await expect(rowLocator(page, 375).first()).toContainText('ER-101')
+    await expect(page.getByTestId('data-table-count')).toHaveText('1 Treffer')
+    expect(requests.list.at(-1)?.searchParams.get('search')).toBe('PO-2026-0008')
+    expect(errors).toEqual([])
+    await attach(testInfo, 'purchase-bills-search-order-number-de-375', page)
+  })
+})

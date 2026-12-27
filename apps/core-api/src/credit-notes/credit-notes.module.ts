@@ -18,6 +18,7 @@ import {
 import { CreditNoteReversalController } from './credit-note-reversal.controller.js';
 import { CreditNoteReversalService } from './credit-note-reversal.service.js';
 import { CreditNotesService } from './credit-notes.service.js';
+import { DownPaymentCancellationService } from './down-payment-cancellation.service.js';
 
 @Module({
   imports: [
@@ -42,7 +43,8 @@ import { CreditNotesService } from './credit-notes.service.js';
     CreditNoteReversalService,
     InvoicePdfRenderer,
     EInvoiceArchiveReader,
+    DownPaymentCancellationService,
   ],
-  exports: [CreditNotesService],
+  exports: [CreditNotesService, DownPaymentCancellationService],
 })
 export class CreditNotesModule {}

@@ -267,6 +267,15 @@ describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
     expect(params.onSuccess).toHaveBeenCalledWith({ id: 'bill-1' })
   })
 
+  it('AUT-3268: a failed upload takes the other exit, so the post dialog does not open', async () => {
+    uploadMock.mockRejectedValue(new Error('boom'))
+    const params = base()
+    const onDocumentFailed = vi.fn()
+    await executeCreatePurchaseBillDraft({ ...params, onDocumentFailed, documentFiles: [new File(['x'], 'beleg.pdf')] })
+    expect(onDocumentFailed).toHaveBeenCalledWith({ id: 'bill-1' })
+    expect(params.onSuccess).not.toHaveBeenCalled()
+  })
+
   it('does not upload without a staged file', async () => {
     const params = base()
     await executeCreatePurchaseBillDraft(params)

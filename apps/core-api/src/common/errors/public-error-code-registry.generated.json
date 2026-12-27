@@ -1541,6 +1541,10 @@
       "public": true,
       "params": []
     },
+    "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": {
       "public": true,
       "params": []
@@ -1558,6 +1562,10 @@
       "params": []
     },
     "DOWN_PAYMENT_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_RESOLUTION_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2367,6 +2375,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COST_PRICE_TOO_PRECISE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_CSV_COLUMN_COUNT": {
       "public": true,
       "params": [
@@ -2553,6 +2565,10 @@
       "params": []
     },
     "IMPORT_INVALID_MAPPING": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_PRICE_PER": {
       "public": true,
       "params": []
     },
@@ -4024,6 +4040,10 @@
       "public": true,
       "params": []
     },
+    "LIST_SORT_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "LIST_STATUS_INVALID": {
       "public": true,
       "params": []
@@ -4301,6 +4321,10 @@
       "params": []
     },
     "MECHANIC_ATTENDANCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_MEDIA_NOT_REMOVABLE": {
       "public": true,
       "params": []
     },
@@ -5018,6 +5042,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED": {
       "public": true,
       "params": []
@@ -5207,6 +5235,10 @@
       ]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_SEND_IN_PROGRESS": {
       "public": true,
       "params": []
     },

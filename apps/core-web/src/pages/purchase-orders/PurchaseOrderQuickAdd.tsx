@@ -11,7 +11,6 @@ import {
   CommandGroup,
 } from "@/components/ui/command";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
-import { formatCurrency } from "@/lib/utils";
 import { formatNumber } from "@/lib/format";
 import { fieldInvalidProps } from "@/components/ui/field-error";
 import { QuantityErrorMessage } from "./QuantityError";
@@ -19,6 +18,7 @@ import { OtherBrandDialog } from "@/features/vendor-brand/OtherBrandDialog";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import type { OtherBrandSuggestion } from "./usePartSuggestions";
 import type { InventoryItem, OnOrderSource, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
+import { formatUnitPrice } from "@/lib/unit-price";
 
 /** Already ordered or in transit: one line per open order or shipped transfer, linked to the document. */
 function AlreadyOrderedHint({ sources }: { sources: OnOrderSource[] }) {
@@ -50,7 +50,7 @@ function AlreadyOrderedHint({ sources }: { sources: OnOrderSource[] }) {
 function unitCostText(t: TFunction<"finance">, cost: number | null) {
   return cost === null
     ? t("purchaseOrders.detail.unitCostMissing")
-    : t("purchaseOrders.detail.unitCostLabel", { price: formatCurrency(cost) });
+    : t("purchaseOrders.detail.unitCostLabel", { price: formatUnitPrice(cost) });
 }
 
 function OtherBrandGroup({

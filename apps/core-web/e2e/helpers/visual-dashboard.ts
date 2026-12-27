@@ -1,3 +1,4 @@
+import { mockSetupStatus } from '../utils/tenant-setup-mock';
 import { expect, type Page } from '@playwright/test';
 import { DE_COMMON } from './de-common';
 import { KPI_SITE, kpiReport } from '../fixtures/workshop-kpi';
@@ -80,7 +81,8 @@ export async function mockVisualDashboard(page: Page) {
     ]),
   );
 
-  // The setup checklist: three of four steps are done, so the card stays visible.
+  // The setup checklist: some steps are open, so the card stays visible.
+  await mockJson(page, '/api/tenant-setup/status', mockSetupStatus(['company', 'site', 'team']));
   await mockCursorList(page, { path: '/api/customers', rows: [createMockCustomer()] });
   await mockCursorList(page, { path: '/api/vehicles', rows: [createMockVehicleListItem()] });
   await mockCursorList(page, { path: '/api/workshop/orders', rows: [] });

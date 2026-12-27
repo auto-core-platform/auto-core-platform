@@ -3,6 +3,7 @@ import type { PurchaseOrderItem } from "@/api/types";
 import { parseLocalizedAmount } from "@/lib/euro-input";
 import { openRemainder } from "@/features/actions/purchase-replacement-predicates";
 import { checkQuantity, parseQuantityInput } from "./quantity-input";
+import { parseLocalizedUnitPrice, unitPriceToText } from "@/lib/unit-price";
 
 export type PartDraft = {
   key: number;
@@ -40,7 +41,7 @@ export const MAX_PART_ROWS = 10;
 /** A purchase price as the field shows it in the UI language. */
 export function priceText(value: unknown, language: string): string {
   if (value === null || value === undefined || value === "") return "";
-  const text = Number(value).toFixed(2);
+  const text = unitPriceToText(Number(value)).replace(",", ".");
   return language.startsWith("de") ? text.replace(".", ",") : text;
 }
 
@@ -73,9 +74,9 @@ type Built<T> = { value: T; reason: null } | { value: null; reason: ReplacementR
 
 const fail = (reason: ReplacementReason) => ({ value: null, reason });
 
-function readPrice(text: string, language: string): { value: number | undefined; invalid: boolean } {
+function readPrice(text: string, language: string, parse = parseLocalizedAmount): { value: number | undefined; invalid: boolean } {
   if (!text.trim()) return { value: undefined, invalid: false };
-  const value = parseLocalizedAmount(text, language);
+  const value = parse(text, language);
   return { value: value ?? undefined, invalid: value === null || value < 0 };
 }
 
@@ -87,7 +88,7 @@ function readUnits(text: string, item: PurchaseOrderItem): number | null {
 type PartPrices = Pick<ReplacementPartRequest, "unitCost" | "listPrice" | "salesPrice">;
 
 function readPrices(part: PartDraft, language: string): PartPrices | null {
-  const cost = readPrice(part.unitCost, language);
+  const cost = readPrice(part.unitCost, language, parseLocalizedUnitPrice);
   const list = readPrice(part.listPrice, language);
   const sales = readPrice(part.salesPrice, language);
   if (cost.invalid || list.invalid || sales.invalid) return null;

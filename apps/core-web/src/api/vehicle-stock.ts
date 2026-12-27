@@ -2,7 +2,7 @@ import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-tim
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
-import { refreshReceivables } from '@/api/receivables-refresh'
+import { refreshAfterOrderCancel, refreshReceivables } from '@/api/receivables-refresh'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
@@ -550,6 +550,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   amount_due_preview?: string | number
   /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
   reservation_deposit?: string | number | null
+  /** AUT-4689: false on a draft whose deposit a down payment invoice took over. */
+  reservation_deposit_held?: boolean
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
   /** AUT-4240: AT margin draft, the trade-in asks for its actual value. */
   trade_in_actual_value_applies?: boolean
@@ -1087,6 +1089,7 @@ export function useCancelVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+      refreshAfterOrderCancel(queryClient)
     },
   })
 }

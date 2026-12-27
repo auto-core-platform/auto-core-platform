@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from 'react'
+import { useContext, type MouseEvent, type ReactNode } from 'react'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import { AlertCircle, Clock3, Loader2Icon, SearchX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -212,7 +212,7 @@ type SubmitButtonPendingProps = {
   label: string
   type?: 'button' | 'submit'
   disabled?: boolean
-  onClick?: () => void
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void
   className?: string
   /** Id of the visible `DisabledReason` line under the button. */
   describedBy?: string

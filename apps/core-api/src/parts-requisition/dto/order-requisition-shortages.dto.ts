@@ -22,7 +22,7 @@ export class OrderRequisitionShortageItemDto extends PartsRequisitionItemDto {
     maximum: 99999999.99,
     type: 'number',
   })
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   @Max(99999999.99)
   unitCost!: number;

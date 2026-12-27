@@ -98,18 +98,11 @@
       "progressLabel": "{{done}} of {{total}} steps done",
       "title": "Setup",
       "hintLabel": "Setup hint",
-      "hintText": "A tenant is ready when an admin, legal entity, site, finance settings and first customer data exist.",
+      "hintText": "Ready: company, site, team, workstations, accounting, first order and first invoice.",
       "done": "done",
       "open": "open",
       "filterOpen": "Setup open",
       "filterCapped": "Only the newest {{count}} tenants checked.",
-      "steps": {
-        "adminInvited": "Admin invited",
-        "legalEntity": "Legal entity created",
-        "site": "Site created",
-        "financeSettings": "Finance settings in use",
-        "firstData": "First customer created"
-      },
       "upNext": "Up next"
     },
     "history": {

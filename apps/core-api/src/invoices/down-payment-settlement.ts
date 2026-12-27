@@ -6,6 +6,7 @@ import {
   CostBearer,
   InvoiceStatus,
   InvoiceTaxMode,
+  PaymentStatus,
   Prisma,
   type InvoiceItem,
 } from '@prisma/client';
@@ -41,6 +42,23 @@ export const DOWN_PAYMENT_UNPAID = 'DOWN_PAYMENT_UNPAID';
 export const DOWN_PAYMENT_EXCEEDS_TOTAL = 'DOWN_PAYMENT_EXCEEDS_TOTAL';
 export const DOWN_PAYMENT_E_INVOICE_UNSUPPORTED =
   'DOWN_PAYMENT_E_INVOICE_UNSUPPORTED';
+
+/** Payments that put money on a down payment invoice, or may still do. */
+export const DOWN_PAYMENT_MONEY_STATUSES = [
+  PaymentStatus.SETTLED,
+  PaymentStatus.SETTLED_EXTERNAL,
+  PaymentStatus.PENDING,
+  PaymentStatus.UNKNOWN,
+];
+
+export function receivedMoney(
+  payments: readonly { amount: Prisma.Decimal }[],
+): Prisma.Decimal {
+  return payments.reduce(
+    (total, payment) => total.add(payment.amount),
+    new Prisma.Decimal(0),
+  );
+}
 
 /** Down payments that no live invoice has deducted yet and that were not taken back. */
 export function openDownPaymentWhere(

@@ -49,14 +49,18 @@ export function usePurchaseBillLineActions(form: PurchaseBillFormModel, addStage
 export function usePurchaseBillCreateDraftAction(form: PurchaseBillFormModel) {
   const { t } = useTranslation('finance')
   const access = useActionAccess()
-  const createDraft = useMemo(() => createPurchaseBillFormActions(t).createDraft, [t])
+  const { createDraft, createAndPost } = useMemo(() => createPurchaseBillFormActions(t), [t])
   const enabled = !form.isCreating && !form.documentBusy && !form.invalidDates.hasInvalid
   const record = useMemo(() => ({ id: 'new', enabled }), [enabled])
   const run = useStableRun(() => void form.handleCreateDraft())
   const context = useMemo(() => ({ run }), [run])
   const definitions = useMemo(() => (form.isEdit ? NO_DEFINITIONS : [createDraft]), [form.isEdit, createDraft])
   usePublishPageActions(definitions, record, context, access)
-  return { access, createDraft, record, context }
+  const runAndPost = useStableRun(() => void form.handleCreateDraft('post'))
+  const postContext = useMemo(() => ({ run: runAndPost }), [runAndPost])
+  const postDefinitions = useMemo(() => (form.isEdit ? NO_DEFINITIONS : [createAndPost]), [form.isEdit, createAndPost])
+  usePublishPageActions(postDefinitions, record, postContext, access)
+  return { access, createDraft, record, context, createAndPost, postContext }
 }
 
 /** "Post" of an open draft as a registry action (page button and Cmd+K). */

@@ -1,3 +1,4 @@
+import type { components } from './generated/openapi'
 import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
@@ -6,6 +7,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { invoiceKeys } from './sales'
 import { throwIfSalesResponseNotOk } from './sales-api-errors'
+import { refreshAfterOrderCancel } from './receivables-refresh'
 import type { Invoice } from './types'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
@@ -285,14 +287,15 @@ export function useCancelSalesOrder() {
 
     return useMutation({
         mutationKey: [...salesOrderKeys.all, 'cancel'],
-        mutationFn: async ({ orderId, reason }: { orderId: string; reason: string }) => {
+        mutationFn: async ({ orderId, ...input }: { orderId: string } & components['schemas']['CancelSalesOrderDto']) => {
             const response = await fetchWithAuth(`/api/sales-orders/${orderId}/cancel`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reason }),
+                body: JSON.stringify(input),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to cancel sales order')
         },
+        onSuccess: () => refreshAfterOrderCancel(queryClient),
         // Also after a refusal: the order may have been invoiced or cancelled meanwhile.
         // Cursor lists never refetch (ADR-0035): write the new status into their rows.
         onSettled: (_data, _error, { orderId }) => {

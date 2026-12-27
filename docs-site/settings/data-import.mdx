@@ -45,6 +45,9 @@ Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E
   <Accordion title="Verlustzeilen in Preislisten und Teileimporten">
     Der Testlauf markiert Zeilen mit **VK unter EK** oder **Ohne Aufschlag** (VK = EK); der **Zeilenfilter** zeigt nur diese. Angewendet wird erst, wenn Sie **Verlustzeilen bestätigen** oder je Zeile **Verlust bestätigen** wählen. Zusätzlich warnt der Testlauf bei EK 0, nicht lesbarer UVP, unbekannter Marke und einer EAN in Excel-Zahlenschreibweise.
   </Accordion>
+  <Accordion title="Preislisten: Preis je 100 Stück">
+    Steht in der Liste ein Preis je 10, 100 oder 1000 Stück, ordnen Sie dafür die Spalte **Preis je** zu. Aus 3,40 je 100 wird ein Einkaufspreis von 0,034 je Stück. Ergibt die Rechnung mehr als 4 Nachkommastellen, weist der Testlauf die Zeile als Fehler aus. Gerundet wird nicht.
+  </Accordion>
   <Accordion title="Preislisten: welcher Lieferant den Teilepreis ändert">
     Den Einkaufs- und Verkaufspreis eines Teils ändert die Preisliste des Lieferanten, bei dem die Marke des Teils unter den unterstützten Marken steht. Listen anderer Lieferanten ändern nur deren Lieferantenartikel; der Testlauf zeigt **Teilepreise ändern** und **Nur Lieferantenangebot**. Führt kein aktiver Lieferant die Marke (oder hat das Teil keine), setzt jede Liste den Preis. Mit **Auch als Teilepreis übernehmen** setzen Sie ihn bewusst. **Rückgängig** stellt Teilepreis und Lieferantenartikel wieder her.
   </Accordion>

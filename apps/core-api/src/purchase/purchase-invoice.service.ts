@@ -28,6 +28,7 @@ import {
   PurchaseInvoiceLifecycleService,
 } from './purchase-invoice-lifecycle.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
@@ -46,6 +47,7 @@ import {
   lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+import { assertInvoiceDateInRangeForSite } from './purchase-invoice-date.js';
 import { withCostTypes } from './purchase-cost-type.js';
 import { BILLED_LINES_SELECT } from './purchase-billed-goods.helpers.js';
 import { toBilledGoodsDetail } from './purchase-billed-goods.view.js';
@@ -134,6 +136,14 @@ function deliveryNoteNumbers(
   ];
 }
 
+/** Who did a step of the bill's history. */
+const HISTORY_USER_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+} as const;
+
 @Injectable()
 export class PurchaseInvoiceService {
   constructor(
@@ -145,6 +155,18 @@ export class PurchaseInvoiceService {
     private readonly paymentService: PurchaseInvoicePaymentService,
     private readonly siteContext: SiteContextService,
   ) {}
+
+  private async assertInvoiceDatePlausible(
+    tenantId: string,
+    invoiceDate: string,
+  ) {
+    await assertInvoiceDateInRangeForSite(
+      this.prisma,
+      tenantId,
+      await this.siteContext.getSiteId(),
+      invoiceDate,
+    );
+  }
 
   /** VAT rates of the legal entity country behind the caller's active site. */
   private async resolveTaxPolicy(tenantId: string) {
@@ -503,10 +525,17 @@ export class PurchaseInvoiceService {
     };
   }
 
-  async create(createDto: CreatePurchaseInvoiceDto) {
+  /** `keepInvoiceDate`: a copy takes over a stored date, which the draft form then asks to correct. */
+  async create(
+    createDto: CreatePurchaseInvoiceDto,
+    { keepInvoiceDate = false } = {},
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
     assertPurchaseInvoiceInput(createDto);
+    if (!keepInvoiceDate) {
+      await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
+    }
 
     const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const legalEntityId = await this.resolveLegalEntityId(
@@ -516,6 +545,7 @@ export class PurchaseInvoiceService {
     );
     const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
+    const userId = await this.currentUserId(tenantId);
 
     const invoice = await this.prisma.$transaction(async (tx) => {
       await this.assertVendorInvoiceNumberUnique(
@@ -558,6 +588,7 @@ export class PurchaseInvoiceService {
           status: PurchaseInvoiceStatus.DRAFT,
           total_amount: totalAmount,
           document_total: data.documentTotal ?? null,
+          created_by_user_id: userId ?? null,
           lines: {
             create: linesData,
           },
@@ -566,6 +597,7 @@ export class PurchaseInvoiceService {
           lines: true,
         },
       });
+      await recordPurchaseCreateAudit(tx, 'PurchaseInvoice', [created]);
 
       const poItemsToUpdate = Array.from(poItemTotals.entries());
       await this.adjustPoItemInvoicedQuantities(
@@ -585,6 +617,7 @@ export class PurchaseInvoiceService {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, expectedRevision, ...data } = updateDto;
     assertPurchaseInvoiceInput(updateDto);
+    await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
 
     const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const requestedLegalEntityId = data.legalEntityId
@@ -787,6 +820,15 @@ export class PurchaseInvoiceService {
     return this.findOne(id);
   }
 
+  private async currentUserId(tenantId: string): Promise<string | undefined> {
+    const user = await resolveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    return user?.id;
+  }
+
   async post(id: string, dto: PostPurchaseInvoiceDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
     await this.lifecycleService.post(
@@ -795,6 +837,7 @@ export class PurchaseInvoiceService {
       dto.acknowledgeTotalDifference === true,
       dto.differences,
       dto.roundToDocumentTotal === true,
+      await this.currentUserId(tenantId),
     );
 
     return this.findOne(id);
@@ -802,9 +845,7 @@ export class PurchaseInvoiceService {
 
   async cancel(id: string, reason: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = (
-      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
-    )?.id;
+    const userId = await this.currentUserId(tenantId);
     await this.lifecycleService.cancel(tenantId, userId, id, reason);
     return this.afterPaymentChange(tenantId, id);
   }
@@ -812,9 +853,7 @@ export class PurchaseInvoiceService {
   /** AUT-4594: a wrong draft goes back to the supplier with a reason. */
   async returnToVendor(id: string, reason: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = (
-      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
-    )?.id;
+    const userId = await this.currentUserId(tenantId);
     await this.lifecycleService.returnToVendor(tenantId, userId, id, reason);
     return this.findOne(id);
   }
@@ -830,6 +869,8 @@ export class PurchaseInvoiceService {
       id,
       dto.invoiceDate,
       dto.reason,
+      undefined,
+      await this.currentUserId(tenantId),
     );
     return this.findOne(created.id);
   }
@@ -864,13 +905,13 @@ export class PurchaseInvoiceService {
     const invoiceDate = counterEntryDate ?? source.invoice_date;
     const dueDate =
       source.due_date < invoiceDate ? invoiceDate : source.due_date;
-    return this.create({
+    const copy: CreatePurchaseInvoiceDto = {
       vendorId: source.vendor_id,
       ...(source.legal_entity_id
         ? { legalEntityId: source.legal_entity_id }
         : {}),
       vendorInvoiceNumber: source.vendor_invoice_number,
-      invoiceDate: invoiceDate.toISOString(),
+      invoiceDate: invoiceDate.toISOString().slice(0, 10),
       dueDate: dueDate.toISOString(),
       skontoDeadline: source.skonto_deadline?.toISOString(),
       skontoPercent: source.skonto_percent?.toNumber(),
@@ -897,14 +938,13 @@ export class PurchaseInvoiceService {
             line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
           costType: line.cost_type,
         })),
-    });
+    };
+    return this.create(copy, { keepInvoiceDate: true });
   }
 
   async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = (
-      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
-    )?.id;
+    const userId = await this.currentUserId(tenantId);
     const role = this.tenantContext.getAuthenticatedUser()?.role;
     const canOverrideSkonto = legacyAccessOfRole(role).permissions.has(
       'purchase.invoice.skonto_override',
@@ -926,9 +966,7 @@ export class PurchaseInvoiceService {
     cancelledOn?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = (
-      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
-    )?.id;
+    const userId = await this.currentUserId(tenantId);
     await this.paymentService.cancel(
       tenantId,
       userId,
@@ -1043,9 +1081,9 @@ export class PurchaseInvoiceService {
       where: { id, tenant_id: tenantId },
       include: {
         vendor: true,
-        cancelled_by_user: {
-          select: { id: true, firstName: true, lastName: true, email: true },
-        },
+        created_by_user: { select: HISTORY_USER_SELECT },
+        posted_by_user: { select: HISTORY_USER_SELECT },
+        cancelled_by_user: { select: HISTORY_USER_SELECT },
         reverses_invoice: {
           select: {
             id: true,

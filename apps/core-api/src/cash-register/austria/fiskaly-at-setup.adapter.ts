@@ -45,6 +45,13 @@ type ManagementCall = (
 
 const PAGE_SIZE = 100;
 
+/** A customer waits at the till: the answer is due within 5 seconds (AUT-4499). */
+const PAYMENT_TIMEOUT_MS = 5_000;
+
+function receiptPath(registerId: string, receiptId: string): string {
+  return `/cash-register/${encodeURIComponent(registerId)}/receipt/${encodeURIComponent(receiptId)}`;
+}
+
 const REGISTER_STEPS = [
   ['CREATED', 'REGISTERED'],
   ['REGISTERED', 'INITIALIZED'],
@@ -429,6 +436,61 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
     );
   }
 
+  async signReceipt(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    receiptId: string,
+    body: Body,
+  ): Promise<Body> {
+    const step: Step = 'signReceipt';
+    const signed = this.ok(
+      step,
+      await this.signAt(
+        step,
+        credentials,
+        'PUT',
+        receiptPath(registerId, receiptId),
+        body,
+        PAYMENT_TIMEOUT_MS,
+      ),
+    ).body;
+    // Without the receipt itself nothing is known to be signed.
+    if (!text(signed?._id)) throw new AtProviderError('unavailable', step);
+    return signed!;
+  }
+
+  async retrieveReceipt(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    receiptId: string,
+  ): Promise<Body | null> {
+    const step: Step = 'retrieveReceipt';
+    const response = await this.signAt(
+      step,
+      credentials,
+      'GET',
+      receiptPath(registerId, receiptId),
+      undefined,
+      PAYMENT_TIMEOUT_MS,
+    );
+    if (response.status === 404) return null;
+    const found = this.ok(step, response).body;
+    if (!text(found?._id)) throw new AtProviderError('unavailable', step);
+    return found;
+  }
+
+  async setRegisterState(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    state: 'OUTAGE' | 'INITIALIZED',
+  ): Promise<void> {
+    const step: Step = 'setRegisterState';
+    const path = `/cash-register/${encodeURIComponent(registerId)}`;
+    const register = await this.read(step, credentials, path);
+    if (register?.state === state) return;
+    await this.changeState(step, credentials, path, state);
+  }
+
   /** `null` when the provider does not know the resource yet. */
   private async read(
     step: Step,
@@ -457,11 +519,13 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
     method: string,
     path: string,
     body?: Body,
+    timeoutMs?: number,
   ) {
     return this.call(step, this.tokens, credentials, {
       url: `${SIGN_AT}${path}`,
       method,
       body,
+      timeoutMs,
     });
   }
 
@@ -469,7 +533,7 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
     step: Step,
     tokens: FiskalyTokenClient,
     credentials: AtAccountCredentials,
-    request: { url: string; method: string; body?: Body },
+    request: { url: string; method: string; body?: Body; timeoutMs?: number },
   ): Promise<FiskalyHttpResponse> {
     if (!isFiskalySignAtLiveEnabled()) {
       throw new AtProviderError('not_configured', step);
@@ -480,7 +544,7 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
           this.fetchImpl,
           request.url,
           { method: request.method, accessToken, body: request.body },
-          this.timeoutMs,
+          Math.min(this.timeoutMs, request.timeoutMs ?? this.timeoutMs),
         ),
       );
     } catch {

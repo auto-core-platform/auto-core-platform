@@ -7,6 +7,7 @@ import { heightOf } from './utils/height-of'
 import { DASHBOARD_WIDGET_TEMPLATES } from '../src/features/dashboard-widgets/default-widget-templates'
 import commonDe from '../../../locales/de/common.json' with { type: 'json' }
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
+import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock'
 
 /**
  * AUT-2851: today's numbers are on the first screen, Pickerl and Gewährleistung take one card each, and every fixed
@@ -42,6 +43,8 @@ const ORDERS = ['o1', 'o2', 'o3'].map((id) => createMockWorkshopOrder({ id, orde
 
 /** `hidden` is the server's memory: it survives a reload, like the real per-user row. */
 async function mockDashboard(page: Page, { saveStatus = 200 } = {}) {
+  // The setup checklist is not under test: nothing left to do, so it stays away.
+  await routeSetupStatus(page, mockSetupStatus(SETUP_STEP_IDS))
   const server = { hidden: [] as string[], problems: [] as string[] }
   page.on('pageerror', (error) => server.problems.push(`pageerror: ${error.message}`))
   page.on('console', (message) => {

@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   markPrinted: vi.fn(),
   role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING',
   download: vi.fn(),
+  report: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
 }))
@@ -35,6 +36,7 @@ vi.mock('@/api/cash-registers', () => ({
   useSetUpCashRegister: () => ({ mutate: state.setUp, isPending: false }),
   useDecommissionCashRegister: () => ({ mutate: state.decommission, isPending: false }),
   useRegisterReceipts: () => state.receipts,
+  useReportRegisterOutage: () => ({ mutate: state.report, isPending: false }),
   useDownloadRegisterExport: () => ({ mutate: state.download, isPending: false }),
   useMarkReceiptPrinted: () => ({ mutate: state.markPrinted }),
   useCashRegisterUsers: () => ({ isLoading: false }),
@@ -63,6 +65,7 @@ const REGISTER = {
   serialNumber: null,
   startCheck: null as string | null,
   duties: undefined as object | undefined,
+  outage: undefined as object | undefined,
 }
 const RECEIPT = {
   id: 'receipt-1',
@@ -102,7 +105,7 @@ describe('CashRegistersSettingsTab, Austria (AUT-4498)', () => {
     state.role = 'ADMIN'
     answer()
     state.receipts = { data: [RECEIPT], isLoading: false }
-    for (const mock of [state.saveUser, state.setUp, state.decommission, state.markPrinted, state.download, state.toastError, state.toastSuccess]) {
+    for (const mock of [state.saveUser, state.setUp, state.decommission, state.markPrinted, state.download, state.report, state.toastError, state.toastSuccess]) {
       mock.mockReset()
     }
     state.saveUser.mockResolvedValue({ verifiedAt: VERIFIED })
@@ -352,5 +355,51 @@ describe('CashRegistersSettingsTab, Austria (AUT-4498)', () => {
         typeof entry === 'string' ? [`${prefix}${key}`] : keys(entry, `${prefix}${key}.`),
       )
     expect(keys(enSettings.cashRegisters).sort()).toEqual(keys(deSettings.cashRegisters).sort())
+  })
+
+  const outage = {
+    startedAt: VERIFIED,
+    endedAt: null as string | null,
+    reportDue: true,
+    reportedAt: null,
+    reportedManually: false,
+  }
+
+  it('A8: WHEN an outage is due THEN it is reported, and by hand if the provider does not answer', () => {
+    state.report.mockImplementation((time, options) => options.onSuccess({ reported: time !== undefined }))
+    answer({ state: 'ACTIVE', serialNumber: 'FAKE-1' as never, outage })
+    show()
+    expect(screen.getByRole('alert').textContent).toContain(t.outage.due)
+
+    fireEvent.click(button(t.outage.report)!)
+
+    expect(state.report).toHaveBeenLastCalledWith(undefined, expect.anything())
+    expect(screen.getByText(/FAKE-1/, { selector: 'p' })).toBeTruthy()
+    expect(button(t.outage.save)!.disabled).toBe(true)
+    expect(screen.getByText(t.outage.timeMissing)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(t.outage.reportedAt), { target: { value: '2026-12-02T09:30' } })
+    fireEvent.click(button(t.outage.save)!)
+    expect(state.report).toHaveBeenLastCalledWith(new Date('2026-12-02T09:30').toISOString(), expect.anything())
+    expect(state.toastSuccess).toHaveBeenCalledWith(t.outage.saved)
+  })
+
+  it('WHEN an outage is younger than 24 hours THEN it is shown without a report', () => {
+    answer({ state: 'ACTIVE', outage: { ...outage, reportDue: false } })
+    show()
+
+    expect(screen.getByRole('alert').textContent).not.toContain(t.outage.due)
+    expect(button(t.outage.report)).toBeNull()
+  })
+
+  it('WHEN an outage reported by hand is over THEN its end is asked for, but not from accounting', () => {
+    const ended = { ...outage, endedAt: VERIFIED, reportDue: false, reportedManually: true }
+    answer({ state: 'ACTIVE', outage: ended })
+    show()
+    expect(button(t.outage.save)).toBeTruthy()
+
+    cleanup()
+    state.role = 'ACCOUNTING'
+    show()
+    expect(button(t.outage.save)).toBeNull()
   })
 })
