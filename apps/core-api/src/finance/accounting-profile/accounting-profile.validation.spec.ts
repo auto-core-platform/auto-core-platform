@@ -22,7 +22,7 @@ const atContext = {
 
 describe('accounting-profile.validation', () => {
   it.each([
-    ['AT', 'ACP-RZL-AT-EUR-1', 'RZL-FIBU-IMPORT-ACP-DRAFT-1'],
+    ['AT', 'ACP-RZL-AT-EUR-1', 'RZL-FIBU-IMPORT-EURO-1'],
     ['DE', 'ACP-DATEV-DE-EUR-1', 'EXTF-700-Buchungsstapel-13'],
   ] as const)(
     'keeps %s default profile and format',
