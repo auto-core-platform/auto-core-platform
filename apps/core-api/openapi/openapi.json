@@ -27512,6 +27512,16 @@
         "operationId": "VehicleStockController_stockAgeReport",
         "parameters": [
           {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Report day (Europe/Vienna), not in the future. Default: today.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
             "name": "bucket",
             "required": false,
             "in": "query",
@@ -93954,6 +93964,10 @@
       "VehicleStockAgeReportResponseDto": {
         "type": "object",
         "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
           "data": {
             "type": "array",
             "items": {
@@ -93968,6 +93982,7 @@
           }
         },
         "required": [
+          "as_of",
           "data",
           "meta",
           "summary"
