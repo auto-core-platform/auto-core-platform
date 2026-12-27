@@ -23,6 +23,14 @@ export class SalesOrderInvoiceSummaryDto {
   status!: InvoiceStatus;
 }
 
+export class SalesOrderLinkDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+}
+
 export class SalesOrderItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -169,6 +177,22 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
     nullable: true,
   })
   invoice?: SalesOrderInvoiceSummaryDto | null;
+
+  @ApiProperty({
+    type: () => SalesOrderLinkDto,
+    required: false,
+    nullable: true,
+    description: 'The order this follow-up order took its quantities from.',
+  })
+  follow_up_of?: SalesOrderLinkDto | null;
+
+  @ApiProperty({
+    type: () => SalesOrderLinkDto,
+    isArray: true,
+    required: false,
+    description: 'Follow-up orders with the quantities not delivered here.',
+  })
+  follow_ups?: SalesOrderLinkDto[];
 
   @ApiProperty()
   createdAt!: Date;

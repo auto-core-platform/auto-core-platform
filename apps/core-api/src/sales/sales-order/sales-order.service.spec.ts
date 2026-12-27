@@ -40,6 +40,9 @@ function foundSalesOrder(
     notes: null,
     cancel_reason: null,
     cancelled_at: null,
+    follow_up_of_id: null,
+    follow_up_of: null,
+    follow_ups: [],
     createdAt: new Date(),
     updatedAt: new Date(),
     customer: {

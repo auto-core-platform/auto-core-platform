@@ -15871,6 +15871,47 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/create-partial-invoice": {
+      "post": {
+        "operationId": "SalesOrderController_createPartialInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesOrderInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Draft an invoice for what is in stock; the rest moves to a follow-up order",
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
     "/api/credit-notes/capped-count": {
       "get": {
         "operationId": "CreditNotesController_cappedCount",
@@ -74072,6 +74113,21 @@
           "status"
         ]
       },
+      "SalesOrderLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_number"
+        ]
+      },
       "SalesOrderResponseDto": {
         "type": "object",
         "properties": {
@@ -74157,6 +74213,23 @@
                 "$ref": "#/components/schemas/SalesOrderInvoiceSummaryDto"
               }
             ]
+          },
+          "follow_up_of": {
+            "nullable": true,
+            "description": "The order this follow-up order took its quantities from.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesOrderLinkDto"
+              }
+            ]
+          },
+          "follow_ups": {
+            "description": "Follow-up orders with the quantities not delivered here.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesOrderLinkDto"
+            }
           },
           "createdAt": {
             "format": "date-time",

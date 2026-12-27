@@ -23,6 +23,7 @@ import {
   SalesOrderCustomerCard,
   SalesOrderInvoiceCard,
   SalesOrderItemsCard,
+  SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
@@ -42,6 +43,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderAdvanceStatusAction,
   createSalesOrderInvoiceAction,
+  createSalesOrderPartialInvoiceAction,
   isSalesOrderInvoiceBlockedByNoItems,
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
@@ -107,6 +109,33 @@ export function SalesOrderHeaderActions({
       </p>
     ) : null}
     </div>
+  )
+}
+
+function SalesOrderPartialInvoiceButton({
+  order,
+  pending,
+  onCreate,
+}: {
+  order: SalesOrder
+  pending: boolean
+  onCreate: (order: SalesOrder) => void
+}) {
+  const { t } = useTranslation('sales')
+  const navigate = useNavigate()
+  const access = useAccess()
+
+  return (
+    <RegistryActionButton
+      action={createSalesOrderPartialInvoiceAction(t)}
+      record={order}
+      runContext={{ navigate, onCreatePartialInvoice: onCreate }}
+      access={access}
+      variant="outline"
+      className="mt-2 max-sm:min-h-11"
+      disabled={pending}
+      aria-busy={pending}
+    />
   )
 }
 
@@ -209,8 +238,9 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
-  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
+  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
+  const invoicePending = handingOffInvoice || editorBlocked
 
   return (
     <div className="space-y-6">
@@ -239,14 +269,19 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
-              pending={handingOffInvoice || editorBlocked}
+              pending={invoicePending}
               onCreateInvoice={createInvoiceAfterSave}
             />
           </div>
         }
       />
 
-      <SalesOrderShortageAlert order={order} />
+      <SalesOrderShortageAlert
+        order={order}
+        action={
+          <SalesOrderPartialInvoiceButton order={order} pending={invoicePending} onCreate={createPartialInvoiceAfterSave} />
+        }
+      />
       <SalesOrderCounterParts orderId={order.id} />
 
       <RecordTasksCard type="sales_order" id={order.id} />
@@ -257,6 +292,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
           {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
+          <SalesOrderLinkedOrdersCard order={order} />
           <DownPaymentsCard
             source={{ salesOrderId: order.id }}
             canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}

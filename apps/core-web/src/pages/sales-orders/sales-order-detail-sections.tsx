@@ -50,6 +50,31 @@ export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesO
   )
 }
 
+/** AUT-3373: the order a follow-up came from, and the follow-ups of an order. */
+export function SalesOrderLinkedOrdersCard({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  const links = [
+    ...(order.follow_up_of ? [{ ...order.follow_up_of, labelKey: 'orders.detail.partial.followUpOf' as const }] : []),
+    ...(order.follow_ups ?? []).map((followUp) => ({ ...followUp, labelKey: 'orders.detail.partial.followUp' as const })),
+  ]
+  if (links.length === 0) return null
+
+  return (
+    <Card data-testid="sales-order-linked-orders">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.partial.linkedTitle')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        {links.map((link) => (
+          <Button key={link.id} variant="link" className="flex h-auto min-h-11 justify-start px-0" asChild>
+            <Link to={`/sales-orders/${link.id}`}>{t(link.labelKey, { number: link.order_number })}</Link>
+          </Button>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
 /** Why and when a cancelled order ended. */
 export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')

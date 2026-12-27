@@ -254,6 +254,14 @@
       }
     },
     "detail": {
+      "partial": {
+        "action": "Nur Vorhandenes verrechnen",
+        "title": "Nur Vorhandenes verrechnen?",
+        "confirm": "Der Rest kommt in einen Folgeauftrag.",
+        "linkedTitle": "Teillieferung",
+        "followUp": "Folgeauftrag {{number}}",
+        "followUpOf": "Rest aus {{number}}"
+      },
       "shortage": {
         "title": "Teile fehlen",
         "line": "{{part}}: {{required}} benötigt, {{available}} verfügbar"

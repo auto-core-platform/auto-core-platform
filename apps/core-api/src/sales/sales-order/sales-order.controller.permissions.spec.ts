@@ -19,6 +19,11 @@ const WRITES: Route[] = [
     path: '/api/sales-orders/o1/create-invoice',
   },
   {
+    handler: 'createPartialInvoice',
+    method: 'POST',
+    path: '/api/sales-orders/o1/create-partial-invoice',
+  },
+  {
     handler: 'releasePicks',
     method: 'POST',
     path: '/api/sales-orders/o1/release-picks',

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ArrowRight, Ban, FileText, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, Ban, FileText, PackageCheck, RotateCcw, Trash2 } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -25,6 +25,7 @@ export type SalesOrderRowActionContext = {
   t: TFunction<'sales'>
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
+  onCreatePartialInvoice?: (order: SalesOrder) => void
   onAdvanceStatus?: (orderId: string, status: SalesOrder['status']) => void | Promise<void>
   /** Opens the cancel dialog; without it the detail page opens it from the link. */
   onCancel?: (order: SalesOrder) => void
@@ -101,6 +102,31 @@ export function createSalesOrderInvoiceAction(
   }
 }
 
+/** Bills what is in stock; the rest moves to a linked follow-up order (AUT-3373). */
+export function createSalesOrderPartialInvoiceAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCreatePartialInvoice'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderCreatePartialInvoice,
+    kind: 'run',
+    label: t('orders.detail.partial.action'),
+    icon: PackageCheck,
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: (order) =>
+      !isSalesOrderClosed(order) && !order.invoice && order.items.some((item) => Boolean(item.catalog_item_id)),
+    confirm: {
+      title: t('orders.detail.partial.title'),
+      description: t('orders.detail.partial.confirm'),
+      confirmLabel: t('orders.detail.createInvoice'),
+      cancelLabel: t('shared.cancel'),
+    },
+    run: (order, { onCreatePartialInvoice, navigate }) => {
+      if (onCreatePartialInvoice) onCreatePartialInvoice(order)
+      else handOffInvoiceDraft(order, navigate, true)
+    },
+  }
+}
+
 export function createSalesOrderReleasePicksAction(
   t: TFunction<'sales'>,
 ): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'onReleasePicks'>> {
@@ -170,6 +196,7 @@ export function createSalesOrderRowActions(
   return [
     createSalesOrderAdvanceStatusAction(t),
     createSalesOrderInvoiceAction(t),
+    createSalesOrderPartialInvoiceAction(t),
     createSalesOrderReleasePicksAction(t),
     createSalesOrderCancelAction(t),
     {
