@@ -108,6 +108,69 @@ describe('Stock value at a Stichtag (e2e)', () => {
     });
   }
 
+  /** A further site (of `legalEntityId`) with stock of the item, booked three days ago. */
+  async function stockOnNewSite(
+    code: string,
+    legalEntityId: string,
+    quantity: number,
+    unitCost: number,
+  ): Promise<string> {
+    const db = scoped();
+    const site = await db.site.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: legalEntityId,
+        code,
+        name: code,
+        country_iso: 'AT',
+      },
+    });
+    const bin = await db.storageLocation.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        code: `BIN-${code}`,
+        name: 'Bin',
+        type: LocationType.warehouse,
+        site_id: site.id,
+      },
+    });
+    await db.inventoryTransaction.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: site.id,
+        item_id: itemId,
+        location_id: bin.id,
+        quantity,
+        type: 'PURCHASE_RECEIPT',
+        cost_basis: unitCost,
+        createdAt: new Date(Date.now() - 3 * DAY_MS),
+      },
+    });
+    return site.id;
+  }
+
+  async function mainLegalEntityId(): Promise<string> {
+    const site = await scoped().site.findFirstOrThrow({
+      where: { id: siteId },
+    });
+    return site.legal_entity_id;
+  }
+
+  /** The user behind `admin` works on this site as well. */
+  async function assignAdminTo(assignedSiteId: string) {
+    const db = scoped();
+    const { user_id } = await db.siteMembership.findFirstOrThrow({
+      where: { site_id: siteId },
+    });
+    await db.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id,
+        site_id: assignedSiteId,
+      },
+    });
+  }
+
   const receiveNow = (quantity: number, unitCost: number) =>
     http()
       .post(`/api/inventory/${itemId}/receive`)
@@ -251,13 +314,70 @@ describe('Stock value at a Stichtag (e2e)', () => {
     ).toEqual(before);
   });
 
-  it('WHEN one site is chosen THEN the quantity is that site’s stock', async () => {
+  it('WHEN one site is chosen THEN only that site’s quantity is valued at the entity’s average', async () => {
     await bookedThreeDaysAgo(10, 4);
+    const entity = await mainLegalEntityId();
+    const second = await stockOnNewSite('SECOND', entity, 30, 4);
+    await assignAdminTo(second);
+    await scoped().inventoryValuation.updateMany({
+      where: { catalog_item_id: itemId },
+      data: { valued_quantity: 40 },
+    });
 
-    const body = await report({ siteId });
+    for (const date of [today, addCalendarDays(today, -1)]) {
+      const all = await report({ date });
+      const one = await report({ date, siteId: second });
 
-    expect(body.siteId).toBe(siteId);
-    expect(body.totalValue).toBe('40.00');
+      expect(all.rows[0]).toMatchObject({ quantity: '40', value: '160.00' });
+      expect(one.rows[0]).toMatchObject({ quantity: '30', value: '120.00' });
+      expect(one.totalValue).toBe('120.00');
+    }
+  });
+
+  it('WHEN the tenant has two legal entities THEN each report holds only its own stock', async () => {
+    await bookedThreeDaysAgo(10, 4);
+    const db = scoped();
+    const other = await db.legalEntity.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Zweite GmbH',
+        country_iso: 'AT',
+        is_active: true,
+      },
+    });
+    const otherSite = await stockOnNewSite('OTHER', other.id, 7, 9);
+    await db.inventoryValuation.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: other.id,
+        catalog_item_id: itemId,
+        average_unit_cost: 9,
+        valued_quantity: 7,
+      },
+    });
+
+    // No site of the second entity yet: the member may not read it.
+    await http()
+      .get('/api/inventory-value')
+      .query({ legalEntityId: other.id })
+      .set('Authorization', admin)
+      .expect(404);
+
+    await assignAdminTo(otherSite);
+    const main = await mainLegalEntityId();
+    for (const date of [today, addCalendarDays(today, -1)]) {
+      for (const [legalEntityId, quantity, value] of [
+        [main, '10', '40.00'],
+        [other.id, '7', '63.00'],
+      ]) {
+        const body = await report({ date, legalEntityId });
+
+        expect(body.rows).toEqual([
+          expect.objectContaining({ quantity, value }),
+        ]);
+        expect(body.totalValue).toBe(value);
+      }
+    }
   });
 
   it('WHEN there is no stock THEN the report is empty with a zero sum', async () => {

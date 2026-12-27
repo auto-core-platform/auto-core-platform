@@ -67,6 +67,12 @@ describe('global search navigation targets', () => {
     await changeUiLanguage('de')
   })
 
+  it.each(['Stichtag', 'Bestandswert', 'Jahresabschluss'])('finds the stock value report by the word %s (AUT-3146)', (word) => {
+    const found = filterQuickActionSections([getNavigationSection(context('ACCOUNTING'))], word).flatMap(hrefs)
+
+    expect(found).toContain('/inventory-value')
+  })
+
   it('deep links settings tabs and hides the admin-only ones from other roles', () => {
     const admin = hrefs(getSettingsSection(context('ADMIN'), getNavigationSection(context('ADMIN'))))
     const sales = hrefs(getSettingsSection(context('SALES'), getNavigationSection(context('SALES'))))

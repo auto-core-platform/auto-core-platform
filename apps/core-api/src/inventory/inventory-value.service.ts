@@ -18,7 +18,7 @@ import type {
 } from './dto/inventory-value.dto.js';
 import {
   buildValueLines,
-  replayPools,
+  replayPoolsInBatches,
   sumLateDifferences,
   sumValues,
   type ValueLine,
@@ -27,6 +27,7 @@ import { findLateCountRows } from './inventory-value-late-counts.js';
 import type { ValuationState } from './inventory-valuation.math.js';
 
 const ITEM_CHUNK = 5_000;
+const LEDGER_BATCH = 5_000;
 
 type ItemLabel = { id: string; sku: string; name: string; unit: string };
 
@@ -244,29 +245,35 @@ export class InventoryValueService {
     );
   }
 
-  /** A past Stichtag: replayed from the ledger. */
-  private async poolsAt(
+  /** A past Stichtag: replayed from the ledger, batch by batch. */
+  private poolsAt(
     scope: Scope,
     cutoff: Date,
   ): Promise<Map<string, ValuationState>> {
-    const rows = await this.prisma.inventoryTransaction.findMany({
-      where: {
-        tenant_id: scope.tenantId,
-        site_id: { in: scope.entitySiteIds },
-        createdAt: { lt: cutoff },
-      },
-      orderBy: { seq: 'asc' },
-      select: {
-        item_id: true,
-        type: true,
-        quantity: true,
-        cost_basis: true,
-        note: true,
-        reference_id: true,
-        reversal_of_transaction_id: true,
-      },
-    });
-    return replayPools(rows);
+    return replayPoolsInBatches(
+      (after) =>
+        this.prisma.inventoryTransaction.findMany({
+          where: {
+            tenant_id: scope.tenantId,
+            site_id: { in: scope.entitySiteIds },
+            createdAt: { lt: cutoff },
+            ...(after === null ? {} : { seq: { gt: after } }),
+          },
+          orderBy: { seq: 'asc' },
+          take: LEDGER_BATCH,
+          select: {
+            seq: true,
+            item_id: true,
+            type: true,
+            quantity: true,
+            cost_basis: true,
+            note: true,
+            reference_id: true,
+            reversal_of_transaction_id: true,
+          },
+        }),
+      LEDGER_BATCH,
+    );
   }
 
   private async itemsById(tenantId: string, ids: string[]) {

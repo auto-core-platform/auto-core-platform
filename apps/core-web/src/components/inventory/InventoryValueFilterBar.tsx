@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { InventoryValueFilter, InventoryValueReport } from '@/api/inventory-value'
 import { DateField } from '@/components/ui/date-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { viennaToday } from '@/lib/remaining-days'
 
 const ALL = 'all'
 
@@ -21,7 +22,7 @@ export function InventoryValueFilterBar({ filter, report, onChange }: Props) {
         <span className='text-xs text-muted-foreground'>{t('value.filters.date')}</span>
         <DateField
           value={filter.date ?? report?.today ?? ''}
-          maxDate={report?.today}
+          maxDate={report?.today ?? viennaToday()}
           onChange={(date) => onChange({ ...filter, date: date || undefined })}
           aria-label={t('value.filters.date')}
         />

@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import {
   buildValueLines,
   replayPools,
+  replayPoolsInBatches,
   sumLateDifferences,
   sumValues,
 } from './inventory-value.calc.js';
@@ -79,5 +80,26 @@ describe('inventory value calculation', () => {
     expect(late.value.toString()).toBe('-8');
     expect(late.unvaluedCount).toBe(1);
     expect(sumLateDifferences([])).toBeNull();
+  });
+
+  it('replays a ledger in batches and continues after the last seq of each batch', async () => {
+    const ledger = [
+      row('PURCHASE_RECEIPT', 10, 4),
+      row('PURCHASE_RECEIPT', 10, 6),
+      row('SALE_ISSUE', -5, null),
+      row('PURCHASE_RECEIPT', 5, 9),
+      row('SALE_ISSUE', -1, null),
+    ].map((r, index) => ({ ...r, seq: BigInt(index + 1) }));
+    const asked: (bigint | null)[] = [];
+
+    const pools = await replayPoolsInBatches((after) => {
+      asked.push(after);
+      return Promise.resolve(
+        ledger.filter((r) => after === null || r.seq > after).slice(0, 2),
+      );
+    }, 2);
+
+    expect(asked).toEqual([null, 2n, 4n]);
+    expect(pools).toEqual(replayPools(ledger));
   });
 });

@@ -5,6 +5,7 @@
     "pageHint": "Quantity × average price. Earlier dates are computed from the bookings. Per site: site stock at the legal entity's average price.",
     "export": "CSV",
     "fileName": "stock-value",
+    "futureDate": "The cut-off date cannot be in the future.",
     "loadFailed": "Could not load the stock value.",
     "empty": "No stock on this date.",
     "total": "Total",

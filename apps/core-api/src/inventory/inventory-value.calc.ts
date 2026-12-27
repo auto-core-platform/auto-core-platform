@@ -14,11 +14,14 @@ import Decimal = Prisma.Decimal;
 
 const ZERO = new Decimal(0);
 
-/** Moving-average pool per item after replaying the rows (which must be in `seq` order). */
+/**
+ * Moving-average pool per item after replaying the rows (which must be in `seq` order). Pass the pools of
+ * the earlier rows to continue a replay; they are updated in place.
+ */
 export function replayPools(
   rows: ReadonlyArray<ReplayLedgerRow & { item_id: string }>,
+  pools: Map<string, ValuationState> = new Map(),
 ): Map<string, ValuationState> {
-  const pools = new Map<string, ValuationState>();
   for (const row of rows) {
     if (isTransferTransactionType(row.type)) continue;
     const current = pools.get(row.item_id) ?? {
@@ -31,6 +34,23 @@ export function replayPools(
     );
   }
   return pools;
+}
+
+/** Replays a ledger of any length, holding one batch of rows and the pool of each item at a time. */
+export async function replayPoolsInBatches<
+  Row extends ReplayLedgerRow & { item_id: string; seq: bigint },
+>(
+  loadAfter: (seq: bigint | null) => Promise<Row[]>,
+  batchSize: number,
+): Promise<Map<string, ValuationState>> {
+  let pools = new Map<string, ValuationState>();
+  let last: bigint | null = null;
+  for (;;) {
+    const rows: Row[] = await loadAfter(last);
+    pools = replayPools(rows, pools);
+    if (rows.length < batchSize) return pools;
+    last = rows[rows.length - 1].seq;
+  }
 }
 
 export interface ValueLine {

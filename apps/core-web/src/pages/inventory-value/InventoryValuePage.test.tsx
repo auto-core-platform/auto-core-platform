@@ -9,6 +9,7 @@ import { fetchWithAuth } from '@/api/client'
 import type { InventoryValueReport } from '@/api/inventory-value'
 import { downloadCsv } from '@/lib/csv'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
+import deCommon from '../../../../../locales/de/common.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import InventoryValuePage from './InventoryValuePage'
 
@@ -122,6 +123,30 @@ describe('InventoryValuePage', () => {
     renderPage('/inventory-value?date=2025-12-31')
 
     await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledWith('/api/inventory-value?date=2025-12-31', expect.anything()))
+  })
+
+  it('WHEN the Stichtag is in the future THEN the page says why and lists nothing', async () => {
+    renderPage('/inventory-value?date=2999-12-31')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.futureDate)
+    expect(screen.queryByTestId('inventory-value-total')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.export })).not.toBeInTheDocument()
+    expect(fetchWithAuth).toHaveBeenCalledWith('/api/inventory-value', expect.anything())
+    expect(fetchWithAuth).not.toHaveBeenCalledWith(expect.stringContaining('2999'), expect.anything())
+  })
+
+  it('WHEN there are more than 100 articles THEN the rest is loaded on request', async () => {
+    const rows = Array.from({ length: 101 }, (_, index) => ({ ...REPORT.rows[0], itemId: `item-${index}`, name: `Teil ${index}` }))
+    answer({ ...REPORT, rows })
+    renderPage()
+
+    expect(await screen.findByText('Teil 99')).toBeInTheDocument()
+    expect(screen.queryByText('Teil 100')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.infinite.loadMore }))
+
+    expect(screen.getByText('Teil 100')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deCommon.dataTable.infinite.loadMore })).not.toBeInTheDocument()
   })
 
   it('WHEN there is no stock THEN an empty state is shown without an export', async () => {

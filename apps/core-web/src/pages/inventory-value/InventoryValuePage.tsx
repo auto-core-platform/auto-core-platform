@@ -13,6 +13,7 @@ import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { parseInventoryValueFilter, withInventoryValueFilter } from '@/features/inventory/inventory-value-filter'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { viennaToday } from '@/lib/remaining-days'
 
 /** Stock value at a Stichtag (AUT-3146), read only. */
 export default function InventoryValuePage() {
@@ -24,7 +25,10 @@ export default function InventoryValuePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.toString()
   const filter = useMemo(() => parseInventoryValueFilter(new URLSearchParams(query)), [query])
-  const report = useInventoryValue(filter)
+  // A future date is not requested: today's report keeps the filters filled and the page says why.
+  const isFutureDate = filter.date !== undefined && filter.date > viennaToday()
+  const report = useInventoryValue(isFutureDate ? { ...filter, date: undefined } : filter)
+  const shown = isFutureDate ? undefined : report.data
   const setFilter = (next: InventoryValueFilter) => setSearchParams((previous) => withInventoryValueFilter(previous, next))
 
   return (
@@ -37,17 +41,21 @@ export default function InventoryValuePage() {
             {t('value.pageHint')}
           </InfoHint>
         }
-        actions={<InventoryValueExportButton report={report.data} access={access} />}
+        actions={<InventoryValueExportButton report={shown} access={access} />}
       />
       <InventoryValueFilterBar filter={filter} report={report.data} onChange={setFilter} />
-      {report.isError ? (
+      {isFutureDate ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {t('value.futureDate')}
+        </p>
+      ) : report.isError ? (
         <p role='alert' className='text-sm text-destructive'>
           {getErrorMessage(report.error, t('value.loadFailed'))}
         </p>
       ) : report.data ? (
         <>
           <InventoryValueTotals report={report.data} />
-          <InventoryValueTable rows={report.data.rows} />
+          <InventoryValueTable key={query} rows={report.data.rows} />
         </>
       ) : (
         <TableSkeleton cols={4} />

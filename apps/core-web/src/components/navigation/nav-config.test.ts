@@ -201,7 +201,7 @@ describe('nav config: no route lost', () => {
     expect(ALL_ITEMS.map((item) => item.to)).toContain(route)
   })
 
-  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns, vehicle order, old payer, cash book and dunning entries and keeps one entry per route', () => {
+  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns, vehicle order, old payer, cash book dunning and stock value entries and keeps one entry per route', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
@@ -221,7 +221,7 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(INVENTORY_VALUE)
     expect(routes).toContain('/finance/dunning')
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 23)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 24)
   })
 })
 

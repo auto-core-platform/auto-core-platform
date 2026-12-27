@@ -5,6 +5,7 @@
     "pageHint": "Menge × Ø-Preis. Frühere Stichtage rechnen aus den Buchungen. Je Standort: Standortbestand zum Ø-Preis des Rechtsträgers.",
     "export": "CSV",
     "fileName": "lagerwert",
+    "futureDate": "Der Stichtag darf nicht in der Zukunft liegen.",
     "loadFailed": "Lagerwert konnte nicht geladen werden.",
     "empty": "Kein Bestand zum Stichtag.",
     "total": "Summe",
