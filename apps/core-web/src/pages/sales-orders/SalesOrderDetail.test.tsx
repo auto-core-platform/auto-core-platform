@@ -444,7 +444,7 @@ describe('SalesOrderDetail part supply (AUT-3297)', () => {
     ['ACCOUNTING', 'the read-only lines'],
   ] as const)('WHEN a part is on order THEN %s sees it in %s', (role, _lines) => {
     auth.role = role
-    partSupply.lines = [{ lineId: 'line-1', transfers: [], orders: [{ purchaseOrderId: 'po-1', orderNumber: 'PO-2026-0007', vendorName: 'Hella', expectedDate: null, overdue: false, afterPromised: false }] }]
+    partSupply.lines = [{ lineId: 'line-1', transfers: [], orders: [{ purchaseOrderId: 'po-1', orderNumber: 'PO-2026-0007', vendorName: 'Hella', expectedDate: null, overdue: false }] }]
     asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: baseOrder, isLoading: false })
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })

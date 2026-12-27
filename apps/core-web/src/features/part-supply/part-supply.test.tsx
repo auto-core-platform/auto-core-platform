@@ -10,6 +10,7 @@ import type { WorkshopOrder } from '@/api/types'
 import { OrderNextStep } from '@/pages/workshop/components/OrderNextStep'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { LineSupplyInfo } from './LineSupplyInfo'
+import { markAfterPromised } from './mark-after-promised'
 import { PartSupplyLoadError } from './PartSupplyLoadError'
 import { PartSupplyProvider } from './PartSupplyProvider'
 import { supplyHeadline } from './supply-headline'
@@ -34,7 +35,6 @@ const purchase = (over: Partial<PartSupplyOrder> = {}): PartSupplyOrder => ({
   vendorName: 'Hella',
   expectedDate: '2026-12-24',
   overdue: false,
-  afterPromised: false,
   ...over,
 })
 const supply = (orders: PartSupplyOrder[], transfers: PartSupplyLine['transfers'] = [], lineId = 'line-1'): PartSupplyLine => ({
@@ -48,20 +48,22 @@ const task = (...statuses: string[]) => ({
   lineItems: statuses.map((partExecutionStatus, index) => ({ id: `line-${index + 1}`, type: 'PART', partExecutionStatus })),
 })
 
-function renderSupply(kind: PartSupplyKind = 'workshop') {
+function renderSupply(kind: PartSupplyKind = 'workshop', promisedAt: string | null = null) {
   const order = { id: 'o1', status: 'IN_PROGRESS', tasks: [task('REQUESTED')] } as unknown as WorkshopOrder
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const tree = (promised: string | null) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <PartSupplyProvider kind={kind} orderId="o1">
+        <PartSupplyProvider kind={kind} orderId="o1" promisedAt={promised}>
           <OrderNextStep order={order} checkInHref={null} />
           <PartSupplyLoadError />
           <LineSupplyInfo lineId="line-1" />
         </PartSupplyProvider>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(tree(promisedAt))
+  return { promise: (promised: string | null) => view.rerender(tree(promised)) }
 }
 
 const header = () => screen.getByTestId('order-next-step')
@@ -94,17 +96,34 @@ describe('part supply on an order (AUT-3297)', () => {
   })
 
   it.each([
-    [{ overdue: true }, 'überfällig'],
-    [{ afterPromised: true }, 'nach Zusage'],
-  ])('marks %o red on the line and in the header', async (over, word) => {
+    [{ overdue: true }, null, 'überfällig'],
+    [{}, '2026-12-23T15:00:00.000Z', 'nach Zusage'],
+  ])('marks %o with pickup promised %s red on the line and in the header', async (over, promisedAt, word) => {
     answer([supply([purchase(over)])])
-    renderSupply()
+    renderSupply('workshop', promisedAt)
 
     const line = await screen.findByTestId('line-supply')
     expect(line).toHaveTextContent(word)
     expect(line).toHaveClass('text-destructive')
     expect(header()).toHaveTextContent(`Wartet auf 1 Teil · 24.12. · ${word}`)
     expect(header().querySelector('.text-destructive')).not.toBeNull()
+  })
+
+  it('moves the mark on line and header when the promised pickup changes, without loading again', async () => {
+    answer([supply([purchase()])])
+    const view = renderSupply('workshop', '2026-12-23T15:00:00.000Z')
+    const line = await screen.findByTestId('line-supply')
+    expect(line).toHaveTextContent('nach Zusage')
+
+    view.promise('2026-12-28T15:00:00.000Z')
+    expect(line).not.toHaveTextContent('nach Zusage')
+    expect(line).not.toHaveClass('text-destructive')
+    expect(header().textContent).toBe('Wartet auf 1 Teil · 24.12.')
+
+    view.promise('2026-12-22T15:00:00.000Z')
+    expect(line).toHaveTextContent('nach Zusage')
+    expect(header()).toHaveTextContent('Wartet auf 1 Teil · 24.12. · nach Zusage')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('shows a shipped transfer with its origin, number and needed-by day', async () => {
@@ -147,8 +166,24 @@ describe('part supply on an order (AUT-3297)', () => {
   })
 })
 
+describe('markAfterPromised', () => {
+  const marked = (promisedAt: string | null, expectedDate: string | null = '2026-12-24') =>
+    markAfterPromised(supply([purchase({ expectedDate })]), promisedAt).orders[0]?.afterPromised
+
+  it('compares with the Vienna day of the promised pickup', () => {
+    // 23:30 UTC on the 23rd is already the 24th in Vienna: not late.
+    expect(marked('2026-12-23T23:30:00.000Z')).toBe(false)
+    expect(marked('2026-12-23T15:00:00.000Z')).toBe(true)
+  })
+
+  it('marks nothing without a promise or a delivery day', () => {
+    expect(marked(null)).toBe(false)
+    expect(marked('2026-12-23T15:00:00.000Z', null)).toBe(false)
+  })
+})
+
 describe('supplyHeadline', () => {
-  const lines = (...entries: PartSupplyLine[]) => new Map(entries.map((entry) => [entry.lineId, entry]))
+  const lines = (...entries: PartSupplyLine[]) => new Map(entries.map((entry) => [entry.lineId, markAfterPromised(entry, null)]))
   const later = supply([purchase({ expectedDate: '2026-12-29' })], [], 'line-2')
 
   it('takes the last day of all ordered parts', () => {

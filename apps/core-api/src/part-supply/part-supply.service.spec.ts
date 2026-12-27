@@ -52,10 +52,8 @@ function workshopOrder(over: {
   items?: ReturnType<typeof orderItem>[];
   transfers?: ReturnType<typeof transfer>[];
   taskStatus?: string;
-  promisedAt?: Date | null;
 }) {
   return {
-    pickup_promised_at: over.promisedAt ?? null,
     stock_transfers: over.transfers ?? [],
     tasks: [
       {
@@ -150,20 +148,6 @@ describe('PartSupplyService', () => {
       expectedDate: expected,
       overdue,
     });
-  });
-
-  it('compares the delivery day with the Vienna day of the promised pickup', async () => {
-    const lateAt = async (promisedAt: Date) => {
-      const { service } = setup({
-        workshop: workshopOrder({ items: [orderItem()], promisedAt }),
-      });
-      const { lines } = await service.forWorkshopOrder('wo-1', NOW);
-      return lines[0]?.orders[0]?.afterPromised;
-    };
-
-    // 23:30 UTC on the 11th is already the 12th in Vienna: not late.
-    await expect(lateAt(new Date('2026-03-11T23:30:00Z'))).resolves.toBe(false);
-    await expect(lateAt(new Date('2026-03-11T15:00:00Z'))).resolves.toBe(true);
   });
 
   it('lists only orders that still bring something, each once', async () => {

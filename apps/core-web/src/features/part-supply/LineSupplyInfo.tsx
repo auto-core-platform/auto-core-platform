@@ -3,10 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import type { PartSupplyLine, PartSupplyOrder } from '@/api/part-supply'
 import { formatIsoDatePartsLocalized } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
-import { usePartSupplyState } from './part-supply-context'
+import { usePartSupplyState, type SupplyLine, type SupplyOrder } from './part-supply-context'
 
 function useShortDay() {
   const { i18n } = useTranslation()
@@ -40,7 +39,7 @@ function Row({ late, parts }: { late: boolean; parts: ReactNode[] }) {
   )
 }
 
-function OrderRow({ order }: { order: PartSupplyOrder }) {
+function OrderRow({ order }: { order: SupplyOrder }) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const shortDay = useShortDay()
@@ -62,7 +61,7 @@ function OrderRow({ order }: { order: PartSupplyOrder }) {
   )
 }
 
-function TransferRow({ transfer }: { transfer: PartSupplyLine['transfers'][number] }) {
+function TransferRow({ transfer }: { transfer: SupplyLine['transfers'][number] }) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const shortDay = useShortDay()
@@ -80,7 +79,7 @@ function TransferRow({ transfer }: { transfer: PartSupplyLine['transfers'][numbe
   )
 }
 
-function SupplyRows({ line }: { line: PartSupplyLine }) {
+function SupplyRows({ line }: { line: SupplyLine }) {
   return (
     <>
       {line.orders.map((order) => (

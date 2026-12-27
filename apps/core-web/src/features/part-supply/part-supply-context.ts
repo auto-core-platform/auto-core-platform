@@ -1,8 +1,14 @@
 import { createContext, useContext } from 'react'
-import type { PartSupplyLine } from '@/api/part-supply'
+import type { PartSupplyLine, PartSupplyOrder } from '@/api/part-supply'
+
+export type SupplyOrder = PartSupplyOrder & {
+  /** Delivery is expected after the day the car is promised to the customer. */
+  afterPromised: boolean
+}
+export type SupplyLine = Omit<PartSupplyLine, 'orders'> & { orders: SupplyOrder[] }
 
 export interface PartSupplyState {
-  lines: ReadonlyMap<string, PartSupplyLine>
+  lines: ReadonlyMap<string, SupplyLine>
   isError: boolean
   retry: () => void
 }

@@ -198,7 +198,7 @@ describe('WorkshopOrderDetails line-item persistence', () => {
   })
 
   it('shows supplier, purchase order and missing date on the ordered part line (AUT-3297)', () => {
-    partSupply.lines = [{ lineId: 'line-1', transfers: [], orders: [{ purchaseOrderId: 'po-1', orderNumber: 'PO-2026-0007', vendorName: 'Hella', expectedDate: null, overdue: false, afterPromised: false }] }]
+    partSupply.lines = [{ lineId: 'line-1', transfers: [], orders: [{ purchaseOrderId: 'po-1', orderNumber: 'PO-2026-0007', vendorName: 'Hella', expectedDate: null, overdue: false }] }]
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={['/workshop/orders/order-1']}>

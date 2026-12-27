@@ -23,7 +23,6 @@ import {
 
 function workshopSelect(tenantId: string) {
   return {
-    pickup_promised_at: true,
     tasks: {
       select: {
         status: true,
@@ -124,7 +123,6 @@ export class PartSupplyService {
       select: workshopSelect(tenantId),
     });
     if (!order) throw new NotFoundException(`Order ${orderId} not found`);
-    const dates = { now, promisedAt: order.pickup_promised_at };
     const lines = order.tasks.flatMap((task) =>
       task.line_items.flatMap((line) => {
         const items = line.parts_reservations.flatMap((reservation) =>
@@ -137,7 +135,7 @@ export class PartSupplyService {
           task.status === WorkshopTaskStatus.DONE
             ? []
             : transfersOf(order.stock_transfers, line.catalog_item_id);
-        return toSupplyLine(line.id, toSupplyOrders(items, dates), transfers);
+        return toSupplyLine(line.id, toSupplyOrders(items, now), transfers);
       }),
     );
     return { lines };
@@ -174,14 +172,10 @@ export class PartSupplyService {
     const closed =
       order.status === SalesOrderStatus.CANCELLED ||
       order.status === SalesOrderStatus.INVOICED;
-    const dates = { now, promisedAt: null };
     const lines = closed
       ? []
       : order.items.flatMap((item) =>
-          toSupplyLine(
-            item.id,
-            toSupplyOrders(item.purchase_order_items, dates),
-          ),
+          toSupplyLine(item.id, toSupplyOrders(item.purchase_order_items, now)),
         );
     return { lines };
   }

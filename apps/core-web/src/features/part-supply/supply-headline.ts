@@ -1,4 +1,4 @@
-import type { PartSupplyLine, PartSupplyOrder } from '@/api/part-supply'
+import type { SupplyLine, SupplyOrder } from './part-supply-context'
 
 interface HeadlineTask {
   status: string
@@ -13,13 +13,13 @@ export interface SupplyHeadline {
 
 const OPEN_PART_STATUSES = ['REQUESTED', 'PENDING_PICK']
 
-function warningOf(orders: ReadonlyArray<PartSupplyOrder>): SupplyHeadline['warning'] {
+function warningOf(orders: ReadonlyArray<SupplyOrder>): SupplyHeadline['warning'] {
   if (orders.some((order) => order.afterPromised)) return 'afterPromised'
   return orders.some((order) => order.overdue) ? 'overdue' : null
 }
 
 /** A requested part without an order, or an order without a day, leaves the arrival open. */
-function lastDay(orders: ReadonlyArray<PartSupplyOrder>, requestedWithoutOrder: boolean): string | null {
+function lastDay(orders: ReadonlyArray<SupplyOrder>, requestedWithoutOrder: boolean): string | null {
   const days = orders.map((order) => order.expectedDate)
   if (requestedWithoutOrder || days.includes(null)) return null
   return (days as string[]).sort().at(-1) ?? null
@@ -28,7 +28,7 @@ function lastDay(orders: ReadonlyArray<PartSupplyOrder>, requestedWithoutOrder: 
 /** What the "Wartet auf n Teile" line adds, over the same open part lines it counts. */
 export function supplyHeadline(
   tasks: ReadonlyArray<HeadlineTask>,
-  lines: ReadonlyMap<string, PartSupplyLine>,
+  lines: ReadonlyMap<string, SupplyLine>,
 ): SupplyHeadline | null {
   const open = tasks
     .filter((task) => task.status !== 'DONE')

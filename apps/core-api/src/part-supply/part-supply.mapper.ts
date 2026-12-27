@@ -33,15 +33,9 @@ export type SupplyOrderItem = Prisma.PurchaseOrderItemGetPayload<{
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
-export interface SupplyDates {
-  now: Date;
-  /** When the car is promised to the customer; sales orders have no such date. */
-  promisedAt: Date | null;
-}
-
 function toSupplyOrder(
   { purchase_order: order }: SupplyOrderItem,
-  { now, promisedAt }: SupplyDates,
+  now: Date,
 ): PartSupplyOrderDto {
   const expected = order.expected_delivery_date;
   return {
@@ -50,17 +44,13 @@ function toSupplyOrder(
     vendorName: order.vendor.name,
     expectedDate: expected ? isoDay(expected) : null,
     overdue: expected !== null && expected < siteDayDate(now),
-    afterPromised:
-      expected !== null &&
-      promisedAt !== null &&
-      expected > siteDayDate(promisedAt),
   };
 }
 
 /** The purchase orders still bringing something of these order items, each once. */
 export function toSupplyOrders(
   items: readonly SupplyOrderItem[],
-  dates: SupplyDates,
+  now: Date,
 ): PartSupplyOrderDto[] {
   const awaited = items.filter(
     (item) =>
@@ -68,7 +58,7 @@ export function toSupplyOrders(
       item.quantity.gt(item.quantity_received),
   );
   const byOrder = new Map(
-    awaited.map((item) => [item.purchase_order.id, toSupplyOrder(item, dates)]),
+    awaited.map((item) => [item.purchase_order.id, toSupplyOrder(item, now)]),
   );
   return [...byOrder.values()];
 }

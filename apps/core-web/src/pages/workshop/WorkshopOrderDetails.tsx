@@ -91,7 +91,7 @@ export function WorkshopOrderDetails() {
   if (isLoading) return <OrderLoading />;
   if (!order) return <OrderUnavailable orderId={id} error={error} onRetry={() => void refetch()} />;
   return (
-    <PartSupplyProvider kind="workshop" orderId={order.id}>
+    <PartSupplyProvider kind="workshop" orderId={order.id} promisedAt={order.pickup_promised_at ? String(order.pickup_promised_at) : null}>
       <WorkshopOrderView key={order.id} order={order} />
     </PartSupplyProvider>
   );

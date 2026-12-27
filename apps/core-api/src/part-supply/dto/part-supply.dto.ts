@@ -21,12 +21,6 @@ export class PartSupplyOrderDto {
 
   @ApiProperty({ description: 'The expected delivery day has passed.' })
   overdue!: boolean;
-
-  @ApiProperty({
-    description:
-      'Delivery is expected after the day the car is promised to the customer.',
-  })
-  afterPromised!: boolean;
 }
 
 /** A shipped stock transfer of the work order that still brings this article. */

@@ -83,7 +83,6 @@ describe('Part supply on work orders and sales orders (AUT-3297, e2e)', () => {
         status: 'INTAKE',
         customer_id: customer.id,
         vehicle_id: vehicle.id,
-        pickup_promised_at: inDays(1),
         tasks: {
           create: {
             tenant_id,
@@ -219,7 +218,6 @@ describe('Part supply on work orders and sales orders (AUT-3297, e2e)', () => {
               vendorName: 'Hella',
               expectedDate: isoDay(inDays(4)),
               overdue: false,
-              afterPromised: true,
             },
           ],
         },
@@ -239,7 +237,6 @@ describe('Part supply on work orders and sales orders (AUT-3297, e2e)', () => {
           expect.objectContaining({
             orderNumber: 'PO-COUNTER',
             overdue: true,
-            afterPromised: false,
           }),
         ],
       }),

@@ -23884,8 +23884,6 @@ export interface components {
             expectedDate: string | null;
             /** @description The expected delivery day has passed. */
             overdue: boolean;
-            /** @description Delivery is expected after the day the car is promised to the customer. */
-            afterPromised: boolean;
         };
         PartSupplyTransferDto: {
             transferId: string;

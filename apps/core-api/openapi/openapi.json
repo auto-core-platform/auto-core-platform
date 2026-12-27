@@ -74794,10 +74794,6 @@
           "overdue": {
             "type": "boolean",
             "description": "The expected delivery day has passed."
-          },
-          "afterPromised": {
-            "type": "boolean",
-            "description": "Delivery is expected after the day the car is promised to the customer."
           }
         },
         "required": [
@@ -74805,8 +74801,7 @@
           "orderNumber",
           "vendorName",
           "expectedDate",
-          "overdue",
-          "afterPromised"
+          "overdue"
         ]
       },
       "PartSupplyTransferDto": {
