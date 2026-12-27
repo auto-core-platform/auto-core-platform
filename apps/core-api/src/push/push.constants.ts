@@ -23,6 +23,9 @@ export const PUSH_USER_EVENT_TYPES = [
   NotificationEventType.WORKSHOP_PART_REQUESTED,
   NotificationEventType.WORKSHOP_PARTS_READY,
   NotificationEventType.WORKSHOP_FINDING_DECIDED,
+  NotificationEventType.STOCK_TRANSFER_CANCELLED,
+  NotificationEventType.STOCK_TRANSFER_DISCREPANCY,
+  NotificationEventType.STOCK_TRANSFER_RECEIVED,
 ] as const;
 
 /** The kill switch. Anything but the exact string `true` means off, so a typo fails closed. */

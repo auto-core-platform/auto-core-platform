@@ -16,6 +16,7 @@ describe('VehicleStockReportsService', () => {
     invoice: { aggregate: jest.fn() },
     creditNote: { findMany: jest.fn() },
     vehicleLedgerEntry: { findMany: jest.fn() },
+    legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
     site: { findMany: jest.fn() },
   };
   const tenantContext = {

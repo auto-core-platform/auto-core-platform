@@ -103,6 +103,12 @@ const OPEN_PART_LINE: ReadonlyArray<WorkshopPartLineExecutionStatus | null> = [
   WorkshopPartLineExecutionStatus.PENDING_PICK,
 ];
 
+const STOCK_TRANSFER_EVENTS: ReadonlySet<NotificationEventType> = new Set([
+  NotificationEventType.STOCK_TRANSFER_CANCELLED,
+  NotificationEventType.STOCK_TRANSFER_DISCREPANCY,
+  NotificationEventType.STOCK_TRANSFER_RECEIVED,
+]);
+
 /** Whether nothing is left to do about a held message, so the digest leaves it out. */
 export async function isSettled(
   db: Prisma.TransactionClient,
@@ -122,7 +128,8 @@ export async function isSettled(
     );
   }
   if (orderStatus && CLOSED_ORDER.includes(orderStatus)) return true;
-  if (!sourceEntityId) return false;
+  // A cancellation, difference or receipt of a stock transfer happened; nothing later takes it back (AUT-3555).
+  if (!sourceEntityId || STOCK_TRANSFER_EVENTS.has(eventType)) return false;
   const where = { tenant_id: tenantId, id: sourceEntityId };
   if (eventType === NotificationEventType.WORKSHOP_PART_REQUESTED) {
     const line = await db.workshopTaskLineItem.findFirst({

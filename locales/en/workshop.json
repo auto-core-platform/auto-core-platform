@@ -4233,7 +4233,8 @@
     "holdLift": "Lift legal hold",
     "holdSet": "Legal hold set",
     "holdLifted": "Legal hold lifted",
-    "holdFailed": "Legal hold not saved"
+    "holdFailed": "Legal hold not saved",
+    "requestBy": "Request from {{name}}, not the holder"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

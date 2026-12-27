@@ -216,7 +216,7 @@ function useConfirmedFinalize({
       const reloaded = await reloadSale()
       if (reloaded) onReloaded(draft.saleId)
       return reloaded
-    }, handOver.keepIds)
+    }, handOver.keepIds, existing?.trade_in_purchase?.status === 'RECEIVED' ? null : currentTradeIn)
   }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded, handOver.keepIds])
   return { onFinalize, handOver }
 }

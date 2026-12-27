@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -27,6 +27,8 @@ import {
 } from './vehicle-detail-model'
 import { useVehicleHistory } from './useVehicleHistory'
 import { HistoryCount, HistoryLoadMore } from './VehicleHistoryControls'
+import { customerMarkOf, hasHiddenAmounts, type CustomerMark } from './vehicle-customer-mark'
+import { AmountRevealToggle, CustomerAmount, CustomerMarkLine } from './VehicleCustomerMark'
 
 type RecordTableProps = {
   headers: string[]
@@ -96,14 +98,15 @@ type MobileOrderCardProps = {
   title: string
   subtitle: string
   status: string
-  total: string
+  total: ReactNode
+  note?: ReactNode
 }
 
 // Stretched link: the ::after layer covers the whole (relative) row/card, so the full row stays clickable.
 const ROW_LINK_CLASS =
   'inline-flex min-h-11 items-center rounded-sm outline-none after:absolute after:inset-0 after:content-[""] focus-visible:ring-2 focus-visible:ring-ring'
 
-export function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total }: MobileOrderCardProps) {
+export function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total, note }: MobileOrderCardProps) {
   return (
     <li className='relative'>
       <div className='flex min-h-14 items-center justify-between gap-3 px-3 py-2 text-left hover:bg-accent/50'>
@@ -114,6 +117,7 @@ export function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total 
             </Link>
           </div>
           <div className='text-sm text-muted-foreground'>{subtitle}</div>
+          {note}
         </div>
         <div className='flex shrink-0 flex-col items-end gap-1'>
           <StatusBadge status={status} className='whitespace-nowrap' />
@@ -128,23 +132,27 @@ type NavigableRowProps = {
   to: string
   ariaLabel: string
   number: string
+  note?: ReactNode
   children: ReactNode
 }
 
-function NavigableRow({ to, ariaLabel, number, children }: NavigableRowProps) {
+type OwnedRowProps = { mark: CustomerMark | null; revealed: boolean }
+
+function NavigableRow({ to, ariaLabel, number, note, children }: NavigableRowProps) {
   return (
     <TableRow className='relative hover:bg-accent/50'>
       <TableCell className='font-medium'>
         <Link to={to} aria-label={ariaLabel} className={ROW_LINK_CLASS}>
           {number}
         </Link>
+        {note}
       </TableCell>
       {children}
     </TableRow>
   )
 }
 
-function ActiveOrderTableRow({ order }: { order: ActiveOrderRow }) {
+function ActiveOrderTableRow({ order, mark, revealed }: { order: ActiveOrderRow } & OwnedRowProps) {
   const { t } = useTranslation('vehicles')
   const isService = order.type === 'Service'
 
@@ -157,16 +165,17 @@ function ActiveOrderTableRow({ order }: { order: ActiveOrderRow }) {
           : t('detail.aria.openSalesOrder', { number: order.number })
       }
       number={order.number}
+      note={<CustomerMarkLine mark={mark} />}
     >
       <TableCell>{t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')}</TableCell>
       <TableCell>{formatDate(order.date)}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
-      <TableCell className='text-right'>{formatCurrency(order.total)}</TableCell>
+      <TableCell className='text-right'><CustomerAmount mark={mark} revealed={revealed}>{formatCurrency(order.total)}</CustomerAmount></TableCell>
     </NavigableRow>
   )
 }
 
-function InvoiceTableRow({ invoice }: { invoice: VehicleInvoiceSummary }) {
+function InvoiceTableRow({ invoice, mark, revealed }: { invoice: VehicleInvoiceSummary } & OwnedRowProps) {
   const { t } = useTranslation('vehicles')
 
   return (
@@ -174,15 +183,16 @@ function InvoiceTableRow({ invoice }: { invoice: VehicleInvoiceSummary }) {
       to={`/sales/invoices/${invoice.id}`}
       ariaLabel={t('detail.aria.openInvoice', { number: invoice.invoice_number || invoice.id })}
       number={invoice.invoice_number || t('shared.draft')}
+      note={<CustomerMarkLine mark={mark} />}
     >
       <TableCell>{formatDate(invoice.date)}</TableCell>
       <TableCell><StatusBadge status={invoice.status} /></TableCell>
-      <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_gross))}</TableCell>
+      <TableCell className='text-right'><CustomerAmount mark={mark} revealed={revealed}>{formatCurrency(toNumber(invoice.total_gross))}</CustomerAmount></TableCell>
     </NavigableRow>
   )
 }
 
-function ServiceOrderTableRow({ order }: { order: VehicleWorkshopOrderSummary }) {
+function ServiceOrderTableRow({ order, mark, revealed }: { order: VehicleWorkshopOrderSummary } & OwnedRowProps) {
   const { t } = useTranslation('vehicles')
 
   return (
@@ -190,10 +200,11 @@ function ServiceOrderTableRow({ order }: { order: VehicleWorkshopOrderSummary })
       to={`/workshop/orders/${order.id}`}
       ariaLabel={t('detail.aria.openServiceOrder', { number: order.order_number ?? order.id })}
       number={order.order_number ?? `#${order.id}`}
+      note={<CustomerMarkLine mark={mark} />}
     >
       <TableCell>{formatDate(order.createdAt)}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
-      <TableCell className='text-right'>{formatCurrency(getWorkshopOrderTotal(order))}</TableCell>
+      <TableCell className='text-right'><CustomerAmount mark={mark} revealed={revealed}>{formatCurrency(getWorkshopOrderTotal(order))}</CustomerAmount></TableCell>
     </NavigableRow>
   )
 }
@@ -204,6 +215,12 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
   const history = useVehicleHistory(vehicle)
   const invoices = history.invoices.rows
   const workshopOrders = history.workshopOrders.rows
+  const [revealed, setRevealed] = useState(false)
+  const markOf = (customerId: string | null | undefined) => customerMarkOf(vehicle, customerId)
+  const owned = (customerId: string | null | undefined, value: string) => ({
+    note: <CustomerMarkLine mark={markOf(customerId)} />,
+    total: <CustomerAmount mark={markOf(customerId)} revealed={revealed}>{value}</CustomerAmount>,
+  })
 
   return (
     <Tabs defaultValue='orders'>
@@ -213,6 +230,7 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
         <TabsTrigger value='service'>{t('detail.tabs.serviceOrders')}</TabsTrigger>
         <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>
       </TabsList>
+      {hasHiddenAmounts(vehicle) && <AmountRevealToggle revealed={revealed} onToggle={() => setRevealed((value) => !value)} />}
 
       <TabsContent value='orders' className='mt-4'>
         <RecordTable
@@ -239,13 +257,13 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
                 title={order.number}
                 subtitle={`${t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')} · ${formatDate(order.date)}`}
                 status={order.status}
-                total={formatCurrency(order.total)}
+                {...owned(order.customerId, formatCurrency(order.total))}
               />
             )
           })}
         >
           {activeOrders.map((order) => (
-            <ActiveOrderTableRow key={`${order.type}-${order.id}`} order={order} />
+            <ActiveOrderTableRow key={`${order.type}-${order.id}`} order={order} mark={markOf(order.customerId)} revealed={revealed} />
           ))}
         </RecordTable>
       </TabsContent>
@@ -270,12 +288,12 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
               title={invoice.invoice_number || t('shared.draft')}
               subtitle={formatDate(invoice.date)}
               status={invoice.status}
-              total={formatCurrency(toNumber(invoice.total_gross))}
+              {...owned(invoice.customer_id, formatCurrency(toNumber(invoice.total_gross)))}
             />
           ))}
         >
           {invoices.map((invoice) => (
-            <InvoiceTableRow key={invoice.id} invoice={invoice} />
+            <InvoiceTableRow key={invoice.id} invoice={invoice} mark={markOf(invoice.customer_id)} revealed={revealed} />
           ))}
         </RecordTable>
       </TabsContent>
@@ -300,17 +318,20 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
               title={order.order_number ?? `#${order.id}`}
               subtitle={formatDate(order.createdAt)}
               status={order.status}
-              total={formatCurrency(getWorkshopOrderTotal(order))}
+              {...owned(order.customer_id, formatCurrency(getWorkshopOrderTotal(order)))}
             />
           ))}
         >
           {workshopOrders.map((order) => (
-            <ServiceOrderTableRow key={order.id} order={order} />
+            <ServiceOrderTableRow key={order.id} order={order} mark={markOf(order.customer_id)} revealed={revealed} />
           ))}
         </RecordTable>
       </TabsContent>
 
-      <LegacyHistoryTabContent vehicleId={vehicle.id} />
+      <LegacyHistoryTabContent
+        vehicleId={vehicle.id}
+        describeOwner={(doc, value) => owned(doc.customer_id, value)}
+      />
     </Tabs>
   )
 }

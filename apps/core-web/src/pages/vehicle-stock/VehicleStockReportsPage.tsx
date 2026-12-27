@@ -13,6 +13,8 @@ import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type Vehic
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
 import { MarginSellerTotals } from './MarginSellerTotals'
+import { AgeCompanyTotals, MarginCompanyTotals } from './CompanyTotals'
+import { companyColumn } from './vehicle-stock-report-company-column'
 import { MarginTaxSchemeTotals } from './MarginTaxSchemeTotals'
 import { creditRowLabel, marginRowPath } from './margin-credit-row'
 import { exportVatCorrectionsCsv } from './vat-corrections-csv'
@@ -81,12 +83,13 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
     t('reports.csvAge.calcProfitEur'),
     t('reports.csvAge.location'),
   ]
+  const company = companyColumn(rows, t('reports.csvCompany'))
   const body = rows.map((row) => [
     row.make, row.model, String(row.year), row.vin ?? '', row.plate ?? '', inventoryRoleLabel(row.inventory_role, t),
     stockStatusLabel(row.stock_status, t), row.stock_in_date ? formatDate(row.stock_in_date) : '', row.days_in_stock === null ? '' : String(row.days_in_stock),
-    csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '',
+    csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '', ...company.cell(row),
   ])
-  return serializeCsv([header, ...body])
+  return serializeCsv([[...header, ...company.header], ...body])
 }
 
 export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: ReportsTranslate): string {
@@ -106,14 +109,15 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
     t('reports.csvMargin.marginTaxation'),
     t('reports.csvMargin.creditNote'),
   ]
+  const company = companyColumn(rows, t('reports.csvCompany'))
   const body = rows.map((row) => [
     formatDate(row.invoice_date), row.sale_number, row.make, row.model,
     String(row.year), row.seller_name ?? '', inventoryRoleLabel(row.inventory_role, t), csvAmount(row.sale_price),
     csvAmount(row.cost_basis_snapshot), csvAmount(row.gross_margin_eur),
     csvAmount(row.gross_margin_percent), row.days_to_sell === null ? '' : String(row.days_to_sell),
-    marginTaxLabel(row.margin_taxed, t), creditRowLabel(row, t) ?? '',
+    marginTaxLabel(row.margin_taxed, t), creditRowLabel(row, t) ?? '', ...company.cell(row),
   ])
-  return serializeCsv([header, ...body])
+  return serializeCsv([[...header, ...company.header], ...body])
 }
 
 type MarginExportFilters = Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>
@@ -394,7 +398,7 @@ export default function VehicleStockReportsPage() {
       <div className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-4 max-sm:[&_a]:min-h-11 max-sm:[&_button]:min-h-11">
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
-          <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
+          <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} company={scope.selectedCompany} companyLabel={(name) => t('reports.scopeCompany', { name })} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
@@ -403,7 +407,7 @@ export default function VehicleStockReportsPage() {
         </div>
       </div>
 
-      <ReportSiteSelect sites={scope.sites} value={scope.value} onChange={(value) => { scope.select(value); update({ page: 1 }) }} label={t('reports.site')} allLabel={t('reports.siteAll')} />
+      <ReportSiteSelect sites={scope.sites} value={scope.value} onChange={(value) => { scope.select(value); update({ page: 1 }) }} label={t('reports.site')} allLabel={t('reports.siteAll')} companies={scope.companies} companyOptionLabel={(name) => t('reports.siteCompany', { name })} />
 
       <div className="flex gap-2" role="tablist" aria-label={t('reports.tabsAria')}>
         <RegistryActionButton action={reportActions.showAge} record={actionRecord} runContext={actionContext} access={access} showIcon={false} ariaRole="tab" aria-selected={tab === 'age'} variant={tab === 'age' ? 'default' : 'outline'} />
@@ -520,6 +524,7 @@ function AgeSection({ base, ageReport, filters }: {
     <>
       <AgeFilterBar base={base} ageReport={ageReport} filters={filters} />
       <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} showCost={showCost} />
+      <AgeCompanyTotals totals={ageReport.isError ? undefined : ageReport.data?.summary.by_company} showCost={showCost} />
       <GuardedReportTable
         query={ageReport}
         emptyState={emptyState}
@@ -600,6 +605,7 @@ function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, 
   return (
     <>
       <MarginTotalsCard totals={totals} formatMoney={formatMoney} />
+      <MarginCompanyTotals totals={totals?.by_company} />
       <MarginSellerTotals sellers={totals?.by_seller} formatMoney={formatMoney} />
       <MarginTaxSchemeTotals schemes={totals?.by_tax_scheme} formatMoney={formatMoney} />
       <GuardedReportTable

@@ -157,7 +157,14 @@
     "fetchDataText": "Marke, Modell, Baujahr und Motordaten werden durch die Anbieterdaten ersetzt.",
     "fetchDataConfirm": "Abrufen",
     "fetchDataDone": "Fahrzeugdaten abgerufen",
-    "fetchDataFailed": "Abruf fehlgeschlagen"
+    "fetchDataFailed": "Abruf fehlgeschlagen",
+    "documentCustomer": {
+      "previousOwner": "Vorbesitzer",
+      "otherCustomer": "Anderer Kunde",
+      "showAmounts": "Beträge anzeigen",
+      "hideAmounts": "Beträge verbergen",
+      "amountHidden": "Betrag verborgen"
+    }
   },
   "pickerlDue": {
     "title": "Pickerl fällig",

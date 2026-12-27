@@ -157,7 +157,14 @@
     "fetchDataText": "Make, model, year and engine data are replaced by the provider data.",
     "fetchDataConfirm": "Fetch",
     "fetchDataDone": "Vehicle data fetched",
-    "fetchDataFailed": "Fetch failed"
+    "fetchDataFailed": "Fetch failed",
+    "documentCustomer": {
+      "previousOwner": "Previous owner",
+      "otherCustomer": "Other customer",
+      "showAmounts": "Show amounts",
+      "hideAmounts": "Hide amounts",
+      "amountHidden": "Amount hidden"
+    }
   },
   "pickerlDue": {
     "title": "Pickerl due",
