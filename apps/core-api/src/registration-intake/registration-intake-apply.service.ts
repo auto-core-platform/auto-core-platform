@@ -534,6 +534,8 @@ export class RegistrationIntakeApplyService {
       vehicleId,
       dto.ownershipCorrection.nextCustomerId,
       VehicleRecordSource.MANUAL,
+      undefined,
+      dto.ownershipCorrection.keepPartyIds,
     );
   }
 

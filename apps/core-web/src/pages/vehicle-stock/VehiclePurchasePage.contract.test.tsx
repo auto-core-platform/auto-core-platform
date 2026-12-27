@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,7 +39,7 @@ const purchase = {
 
 const versions = [{ version: 1, text_version: 'v1', created_at: new Date().toISOString() }]
 
-type Server = { status: string; vinInStock: boolean; upToDate: boolean; sent: string[]; bodies: Record<string, unknown>[] }
+type Server = { status: string; vinInStock: boolean; upToDate: boolean; sent: string[]; bodies: Record<string, unknown>[]; knownVehicleId: string | null }
 let server: Server
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -73,7 +73,11 @@ function answer(url: string, init?: RequestInit) {
     if (method === 'PATCH') server.upToDate = false
     return json(stored)
   }
-  if (url.startsWith('/api/vehicle-purchases/vin-check')) return json({ inStock: server.vinInStock, vehicleId: server.vinInStock ? 'v1' : null })
+  if (url.startsWith('/api/vehicle-purchases/vin-check')) return json({ inStock: server.vinInStock, vehicleId: server.vinInStock ? 'v1' : null, knownVehicleId: server.knownVehicleId })
+  if (url === '/api/vehicles/v-known/parties') {
+    const customer = { id: 'c1', type: 'COMPANY', company_name: 'Firma GmbH' }
+    return json({ data: [{ id: 'party-bill', role: 'BILL_TO', is_active: true, valid_from: null, customer }], suggested_bill_to: null })
+  }
   if (url.startsWith('/api/vehicle-purchases/p1/reversal')) return json({ eligible: false, blockedCode: null })
   if (url.startsWith('/api/vendors/')) return json({ id: 'vendor-1', name: 'Vendor', is_active: true })
   return json({ data: [], meta: { total: 0 } })
@@ -98,7 +102,7 @@ const palette = () => renderHook(() => useCurrentRecordActions({ entity: 'vehicl
 
 beforeEach(() => {
   mocks.role = 'ADMIN'
-  server = { status: 'DRAFT', vinInStock: false, upToDate: true, sent: [], bodies: [] }
+  server = { status: 'DRAFT', vinInStock: false, upToDate: true, sent: [], bodies: [], knownVehicleId: null }
   mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => answer(url, init))
 })
 afterEach(() => {
@@ -107,6 +111,20 @@ afterEach(() => {
 })
 
 describe('contract card on the purchase page (AUT-4509)', () => {
+  it.each([false, true])('receives a known car and keeps its payer only when chosen: %s (AUT-4697)', async (keep) => {
+    server.knownVehicleId = 'v-known'
+    renderPage()
+    const list = await screen.findByTestId('handover-parties')
+    expect(list).toHaveTextContent('Firma GmbH')
+    if (keep) fireEvent.click(within(list).getByRole('checkbox'))
+    fireEvent.change(await card(), { target: { value: 'no' } })
+    fireEvent.click(screen.getByRole('button', { name: deVehicleStock.purchase.receive }))
+
+    await waitFor(() => expect(server.sent).toContain('POST /api/vehicle-purchases/p1/receive'))
+    const body = server.bodies[server.sent.indexOf('POST /api/vehicle-purchases/p1/receive')]
+    expect(body.keep_party_ids).toEqual(keep ? ['party-bill'] : undefined)
+  })
+
   it('stores a declared loan before the car is received, without a printed contract', async () => {
     renderPage()
     fireEvent.change(await card(), { target: { value: 'yes' } })

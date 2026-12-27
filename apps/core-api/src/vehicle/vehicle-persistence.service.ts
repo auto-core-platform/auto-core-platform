@@ -222,6 +222,7 @@ export class VehiclePersistenceService {
     customerId: string | null;
     today: string;
     ownerValidFrom?: string;
+    keepPartyIds?: string[];
     resolveCustomFields?: ResolveCustomFields;
     expectedWhere?: Prisma.VehicleWhereInput;
   }): Promise<number> {
@@ -258,6 +259,7 @@ export class VehiclePersistenceService {
           customerId,
           VehicleRecordSource.MANUAL,
           input.ownerValidFrom,
+          input.keepPartyIds,
         );
       }
       return count;

@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { VehicleRecordSource } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -19,10 +14,8 @@ import {
   type PartyRowWithCustomer,
 } from './vehicle-party-response.mapper.js';
 import { PARTY_CUSTOMER_SUMMARY } from './vehicle-persistence.service.js';
-import {
-  VEHICLE_PARTY_RULE_CODES,
-  suggestBillTo,
-} from './vehicle-party.rules.js';
+import { assertPartyWriteAccess } from './vehicle-party-access.js';
+import { suggestBillTo } from './vehicle-party.rules.js';
 import {
   addPartyInTx,
   endPartyInTx,
@@ -31,8 +24,6 @@ import {
   toPartyInterval,
   type PartyWriteContext,
 } from './vehicle-party.writer.js';
-
-const PARTY_WRITE_ROLES = new Set(['OWNER', 'ADMIN', 'SALES']);
 
 @Injectable()
 export class VehiclePartyService {
@@ -55,7 +46,7 @@ export class VehiclePartyService {
   }
 
   async add(vehicleId: string, dto: CreateVehiclePartyDto) {
-    this.assertWriteAccess();
+    assertPartyWriteAccess(this.tenantContext);
     const ctx = await this.writeContext();
     const created = await this.prisma.$transaction((tx) =>
       addPartyInTx(tx, ctx, vehicleId, {
@@ -71,7 +62,7 @@ export class VehiclePartyService {
   }
 
   async setPayer(vehicleId: string, dto: SetVehiclePayerDto) {
-    this.assertWriteAccess();
+    assertPartyWriteAccess(this.tenantContext);
     const ctx = await this.writeContext();
     const party = await this.prisma.$transaction((tx) =>
       setVehiclePayerInTx(tx, ctx, vehicleId, dto.customer_id),
@@ -80,22 +71,12 @@ export class VehiclePartyService {
   }
 
   async end(vehicleId: string, partyId: string, dto: EndVehiclePartyDto) {
-    this.assertWriteAccess();
+    assertPartyWriteAccess(this.tenantContext);
     const ctx = await this.writeContext();
     await this.prisma.$transaction((tx) =>
       endPartyInTx(tx, ctx, vehicleId, partyId, dto.valid_to ?? ctx.today),
     );
     return this.findOneResponse(ctx, vehicleId, partyId);
-  }
-
-  private assertWriteAccess(): void {
-    const user = this.tenantContext.getAuthenticatedUser();
-    if (!user?.role || !PARTY_WRITE_ROLES.has(user.role)) {
-      throw new ForbiddenException({
-        code: VEHICLE_PARTY_RULE_CODES.WRITE_FORBIDDEN,
-        message: 'Only OWNER, ADMIN, or SALES may modify vehicle parties.',
-      });
-    }
   }
 
   private async writeContext(): Promise<PartyWriteContext> {

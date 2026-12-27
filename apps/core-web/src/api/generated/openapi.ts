@@ -10533,6 +10533,40 @@ export interface paths {
         patch: operations["VehiclePartyController_end"];
         trace?: never;
     };
+    "/api/vehicle-old-payers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List cars whose payer started before the present owner */
+        get: operations["VehicleOldPayerController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-old-payers/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the chosen old payers on the day the present owner started */
+        post: operations["VehicleOldPayerController_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-notices/open/makes": {
         parameters: {
             query?: never;
@@ -26948,6 +26982,8 @@ export interface components {
         ReceiveVehiclePurchaseDto: {
             /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
             confirm_stock_data_overwrite?: boolean;
+            /** @description Payer, leasing and driver rows that stay on the known car. All others end with the stock intake. */
+            keep_party_ids?: string[];
         };
         VehicleBankPaymentDto: {
             bank: string;
@@ -27643,6 +27679,8 @@ export interface components {
         FinalizeVehicleSaleDto: {
             /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
             confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
+            /** @description Payer, leasing and driver rows that stay when the car changes hands. All others end that day. */
+            keep_party_ids?: string[];
         };
         CancelVehicleSaleDto: {
             /** @description Why the sale draft is cancelled (mandatory). */
@@ -28208,6 +28246,8 @@ export interface components {
         OwnershipCorrectionDto: {
             expectedCustomerId?: Record<string, never> | null;
             nextCustomerId: string;
+            /** @description Payer, leasing and driver rows that stay with the corrected holder. All others end that day. */
+            keepPartyIds?: string[];
         };
         ApplyRegistrationIntakeDto: {
             vin?: Record<string, never> | null;
@@ -30628,6 +30668,8 @@ export interface components {
              * @description Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future.
              */
             owner_valid_from?: string;
+            /** @description Payer, leasing and driver rows that stay when the car changes hands. All others end that day. */
+            keep_party_ids?: string[];
             expected_values?: components["schemas"]["VehicleExpectedValuesDto"];
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
@@ -30708,6 +30750,32 @@ export interface components {
              * @description Exclusive end day. Defaults to today.
              */
             valid_to?: string;
+        };
+        VehicleOldPayerDto: {
+            party_id: string;
+            vehicle_id: string;
+            plate: string | null;
+            make: string;
+            model: string;
+            role: components["schemas"]["VehiclePartyRole"];
+            payer: components["schemas"]["VehiclePartyCustomerDto"];
+            /** Format: date */
+            payer_since: string | null;
+            owner: components["schemas"]["VehiclePartyCustomerDto"];
+            /** Format: date */
+            owner_since: string;
+        };
+        VehicleOldPayersResponseDto: {
+            data: components["schemas"]["VehicleOldPayerDto"][];
+            total: number;
+            page: number;
+            limit: number;
+        };
+        EndVehicleOldPayersDto: {
+            party_ids: string[];
+        };
+        EndVehicleOldPayersResponseDto: {
+            ended: number;
         };
         OpenVehicleNoticeMakeDto: {
             /** @description Accent-insensitive make key (filter value). */
@@ -33772,6 +33840,8 @@ export interface components {
         ImportVehicleStockTotalsDto: {
             groups: components["schemas"]["ImportVehicleStockGroupDto"][];
             cars_without_price: components["schemas"]["ImportVehicleStockCarDto"][];
+            /** @description Payer, leasing and driver rows of these cars that end with the import. */
+            ended_parties?: number;
         };
         ImportOpenItemsComparisonDto: {
             current_count: number;
@@ -57103,6 +57173,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleOldPayerController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOldPayersResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleOldPayerController_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndVehicleOldPayersDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndVehicleOldPayersResponseDto"];
+                };
             };
         };
     };

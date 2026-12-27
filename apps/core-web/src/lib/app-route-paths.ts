@@ -17,6 +17,7 @@ export const APP_ROUTE_PATHS = {
   vehiclePickerlDue: '/vehicles/pickerl-due',
   vehicleGewaehrleistungDue: '/vehicles/gewaehrleistung-due',
   vehicleOpenCampaigns: '/vehicles/open-campaigns',
+  vehicleOldPayers: '/vehicles/old-payers',
   vehicleStockAlias: '/vehicles/stock',
   vehicleStock: '/vehicle-stock',
   vehicleStockReports: '/vehicle-stock/reports',

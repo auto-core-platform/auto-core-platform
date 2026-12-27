@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getErrorMessage } from '@/lib/error-utils'
+import { HandOverSection } from '@/pages/vehicles/HandOverSection'
+import { useHandOver } from '@/pages/vehicles/use-hand-over'
 
 type RegistrationFieldEvidence = {
   raw: string | null
@@ -51,6 +53,20 @@ const BLOCKING_CASES = [
   'CO2_CONFLICT',
 ] as const
 
+/** What the holder correction ends for this car, with "keep" per party (AUT-4697). */
+function CorrectionHandOver({
+  vehicleId,
+  keepIds,
+  onKeepChange,
+}: {
+  vehicleId: string
+  keepIds: string[]
+  onKeepChange: (keepIds: string[]) => void
+}) {
+  const { ending } = useHandOver(vehicleId)
+  return <HandOverSection vehicleId={vehicleId} handOver={{ ending, keepIds, setKeepIds: onKeepChange }} />
+}
+
 export function RegistrationDocumentReview({
   intake,
   onApply,
@@ -77,6 +93,8 @@ export function RegistrationDocumentReview({
   const holder = fields.holder?.normalized as { firstName: string; lastName: string } | null
   const ownershipConflict = cases.includes('OWNERSHIP_CONFLICT')
   const matchedVehicle = vehicles.find((v) => v.id === (selectedVehicleId ?? vehicles[0]?.id))
+  // AUT-4697: a holder correction ends the previous holder's payer, leasing company and driver unless kept.
+  const [keepPartyIds, setKeepPartyIds] = useState<string[]>([])
 
   const blockingCase = BLOCKING_CASES.find((c) => cases.includes(c))
   const illegible = intake.evidence?.warnings.includes('ILLEGIBLE')
@@ -146,6 +164,7 @@ export function RegistrationDocumentReview({
       body.ownershipCorrection = {
         expectedCustomerId: matchedVehicle.customerId ?? null,
         nextCustomerId: selectedCustomerId ?? customers[0]?.id,
+        ...(keepPartyIds.length > 0 && { keepPartyIds }),
       }
     }
     return body
@@ -217,6 +236,9 @@ export function RegistrationDocumentReview({
           />
           {t('registrationReview.ownershipConfirm')}
         </label>
+      )}
+      {ownershipConflict && matchedVehicle && (
+        <CorrectionHandOver vehicleId={matchedVehicle.id} keepIds={keepPartyIds} onKeepChange={setKeepPartyIds} />
       )}
       <dl className="grid grid-cols-2 gap-2 text-sm">
         {Object.entries(fields).map(([key, value]) => (

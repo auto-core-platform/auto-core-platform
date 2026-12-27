@@ -3052,6 +3052,8 @@
         "purchase": "Price {{value}}",
         "net": "Net value {{value}}",
         "withoutPrice": "{{value}} without price",
+        "endedParties_one": "Payer, leasing or driver: {{count}} role ends",
+        "endedParties_other": "Payer, leasing or driver: {{count}} roles end",
         "checkCars": "No price: check that these cars are there",
         "car": "{{id}} · VIN {{vin}} · {{days}} days",
         "roles": {

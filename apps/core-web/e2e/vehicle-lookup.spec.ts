@@ -42,6 +42,9 @@ async function mockBase(page: Page, listRows: unknown[], ownedVehicles: unknown[
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => fulfillJson(route, createMockListResponse([])));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/vin-check'), (route) =>
+    fulfillJson(route, { inStock: false, vehicleId: null, knownVehicleId: null }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
     fulfillJson(route, createMockListResponse([CUSTOMER])),
   );
@@ -146,6 +149,7 @@ test.describe('Vehicle lookup in trade-in (AUT-1690)', () => {
     await mockBase(page, FOREIGN_ROWS, [GOLF]);
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1'), (route) => fulfillJson(route, STOCK_VEHICLE));
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1/listing'), (route) => fulfillJson(route, {}));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/vehicle-1/parties'), (route) => route.fulfill({ json: { data: [], suggested_bill_to: null } }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/vehicle-1/notices'), (route) =>
       fulfillJson(route, { data: [], open_count: 0 }),
     );
