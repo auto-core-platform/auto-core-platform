@@ -863,6 +863,8 @@
     "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
     "LEAVE_REJECT_REASON_REQUIRED": "Bitte einen Grund angeben.",
     "LEAVE_REMINDER_NOTHING_OPEN": "Es ist kein Urlaub offen, an den erinnert werden kann.",
+    "LEAVE_SICK_NO_VACATION": "In diesem Zeitraum ist kein Urlaub gebucht. Krankenstand direkt buchen.",
+    "LEAVE_SICK_UNDO_NOT_POSSIBLE": "Die Buchungen wurden inzwischen geändert. Bitte Kalender prüfen.",
     "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",
     "LEAVE_START_IN_PAST": "Beginn frühestens heute.",
     "LEGACY_DOCUMENT_UNSUPPORTED": "Dieser Altbeleg wird nicht unterstützt.",

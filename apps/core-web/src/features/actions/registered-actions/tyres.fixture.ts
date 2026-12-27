@@ -27,7 +27,7 @@ export const registeredTyresActions = () => [
   ...createTyrePrepareActions(tInventory),
   ...createTyreReceiptActions(tInventory),
   createTyreSendReminderAction(tInventory),
-  createTyreSetBillFeeAction(tInventory, '2026-W'),
+  createTyreSetBillFeeAction(tInventory),
   ...createTyreSetDetailActions(tInventory),
   createTyreSetTyreMeasurementAction(tWorkshop),
   ...createTyreStorageListActions(tInventory),

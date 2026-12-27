@@ -30,6 +30,7 @@ describe('Dunning block (e2e)', () => {
   let tenantId: string;
   let admin: string;
   let sales: string;
+  let accounting: string;
   let otherAdmin: string;
   let otherPrisma: PrismaService;
 
@@ -69,6 +70,12 @@ describe('Dunning block (e2e)', () => {
     const other = await createTestTenant(base, 'dunning-block-other');
     otherPrisma = createTenantAwarePrisma(base, other.tenantId);
     otherAdmin = `Bearer ${createTestAuthToken(app.get(AuthService), other)}`;
+    accounting = await createMemberBearer(
+      base,
+      app.get(AuthService),
+      tenant,
+      'ACCOUNTING',
+    );
     await setDunning(prisma, tenantId, true);
     await setDunning(otherPrisma, other.tenantId, true);
   });
@@ -329,6 +336,26 @@ describe('Dunning block (e2e)', () => {
       .set('Authorization', sales)
       .send({ dunning_enabled: false })
       .expect(403);
+  });
+
+  it('lets accounting set, read and clear blocks; SALES gets 403 on the reads', async () => {
+    const invoice = await fixture.invoice('DUN-ACCOUNTING');
+    const id = await customerId();
+    const read = (path: string, auth: string) =>
+      request(app.getHttpServer())
+        .get(`/api/dunning/${path}/block`)
+        .set('Authorization', auth);
+    await invoiceBlock(invoice.id, accounting)
+      .send({ reason: 'COMPLAINT' })
+      .expect(200);
+    await customerBlock(id, accounting).send({ reason: 'OTHER' }).expect(200);
+    for (const path of [`invoices/${invoice.id}`, `customers/${id}`]) {
+      const state = await read(path, accounting).expect(200);
+      expect(state.body.blocked).toBe(true);
+      await read(path, sales).expect(403);
+    }
+    await invoiceClear(invoice.id, accounting).expect(200);
+    await customerClear(id, accounting).expect(200);
   });
 
   // AUT-2747: role matrix over all four block routes (SALES 403, ADMIN 200).

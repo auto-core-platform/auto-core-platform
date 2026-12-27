@@ -2109,6 +2109,13 @@
         "infoAria": "About taking payments",
         "saved": "Payment right saved",
         "failed": "Payment right not saved"
+      },
+      "dunning": {
+        "label": "May approve dunning notices",
+        "info": "Approve, mark as sent and cancel.",
+        "infoAria": "About dunning approval",
+        "saved": "Dunning approval right saved",
+        "failed": "Could not save the dunning approval right"
       }
     },
     "toast": {
@@ -3711,9 +3718,10 @@
     "winterMonth": "Winter: month",
     "fee": {
       "title": "Storage fee",
-      "info": "Net per season. Empty = no fee. On check-in the fee is added to the chosen order as a line; you can untick it.",
+      "info": "Net per stay up to the next swap. Empty = no fee. On check-in the fee is added to the chosen order as a line; you can untick it. If the set is still stored after the swap date plus the grace period, the next fee is open.",
       "amount": "Net amount (€)",
-      "text": "Line text"
+      "text": "Line text",
+      "grace": "Grace after swap (weeks)"
     }
   },
   "webhooks": {

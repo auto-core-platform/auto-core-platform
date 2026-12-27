@@ -1,4 +1,5 @@
 import type { DunningSendChannel } from '@prisma/client';
+import { customerName } from '../../receivables/receivables-items.js';
 import type { DunningNoticeDto } from './dunning-notice.dto.js';
 import type {
   DunningNoticeRecordDto,
@@ -53,8 +54,10 @@ export function toNoticeRecordDto(
     cancel_reason: string | null;
   },
 ): DunningNoticeRecordDto {
+  const { customer } = row.snapshot as DunningNoticeSnapshot;
   return {
     ...toNoticeDto(row),
+    customerName: customerName(customer),
     status: noticeStatus(row),
     sentAt: row.sent_at?.toISOString() ?? null,
     sentChannel: row.sent_channel,

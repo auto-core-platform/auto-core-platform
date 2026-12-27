@@ -10725,6 +10725,49 @@
         ]
       }
     },
+    "/api/finance/dunning/approvals/{approvalId}/undo": {
+      "post": {
+        "operationId": "DunningApprovalController_undo",
+        "parameters": [
+          {
+            "name": "approvalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelDunningNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DunningNoticeRecordDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/dunning/notices": {
       "get": {
         "operationId": "DunningNoticeStatusController_history",
@@ -10733,6 +10776,7 @@
             "name": "customerId",
             "required": false,
             "in": "query",
+            "description": "Without customerId, invoiceId or recent=true: 400.",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -10745,6 +10789,18 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "recent",
+            "required": false,
+            "in": "query",
+            "description": "Latest notices of all customers (work list of the page).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           }
         ],
@@ -10976,6 +11032,26 @@
             }
           },
           {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -11146,6 +11222,26 @@
             }
           },
           {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -11291,6 +11387,26 @@
             "schema": {
               "example": "2026-12-31",
               "type": "string"
+            }
+          },
+          {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
             }
           },
           {
@@ -11524,6 +11640,26 @@
             "schema": {
               "example": "2026-12-31",
               "type": "string"
+            }
+          },
+          {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
             }
           },
           {
@@ -12419,6 +12555,9 @@
                 "GOODS_RECEIPT",
                 "CUSTOMER_BANK_PAYMENT",
                 "CUSTOMER_CREDIT",
+                "LEGACY_OPEN_ITEM_PAYMENT",
+                "IGNORED_CREDIT",
+                "OVERPAYMENT_REST",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
                 "SALES_DOCUMENT_UNSUPPORTED",
@@ -12453,6 +12592,108 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/NotExportedItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/list": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_list",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedListItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/control-sums": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_controlSums",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedControlSumDto"
                   }
                 }
               }
@@ -12502,6 +12743,9 @@
                 "GOODS_RECEIPT",
                 "CUSTOMER_BANK_PAYMENT",
                 "CUSTOMER_CREDIT",
+                "LEGACY_OPEN_ITEM_PAYMENT",
+                "IGNORED_CREDIT",
+                "OVERPAYMENT_REST",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
                 "SALES_DOCUMENT_UNSUPPORTED",
@@ -14437,6 +14681,34 @@
       }
     },
     "/api/dunning/customers/{customerId}/block": {
+      "get": {
+        "operationId": "DunningBlockController_getCustomerBlock",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      },
       "put": {
         "operationId": "DunningBlockController_setCustomerBlock",
         "parameters": [
@@ -14505,6 +14777,34 @@
       }
     },
     "/api/dunning/invoices/{invoiceId}/block": {
+      "get": {
+        "operationId": "DunningBlockController_getInvoiceBlock",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      },
       "put": {
         "operationId": "DunningBlockController_setInvoiceBlock",
         "parameters": [
@@ -35664,6 +35964,63 @@
           }
         },
         "summary": "Get team leave bookings for date range (OWNER/ADMIN/SALES)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/sick-interruption": {
+      "post": {
+        "operationId": "HrController_createSickInterruption",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SickInterruptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SickInterruptionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book sick leave during booked vacation in one step (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/sick-interruption/undo": {
+      "post": {
+        "operationId": "HrController_undoSickInterruption",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SickInterruptionUndoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Undo a sick interruption (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -65585,6 +65942,18 @@
           "dropped"
         ]
       },
+      "CancelDunningNoticeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "DunningNoticeRecordDto": {
         "type": "object",
         "properties": {
@@ -65637,6 +66006,10 @@
               "$ref": "#/components/schemas/DunningNoticePositionDto"
             }
           },
+          "customerName": {
+            "type": "string",
+            "description": "As printed on the letter."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -65683,6 +66056,7 @@
           "fee",
           "total",
           "positions",
+          "customerName",
           "status",
           "sentAt",
           "sentChannel",
@@ -65705,18 +66079,6 @@
         },
         "required": [
           "channel"
-        ]
-      },
-      "CancelDunningNoticeDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "reason"
         ]
       },
       "DunningNoticePdfDto": {
@@ -65863,6 +66225,14 @@
             "type": "string",
             "example": "82.00",
             "description": "Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item."
+          },
+          "dunningLevel": {
+            "type": "number",
+            "description": "Level of the last sent notice (0 = none); only while dunning is on."
+          },
+          "dunningBlocked": {
+            "type": "boolean",
+            "description": "Invoice or customer block is active; only while dunning is on."
           }
         },
         "required": [
@@ -67878,6 +68248,9 @@
               "GOODS_RECEIPT",
               "CUSTOMER_BANK_PAYMENT",
               "CUSTOMER_CREDIT",
+              "LEGACY_OPEN_ITEM_PAYMENT",
+              "IGNORED_CREDIT",
+              "OVERPAYMENT_REST",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
               "SALES_DOCUMENT_UNSUPPORTED",
@@ -67942,6 +68315,17 @@
             "type": "string",
             "nullable": true
           },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "SUPPLIER_BONUS"
+            ],
+            "nullable": true
+          },
           "href": {
             "type": "string"
           }
@@ -67955,6 +68339,114 @@
           "amount",
           "discount",
           "href"
+        ]
+      },
+      "NotExportedListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-01-15"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "party": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "discount": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "SUPPLIER_BONUS"
+            ],
+            "nullable": true
+          },
+          "href": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STOCK_CORRECTION_NO_COST",
+              "PARTS_ISSUE",
+              "GOODS_RECEIPT",
+              "CUSTOMER_BANK_PAYMENT",
+              "CUSTOMER_CREDIT",
+              "LEGACY_OPEN_ITEM_PAYMENT",
+              "IGNORED_CREDIT",
+              "OVERPAYMENT_REST",
+              "SUPPLIER_PAYMENT",
+              "INTERNAL_WORK",
+              "SALES_DOCUMENT_UNSUPPORTED",
+              "SUPPLIER_DOCUMENT_UNSUPPORTED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "reference",
+          "party",
+          "quantity",
+          "amount",
+          "discount",
+          "href",
+          "kind"
+        ]
+      },
+      "NotExportedControlSumDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-01"
+          },
+          "iban": {
+            "type": "string",
+            "description": "IBAN of the own bank account."
+          },
+          "received": {
+            "type": "string",
+            "description": "Money received according to the bank."
+          },
+          "exported": {
+            "type": "string"
+          },
+          "notExported": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string",
+            "description": "received - exported - notExported"
+          }
+        },
+        "required": [
+          "month",
+          "iban",
+          "received",
+          "exported",
+          "notExported",
+          "difference"
         ]
       },
       "NotExportedTargetDto": {
@@ -67975,6 +68467,9 @@
               "GOODS_RECEIPT",
               "CUSTOMER_BANK_PAYMENT",
               "CUSTOMER_CREDIT",
+              "LEGACY_OPEN_ITEM_PAYMENT",
+              "IGNORED_CREDIT",
+              "OVERPAYMENT_REST",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
               "SALES_DOCUMENT_UNSUPPORTED",
@@ -70543,23 +71038,6 @@
           "OTHER"
         ]
       },
-      "SetDunningBlockDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DunningBlockReason"
-              }
-            ]
-          },
-          "blockUntil": {
-            "type": "object",
-            "description": "Block ends after this calendar day (YYYY-MM-DD).",
-            "nullable": true
-          }
-        }
-      },
       "DunningBlockStateDto": {
         "type": "object",
         "properties": {
@@ -70575,7 +71053,7 @@
             ]
           },
           "blockUntil": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "YYYY-MM-DD"
           }
@@ -70585,6 +71063,23 @@
           "reason",
           "blockUntil"
         ]
+      },
+      "SetDunningBlockDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DunningBlockReason"
+              }
+            ]
+          },
+          "blockUntil": {
+            "type": "string",
+            "description": "Block ends after this calendar day (YYYY-MM-DD).",
+            "nullable": true
+          }
+        }
       },
       "CreateBrandDto": {
         "type": "object",
@@ -100366,6 +100861,90 @@
           "employeeId"
         ]
       },
+      "SickInterruptionDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-29"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-30"
+          },
+          "creditVacation": {
+            "type": "boolean",
+            "description": "True: the sick days are given back and the vacation is split around them. False: the vacation stays charged."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "employeeId",
+          "startOn",
+          "endOn",
+          "creditVacation"
+        ]
+      },
+      "SickInterruptionUndoDto": {
+        "type": "object",
+        "properties": {
+          "sickLeaveIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "replacedLeaveIds": {
+            "description": "Vacations that were split",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdLeaveIds": {
+            "description": "Remaining vacation parts",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "sickLeaveIds",
+          "replacedLeaveIds",
+          "createdLeaveIds"
+        ]
+      },
+      "SickInterruptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "sickLeave": {
+            "$ref": "#/components/schemas/LeaveRequestResponseDto"
+          },
+          "creditedMinutes": {
+            "type": "number",
+            "example": 1020,
+            "description": "Vacation minutes given back"
+          },
+          "undo": {
+            "$ref": "#/components/schemas/SickInterruptionUndoDto"
+          }
+        },
+        "required": [
+          "sickLeave",
+          "creditedMinutes",
+          "undo"
+        ]
+      },
       "LeaveSettingsDto": {
         "type": "object",
         "properties": {
@@ -101704,6 +102283,9 @@
           "canCollectPayment": {
             "type": "boolean"
           },
+          "canApproveDunning": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -101730,6 +102312,7 @@
           "role",
           "isActive",
           "canCollectPayment",
+          "canApproveDunning",
           "invitationStatus",
           "createdAt",
           "updatedAt"
@@ -101841,6 +102424,9 @@
           "canCollectPayment": {
             "type": "boolean"
           },
+          "canApproveDunning": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -101876,6 +102462,7 @@
           "role",
           "isActive",
           "canCollectPayment",
+          "canApproveDunning",
           "invitationStatus",
           "createdAt",
           "updatedAt",
@@ -101913,6 +102500,10 @@
           "canCollectPayment": {
             "type": "boolean",
             "description": "Right to collect cash and card payments; only kept for SALES members."
+          },
+          "canApproveDunning": {
+            "type": "boolean",
+            "description": "Right to approve dunning notices; only kept for ACCOUNTING members."
           }
         }
       },
@@ -107062,11 +107653,16 @@
             "type": "string",
             "nullable": true
           },
+          "storageFeeGraceWeeks": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 26
+          },
           "storageFeeCurrentPeriod": {
             "type": "string",
             "nullable": true,
             "example": "2026-W",
-            "description": "Storage season a fee billed today belongs to; null while no fee is configured."
+            "description": "Storage season a check-in today is billed for; null while no fee is configured."
           }
         },
         "required": [
@@ -107082,6 +107678,7 @@
           "prepareLeadWorkingDays",
           "storageFeeCents",
           "storageFeeDescription",
+          "storageFeeGraceWeeks",
           "storageFeeCurrentPeriod"
         ]
       },
@@ -107158,6 +107755,12 @@
             "nullable": true,
             "maxLength": 120,
             "description": "Text of the fee position on the order."
+          },
+          "storageFeeGraceWeeks": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 26,
+            "description": "Weeks after a swap day before the next fee of a still stored set is open. Omission keeps the saved value."
           }
         },
         "required": [
@@ -107786,6 +108389,10 @@
             "nullable": true,
             "example": "2026-W",
             "description": "Storage season the fee was put on an order for."
+          },
+          "storageFeeOpen": {
+            "type": "boolean",
+            "description": "A fee billed now is due: for the current stay of a stored set, else for a check-in today."
           },
           "events": {
             "type": "array",

@@ -129,6 +129,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'is_demo',
     'authorization_version',
     'can_collect_payment',
+    'can_approve_dunning',
     ...TIMESTAMPS,
   ],
   VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],

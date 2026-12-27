@@ -8,6 +8,7 @@ import { MemberRoleField, MemberStatusToggle } from './team-member-confirm'
 
 import { MemberApiKeysNotice } from './MemberApiKeysNotice'
 import { MemberPaymentRight } from './MemberPaymentRight'
+import { MemberDunningRight } from './MemberDunningRight'
 import { MemberSitesSection } from './MemberSitesSection'
 import { getDisplayName, type TeamMemberAccess } from '@/access/team-member-access'
 
@@ -56,6 +57,7 @@ export function TeamMemberSheetContent({
       />
 
       <MemberPaymentRight member={member} locked={access.locked} onSaved={onMemberSaved} />
+      <MemberDunningRight member={member} locked={access.locked} onSaved={onMemberSaved} />
 
       <MemberSitesSection member={member} locked={access.locked} />
 

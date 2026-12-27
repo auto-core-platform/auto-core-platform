@@ -3619,6 +3619,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/approvals/{approvalId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DunningApprovalController_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dunning/notices": {
         parameters: {
             query?: never;
@@ -4028,6 +4044,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["AccountingExportNotExportedController_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/accounting-export-not-exported/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportNotExportedController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/accounting-export-not-exported/control-sums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportNotExportedController_controlSums"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4619,7 +4667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DunningBlockController_getCustomerBlock"];
         put: operations["DunningBlockController_setCustomerBlock"];
         post?: never;
         delete: operations["DunningBlockController_clearCustomerBlock"];
@@ -4635,7 +4683,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DunningBlockController_getInvoiceBlock"];
         put: operations["DunningBlockController_setInvoiceBlock"];
         post?: never;
         delete: operations["DunningBlockController_clearInvoiceBlock"];
@@ -11397,6 +11445,40 @@ export interface paths {
         put?: never;
         /** Book leave for an employee (OWNER/ADMIN only) */
         post: operations["HrController_createEmployeeLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/sick-interruption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book sick leave during booked vacation in one step (OWNER/ADMIN only) */
+        post: operations["HrController_createSickInterruption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/sick-interruption/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a sick interruption (OWNER/ADMIN only) */
+        post: operations["HrController_undoSickInterruption"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21080,6 +21162,9 @@ export interface components {
             /** @description Approved positions left out because they changed meanwhile. */
             dropped: components["schemas"]["DunningDroppedPositionDto"][];
         };
+        CancelDunningNoticeDto: {
+            reason: string;
+        };
         DunningNoticeRecordDto: {
             id: string;
             /** @description MA-YYYY-NNNN. */
@@ -21099,6 +21184,8 @@ export interface components {
             /** @description Outstanding plus fee. */
             total: string;
             positions: components["schemas"]["DunningNoticePositionDto"][];
+            /** @description As printed on the letter. */
+            customerName: string;
             /** @enum {string} */
             status: "APPROVED" | "SENT" | "CANCELLED";
             /** Format: date-time */
@@ -21112,9 +21199,6 @@ export interface components {
         SendDunningNoticeDto: {
             /** @enum {string} */
             channel: "POST" | "IN_PERSON" | "EXTERNAL_EMAIL" | "ACP_EMAIL";
-        };
-        CancelDunningNoticeDto: {
-            reason: string;
         };
         DunningNoticePdfDto: {
             noticeId: string;
@@ -21167,6 +21251,10 @@ export interface components {
              * @example 82.00
              */
             customerCredit: string;
+            /** @description Level of the last sent notice (0 = none); only while dunning is on. */
+            dunningLevel?: number;
+            /** @description Invoice or customer block is active; only while dunning is on. */
+            dunningBlocked?: boolean;
         };
         ReceivablesListMetaDto: {
             nextCursor: string | null;
@@ -21701,7 +21789,7 @@ export interface components {
             /** @example 2026-01 */
             month: string;
             /** @enum {string} */
-            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
             count: number;
             total: string | null;
             withoutCostCount: number;
@@ -21716,14 +21804,45 @@ export interface components {
             quantity: string | null;
             amount: string | null;
             discount: string | null;
+            reason?: string | null;
+            /** @enum {string|null} */
+            reasonCode?: "SUPPLIER_BONUS" | null;
             href: string;
+        };
+        NotExportedListItemDto: {
+            id: string;
+            /** @example 2026-01-15 */
+            date: string;
+            reference: string;
+            party: string | null;
+            quantity: string | null;
+            amount: string | null;
+            discount: string | null;
+            reason?: string | null;
+            /** @enum {string|null} */
+            reasonCode?: "SUPPLIER_BONUS" | null;
+            href: string;
+            /** @enum {string} */
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+        };
+        NotExportedControlSumDto: {
+            /** @example 2026-01 */
+            month: string;
+            /** @description IBAN of the own bank account. */
+            iban: string;
+            /** @description Money received according to the bank. */
+            received: string;
+            exported: string;
+            notExported: string;
+            /** @description received - exported - notExported */
+            difference: string;
         };
         NotExportedTargetDto: {
             legalEntityId: string;
             /** @example 2026-01 */
             month: string;
             /** @enum {string} */
-            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
         };
         MissingAllocationLineDto: {
             itemId: string;
@@ -22540,16 +22659,16 @@ export interface components {
         };
         /** @enum {string} */
         DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
-        SetDunningBlockDto: {
-            reason?: components["schemas"]["DunningBlockReason"];
-            /** @description Block ends after this calendar day (YYYY-MM-DD). */
-            blockUntil?: Record<string, never> | null;
-        };
         DunningBlockStateDto: {
             blocked: boolean;
             reason: components["schemas"]["DunningBlockReason"] | null;
             /** @description YYYY-MM-DD */
-            blockUntil: Record<string, never> | null;
+            blockUntil: string | null;
+        };
+        SetDunningBlockDto: {
+            reason?: components["schemas"]["DunningBlockReason"];
+            /** @description Block ends after this calendar day (YYYY-MM-DD). */
+            blockUntil?: string | null;
         };
         CreateBrandDto: {
             name: string;
@@ -31394,6 +31513,39 @@ export interface components {
              */
             leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
         };
+        SickInterruptionDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @example 2026-12-29
+             */
+            startOn: string;
+            /**
+             * Format: date
+             * @example 2026-12-30
+             */
+            endOn: string;
+            /** @description True: the sick days are given back and the vacation is split around them. False: the vacation stays charged. */
+            creditVacation: boolean;
+            note?: string;
+        };
+        SickInterruptionUndoDto: {
+            sickLeaveIds: string[];
+            /** @description Vacations that were split */
+            replacedLeaveIds: string[];
+            /** @description Remaining vacation parts */
+            createdLeaveIds: string[];
+        };
+        SickInterruptionResponseDto: {
+            sickLeave: components["schemas"]["LeaveRequestResponseDto"];
+            /**
+             * @description Vacation minutes given back
+             * @example 1020
+             */
+            creditedMinutes: number;
+            undo: components["schemas"]["SickInterruptionUndoDto"];
+        };
         LeaveSettingsDto: {
             /** @description Self-booked leave needs OWNER/ADMIN approval */
             requiresApproval: boolean;
@@ -31857,6 +32009,7 @@ export interface components {
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
             canCollectPayment: boolean;
+            canApproveDunning: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -31896,6 +32049,7 @@ export interface components {
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
             canCollectPayment: boolean;
+            canApproveDunning: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -31918,6 +32072,8 @@ export interface components {
             isActive?: boolean;
             /** @description Right to collect cash and card payments; only kept for SALES members. */
             canCollectPayment?: boolean;
+            /** @description Right to approve dunning notices; only kept for ACCOUNTING members. */
+            canApproveDunning?: boolean;
         };
         BayResponseDto: {
             /** Format: uuid */
@@ -33646,8 +33802,9 @@ export interface components {
             prepareLeadWorkingDays: number;
             storageFeeCents: number | null;
             storageFeeDescription: string | null;
+            storageFeeGraceWeeks: number;
             /**
-             * @description Storage season a fee billed today belongs to; null while no fee is configured.
+             * @description Storage season a check-in today is billed for; null while no fee is configured.
              * @example 2026-W
              */
             storageFeeCurrentPeriod: string | null;
@@ -33673,6 +33830,8 @@ export interface components {
             storageFeeCents?: number | null;
             /** @description Text of the fee position on the order. */
             storageFeeDescription?: string | null;
+            /** @description Weeks after a swap day before the next fee of a still stored set is open. Omission keeps the saved value. */
+            storageFeeGraceWeeks?: number;
         };
         /**
          * @description Null: nobody said. NONE: tyres only.
@@ -33837,6 +33996,8 @@ export interface components {
              * @example 2026-W
              */
             storageFeePeriod?: string | null;
+            /** @description A fee billed now is due: for the current stay of a stored set, else for a check-in today. */
+            storageFeeOpen?: boolean;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Set detail only: a disposal consent record exists (GET :id/disposal). */
             hasDisposalRecord?: boolean;
@@ -43219,11 +43380,39 @@ export interface operations {
             };
         };
     };
+    DunningApprovalController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDunningNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticeRecordDto"][];
+                };
+            };
+        };
+    };
     DunningNoticeStatusController_history: {
         parameters: {
             query?: {
+                /** @description Without customerId, invoiceId or recent=true: 400. */
                 customerId?: string;
                 invoiceId?: string;
+                /** @description Latest notices of all customers (work list of the page). */
+                recent?: "true";
             };
             header?: never;
             path?: never;
@@ -43344,6 +43533,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -43382,6 +43575,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -43418,6 +43615,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -43536,6 +43737,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -43905,7 +44110,7 @@ export interface operations {
     AccountingExportNotExportedController_items: {
         parameters: {
             query: {
-                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
                 legalEntityId: string;
                 month: string;
             };
@@ -43921,6 +44126,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotExportedItemDto"][];
+                };
+            };
+        };
+    };
+    AccountingExportNotExportedController_list: {
+        parameters: {
+            query: {
+                dateFrom: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotExportedListItemDto"][];
+                };
+            };
+        };
+    };
+    AccountingExportNotExportedController_controlSums: {
+        parameters: {
+            query: {
+                dateFrom: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotExportedControlSumDto"][];
                 };
             };
         };
@@ -43949,7 +44200,7 @@ export interface operations {
     AccountingExportNotExportedController_unmark: {
         parameters: {
             query: {
-                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
                 legalEntityId: string;
                 month: string;
             };
@@ -44955,6 +45206,27 @@ export interface operations {
             };
         };
     };
+    DunningBlockController_getCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
     DunningBlockController_setCustomerBlock: {
         parameters: {
             query?: never;
@@ -44986,6 +45258,27 @@ export interface operations {
             header?: never;
             path: {
                 customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_getInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
             };
             cookie?: never;
         };
@@ -57669,6 +57962,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LeaveRequestResponseDto"];
                 };
+            };
+        };
+    };
+    HrController_createSickInterruption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SickInterruptionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SickInterruptionResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_undoSickInterruption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SickInterruptionUndoDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

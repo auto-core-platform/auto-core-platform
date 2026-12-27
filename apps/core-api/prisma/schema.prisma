@@ -579,6 +579,8 @@ model TenantMember {
   is_active              Boolean          @default(true)
   /// AUT-3326: granted by an admin; a SALES member may then collect cash and card payments.
   can_collect_payment    Boolean          @default(false)
+  /// AUT-1085: granted by an admin; an ACCOUNTING member may then approve, send and cancel dunning notices.
+  can_approve_dunning    Boolean          @default(false)
   /// ADR-0038 §2: advances with membership, role and site-scope writers.
   scope_epoch            BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
@@ -8406,6 +8408,8 @@ model TyreStorageSettings {
   storage_fee_cents            Int?
   /// AUT-2099: text of the FEE position put on the workshop order.
   storage_fee_description      String?
+  /// AUT-4694: weeks after a swap day before the next season's fee of a still stored set is open.
+  storage_fee_grace_weeks      Int      @default(6)
   createdAt                    DateTime @default(now())
   updatedAt                    DateTime @updatedAt
 
