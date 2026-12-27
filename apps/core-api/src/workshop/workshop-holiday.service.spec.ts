@@ -38,6 +38,7 @@ const settings = {
   slot_minutes: 30,
   holiday_country_iso: 'AT',
   holiday_subdivision_code: null,
+  holiday_dismissed_dates: [] as string[],
   openingHours: [],
 };
 
@@ -63,6 +64,11 @@ describe('WorkshopHolidayService', () => {
     }).compile();
 
     service = module.get(WorkshopHolidayService);
+    // AUT-3436: an import only touches days from today on.
+    jest.useFakeTimers({
+      now: new Date('2026-01-01T08:00:00.000Z'),
+      advanceTimers: true,
+    });
     resetWorkshopMocks();
     mockTenantContext.getTenantId.mockResolvedValue(TENANT_ID);
     mockTenantContext.getAuthenticatedUser.mockReturnValue(adminUser);
@@ -75,6 +81,10 @@ describe('WorkshopHolidayService', () => {
       refundedMinutes: 0,
       skippedLeaves: 0,
     });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('creates a closed manual holiday', async () => {
@@ -626,7 +636,7 @@ describe('WorkshopHolidayService', () => {
     expect(mockPrisma.workshopHoliday.create).toHaveBeenCalledTimes(1);
   });
 
-  it('counts an IMPORTED name refresh as imported, not skipped', async () => {
+  it('refreshes an IMPORTED name without counting it as new or skipped', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => [
@@ -652,7 +662,7 @@ describe('WorkshopHolidayService', () => {
 
     const result = await service.importPublicHolidays({});
 
-    expect(result.imported).toBe(1);
+    expect(result.imported).toBe(0);
     expect(result.skipped).toBe(0);
     expect(mockPrisma.workshopHoliday.update).toHaveBeenCalledTimes(1);
     expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
@@ -669,13 +679,11 @@ describe('WorkshopHolidayService', () => {
       });
     });
 
-    jest.useFakeTimers();
     const pending = service.importPublicHolidays({});
     const assertion =
       expect(pending).rejects.toBeInstanceOf(BadGatewayException);
     await jest.advanceTimersByTimeAsync(3000);
     await assertion;
-    jest.useRealTimers();
     expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
   });
 
@@ -693,11 +701,152 @@ describe('WorkshopHolidayService', () => {
     const result = await service.importPublicHolidays({});
 
     expect(leaveRecalc.notify).toHaveBeenCalledWith(
-      `${result.yearFrom}-01-01`,
+      '2026-01-01',
       `${result.yearTo}-12-31`,
     );
     expect(result.recalculatedLeaves).toBe(3);
     expect(result.refundedMinutes).toBe(1020);
+  });
+
+  describe('country change and re-import (AUT-3436)', () => {
+    const row = (
+      id: string,
+      date: string,
+      source: 'IMPORTED' | 'MANUAL' = 'IMPORTED',
+    ) => ({
+      id,
+      site_id: 'site-1',
+      name: id,
+      observed_on: new Date(`${date}T00:00:00.000Z`),
+      repeats_annually: false,
+      is_closed: true,
+      open_time: null,
+      close_time: null,
+      source,
+    });
+    const vendor = (...dates: string[]) =>
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () =>
+          dates.map((date) => ({
+            id: `oh-${date}`,
+            startDate: date,
+            endDate: date,
+            type: 'Public',
+            nationwide: true,
+            name: [{ language: 'DE', text: date }],
+          })),
+      });
+    const createdDates = () =>
+      (
+        mockPrisma.workshopHoliday.create.mock.calls as [
+          { data: { observed_on: Date } },
+        ][]
+      ).map(([arg]) => arg.data.observed_on.toISOString().slice(0, 10));
+
+    beforeEach(() => {
+      jest.setSystemTime(new Date('2026-06-15T08:00:00.000Z'));
+    });
+
+    it('removes future imported days the country does not have and keeps own and past days', async () => {
+      vendor('2026-01-06', '2026-10-03', '2026-12-25', '2027-01-01');
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        row('at-past', '2026-05-01'),
+        row('at-national', '2026-10-26'),
+        row('at-conception', '2027-12-08'),
+        row('own', '2026-10-27', 'MANUAL'),
+        row('shared', '2026-12-25'),
+      ]);
+
+      const result = await service.importPublicHolidays({});
+
+      expect(mockPrisma.workshopHoliday.deleteMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: TENANT_ID,
+          site_id: 'site-1',
+          id: { in: ['at-national', 'at-conception'] },
+        },
+      });
+      // 06.01. is already past: it is not added.
+      expect(createdDates()).toEqual(['2026-10-03', '2027-01-01']);
+      expect(result).toMatchObject({ imported: 2, removed: 2, skipped: 0 });
+      expect(leaveRecalc.notify).toHaveBeenCalledWith(
+        '2026-06-15',
+        '2027-12-31',
+      );
+    });
+
+    it('keeps imported days of a year the vendor returns nothing for', async () => {
+      vendor('2026-12-25');
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        row('next-year', '2027-10-26'),
+      ]);
+
+      const result = await service.importPublicHolidays({});
+
+      expect(result.removed).toBe(0);
+      expect(mockPrisma.workshopHoliday.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('does not bring back a deleted imported day and reports it as skipped', async () => {
+      settingsService.getSettingsForSite.mockResolvedValue({
+        ...settings,
+        holiday_dismissed_dates: ['2026-12-08'],
+      });
+      vendor('2026-12-08', '2026-12-25');
+
+      const result = await service.importPublicHolidays({});
+
+      expect(createdDates()).toEqual(['2026-12-25']);
+      expect(result).toMatchObject({ imported: 1, skipped: 1 });
+    });
+
+    it.each([
+      ['IMPORTED', 1],
+      ['MANUAL', 0],
+    ] as const)(
+      'deleting a %s day remembers it %i time(s) for this site',
+      async (source, times) => {
+        mockPrisma.workshopHoliday.findFirst.mockResolvedValue(
+          row('h-1', '2026-12-08', source),
+        );
+        mockPrisma.workshopHoliday.deleteMany.mockResolvedValue({ count: 1 });
+
+        await service.deleteHoliday('h-1');
+
+        expect(mockPrisma.site.update).toHaveBeenCalledTimes(times);
+        if (times) {
+          expect(mockPrisma.site.update).toHaveBeenCalledWith({
+            where: { id: 'site-1' },
+            data: { holiday_dismissed_dates: { push: '2026-12-08' } },
+          });
+        }
+      },
+    );
+
+    it('turns a moved imported day into an own entry and remembers the old date', async () => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue(
+        row('h-1', '2026-12-08'),
+      );
+      mockPrisma.workshopHoliday.update.mockResolvedValue(
+        row('h-1', '2026-12-09', 'MANUAL'),
+      );
+
+      await service.updateHoliday('h-1', { observedOn: '2026-12-09' });
+
+      expect(mockPrisma.site.update).toHaveBeenCalledWith({
+        where: { id: 'site-1' },
+        data: { holiday_dismissed_dates: { push: '2026-12-08' } },
+      });
+      expect(mockPrisma.workshopHoliday.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            source: 'MANUAL',
+            external_id: null,
+          }),
+        }),
+      );
+    });
   });
 
   describe('leave recalculation on create and delete', () => {
@@ -706,7 +855,7 @@ describe('WorkshopHolidayService', () => {
       refundedMinutes: 1020,
       skippedLeaves: 0,
     };
-    const year = new Date().getUTCFullYear();
+    const year = 2026;
 
     it.each([
       ['one-off', false, '2026-12-25', '2026-12-25', '2026-12-25'],

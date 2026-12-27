@@ -4,9 +4,9 @@ import { AlertTriangle } from 'lucide-react'
 import type { ImportJob, ImportJobRow, ImportJobRowsMeta } from '@/api/imports'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatNumber } from '@/lib/format'
 
+import { DataImportApplyButton } from './data-import-apply-button'
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
 import type { SameCustomerChoice } from './data-import-email-match'
 import { DataImportOpenItemsComparison } from './data-import-open-items-comparison'
@@ -48,8 +48,6 @@ export type DataImportDryRunStepProps = {
   }
   priceLosses: PriceLossAcceptance
   sameCustomer?: Pick<SameCustomerChoice, 'rowNumbers' | 'onChange'>
-  errorThreshold: number
-  onErrorThresholdChange: (value: number) => void
   rowFilter: ImportRowFilter
   onRowFilterChange: (filter: ImportRowFilter) => void
   rows: {
@@ -64,6 +62,7 @@ export type DataImportDryRunStepProps = {
   onDownloadErrorRows: () => void
   onEditMapping: () => void
   applyEnabled: boolean
+  isApplying: boolean
   onApply: () => void
   onBackgroundCancelled?: () => void
   onReset?: () => void
@@ -96,7 +95,6 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
   const isPurged = isJobRowsPurged(job)
   const isExpiredOrPurged = isExpired || isPurged
   const snapshotBlocked = isOpenItemSnapshotBlocked(job)
-  const applyReason = snapshotBlocked ? t('dataImport.dryRun.snapshotBlocked.reason') : null
   const supplierOptionChanged = hasSupplierOptionChanged(props.options, job)
 
   return (
@@ -162,8 +160,6 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
 
       <DataImportDryRunToolbar
         priceFilters={hasPriceFilters(props.entityType)}
-        errorThreshold={props.errorThreshold}
-        onErrorThresholdChange={props.onErrorThresholdChange}
         rowFilter={props.rowFilter}
         onRowFilterChange={props.onRowFilterChange}
         onDownloadErrorRows={props.onDownloadErrorRows}
@@ -232,17 +228,14 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
             <Button type="button" variant="outline" onClick={props.onEditMapping}>
               {t('dataImport.dryRun.editMapping')}
             </Button>
-            <div className="space-y-1">
-              <Button
-                type="button"
-                disabled={!props.applyEnabled}
-                aria-describedby={disabledReasonDescribedBy('import-apply-reason', applyReason)}
-                onClick={props.onApply}
-              >
-                {t('dataImport.dryRun.applyImport')}
-              </Button>
-              <DisabledReason id="import-apply-reason" reason={applyReason} />
-            </div>
+            <DataImportApplyButton
+              job={job}
+              dryRunStale={props.dryRunStale}
+              applyEnabled={props.applyEnabled}
+              isApplying={props.isApplying}
+              sameCustomerCount={props.sameCustomer?.rowNumbers.length ?? 0}
+              onApply={props.onApply}
+            />
           </>
         )}
       </div>

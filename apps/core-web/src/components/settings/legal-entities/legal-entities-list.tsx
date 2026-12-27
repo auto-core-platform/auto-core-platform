@@ -1,12 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import type { LegalEntityRecord } from '@/api/site-admin'
+import { useAccountingProfiles, type LegalEntityRecord } from '@/api/site-admin'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { ReadinessBadge } from '../readiness-badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
-import { formatMissingField } from './missing-field-labels'
+import { LegalEntityReadinessCell } from './legal-entity-readiness-cell'
 
 export function LegalEntitiesList({
   entities,
@@ -23,18 +22,16 @@ export function LegalEntitiesList({
 }) {
   const { t } = useTranslation('settings')
   const isMobile = useIsMobile()
-  const renderReadiness = (entity: LegalEntityRecord) => (
-    <ReadinessBadge
-      isReady={entity.seller_readiness.is_ready}
-      readyLabel={t('legalEntities.table.readyBadge')}
-      incompleteLabel={t('legalEntities.table.incompleteBadge', {
-        count: entity.seller_readiness.missing_fields.length,
-      })}
-      missingList={entity.seller_readiness.missing_fields
-        .map((field) => formatMissingField(field, entity.country_iso, t))
-        .join(', ')}
-    />
-  )
+  const profiles = useAccountingProfiles(entities.map((entity) => entity.id))
+  const renderReadiness = (entity: LegalEntityRecord) => {
+    const query = profiles[entities.indexOf(entity)]
+    return (
+      <LegalEntityReadinessCell
+        entity={entity}
+        accounting={{ profile: query?.data, isError: query?.isError === true }}
+      />
+    )
+  }
   const renderActive = (entity: LegalEntityRecord) => (
     <StatusBadge status={entity.is_active ? 'ACTIVE' : 'INACTIVE'} />
   )
@@ -50,25 +47,27 @@ export function LegalEntitiesList({
               entity.id === selectedEntityId && 'bg-muted/50',
             )}
           >
-            <button
-              type="button"
-              aria-pressed={entity.id === selectedEntityId}
-              onClick={() => onSelect(entity.id)}
-              className="min-h-11 min-w-0 flex-1 space-y-1 text-left"
-            >
-              <span className="block break-words font-medium">{entity.name}</span>
-              <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <span>{entity.country_iso}</span>
-                <span className="inline-flex items-center gap-1">
-                  <span>{t('legalEntities.table.readiness')}</span>
-                  {renderReadiness(entity)}
+            <div className="min-w-0 flex-1">
+              <button
+                type="button"
+                aria-pressed={entity.id === selectedEntityId}
+                onClick={() => onSelect(entity.id)}
+                className="min-h-11 w-full space-y-1 text-left"
+              >
+                <span className="block break-words font-medium">{entity.name}</span>
+                <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <span>{entity.country_iso}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span>{t('legalEntities.table.status')}</span>
+                    {renderActive(entity)}
+                  </span>
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <span>{t('legalEntities.table.status')}</span>
-                  {renderActive(entity)}
-                </span>
-              </span>
-            </button>
+              </button>
+              <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+                <span>{t('legalEntities.table.readiness')}</span>
+                {renderReadiness(entity)}
+              </div>
+            </div>
             <Button
               type="button"
               variant="outline"

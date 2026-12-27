@@ -64,7 +64,7 @@ describe('import wizard logic', () => {
   })
 
   const openItemTotals = { rows: 3, create: 2, update: 0, skip: 0, error: 1 }
-  const openItemBase = { dryRunStale: false, errorThreshold: 5, isApplying: false }
+  const openItemBase = { dryRunStale: false, isApplying: false }
 
   it.each([
     ['an open-item dry run with an error row', 'LEGACY_OPEN_ITEM', 'DRY_RUN_DONE', openItemTotals, false],
@@ -86,14 +86,15 @@ describe('import wizard logic', () => {
     ).toBe(expected)
   })
 
-  it('blocks apply when errors exceed threshold or dry-run is stale', () => {
-    const job = mockJob({ totals: { rows: 1, create: 0, update: 0, skip: 0, error: 2 } })
+  it('WHEN some rows are valid THEN apply is allowed, and blocked without a valid row or when stale', () => {
+    const job = mockJob({ totals: { rows: 4, create: 2, update: 0, skip: 0, error: 2 } })
+
+    expect(canApplyImport({ dryRunJob: job, dryRunStale: false, isApplying: false })).toBe(true)
 
     expect(
       canApplyImport({
-        dryRunJob: job,
+        dryRunJob: mockJob({ totals: { rows: 2, create: 0, update: 0, skip: 0, error: 2 } }),
         dryRunStale: false,
-        errorThreshold: 0,
         isApplying: false,
       }),
     ).toBe(false)
@@ -101,17 +102,7 @@ describe('import wizard logic', () => {
     expect(
       canApplyImport({
         dryRunJob: job,
-        dryRunStale: false,
-        errorThreshold: 2,
-        isApplying: false,
-      }),
-    ).toBe(true)
-
-    expect(
-      canApplyImport({
-        dryRunJob: job,
         dryRunStale: true,
-        errorThreshold: 10,
         isApplying: false,
       }),
     ).toBe(false)
@@ -123,7 +114,6 @@ describe('import wizard logic', () => {
           options: { technical_error_rows: 2 },
         }),
         dryRunStale: false,
-        errorThreshold: 0,
         isApplying: false,
       }),
     ).toBe(true)
@@ -136,7 +126,6 @@ describe('import wizard logic', () => {
           totals: { rows: 2, create: 1, update: 0, skip: 0, error: 1 },
         }),
         dryRunStale: false,
-        errorThreshold: 10,
         isApplying: false,
       }),
     ).toBe(false)
@@ -149,7 +138,6 @@ describe('import wizard logic', () => {
           totals: { rows: 2, create: 1, update: 0, skip: 0, error: 12 },
         }),
         dryRunStale: true,
-        errorThreshold: 0,
         isApplying: false,
       }),
     ).toBe(true)
@@ -160,7 +148,6 @@ describe('import wizard logic', () => {
       canApplyImport({
         dryRunJob: mockJob({ status: 'FAILED' }),
         dryRunStale: true,
-        errorThreshold: 0,
         isApplying: false,
       }),
     ).toBe(true)
@@ -169,7 +156,6 @@ describe('import wizard logic', () => {
       canApplyImport({
         dryRunJob: mockJob({ status: 'FAILED' }),
         dryRunStale: false,
-        errorThreshold: 0,
         isApplying: true,
       }),
     ).toBe(false)
@@ -194,7 +180,6 @@ describe('import wizard logic', () => {
       canApplyImport({
         dryRunJob: expiredJob,
         dryRunStale: false,
-        errorThreshold: 10,
         isApplying: false,
       }),
     ).toBe(false)
@@ -215,7 +200,6 @@ describe('import wizard logic', () => {
       canApplyImport({
         dryRunJob: purgedFailedJob,
         dryRunStale: false,
-        errorThreshold: 10,
         isApplying: false,
       }),
     ).toBe(false)

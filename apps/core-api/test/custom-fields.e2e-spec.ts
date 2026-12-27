@@ -310,6 +310,64 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     expect(await globalIds('Brett 17')).not.toContain(vehicleId);
   });
 
+  it('AUT-3528: WHEN "enthält" is filtered in another case THEN customers and vehicles are still found', async () => {
+    const def = await prismaA.customFieldDefinition.createMany({
+      data: (['CUSTOMER', 'VEHICLE'] as const).map((entity) => ({
+        tenant_id: tenantAId,
+        entity,
+        key: 'flotte_case',
+        label: 'Flotte',
+        type: 'TEXT' as const,
+        purpose: 'Werkstattsteuerung',
+        sort_order: 700,
+      })),
+    });
+    expect(def.count).toBe(2);
+    const custom_fields = { flotte_case: 'Fuhrpark West' };
+    // Own records: later scenarios assert the custom_fields of the shared ones.
+    const fleet = await prismaA.customer.create({
+      data: {
+        tenant_id: tenantAId,
+        first_name: 'Franz',
+        last_name: 'Fuhrpark',
+        type: 'PRIVATE',
+        custom_fields,
+      },
+    });
+    const car = await prismaA.vehicle.create({
+      data: {
+        tenant_id: tenantAId,
+        customer_id: fleet.id,
+        make: 'VW',
+        model: 'Caddy',
+        year: 2023,
+        plate: 'W-3528FP',
+        custom_fields,
+      },
+    });
+
+    const handshake = await request(app.getHttpServer())
+      .post('/api/auth/scope-context')
+      .set(auth(adminToken))
+      .expect(200);
+    const { scopeContext } = handshake.body as { scopeContext: string };
+    const found = async (path: string, value: string) => {
+      const res = await request(app.getHttpServer())
+        .get(path)
+        .set(auth(adminToken))
+        .set(SCOPE_CONTEXT_HEADER, scopeContext)
+        .query({ pagination: 'cursor', 'cf.flotte_case[contains]': value })
+        .expect(200);
+      return (res.body as { data: { id: string }[] }).data.map((row) => row.id);
+    };
+
+    for (const value of ['fuhrpark', 'FUHRPARK', 'Fuhrpark']) {
+      expect(await found('/api/customers', value)).toEqual([fleet.id]);
+      expect(await found('/api/vehicles', value)).toEqual([car.id]);
+    }
+    expect(await found('/api/customers', 'fuhrpark ost')).toEqual([]);
+  });
+
   it('AUT-3527: WHEN a customer field is searchable THEN list, count and global search find its value; unmarked, archived and foreign-tenant values stay hidden', async () => {
     const createField = async (label: string, searchable: boolean) => {
       const res = await request(app.getHttpServer())

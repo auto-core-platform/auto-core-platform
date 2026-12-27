@@ -5280,6 +5280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/create-partial-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft an invoice for what is in stock; the rest moves to a follow-up order */
+        post: operations["SalesOrderController_createPartialInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/{id}/document/{kind}": {
         parameters: {
             query?: never;
@@ -19887,6 +19904,8 @@ export interface components {
             required_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             optional_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             mapping_readiness: components["schemas"]["AccountingProfileReadinessDto"];
+            /** @description Tax rates an invoice of this country could carry that the profile cannot book (e.g. "13.00"). Empty when every invoice line can be issued. */
+            issuance_unmapped_tax_rates: string[];
         };
         UpdateAccountingProfileDto: {
             /** @description Optimistic-lock version from the last GET response */
@@ -24378,6 +24397,8 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /** @description The net value of the line is under the cost of the part. The cost itself needs stock.cost.read. */
+            below_cost?: boolean;
             replaces_item_no?: string | null;
             replacement_list_price?: string | null;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
@@ -24398,6 +24419,10 @@ export interface components {
             /** @description Draft number, shown until an invoice number is assigned. */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+        };
+        SalesOrderLinkDto: {
+            id: string;
+            order_number: string;
         };
         SalesOrderResponseDto: {
             customer_id: string;
@@ -24429,6 +24454,10 @@ export interface components {
             /** @description Code 128 SVG of `scanner_number`. */
             scanner_barcode_svg?: string | null;
             invoice?: components["schemas"]["SalesOrderInvoiceSummaryDto"] | null;
+            /** @description The order this follow-up order took its quantities from. */
+            follow_up_of?: components["schemas"]["SalesOrderLinkDto"] | null;
+            /** @description Follow-up orders with the quantities not delivered here. */
+            follow_ups?: components["schemas"]["SalesOrderLinkDto"][];
             /** Format: date-time */
             createdAt: string;
             /**
@@ -24952,7 +24981,10 @@ export interface components {
             refundedMinutes: number;
             /** @description Bookings that could not be re-charged */
             skippedLeaves: number;
+            /** @description Newly added public holidays */
             imported: number;
+            /** @description Future imported holidays of another country or region */
+            removed: number;
             skipped: number;
             yearFrom: number;
             yearTo: number;
@@ -37989,6 +38021,8 @@ export interface components {
             bayName: string | null;
             slotStartAt: string;
             slotEndAt: string;
+            /** @description Work length of the reserved window in minutes, without the break it runs over. */
+            workMinutes: number;
             holdExpiresAt: string;
             /** @enum {string} */
             customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
@@ -48850,6 +48884,31 @@ export interface operations {
         };
     };
     SalesOrderController_createInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSalesOrderInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_createPartialInvoice: {
         parameters: {
             query?: never;
             header?: never;

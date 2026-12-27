@@ -44,8 +44,17 @@ function collectErrors(page: Page) {
   return errors
 }
 
+/** What the API adds to a line: its net value and, for a part with a cost, whether that value is under it. */
+function priceCheck(row: Row, partCost?: number) {
+  const gross = Number(row.quantity) * Number(row.unit_price)
+  const discount = Number(row.line_discount_value ?? 0)
+  const total = gross - (row.line_discount_type === 'PERCENTAGE' ? (gross * discount) / 100 : discount)
+  const belowCost = Boolean(row.catalog_item_id) && partCost !== undefined && total < partCost * Number(row.quantity)
+  return { total: total.toFixed(2), below_cost: belowCost }
+}
+
 /** Stateful sales order API: every write replaces the lines, an omitted discount clears it, like the real update. */
-async function mockSalesOrders(page: Page, stored: Row[]) {
+async function mockSalesOrders(page: Page, stored: Row[], partCost?: number) {
   const customer = createMockCustomer({ id: 'cust-discount', first_name: 'Ada', last_name: 'Lovelace' })
   const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 20 })
   const writes: Array<{ items: Row[] }> = []
@@ -53,6 +62,7 @@ async function mockSalesOrders(page: Page, stored: Row[]) {
   const order = () => ({
     ...createMockSalesOrder({ id: ORDER_ID, status: 'DRAFT', customer }),
     items: rows.map((row, index) => ({
+      ...priceCheck(row, partCost),
       catalog_item_id: null,
       line_discount_type: null,
       line_discount_value: null,
@@ -189,6 +199,43 @@ test.describe('Sales order line discount (AUT-3353)', () => {
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-create-discount-free-and-stock-de-375', {
       body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN a part goes under its cost or for nothing THEN line and invoice prompt say so (AUT-3378)', async ({
+    page,
+  }, testInfo) => {
+    const errors = collectErrors(page)
+    await mockSalesOrders(
+      page,
+      [
+        { id: 'line-stock', catalog_item_id: 'part-1', description: 'Oil Filter', quantity: '1', unit_price: '85' },
+        { id: 'line-free', description: 'Zugabe', quantity: '1', unit_price: '0' },
+      ],
+      35,
+    )
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    const warnings = page.getByTestId('sales-order-price-warning')
+    await expect(warnings).toHaveText([deSales.orders.priceWarning.zero])
+
+    const price = page.getByRole('textbox', { name: new RegExp(deSales.orders.create.columns.price) }).first()
+    await price.fill('20')
+    await expect(warnings).toHaveText([deSales.orders.priceWarning.belowMinimum, deSales.orders.priceWarning.zero])
+
+    await price.fill('85')
+    await expect(warnings).toHaveText([deSales.orders.priceWarning.zero])
+    await valueInput(page, 1).fill('70')
+    await expect(warnings).toHaveText([deSales.orders.priceWarning.belowMinimum, deSales.orders.priceWarning.zero])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+
+    await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText(`Oil Filter: ${deSales.orders.priceWarning.belowMinimum}`)
+    await expect(dialog).toContainText(`Zugabe: ${deSales.orders.priceWarning.zero}`)
+    await testInfo.attach('sales-order-invoice-price-warning-de-375', {
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
     expect(errors).toEqual([])

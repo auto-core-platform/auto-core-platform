@@ -12,6 +12,7 @@ import { CustomerDialog } from '@/components/customers/CustomerDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
 import { customFieldSearchHit } from '@/components/custom-fields/custom-field-search-hit'
+import { listEmptyState } from '@/components/custom-fields/custom-filter-empty-state'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { canCreateCustomer } from '@/features/actions/action-role-predicates'
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -205,12 +206,12 @@ export default function CustomerList() {
         emptyState={
           list.isError
             ? undefined
-            : {
+            : listEmptyState(customFields, t('list.emptyFiltered'), {
                 message: t('list.empty'),
                 action: (
                   <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} access={access} label={t('list.emptyAction')} />
                 ),
-              }
+              })
         }
         rowBehaviour={rowBehaviour}
         {...tableState}

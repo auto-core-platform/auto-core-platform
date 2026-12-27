@@ -104,6 +104,7 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 
 - Canonical `parts.csv` columns (`external_id`, `sku`, `name`, `unit`, `cost_price`, `retail_price`, `ean`, `make`, `revenue_group_code`, `vendor_external_id`, `vendor_part_no`, `superseded_by_external_id`, `core_charge_net`, `is_core_part`).
 - Matches by `external_id` -> `sku` -> `ean`; duplicate `sku` in the file errors. Unknown `vendor_external_id` raises a warning and still creates the `CatalogItem` without a `VendorArticle`.
+- A unit outside `pcs`, `l`, `m`, `kg`, `set` (after the German aliases) raises a warning. An update that would change the unit of a part with stock, movements, orders or reservations errors in the dry run, like on apply.
 - Supersession (`superseded_by_external_id`) is validated for cycles in dry-run and linked in a second pass after apply. Core/deposit parts (`is_core_part`, `core_charge_net`) are stored on `CatalogItem.specs` with a dry-run warning (no tax/invoice behavior).
 
 ### Legacy service order and invoice history (`LEGACY_INVOICE`, `LEGACY_SERVICE_ORDER`)

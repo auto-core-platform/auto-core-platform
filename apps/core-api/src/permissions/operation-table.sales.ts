@@ -294,6 +294,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'SalesOrderController.createPartialInvoice': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'CreditNotesController.list': op(
     'credit_note.read',
     BACK_OFFICE_ACCOUNTING,
