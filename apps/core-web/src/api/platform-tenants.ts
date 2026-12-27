@@ -79,9 +79,10 @@ export function usePlatformTenants(options?: ListPlatformTenantsOptions) {
   });
 }
 
-export function usePlatformTenantMembers(tenantId: string) {
+export function usePlatformTenantMembers(tenantId: string | undefined) {
   return useQuery<PlatformTenantMember[]>({
-    queryKey: platformTenantKeys.members(tenantId),
+    queryKey: platformTenantKeys.members(tenantId ?? ''),
+    enabled: Boolean(tenantId),
     queryFn: () =>
       fetchJsonWithAuth(`/api/platform/tenants/${tenantId}/members`, 'Failed to fetch tenant members'),
   })

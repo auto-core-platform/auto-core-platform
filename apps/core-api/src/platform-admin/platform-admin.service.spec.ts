@@ -368,6 +368,7 @@ describe('PlatformAdminService', () => {
           isActive: true,
           memberCount: 3,
           onboarding: EMPTY_ONBOARDING,
+          hasOwner: false,
           createdAt: new Date('2026-04-23T10:00:00.000Z'),
           updatedAt: new Date('2026-04-23T11:00:00.000Z'),
         },
@@ -511,6 +512,26 @@ describe('PlatformAdminService', () => {
           where: { tenant_id: { in: ['fresh', 'full'] } },
         }),
       );
+    });
+
+    it('reports an owner only for the tenant with an active OWNER membership', async () => {
+      mockSystemPrisma.tenant.findMany.mockResolvedValue([
+        row('admin-only'),
+        row('owned'),
+      ]);
+      mockSystemPrisma.tenant.count.mockResolvedValue(2);
+      mockSystemPrisma.tenantMember.findMany.mockResolvedValueOnce([
+        { tenant_id: 'admin-only', role: 'ADMIN' },
+        { tenant_id: 'owned', role: 'OWNER' },
+      ]);
+
+      const result = await service.findAll({ page: 1, limit: 25 });
+
+      expect(result.data.map((tenant) => tenant.hasOwner)).toEqual([
+        false,
+        true,
+      ]);
+      expect(result.data[0].onboarding?.steps.adminInvited).toBe(true);
     });
 
     it('lists the open step in order when only some steps are done', async () => {

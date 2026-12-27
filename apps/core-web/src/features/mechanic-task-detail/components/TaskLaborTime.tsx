@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { MechanicTaskDetail } from '@/api/mechanic'
 import { focusFindingNotes } from '../focus-finding'
+import { useLiveLaborMinutes } from '../hooks/useLiveLaborMinutes'
 import {
   formatClockTime,
   formatLaborActual,
@@ -10,32 +10,14 @@ import {
   isLaborMinutesDisplay,
   laborTotalKey,
   isLaborOverrun,
-  liveLaborMinutes,
   plannedLaborHours,
 } from '../labor-time'
 
-const TICK_MS = 30_000
-
 export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDone: boolean }) {
   const { t, i18n } = useTranslation('workshop')
-  const running = task.hasOpenLaborEntry && Boolean(task.laborStartedAt)
-  const [fetchedAt, setFetchedAt] = useState(() => Date.now())
-  const [now, setNow] = useState(fetchedAt)
-
-  useEffect(() => {
-    const at = Date.now()
-    setFetchedAt(at)
-    setNow(at)
-  }, [task.laborMinutesTotal, task.laborStartedAt, task.updatedAt])
-
-  useEffect(() => {
-    if (!running) return undefined
-    const id = window.setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => window.clearInterval(id)
-  }, [running])
+  const { running, minutes } = useLiveLaborMinutes(task)
 
   const plannedHours = plannedLaborHours(task.lineItems)
-  const minutes = liveLaborMinutes(task.laborMinutesTotal, running, fetchedAt, now)
   if (!running && minutes === 0) return null
 
   const actual = formatLaborActual(minutes, i18n.language)
