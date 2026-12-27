@@ -1,3 +1,4 @@
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { withRegistrationWarnings } from './vehicle-regulatory.validation.js';
 import { toOpenPickerlOrder } from './pickerl/open-pickerl-order.js';
 import {
@@ -25,6 +26,7 @@ import { buildPickerlDueCsv } from './vehicle-pickerl-csv.util.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import {
   VehicleQueryBuilder,
+  vehicleSearchOptionsFor,
   type VehicleKind,
 } from './vehicle-query.builder.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
@@ -276,6 +278,7 @@ export class VehicleService {
         params.search,
         params.vehicleKind,
         authorizedSiteIds,
+        vehicleSearchOptionsFor(TenantContextStorage.getUser()?.role),
       ),
       orderBy: VehicleQueryBuilder.computeOrderBy(
         params.sortField,

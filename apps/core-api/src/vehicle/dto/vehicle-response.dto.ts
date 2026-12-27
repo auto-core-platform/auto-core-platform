@@ -20,6 +20,7 @@ import {
   PHONE_CONTACT_STATES,
   type PhoneContactState,
 } from '../../customer-consent/phone-call-permission.js';
+import { VehicleMileageReadingDto } from './vehicle-mileage.dto.js';
 
 export class OpenPickerlOrderDto {
   @ApiProperty()
@@ -157,6 +158,13 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   mileage?: number | null;
+
+  @ApiPropertyOptional({
+    type: () => VehicleMileageReadingDto,
+    nullable: true,
+    description: 'Detail only: the mileage with date and origin.',
+  })
+  mileage_reading?: VehicleMileageReadingDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   color?: string | null;

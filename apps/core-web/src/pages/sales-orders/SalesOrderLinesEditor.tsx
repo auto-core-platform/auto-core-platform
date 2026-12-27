@@ -6,6 +6,8 @@ import type { SalesOrder } from '@/api/types'
 import { InfoHint } from '@/components/ui/info-hint'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
+import { hasPickedColumn } from '@/features/actions/action-role-predicates'
+import type { LineParts } from './useCounterEntry'
 import { useRegisterOrderFlush } from './useRegisterOrderFlush'
 import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
@@ -53,11 +55,13 @@ export function SalesOrderLinesEditor({
   }, [blocked, onBlockedChange])
   const lineHandlers = useSalesOrderLinePickHandlers(order)
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])
-  const initialSkus = useMemo(
+  const initialParts = useMemo<LineParts>(
     () =>
       Object.fromEntries(
         order.items.flatMap((item) =>
-          item.catalog_item_id && item.catalog_item?.sku ? [[item.catalog_item_id, item.catalog_item.sku]] : [],
+          item.catalog_item_id && item.catalog_item
+            ? [[item.catalog_item_id, { sku: item.catalog_item.sku, unit: item.catalog_item.unit }]]
+            : [],
         ),
       ),
     [order.items],
@@ -92,11 +96,11 @@ export function SalesOrderLinesEditor({
         form={form}
         lines={lines}
         orderId={order.id}
-        initialSkus={initialSkus}
+        initialParts={initialParts}
         siteId={order.site_id}
         storedReasons={storedReasons}
         checkedLines={order.items}
-        picks={{ storedItems, keepsLineId, ...lineHandlers }}
+        picks={{ storedItems, keepsLineId, showPicked: hasPickedColumn(order), ...lineHandlers }}
         headerAction={<SalesOrderPickAllButton order={order} />}
       />
     </div>

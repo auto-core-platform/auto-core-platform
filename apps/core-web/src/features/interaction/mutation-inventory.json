@@ -719,6 +719,13 @@
       "serverConfirmedReason": "Recording a Pickerl contact log validates phone consent rules, writes an audit entry and may immediately revoke phone consent on the server."
     },
     {
+      "operationId": "vehicle.mileage.record",
+      "owningHook": "useRecordVehicleMileage",
+      "sourceFile": "api/vehicle-mileage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides whether the reading is below the value on the vehicle or was changed meanwhile and then refuses it."
+    },
+    {
       "operationId": "follow-up.record",
       "owningHook": "useRecordFollowUp",
       "sourceFile": "api/follow-up.ts",
