@@ -51,7 +51,7 @@ function sellerLink(purchase: Purchase): { to: string; label: string } | null {
   return { to: `/customers/${c.id}`, label: c.company_name || `${c.first_name} ${c.last_name}`.trim() }
 }
 
-function Figure({ label, testId, children }: { label: string; testId: string; children: React.ReactNode }) {
+export function Figure({ label, testId, children }: { label: string; testId: string; children: React.ReactNode }) {
   return (
     <div data-testid={testId} className="min-w-0">
       <div className="text-xs text-muted-foreground">{label}</div>
@@ -91,6 +91,34 @@ function PriceValue({ vehicleId, price, eligible, isError, isLoading }: {
   )
 }
 
+/** Heading and grid of the key figures, in stock and after the sale. */
+export function KeyFiguresSection({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <section aria-labelledby="stock-key-figures" className="rounded-lg border p-4 space-y-3">
+      <h2 id="stock-key-figures" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        {t('stockDetail.keyFigures')}
+      </h2>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">{children}</div>
+      {footer}
+    </section>
+  )
+}
+
+export function PlateAndKindFigures({ vehicle }: { vehicle: VehicleStockDetail }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <>
+      <Figure label={t('stockDetail.plate')} testId="stock-figure-plate">
+        {vehicle.plate || t('stockDetail.noPlate')}
+      </Figure>
+      <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
+        <KindLabel role={vehicle.inventory_role} />
+      </Figure>
+    </>
+  )
+}
+
 export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockDetail; vehicleId: string }) {
   const { t } = useTranslation('vehicleStock')
   const listingEligible = hasListingEligibility(vehicle)
@@ -100,48 +128,37 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
   const days = stockDays(vehicle.stock_received_at)
 
   return (
-    <section aria-labelledby="stock-key-figures" className="rounded-lg border p-4 space-y-3">
-      <h2 id="stock-key-figures" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        {t('stockDetail.keyFigures')}
-      </h2>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Figure label={t('stockDetail.price')} testId="stock-figure-price">
-          <PriceValue vehicleId={vehicleId} price={price} eligible={listingEligible} isError={listing.isError} isLoading={listing.isLoading} />
-        </Figure>
-        <Figure label={t('stockDetail.standDays')} testId="stock-figure-days">
-          {days != null ? (
-            <>
-              {t('stockDetail.standDaysValue', { count: days })}
-              <span className="block text-xs font-normal text-muted-foreground">
-                {t('stockDetail.since', { date: formatDate(vehicle.stock_received_at, { timeZone: VIENNA }) })}
-              </span>
-            </>
-          ) : (
-            t('stockDetail.noReceivedAt')
-          )}
-        </Figure>
-        {vehicle.cost_basis != null && (
+    <KeyFiguresSection footer={listing.data ? <ListingPriceHistory vehicleId={vehicleId} /> : null}>
+      <Figure label={t('stockDetail.price')} testId="stock-figure-price">
+        <PriceValue vehicleId={vehicleId} price={price} eligible={listingEligible} isError={listing.isError} isLoading={listing.isLoading} />
+      </Figure>
+      <Figure label={t('stockDetail.standDays')} testId="stock-figure-days">
+        {days != null ? (
           <>
-            <Figure label={t('stockDetail.costBasis')} testId="stock-figure-cost">
-              {formatCurrency(vehicle.cost_basis)}
-            </Figure>
-            <Figure label={t('stockDetail.margin')} testId="stock-figure-margin">
-              {margin != null ? formatCurrency(margin) : '–'}
-            </Figure>
+            {t('stockDetail.standDaysValue', { count: days })}
+            <span className="block text-xs font-normal text-muted-foreground">
+              {t('stockDetail.since', { date: formatDate(vehicle.stock_received_at, { timeZone: VIENNA }) })}
+            </span>
           </>
+        ) : (
+          t('stockDetail.noReceivedAt')
         )}
-        <Figure label={t('stockDetail.location')} testId="stock-figure-location">
-          {vehicle.location?.name ?? t('stockDetail.noLocation')}
-        </Figure>
-        <Figure label={t('stockDetail.plate')} testId="stock-figure-plate">
-          {vehicle.plate || t('stockDetail.noPlate')}
-        </Figure>
-        <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
-          <KindLabel role={vehicle.inventory_role} />
-        </Figure>
-      </div>
-      {listing.data ? <ListingPriceHistory vehicleId={vehicleId} /> : null}
-    </section>
+      </Figure>
+      {vehicle.cost_basis != null && (
+        <>
+          <Figure label={t('stockDetail.costBasis')} testId="stock-figure-cost">
+            {formatCurrency(vehicle.cost_basis)}
+          </Figure>
+          <Figure label={t('stockDetail.margin')} testId="stock-figure-margin">
+            {margin != null ? formatCurrency(margin) : '–'}
+          </Figure>
+        </>
+      )}
+      <Figure label={t('stockDetail.location')} testId="stock-figure-location">
+        {vehicle.location?.name ?? t('stockDetail.noLocation')}
+      </Figure>
+      <PlateAndKindFigures vehicle={vehicle} />
+    </KeyFiguresSection>
   )
 }
 

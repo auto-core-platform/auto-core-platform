@@ -9,6 +9,7 @@ import { calculateGrossMargin } from './vehicle-stock-reports.math.js';
 export function marginCreditNoteSelect(tenantId: string) {
   return {
     id: true,
+    status: true,
     credit_number: true,
     date: true,
     total_net: true,

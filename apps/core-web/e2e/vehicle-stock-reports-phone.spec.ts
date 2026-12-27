@@ -85,3 +85,28 @@ test('Rohertrag: card shows vehicle, gross margin EUR and percent, date and open
   await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1$/);
   expect(errors).toEqual([]);
 });
+
+test('ACCOUNTING reads both tabs and exports, the vehicle leads nowhere (375)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page);
+  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockApi(page);
+  await page.goto('/vehicle-stock/reports');
+
+  const cards = page.locator('[data-report-cards]');
+  await expect(cards).toContainText('23.500');
+  await expect(cards.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Bestand', exact: true })).toHaveCount(0);
+  const exportButton = page.getByRole('button', { name: 'CSV exportieren' });
+  const [ageCsv] = await Promise.all([page.waitForEvent('download'), exportButton.tap()]);
+  expect(ageCsv.suggestedFilename()).toMatch(/\.csv$/);
+
+  await page.getByRole('tab', { name: 'Rohertrag' }).tap();
+  const card = await expectTapTarget(page, /Peugeot 3008/);
+  await expect(card).toContainText('2.985');
+  const [marginCsv] = await Promise.all([page.waitForEvent('download'), exportButton.tap()]);
+  expect(marginCsv.suggestedFilename()).toMatch(/\.csv$/);
+  await expectNoPageScroll(page);
+  await testInfo.attach('vehicle-stock-reports-accounting-margin-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
+});

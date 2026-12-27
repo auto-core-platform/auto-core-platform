@@ -54,6 +54,14 @@
     "reservationExpiredFilter": "Reservierung abgelaufen"
   },
   "stockDetail": {
+    "sold": {
+      "line": "Verkauft am {{date}} an {{name}}",
+      "sale": "Verkauf {{number}}",
+      "invoice": "Rechnung {{number}}",
+      "vehicleFile": "Fahrzeugakte",
+      "grossProfit": "Rohertrag (netto)",
+      "untilSale": "bis zum Verkauf"
+    },
     "keyFigures": "Eckdaten",
     "price": "Verkaufspreis",
     "setPrice": "Preis im Inserat setzen",

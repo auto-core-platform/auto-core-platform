@@ -134,18 +134,27 @@ export class StockTransferCommitService {
       }
       return changed;
     });
-    try {
-      await this.emitTransferUpdated(access.tenantId, action, transfer);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.warn(
-        `Failed to notify stock transfer ${transfer.id} in tenant ${access.tenantId} after commit: ${message}`,
-      );
-    }
+    await this.announce(access.tenantId, action, transfer);
     return serializeStockTransfer(transfer, {
       includeSourceBin: access.accessBySite.has(transfer.from_site_id),
       viewerUserId: access.userId,
     });
+  }
+
+  /** Realtime after a commit; a failure never undoes the step. */
+  async announce(
+    tenantId: string,
+    action: 'CREATED' | 'UPDATED',
+    transfer: StockTransferWithSitesAndLines,
+  ): Promise<void> {
+    try {
+      await this.emitTransferUpdated(tenantId, action, transfer);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Failed to notify stock transfer ${transfer.id} in tenant ${tenantId} after commit: ${message}`,
+      );
+    }
   }
 
   async emitTransferUpdated(
