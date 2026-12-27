@@ -35,6 +35,7 @@ import {
 import { REVENUE_STATEMENT } from './revenue-mock';
 import { OLD_PAYER_ROW } from './old-payer-rows';
 import { mockVehicleOrders } from './vehicle-order-mocks';
+import { createMockSupplierReturn } from './supplier-return-mocks';
 import { GROSS_PROFIT_REPORT } from './gross-profit-mock';
 import { mockSetupStatus } from './tenant-setup-mock';
 
@@ -476,6 +477,22 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await mockApi(page, '/api/vehicle-arrival-checks/claims', { data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 0 } });
     },
     ready: titleReady(),
+  },
+  {
+    name: 'supplier returns list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['supplier returns list'],
+    mock: async (page) => {
+      await mockApi(page, '/api/supplier-returns', { data: [createMockSupplierReturn()], meta: { page: 1, hasMore: false } });
+    },
+    ready: titleReady(financeDe.supplierReturns.list.title),
+  },
+  {
+    name: 'supplier return detail',
+    path: A11Y_SMOKE_PATHS_BY_NAME['supplier return detail'],
+    mock: async (page) => {
+      await mockApi(page, '/api/supplier-returns/return-a11y-1', createMockSupplierReturn({ id: 'return-a11y-1' }));
+    },
+    ready: titleReady('RS-2026-0001'),
   },
   {
     name: 'vehicle order list',

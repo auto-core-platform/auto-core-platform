@@ -2,6 +2,7 @@ import type { Access } from '@/access/access'
 import type { Vendor } from '@/api/types'
 import { TabsContent, TabsTrigger } from '@/components/ui/tabs'
 import { canReadPurchaseOrder } from '@/features/actions/action-role-predicates'
+import { ReturnRulesCard } from '../ReturnRulesCard'
 import { VendorOrderingTab } from './VendorOrderingTab'
 
 /** AUT-4579: the "Bestellweg" tab of the supplier page, which `?tab=ordering` opens. */
@@ -15,8 +16,9 @@ export function orderingTab(vendor: Vendor, access: Access, searchParams: URLSea
     tabsKey: `${linkable ? requested : 'orders'}:${searchParams.get('add') ?? ''}`,
     trigger: show && <TabsTrigger value='ordering'>{label}</TabsTrigger>,
     content: show && (
-      <TabsContent value='ordering' className='mt-4'>
+      <TabsContent value='ordering' className='mt-4 space-y-4'>
         <VendorOrderingTab vendor={vendor} />
+        <ReturnRulesCard vendor={vendor} />
       </TabsContent>
     ),
   }

@@ -69,6 +69,7 @@ VALUES
   ('saved_views'),
   ('scanner_integrations'),
   ('supervision_triage_acks'),
+  ('supplier_return_sequences'),
   ('tenant_api_keys'),
   ('tenant_members'),
   ('tenant_roles'),
@@ -127,6 +128,8 @@ VALUES
   ('scanner_user_links'),
   ('sites'),
   ('standard_fees'),
+  ('supplier_return_rules'),
+  ('supplier_returns'),
   ('tenant_member_role_assignments'),
   ('vehicle_make_aliases'),
   ('vendor_bank_confirmations'),
@@ -172,6 +175,7 @@ VALUES
   ('site_memberships'),
   ('staff_tasks'),
   ('storage_locations'),
+  ('supplier_return_lines'),
   ('tenant_inspection_catalogue_activations'),
   ('tyre_storage_media'),
   ('vehicle_orders'),
@@ -224,6 +228,7 @@ VALUES
   ('pickerl_hidden_vehicles'),
   ('purchase_invoice_payments'),
   ('sales_orders'),
+  ('supplier_return_credits'),
   ('vehicle_media'),
   ('vehicle_parties'),
   ('vehicle_purchases'),
@@ -293,6 +298,7 @@ VALUES
   ('customer_privacy_notice_receipts'),
   ('dunning_notice_positions'),
   ('invoice_brand_asset_references'),
+  ('invoice_deliveries'),
   ('invoice_down_payments'),
   ('invoice_dunning_states'),
   ('invoice_e_invoice_overrides'),
@@ -718,6 +724,8 @@ VALUES
   ('invoice_brand_asset_references', 'invoices', 'tenant_id,legal_entity_id,invoice_id', 'tenant_id,legal_entity_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_brand_asset_references', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_brand_asset_references', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('invoice_deliveries', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('invoice_deliveries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('invoice_down_payments', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_down_payments', 'invoices', 'tenant_id,settled_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_down_payments', 'sales_orders', 'tenant_id,sales_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1032,6 +1040,17 @@ VALUES
   ('storage_locations', 'storage_locations', 'tenant_id,site_id,parent_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('supervision_triage_acks', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
+  ('supplier_return_credits', 'supplier_return_lines', 'tenant_id,return_line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('supplier_return_credits', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supplier_return_credits', 'vendor_credit_notes', 'tenant_id,vendor_credit_note_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('supplier_return_lines', 'supplier_returns', 'tenant_id,return_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('supplier_return_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supplier_return_rules', 'brands', 'tenant_id,brand_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('supplier_return_rules', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supplier_return_rules', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('supplier_return_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supplier_returns', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supplier_returns', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tenant_api_keys', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tenant_api_keys', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('tenant_api_keys', 'users', 'revoked_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1644,6 +1663,8 @@ DELETE FROM public."invoice_dunning_states"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoice_down_payments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."invoice_deliveries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoice_brand_asset_references"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."dunning_notice_positions"
@@ -1782,6 +1803,8 @@ DELETE FROM public."vehicle_parties"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supplier_return_credits"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_invoice_payments"
@@ -1886,6 +1909,8 @@ DELETE FROM public."tyre_storage_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_inspection_catalogue_activations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supplier_return_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."storage_locations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."staff_tasks"
@@ -1975,6 +2000,10 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_make_aliases"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_member_role_assignments"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supplier_returns"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supplier_return_rules"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."standard_fees"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -2092,6 +2121,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_members"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_api_keys"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supplier_return_sequences"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."supervision_triage_acks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

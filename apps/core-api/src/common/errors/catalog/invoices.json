@@ -405,5 +405,40 @@
     "en": "An invoice with a down payment cannot be an e-invoice yet.",
     "de": "Eine Rechnung mit Anzahlung kann noch nicht als E-Rechnung erstellt werden.",
     "public": true
+  },
+  "INVOICE_DELIVERY_NOT_ISSUED": {
+    "en": "Only an issued invoice can be sent.",
+    "de": "Nur eine ausgestellte Rechnung kann versendet werden.",
+    "public": true
+  },
+  "INVOICE_DELIVERY_KEY_REQUIRED": {
+    "en": "Send the Idempotency-Key header.",
+    "de": "Die Anfrage ist unvollständig. Bitte erneut versuchen.",
+    "public": true
+  },
+  "INVOICE_DELIVERY_RECIPIENT_INVALID": {
+    "en": "Enter a valid e-mail address.",
+    "de": "Bitte eine gültige E-Mail-Adresse eingeben.",
+    "public": true
+  },
+  "INVOICE_DELIVERY_E_INVOICE": {
+    "en": "Send this invoice as an e-invoice.",
+    "de": "Diese Rechnung als E-Rechnung versenden.",
+    "public": true
+  },
+  "INVOICE_DELIVERY_IN_PROGRESS": {
+    "en": "This invoice is being sent.",
+    "de": "Diese Rechnung wird gerade versendet.",
+    "public": true
+  },
+  "INVOICE_DELIVERY_NOT_DELIVERED": {
+    "en": "The e-mail could not be delivered.",
+    "de": "Die E-Mail konnte nicht zugestellt werden.",
+    "public": true
+  },
+  "INVOICE_DELIVERY_UNCONFIRMED": {
+    "en": "Delivery is unconfirmed. Check before sending again.",
+    "de": "Versand unbestätigt. Vor erneutem Senden prüfen.",
+    "public": true
   }
 }

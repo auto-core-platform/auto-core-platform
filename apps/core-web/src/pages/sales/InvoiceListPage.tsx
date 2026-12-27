@@ -123,6 +123,7 @@ export default function InvoiceListPage() {
     { key: 'open', label: t('invoices.list.quickFilters.open'), statuses: ['OPEN'] },
     { key: 'overdue', label: t('invoices.list.quickFilters.overdue'), statuses: ['OVERDUE'] },
     { key: 'paid', label: t('invoices.list.quickFilters.paid'), statuses: ['PAID'] },
+    { key: 'unsent', label: t('invoices.list.quickFilters.unsent'), statuses: ['UNSENT'] },
   ]
 
   const allColumns: ColumnDef<InvoiceListEntry>[] = [

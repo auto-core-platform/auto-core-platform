@@ -30,7 +30,7 @@ A sales order has no mechanic planning and no time tracking. The import of open 
     **+ New order** opens `/sales-orders/new`. Search the customer. Add at least one line from inventory (description, qty, unit price, tax). Save fails with **Please add at least one item** if the grid is empty.
   </Step>
   <Step title="Work the draft">
-    Detail shows customer card and lines. Auto-save applies on complex documents. You cannot edit after **INVOICED**.
+    Detail shows customer card and lines. Auto-save applies on complex documents. The bin icon removes a line at once; **Undo** in the message brings it back for a few seconds. For picked parts the page asks first, because they go back to their bin. You cannot edit after **INVOICED**.
   </Step>
   <Step title="Create the invoice draft">
     Top-right **Create Invoice**, then confirm. From **DRAFT**, this confirms the sales order and creates a linked draft. From later statuses, it creates the linked draft without issuing it. The draft editor opens at `/sales/invoices/:id/edit`.
@@ -47,6 +47,16 @@ A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Sto
 Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
 The **Picked** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
+
+## Printing documents
+
+On the order, **Print** (also in Ctrl+K) offers three PDFs:
+
+- **Pick list**: bin, part, quantity and scanner code, sorted by bin.
+- **Delivery note**: without prices.
+- **Order confirmation**: with prices and totals.
+
+None of them shows the internal notes. A cancelled order cannot be printed. Once an invoice exists, a draft included, there is no pick list. Printing books nothing.
 
 ## Requesting a down payment
 

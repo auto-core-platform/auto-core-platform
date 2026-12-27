@@ -15,6 +15,9 @@ import { InvoiceWorkshopDraftProposeService } from './invoice-workshop-draft-pro
 import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
 import { InvoiceTaxCaseService } from './tax-case/invoice-tax-case.service.js';
 import { WarrantyPayerOptionsService } from './warranty-payer-options.service.js';
+import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
+import { InvoiceDeliveryController } from './delivery/invoice-delivery.controller.js';
+import { InvoiceDeliveryService } from './delivery/invoice-delivery.service.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { EInvoiceValidator } from '../e-invoice/e-invoice-validator.js';
@@ -26,11 +29,13 @@ import { EInvoiceValidator } from '../e-invoice/e-invoice-validator.js';
     DocumentBrandingModule,
     AuditModule,
     DomainEventStoreModule,
+    NotificationSenderModule,
   ],
-  controllers: [InvoicesController],
+  controllers: [InvoicesController, InvoiceDeliveryController],
   providers: [
     InvoicesService,
     InvoicePdfService,
+    InvoiceDeliveryService,
     InvoicePdfRenderer,
     InvoicePreviewService,
     InvoicePreviewThrottlerGuard,

@@ -37,7 +37,8 @@
         "draft": "Drafts",
         "open": "Open",
         "overdue": "Overdue",
-        "paid": "Paid"
+        "paid": "Paid",
+        "unsent": "Not sent"
       },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "No., customer, plate, order, total",
@@ -242,6 +243,37 @@
       "billedFor": "for {{name}}",
       "editCustomer": "Edit customer",
       "recipientUidHint": "Above €10,000 gross, the invoice needs the company's VAT ID."
+    },
+    "delivery": {
+      "send": "Send",
+      "resend": "Send again",
+      "sent": "Invoice sent",
+      "sendFailed": "Could not send the invoice",
+      "handedOverSaved": "Handover recorded",
+      "saveEmailFailed": "Address was not saved to the customer",
+      "dialog": {
+        "title": "Send invoice {{number}}",
+        "email": "E-mail",
+        "saveEmail": "Save to customer",
+        "message": "Message",
+        "attachment": "Attachment: {{name}}",
+        "handedOver": "Handed over on paper",
+        "emailMissing": "Enter a valid e-mail address",
+        "eInvoice": "Please send it as an e-invoice"
+      },
+      "history": {
+        "title": "Delivery",
+        "empty": "Not sent yet",
+        "loading": "Loading…",
+        "loadFailed": "Could not load the delivery history",
+        "retry": "Reload",
+        "sent": "Sent on {{date}}",
+        "handedOver": "Handed over on paper on {{date}}",
+        "sending": "Sending since {{date}}",
+        "unconfirmed": "Delivery unconfirmed on {{date}}",
+        "to": "to {{email}}",
+        "by": "by {{name}}"
+      }
     }
   },
   "lineNumber": {
@@ -276,6 +308,11 @@
       }
     },
     "detail": {
+      "lineRemoved": "Line removed",
+      "undoRemove": "Undo",
+      "removePickedTitle": "Remove picked line?",
+      "removePickedHint": "{{quantity}} picked: goes back to its bin.",
+      "removePickedConfirm": "Remove",
       "shortage": {
         "title": "Parts short",
         "line": "{{part}}: {{required}} needed, {{available}} available"
@@ -283,6 +320,13 @@
       "loading": "Loading order...",
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
+      "print": {
+        "menu": "Print",
+        "pickList": "Print pick list",
+        "deliveryNote": "Print delivery note",
+        "orderConfirmation": "Print order confirmation",
+        "failed": "Printing failed"
+      },
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
       "site": "Site {{name}}",

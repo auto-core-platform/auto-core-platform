@@ -467,7 +467,13 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 /** A row of the offset list: the invoice without its line items, which only the detail view carries (AUT-2538). */
 export class InvoiceListEntryResponseDto extends OmitType(InvoiceResponseDto, [
   'items',
-] as const) {}
+] as const) {
+  @ApiPropertyOptional({
+    description:
+      'Unpaged list only: issued, neither e-mailed nor handed over (`UNSENT`).',
+  })
+  is_unsent?: boolean;
+}
 
 export class InvoiceCursorPageResponseDto {
   @ApiProperty({ type: () => [InvoiceResponseDto] })
