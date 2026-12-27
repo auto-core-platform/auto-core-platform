@@ -55,6 +55,7 @@ const shortage = {
 const secondVendor = createMockVendor({ id: 'vendor-sued', name: 'Teile Süd', supportedBrands: [{ id: 7, name: 'VW' }] as never })
 const jobReservation = {
   status: 'ORDERED',
+  outstandingQuantity: 1,
   workshopOrderId: 'wo-3',
   workshopOrderNumber: 'WO-2026-0003',
   plate: 'W-7741UA',
