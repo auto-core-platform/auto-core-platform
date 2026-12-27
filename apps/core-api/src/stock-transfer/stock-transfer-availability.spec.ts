@@ -16,9 +16,17 @@ function serialized(
   } as unknown as SerializedStockTransfer;
 }
 
-function clientWith(rows: unknown[]) {
+function clientWith(rows: unknown[], own: unknown[] = []) {
   const findMany = jest.fn().mockResolvedValue(rows);
-  return { client: { inventoryStock: { findMany } } as never, findMany };
+  const reservations = jest.fn().mockResolvedValue(own);
+  return {
+    client: {
+      inventoryStock: { findMany },
+      stockTransferReservation: { findMany: reservations },
+    } as never,
+    findMany,
+    reservations,
+  };
 }
 
 const row = (item: string, loc: string, onHand: string, reserved: string) => ({
@@ -53,6 +61,29 @@ describe('attachLineAvailability (AUT-1671)', () => {
     ]);
     expect(transfer.lines[1].availableQty).toBe('0');
     expect(transfer.lines[1].availableByBin).toEqual([]);
+  });
+
+  it('keeps what the transfer reserved itself available to it (AUT-3548)', async () => {
+    const { client, reservations } = clientWith(
+      [row('item-1', 'a', '1', '1')],
+      [
+        {
+          catalog_item_id: 'item-1',
+          location_id: 'a',
+          quantity: new Prisma.Decimal('1'),
+        },
+      ],
+    );
+    const transfer = serialized(StockTransferStatus.APPROVED);
+
+    await attachLineAvailability(client, 'tenant-1', transfer, true);
+
+    expect(reservations.mock.calls[0][0].where).toEqual({
+      tenant_id: 'tenant-1',
+      transfer_id: 't-1',
+      released_at: null,
+    });
+    expect(transfer.lines[0].availableQty).toBe('1');
   });
 
   it('skips callers without source-site access', async () => {

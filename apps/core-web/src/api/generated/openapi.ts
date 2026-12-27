@@ -17606,6 +17606,11 @@ export interface components {
             data: components["schemas"]["InventoryTransactionResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        InventoryTransferReservationDto: {
+            transfer_id: string;
+            transfer_number: string;
+            quantity: number;
+        };
         InventoryStockByLocationDto: {
             location_id: string;
             location_code: string;
@@ -17616,6 +17621,8 @@ export interface components {
             quantity_reserved: number;
             /** Format: date-time */
             last_movement_at: string | null;
+            /** @description Part of the reserved quantity held by approved stock transfers */
+            transfer_reservations: components["schemas"]["InventoryTransferReservationDto"][];
         };
         InventoryOtherSiteStockDto: {
             site_id: string;
@@ -34677,7 +34684,7 @@ export interface components {
         };
         InventoryCountBlockingOrderDto: {
             /** @enum {string} */
-            kind: "WORKSHOP" | "SALES";
+            kind: "WORKSHOP" | "SALES" | "TRANSFER";
             orderId: string;
             orderNumber: string;
             /** @description Quantity this order holds in the bin. */

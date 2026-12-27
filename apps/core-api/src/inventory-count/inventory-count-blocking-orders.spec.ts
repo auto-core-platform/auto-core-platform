@@ -8,17 +8,25 @@ import Decimal = Prisma.Decimal;
 describe('loadBlockingOrders (AUT-3152)', () => {
   const access = { tenantId: 'tenant-1', siteId: 'site-1' };
 
-  function db(picks: unknown[] = [], reserved: unknown[] = []) {
+  function db(
+    picks: unknown[] = [],
+    reserved: unknown[] = [],
+    transferHolds: unknown[] = [],
+  ) {
+    const findTransferHolds = jest.fn((_args: unknown) =>
+      Promise.resolve(transferHolds),
+    );
     const findReservations = jest.fn((_args: unknown) => Promise.resolve([]));
     const findPicks = jest.fn((_args: unknown) => Promise.resolve(picks));
     const prisma = {
       partsReservation: { findMany: findReservations },
       salesOrderItemPick: { findMany: findPicks },
+      stockTransferReservation: { findMany: findTransferHolds },
       salesOrderItemReservation: {
         findMany: jest.fn((_args: unknown) => Promise.resolve(reserved)),
       },
     } as unknown as PrismaService;
-    return { prisma, findReservations, findPicks };
+    return { prisma, findReservations, findPicks, findTransferHolds };
   }
 
   const pick = (released: number) => ({
@@ -95,6 +103,37 @@ describe('loadBlockingOrders (AUT-3152)', () => {
         order.quantity.toString(),
       ]),
     ).toEqual([['SALES', 'SO-1', '5']]);
+  });
+
+  it('names the stock transfer that holds the bin (AUT-3548)', async () => {
+    const hold = {
+      catalog_item_id: 'item-1',
+      location_id: 'bin-1',
+      quantity: new Decimal(1),
+      transfer: { id: 't-1', transfer_number: 'TR-2026-0001' },
+    };
+    const { prisma, findTransferHolds } = db([], [], [hold, hold]);
+    const line = { itemId: 'item-1', locationId: 'bin-1' };
+
+    const ordersOf = await loadBlockingOrders(prisma, access, [line]);
+
+    expect(findTransferHolds.mock.calls[0][0]).toMatchObject({
+      where: {
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        catalog_item_id: { in: ['item-1'] },
+        location_id: { in: ['bin-1'] },
+        released_at: null,
+      },
+    });
+    expect(ordersOf(line)).toEqual([
+      {
+        kind: 'TRANSFER',
+        orderId: 't-1',
+        orderNumber: 'TR-2026-0001',
+        quantity: new Decimal(2),
+      },
+    ]);
   });
 
   it('reads nothing when no line is blocked', async () => {

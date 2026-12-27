@@ -49,6 +49,7 @@ function build(options: {
     inventoryStock: {
       findMany: jest.fn().mockResolvedValue(options.stocks ?? []),
     },
+    stockTransferReservation: { findMany: jest.fn().mockResolvedValue([]) },
     tenant: {
       findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
     },

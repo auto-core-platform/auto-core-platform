@@ -53600,6 +53600,25 @@
           "meta"
         ]
       },
+      "InventoryTransferReservationDto": {
+        "type": "object",
+        "properties": {
+          "transfer_id": {
+            "type": "string"
+          },
+          "transfer_number": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "transfer_id",
+          "transfer_number",
+          "quantity"
+        ]
+      },
       "InventoryStockByLocationDto": {
         "type": "object",
         "properties": {
@@ -53624,6 +53643,13 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "transfer_reservations": {
+            "description": "Part of the reserved quantity held by approved stock transfers",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryTransferReservationDto"
+            }
           }
         },
         "required": [
@@ -53632,7 +53658,8 @@
           "location_name",
           "quantity_on_hand",
           "quantity_reserved",
-          "last_movement_at"
+          "last_movement_at",
+          "transfer_reservations"
         ]
       },
       "InventoryOtherSiteStockDto": {
@@ -110326,7 +110353,8 @@
             "type": "string",
             "enum": [
               "WORKSHOP",
-              "SALES"
+              "SALES",
+              "TRANSFER"
             ]
           },
           "orderId": {
