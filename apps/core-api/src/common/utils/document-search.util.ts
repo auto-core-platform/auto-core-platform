@@ -1,6 +1,6 @@
 /** Shared matching rules for searching document lists (AUT-3331). */
 
-/** Numbers are compared without spaces, hyphens and case: `re 2026 0077` equals `RE-2026-0077`. */
+/** Numbers are compared without spaces, hyphens and case: `re 26 7` equals `RE-26-7`. */
 export function compactDocumentNumber(value: string): string {
   return value.replace(/[\s-]+/g, '').toLowerCase();
 }

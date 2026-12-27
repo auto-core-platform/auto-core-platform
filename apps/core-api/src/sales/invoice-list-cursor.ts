@@ -349,7 +349,7 @@ function buildInvoiceSearchWhere(
 
 /**
  * Ids of invoices whose own or origin order number contains the search once spaces, hyphens and case are ignored
- * (`RE20260077` finds `RE-2026-0077`).
+ * (`re267` finds `RE-26-7`).
  */
 export async function findInvoiceIdsByCompactNumber(
   tx: { invoice: Pick<Prisma.TransactionClient['invoice'], 'findMany'> },

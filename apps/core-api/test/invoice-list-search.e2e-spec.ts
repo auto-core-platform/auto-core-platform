@@ -18,6 +18,14 @@ const INVOICES = '/api/sales/invoices';
 const NUMBER = 'RE-2026-0077';
 const OTHER_NUMBER = 'RE-2026-0078';
 
+const DAY_MS = 86_400_000;
+/** One clock for the whole scenario: the invoice date is today (UTC), the other invoice's yesterday. */
+const INVOICE_DAY = new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS);
+const daysFromInvoiceDay = (days: number) =>
+  new Date(INVOICE_DAY.getTime() + days * DAY_MS);
+const ISO_DAY = INVOICE_DAY.toISOString().slice(0, 10);
+const GERMAN_DAY = ISO_DAY.split('-').reverse().join('.');
+
 describe('Invoice list search (AUT-3331 e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
@@ -55,9 +63,9 @@ describe('Invoice list search (AUT-3331 e2e)', () => {
       customer_id,
       invoice_number,
       status: InvoiceStatus.FINALIZED,
-      date: new Date('2026-12-20T10:00:00.000Z'),
-      date_day: new Date('2026-12-20T00:00:00.000Z'),
-      due_date: new Date('2027-01-03T10:00:00.000Z'),
+      date: INVOICE_DAY,
+      date_day: INVOICE_DAY,
+      due_date: daysFromInvoiceDay(14),
       total_net: 100,
       total_tax: 20,
       total_gross: 120,
@@ -80,8 +88,8 @@ describe('Invoice list search (AUT-3331 e2e)', () => {
     await prisma.invoice.create({
       data: {
         ...invoice(OTHER_NUMBER, pichler.id),
-        date: new Date('2026-12-21T10:00:00.000Z'),
-        date_day: new Date('2026-12-21T00:00:00.000Z'),
+        date: daysFromInvoiceDay(-1),
+        date_day: daysFromInvoiceDay(-1),
         total_gross: 1068,
       },
     });
@@ -143,7 +151,8 @@ describe('Invoice list search (AUT-3331 e2e)', () => {
     're-2026-0077',
     'WARRANTYDEMO00001',
     'O00001',
-    '20.12.2026',
+    GERMAN_DAY,
+    ISO_DAY,
     'Kindersitz',
     'Gerhard Moser',
   ])('WHEN the search is %s THEN RE-2026-0077 is found', async (term) => {
