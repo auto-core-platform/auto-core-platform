@@ -13,9 +13,8 @@ export function useSalesQuoteDraft(
   form: UseFormReturn<SalesOrderForm>,
   isQuote: boolean,
   /** The other reasons the page has to hold back the save. */
-  hold: { isHeld: () => boolean; reason: string | null | undefined },
+  isHeld: () => boolean,
 ) {
-  const { isHeld } = hold
   const { t } = useTranslation('sales')
   const validUntil = form.watch('quote_valid_until') ?? ''
   const [unreadable, setUnreadable] = useState(false)
@@ -29,5 +28,7 @@ export function useSalesQuoteDraft(
     const title = t(isQuote ? 'orders.quote.createTitle' : 'orders.create.title')
   /** A quote page has no subtitle. */
   const orderOnly = (text: string) => (isQuote ? undefined : text)
-  return { isQuote, orderOnly, reason, title, doneReason: hold.reason ?? reason, isHeld: held, setUnreadable }
+  /** The recipient's reason comes first; then the quote's own. */
+  const doneReasonAfter = (other: string | null | undefined) => other ?? reason
+  return { doneReasonAfter, isQuote, orderOnly, reason, title, isHeld: held, setUnreadable }
 }

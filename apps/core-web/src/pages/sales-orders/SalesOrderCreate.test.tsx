@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderCreate from './SalesOrderCreate'
+import { toast } from 'sonner'
 import { defaultQuoteValidUntil } from './sales-quote'
 import * as salesOrdersApi from '@/api/sales-orders'
 import * as inventoryApi from '@/api/inventory'
@@ -15,6 +16,7 @@ import deCommon from '../../../../../locales/de/common.json'
 import deCustomers from '../../../../../locales/de/customers.json'
 
 const mockNavigate = vi.fn()
+const walkInSale = vi.fn()
 
 vi.mock('@/api/sales-orders')
 const customerBlock = vi.hoisted(() => ({ level: 'NONE' as 'NONE' | 'ALL' }))
@@ -83,6 +85,8 @@ describe('SalesOrderCreate autosave', () => {
     mockNavigate.mockReset()
     asMock(inventoryApi.useInventoryStockAtSite).mockReturnValue({ data: [] })
     customerBlock.level = 'NONE'
+    walkInSale.mockReset()
+    asMock(salesOrdersApi.useWalkInSale).mockReturnValue({ mutateAsync: walkInSale, isPending: false })
     asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isLoading: false })
     asMock(customersApi.useCustomer).mockReturnValue({ data: undefined, isLoading: false })
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({
@@ -182,7 +186,7 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
     fireEvent.click(screen.getByText('OIL-1'))
-    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('checkbox', { name: deCustomers.block.overrideCheckbox }))
     fireEvent.change(screen.getByPlaceholderText(deCustomers.block.overrideReasonPlaceholder), {
       target: { value: 'Kulanz' },
     })
@@ -196,7 +200,7 @@ describe('SalesOrderCreate autosave', () => {
   }
 
   it.each([
-    ['withdraws the override', () => fireEvent.click(screen.getByRole('checkbox'))],
+    ['withdraws the override', () => fireEvent.click(screen.getByRole('checkbox', { name: deCustomers.block.overrideCheckbox }))],
     ['keeps the override', () => undefined],
   ])('sends nothing when the owner %s after a "Done" with an invalid line (AUT-3361)', async (_name, then) => {
     const createMutation = vi.fn()
@@ -538,6 +542,86 @@ describe('SalesOrderCreate autosave', () => {
     expect(createMutation).not.toHaveBeenCalled()
     expect(mockNavigate).not.toHaveBeenCalled()
   })
+
+  const sale = (countryIso: 'AT' | 'DE', limitGross: string) => ({
+    countryIso,
+    limitGross,
+    customer: { id: 'walk-in', type: 'PRIVATE', first_name: '', last_name: 'Laufkundschaft', is_walk_in: true },
+  })
+  const toggleWalkIn = async () => {
+    fireEvent.click(screen.getByRole('checkbox', { name: deSales.orders.walkIn.toggle }))
+    await screen.findByTestId('walk-in-notice')
+  }
+  const addFreeLine = async (price: string) => {
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText(deSales.orders.create.freeLine))
+    await waitFor(() => expect(document.getElementById('line-0-price')).not.toBeNull())
+    fireEvent.change(document.getElementById('line-0-price')!, { target: { value: price } })
+  }
+  const doneButton = () => screen.getByRole('button', { name: deSales.orders.create.done })
+
+  it('WHEN "Laufkundschaft" is ticked THEN the order saves for the walk-in customer without a customer search', async () => {
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Wiper', price: 20 }] },
+      isLoading: false,
+    })
+    walkInSale.mockResolvedValue(sale('AT', '400.00'))
+    renderPage()
+
+    await toggleWalkIn()
+
+    expect(screen.queryByTestId('customer-search-value')).not.toBeInTheDocument()
+    expect(screen.getByText(deSales.orders.walkIn.cashReceipt)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
+    await waitFor(
+      () => expect(createMutation.mock.calls[0]?.[0]).toMatchObject({ customer_id: 'walk-in' }),
+      { timeout: 2000 },
+    )
+  })
+
+  it.each([
+    ['AT', '400.00', '400', false],
+    ['AT', '400.00', '400,01', true],
+    ['DE', '250.00', '250', false],
+    ['DE', '250.00', '250,01', true],
+  ] as const)('%s limit %s: a walk-in sale of %s is refused: %s', async (country, limit, price, refused) => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    walkInSale.mockResolvedValue(sale(country, limit))
+    renderPage()
+
+    await toggleWalkIn()
+    await addFreeLine(price)
+
+    const reason = () => screen.queryByText(/Kunde mit Name und Adresse wählen/)
+    await waitFor(() => expect(reason() !== null).toBe(refused))
+    expect(doneButton().hasAttribute('disabled')).toBe(refused)
+  })
+
+  it('WHEN "Rechnung mit Firmendaten" is chosen THEN the page asks for a customer again', async () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    walkInSale.mockResolvedValue(sale('DE', '250.00'))
+    renderPage()
+    await toggleWalkIn()
+    expect(screen.queryByText(deSales.orders.walkIn.cashReceipt)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.walkIn.companyInvoice }))
+
+    expect(screen.getByTestId('customer-search-value')).toHaveTextContent('No customer')
+    expect(screen.getByRole('checkbox', { name: deSales.orders.walkIn.toggle })).not.toBeChecked()
+  })
+
+  it('WHEN the walk-in customer cannot be loaded THEN the customer search stays', async () => {
+    walkInSale.mockRejectedValue(new Error('offline'))
+    renderPage()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: deSales.orders.walkIn.toggle }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(screen.getByTestId('customer-search-value')).toBeInTheDocument()
+  })
 })
 
 describe('SalesOrderCreate with a blocked invoice recipient (AUT-3337)', () => {
@@ -626,7 +710,7 @@ describe('SalesOrderCreate with a blocked invoice recipient (AUT-3337)', () => {
   it('WHEN the owner gives a reason THEN "Done" sends the exception', async () => {
     const createMutation = await refusedOrder()
 
-    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('checkbox', { name: deCustomers.block.overrideCheckbox }))
     fireEvent.change(screen.getByPlaceholderText(deCustomers.block.overrideReasonPlaceholder), {
       target: { value: 'Kulanz' },
     })

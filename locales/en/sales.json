@@ -309,6 +309,11 @@
       "newQuote": "New quote"
     },
     "detail": {
+      "lineRemoved": "Line removed",
+      "undoRemove": "Undo",
+      "removePickedTitle": "Remove picked line?",
+      "removePickedHint": "{{quantity}} picked: goes back to its bin.",
+      "removePickedConfirm": "Remove",
       "shortage": {
         "title": "Parts short",
         "line": "{{part}}: {{required}} needed, {{available}} available"
@@ -333,6 +338,11 @@
       "createInvoiceDraftConfirm": "This confirms the sales order and creates a draft invoice linked to it. Review and finalize the invoice from the draft editor.",
       "createInvoiceLinkedConfirm": "This creates a draft invoice linked to this sales order. Review and finalize it from the draft editor.",
       "openInvoice": "Open invoice",
+      "invoiceOutstanding": "Open amount: {{amount}}",
+      "return": "Return",
+      "returnGuidance": "Return: credit note by owner, admin or accounting.",
+      "invoiceStateFailed": "Invoice status not loaded.",
+      "invoiceStateReload": "Reload",
       "invoiceCardTitle": "Invoice",
       "openInvoiceDraft": "Open invoice draft",
       "invoiceDraftCreated": "Invoice draft created",
@@ -556,6 +566,16 @@
       "validUntilOn": "Valid until {{date}}",
       "validityNeeded": "Valid until: today or later",
       "createTitle": "New quote"
+    },
+    "walkIn": {
+      "toggle": "Walk-in customer",
+      "limit": "No customer data up to {{limit}} gross",
+      "aboveLimit": "Above {{limit}}: pick a customer with name and address",
+      "cashReceipt": "Cash: register receipt required",
+      "cashReceiptInfo": "In Austria every cash payment needs a receipt, even 1 €. It comes from the external cash register; ACP does not replace it.",
+      "cashReceiptInfoAria": "About the cash receipt",
+      "companyInvoice": "Invoice with company data",
+      "failed": "Walk-in sale not available"
     }
   },
   "invoiceEditor": {

@@ -27,12 +27,12 @@ import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
 import {
   SalesOrderCancelledCard,
   SalesOrderCustomerCard,
-  SalesOrderInvoiceCard,
   SalesOrderItemsCard,
   SalesOrderNotesCard,
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
 import { SalesOrderShortageAlert } from './SalesOrderShortageAlert'
 import { SalesOrderCounterParts } from '@/features/counter-parts/SalesOrderCounterParts'
 import {
@@ -42,6 +42,7 @@ import {
 } from './SalesOrderLinesEditor'
 import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
+import { WalkInCompanyInvoice } from './WalkInCompanyInvoice'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { DownPaymentsCard } from '@/components/down-payments/DownPaymentsCard'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -294,13 +295,15 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCancelledCard order={order} />
-          <SalesOrderCustomerCard customer={order.customer} />
+          <SalesOrderCustomerCard customer={order.customer}>
+            <WalkInCompanyInvoice order={order} />
+          </SalesOrderCustomerCard>
           <SalesOrderBillToCard
             order={order}
             editable={canChangeBillTo(order, access)}
           />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
-          {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
+          {order.invoice && <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} />}
           {!isQuote && (
             <DownPaymentsCard
               source={{ salesOrderId: order.id }}

@@ -7,8 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
@@ -29,7 +27,6 @@ import {
   lineNetAmount,
   type SalesOrderForm,
 } from './sales-order-form'
-import { SalesOrderVehicleField } from './SalesOrderVehicleField'
 import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -44,6 +41,7 @@ import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
+import { SalesOrderPickedRemoveDialog } from './SalesOrderPickedRemoveDialog'
 import { useSalesOrderOnOrderRemoval } from './useSalesOrderOnOrderRemoval'
 import { useSalesOrderFinishAction, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -54,9 +52,9 @@ import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
 import { initialQuoteValidUntil } from './sales-quote'
 import { SalesQuoteValidityField } from './SalesQuoteValidityField'
 import { useSalesQuoteDraft } from './useSalesQuoteDraft'
-import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
-import { SalesOrderCreatePayerBlock } from './SalesOrderCreatePayerBlock'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
+import { useSalesOrderRecipient } from './useSalesOrderRecipient'
+import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
@@ -83,6 +81,8 @@ const LINE_TABLE_CELLS = {
 /** Detail-page extras of the lines card: stock already picked per stored line and the per-line reset. */
 export type SalesOrderLinePicks = {
   storedItems: Record<string, SalesOrderItem>
+  /** See `SalesOrderLineUndo`: removed lines of a stored order can be taken back. */
+  keepsLineId: (lineId: string) => boolean
   onReleaseLine?: (itemId: string) => void
 }
 
@@ -359,9 +359,9 @@ export function SalesOrderLinesCard({
   storedReasons?: StoredPriceReasons
 }) {
   const { t } = useTranslation('sales')
-  const { fields, append, remove } = lines
+  const { fields, append } = lines
   const items = form.watch('items')
-  const { removal, onOrderDialog } = useSalesOrderOnOrderRemoval(orderId, fields, items, remove)
+  const { removal, onOrderDialog, pickedDialog } = useSalesOrderOnOrderRemoval(orderId, form, lines, picks)
   // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
   const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
   const [kept, setKept] = useState<readonly number[]>([])
@@ -449,6 +449,7 @@ export function SalesOrderLinesCard({
         <OrderTotalsFooter summary={summary} />
       </CardContent>
       <OnOrderRemoveDialog {...onOrderDialog} />
+      <SalesOrderPickedRemoveDialog {...pickedDialog} />
     </Card>
   )
 }
@@ -493,7 +494,7 @@ export default function SalesOrderCreate() {
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
-  const quote = useSalesQuoteDraft(form, searchParams.get('quote') === '1', hold)
+  const quote = useSalesQuoteDraft(form, searchParams.get('quote') === '1', hold.isHeld)
   const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(
     form,
     hold.toPayload,
@@ -502,7 +503,6 @@ export default function SalesOrderCreate() {
     quote.isHeld,
     payer.onSaveError,
   )
-  const { doneReason } = quote
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -510,17 +510,14 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
+  const recipient = useSalesOrderRecipient(form, hold, preselectedCustomer, setSelectedCustomer)
+  const { chooseCustomer, walkIn } = recipient
+  const doneReason = quote.doneReasonAfter(recipient.doneReason)
+
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
     if (hold.release()) void handleDone().finally(hold.hold)
   }, !doneReason)
-
-  useEffect(() => {
-    if (preselectedCustomer) {
-      setSelectedCustomer(preselectedCustomer)
-      form.setValue('customer_id', preselectedCustomer.id, { shouldDirty: true })
-    }
-  }, [preselectedCustomer, form])
 
   return (
     <div className="space-y-6">
@@ -544,39 +541,17 @@ export default function SalesOrderCreate() {
             <CardHeader>
               <CardTitle>{t('orders.create.customerDetails')}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <FormField
-                control={form.control}
-                name="customer_id"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel id="order-create-customer-label">
-                      {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
-                    </FormLabel>
-                    <div ref={customerFieldRef}>
-                      <FormControl>
-                        <CustomerSearch
-                          labelledBy="order-create-customer-label"
-                          quickCreate={QuickCreateCustomer}
-                          value={selectedCustomer}
-                          onChange={(customer) => {
-                            setSelectedCustomer(customer)
-                            block.reset()
-                            field.onChange(customer?.id ?? '')
-                            form.setValue('vehicle_id', '', { shouldDirty: true })
-                            form.clearErrors('customer_id')
-                          }}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage />
-                    <SalesOrderCreateCustomerBlock customer={selectedCustomer} block={block} />
-                  </FormItem>
-                )}
+            <CardContent className="space-y-4">
+              <SalesOrderRecipientFields
+                form={form}
+                walkIn={walkIn}
+                customer={selectedCustomer}
+                onChoose={chooseCustomer}
+                block={block}
+                payerBlock={payer.block}
+                customerFieldRef={customerFieldRef}
               />
-              <SalesOrderVehicleField form={form} />
               <SalesQuoteValidityField form={form} quote={quote} />
-              <SalesOrderCreatePayerBlock customer={selectedCustomer} block={payer.block} />
               <div className="mt-4">
                 <FormField
                   control={form.control}

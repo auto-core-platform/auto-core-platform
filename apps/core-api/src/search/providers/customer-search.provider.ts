@@ -91,6 +91,7 @@ export class CustomerSearchProvider implements SearchProvider {
           where: {
             ...(clauses.length === 1 ? clauses[0] : { OR: clauses }),
             tenant_id: ctx.tenantId,
+            is_walk_in: false,
           },
           select: restricted ? BASE_SELECT : FULL_SELECT,
           orderBy: ORDER_BY,
@@ -110,6 +111,7 @@ export class CustomerSearchProvider implements SearchProvider {
         this.prisma.customer.findMany({
           where: {
             tenant_id: ctx.tenantId,
+            is_walk_in: false,
             OR: anchorConditions<Prisma.CustomerWhereInput>(
               ['first_name', 'last_name', 'company_name'],
               anchors,
@@ -123,6 +125,7 @@ export class CustomerSearchProvider implements SearchProvider {
         this.prisma.customer.findMany({
           where: {
             tenant_id: ctx.tenantId,
+            is_walk_in: false,
             AND: codes.map((code) => ({ phonetic_codes: { has: code } })),
           },
           select: restricted ? BASE_SELECT : FULL_SELECT,

@@ -40,7 +40,7 @@ export function SalesOrderLinesEditor({
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const draft = useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
-  const { saveStatus, flush, conflict, saveOwnChanges } = draft
+  const { saveStatus, flush, conflict, saveOwnChanges, keepsLineId } = draft
   const leaveDialog = useSalesOrderLeaveGuard(form, { ...draft, held: Boolean(conflict) })
   const blocked = Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
   useEffect(() => registerOrderFlush(order.id, flush))
@@ -96,6 +96,7 @@ export function SalesOrderLinesEditor({
         storedReasons={storedReasons}
         picks={{
           storedItems,
+          keepsLineId,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,
         }}
       />

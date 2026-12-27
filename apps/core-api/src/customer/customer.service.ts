@@ -1,3 +1,4 @@
+import { assertNotWalkInCustomer } from './walk-in-customer.js';
 import { lookupCustomerDuplicates } from './customer-duplicate-lookup.js';
 import type { CustomerDuplicateCheckQueryDto } from './dto/customer-duplicate-check.dto.js';
 import {
@@ -107,7 +108,11 @@ function buildOffsetCustomerWhere(
   legacyEntityIds: string[],
   restricted?: CustomerRestrictedFilter,
 ): Prisma.CustomerWhereInput {
-  const base = { tenant_id: tenantId, ...buildRestrictedWhere(restricted) };
+  const base = {
+    tenant_id: tenantId,
+    is_walk_in: false,
+    ...buildRestrictedWhere(restricted),
+  };
   return search
     ? {
         ...base,
@@ -683,6 +688,7 @@ export class CustomerService {
     if (!existing) {
       throw customerNotFound();
     }
+    assertNotWalkInCustomer(existing);
 
     const role = this.tenantContext.getAuthenticatedUser?.()?.role;
     assertCanChangeCustomerPaymentTerms(updateCustomerDto, existing, role);
@@ -755,11 +761,12 @@ export class CustomerService {
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.prisma.customer.findFirst({
       where: { id, tenant_id: tenantId },
-      select: { payment_terms_days: true },
+      select: { payment_terms_days: true, is_walk_in: true },
     });
     if (!existing) {
       throw customerNotFound();
     }
+    assertNotWalkInCustomer(existing);
     const { expected_values: expected, ...write } = withImpliedPaymentMode(
       terms,
       existing,
@@ -857,7 +864,7 @@ export class CustomerService {
 
   async remove(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    await this.ensureCustomerExists(id);
+    assertNotWalkInCustomer(await this.ensureCustomerExists(id));
 
     const now = new Date();
     const counts = await getCustomerReferenceCounts(
@@ -996,10 +1003,11 @@ export class CustomerService {
     const tenantId = await this.tenantContext.getTenantId();
     const customer = await this.prisma.customer.findFirst({
       where: { id, tenant_id: tenantId },
-      select: { id: true },
+      select: { id: true, is_walk_in: true },
     });
     if (!customer) {
       throw customerNotFound();
     }
+    return customer;
   }
 }
