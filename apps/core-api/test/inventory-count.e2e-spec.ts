@@ -26,6 +26,7 @@ import {
   runWithTenantContext,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import type { InventoryCountProtocolDto } from '../src/inventory-count/dto/inventory-count-protocol.dto.js';
 
 function isoDaysFromNow(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -272,6 +273,113 @@ describe('Inventory count (e2e)', () => {
 
   afterAll(async () => {
     await teardownTestApp(app, prisma);
+  });
+
+  async function protocol(
+    id: string,
+    authorization = `Bearer ${adminToken}`,
+    expected = 200,
+  ) {
+    const res = await http()
+      .get(`/api/inventory-counts/${id}/protocol`)
+      .set('Authorization', authorization)
+      .expect(expected);
+    return res.body as InventoryCountProtocolDto;
+  }
+
+  it('AUT-3164: the posted protocol names head, persons and values, and stays the same after later receipts', async () => {
+    const completed = await countedAndCompleted(8);
+    await act(completed.id, 'post', 200);
+
+    const posted = await protocol(completed.id);
+
+    expect(posted).toMatchObject({
+      countNumber: completed.countNumber,
+      status: 'POSTED',
+      valuation: 'FIXED',
+      completedByName: 'Count Admin',
+      postedByName: 'Count Admin',
+      counterNames: ['Count Admin'],
+      totals: { stockValue: '36.00', balanceValue: '-9.00' },
+    });
+    expect(posted.companyName).toBeTruthy();
+    expect(posted.siteName).toBeTruthy();
+    expect(posted.lines[0]).toMatchObject({
+      unit: 'pcs',
+      unitValue: '4.5',
+      stockValue: '36.00',
+      countKind: 'COUNTED',
+    });
+    const stored = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryCountItemValue.findFirstOrThrow({
+      where: { count_id: completed.id },
+    });
+    expect(stored.unit_value.toString()).toBe('4.5');
+
+    await createTenantAwarePrisma(prisma, tenantId).catalogItem.update({
+      where: { id: itemId },
+      data: { cost_price: 9 },
+    });
+    await receive(5);
+
+    expect((await protocol(completed.id)).totals).toEqual(posted.totals);
+  });
+
+  it('AUT-3164: an assumed 0 and a recount that was never entered are marked', async () => {
+    const opened = await countWithOneUncountedLine();
+    await http()
+      .post(`/api/inventory-counts/${opened.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ uncountedAsZero: true })
+      .expect(200);
+    await recount(opened.id, [opened.lines[0].id]);
+    await act(opened.id, 'complete', 200);
+
+    const body = await protocol(opened.id);
+
+    expect(body.valuation).toBe('PROVISIONAL');
+    expect(body.lines.map((line) => [line.countKind, line.recount])).toEqual([
+      ['COUNTED', 'MISSING'],
+      ['ASSUMED_ZERO', 'NONE'],
+    ]);
+    expect(body.lines[1].countedByName).toBeNull();
+    expect(body).toMatchObject({
+      assumedZeroCount: 1,
+      recountMissingCount: 1,
+    });
+  });
+
+  it('AUT-3164: accounting reads the values, sales gets none, TECH gets nothing', async () => {
+    const completed = await countedAndCompleted(8);
+    await act(completed.id, 'post', 200);
+
+    const accounting = await memberBearer(TenantMemberRole.ACCOUNTING);
+    expect((await protocol(completed.id, accounting)).totals).toMatchObject({
+      stockValue: '36.00',
+    });
+
+    const sales = await memberBearer(TenantMemberRole.SALES);
+    const redacted = await protocol(completed.id, sales);
+    expect(redacted.valuesVisible).toBe(false);
+    expect(redacted.totals).toBeNull();
+    expect(redacted.lines[0]).toMatchObject({
+      countedQty: '8',
+      unitValue: null,
+      stockValue: null,
+      differenceValue: null,
+    });
+
+    const tech = await memberBearer(TenantMemberRole.TECH);
+    await protocol(completed.id, tech, 403);
+  });
+
+  it('AUT-3164: a count that is not completed has no protocol', async () => {
+    await receive(10);
+    const created = await createCount();
+
+    await protocol(created.id, `Bearer ${adminToken}`, 409);
   });
 
   it('scenario 1: expected 10, entry 8, nothing moves, posting writes -2 with reason INVENTORY_COUNT', async () => {
@@ -1540,7 +1648,7 @@ describe('Inventory count (e2e)', () => {
       .expect(400);
   });
 
-  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post and preview', async () => {
+  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post, preview and protocol', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const mainSite = await tenantPrisma.site.findFirstOrThrow({
       where: { id: siteId },
@@ -1577,6 +1685,7 @@ describe('Inventory count (e2e)', () => {
     await act(foreign[1].id, 'complete', 404);
     await act(foreign[2].id, 'post', 404);
     await preview(foreign[2].id, 404);
+    await protocol(foreign[2].id, `Bearer ${adminToken}`, 404);
 
     const after = await tenantPrisma.inventoryCount.findMany({
       where: { site_id: otherSite.id },

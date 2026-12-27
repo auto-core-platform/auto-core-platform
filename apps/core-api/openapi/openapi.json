@@ -39175,6 +39175,37 @@
         ]
       }
     },
+    "/api/inventory-counts/{id}/protocol": {
+      "get": {
+        "operationId": "InventoryCountController_protocol",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountProtocolDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Protocol of a completed or posted stocktake; values only with the right to purchase prices",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
     "/api/inventory-counts/{id}/post": {
       "post": {
         "operationId": "InventoryCountController_post",
@@ -105644,6 +105675,254 @@
           "blocked",
           "blockedValue",
           "topDeviations"
+        ]
+      },
+      "InventoryCountProtocolLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "expectedQty": {
+            "type": "string",
+            "nullable": true
+          },
+          "countedQty": {
+            "type": "string",
+            "nullable": true
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true
+          },
+          "unitValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "valueSource": {
+            "type": "string",
+            "enum": [
+              "AVG",
+              "LAST_EK",
+              "MANUAL"
+            ],
+            "nullable": true
+          },
+          "stockValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "differenceValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "countKind": {
+            "type": "string",
+            "enum": [
+              "COUNTED",
+              "ASSUMED_ZERO",
+              "NOT_COUNTED"
+            ]
+          },
+          "recount": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "DONE",
+              "MISSING",
+              "NOT_BOOKED"
+            ]
+          },
+          "countedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "countedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lineId",
+          "locationCode",
+          "sku",
+          "itemName",
+          "unit",
+          "countKind",
+          "recount"
+        ]
+      },
+      "InventoryCountProtocolTotalsDto": {
+        "type": "object",
+        "properties": {
+          "stockValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "surplusValue": {
+            "type": "string"
+          },
+          "shortageValue": {
+            "type": "string"
+          },
+          "balanceValue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "surplusValue",
+          "shortageValue",
+          "balanceValue"
+        ]
+      },
+      "InventoryCountProtocolDto": {
+        "type": "object",
+        "properties": {
+          "countNumber": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "OPEN",
+              "COUNTING",
+              "COMPLETED",
+              "POSTED",
+              "CANCELLED"
+            ]
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemCount": {
+            "type": "number"
+          },
+          "effectiveDate": {
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "counterNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "valuation": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PROVISIONAL",
+              "NOT_RECORDED"
+            ]
+          },
+          "valuesVisible": {
+            "type": "boolean",
+            "description": "False without the right to purchase prices: no values."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountProtocolLineDto"
+            }
+          },
+          "totals": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryCountProtocolTotalsDto"
+              }
+            ]
+          },
+          "unvaluedCount": {
+            "type": "number"
+          },
+          "uncountedCount": {
+            "type": "number"
+          },
+          "assumedZeroCount": {
+            "type": "number"
+          },
+          "recountMissingCount": {
+            "type": "number"
+          },
+          "notBookedCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "countNumber",
+          "status",
+          "companyName",
+          "siteName",
+          "scope",
+          "itemCount",
+          "effectiveDate",
+          "counterNames",
+          "valuation",
+          "valuesVisible",
+          "lines",
+          "unvaluedCount",
+          "uncountedCount",
+          "assumedZeroCount",
+          "recountMissingCount",
+          "notBookedCount"
         ]
       },
       "PostInventoryCountDto": {

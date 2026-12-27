@@ -246,6 +246,7 @@ model Tenant {
   inventoryCounts                  InventoryCount[]
   inventoryCountLines              InventoryCountLine[]
   inventoryCountEntries            InventoryCountEntry[]
+  inventoryCountItemValues         InventoryCountItemValue[]
   inventoryCountSequences          InventoryCountSequence[]
   stockTransferCommands            StockTransferCommand[]
   documentBrandProfiles            DocumentBrandProfile[]
@@ -10694,6 +10695,7 @@ model InventoryCount {
   /// Why the count was cancelled (mandatory on cancel).
   cancel_reason        String?
   lines                InventoryCountLine[]
+  item_values          InventoryCountItemValue[]
   finished_counter_ids String[]
 
   createdAt DateTime @default(now())
@@ -10724,6 +10726,8 @@ model InventoryCountLine {
   recount_requested     Boolean               @default(false)
   /// Latest entry quantity; null until counted.
   counted_qty           Decimal?              @db.Decimal(10, 3)
+  /// AUT-3164: set when the count was completed although a requested recount was not entered.
+  recount_missed        Boolean               @default(false)
   entries               InventoryCountEntry[]
 
   createdAt DateTime @default(now())
@@ -10736,6 +10740,23 @@ model InventoryCountLine {
 }
 
 /// Append-only: a DB trigger blocks UPDATE and DELETE (recounts add rows).
+/// AUT-3164: unit value per counted item, fixed at posting (average cost, else last EK). No row: no basis.
+model InventoryCountItemValue {
+  id              String                     @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                     @relation(fields: [tenant_id], references: [id])
+  count_id        String
+  count           InventoryCount             @relation(fields: [tenant_id, count_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id String
+  unit_value      Decimal                    @db.Decimal(12, 4)
+  value_source    StockAdjustmentValueSource
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenant_id, count_id, catalog_item_id])
+  @@map("inventory_count_item_values")
+}
+
 model InventoryCountEntry {
   id                  String             @id @default(uuid())
   tenant_id           String

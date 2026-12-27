@@ -32,6 +32,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'inventory_count_lines',
     clean: (p) => p.inventoryCountLine.deleteMany(),
   },
+  {
+    table: 'inventory_count_item_values',
+    clean: (p) => p.inventoryCountItemValue.deleteMany(),
+  },
   { table: 'inventory_counts', clean: (p) => p.inventoryCount.deleteMany() },
   {
     table: 'inventory_count_sequences',

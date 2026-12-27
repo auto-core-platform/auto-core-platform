@@ -12,7 +12,6 @@ import {
   InventoryCountScope,
   InventoryCountStatus,
   Prisma,
-  StockAdjustmentReason,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -50,7 +49,10 @@ import { loadLineProgress } from './inventory-count-line-progress.js';
 import { assertEffectiveDateInRange } from './inventory-count-effective-date.js';
 import { resolveInventoryCountName } from './inventory-count-default-name.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
-import { InventoryCountCostService } from './inventory-count-cost.service.js';
+import {
+  findBookedUnitCosts,
+  InventoryCountCostService,
+} from './inventory-count-cost.service.js';
 import {
   InventoryCountPostingService,
   type CountLineState,
@@ -382,7 +384,7 @@ export class InventoryCountService {
           site_id: access.siteId,
           recount_requested: true,
         },
-        data: { recount_requested: false },
+        data: { recount_requested: false, recount_missed: true },
       });
       await this.auditCount(tx, id, 'inventory_count.complete', {
         uncountedAsZeroCount: zeroLineIds.length,
@@ -585,36 +587,19 @@ export class InventoryCountService {
     states: ReadonlyMap<string, CountLineState>,
   ): Promise<LineCostByKey> {
     if (count.status === InventoryCountStatus.POSTED) {
-      const booked = await client.inventoryTransaction.findMany({
-        where: {
-          tenant_id: access.tenantId,
-          site_id: access.siteId,
-          reference_id: count.count_number,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-          cost_basis: { not: null },
-          value_source: { not: null },
-        },
-        select: {
-          item_id: true,
-          location_id: true,
-          cost_basis: true,
-          value_source: true,
-        },
-      });
+      const booked = await findBookedUnitCosts(
+        client,
+        access,
+        count.count_number,
+      );
       return new Map(
-        booked.flatMap((row) =>
-          row.cost_basis && row.value_source
-            ? [
-                [
-                  lineCostKey(row.item_id, row.location_id),
-                  {
-                    unitCost: row.cost_basis.toString(),
-                    valueSource: row.value_source,
-                  },
-                ] as const,
-              ]
-            : [],
-        ),
+        [...booked].map(([key, cost]) => [
+          key,
+          {
+            unitCost: cost.unitCost.toString(),
+            valueSource: cost.valueSource,
+          },
+        ]),
       );
     }
     if (count.status !== InventoryCountStatus.COMPLETED) {

@@ -12604,6 +12604,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/{id}/protocol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Protocol of a completed or posted stocktake; values only with the right to purchase prices */
+        get: operations["InventoryCountController_protocol"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts/{id}/post": {
         parameters: {
             query?: never;
@@ -33068,6 +33085,64 @@ export interface components {
             blockedValue: string;
             /** @description Up to five lines with the largest absolute value. */
             topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
+        };
+        InventoryCountProtocolLineDto: {
+            lineId: string;
+            locationCode: string;
+            sku: string;
+            itemName: string;
+            unit: string;
+            expectedQty?: string | null;
+            countedQty?: string | null;
+            difference?: string | null;
+            unitValue?: string | null;
+            /** @enum {string|null} */
+            valueSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
+            stockValue?: string | null;
+            differenceValue?: string | null;
+            /** @enum {string} */
+            countKind: "COUNTED" | "ASSUMED_ZERO" | "NOT_COUNTED";
+            /** @enum {string} */
+            recount: "NONE" | "DONE" | "MISSING" | "NOT_BOOKED";
+            countedByName?: string | null;
+            countedAt?: string | null;
+        };
+        InventoryCountProtocolTotalsDto: {
+            stockValue?: string | null;
+            surplusValue: string;
+            shortageValue: string;
+            balanceValue: string;
+        };
+        InventoryCountProtocolDto: {
+            countNumber: string;
+            description?: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
+            companyName: string;
+            siteName: string;
+            /** @enum {string} */
+            scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
+            rootLocationCode?: string | null;
+            itemCount: number;
+            effectiveDate: string;
+            openedAt?: string | null;
+            openedByName?: string | null;
+            completedAt?: string | null;
+            completedByName?: string | null;
+            postedAt?: string | null;
+            postedByName?: string | null;
+            counterNames: string[];
+            /** @enum {string} */
+            valuation: "FIXED" | "PROVISIONAL" | "NOT_RECORDED";
+            /** @description False without the right to purchase prices: no values. */
+            valuesVisible: boolean;
+            lines: components["schemas"]["InventoryCountProtocolLineDto"][];
+            totals?: components["schemas"]["InventoryCountProtocolTotalsDto"] | null;
+            unvaluedCount: number;
+            uncountedCount: number;
+            assumedZeroCount: number;
+            recountMissingCount: number;
+            notBookedCount: number;
         };
         PostInventoryCountDto: {
             /** @description Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused. */
@@ -60593,6 +60668,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryCountPostingPreviewDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_protocol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountProtocolDto"];
                 };
             };
         };
