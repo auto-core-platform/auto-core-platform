@@ -661,6 +661,27 @@ describe('Austrian register payments (e2e)', () => {
       .expect(403);
   });
 
+  it('WHEN the payment kind of an Austrian payment is changed THEN it is refused, nothing is booked and the next payment is signed', async () => {
+    const paid = await pay([[(await invoice()).id, '120.00']], '120.00');
+    const movements = () =>
+      suite.tenantPrisma.cashMovement.count({
+        where: { tenant_id: suite.tenant.tenantId },
+      });
+    const before = await movements();
+
+    const refused = await api(
+      'post',
+      `/api/sites/${suite.siteId}/cash-book/movements/${paid.id}/payment-method`,
+    )
+      .send({ idempotencyKey: randomUUID(), kind: 'CARD', reason: 'Falsch' })
+      .expect(422);
+
+    expect(refused.body.code).toBe('CASH_REGISTER_NOT_AVAILABLE');
+    expect(await movements()).toBe(before);
+    const next = await pay([[(await invoice()).id, '120.00']], '120.00');
+    expect(next.state).toBe('SIGNED');
+  });
+
   it('WHEN the old settlement path is used at an Austrian register THEN it is refused', async () => {
     const open = await invoice();
 
