@@ -52,6 +52,16 @@ Die Spalte **Kommissioniert** und **Kommissionierung zurücksetzen** stehen in d
 
 Fehlt ein Teil, bietet der Hinweis **Teile fehlen** **Nur Vorhandenes verrechnen** an, solange mindestens ein Teil lagernd ist. Nach der Bestätigung bleiben auf dem Auftrag nur die lagernden Mengen (samt Arbeit und freien Positionen) und es entsteht der Rechnungsentwurf dafür. Der Rest kommt mit gleichem Preis und Rabatt in einen bestätigten **Folgeauftrag**. Beide Aufträge verlinken aufeinander (Karte **Teillieferung**); offene Lieferantenbestellungen für fehlende Teile wandern mit. Ist die Anzahlung höher als der lagernde Teil, wird nicht geteilt.
 
+## Belege drucken
+
+Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
+
+- **Kommissionierschein**: Lagerplatz, Teil, Menge und Scanner-Code, sortiert nach Lagerplatz.
+- **Lieferschein**: ohne Preise.
+- **Auftragsbestätigung**: mit Preisen und Summen.
+
+Interne Notizen stehen auf keinem dieser Belege. Ein stornierter Auftrag lässt sich nicht drucken. Sobald es eine Rechnung gibt, auch als Entwurf, entfällt der Kommissionierschein. Das Drucken bucht nichts.
+
 ## Anzahlung verlangen
 
 Auf Kundenauftrag, Werkstattauftrag und Fahrzeugverkauf erstellt **Anzahlung verlangen** (auch über Strg+K) eine Anzahlungsrechnung über einen Bruttobetrag oder einen Prozentsatz. Sie erhält eine Nummer aus dem normalen Rechnungskreis. Die Schlussrechnung zieht bezahlte Anzahlungen mit Nummer, Datum, Netto und Steuer ab. Eine offene Anzahlungsrechnung zuerst bezahlen oder per Gutschrift stornieren. Bei einem Fahrzeugverkauf übernimmt ein leerer Dialog die erhaltene Reservierungsanzahlung. Für E-Rechnungen gibt es den Abzug noch nicht.

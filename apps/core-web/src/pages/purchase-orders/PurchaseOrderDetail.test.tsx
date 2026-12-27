@@ -1494,6 +1494,56 @@ describe('PurchaseOrderDetail behavior', () => {
       return within(screen.getByRole('dialog'))
     }
 
+    describe('AUT-3298: damaged and wrong parts at receipt', () => {
+      const text = deFinance.supplierReturns.receive
+      const complain = () => {
+        setPo({ ...draftPurchaseOrder, status: 'PARTIAL', items: [{ ...draftPurchaseOrder.items[0], quantity: 4 }] })
+        const dialog = openDialog()
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '4' } })
+        fireEvent.click(dialog.getByRole('button', { name: text.complainNamed.replace('{{item}}', 'BRK-001') }))
+        return dialog
+      }
+      const complained = () => screen.getByLabelText(text.quantityNamed.replace('{{item}}', 'BRK-001'))
+      const confirm = () => screen.getByRole('button', { name: deFinance.actions.confirmReceipt })
+
+      it('WHEN 1 of 4 delivered is damaged THEN 3 are booked and 1 is complained', () => {
+        complain()
+        fireEvent.change(complained(), { target: { value: '1' } })
+        fireEvent.click(confirm())
+        expect(receiveMutate.mock.calls[0][0]).toMatchObject({
+          items: [{ itemId: 'item-1', quantity: 3 }],
+          complaints: [{ itemId: 'item-1', quantity: 1, reason: 'DAMAGED', keepOpen: true }],
+        })
+      })
+
+      it('WHEN the delivery has another price and all units are damaged THEN the complaint carries that price', () => {
+        const dialog = complain()
+        fireEvent.change(dialog.getByRole('textbox', { name: /^EK / }), { target: { value: '12,50' } })
+        fireEvent.change(complained(), { target: { value: '4' } })
+        fireEvent.click(confirm())
+        expect(receiveMutate.mock.calls[0][0]).toMatchObject({ items: [], complaints: [{ itemId: 'item-1', quantity: 4, unitCost: 12.5 }] })
+      })
+
+      it('WHEN more is complained than delivered THEN nothing is booked and the field says why', () => {
+        const dialog = complain()
+        fireEvent.change(complained(), { target: { value: '5' } })
+        expect(dialog.getByRole('alert')).toHaveTextContent(text.quantityError)
+        fireEvent.click(confirm())
+        expect(receiveMutate).not.toHaveBeenCalled()
+      })
+
+      it('WHEN only a wrong part arrived THEN it is sent by part number without order lines', () => {
+        const dialog = openDialog()
+        fireEvent.click(dialog.getByRole('button', { name: text.addWrong }))
+        fireEvent.change(dialog.getByLabelText(text.partNumberNamed.replace('{{number}}', '1')), { target: { value: 'XY-9' } })
+        fireEvent.click(confirm())
+        expect(receiveMutate.mock.calls[0][0]).toMatchObject({
+          items: [],
+          wrongParts: [{ partNumber: 'XY-9', quantity: 1 }],
+        })
+      })
+    })
+
     it('AUT-2644: names the warehouse under each line and gives the dialog no part links', () => {
       setLocations([warehouse('wh-parts', 'WH-VIE-01', 'Teilelager')])
       const dialog = openDialog()
@@ -1536,6 +1586,21 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(dialog.queryByRole('button', { name: detail.receiveDialog.showFull })).not.toBeInTheDocument()
         expect(dialog.queryByRole('button', { name: detail.receiveDialog.receiveAll })).not.toBeInTheDocument()
         expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(detail.receiveDialog.quantityRequired)
+      })
+
+      it('WHEN a full line is complained about THEN only a surplus is offered and nothing else is booked', () => {
+        setPo({ ...draftPurchaseOrder, status: 'COMPLETED', items: [full] })
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ }), { target: { value: '1' } })
+        fireEvent.click(dialog.getByRole('button', { name: /Reklamieren: OF-100/ }))
+        fireEvent.change(dialog.getByRole('textbox', { name: /Betroffene Menge: OF-100/ }), { target: { value: '1' } })
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+        expect(receiveMutate.mock.calls[0][0]).toMatchObject({
+          items: [],
+          complaints: [{ itemId: 'item-full', quantity: 1, reason: 'SURPLUS', keepOpen: false }],
+        })
       })
 
       it('WHEN a job line gets more than ordered and it is accepted THEN the dialog says the extra goes to free stock', () => {
