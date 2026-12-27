@@ -69,3 +69,18 @@ describe('MechanicQueueCard priority and pickup promise (AUT-3195)', () => {
     expect(screen.getByText(/^Fertig bis .* – überfällig$/)).toBeTruthy()
   })
 })
+
+describe('MechanicQueueCard workshop note (AUT-3207)', () => {
+  const card = (hasWorkshopNote: boolean) =>
+    render(<MemoryRouter><MechanicQueueCard item={{ ...item('NOT_STARTED'), hasWorkshopNote }} /></MemoryRouter>)
+
+  it('marks a card whose order has a note', () => {
+    card(true)
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Hinweis an die Werkstatt')
+  })
+
+  it('shows no mark without a note', () => {
+    card(false)
+    expect(screen.queryByRole('img', { name: 'Hinweis an die Werkstatt' })).toBeNull()
+  })
+})

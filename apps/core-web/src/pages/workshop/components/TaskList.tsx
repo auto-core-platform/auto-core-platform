@@ -416,6 +416,7 @@ export function InternalNotesCard({ order, isLocked, onSave, undoNotesAction }: 
           <CardTitle className='text-base font-semibold'>{t('taskList.internalNotes')}</CardTitle>
           {undoNotesAction}
         </div>
+        <p className='text-sm text-muted-foreground'>{t('taskList.internalNotesVisibility')}</p>
       </CardHeader>
       <CardContent>
         <InlineEdit

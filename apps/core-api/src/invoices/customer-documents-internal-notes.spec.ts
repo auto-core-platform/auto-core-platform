@@ -276,13 +276,20 @@ describe('AUT-2541 customer documents never carry internal notes', () => {
     expect(JSON.stringify(credit)).not.toContain(MARKER);
   });
 
-  it('estimate (KVA) never reads the order notes', () => {
+  it('estimate (KVA) never reads the order notes or the workshop note', () => {
     expect(Object.keys(ORDER_FOR_ESTIMATE_SELECT)).not.toContain('notes');
+    expect(Object.keys(ORDER_FOR_ESTIMATE_SELECT)).not.toContain(
+      'workshop_note',
+    );
   });
 
-  it('job card prints the order note only in its labelled internal section', async () => {
+  it('job card prints the workshop note and never the internal note (AUT-3207)', async () => {
     const document = await buildWorkshopOrderDocument(
-      buildWorkshopPdfFixtureOrder({ notes: MARKER }),
+      // The job card input has no `notes`; a row that still carries one must not print it.
+      {
+        ...buildWorkshopPdfFixtureOrder({ workshop_note: 'Radschloss' }),
+        ...{ notes: MARKER },
+      },
       {
         tenantId: 'tenant-1',
         documentLocale: 'de',
@@ -290,22 +297,11 @@ describe('AUT-2541 customer documents never carry internal notes', () => {
         issuedAt: new Date(),
       },
     );
-    const { blocks } = document.snapshot;
-    const note = blocks.findIndex(
-      (block) => block.type === 'text' && block.text === MARKER,
+    const text = documentText(document);
+    expect(text).toContain(
+      getWorkshopPdfCopy('de', 'localized').workshopNoteTitle,
     );
-    expect(blocks[note - 1]).toEqual({
-      type: 'section',
-      text: getWorkshopPdfCopy('de', 'localized').internalNotesTitle,
-    });
-    expect(
-      documentText({
-        ...document,
-        snapshot: {
-          ...document.snapshot,
-          blocks: blocks.toSpliced(note, 1),
-        },
-      }),
-    ).not.toContain(MARKER);
+    expect(text).toContain('Radschloss');
+    expect(text).not.toContain(MARKER);
   });
 });

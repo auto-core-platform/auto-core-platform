@@ -19,6 +19,7 @@ import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
 import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
 import { TaskTyreLink } from "./components/TaskTyreLink";
+import { WorkshopNote } from "./components/WorkshopNote";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
@@ -137,6 +138,8 @@ export function MechanicTaskDetailView({
           readOnly={capabilities.isDone}
         />
       )}
+
+      <WorkshopNote note={task.workshopNote} />
 
       {task.reportedComplaint && (
         <Card>

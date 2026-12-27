@@ -2855,6 +2855,41 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
     });
 
+    describe("workshop note (AUT-3207)", () => {
+      it("saves the note with the known value and says that internal notes stay in the office", async () => {
+        const mutateAsync = vi.fn().mockResolvedValue({});
+        asMock(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue(
+          createMutationMock({ mutateAsync }),
+        );
+        renderComponent();
+
+        expect(screen.getByText("Nur im Büro sichtbar")).toBeTruthy();
+        editInline(deWorkshop.taskList.workshopNoteEmpty, deWorkshop.taskList.workshopNote, "Radschloss im Handschuhfach");
+
+        await waitFor(() =>
+          expect(mutateAsync).toHaveBeenCalledWith({
+            id: "order-1",
+            workshopNote: "Radschloss im Handschuhfach",
+            expectedWorkshopNote: "",
+          }),
+        );
+        expect(toast.success).toHaveBeenCalledWith(orderDetailToast.workshopNoteSaved);
+      });
+
+      it("toasts when the note was not saved", async () => {
+        asMock(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue(
+          createMutationMock({ mutateAsync: vi.fn().mockRejectedValue(new Error("rejected")) }),
+        );
+        renderComponent();
+
+        editInline(deWorkshop.taskList.workshopNoteEmpty, deWorkshop.taskList.workshopNote, "Radschloss");
+
+        await waitFor(() =>
+          expect(toast.error).toHaveBeenCalledWith(orderDetailToast.workshopNoteSaveFailed),
+        );
+      });
+    });
+
     describe("inline note saves", () => {
       it("saves the internal notes and toasts success", async () => {
         const mutateAsync = vi.fn().mockResolvedValue({});

@@ -23,7 +23,7 @@ export type WorkshopPdfCopy = {
   /** Display names of the line item types (`LABOR`, `PART`, `FEE`); unknown types are shown as stored. */
   lineItemTypeLabels: Record<string, string>;
   mechanicNotesLabel: string;
-  internalNotesTitle: string;
+  workshopNoteTitle: string;
   footerSignatureLine: string;
   footerDocumentLabel: (orderNumber: string) => string;
 };
@@ -50,7 +50,7 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     lineItemQtyHeader: 'Menge',
     lineItemTypeLabels: { LABOR: 'Arbeit', PART: 'Teil', FEE: 'Gebühr' },
     mechanicNotesLabel: 'Mechanikernotizen',
-    internalNotesTitle: 'Interne Notizen',
+    workshopNoteTitle: 'Hinweis an die Werkstatt',
     footerSignatureLine:
       'Unterschrift Mechaniker: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Datum: ________________',
     footerDocumentLabel: (orderNumber) => `Arbeitskarte ${orderNumber}`,
@@ -76,7 +76,7 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     lineItemQtyHeader: 'Qty',
     lineItemTypeLabels: { LABOR: 'Labor', PART: 'Part', FEE: 'Fee' },
     mechanicNotesLabel: 'Mechanic Notes',
-    internalNotesTitle: 'Internal Notes',
+    workshopNoteTitle: 'Note to the workshop',
     footerSignatureLine:
       "Mechanic's signature: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ________________",
     footerDocumentLabel: (orderNumber) => `Job Card ${orderNumber}`,

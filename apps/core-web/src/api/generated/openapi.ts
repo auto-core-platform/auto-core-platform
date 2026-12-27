@@ -24356,6 +24356,7 @@ export interface components {
             reportedIssue?: string | null;
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
+            workshop_note?: string | null;
             pickup_promised_at?: string | null;
             /** @description When the customer brings the car; null = start of the work (AUT-4622). */
             bring_at?: string | null;
@@ -24520,6 +24521,8 @@ export interface components {
             allowBringOverLimit?: boolean;
             reportedIssue?: string;
             notes?: string;
+            /** @description Note to the workshop; the mechanic sees it (AUT-3207). */
+            workshopNote?: string;
             /** @description Order priority; null clears it (no badge). */
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
@@ -24583,6 +24586,7 @@ export interface components {
             restoreBringManual?: boolean;
             expectedReportedIssue?: string | null;
             expectedNotes?: string | null;
+            expectedWorkshopNote?: string | null;
             expectedPriority?: components["schemas"]["WorkshopOrderPriority"] | null;
             expectedPickupPromisedAt?: string | null;
         };
@@ -28143,6 +28147,8 @@ export interface components {
             orderId: string;
             orderNumber: string;
             reportedComplaint?: string | null;
+            /** @description The office left a note for the workshop. */
+            hasWorkshopNote: boolean;
             vehicle: components["schemas"]["MechanicVehicleDto"];
             bay?: components["schemas"]["MechanicBayDto"] | null;
             /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */
@@ -28234,6 +28240,8 @@ export interface components {
             orderId: string;
             orderNumber: string;
             reportedComplaint?: string | null;
+            /** @description Note from the office to the workshop. */
+            workshopNote: string | null;
             odometer: number | null;
             /**
              * @description Order priority set by the office; null when not set.

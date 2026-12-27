@@ -33,6 +33,7 @@ import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderUnavailable } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
+import { WorkshopNoteCard } from "./components/WorkshopNoteCard";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
@@ -296,6 +297,11 @@ function OrderContextColumn({
         isAssigningTech={tech.isAssigningTech}
         onAssignedTechChange={tech.onAssignedTechChange}
         schedule={schedule}
+      />
+      <WorkshopNoteCard
+        order={order}
+        isLocked={isLocked}
+        onSave={(value, knownValue) => void orderActions.saveWorkshopNote(value, knownValue)}
       />
       <InternalNotesCard
         order={order}

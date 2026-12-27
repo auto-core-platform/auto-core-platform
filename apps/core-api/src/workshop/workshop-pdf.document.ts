@@ -155,12 +155,6 @@ function closingBlocks(
   copy: WorkshopPdfCopy,
   { documentLocale, renderMode }: WorkshopDocumentOptions,
 ): TypstBlock[] {
-  const notes: TypstBlock[] = order.notes
-    ? [
-        { type: 'section', text: copy.internalNotesTitle },
-        { type: 'text', text: order.notes },
-      ]
-    : [];
   const legalNotice: TypstBlock[] =
     renderMode === 'localized' && documentLocale !== 'de'
       ? [
@@ -179,7 +173,6 @@ function closingBlocks(
         ]
       : [];
   return [
-    ...notes,
     ...legalNotice,
     { type: 'gap', mm: 8 },
     {
@@ -215,6 +208,18 @@ export async function buildWorkshopOrderDocument(
         renderMode,
       )
     : { blocks: [], images: {} };
+  // The job card goes to the mechanic: the workshop note is on it, the office's internal notes are not (AUT-3207).
+  const workshopNote: TypstBlock[] = order.workshop_note
+    ? [
+        {
+          type: 'box',
+          blocks: [
+            { type: 'text', text: copy.workshopNoteTitle, style: 'strong' },
+            { type: 'text', text: order.workshop_note },
+          ],
+        },
+      ]
+    : [];
   const reportedIssue: TypstBlock[] = order.reported_issue
     ? [
         {
@@ -264,6 +269,7 @@ export async function buildWorkshopOrderDocument(
           type: 'columns',
           columns: [customerBlocks(order, copy), vehicleBlocks(order, copy)],
         },
+        ...workshopNote,
         ...reportedIssue,
         ...taskBlocks(order, copy, documentLocale),
         ...checkIn.blocks,

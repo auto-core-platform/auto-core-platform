@@ -64,6 +64,7 @@ export type RawQueueTaskRecord = {
     id: string;
     order_number: string;
     reported_issue: string | null;
+    workshop_note?: string | null;
     scheduled_start_at?: Date | null;
     scheduled_end_at?: Date | null;
     priority?: WorkshopOrderPriority | null;
@@ -106,6 +107,7 @@ export type RawTaskDetailRecord = {
     id: string;
     order_number: string;
     reported_issue: string | null;
+    workshop_note?: string | null;
     odometer: number | null;
     priority?: WorkshopOrderPriority | null;
     mechanic_id: string | null;
@@ -159,6 +161,7 @@ export function mapToMechanicQueueItem(
     orderId: order.id,
     orderNumber: order.order_number,
     reportedComplaint: order.reported_issue ?? null,
+    hasWorkshopNote: Boolean(order.workshop_note?.trim()),
     vehicle: {
       id: vehicle.id,
       make: vehicle.make,
@@ -257,6 +260,7 @@ export function mapToMechanicTaskDetail(
     orderId: order.id,
     orderNumber: order.order_number,
     reportedComplaint: order.reported_issue ?? null,
+    workshopNote: order.workshop_note?.trim() || null,
     odometer: order.odometer,
     priority: order.priority ?? null,
     vehicle: {

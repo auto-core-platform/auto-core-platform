@@ -51,6 +51,7 @@ const baseQueueItem = {
   orderId: 'order-1',
   orderNumber: 'WO-2026-0001',
   reportedComplaint: null,
+  hasWorkshopNote: false,
   vehicle: { id: 'v1', make: 'BMW', model: '320d', year: 2022, plate: null },
   bay: null,
   sequence: 1,
