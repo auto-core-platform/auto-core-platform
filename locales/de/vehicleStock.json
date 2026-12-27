@@ -51,7 +51,8 @@
     "draftAgeToday": "heute angelegt",
     "draftStale": "Aufräumen",
     "draftDelete": "Entwurf löschen",
-    "reservationExpiredFilter": "Reservierung abgelaufen"
+    "reservationExpiredFilter": "Reservierung abgelaufen",
+    "tradeInPending": "Inzahlungnahme offen"
   },
   "stockDetail": {
     "sold": {
@@ -296,7 +297,8 @@
       "confirm": "Steuerfall speichern",
       "confirmed": "Steuerfall gespeichert",
       "confirmFailed": "Steuerfall nicht gespeichert",
-      "unanswered": "Steuerfall offen: vor dem Verkauf speichern."
+      "unanswered": "Steuerfall offen: vor dem Verkauf speichern.",
+      "reasonUnsaved": "Steuerfall zuerst speichern"
     },
     "opening": {
       "badge": "Anfangsbestand",
@@ -538,7 +540,10 @@
         "error": "Speichern fehlgeschlagen"
       },
       "agreedCondition": "Vereinbarter Zustand (optional)",
-      "validUntil": "Bewertung gültig bis (optional)"
+      "validUntil": "Bewertung gültig bis (optional)",
+      "bookIn": "{{vehicle}} einbuchen",
+      "openPurchase": "Ankauf öffnen",
+      "removeBooked": "Nimmt das Auto auch aus dem Bestand."
     },
     "confirm": {
       "title": "Rechnung ausstellen?",

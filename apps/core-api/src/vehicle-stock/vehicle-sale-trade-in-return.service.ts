@@ -4,6 +4,7 @@ import {
   PaymentStatus,
   Prisma,
   VehiclePurchaseStatus,
+  VehicleTradeInRevaluationStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -33,6 +34,8 @@ export type TradeInSale = {
 };
 
 const RETURN_REASON = 'Trade-in returned with the sale take-back (AUT-4418)';
+
+const REMOVAL_REASON = 'Trade-in removed from the draft sale (AUT-3586)';
 
 const BLOCKED_MESSAGES: Record<VehicleSaleTradeInReturnBlockedCode, string> = {
   VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED:
@@ -124,6 +127,7 @@ export class VehicleSaleTradeInReturnService {
     sale: TradeInSale,
     tenantId: string,
     siteIds: string[],
+    reason: string = RETURN_REASON,
   ): Promise<() => Promise<void>> {
     const purchase = await this.loadPurchase(tx, sale, tenantId, siteIds);
     const blocked = await this.findBlock(tx, sale, purchase, tenantId);
@@ -144,7 +148,7 @@ export class VehicleSaleTradeInReturnService {
       tx,
       purchase,
       tenantId,
-      RETURN_REASON,
+      reason,
     );
     return async () => {
       if (stockCycle) {
@@ -155,6 +159,30 @@ export class VehicleSaleTradeInReturnService {
         );
       }
     };
+  }
+
+  /**
+   * AUT-3586: a draft sale lets go of a trade-in that was booked in before the invoice. The receipt is undone
+   * by the rules of a take-back, so a car that was sold or prepared meanwhile refuses the removal. Its open
+   * value proposal goes with it; signed agreements stay stored, as the car's books rest on them.
+   */
+  async undoIntakeTx(
+    tx: Prisma.TransactionClient,
+    saleId: string,
+    purchaseId: string,
+    tenantId: string,
+    siteId: string,
+  ): Promise<() => Promise<void>> {
+    await tx.vehicleTradeInRevaluation.deleteMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_sale_id: saleId,
+        vehicle_purchase_id: purchaseId,
+        status: VehicleTradeInRevaluationStatus.PROPOSED,
+      },
+    });
+    const sale = { trade_in_purchase_id: purchaseId, invoice: null };
+    return this.returnCarTx(tx, sale, tenantId, [siteId], REMOVAL_REASON);
   }
 
   private loadPurchase(
