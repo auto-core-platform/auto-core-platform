@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder } from './utils/mock-factories'
 import { elementsPastTheScreen, pageOverflow } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -244,7 +245,7 @@ test('WHEN a picked line is removed THEN the page asks first that the parts go b
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText(deSales.orders.detail.removePickedHint.replace('{{quantity}}', '2'))
   const confirm = dialog.getByRole('button', { name: deSales.orders.detail.removePickedConfirm })
-  expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await expect.poll(heightOf(confirm)).toBeGreaterThanOrEqual(44)
   expect(await pageOverflow(page)).toBe(0)
   await testInfo.attach('sales-order-remove-picked-line-dialog-de-375', {
     body: await page.screenshot({ animations: 'disabled' }),
