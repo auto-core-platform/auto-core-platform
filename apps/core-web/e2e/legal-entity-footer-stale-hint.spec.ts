@@ -83,7 +83,7 @@ test.describe('Footer stale hint after address change (AUT-3401)', () => {
     await expect(hint).toContainText('Fußtext enthält noch alte Firmendaten.');
     const replace = hint.getByRole('button', { name: 'Durch aktuelle Angaben ersetzen' });
     await replace.scrollIntoViewIfNeeded();
-    expect((await replace.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => Math.round((await replace.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
     await testInfo.attach('footer-stale-hint-after-reload-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

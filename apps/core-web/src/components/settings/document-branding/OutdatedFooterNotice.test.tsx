@@ -125,10 +125,8 @@ describe("OutdatedFooterNotice", () => {
     await changeUiLanguage("en");
     renderNotice();
 
-    expect(
-      await screen.findByRole("button", {
-        name: enSettings.documentBranding.footerStale.replace,
-      }),
-    ).toBeTruthy();
+    const hint = await screen.findByTestId("brand-footer-stale-hint");
+    const english = enSettings.documentBranding.footerStale;
+    expect(hint.textContent).toBe(`${english.message}${english.replace}`);
   });
 });
