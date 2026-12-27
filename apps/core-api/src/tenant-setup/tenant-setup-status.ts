@@ -182,12 +182,17 @@ async function readAccountingGaps(
 
 async function readSitesAndWork(prisma: PrismaService, tenantId: string) {
   const sites = await prisma.site.findMany({
-    where: { tenant_id: tenantId, is_active: true },
-    select: { id: true },
+    where: { tenant_id: tenantId },
+    select: { id: true, is_active: true },
   });
+  const siteIds = sites.map((site) => site.id);
+  const activeSiteIds = sites
+    .filter((site) => site.is_active)
+    .map((site) => site.id);
   const staffed = await prisma.siteMembership.findMany({
     where: {
       tenant_id: tenantId,
+      site_id: { in: activeSiteIds },
       is_active: true,
       tenantMember: { is_active: true },
     },
@@ -195,27 +200,44 @@ async function readSitesAndWork(prisma: PrismaService, tenantId: string) {
     select: { site_id: true },
   });
   const bay = await prisma.bay.findFirst({
-    where: { tenant_id: tenantId, is_active: true, site: { is_active: true } },
+    where: {
+      tenant_id: tenantId,
+      site_id: { in: activeSiteIds },
+      is_active: true,
+    },
     select: { id: true },
   });
+  // Orders and invoices count wherever they were written, including old rows without a site.
   const workshopOrder = await prisma.workshopOrder.findFirst({
-    where: { tenant_id: tenantId, status: { not: 'CANCELLED' } },
+    where: {
+      tenant_id: tenantId,
+      OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+      status: { not: 'CANCELLED' },
+    },
     select: { id: true },
   });
   const salesOrder = workshopOrder
     ? null
     : await prisma.salesOrder.findFirst({
-        where: { tenant_id: tenantId, status: { not: 'CANCELLED' } },
+        where: {
+          tenant_id: tenantId,
+          OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+          status: { not: 'CANCELLED' },
+        },
         select: { id: true },
       });
   const invoice = await prisma.invoice.findFirst({
-    where: { tenant_id: tenantId, status: { not: 'DRAFT' } },
+    where: {
+      tenant_id: tenantId,
+      OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+      status: { not: 'DRAFT' },
+    },
     select: { id: true },
   });
   const staffedIds = new Set(staffed.map((row) => row.site_id));
   return {
-    siteCount: sites.length,
-    sitesWithoutMembers: sites.filter((site) => !staffedIds.has(site.id))
+    siteCount: activeSiteIds.length,
+    sitesWithoutMembers: activeSiteIds.filter((id) => !staffedIds.has(id))
       .length,
     hasWorkstation: bay !== null,
     hasOrder: Boolean(workshopOrder ?? salesOrder),

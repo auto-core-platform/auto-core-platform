@@ -8,7 +8,7 @@ export type SetupRows = {
   legalEntities?: object[];
   profiles?: object[];
   revenueGroups?: object[];
-  sites?: { id: string }[];
+  sites?: { id: string; is_active: boolean }[];
   staffedSiteIds?: string[];
   bay?: boolean;
   workshopOrder?: boolean;
@@ -60,7 +60,7 @@ export function mappedProfile(rates: number[], legalEntityId = 'le-1') {
 export const COMPLETE_ROWS: SetupRows = {
   legalEntities: [AT_SELLER],
   profiles: [mappedProfile([20, 13, 10, 0])],
-  sites: [{ id: 'site-1' }],
+  sites: [{ id: 'site-1', is_active: true }],
   staffedSiteIds: ['site-1'],
   bay: true,
   workshopOrder: true,

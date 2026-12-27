@@ -85,7 +85,11 @@ describe('loadTenantSetupStatus (AUT-3229)', () => {
   it('needs a member on every active site', async () => {
     const status = await statusOf({
       ...COMPLETE_ROWS,
-      sites: [{ id: 'site-1' }, { id: 'site-2' }],
+      sites: [
+        { id: 'site-1', is_active: true },
+        { id: 'site-2', is_active: true },
+        { id: 'closed', is_active: false },
+      ],
     });
     expect(status.steps).toMatchObject({ site: true, team: false });
     expect(status.sitesWithoutMembers).toBe(1);
