@@ -8,6 +8,7 @@ export * from './workshop-order-nested-response.dto.js';
 import { ApiProperty } from '@nestjs/swagger';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import {
+  WorkshopAbortCharge,
   WorkshopOrderPriority,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
@@ -236,6 +237,25 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'When the vehicle was handed to the customer; null = not handed over (AUT-2650).',
   })
   vehicle_handed_over_at?: string | Date | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description: 'Set when started work was stopped (AUT-3202).',
+  })
+  aborted_at?: string | Date | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  abort_reason?: string | null;
+
+  @ApiProperty({
+    enum: WorkshopAbortCharge,
+    required: false,
+    nullable: true,
+  })
+  abort_charge?: WorkshopAbortCharge | null;
 
   @ApiProperty({
     type: String,

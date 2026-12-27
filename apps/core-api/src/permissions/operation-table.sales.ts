@@ -74,6 +74,11 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'FreeInvoiceController.create': op(
+    'invoice.draft.create',
+    BACK_OFFICE,
+    'site',
+  ),
   'SalesController.updateDraft': op('invoice.draft.edit', BACK_OFFICE, 'site', [
     'business_state',
   ]),

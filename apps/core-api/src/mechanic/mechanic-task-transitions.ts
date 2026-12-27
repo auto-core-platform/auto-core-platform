@@ -213,7 +213,7 @@ export async function lockOrderForWorkStart(
   await assertCarNotWithCustomer(tx, ref);
 }
 
-/** A cancelled order takes no work: the start or switch rolls back with its labor entry. */
+/** A cancelled or stopped order takes no work: a start, switch or completion rolls back. */
 async function assertOrderNotCancelled(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -222,10 +222,14 @@ async function assertOrderNotCancelled(
   // site-scope-exempt: status probe of the order whose task the caller already resolved in this transaction
   const latest = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId },
-    select: { status: true },
+    select: { status: true, aborted_at: true },
   });
   if (latest?.status === WorkshopOrderStatus.CANCELLED) {
     throw new ConflictException('Workshop order is cancelled.');
+  }
+  // AUT-3202: a stopped order that waits for its invoice takes no work either.
+  if (latest?.status === WorkshopOrderStatus.COMPLETED && latest.aborted_at) {
+    throw new ConflictException('Work on this order was stopped.');
   }
 }
 
@@ -345,6 +349,8 @@ export async function completeLaborAndTask(
     WHERE tenant_id = ${tenantId} AND id = ${taskId}
     FOR UPDATE
   `;
+  // AUT-3202: read after the task lock, which stopping work also takes.
+  await assertOrderNotCancelled(tx, tenantId, orderId);
   await assertTaskPartsComplete(
     tx,
     tenantId,

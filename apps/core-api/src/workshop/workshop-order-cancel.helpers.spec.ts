@@ -77,6 +77,18 @@ function createServices(overrides?: {
     },
     storageLocation: tx.storageLocation,
     workshopEstimateVersion: tx.workshopEstimateVersion,
+    laborEntry: {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          workshop_task_id: 'task-1',
+          started_at: new Date(0),
+          ended_at: new Date(90 * 60_000),
+        },
+      ]),
+    },
+    workshopTaskLineItem: {
+      findFirst: jest.fn().mockResolvedValue({ unit_price: 90 }),
+    },
     $transaction: jest.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
   };
 
@@ -127,6 +139,10 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
 
     const preview = await executeGetCancelPreview(services, 'wo-1');
 
+    expect(preview).toMatchObject({
+      trackedMinutes: 90,
+      suggestedHourlyRate: 90,
+    });
     expect(preview.stagedParts).toEqual([
       {
         reservationId: 'res-1',

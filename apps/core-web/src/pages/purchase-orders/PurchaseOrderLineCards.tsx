@@ -2,18 +2,20 @@ import { hasReplacement, isEmptiedLine } from "@/features/actions/purchase-repla
 import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
 import { motionDurationClass } from "@/lib/motion-tokens";
+import { CancelLineButton } from "@/features/part-cancellations/CancelLineButton";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { openRemainder } from "./ReceiveQuantityInput";
 import { formatQuantity } from "@/lib/format";
 import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import {
-  DeleteItemButton,
   ItemNameCell,
+  LineRemoveAction,
   LineSku,
   QuantityCell,
   useLineLabels,
   type LineViewProps,
+  type useCancellableLines,
 } from "./PurchaseOrderLineParts";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
@@ -34,7 +36,7 @@ function Figure({
   );
 }
 
-function LineCard({ orderId, item, highlighted, popped, editing, editable, onDelete, hasReceipts }: LineViewProps) {
+function LineCard({ orderId, item, highlighted, popped, editing, editable, onDelete, hasReceipts, cancellation, sentJobLine }: LineViewProps) {
   const { t } = useTranslation("finance");
   const { sku, name, isReceived } = useLineLabels(item);
 
@@ -51,13 +53,16 @@ function LineCard({ orderId, item, highlighted, popped, editing, editable, onDel
           <ItemNameCell item={item} name={name} />
           <OverDeliveryNote item={item} />
         </div>
-        <DeleteItemButton
-          itemId={item.id}
-          label={`${sku} ${name}`}
-          disabled={isReceived || !editable || hasReplacement(item)}
-          isReceived={isReceived || hasReceipts}
-          onDelete={onDelete}
-        />
+        {cancellation ? null : (
+          <LineRemoveAction
+            sentJobLine={sentJobLine}
+            itemId={item.id}
+            label={`${sku} ${name}`}
+            disabled={isReceived || !editable || hasReplacement(item)}
+            isReceived={isReceived || hasReceipts}
+            onDelete={onDelete}
+          />
+        )}
       </div>
       <dl className="grid grid-cols-3 gap-2 text-sm">
         <Figure label={t("columns.ordered")}>
@@ -78,6 +83,7 @@ function LineCard({ orderId, item, highlighted, popped, editing, editable, onDel
           <span data-testid="po-line-total">{formatLineTotal(purchaseOrderLineTotal(item))}</span>
         </Figure>
       </dl>
+      {cancellation ? <CancelLineButton entry={cancellation} /> : null}
     </li>
   );
 }
@@ -90,6 +96,7 @@ export function PurchaseOrderLineCards({
   editable,
   onDelete,
   receiptedItemIds,
+  cancellationOf,
 }: {
   po: PurchaseOrder;
   highlightedRowId: string | null;
@@ -98,6 +105,7 @@ export function PurchaseOrderLineCards({
   editable: boolean;
   onDelete: (itemId: string) => void;
   receiptedItemIds: ReadonlySet<string>;
+  cancellationOf: ReturnType<typeof useCancellableLines>;
 }) {
   if (po.items.length === 0) return null;
   return (
@@ -113,6 +121,7 @@ export function PurchaseOrderLineCards({
           editable={editable}
           onDelete={onDelete}
           hasReceipts={receiptedItemIds.has(item.id)}
+          {...cancellationOf(item)}
         />
       ))}
     </ul>
