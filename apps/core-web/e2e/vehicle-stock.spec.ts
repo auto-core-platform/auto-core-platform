@@ -480,3 +480,42 @@ test.describe('Vehicle stock — purchase drafts (AUT-1694)', () => {
     });
   }
 });
+
+/** AUT-3600: the yard view. Two equal models must be told apart, and status, km and price need no sideways scrolling. */
+test.describe('Vehicle stock — yard view (AUT-3600)', () => {
+  const twins = [
+    createMockVehicleStockRow({ id: 'twin-1', make: 'Audi', model: 'A4', year: 2020, mileage: 80000, color: 'Grau', plate: 'W-123AB', vin: 'WAUZZZ8K9BA008995', stock_status: 'RESERVED', listing_price_gross_eur: 18900 }),
+    createMockVehicleStockRow({ id: 'twin-2', make: 'Audi', model: 'A4', year: 2020, mileage: 142000, color: 'Schwarz', plate: 'G-77XY', vin: 'WAUZZZ8K9BA001234', stock_status: 'IN_STOCK', listing_price_gross_eur: 14500 }),
+  ];
+
+  test('AUT-3600 WHEN two equal models are listed at 390px THEN each card shows km, colour, plate and VIN end without page scroll', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockCursorList(page, { path: '/api/vehicle-stock', rows: twins });
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
+
+    const cards = page.locator('li[data-table-row="true"]');
+    await expect(cards.nth(0)).toContainText('2020 · 80.000 km · Grau · W-123AB · …8995');
+    await expect(cards.nth(1)).toContainText('2020 · 142.000 km · Schwarz · G-77XY · …1234');
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut3600-stock-cards-equal-models-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  for (const width of [768, 1440]) {
+    test(`AUT-3600 WHEN the vehicle list is opened at ${width}px THEN status, km and price are visible without sideways scrolling`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 1024 });
+      await mockCursorList(page, { path: '/api/vehicle-stock', rows: twins });
+      await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
+
+      const row = page.locator('tr[data-table-row="true"]').first();
+      await expect(row).toBeVisible();
+      for (const text of ['80.000', 'W-123AB', '18.900']) {
+        await expect(row.getByText(text)).toBeInViewport({ ratio: 1 });
+      }
+      await expect(row.getByText('Reserviert', { exact: true })).toBeInViewport({ ratio: 1 });
+      expect(await pageOverflow(page)).toBe(0);
+      const search = await page.getByPlaceholder(deVehicleStock.stockList.searchPlaceholder).boundingBox();
+      expect(search?.width ?? 0).toBeGreaterThanOrEqual(240);
+      await testInfo.attach(`aut3600-stock-list-key-columns-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+});

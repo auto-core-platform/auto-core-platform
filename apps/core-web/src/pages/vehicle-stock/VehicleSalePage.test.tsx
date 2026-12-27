@@ -465,6 +465,9 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     const shorteningCheckbox = screen.getByRole('checkbox', { name: deVehicleStock.sale.warranty.shorteningNegotiated })
     expect(consumerCheckbox).toBeChecked()
     expect(shorteningCheckbox).not.toBeChecked()
+    // AUT-3600: the label is the 44px touch target of the small box.
+    expect(consumerCheckbox.closest('label')).toHaveClass('min-h-11')
+    expect(shorteningCheckbox.closest('label')).toHaveClass('min-h-11')
     const infoButton = screen.getByRole('button', { name: deVehicleStock.sale.warranty.repairsNoteAria })
     expect(infoButton).toBeInTheDocument()
     fireEvent.click(infoButton)
