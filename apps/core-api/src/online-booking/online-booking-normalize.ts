@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { normalizePlate as normalizeVehiclePlate } from '../vehicle/vehicle-plate.util.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -9,8 +9,8 @@ export function normalizeEmail(email: string): string {
  * The vehicle plate key (ADR-0041 §6.4) as a string: a request compares its `plate_normalized` with the one of
  * `vehicles`, so both must drop the same separators.
  */
-export function normalizePlate(plate: string): string {
-  return normalizeVehiclePlate(plate) ?? '';
+export function bookingPlateKey(plate: string): string {
+  return normalizePlate(plate) ?? '';
 }
 
 /** Same key, same payload: the hash is over the fields that decide the outcome of a verify call. */

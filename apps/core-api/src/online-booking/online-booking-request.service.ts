@@ -50,7 +50,7 @@ import { OnlineBookingMailBrakes } from './online-booking-mail-brakes.js';
 import {
   hashVerifyPayload,
   normalizeEmail,
-  normalizePlate,
+  bookingPlateKey,
 } from './online-booking-normalize.js';
 import {
   OnlineBookingOtpDelivery,
@@ -194,7 +194,7 @@ export class OnlineBookingRequestService {
         email: dto.email.trim(),
         email_normalized: normalizeEmail(dto.email),
         plate: dto.plate.trim(),
-        plate_normalized: normalizePlate(dto.plate),
+        plate_normalized: bookingPlateKey(dto.plate),
         phone: dto.phone?.trim() || null,
         vehicle_label: dto.vehicleLabel?.trim() || null,
         message: dto.message?.trim() || null,

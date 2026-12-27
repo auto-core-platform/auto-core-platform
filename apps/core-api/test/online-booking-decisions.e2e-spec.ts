@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { WorkshopOrderStatus } from '@prisma/client';
 import request from 'supertest';
 import { withPhoneDigits } from '../src/customer/customer-phone.util.js';
-import { normalizePlate } from '../src/online-booking/online-booking-normalize.js';
+import { bookingPlateKey } from '../src/online-booking/online-booking-normalize.js';
 import { withPlateNormalized } from '../src/vehicle/vehicle-plate.util.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { OnlineBookingNotificationService } from '../src/online-booking/online-booking-notification.service.js';
@@ -1050,7 +1050,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
   it('AUT-3640: WHEN a request with an en-dash plate is accepted THEN the stored vehicle is used and none is created', async () => {
     const { id } = await heldRequest({
-      plateNormalized: normalizePlate('B–12345'),
+      plateNormalized: bookingPlateKey('B–12345'),
     });
     const requester = await prisma.customer.create({
       data: {
