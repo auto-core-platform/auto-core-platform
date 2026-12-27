@@ -1258,7 +1258,7 @@ describe('SalesOrderService', () => {
     },
   );
 
-  it('deletes sales order only when it is DRAFT and has no invoice, after releasing its picks', async () => {
+  it('deletes a draft or an open quote without invoice, after releasing its picks', async () => {
     mockPrisma.$transaction.mockImplementation(async (callback: any) =>
       callback(transactionContext),
     );
@@ -1274,7 +1274,7 @@ describe('SalesOrderService', () => {
       where: {
         id: 'so-1',
         tenant_id: 'tenant-1',
-        status: SalesOrderStatus.DRAFT,
+        status: { in: [SalesOrderStatus.DRAFT, SalesOrderStatus.QUOTE] },
         invoice: null,
       },
     });

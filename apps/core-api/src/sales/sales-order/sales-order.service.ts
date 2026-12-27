@@ -120,6 +120,12 @@ function changedQuoteValidity(
   return parseSalesQuoteValidity(dto.quote_valid_until);
 }
 
+/** A new quote whose lines were removed again is discarded like an empty draft (AUT-3370). */
+const DELETABLE_SALES_ORDER_STATUSES: SalesOrderStatus[] = [
+  SalesOrderStatus.DRAFT,
+  SalesOrderStatus.QUOTE,
+];
+
 @Injectable()
 export class SalesOrderService {
   constructor(
@@ -832,14 +838,14 @@ export class SalesOrderService {
           id,
           tenant_id: tenantId,
           site_id: { in: authorizedSiteIds },
-          status: SalesOrderStatus.DRAFT,
+          status: { in: DELETABLE_SALES_ORDER_STATUSES },
           invoice: null,
         },
         select: { id: true },
       });
       if (!order) {
         throw new BadRequestException(
-          'Sales order can only be deleted when it is DRAFT and has no invoice.',
+          'Sales order can only be deleted when it is DRAFT or an open quote and has no invoice.',
         );
       }
       await this.salesPicks.releaseForOrder(tx, order.id);
@@ -847,13 +853,13 @@ export class SalesOrderService {
         where: {
           id,
           tenant_id: tenantId,
-          status: SalesOrderStatus.DRAFT,
+          status: { in: DELETABLE_SALES_ORDER_STATUSES },
           invoice: null,
         },
       });
       if (result.count === 0) {
         throw new BadRequestException(
-          'Sales order can only be deleted when it is DRAFT and has no invoice.',
+          'Sales order can only be deleted when it is DRAFT or an open quote and has no invoice.',
         );
       }
     });

@@ -761,6 +761,7 @@ describe('SalesOrderCreate as a quote (AUT-3370)', () => {
     asMock(customersApi.useCustomer).mockReturnValue({ data: undefined, isLoading: false })
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: create, isPending: false })
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useWalkInSale).mockReturnValue({ mutateAsync: walkInSale, isPending: false })
   })
 
   afterEach(cleanup)
@@ -803,5 +804,23 @@ describe('SalesOrderCreate as a quote (AUT-3370)', () => {
 
     expect(create).not.toHaveBeenCalled()
     expect(screen.getAllByText(deSales.orders.quote.validityNeeded).length).toBeGreaterThan(0)
+  })
+
+  it('WHEN the saved quote is emptied and cancelled THEN it is deleted and the page is left', async () => {
+    const remove = vi.fn().mockResolvedValue({ id: 'so-1' })
+    asMock(salesOrdersApi.useDeleteSalesOrder).mockReturnValue({ mutateAsync: remove, isPending: false })
+    const update = vi.fn().mockResolvedValue({ id: 'so-1', items: [] })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: update, isPending: false })
+    renderQuote()
+    await fill()
+    await screen.findByText(deCommon.documentSave.saved, undefined, { timeout: 3000 })
+
+    fireEvent.click(screen.getByRole('button', { name: /^Position .* entfernen$/ }))
+    await waitFor(() => expect(update).toHaveBeenCalled(), { timeout: 3000 })
+    await screen.findByText(deCommon.documentSave.saved)
+    fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('so-1'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 })

@@ -180,8 +180,17 @@ describe('Parts quote as a sales order status (AUT-3370, e2e)', () => {
         .expect(409);
       expect(res.body.code).toBe('SALES_QUOTE_NOT_ORDER');
     }
-    await http('delete', `/sales-orders/${quote.id}`).expect(400);
     expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
+  });
+
+  it('WHEN an open quote is discarded THEN it is deleted, a rejected one stays', async () => {
+    const open = await createQuote();
+    await http('delete', `/sales-orders/${open.id}`).expect(200);
+    await http('get', `/sales-orders/${open.id}`).expect(404);
+
+    const rejected = await createQuote();
+    await http('post', `/sales-orders/${rejected.id}/quote/reject`).expect(200);
+    await http('delete', `/sales-orders/${rejected.id}`).expect(400);
   });
 
   it('WHEN the validity lies in the past THEN no quote is created', async () => {
