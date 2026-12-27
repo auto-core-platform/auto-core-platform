@@ -1,5 +1,6 @@
 import { siteDay } from '../common/i18n/vienna-date-time.js';
 import { laborLineHours } from '../common/labor/labor-line-hours.js';
+import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import {
   Prisma,
   WorkshopOrderPriority,
@@ -53,6 +54,25 @@ export function buildScheduledDateFilter(
   };
 }
 
+type AppointmentOrder = {
+  scheduled_start_at?: Date | null;
+  /** `name` is only loaded for a mechanic with several sites (AUT-3193). */
+  site?: { timezone: string; name?: string } | null;
+};
+
+/**
+ * AUT-3194: the day of a task is the order's appointment day in the site's time zone. `WorkshopTask.scheduled_date`
+ * is only a copy taken when the task was created (no screen sets it on purpose), so it goes stale on a reschedule.
+ */
+function appointmentDay(order: AppointmentOrder): string | null {
+  return order.scheduled_start_at
+    ? formatLocalDate(
+        order.scheduled_start_at,
+        order.site?.timezone ?? 'Europe/Vienna',
+      )
+    : null;
+}
+
 export type RawQueueTaskRecord = {
   id: string;
   title: string;
@@ -60,12 +80,10 @@ export type RawQueueTaskRecord = {
   sequence: number;
   scheduled_date: Date | null;
   updatedAt: Date;
-  workshop_order: {
+  workshop_order: AppointmentOrder & {
     id: string;
     order_number: string;
     reported_issue: string | null;
-    site?: { name: string } | null;
-    scheduled_start_at?: Date | null;
     scheduled_end_at?: Date | null;
     priority?: WorkshopOrderPriority | null;
     pickup_promised_at?: Date | null;
@@ -103,7 +121,7 @@ export type RawTaskDetailRecord = {
   scheduled_date: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  workshop_order: {
+  workshop_order: AppointmentOrder & {
     id: string;
     order_number: string;
     reported_issue: string | null;
@@ -111,7 +129,6 @@ export type RawTaskDetailRecord = {
     priority?: WorkshopOrderPriority | null;
     mechanic_id: string | null;
     bay_id: string | null;
-    site?: { name: string } | null;
     bay?: { id: string; name: string } | null;
     stagingLocation?: { code: string } | null;
     vehicle: {
@@ -172,9 +189,7 @@ export function mapToMechanicQueueItem(
     bay: bay ? { id: bay.id, name: bay.name } : null,
     stagingToteCode: order.stagingLocation?.code ?? null,
     sequence: task.sequence,
-    scheduledDate: task.scheduled_date
-      ? task.scheduled_date.toISOString().split('T')[0]
-      : null,
+    scheduledDate: appointmentDay(order),
     orderScheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
     orderScheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
     priority: order.priority ?? null,
@@ -274,9 +289,7 @@ export function mapToMechanicTaskDetail(
     bay: bay ? { id: bay.id, name: bay.name } : null,
     stagingToteCode: order.stagingLocation?.code ?? null,
     sequence: task.sequence,
-    scheduledDate: task.scheduled_date
-      ? task.scheduled_date.toISOString().split('T')[0]
-      : null,
+    scheduledDate: appointmentDay(order),
     blockedByParts: blockingLineIds.size > 0,
     hasPickerlChecklist: Boolean(task.inspections?.length),
     lineItems: task.line_items.map((li) => ({

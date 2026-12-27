@@ -67,6 +67,7 @@ function createDeps(rows: Record<string, unknown>[] = []) {
         ),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     agentProposal: { findFirst: jest.fn().mockResolvedValue(null) },
   } as unknown as PrismaService;
 

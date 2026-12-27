@@ -477,6 +477,7 @@ describe('invoice document sections', () => {
         rksv_mode: RksvMode.OFF,
         vat_taxation: null,
         at_core_value_taxation: false,
+        private_owner: false,
         createdAt: new Date(),
         updatedAt: new Date(),
         ...createV2Snapshot().seller!,

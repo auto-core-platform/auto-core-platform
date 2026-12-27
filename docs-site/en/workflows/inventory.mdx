@@ -58,7 +58,7 @@ Statuses: **Draft**, **Open**, **Counting**, **Completed**, **Posted**, **Cancel
     **Complete** opens **Complete counting?** When lines are uncounted, the dialog states the count and that **Count as 0** sets stock to 0 when you post. **Uncounted only** filters the list, **Back to counting** leaves the dialog.
   </Step>
   <Step title="Post or cancel">
-    **Post** opens **Post differences** with the count and value. The difference uses **On hand at count**. Uncounted lines are not posted. **Cancel** opens **Cancel stocktake?** (*Unposted counts are discarded.*) and **Cancel stocktake**.
+    **Post** opens **Post differences** with the count and value. The difference uses **On hand at count**. Uncounted lines are not posted. If posting would take a line's stock below the reserved quantity, the dialog names it up front with the orders holding it. **Post others** books all other lines; the blocked ones go into a new stocktake to be counted again. If no line can be posted, **Request recount** is offered instead. **Cancel** opens **Cancel stocktake?** (*Unposted counts are discarded.*) and **Cancel stocktake**.
   </Step>
 </Steps>
 

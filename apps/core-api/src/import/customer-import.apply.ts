@@ -32,6 +32,7 @@ import {
   type CustomerTermsFields,
 } from './customer-import.terms.js';
 import type { ImportJobOptions } from './import.types.js';
+import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 export type CustomerApplyContext = {
   tenantId: string;
@@ -326,6 +327,8 @@ async function updateCustomer(
   if (!before) {
     throw new Error('Customer not found');
   }
+  // Erased after the preview: the row fails with the reason and writes nothing.
+  await assertCustomerNotErased(tx, ctx.tenantId, entityId);
   const incomingCf = pickIncomingCustomFields(payload);
   const options = (ctx.job.options_json as ImportJobOptions) ?? {};
   const flags = marketingFlags(payload);

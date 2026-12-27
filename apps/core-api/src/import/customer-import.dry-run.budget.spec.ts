@@ -4,6 +4,7 @@ import { planCustomerDryRun } from './customer-import.dry-run.js';
 
 describe('planCustomerDryRun planBudget', () => {
   const prisma = {
+    auditLog: { findMany: async () => [] },
     externalIdMapping: { findMany: async () => [] },
     customer: { findMany: async () => [] },
   } as unknown as PrismaService;

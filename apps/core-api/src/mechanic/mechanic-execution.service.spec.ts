@@ -168,7 +168,7 @@ describe('MechanicExecutionService', () => {
         in: ['site-1', 'site-2'],
       });
       expect(call.include.workshop_order.include.site).toEqual({
-        select: { name: true },
+        select: { timezone: true, name: true },
       });
     });
 
@@ -188,7 +188,9 @@ describe('MechanicExecutionService', () => {
 
       const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
         .calls[0][0];
-      expect(call.include.workshop_order.include.site).toBe(false);
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true },
+      });
       expect(findSiteId).not.toHaveBeenCalled();
     });
   });
@@ -337,16 +339,26 @@ describe('MechanicExecutionService', () => {
       expect(item).not.toHaveProperty('invoice');
     });
 
-    it('formats scheduled_date as ISO date string', async () => {
+    it('dates every task by the order appointment, not by the stored task date (AUT-3194)', async () => {
+      const task = makeTask();
       (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
         makeTask({
           scheduled_date: new Date('2026-04-28T00:00:00.000Z'),
+          workshop_order: {
+            ...task.workshop_order,
+            scheduled_start_at: new Date('2026-04-30T07:00:00.000Z'),
+          },
         }),
       ]);
 
       const result = await service.getMechanicQueue(MECHANIC_ID);
 
-      expect(result[0].scheduledDate).toBe('2026-04-28');
+      expect(result[0].scheduledDate).toBe('2026-04-30');
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true },
+      });
     });
   });
 

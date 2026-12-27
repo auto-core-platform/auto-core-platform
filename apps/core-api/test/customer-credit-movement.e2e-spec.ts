@@ -80,6 +80,9 @@ describe('Customer credit payout and offset (e2e)', () => {
         bookingDate: today(),
         amount: '40.00',
         reference: 'Rueckzahlung',
+        payoutWay: 'BANK_TRANSFER',
+        // The credit was paid in cash, so a transfer back needs a reason (AUT-4490).
+        reason: 'Wunsch des Kunden',
         ...body,
       },
       token,

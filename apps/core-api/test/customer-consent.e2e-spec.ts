@@ -29,6 +29,7 @@ describe('Customer consent ledger (e2e)', () => {
   let authToken: string;
   let otherAuthToken: string;
   let customerId: string;
+  let customerEmail: string;
   let otherCustomerId: string;
   let controllerId: string;
 
@@ -68,7 +69,7 @@ describe('Customer consent ledger (e2e)', () => {
         tenant_id: tenantId,
         first_name: 'Sample',
         last_name: 'Customer',
-        email: `aut589-${Date.now()}@example.com`,
+        email: (customerEmail = `aut589-${Date.now()}@example.com`),
         type: 'PRIVATE',
       },
     });
@@ -120,7 +121,7 @@ describe('Customer consent ledger (e2e)', () => {
         status: 'GRANTED',
         basis: 'CONSENT',
         source: 'PROFILE',
-        contact_address: 'sample.customer@example.com',
+        contact_address: customerEmail,
         text_version: 'mkt-v1',
         text_language: 'en',
         text_snapshot: 'Optional marketing email consent wording shown to the customer.',
@@ -148,7 +149,7 @@ describe('Customer consent ledger (e2e)', () => {
         purpose: 'NEWSLETTER',
         status: 'REVOKED',
         source: 'PROFILE',
-        contact_address: 'sample.customer@example.com',
+        contact_address: customerEmail,
       })
       .expect(201);
 
@@ -247,7 +248,7 @@ describe('Customer consent ledger (e2e)', () => {
       status: 'GRANTED',
       basis: 'CONSENT',
       source: 'PROFILE',
-      contact_address: 'unsub.twice@example.com',
+      contact_address: fresh.email!,
       text_version: 'mkt-v1',
       text_snapshot: 'Marketing consent wording.',
     };

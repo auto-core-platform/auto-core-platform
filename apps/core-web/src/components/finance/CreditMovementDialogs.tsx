@@ -20,6 +20,7 @@ import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 import { creditBlocker, suggestedCreditAmount } from './credit-movement-form'
+import { PayoutWayFields, payoutWayBlocker, payoutWayInput, usePayoutWay } from './credit-payout-way'
 import { ReasonDialog } from './TransferPaymentDialogs'
 import { parseTransferAmount, TRANSFER_REFERENCE_MAX_LENGTH } from './transfer-payment-form'
 import { guardDateSave } from '@/components/ui/date-guard'
@@ -107,19 +108,23 @@ export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
   const [reference, setReference] = useState('')
   const payout = usePayoutCredit(invoiceId)
   const shownAmount = amount ?? credit.toFixed(2)
-  const blocker = creditBlocker('payout', { date, amount: shownAmount, reference }, today, credit)
+  const way = usePayoutWay(invoiceId, open)
+  const blocker =
+    creditBlocker('payout', { date, amount: shownAmount, reference }, today, credit) ??
+    payoutWayBlocker(way.values, way.options, today)
   const reason = blocker ? t(`settlement.credit.disabled.${blocker}`) : null
 
   const submit = () => {
     const parsed = parseTransferAmount(shownAmount)
     if (blocker || !parsed) return
     payout.mutate(
-      { bookingDate: date, amount: parsed, reference: reference.trim() },
+      { bookingDate: date, amount: parsed, reference: reference.trim(), ...payoutWayInput(way.values, way.options) },
       {
         onSuccess: () => {
           toast.success(t('settlement.credit.payoutRecorded'))
           setAmount(null)
           setReference('')
+          way.reset()
           onOpenChange(false)
         },
         onError: (error) => toast.error(getErrorMessage(error, t('settlement.credit.payoutFailed'))),
@@ -129,7 +134,7 @@ export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-sm:max-w-[calc(100vw-2rem)]">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto max-sm:max-w-[calc(100vw-2rem)]">
         <DialogHeader>
           <DialogTitle>{t('settlement.credit.payoutTitle')}</DialogTitle>
         </DialogHeader>
@@ -145,6 +150,7 @@ export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
             amount={shownAmount}
             onAmount={setAmount}
           />
+          <PayoutWayFields form={way} today={today} />
           <div className="space-y-1">
             <div className="flex items-center gap-1">
               <Label htmlFor={ids.reference} className={REQUIRED_LABEL_CLASS}>

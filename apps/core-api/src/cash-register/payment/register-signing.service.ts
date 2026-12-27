@@ -33,6 +33,7 @@ export type SigningOutcome =
 const SIGNING_INCLUDE = {
   register: true,
   tenders: true,
+  lines: true,
 } satisfies Prisma.CashMovementInclude;
 
 type PendingMovement = Prisma.CashMovementGetPayload<{
@@ -113,7 +114,7 @@ export class RegisterSigningService {
         transaction: await this.tse.finishTransaction(
           ref,
           movement.id,
-          tseAmounts(movement.tenders),
+          tseAmounts(movement.tenders, movement.lines),
         ),
       };
     } catch (error) {
@@ -210,7 +211,7 @@ export class RegisterSigningService {
     };
     const payments = await tx.payment.findMany({
       where: scope,
-      select: { invoice_id: true, bank_reopen_status: true },
+      select: { invoice_id: true, bank_reopen_status: true, amount: true },
     });
     await tx.payment.updateMany({
       where: scope,
@@ -221,7 +222,8 @@ export class RegisterSigningService {
         reversal_reason: movement.reason,
       },
     });
-    for (const payment of payments) {
+    // A reversed refund gives the credit back; the invoice stays as it is.
+    for (const payment of payments.filter((row) => row.amount.gt(0))) {
       await tx.invoice.updateMany({
         where: {
           id: payment.invoice_id,

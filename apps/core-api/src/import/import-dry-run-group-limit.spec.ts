@@ -86,6 +86,7 @@ describe('import dry-run group cap', () => {
       Buffer.from(serializeCsv(Object.values(mapping), rows), 'utf8'),
     );
     const prisma = {
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findMany: jest.fn().mockResolvedValue([]) },
     };

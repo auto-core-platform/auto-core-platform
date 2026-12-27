@@ -172,6 +172,64 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
     await teardownTestApp(app);
   });
 
+  it('WHEN the e-mail address changed without an answer THEN no reminder goes to the new one (AUT-4700)', async () => {
+    const email = `before-${tenantId}@example.test`;
+    const customer = await tenantPrisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        type: 'PRIVATE',
+        first_name: 'Carla',
+        last_name: 'Wechsel',
+        email,
+      },
+    });
+    const site = await tenantPrisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId, code: 'MAIN' },
+    });
+    const setId = await createSet(
+      tenantPrisma,
+      tenantId,
+      customer.id,
+      site.id,
+      'Winter Carla',
+    );
+    await request(app.getHttpServer())
+      .post(`/api/customers/${customer.id}/communication-events`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        controller_legal_entity_id: site.legal_entity_id,
+        channel: 'EMAIL',
+        purpose: 'SERVICE_REMINDER',
+        status: 'GRANTED',
+        basis: 'CONSENT',
+        source: 'PROFILE',
+        expected_revision: 0,
+        idempotency_key: `aut4700-${customer.id}`,
+        text_version: 'v1',
+        text_snapshot: 'Erinnerungen zum Reifenwechsel per E-Mail',
+      })
+      .expect(201);
+    const preview = async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/tyre-sets/due-for-swap/reminders/preview')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ tyreSetIds: [setId] })
+        .expect(200);
+      return res.body.sendableIds as string[];
+    };
+    const setEmail = (value: string) =>
+      tenantPrisma.customer.update({
+        where: { id: customer.id, tenant_id: tenantId },
+        data: { email: value },
+      });
+
+    expect(await preview()).toEqual([setId]);
+    await setEmail(`after-${tenantId}@example.test`);
+    expect(await preview()).toEqual([]);
+    await setEmail(email);
+    expect(await preview()).toEqual([setId]);
+  });
+
   it('previews without writing, and skips customers without consent and sets of another site or tenant', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/tyre-sets/due-for-swap/reminders/preview')

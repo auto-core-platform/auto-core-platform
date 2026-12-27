@@ -153,9 +153,11 @@ export class MechanicExecutionService {
         workshop_order: {
           include: {
             vehicle: true,
-            site: multiSite ? { select: { name: true } } : false,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
+            site: {
+              select: { timezone: true, ...(multiSite && { name: true }) },
+            },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -186,11 +188,7 @@ export class MechanicExecutionService {
           take: 1,
         },
       },
-      orderBy: [
-        { sequence: 'asc' },
-        { scheduled_date: 'asc' },
-        { createdAt: 'asc' },
-      ],
+      orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
     });
 
     const items = sortMechanicQueueItems(tasks.map(mapToMechanicQueueItem));
@@ -258,9 +256,14 @@ export class MechanicExecutionService {
         workshop_order: {
           include: {
             vehicle: true,
-            site: memberSiteIds.length > 1 ? { select: { name: true } } : false,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
+            site: {
+              select: {
+                timezone: true,
+                ...(memberSiteIds.length > 1 && { name: true }),
+              },
+            },
           },
         },
         bay: { select: { id: true, name: true } },
