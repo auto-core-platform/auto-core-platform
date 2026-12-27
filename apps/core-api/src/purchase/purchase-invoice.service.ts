@@ -815,6 +815,7 @@ export class PurchaseInvoiceService {
       id,
       dto.acknowledgeTotalDifference === true,
       dto.differences,
+      dto.roundToDocumentTotal === true,
     );
 
     return this.findOne(id);
@@ -897,23 +898,26 @@ export class PurchaseInvoiceService {
       documentTotal: source.document_total
         ? Number(source.document_total)
         : null,
-      items: source.lines.map((line) => ({
-        ...(line.purchase_order_item_id
-          ? { purchaseOrderItemId: line.purchase_order_item_id }
-          : {}),
-        description: line.description,
-        quantity: Number(line.quantity),
-        unitPrice: Number(line.unit_price),
-        // Legacy IG/RC lines may still carry a rate; the draft must satisfy the 0 % rule.
-        taxRate:
-          line.tax_code === PurchaseTaxCode.DOMESTIC
-            ? Number(line.tax_rate)
-            : 0,
-        taxCode: line.tax_code,
-        exportTaxRate:
-          line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
-        costType: line.cost_type,
-      })),
+      // The rounding line is added again when the copy is posted.
+      items: source.lines
+        .filter((line) => !line.is_rounding)
+        .map((line) => ({
+          ...(line.purchase_order_item_id
+            ? { purchaseOrderItemId: line.purchase_order_item_id }
+            : {}),
+          description: line.description,
+          quantity: Number(line.quantity),
+          unitPrice: Number(line.unit_price),
+          // Legacy IG/RC lines may still carry a rate; the draft must satisfy the 0 % rule.
+          taxRate:
+            line.tax_code === PurchaseTaxCode.DOMESTIC
+              ? Number(line.tax_rate)
+              : 0,
+          taxCode: line.tax_code,
+          exportTaxRate:
+            line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
+          costType: line.cost_type,
+        })),
     };
     return this.create(copy, { keepInvoiceDate: true });
   }

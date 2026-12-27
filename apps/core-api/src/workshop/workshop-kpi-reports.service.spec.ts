@@ -24,6 +24,7 @@ function serviceForEmployeeSchedules(
     effective_from: Date;
     days: typeof fullWorkWeek;
   }>,
+  role = 'ADMIN',
 ) {
   const prisma = {
     site: {
@@ -60,7 +61,7 @@ function serviceForEmployeeSchedules(
     prisma as never,
     {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
     } as never,
     { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as never,
   );
@@ -68,6 +69,24 @@ function serviceForEmployeeSchedules(
 }
 
 describe('WorkshopKpiReportsService', () => {
+  it('leaves out stock values for a sales member (AUT-3137)', async () => {
+    const { service, prisma } = serviceForEmployeeSchedules([], [], 'SALES');
+
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-31',
+        groupBy: 'week',
+      },
+      { mechanicDetail: false },
+    );
+
+    expect(report).not.toHaveProperty('parts_turnover');
+    expect(prisma.catalogItem.findMany).not.toHaveBeenCalled();
+    expect(JSON.stringify(report)).not.toMatch(/stock_value|issued_cost/);
+  });
+
   describe('parts turnover issues', () => {
     const tx = (
       itemId: string,
@@ -168,7 +187,7 @@ describe('WorkshopKpiReportsService', () => {
       );
 
       const bySku = new Map(
-        report.parts_turnover.slow_movers.map((row) => [row.sku, row]),
+        report.parts_turnover!.slow_movers.map((row) => [row.sku, row]),
       );
       expect(bySku.get('OLD')?.days_since_last_issue).toBe(364);
       expect(bySku.get('IDLE')?.days_since_last_issue).toBeNull();
@@ -1543,7 +1562,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       { mechanicDetail: true },
     );
 
-    expect(report.parts_turnover.slow_movers).toEqual([
+    expect(report.parts_turnover!.slow_movers).toEqual([
       expect.objectContaining({
         sku: 'OLD',
         days_since_last_issue: null,
@@ -1605,7 +1624,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       { mechanicDetail: true },
     );
 
-    expect(report.parts_turnover.slow_movers).toEqual([
+    expect(report.parts_turnover!.slow_movers).toEqual([
       expect.objectContaining({ sku: 'OLD', last_receipt_date: '2025-09-01' }),
     ]);
   });
@@ -1633,7 +1652,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       { mechanicDetail: true },
     );
 
-    expect(report.parts_turnover.slow_movers).toEqual([]);
+    expect(report.parts_turnover!.slow_movers).toEqual([]);
   });
 
   it('builds monthly KPIs and splits clocked time at the month boundary', async () => {

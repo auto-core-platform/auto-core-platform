@@ -1175,7 +1175,8 @@
         "net": "Netto",
         "tax": "USt",
         "gross": "Brutto",
-        "taxRateRow": "USt {{rate}} % auf {{net}}"
+        "taxRateRow": "USt {{rate}} % auf {{net}}",
+        "rounding": "Rundung"
       },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
@@ -1195,6 +1196,8 @@
       "summaryDifference": "Differenz",
       "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
       "postAnyway": "Trotzdem buchen",
+      "postRound": "Auf Belegbetrag runden",
+      "postRoundDescription": "Die Summe weicht um {{difference}} vom Beleg ab. ACP ergänzt eine Rundungszeile.",
       "dateBlocked": "Ungültiges Datum korrigieren",
       "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
