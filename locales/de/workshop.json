@@ -4872,7 +4872,10 @@
       "ARRIVED": "Da, Fach {{bin}}",
       "NOTHING_ARRIVED": "Abgeschlossen, nichts angekommen",
       "REJECTED": "Abgelehnt",
-      "CANCELLED": "Storniert"
+      "CANCELLED": "Storniert",
+      "PARTLY_ARRIVED": "Teilweise da, Fach {{bin}}",
+      "CLARIFICATION": "In Klärung",
+      "RETURNING": "Geht zurück nach {{site}}"
     }
   }
 }

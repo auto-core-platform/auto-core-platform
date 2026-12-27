@@ -4872,7 +4872,10 @@
       "ARRIVED": "Arrived, bin {{bin}}",
       "NOTHING_ARRIVED": "Closed, nothing arrived",
       "REJECTED": "Rejected",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled",
+      "PARTLY_ARRIVED": "Partly arrived, bin {{bin}}",
+      "CLARIFICATION": "Being clarified",
+      "RETURNING": "Going back to {{site}}"
     }
   }
 }

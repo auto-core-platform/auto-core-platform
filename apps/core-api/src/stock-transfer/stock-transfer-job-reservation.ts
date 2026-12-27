@@ -7,6 +7,7 @@ import {
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
+import { isWholeNumberUnit } from '../inventory/stock-quantity-unit.js';
 import { findLineReservations } from '../parts-requisition/parts-requisition-lifecycle.queries.js';
 import { lineAllocationRoom } from '../parts-requisition/parts-requisition-lifecycle.validation.js';
 import {
@@ -94,12 +95,18 @@ async function findBinStock(
       catalog_item_id: movement.catalogItemId,
       location_id: movement.locationId,
     },
-    select: { id: true, quantity_on_hand: true, quantity_reserved: true },
+    select: {
+      id: true,
+      quantity_on_hand: true,
+      quantity_reserved: true,
+      catalog_item: { select: { unit: true } },
+    },
   });
   return stock
     ? {
         id: stock.id,
         free: stock.quantity_on_hand.sub(stock.quantity_reserved),
+        wholeUnits: isWholeNumberUnit(stock.catalog_item.unit),
       }
     : null;
 }
@@ -130,7 +137,7 @@ async function reserveMovement(
   for (const line of lines) {
     const stock = await findBinStock(tx, tenantId, job.siteId, movement);
     if (!stock) break;
-    const quantity = Decimal.min(
+    const open = Decimal.min(
       new Decimal(movement.quantity).sub(reserved),
       lineAllocationRoom(
         line.quantity,
@@ -138,6 +145,8 @@ async function reserveMovement(
       ),
       stock.free,
     );
+    // A fraction of a piece stays free: the reservation must never block the receipt.
+    const quantity = stock.wholeUnits ? open.floor() : open;
     if (quantity.lte(0)) continue;
     await atp.reserveOnHand(
       { stockId: stock.id, quantity, siteId: job.siteId },

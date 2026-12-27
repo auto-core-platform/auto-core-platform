@@ -2123,6 +2123,21 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       expect((await reservedAtGraz()).reserved).toBe(2);
     });
 
+    it('WHEN the order needs a fraction of a piece THEN the receipt succeeds and only whole pieces are reserved', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(1.5);
+      const shipment = await shipForOrder(order.id, 2);
+
+      const res = await receive(shipment, 2).expect(200);
+
+      expect(res.body.jobReservation).toMatchObject({ reservedQty: '1' });
+      expect(await reservedAtGraz()).toEqual({
+        onHand: 2,
+        reserved: 1,
+        slices: [1],
+      });
+    });
+
     it.each(['CANCELLED', 'INVOICED'] as const)(
       'WHEN the order is %s at receive THEN nothing is reserved and the answer says so',
       async (status) => {

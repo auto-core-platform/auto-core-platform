@@ -30,7 +30,18 @@ const transfer = (status: string, receivedQty = '0', toBinCode: string | null = 
   status,
   fromSiteName: 'Wien',
   neededBy: '2026-12-15',
-  lines: [{ receivedQty, toBinCode }],
+  lines: [line({ shippedQty: '2', receivedQty, toBinCode })],
+})
+
+const line = (values: Record<string, string | null>) => ({
+  shippedQty: '0',
+  receivedQty: '0',
+  returnedQty: '0',
+  returningQty: '0',
+  missingQty: '0',
+  lostQty: '0',
+  toBinCode: null,
+  ...values,
 })
 
 const renderCard = () =>
@@ -69,6 +80,21 @@ describe('OrderStockTransfers (AUT-3546)', () => {
     renderCard()
 
     expect(screen.getByText(de.orderTransfers.status.NOTHING_ARRIVED)).toBeInTheDocument()
+  })
+
+  const inBin = line({ shippedQty: '2', receivedQty: '2', toBinCode: 'A01' })
+  it.each([
+    ['all reported as not arrived', 'SHIPPED', [line({ shippedQty: '2', missingQty: '2' })], 'In Klärung'],
+    ['all on the way back', 'SHIPPED', [line({ shippedQty: '2', returningQty: '2' })], 'Geht zurück nach Wien'],
+    ['one of two lines received', 'SHIPPED', [inBin, line({ shippedQty: '1' })], 'Teilweise da, Fach A01'],
+    ['received, rest not arrived', 'SHIPPED', [inBin, line({ shippedQty: '1', missingQty: '1' })], 'Teilweise da, Fach A01 · In Klärung'],
+    ['one travelling, one missing', 'SHIPPED', [line({ shippedQty: '1' }), line({ shippedQty: '1', missingQty: '1' })], 'Unterwegs aus Wien · In Klärung'],
+    ['completed with a loss', 'COMPLETED', [inBin, line({ shippedQty: '1', lostQty: '1' })], 'Teilweise da, Fach A01'],
+  ])('WHEN %s THEN the status says so', (_case, status, lines, text) => {
+    mocks.query = { data: [{ ...transfer(status), lines }] }
+    renderCard()
+
+    expect(screen.getByText(text)).toBeInTheDocument()
   })
 
   it('WHEN the order has no transfer THEN nothing is shown', () => {
