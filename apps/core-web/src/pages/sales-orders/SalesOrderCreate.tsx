@@ -441,6 +441,7 @@ export function SalesOrderLinesCard({
     initialSkus,
     siteId,
     storedItems: picks?.storedItems,
+    orderId,
     searchRef,
   })
 

@@ -17541,10 +17541,17 @@ export interface components {
             inactive: boolean;
             similar: components["schemas"]["SimilarSkuItemDto"][];
         };
+        InventorySiteItemSalesHoldDto: {
+            order_id: string;
+            order_number: string;
+            quantity: number;
+        };
         InventorySiteItemStockDto: {
             catalog_item_id: string;
             /** @description Available quantity at the requested site (staging/transit excluded); 0 when none */
             quantity_available: number;
+            /** @description Sales orders holding the part at the requested site */
+            sales_holds: components["schemas"]["InventorySiteItemSalesHoldDto"][];
         };
         CappedListCountResponseDto: {
             count: number;
@@ -24449,6 +24456,8 @@ export interface components {
              * @example 0.000
              */
             picked_quantity?: string;
+            /** @description AUT-3363: held on a bin for this line, not yet set aside */
+            reserved_quantity?: string;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;

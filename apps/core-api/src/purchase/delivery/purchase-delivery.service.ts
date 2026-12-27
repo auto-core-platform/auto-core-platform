@@ -153,6 +153,7 @@ export class PurchaseDeliveryService {
     const sorted = [...dto.orders].sort((a, b) =>
       a.orderId.localeCompare(b.orderId),
     );
+    await this.receiptService.lockReceiptsInTransaction(tx, sorted);
     for (const { orderId, items } of sorted) {
       const receipt = await this.receiptService.receiveItemsInTransaction(
         tx,

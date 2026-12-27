@@ -77,6 +77,9 @@ describe('InvoiceFinalizationService', () => {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
     },
+    salesOrderItemReservation: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     salesOrderItemPick: {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
@@ -84,6 +87,7 @@ describe('InvoiceFinalizationService', () => {
   };
 
   const inventoryValuationService = {
+    lockForCostDecision: jest.fn().mockResolvedValue(undefined),
     prepareAndLockBatch: jest.fn().mockResolvedValue({
       stampedCostBasisByIndex: [],
       commit: jest.fn().mockResolvedValue(undefined),

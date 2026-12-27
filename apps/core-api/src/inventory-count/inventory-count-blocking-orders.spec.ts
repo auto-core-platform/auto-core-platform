@@ -8,12 +8,15 @@ import Decimal = Prisma.Decimal;
 describe('loadBlockingOrders (AUT-3152)', () => {
   const access = { tenantId: 'tenant-1', siteId: 'site-1' };
 
-  function db(picks: unknown[] = []) {
+  function db(picks: unknown[] = [], reserved: unknown[] = []) {
     const findReservations = jest.fn((_args: unknown) => Promise.resolve([]));
     const findPicks = jest.fn((_args: unknown) => Promise.resolve(picks));
     const prisma = {
       partsReservation: { findMany: findReservations },
       salesOrderItemPick: { findMany: findPicks },
+      salesOrderItemReservation: {
+        findMany: jest.fn((_args: unknown) => Promise.resolve(reserved)),
+      },
     } as unknown as PrismaService;
     return { prisma, findReservations, findPicks };
   }
@@ -49,6 +52,34 @@ describe('loadBlockingOrders (AUT-3152)', () => {
     expect(findPicks.mock.calls[0][0]).toMatchObject({
       where: { tenant_id: 'tenant-1', site_id: 'site-1' },
     });
+  });
+
+  it('names the confirmed sales order that reserves stock of the bin (AUT-3363)', async () => {
+    const { prisma } = db(
+      [],
+      [
+        {
+          catalog_item_id: 'item-1',
+          location_id: 'bin-1',
+          quantity: new Decimal(1),
+          sales_order_item: {
+            sales_order: { id: 'so-2', order_number: 'SO-2' },
+          },
+        },
+      ],
+    );
+    const line = { itemId: 'item-1', locationId: 'bin-1' };
+
+    const ordersOf = await loadBlockingOrders(prisma, access, [line]);
+
+    expect(ordersOf(line)).toEqual([
+      {
+        kind: 'SALES',
+        orderId: 'so-2',
+        orderNumber: 'SO-2',
+        quantity: new Decimal(1),
+      },
+    ]);
   });
 
   it('sums the open sales pick quantity per order and skips released picks', async () => {
