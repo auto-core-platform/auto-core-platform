@@ -313,6 +313,11 @@
       }
     },
     "detail": {
+      "lineRemoved": "Position entfernt",
+      "undoRemove": "Rückgängig",
+      "removePickedTitle": "Kommissionierte Position entfernen?",
+      "removePickedHint": "{{quantity}} kommissioniert: geht zurück ins Fach.",
+      "removePickedConfirm": "Entfernen",
       "shortage": {
         "title": "Teile fehlen",
         "line": "{{part}}: {{required}} benötigt, {{available}} verfügbar"
