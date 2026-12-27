@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Customer } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { PayerBlockNotice } from '@/components/workshop/PayerBlockNotice'
+import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import type { PayerBlock } from '@/features/workshop/use-payer-block'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 
@@ -13,7 +14,10 @@ export function SalesOrderCreatePayerBlock({ customer, block }: { customer: Cust
 
   return (
     <div className="mt-4 space-y-2">
-      <PayerBlockNotice block={block} />
+      {/* The notice reads the workshop texts, which the sales route does not load. */}
+      <LazyNamespaceContentGate namespaces={['workshop']}>
+        <PayerBlockNotice block={block} />
+      </LazyNamespaceContentGate>
       {block.otherPayer?.id !== customer.id && (
         <Button
           type="button"
