@@ -142,6 +142,16 @@ function contactChoiceFields(p: {
   }
 }
 
+function SaveButton({ pending, disabled }: { pending: boolean; disabled: boolean }) {
+  const { t } = useTranslation('common')
+  return (
+    <Button type="submit" className="max-sm:min-h-11" disabled={disabled}>
+      {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+      {pending ? t('documentSave.saving') : t('actions.save')}
+    </Button>
+  )
+}
+
 export function RecordPickerlContactDialog({
   vehicleId,
   plate,
@@ -156,11 +166,10 @@ export function RecordPickerlContactDialog({
   const [revokeConsent, setRevokeConsent] = useState(false)
   const [grantConsent, setGrantConsent] = useState(false)
   const history = usePickerlContacts(vehicleId)
-  const followUp = useFollowUpDraft(history.data?.open_follow_up_on)
+  const followUp = useFollowUpDraft(history.data)
 
   const recordMutation = useRecordPickerlContact()
   const needsConsentReason = requiresConsentReason(channel, phoneConsentAllowed || grantConsent)
-  const saveLabel = recordMutation.isPending ? t('common:documentSave.saving') : t('common:actions.save')
   const canSubmit = !recordMutation.isPending && (!needsConsentReason || Boolean(noConsentReason))
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -262,11 +271,7 @@ export function RecordPickerlContactDialog({
               onCheckedChange={setRevokeConsent}
             />
 
-            <PickerlContactHistory
-              entries={history.data?.data ?? []}
-              isLoading={history.isLoading}
-              isError={history.isError}
-            />
+            <PickerlContactHistory history={history} />
 
           </div>
 
@@ -279,10 +284,7 @@ export function RecordPickerlContactDialog({
             >
               {t('common:actions.cancel')}
             </Button>
-            <Button type="submit" className="max-sm:min-h-11" disabled={!canSubmit}>
-              {recordMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {saveLabel}
-            </Button>
+            <SaveButton pending={recordMutation.isPending} disabled={!canSubmit} />
           </DialogFooter>
         </form>
       </DialogContent>

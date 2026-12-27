@@ -94,10 +94,7 @@ export class VehiclePickerlDueService {
         : query.contacted === 'declined'
           ? 'DECLINED'
           : null;
-    const formerKeeperLogIds =
-      query.contacted || query.followUp === 'due'
-        ? await this.persistence.findPickerlFormerKeeperLogIds(scope.tenantId)
-        : undefined;
+    const formerKeeperLogIds = await this.findFormerKeeperLogIds(query, scope);
     const contactedOutcomeMatches = outcome
       ? await this.persistence.findPickerlLatestOutcomeMatches(
           scope.tenantId,
@@ -147,6 +144,17 @@ export class VehiclePickerlDueService {
     );
     const rows = await this.enrichDueRows(ranked.ids, query, scope, today);
     return { rows, total: ranked.total };
+  }
+
+  /** Only the contact filters read contact logs. */
+  private async findFormerKeeperLogIds(
+    query: VehiclePickerlQuery,
+    scope: VehiclePickerlScope,
+  ): Promise<string[] | undefined> {
+    if (!query.contacted && query.followUp !== 'due') {
+      return undefined;
+    }
+    return this.persistence.findPickerlFormerKeeperLogIds(scope.tenantId);
   }
 
   /** Vehicles whose site may call the keeper: ledger candidates, checked by the consent rules. */

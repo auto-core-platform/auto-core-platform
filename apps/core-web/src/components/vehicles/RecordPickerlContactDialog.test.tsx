@@ -155,7 +155,9 @@ describe('RecordPickerlContactDialog history and open follow-up (AUT-3671)', () 
   it('says so when there is no contact yet', () => {
     history.current = loaded([], null)
     renderDialog(true)
-    expect(screen.getByText('Noch kein Eintrag.')).toBeTruthy()
+    const region = screen.getByRole('region', { name: 'Verlauf' })
+    expect(region.textContent).toBe('VerlaufNoch kein Eintrag.')
+    expect(followUpInput().value).toBe('')
   })
 
   it('shows an alert when the history cannot be loaded and still saves', async () => {

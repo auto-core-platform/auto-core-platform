@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { HistorySection } from '@/components/follow-up/HistorySection'
 import type { components } from '@/api/generated/openapi'
+import type { usePickerlContacts } from '@/api/vehicles'
+import { formatDate, formatDateTime } from '@/lib/format'
 
 type PickerlContactEntry = components['schemas']['PickerlContactHistoryEntryDto']
 
@@ -26,34 +28,16 @@ function HistoryEntry({ entry }: { entry: PickerlContactEntry }) {
 
 /** Earlier Pickerl contacts with the current keeper, newest first (AUT-3671). */
 export function PickerlContactHistory({
-  entries,
-  isLoading,
-  isError,
+  history,
 }: {
-  entries: PickerlContactEntry[]
-  isLoading: boolean
-  isError: boolean
+  history: Pick<ReturnType<typeof usePickerlContacts>, 'data' | 'isLoading' | 'isError'>
 }) {
-  const { t } = useTranslation('vehicles')
+  const entries = history.data?.data ?? []
   return (
-    <section aria-label={t('followUp.history.title')} className="space-y-2">
-      <h3 className="text-sm font-medium">{t('followUp.history.title')}</h3>
-      {isLoading ? <p className="text-sm text-muted-foreground">{t('followUp.history.loading')}</p> : null}
-      {isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('followUp.history.error')}
-        </p>
-      ) : null}
-      {!isLoading && !isError && entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('followUp.history.empty')}</p>
-      ) : null}
-      {entries.length > 0 ? (
-        <ul className="space-y-2">
-          {entries.map((entry) => (
-            <HistoryEntry key={entry.id} entry={entry} />
-          ))}
-        </ul>
-      ) : null}
-    </section>
+    <HistorySection isLoading={history.isLoading} isError={history.isError} count={entries.length}>
+      {entries.map((entry) => (
+        <HistoryEntry key={entry.id} entry={entry} />
+      ))}
+    </HistorySection>
   )
 }
