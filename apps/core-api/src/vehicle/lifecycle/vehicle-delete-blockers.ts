@@ -62,6 +62,8 @@ function probes(
         probe(tx.vehicleMedia),
         probe(tx.vehicleListing),
         probe(tx.staffTask),
+        probe(tx.pickerlContactLog),
+        probe(tx.vehicleArrivalCheck),
       ],
     ],
   ];

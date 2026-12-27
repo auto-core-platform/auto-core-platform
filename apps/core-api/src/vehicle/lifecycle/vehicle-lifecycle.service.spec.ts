@@ -35,6 +35,8 @@ const BLOCKER_MODELS = [
   'vehicleMedia',
   'vehicleListing',
   'staffTask',
+  'pickerlContactLog',
+  'vehicleArrivalCheck',
 ] as const;
 
 type Mock = jest.Mock<(args?: unknown) => Promise<unknown>>;
@@ -56,6 +58,7 @@ function build(role: string | null = 'CUSTOMER', updated = 1) {
     },
     registrationDocumentIntake: { findMany: mock([]) },
     externalIdMapping: { deleteMany: mock({ count: 0 }) },
+    pickerlHiddenVehicle: { deleteMany: mock({ count: 0 }) },
     vehicleParty: { findFirst: mock(null), deleteMany: mock({ count: 1 }) },
   };
   const prisma = {
@@ -144,6 +147,9 @@ describe('VehicleLifecycleService (AUT-3642)', () => {
     expect(tx.vehicleParty.deleteMany).toHaveBeenCalledWith({
       where: { tenant_id: TENANT, vehicle_id: ID },
     });
+    expect(tx.pickerlHiddenVehicle.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT, vehicle_id: ID },
+    });
     expect(tx.vehicle.delete).toHaveBeenCalledWith({
       where: { id: ID, tenant_id: TENANT },
     });
@@ -154,6 +160,8 @@ describe('VehicleLifecycleService (AUT-3642)', () => {
     ['workshopOrder', 'VEHICLE_DELETE_HAS_ORDERS'],
     ['tyreSet', 'VEHICLE_DELETE_HAS_TYRES'],
     ['vehicleNotice', 'VEHICLE_DELETE_HAS_HISTORY'],
+    ['pickerlContactLog', 'VEHICLE_DELETE_HAS_HISTORY'],
+    ['vehicleArrivalCheck', 'VEHICLE_DELETE_HAS_HISTORY'],
   ] as const)('keeps a vehicle with a %s (%s)', async (model, code) => {
     const { service, tx } = build();
     tx[model].findFirst.mockResolvedValue({ id: 'ref-1' });

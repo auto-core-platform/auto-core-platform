@@ -103,6 +103,10 @@ export class VehicleLifecycleService {
           entity_id: id,
         },
       });
+      // Explicitly, not by cascade: only then the audit log records the removed Pickerl hide.
+      await tx.pickerlHiddenVehicle.deleteMany({
+        where: { tenant_id: tenantId, vehicle_id: id },
+      });
       await tx.vehicleParty.deleteMany({
         where: { tenant_id: tenantId, vehicle_id: id },
       });

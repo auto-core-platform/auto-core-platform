@@ -53,7 +53,7 @@ export function gewaehrleistungDueWhere(
     ...(standWhere ? { AND: [standWhere] } : {}),
     tenant_id: tenantId,
     site_id: { in: [...siteIds] },
-    vehicle: { is: { tenant_id: tenantId } },
+    vehicle: { is: { tenant_id: tenantId, decommissioned_at: null } },
     customer: { is: { tenant_id: tenantId } },
     status: 'INVOICED',
     buyer_is_consumer: true,
