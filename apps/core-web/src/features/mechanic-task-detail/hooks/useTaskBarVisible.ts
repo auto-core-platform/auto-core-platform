@@ -37,13 +37,17 @@ function useTextEntryFocused() {
 
   useEffect(() => {
     let pressed = false
-    const update = () => setFocused(Boolean(document.activeElement?.matches(TEXT_ENTRY_SELECTOR)))
-    // focusout fires before the next element has focus. A bar that returns mid-press would take over the
-    // release and swallow the tap on the control under it, so it waits for the press to end.
+    const isTyping = () => Boolean(document.activeElement?.matches(TEXT_ENTRY_SELECTOR))
+    // A bar that returns mid-press would take over the release and swallow the tap on the control under it
+    // (the pressed button takes the focus itself). So it leaves at once, but returns only after the press.
     const later = () => {
       window.setTimeout(() => {
-        if (!pressed) update()
+        if (!pressed) setFocused(isTyping())
       }, 0)
+    }
+    const focusIn = () => {
+      if (isTyping()) setFocused(true)
+      else later()
     }
     const press = () => {
       pressed = true
@@ -53,7 +57,7 @@ function useTextEntryFocused() {
       later()
     }
     const listeners = [
-      ['focusin', update],
+      ['focusin', focusIn],
       ['focusout', later],
       ['pointerdown', press],
       ['pointerup', release],

@@ -57,6 +57,7 @@ function renderBar(state: Partial<TaskHeaderActionState> = {}, isDone = false) {
     <>
       <div data-task-bar-anchor="" />
       <textarea aria-label="notes" />
+      <button type="button">other</button>
       <TaskStickyBar task={task} isDone={isDone} actionState={{ ...running, ...state }} actionHandlers={handlers} />
     </>,
   )
@@ -105,7 +106,7 @@ describe('TaskStickyBar (AUT-3211)', () => {
     renderBar({}, true)
     report(0)
     expect(bar()).toHaveTextContent('W-1AB')
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: /W-1AB/ })).toBeNull()
   })
 
   it('makes room while a text field has focus', () => {
@@ -123,22 +124,36 @@ describe('TaskStickyBar (AUT-3211)', () => {
     vi.useRealTimers()
   })
 
-  it('stays away until the press that left the text field is released', () => {
+  it('stays away until the press on a button that takes the focus from a field is released', () => {
     vi.useFakeTimers()
     renderBar()
     report(0)
     const notes = screen.getByRole('textbox', { name: 'notes' })
+    const other = screen.getByRole('button', { name: 'other' })
     act(() => notes.focus())
+    // Mouse: the button takes the focus while the pointer is still down.
     act(() => {
-      fireEvent.pointerDown(document.body)
-      notes.blur()
-      vi.runAllTimers()
+      fireEvent.pointerDown(other)
+      other.focus()
     })
     expect(bar()).toBeNull()
+    act(() => void vi.runAllTimers())
+    expect(bar()).toBeNull()
     act(() => {
-      fireEvent.pointerUp(document.body)
+      fireEvent.pointerUp(other)
       vi.runAllTimers()
     })
+    expect(bar()).not.toBeNull()
+
+    // Touch: the pointer is already up when the focus moves, and the click still follows.
+    act(() => notes.focus())
+    act(() => {
+      fireEvent.pointerDown(other)
+      fireEvent.pointerUp(other)
+      other.focus()
+    })
+    expect(bar()).toBeNull()
+    act(() => void vi.runAllTimers())
     expect(bar()).not.toBeNull()
     vi.useRealTimers()
   })
