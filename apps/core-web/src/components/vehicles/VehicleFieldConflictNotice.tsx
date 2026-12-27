@@ -53,14 +53,18 @@ export function VehicleFieldConflictNotice({ conflict }: { conflict: VehicleConf
             ? localized(LABELLED[field] as (typeof REGULATORY_LABELS)[keyof typeof REGULATORY_LABELS])
             : t(LABELLED[field] as (typeof DIALOG_LABEL_KEYS)[keyof typeof DIALOG_LABEL_KEYS])
 
-    const text = (field: VehicleEditField, value: unknown) => {
-        if (value === null || value === undefined || value === '') return '—'
-        if (typeof value === 'boolean') return t(value ? 'dialog.conflict.yes' : 'dialog.conflict.no')
-        if (field === 'first_registration_date') return formatIsoDateOnlyLocalized(String(value).slice(0, 10), i18n.language)
+    const choiceText = (field: VehicleEditField, value: unknown) => {
         if (field === 'vehicle_type' && isVehicleType(value)) return tCommon(`vehicleType.${value}`)
         if (field === 'fuel_type' && isFuelType(value)) return tCommon(`fuelType.${value}`)
         const nova = field === 'nova_class' ? VEHICLE_NOVA_CLASS_OPTIONS.find((option) => option.value === value) : undefined
         return nova ? localized(nova.copy) : String(value)
+    }
+
+    const text = (field: VehicleEditField, value: unknown) => {
+        if (value === null || value === undefined || value === '') return '—'
+        if (typeof value === 'boolean') return t(value ? 'dialog.conflict.yes' : 'dialog.conflict.no')
+        if (field === 'first_registration_date') return formatIsoDateOnlyLocalized(String(value).slice(0, 10), i18n.language)
+        return choiceText(field, value)
     }
     const values = ({ field, mine, theirs }: VehicleFieldConflict) =>
         field === 'customer_id'

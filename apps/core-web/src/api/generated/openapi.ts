@@ -26306,14 +26306,14 @@ export interface components {
             vat_id?: string | null;
         };
         WorkshopVehicleSummaryDto: {
+            vehicle_type?: string | null;
+            fuel_type?: string | null;
             id: string;
             make: string;
             model: string;
             year: number;
             vin?: string | null;
             plate?: string | null;
-            vehicle_type?: string | null;
-            fuel_type?: string | null;
         };
         /** @enum {string} */
         InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";

@@ -82119,6 +82119,14 @@
       "WorkshopVehicleSummaryDto": {
         "type": "object",
         "properties": {
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -82136,14 +82144,6 @@
             "nullable": true
           },
           "plate": {
-            "type": "string",
-            "nullable": true
-          },
-          "vehicle_type": {
-            "type": "string",
-            "nullable": true
-          },
-          "fuel_type": {
             "type": "string",
             "nullable": true
           }

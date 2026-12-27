@@ -9,7 +9,7 @@ export const VEHICLE_TYPE_VALUES = [
   'TRAILER',
 ] as const;
 
-export type VehicleType = (typeof VEHICLE_TYPE_VALUES)[number];
+type VehicleType = (typeof VEHICLE_TYPE_VALUES)[number];
 
 export const VEHICLE_TYPE_INVALID = 'VEHICLE_TYPE_INVALID';
 export const VEHICLE_POWER_KW_OUT_OF_RANGE = 'VEHICLE_POWER_KW_OUT_OF_RANGE';
