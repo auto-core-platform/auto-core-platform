@@ -185,7 +185,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
     updateInvoiceMutation,
   })
   const refusePreview = React.useCallback(() => toast.error(t("invoices.draft.previewUnsaved")), [t])
-  const preview = useInvoiceDraftPreview(autosave.saveNow, refusePreview)
+  const preview = useInvoiceDraftPreview(invoiceId, autosave.saveNow, refusePreview)
   const partSearch = useInvoicePartSearch(
     editor.updateItem,
     editor.items,
@@ -271,7 +271,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         <InvoiceDraftTotals invoice={draft.invoice} totals={editor.totals} />
       </DraftEditorFrame>
 
-      <InvoicePreviewDialog invoiceId={draft.invoice.id} open={preview.open} onClose={preview.close} />
+      <InvoicePreviewDialog {...preview.dialogProps} />
 
       <InvoiceFinalizeDialog
         open={finalize.open}

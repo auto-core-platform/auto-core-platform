@@ -1,7 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
 
 /** Opens the preview of a draft only after `save` stored it; `onRefused` runs when it could not. */
-export function useInvoiceDraftPreview(save: () => Promise<boolean>, onRefused?: () => void) {
+export function useInvoiceDraftPreview(
+  invoiceId: string | null | undefined,
+  save: () => Promise<boolean>,
+  onRefused?: () => void,
+) {
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
@@ -21,5 +25,5 @@ export function useInvoiceDraftPreview(save: () => Promise<boolean>, onRefused?:
 
   const close = useCallback(() => setOpen(false), [])
 
-  return { open, saving, openPreview, close }
+  return { saving, openPreview, dialogProps: { invoiceId: invoiceId ?? '', open, onClose: close } }
 }
