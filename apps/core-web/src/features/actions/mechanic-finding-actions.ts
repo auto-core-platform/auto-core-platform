@@ -1,7 +1,8 @@
-import { ListPlus } from 'lucide-react'
+import { FileCheck2, ListPlus, X } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { sanitizeActionIdSegment } from './work-order-row-actions'
 
 /** One finding's proposed lines (`proposalId`), or all open findings of the order (`null`, from Cmd+K). */
 export type MechanicFindingAdoptRecord = { proposalId: string | null; adoptable: boolean }
@@ -22,4 +23,62 @@ export function createMechanicFindingAdoptAction(
     whenUnavailable: 'disable',
     run: (record, context) => context.adopt(record.proposalId),
   }
+}
+
+/** One open finding (`proposalId`); from Cmd+K with several open ones, `choices` become the sub-entries. */
+export type MechanicFindingAnswerRecord = {
+  proposalId: string
+  blocked: boolean
+  choices: Array<{ proposalId: string; label: string; blocked: boolean }>
+}
+
+export type MechanicFindingAnswerContext = {
+  accept: (proposalId: string) => void | Promise<void>
+  reject: (proposalId: string) => void
+}
+
+type AnswerDefinition = EntityActionDefinition<MechanicFindingAnswerRecord, MechanicFindingAnswerContext>
+
+const answerChildren =
+  (answer: keyof MechanicFindingAnswerContext, parentId: string, gated: boolean) =>
+  (record: MechanicFindingAnswerRecord) =>
+    record.choices
+      .filter((choice) => !gated || !choice.blocked)
+      .map((choice) => ({
+        id: `${parentId}.${sanitizeActionIdSegment(choice.proposalId)}`,
+        label: choice.label,
+        run: (_record: MechanicFindingAnswerRecord, context: MechanicFindingAnswerContext) =>
+          context[answer](choice.proposalId),
+      }))
+
+/**
+ * `workshopFinding.accept` / `.reject`: the advisor's answer to an open finding, with the rights of agent supervision.
+ * `withChoices` is the Cmd+K form for several open findings; the page buttons use the plain form.
+ */
+export function createMechanicFindingAnswerActions(
+  labels: { accept: string; reject: string },
+  withChoices = false,
+): [accept: AnswerDefinition, reject: AnswerDefinition] {
+  const accept: AnswerDefinition = {
+    id: ENTITY_ACTION_IDS.workshopFindingAccept,
+    kind: 'run',
+    label: labels.accept,
+    icon: FileCheck2,
+    isAllowed: (access) => can(access, 'agent.proposal.approve'),
+    isEnabled: (record) => !record.blocked,
+    whenUnavailable: 'disable',
+    run: (record, context) => context.accept(record.proposalId),
+    ...(withChoices ? { children: answerChildren('accept', ENTITY_ACTION_IDS.workshopFindingAccept, true) } : {}),
+  }
+  const reject: AnswerDefinition = {
+    id: ENTITY_ACTION_IDS.workshopFindingReject,
+    kind: 'run',
+    label: labels.reject,
+    icon: X,
+    isAllowed: (access) => can(access, 'agent.proposal.reject'),
+    isEnabled: () => true,
+    run: (record, context) => context.reject(record.proposalId),
+    ...(withChoices ? { children: answerChildren('reject', ENTITY_ACTION_IDS.workshopFindingReject, false) } : {}),
+  }
+  return [accept, reject]
 }

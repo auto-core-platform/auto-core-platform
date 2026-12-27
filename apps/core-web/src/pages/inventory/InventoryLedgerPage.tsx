@@ -13,6 +13,8 @@ import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInven
 import { InventoryOtherSitesCard } from '@/components/inventory/InventoryOtherSitesCard'
 import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
+import { InventoryCostSummaryFields } from '@/components/inventory/InventoryCostSummaryFields'
+import { InventoryLifecycleActions } from '@/components/inventory/InventoryLifecycleActions'
 import { resolveInventoryListReturn } from '@/features/inventory/inventory-list-return'
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { Button } from '@/components/ui/button'
@@ -25,6 +27,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { canCreateStockTransfer, canMoveStock } from '@/features/actions/action-role-predicates'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
+import { PartLabelDialog, type PartLabelRequest } from '@/features/labels/PartLabelDialog'
 
 type LedgerItem = NonNullable<ReturnType<typeof useInventoryItem>['data']> | NonNullable<ReturnType<typeof useInventoryItemBySku>['data']>
 
@@ -37,6 +40,7 @@ function InventoryLedgerHeaderActions({
   onAdjust,
   onMove,
   onEdit,
+  onPrintLabel,
 }: {
   canManage: boolean
   canMove: boolean
@@ -46,12 +50,14 @@ function InventoryLedgerHeaderActions({
   onAdjust: () => void
   onMove: () => void
   onEdit: () => void
+  onPrintLabel: () => void
 }) {
   const { t } = useTranslation('inventory')
-  if ((!canManage && !canMove) || !item) return null
+  if (!item) return null
 
   return (
-    <div className="grid grid-flow-col auto-cols-fr gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+      <div className="grid grid-flow-col auto-cols-fr gap-2 empty:hidden sm:contents">
       {canManage ? (
         <>
       <Button
@@ -96,6 +102,16 @@ function InventoryLedgerHeaderActions({
         {t('actions.edit')}
       </Button>
       ) : null}
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="max-sm:min-h-11 max-sm:px-2"
+        data-action-id={ENTITY_ACTION_IDS.inventoryItemPrintLabel}
+        onClick={onPrintLabel}
+      >
+        {t('labels.print')}
+      </Button>
     </div>
   )
 }
@@ -116,6 +132,7 @@ function InventoryItemInfoColumn({
           variant="expanded"
           className="h-full flex flex-col"
           contentClassName="flex-1"
+          costInfo={<InventoryCostSummaryFields item={item} />}
         />
       </motion.div>
     )
@@ -146,6 +163,7 @@ function InventoryLedgerDialogs({
   onAdjustOpenChange,
   editOpen,
   onEditOpenChange,
+  onPrintLabel,
 }: {
   itemId: string
   item: LedgerItem | null
@@ -159,12 +177,13 @@ function InventoryLedgerDialogs({
   onAdjustOpenChange: (open: boolean) => void
   editOpen: boolean
   onEditOpenChange: (open: boolean) => void
+  onPrintLabel: (request: PartLabelRequest) => void
 }) {
   if (!item || !canManage) return null
 
   return (
     <>
-      <ReceiveInventoryStockDialog itemId={itemId} open={receiveOpen} defaultQuantity={receiveQuantity} creditNoteId={returnCreditNoteId} onOpenChange={onReceiveOpenChange} />
+      <ReceiveInventoryStockDialog itemId={itemId} open={receiveOpen} defaultQuantity={receiveQuantity} creditNoteId={returnCreditNoteId} onOpenChange={onReceiveOpenChange} onPrintLabel={onPrintLabel} />
       <AdjustInventoryStockDialog itemId={itemId} open={adjustOpen} onOpenChange={onAdjustOpenChange} />
       {detailItem ? (
         <EditInventoryItemDialog item={detailItem} open={editOpen} onOpenChange={onEditOpenChange} />
@@ -222,24 +241,34 @@ function useInventoryLedgerData(itemId: string) {
   }
 }
 
-// Cmd+K parity: "Umlagern" for the open article, without a checked list row.
-function useMovePaletteEntry(enabled: boolean, onMove: () => void) {
+// Cmd+K parity: "Umlagern" and "Etikett drucken" for the open article, without a checked list row.
+function useArticlePaletteEntries(hasItem: boolean, canMove: boolean, onMove: () => void, onPrintLabel: () => void) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
-    if (!enabled) return
-    publishSelectionPaletteSection({
-      heading: t('bulk.heading'),
-      items: [
-        {
-          id: ENTITY_ACTION_IDS.inventoryItemMove,
-          label: t('moveStock.action'),
-          description: t('moveStock.paletteDescription'),
-          onSelect: onMove,
-        },
-      ],
-    })
+    if (!hasItem) return
+    const move = {
+      id: ENTITY_ACTION_IDS.inventoryItemMove,
+      label: t('moveStock.action'),
+      description: t('moveStock.paletteDescription'),
+      onSelect: onMove,
+    }
+    const print = {
+      id: ENTITY_ACTION_IDS.inventoryItemPrintLabel,
+      label: t('labels.print'),
+      description: t('labels.paletteDescription'),
+      onSelect: onPrintLabel,
+    }
+    publishSelectionPaletteSection({ heading: t('bulk.heading'), items: canMove ? [move, print] : [print] })
     return () => publishSelectionPaletteSection(null)
-  }, [enabled, onMove, t])
+  }, [hasItem, canMove, onMove, onPrintLabel, t])
+}
+
+function useLabelRequest() {
+  const [request, setRequest] = React.useState<PartLabelRequest | null>(null)
+  const openFromArticle = React.useCallback(() => setRequest({}), [])
+  const close = React.useCallback(() => setRequest(null), [])
+  useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemPrintLabel, openFromArticle)
+  return { request, open: setRequest, openFromArticle, close }
 }
 
 function InventoryLocationCards({
@@ -267,6 +296,14 @@ function InventoryLocationCards({
   )
 }
 
+function ArticleLifecycleRow({ canManage, item, listPath }: { canManage: boolean; item: LedgerItem | null; listPath: string }) {
+  return canManage && item ? <InventoryLifecycleActions item={item} listPath={listPath} /> : null
+}
+
+function ArticleLabelDialog({ item, request, onClose }: { item: LedgerItem | null; request: PartLabelRequest | null; onClose: () => void }) {
+  return item && request ? <PartLabelDialog item={item} request={request} onClose={onClose} /> : null
+}
+
 export default function InventoryLedgerPage() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -288,7 +325,8 @@ export default function InventoryLedgerPage() {
     useInventoryLedgerData(itemId)
 
   const openMove = React.useCallback(() => setMoveOpen(true), [])
-  useMovePaletteEntry(canMove && Boolean(item), openMove)
+  const label = useLabelRequest()
+  useArticlePaletteEntries(Boolean(item), canMove, openMove, label.openFromArticle)
 
   if (!isItemLoading && getErrorStatus(detailError) === 404) {
     return <InventoryItemNotFound />
@@ -316,8 +354,11 @@ export default function InventoryLedgerPage() {
           onAdjust={() => setAdjustOpen(true)}
           onMove={() => setMoveOpen(true)}
           onEdit={() => setEditOpen(true)}
+          onPrintLabel={label.openFromArticle}
         />
       </motion.div>
+
+      <ArticleLifecycleRow canManage={canManage} item={item} listPath={listReturnTo} />
 
       <InventoryLocationCards
         item={item}
@@ -367,7 +408,9 @@ export default function InventoryLedgerPage() {
         onAdjustOpenChange={setAdjustOpen}
         editOpen={editOpen}
         onEditOpenChange={setEditOpen}
+        onPrintLabel={label.open}
       />
+      <ArticleLabelDialog item={item} request={label.request} onClose={label.close} />
     </div>
   )
 }

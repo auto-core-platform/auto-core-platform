@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { isWholeNumberUnit } from '@/lib/inventory-unit'
+import { parseLocalizedNumber } from '@/lib/localized-number'
 
 /** `positive`: above 0. `nonNegative`: 0 or more. `nonZero`: signed, but not 0. */
 type QuantityRule = 'positive' | 'nonNegative' | 'nonZero'
@@ -14,6 +15,16 @@ const QUANTITY_PATTERN = /^-?\d+(?:[.,]\d+)?$/
 export function parseQuantityText(text: string): number | null {
   const trimmed = text.trim()
   return QUANTITY_PATTERN.test(trimmed) ? Number(trimmed.replace(',', '.')) : null
+}
+
+/**
+ * Rewrites a quantity typed in the UI language into the plain form `parseQuantityText` reads: "1.000" is "1000" in German.
+ * Unclear text ("2e2", or "1.000" in the English UI) comes back as one that is refused at the field.
+ */
+export function localizedQuantityText(text: string, language: string): string {
+  if (!text.trim()) return ''
+  const parsed = parseLocalizedNumber(text, language)
+  return parsed.status === 'ok' ? String(parsed.value) : '?'
 }
 
 function decimalsOf(text: string): number {

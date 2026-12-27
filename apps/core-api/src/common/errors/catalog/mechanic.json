@@ -18,6 +18,12 @@
     "de": "Nicht eingestempelt. Zuerst „Kommen“ buchen.",
     "public": true
   },
+  "MECHANIC_ORDER_CLOSED": {
+    "en": "The order is closed. Contact the office.",
+    "de": "Der Auftrag ist abgeschlossen. Bitte ans Büro wenden.",
+    "public": true,
+    "note": "AUT-3203: a completed or invoiced order takes no mechanic work, parts or record changes."
+  },
   "MECHANIC_TASK_PARTS_OPEN": {
     "en": "Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.",
     "de": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",

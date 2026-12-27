@@ -16,6 +16,8 @@ import type {
   UpsertEInvoiceRecipientDto,
 } from './dto/e-invoice.dto.js';
 import { assertAddressPair } from './e-invoice-seller.service.js';
+import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
+import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 const toRecipientDto = (
   row: EInvoiceRecipientRequirement,
@@ -103,21 +105,26 @@ export class EInvoiceRecipientService {
     assertAddressPair(dto);
 
     const { legal_entity_id, ...facts } = dto;
-    const row = await this.prisma.eInvoiceRecipientRequirement.upsert({
-      where: {
-        tenant_id_legal_entity_id_customer_id: {
+    const row = await this.prisma.$transaction(async (tx) => {
+      // AUT-4698: the row lock makes a running erasure finish first.
+      await lockSingleTenantTableRow(tx, 'customers', tenantId, customerId);
+      await assertCustomerNotErased(tx, tenantId, customerId);
+      return tx.eInvoiceRecipientRequirement.upsert({
+        where: {
+          tenant_id_legal_entity_id_customer_id: {
+            tenant_id: tenantId,
+            legal_entity_id,
+            customer_id: customerId,
+          },
+        },
+        create: {
           tenant_id: tenantId,
           legal_entity_id,
           customer_id: customerId,
+          ...facts,
         },
-      },
-      create: {
-        tenant_id: tenantId,
-        legal_entity_id,
-        customer_id: customerId,
-        ...facts,
-      },
-      update: facts,
+        update: facts,
+      });
     });
     return toRecipientDto(row);
   }

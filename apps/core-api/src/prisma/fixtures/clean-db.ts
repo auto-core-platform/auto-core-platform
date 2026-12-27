@@ -32,6 +32,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'inventory_count_lines',
     clean: (p) => p.inventoryCountLine.deleteMany(),
   },
+  {
+    table: 'inventory_count_item_values',
+    clean: (p) => p.inventoryCountItemValue.deleteMany(),
+  },
   { table: 'inventory_counts', clean: (p) => p.inventoryCount.deleteMany() },
   {
     table: 'inventory_count_sequences',
@@ -177,6 +181,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'cash_receipt_events',
     clean: (p) => p.cashReceiptEvent.deleteMany(),
+  },
+  {
+    table: 'cash_safe_entries',
+    clean: (p) => p.cashSafeEntry.deleteMany(),
   },
   {
     table: 'cash_movement_lines',

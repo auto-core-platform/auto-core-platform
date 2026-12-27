@@ -27,7 +27,7 @@ import {
 import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
 import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
 import { CheckInProtocolCard } from "@/features/workshop/check-in/CheckInProtocolCard";
-import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
+import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderOpenFindings, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
@@ -189,6 +189,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           notices={
             <>
               <SafetyDefectWarning order={order} />
+              <OrderOpenFindings order={order} />
               <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />

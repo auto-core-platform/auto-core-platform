@@ -38,9 +38,13 @@ Im Rechtsträger-Profil (DATEV, RZL) nennt **Konten je Kostenart** ein Konto je 
 <Tip>
 Der Text auf dem Bildschirm nennt DATEV Buchungsstapel-CSV, weil das das Standardprofil in der Demo-Oberfläche ist. Österreichische Rechtsträger mit **RZL-Export aktiviert** oder BMD-Profil `ACP-BMD-AT-EUR-1` (wenn freigegeben) nutzen denselben Vorschau- und Erzeugen-Flow; Dateiname und Spaltenlayout folgen dem Profil-Code des Rechtsträgers.
 
+Die RZL-Datei hat das offizielle RZL-Importformat (Buchungen, Euro-Version). Der Steuercode im Profil ist der RZL-USt-Schlüssel. Von Hand zu buchen sind innergemeinschaftliche Lieferungen und Reverse-Charge-Rechnungen ohne UID-Nummer des Kunden sowie Eingangsrechnungen mit Steuer und Kennzeichen IG, Reverse Charge oder Drittland. Machen Sie vor dem ersten Import mit dem Steuerberater einen Probelauf in RZL.
+
 Rundungsdifferenzen aus brutto erfassten Werkstattpreisen erhalten eine eigene Buchungszeile ohne Umsatzsteuer. Tragen Sie unter **Einstellungen → Finanzen → Buchhaltungsexport** im Profil des Rechtsträgers bei **Rundung** ein **Rundungskonto** ohne automatische Umsatzsteuer ein. RZL und BMD benötigen zusätzlich **Steuercode ohne USt**. Fehlt die Angabe, sind Exportläufe mit betroffenen Rechnungen oder Gutschriften mit dem Grund **Rundungskonto fehlt** gesperrt. Negative Rundungsbeträge werden mit umgekehrter Buchungsseite (Soll/Haben) und ohne Minuszeichen exportiert.
 
 Durchlaufende Posten aus Fahrzeugverkäufen (Geld im Namen und auf Rechnung des Käufers) werden ohne Steuercode auf ein eigenes Konto gebucht. Tragen Sie es im selben Abschnitt als **Konto für durchlaufende Posten** ein. Fehlt es, sind betroffene Belege mit dem Grund **Konto für durchlaufende Posten fehlt** gesperrt.
+
+Die NoVA aus Fahrzeugverkäufen wird ebenso auf ein eigenes Konto gebucht, das **NoVA-Konto**. Fehlt es, sind betroffene Belege mit dem Grund **NoVA-Konto fehlt** gesperrt.
 </Tip>
 
 <Warning>

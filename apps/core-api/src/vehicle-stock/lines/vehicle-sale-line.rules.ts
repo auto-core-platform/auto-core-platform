@@ -14,6 +14,7 @@ export const VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH =
   'VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH';
 export const VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED =
   'VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED';
+export const VEHICLE_SALE_DISCOUNT_ON_NOVA = 'VEHICLE_SALE_DISCOUNT_ON_NOVA';
 
 /** AUT-4550: the line types that may be money paid in the customer's name. */
 export const PASS_THROUGH_LINE_TYPES: readonly VehicleSaleLineType[] = [
@@ -42,6 +43,10 @@ export const isDiscount = (line: Pick<SaleLine, 'line_type'>): boolean =>
 export const isPassThrough = (line: Pick<SaleLine, 'tax_rule'>): boolean =>
   line.tax_rule === VehicleSaleLineTaxRule.PASS_THROUGH;
 
+/** In the total, but no revenue and in no VAT base: pass-through money and NoVA (AUT-4555). */
+export const isNonRevenue = (line: Pick<SaleLine, 'tax_rule'>): boolean =>
+  isPassThrough(line) || line.tax_rule === VehicleSaleLineTaxRule.NOVA;
+
 /** Every line except the car itself. A sale with none behaves like a sale with one price. */
 export const extraLines = <T extends Pick<SaleLine, 'line_type'>>(
   lines: readonly T[],
@@ -68,11 +73,11 @@ export function totalGrossOfLines(
   );
 }
 
-/** The taxed price of the sale (`sale_price`): without money paid in the customer's name. */
+/** The taxed price of the sale (`sale_price`): without money paid in the customer's name and NoVA. */
 export function salePriceOfLines(
   lines: readonly Pick<SaleLine, 'line_type' | 'total_gross' | 'tax_rule'>[],
 ): Prisma.Decimal {
-  return totalGrossOfLines(lines.filter((line) => !isPassThrough(line)));
+  return totalGrossOfLines(lines.filter((line) => !isNonRevenue(line)));
 }
 
 function refuse(code: string, message: string): never {
@@ -98,6 +103,9 @@ export function assertDiscountsFit(lines: readonly SaleLine[]): void {
         VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH,
         'Money paid for the customer cannot have a discount.',
       );
+    }
+    if (target.tax_rule === VehicleSaleLineTaxRule.NOVA) {
+      refuse(VEHICLE_SALE_DISCOUNT_ON_NOVA, 'NoVA cannot have a discount.');
     }
     if (discount.total_gross.gt(target.total_gross)) {
       refuse(

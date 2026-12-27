@@ -218,7 +218,11 @@ async function keepDriverRecords(
     ];
   });
   if (records.length > 0) {
-    await tx.loanerDriverRecord.createMany({ data: records });
+    // A record filled again is erased again (AUT-4698): the first driver record of a loan stays.
+    await tx.loanerDriverRecord.createMany({
+      data: records,
+      skipDuplicates: true,
+    });
   }
 }
 

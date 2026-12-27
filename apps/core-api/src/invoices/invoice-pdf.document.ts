@@ -342,11 +342,29 @@ function quantityText(
     : value;
 }
 
+/** AUT-4555: below the NoVA line, how the amount was made; with a typed amount only the source. */
+function novaSuffix(
+  { copy, numbers }: Parts,
+  { nova_details: nova }: InvoiceSnapshot['items'][number],
+): string {
+  if (!nova) return '';
+  const text =
+    nova.source === 'MANUAL'
+      ? copy.t('invoice.novaSource', { source: nova.source_text })
+      : copy.t('invoice.novaExplanation', {
+          rate: numbers.formatRate(String(nova.rate)),
+          co2: numbers.formatQuantity(String(nova.co2)),
+          malus: numbers.formatAmount(nova.malus),
+          deduction: numbers.formatAmount(nova.deduction),
+        });
+  return `\n${text}`;
+}
+
 function descriptionText(
   parts: Parts,
   item: InvoiceSnapshot['items'][number],
 ): string {
-  const text = `${item.description}${fixedPriceSuffix(parts, item)}${discountSuffix(parts, item)}`;
+  const text = `${item.description}${fixedPriceSuffix(parts, item)}${discountSuffix(parts, item)}${novaSuffix(parts, item)}`;
   return item.part_number
     ? `${text}\n${parts.copy.t('invoice.partNumberLabel')}: ${item.part_number}`
     : text;
@@ -454,21 +472,24 @@ function partPaymentRows({ snapshot, copy, numbers, formatDate }: Parts) {
 function netWithoutPassThrough({
   total_net,
   pass_through_total,
+  nova_total,
 }: InvoiceSnapshot): string {
-  return pass_through_total
-    ? new Prisma.Decimal(total_net).sub(pass_through_total).toFixed(2)
+  return pass_through_total || nova_total
+    ? new Prisma.Decimal(total_net)
+        .sub(pass_through_total ?? 0)
+        .sub(nova_total ?? 0)
+        .toFixed(2)
     : total_net;
 }
 
 function passThroughRows({ snapshot, copy, numbers }: Parts) {
-  return snapshot.pass_through_total
-    ? [
-        field(
-          copy.t('invoice.passThroughLabel'),
-          numbers.formatAmount(snapshot.pass_through_total),
-        ),
-      ]
-    : [];
+  const rows = [
+    ['invoice.passThroughLabel', snapshot.pass_through_total],
+    ['invoice.novaLabel', snapshot.nova_total],
+  ] as const;
+  return rows.flatMap(([label, amount]) =>
+    amount ? [field(copy.t(label), numbers.formatAmount(amount))] : [],
+  );
 }
 
 function taxCaseNoteBlocks(snapshot: Parts['snapshot']): TypstBlock[] {

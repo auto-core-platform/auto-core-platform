@@ -761,6 +761,11 @@ const DEFINITIONS = [
   ],
   ['stock.count', 'Inventur erfassen', 'Record stock count'],
   ['stock.count.read', 'Inventuren ansehen', 'View stock counts'],
+  [
+    'stock.count.value.read',
+    'Inventurwerte ansehen',
+    'View stock count values',
+  ],
   ['stock.history.read', 'Lagerbewegungen ansehen', 'View stock history'],
   ['stock.item.create', 'Artikel anlegen', 'Create item'],
   ['stock.item.update', 'Artikel ändern', 'Edit item'],

@@ -31,6 +31,8 @@ import {
   assertCreditNoteWriteRole,
 } from './credit-note-read-access.js';
 import { recordCreditNoteAudit } from './credit-note-audit.js';
+import { syncSaleNovaStatus } from '../vehicle-stock/lines/vehicle-sale-nova.credit.js';
+import { findAuditActorId } from '../vehicle-stock/vehicle-sale.audit.js';
 import { reopenInvoiceWithOpenAmount } from './credit-note-reversal.reopen.js';
 import { generateCreditNoteReversalNumber } from './credit-note-reversal.number.js';
 import {
@@ -204,6 +206,13 @@ export class CreditNoteReversalService {
     });
     await reopenInvoiceWithOpenAmount(tx, tenantId, invoice.id);
     await restoreDownPayments(tx, tenantId, invoice);
+    if (invoice.vehicle_sale_id) {
+      await syncSaleNovaStatus(tx, {
+        tenantId,
+        invoiceId: invoice.id,
+        actorId: () => findAuditActorId(tx, this.tenantContext, tenantId),
+      });
+    }
     if (invoice.workshop_order_id && invoice.fully_credited_at) {
       await restoreReversedCreditInvoice(tx, this.domainEventStore, {
         tenantId,

@@ -49,6 +49,7 @@ function buildTransactionClient() {
       findMany: jest.fn().mockResolvedValue([]),
     },
     catalogItem: {
+      findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn(),
     },
     purchaseOrder: {

@@ -308,6 +308,11 @@
     "de": "Das Rundungskonto fehlt. Im Exportprofil eintragen, bei RZL und BMD auch den Steuercode.",
     "public": false
   },
+  "NOVA_ACCOUNT_MISSING": {
+    "en": "The NoVA account is missing in the export profile.",
+    "de": "Das NoVA-Konto fehlt im Exportprofil.",
+    "public": false
+  },
   "PASS_THROUGH_ACCOUNT_MISSING": {
     "en": "The pass-through account (passThroughAccount) is missing in the export profile.",
     "de": "Das Konto für durchlaufende Posten (passThroughAccount) fehlt im Exportprofil.",

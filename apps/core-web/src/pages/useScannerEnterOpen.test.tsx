@@ -76,3 +76,29 @@ describe('useScannerEnterOpen (AUT-1448)', () => {
         expect(onOpen).not.toHaveBeenCalled()
     })
 })
+
+describe('useScannerEnterOpen with an exact code (AUT-3144)', () => {
+    const isExact = (row: Row, term: string) => row.id === term.toLowerCase()
+
+    it('opens the exactly matching row among several hits', () => {
+        const { hook, onOpen } = setup({ typed: 'AB-100', applied: 'AB-100', rows: [{ id: 'ab-1000' }, { id: 'ab-100' }], isExact })
+        act(() => hook.result.current(enter()))
+        expect(onOpen).toHaveBeenCalledExactlyOnceWith({ id: 'ab-100' })
+    })
+
+    it('opens a short code only on an exact match', () => {
+        const exact = setup({ typed: 'a1', applied: 'a1', rows: [{ id: 'a1' }, { id: 'a10' }], isExact })
+        act(() => exact.hook.result.current(enter()))
+        expect(exact.onOpen).toHaveBeenCalledExactlyOnceWith({ id: 'a1' })
+
+        const partial = setup({ typed: 'a1', applied: 'a1', rows: [{ id: 'a10' }], isExact })
+        act(() => partial.hook.result.current(enter()))
+        expect(partial.onOpen).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when several hits have no exact match', () => {
+        const { hook, onOpen } = setup({ rows: [{ id: 'a' }, { id: 'b' }], isExact })
+        act(() => hook.result.current(enter()))
+        expect(onOpen).not.toHaveBeenCalled()
+    })
+})

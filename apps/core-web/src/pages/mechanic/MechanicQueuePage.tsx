@@ -17,6 +17,7 @@ import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
 import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
 import { MechanicQueuePunch, MechanicQueuePunchChip } from './MechanicQueuePunch'
 import { MechanicQueueStatus } from './MechanicQueueStatus'
+import { MechanicQueueDaySections } from './MechanicQueueDaySections'
 import { useClockErrorToast } from './useClockErrorToast'
 import { MechanicLeaveNoticesBanner } from '@/components/hr/MechanicLeaveNoticesBanner'
 import { OwnAttendanceChanges } from '@/components/hr/AttendanceChange'
@@ -136,7 +137,9 @@ export default function MechanicQueuePage() {
         onRetry={() => void refetch()}
         onPrefetch={prefetchTaskDetail}
         timeZone={clockResponse?.timezone}
+        hasPlanned={Boolean(queueResponse?.planned?.length)}
       />
+      <MechanicQueueDaySections response={queueResponse} timeZone={clockResponse?.timezone} />
       <OwnAttendanceChanges changes={clockResponse?.ownChanges} timezone={clockResponse?.timezone} />
       {notificationsOpen ? (
         <MechanicNotificationsSheet onClose={() => setNotificationsOpen(false)} />

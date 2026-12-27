@@ -46,6 +46,7 @@ import type {
   ReplacementPartDto,
   ReplacementPreviewDto,
 } from './dto/purchase-replacement.dto.js';
+import { assertCatalogItemsOrderable } from '../inventory/catalog-item-lifecycle.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -379,6 +380,7 @@ export class PurchaseReplacementService {
           message: 'The replacement is the ordered part itself.',
         });
       }
+      await assertCatalogItemsOrderable(tx, scope.tenantId, [article.id]);
       assertStockQuantityValid({ unit: article.unit, quantity: part.quantity });
       lineNo += 1;
       const created = await tx.purchaseOrderItem.create({

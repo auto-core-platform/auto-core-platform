@@ -550,7 +550,9 @@
     "inactive": "Inaktiv",
     "deleteTitle": "Lagerort löschen?",
     "deleteAction": "Löschen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "printLabel": "Etikett drucken",
+    "printAria": "Etikett für {{name}} ({{code}}) drucken"
   },
   "marginRules": {
     "createButton": "Margenregel",
@@ -2344,26 +2346,6 @@
         "steuercode10": "Steuercode 10 %",
         "enabledTitle": "RZL-Export aktiviert",
         "notReleased": "In dieser Umgebung nicht freigegeben.",
-        "draft": {
-          "text": "Vorläufiges Format. Bitte vor dem ersten Import mit dem Steuerberater abstimmen.",
-          "columnsAria": "Spalten der Datei",
-          "columnsTitle": "Spalten der Datei (ACP-Entwurf, kein offizielles RZL-Format)",
-          "columns": {
-            "recordType": "SATZART: immer „B“ (Buchung)",
-            "bookingType": "BUCHUNGSART: AR Rechnung, AG Gutschrift",
-            "documentDate": "BELEGDATUM: TT.MM.JJJJ",
-            "documentNumber": "BELEGNUMMER: Nummer des Belegs",
-            "debitCredit": "SOLL_HABEN: S Rechnung, H Gutschrift",
-            "amount": "BETRAG: Brutto, Dezimalkomma, ohne Vorzeichen",
-            "account": "KONTO: Sammel-Debitorenkonto",
-            "counterAccount": "GEGENKONTO: Erlöskonto der Zeile",
-            "taxCode": "STEUERCODE: aus dem Profil (20 / 13 / 10 %)",
-            "bookingText": "BUCHUNGSTEXT: höchstens 60 Zeichen",
-            "openItemNumber": "OP_BELEGNUMMER: Rechnung, bei Gutschrift das Original",
-            "openItemMode": "OP_MODUS: E offen, M vermindert",
-            "costCenter": "KOSTENSTELLE: immer leer"
-          }
-        },
         "taxCaseSteuercodes": {
           "icSupply": "Steuercode ig. Lieferung",
           "reverseCharge": "Steuercode Reverse Charge",
@@ -2426,7 +2408,8 @@
         "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
         "accountLabel": "Rundungskonto",
         "steuercodeLabel": "Steuercode ohne USt",
-        "passThroughLabel": "Konto für durchlaufende Posten"
+        "passThroughLabel": "Konto für durchlaufende Posten",
+        "novaLabel": "NoVA-Konto"
       },
       "vehicleAccounts": {
         "title": "Fahrzeugkonten",
@@ -2653,7 +2636,8 @@
       "sites": "Standorteinstellungen öffnen",
       "default": "Einstellungen öffnen",
       "roundingAccount": "Rundungskonto eintragen",
-      "passThroughAccount": "Konto für durchlaufende Posten eintragen"
+      "passThroughAccount": "Konto für durchlaufende Posten eintragen",
+      "novaAccount": "NoVA-Konto eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {
@@ -4228,7 +4212,9 @@
       "save": "Speichern",
       "saved": "Limits gespeichert",
       "saveFailed": "Limits konnten nicht gespeichert werden",
-      "invalid": "Bitte zwei Beträge ab 0 eingeben."
+      "invalid": "Bitte zwei Beträge ab 0 eingeben.",
+      "privateOwner": "Privateinhaber (Einzelunternehmen, Personengesellschaft)",
+      "privateOwnerHint": "Nur dann gibt es Privateinlage und Privatentnahme im Kassenbuch."
     },
     "users": {
       "button": "Benutzer",

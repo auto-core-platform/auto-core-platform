@@ -435,7 +435,11 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
     await teardownTestApp(app);
   });
 
-  const scope = () => ({ tenantId, authorizedSiteIds: [] as string[] });
+  const scope = () => ({
+    tenantId,
+    authorizedSiteIds: [] as string[],
+    activeSiteId: null,
+  });
 
   /** The Node reference: every vehicle, computed and filtered like the list did before AUT-1820. */
   async function nodeReference(query: VehiclePickerlQuery, today: Date) {

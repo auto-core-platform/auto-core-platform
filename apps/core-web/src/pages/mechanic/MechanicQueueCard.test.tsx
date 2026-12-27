@@ -40,3 +40,78 @@ describe('MechanicQueueCard resume (AUT-2319)', () => {
     expect(screen.queryByRole('button', { name: 'Fortsetzen' })).toBeNull()
   })
 })
+
+describe('MechanicQueueCard site (AUT-3193)', () => {
+  const renderCard = (siteName: string | null) =>
+    render(
+      <MemoryRouter>
+        <MechanicQueueCard item={{ ...item('NOT_STARTED'), siteName }} />
+      </MemoryRouter>,
+    )
+
+  it('names the site of the task', () => {
+    renderCard('Graz')
+    expect(screen.getByText('Standort: Graz')).toBeInTheDocument()
+  })
+
+  it('shows no site for a mechanic with one site', () => {
+    renderCard(null)
+    expect(screen.queryByText(/Standort/)).not.toBeInTheDocument()
+  })
+})
+
+describe('MechanicQueueCard priority and pickup promise (AUT-3195)', () => {
+  const card = (extra: Partial<MechanicQueueItem>) =>
+    render(<MemoryRouter><MechanicQueueCard item={{ ...item('NOT_STARTED'), ...extra }} /></MemoryRouter>)
+
+  it.each([['URGENT', 'Dringend'], ['HIGH', 'Hoch']] as const)('shows %s as text', (priority, label) => {
+    card({ priority })
+    expect(screen.getByRole('link').textContent).toContain(label)
+  })
+
+  it.each(['NORMAL', null] as const)('shows no badge for %s', (priority) => {
+    card({ priority })
+    expect(screen.queryByText(/Dringend|Hoch/)).toBeNull()
+  })
+
+  it('shows the promised pickup as "Fertig bis", not the appointment end', () => {
+    // Relative to the real clock: the card compares with "now".
+    const promised = new Date(Date.now() + 3 * 86_400_000)
+    const appointmentEnd = new Date(Date.now() + 6 * 86_400_000)
+    card({ pickupPromisedAt: promised.toISOString(), orderScheduledEndAt: appointmentEnd.toISOString() })
+    const day = String(promised.getDate()).padStart(2, '0')
+    expect(screen.getByText(new RegExp(`^Fertig bis ${day}\\.`))).toBeTruthy()
+  })
+
+  it('marks a pickup promise of an earlier day as overdue', () => {
+    card({ pickupPromisedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() })
+    expect(screen.getByText(/^Fertig bis .* – überfällig$/)).toBeTruthy()
+  })
+})
+
+describe('MechanicQueueCard pause reason (AUT-3200)', () => {
+  const lastPause = {
+    reason: 'OTHER' as const,
+    note: 'rechte Seite fehlt noch',
+    pausedAt: '2026-05-04T14:02:00.000Z',
+    predecessorName: 'Lukas Hofer',
+  }
+  const card = (extra: Partial<MechanicQueueItem>) =>
+    render(<MemoryRouter><MechanicQueueCard item={{ ...item('PAUSED'), ...extra }} /></MemoryRouter>)
+
+  it('shows the reason text shortened to one line', () => {
+    card({ lastPause })
+    const line = screen.getByTestId('mechanic-queue-card-pause-reason')
+    expect(line.textContent).toBe('rechte Seite fehlt noch')
+    expect(line.className).toContain('truncate')
+  })
+
+  it.each([
+    ['without a pause', {}],
+    ['without a reason', { lastPause: { ...lastPause, reason: null, note: null } }],
+    ['while running', { lastPause, hasOpenLaborEntry: true }],
+  ])('shows no reason line %s', (_name, extra) => {
+    card(extra)
+    expect(screen.queryByTestId('mechanic-queue-card-pause-reason')).toBeNull()
+  })
+})

@@ -100,7 +100,8 @@ export class WorkshopMechanicFindingService {
           entry,
         ): entry is {
           proposal: (typeof proposals)[number];
-          dto: Omit<WorkshopMechanicFindingDto, 'media'> & {
+          dto: Omit<WorkshopMechanicFindingDto, 'media' | 'mechanic_name'> & {
+            mechanic_employee_id: string | null;
             media: Array<{
               id: string;
               mime_type: string;
@@ -139,6 +140,11 @@ export class WorkshopMechanicFindingService {
 
     const readUrlByMediaId = await this.loadReadUrls(tenantId, [...mediaIds]);
 
+    const mechanicNames = await this.loadMechanicNames(
+      tenantId,
+      parsed.map((entry) => entry.dto.mechanic_employee_id),
+    );
+
     const data: WorkshopMechanicFindingDto[] = parsed.map(
       ({ proposal, dto }) => ({
         proposal_id: proposal.id,
@@ -146,6 +152,8 @@ export class WorkshopMechanicFindingService {
         status: proposal.status,
         workshop_task_id: dto.workshop_task_id,
         finding_text: dto.finding_text,
+        mechanic_name:
+          mechanicNames.get(dto.mechanic_employee_id ?? '') ?? null,
         summary: dto.summary,
         proposed_line_items: dto.proposed_line_items,
         created_at: proposal.createdAt.toISOString(),
@@ -172,6 +180,7 @@ export class WorkshopMechanicFindingService {
   private parseFindingPayload(proposal: { payload_json: unknown }): {
     workshop_task_id: string;
     finding_text: string;
+    mechanic_employee_id: string | null;
     summary: string | null;
     proposed_line_items: WorkshopMechanicFindingLineItemDto[];
     media: Array<{ id: string; mime_type: string; caption: string | null }>;
@@ -208,12 +217,31 @@ export class WorkshopMechanicFindingService {
     return {
       workshop_task_id: taskId,
       finding_text: text,
+      mechanic_employee_id:
+        typeof payload.mechanic_employee_id === 'string'
+          ? payload.mechanic_employee_id
+          : null,
       media,
       summary: typeof finding.summary === 'string' ? finding.summary : null,
       proposed_line_items: parseProposedLineItems(
         finding.proposed_line_items ?? payload.proposed_line_items,
       ),
     };
+  }
+
+  private async loadMechanicNames(
+    tenantId: string,
+    ids: Array<string | null>,
+  ): Promise<Map<string, string>> {
+    const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+    if (wanted.length === 0) {
+      return new Map();
+    }
+    const rows = await this.prisma.employee.findMany({
+      where: { tenant_id: tenantId, id: { in: wanted } },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.name]));
   }
 
   private async loadReadUrls(

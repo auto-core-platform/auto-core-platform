@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, ListChecks, X, CheckCheck, ClipboardCheck, Download, Play, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react'
+import { Ban, Check, ListChecks, X, CheckCheck, ClipboardCheck, Download, FileText, Play, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { InventoryCount, InventoryCountAction, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
@@ -33,6 +33,7 @@ export type InventoryCountDetailContext = {
   openCancel: () => void
   print: () => void
   exportProtocol: () => void
+  printProtocol: () => void
 }
 
 /** Before review: a counter (`stock.count`) may cancel. A completed count waits for `stock.adjust` (server checks again). */
@@ -45,6 +46,9 @@ const CANCEL_ACTION = {
 } as const
 
 const CANCELLABLE: readonly InventoryCountStatus[] = ['DRAFT', 'OPEN', 'COUNTING']
+
+/** AUT-3164: a protocol exists once counting is over. */
+const hasProtocol = (count: InventoryCount) => (count.status === 'COMPLETED' || count.status === 'POSTED') && count.lines.length > 0
 
 /** Status moves of a count. Open and cancel (before review) need `stock.count`; complete, post and cancelling a completed count need `stock.adjust` (the server checks again). */
 export function createInventoryCountDetailActions(
@@ -94,8 +98,17 @@ export function createInventoryCountDetailActions(
       label: t('inventoryCounts.actions.export'),
       icon: Download,
       isAllowed: (access) => can(access, 'stock.count.read'),
-      isEnabled: (count) => (count.status === 'COMPLETED' || count.status === 'POSTED') && count.lines.length > 0,
+      isEnabled: hasProtocol,
       run: (_count, context) => context.exportProtocol(),
+    },
+    {
+      id: ENTITY_ACTION_IDS.inventoryCountProtocolPrint,
+      kind: 'run',
+      label: t('inventoryCounts.actions.protocolPdf'),
+      icon: FileText,
+      isAllowed: (access) => can(access, 'stock.count.read'),
+      isEnabled: hasProtocol,
+      run: (_count, context) => context.printProtocol(),
     },
     {
       ...CANCEL_ACTION,
