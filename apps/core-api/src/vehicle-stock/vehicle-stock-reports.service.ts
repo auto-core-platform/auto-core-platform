@@ -36,6 +36,10 @@ import {
   averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
+import {
+  loadStockSearchValues,
+  stockVehicleSearchWhere,
+} from './vehicle-stock-search.js';
 import { deductibleInputVat, isNewOrDemo } from './vehicle-tax.js';
 import { summarizeBySeller } from './vehicle-stock-reports.sellers.js';
 import {
@@ -186,33 +190,6 @@ type SiteFilter = string | { in: string[] };
 
 function siteFilter(siteIds: string[]): SiteFilter {
   return siteIds.length === 1 ? siteIds[0] : { in: siteIds };
-}
-
-/** Strips whitespace and separators so "W 123-AB", "w123ab" and "W-123AB" are one key (same as the stock list). */
-function compactSearchKey(term: string): string {
-  return term.replace(/[\s.-]+/g, '');
-}
-
-/** Case-insensitive search in plate (via `plate_normalized`), VIN, make and model. */
-function vehicleSearchFilter(q?: string): Prisma.VehicleWhereInput {
-  const term = q?.trim();
-  if (!term) return {};
-  const compact = compactSearchKey(term);
-  const contains = (value: string) => ({
-    contains: value,
-    mode: 'insensitive' as const,
-  });
-  return {
-    OR: [
-      ...(compact
-        ? [{ plate_normalized: { contains: compact.toUpperCase() } }]
-        : []),
-      { vin: contains(term) },
-      ...(compact && compact !== term ? [{ vin: contains(compact) }] : []),
-      { make: contains(term) },
-      { model: contains(term) },
-    ],
-  };
 }
 
 function ageOrderBy(
@@ -499,6 +476,11 @@ export class VehicleStockReportsService {
       params.limit,
       params.offset,
     );
+    const searchValues = await loadStockSearchValues(this.prisma, params.q, {
+      tenant_id: tenantId,
+      site_id: siteId,
+      inventory_role: { in: [...DEALER_ROLES] },
+    });
     const baseWhere: Prisma.VehicleWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
@@ -509,7 +491,7 @@ export class VehicleStockReportsService {
         : {}),
       ...(params.stock_status ? { stock_status: params.stock_status } : {}),
       ...stockReceivedWindow(params.stockReceivedFrom, params.stockReceivedTo),
-      ...vehicleSearchFilter(params.q),
+      ...stockVehicleSearchWhere(params.q, searchValues),
     };
     const where: Prisma.VehicleWhereInput = {
       ...baseWhere,

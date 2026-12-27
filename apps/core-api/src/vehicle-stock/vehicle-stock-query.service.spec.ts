@@ -594,6 +594,29 @@ describe('VehicleStockQueryService', () => {
     });
   });
 
+  describe('accent-free search of purchase drafts (AUT-3591)', () => {
+    it('compares with the names stored on the drafts of this tenant and site', async () => {
+      prisma.vehiclePurchase.count.mockResolvedValue(1);
+      prisma.vehiclePurchase.findMany
+        .mockResolvedValueOnce([{ make: 'Škoda', model: 'Fabia', color: null }])
+        .mockResolvedValue([]);
+
+      await service.list({ search: 'Skoda', stock_status: 'PURCHASE_DRAFT' });
+
+      const [[values], [page]] = prisma.vehiclePurchase.findMany.mock.calls;
+      expect(values.where).toEqual({
+        tenant_id: tenantId,
+        site_id: 'site-1',
+        status: VehiclePurchaseStatus.DRAFT,
+        acquisition_kind: 'DIRECT',
+      });
+      expect(page.where.OR.at(-1).AND[0].OR).toContainEqual({
+        make: { in: ['Škoda'] },
+      });
+      expect(prisma.vehicle.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('standalone helpers', () => {
     it('buildVehicleListWhere builds correct filters with search and status', () => {
       const { vehicleWhere, draftWhere } = buildVehicleListWhere(
@@ -664,7 +687,9 @@ describe('VehicleStockQueryService', () => {
         ],
       });
       expect(vehicleWhere.OR).toContainEqual({
-        reserved_for_customer: { AND: [term('Eva'), term('Huber')] },
+        AND: ['Eva', 'Huber'].map((word) => ({
+          OR: expect.arrayContaining([{ reserved_for_customer: term(word) }]),
+        })),
       });
       expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
     });
