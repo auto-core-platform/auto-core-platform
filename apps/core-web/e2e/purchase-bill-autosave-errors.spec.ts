@@ -190,7 +190,8 @@ test('AUT-3259 WHEN two people edit one draft THEN the older state is refused an
 
   const notice = ben.getByTestId('purchase-bill-conflict')
   await expect(notice).toContainText(/Von Anna Beispiel um \d\d:\d\d geändert/)
-  await notice.scrollIntoViewIfNeeded()
+  // The page brings the notice into view itself.
+  await expect(notice).toBeInViewport()
   await testInfo.attach('purchase-bill-conflict-changed-de-375', { body: await ben.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   expect(shared.revision()).toBe(1)
 

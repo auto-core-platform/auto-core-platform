@@ -41,6 +41,16 @@ async function findChange(
   };
 }
 
+/** The audit rows of a change to this status. */
+function statusChange(
+  status: PurchaseInvoiceStatus,
+): Prisma.AuditLogWhereInput {
+  return {
+    changed_fields: { array_contains: ['status'] },
+    after: { path: ['status'], equals: status },
+  };
+}
+
 async function alreadyPostedConflict(
   tx: ConflictClient,
   tenantId: string,
@@ -54,10 +64,7 @@ async function alreadyPostedConflict(
       tx,
       tenantId,
       invoiceId,
-      {
-        changed_fields: { array_contains: ['status'] },
-        after: { path: ['status'], equals: PurchaseInvoiceStatus.POSTED },
-      },
+      statusChange(PurchaseInvoiceStatus.POSTED),
       'asc',
     )),
   });
@@ -67,17 +74,12 @@ async function staleConflict(
   tx: ConflictClient,
   tenantId: string,
   invoiceId: string,
+  filter: Prisma.AuditLogWhereInput,
 ): Promise<ConflictException> {
   return new ConflictException({
     code: PURCHASE_INVOICE_STALE_CODE,
     message: 'The bill was changed in the meantime. Reload it.',
-    ...(await findChange(
-      tx,
-      tenantId,
-      invoiceId,
-      { changed_fields: { array_contains: ['draft_revision'] } },
-      'desc',
-    )),
+    ...(await findChange(tx, tenantId, invoiceId, filter, 'desc')),
   });
 }
 
@@ -116,5 +118,13 @@ export async function claimDraftRevision(
   ) {
     throw await alreadyPostedConflict(tx, tenantId, invoiceId);
   }
-  throw await staleConflict(tx, tenantId, invoiceId);
+  // A returned or cancelled bill: who did that, not who saved its content last.
+  throw await staleConflict(
+    tx,
+    tenantId,
+    invoiceId,
+    current.status === PurchaseInvoiceStatus.CANCELLED
+      ? statusChange(PurchaseInvoiceStatus.CANCELLED)
+      : { changed_fields: { array_contains: ['draft_revision'] } },
+  );
 }

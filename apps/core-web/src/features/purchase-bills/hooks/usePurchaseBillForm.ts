@@ -546,6 +546,8 @@ export async function executeReturnPurchaseBill(params: {
   reason: string
   returnMutation: { mutateAsync: (args: { id: string; reason: string }) => Promise<PurchaseInvoice> }
   flush: () => Promise<boolean>
+  /** True once a save met someone else's change (AUT-3259); the bill shown is then outdated. */
+  hasConflict: () => boolean
   clearPendingSave: () => void
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsPosting: (val: boolean) => void
@@ -553,6 +555,8 @@ export async function executeReturnPurchaseBill(params: {
   try {
     params.setIsPosting(true)
     await params.flush()
+    // Never cancel a draft the user has not seen in its current state.
+    if (params.hasConflict()) return
     params.clearPendingSave()
     const returned = await params.returnMutation.mutateAsync({ id: params.initialId, reason: params.reason })
     toast.success(i18n.t('purchaseBills.differences.returned', { ns: 'finance' }))
@@ -884,6 +888,7 @@ type SubmitParams = {
     deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
   }
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
+  hasConflict: () => boolean
   clearPendingSave: () => void
   onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
@@ -918,6 +923,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       reason,
       returnMutation,
       flush: params.flush,
+      hasConflict: params.hasConflict,
       clearPendingSave: params.clearPendingSave,
       onSuccess: params.onSuccess,
       setIsPosting,
@@ -987,7 +993,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
 
   const createMutation = useCreatePurchaseInvoice()
-  const { conflict, updateMutation, deleteLineMutation } = useBillVersion(initialData)
+  const { conflict, hasConflict, updateMutation, deleteLineMutation } = useBillVersion(initialData)
   const postMutation = usePostPurchaseInvoice()
   const returnMutation = useReturnPurchaseInvoice()
 
@@ -1068,6 +1074,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     acknowledgeTotalDifference: Boolean(totalDifference),
     mutations: { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation },
     flush,
+    hasConflict,
     clearPendingSave,
     onSuccess,
     onInvalid: required.handleInvalid,

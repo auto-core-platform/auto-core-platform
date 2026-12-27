@@ -164,6 +164,24 @@ describe('PurchaseInvoice draft revision (e2e)', () => {
     expect(descriptionsOf((await stored(draft.id)).body)).toEqual(['First']);
   });
 
+  it('names who returned the draft, not who saved it last, after a return', async () => {
+    const draft = await createDraft();
+    await save(admin, draft.id, ['Mine'], 0).expect(200);
+    await server()
+      .post(`/purchase-invoices/${draft.id}/return-to-vendor`)
+      .set('Authorization', colleague)
+      .send({ reason: 'Wrong bill' })
+      .expect(201);
+
+    const { body } = await save(admin, draft.id, ['Typed later'], 1).expect(
+      409,
+    );
+
+    expect(body.code).toBe('PURCHASE_INVOICE_STALE');
+    expect(body).toMatchObject({ changedBy: 'Carla Colleague' });
+    expect(descriptionsOf((await stored(draft.id)).body)).toEqual(['Mine']);
+  });
+
   it('rejects removing a line based on an outdated state', async () => {
     const draft = await createDraft();
     const saved = await save(colleague, draft.id, ['First', 'Second'], 0).expect(

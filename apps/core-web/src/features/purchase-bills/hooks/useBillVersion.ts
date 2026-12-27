@@ -25,10 +25,13 @@ export function useBillVersion(initialData: PurchaseInvoice | undefined) {
   const revision = useRef(initialData?.draft_revision)
   const tail = useRef<Promise<unknown>>(Promise.resolve())
   const [conflict, setConflict] = useState<BillConflict | null>(null)
+  // Also readable right after an awaited save, before the next render.
+  const conflictRef = useRef(false)
 
   const report = (error: unknown) => {
     const found = billConflictOf(error)
     if (!found || !initialData) return
+    conflictRef.current = true
     setConflict(found)
     if (found.kind !== 'posted') return
     // One hint per bill, also when a second save meets the posted bill.
@@ -70,5 +73,10 @@ export function useBillVersion(initialData: PurchaseInvoice | undefined) {
       inOrder((expectedRevision) => deleteLineMutation.mutateAsync({ ...variables, expectedRevision }, ...options)),
   }
 
-  return { conflict, updateMutation: versionedUpdate, deleteLineMutation: versionedDeleteLine }
+  return {
+    conflict,
+    hasConflict: () => conflictRef.current,
+    updateMutation: versionedUpdate,
+    deleteLineMutation: versionedDeleteLine,
+  }
 }

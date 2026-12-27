@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
+import { useCurrentRecordActions, useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deFinance from '../../../../../locales/de/finance.json'
 import PurchaseBillDetailPage from './PurchaseBillDetailPage'
@@ -72,10 +73,19 @@ beforeEach(() => {
   })
 })
 
+/** What Cmd+K would offer for this bill right now. */
+function PaletteProbe() {
+  const items = [...useCurrentRecordActions({ entity: 'purchase_bill', id: 'pb-1' }), ...useMountedPageActions()]
+  return <output data-testid="palette">{items.map((item) => item.id).join(' ')}</output>
+}
+
+const palette = () => screen.getByTestId('palette').textContent
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
+      <PaletteProbe />
       <MemoryRouter initialEntries={['/purchase-bills/pb-1']}>
         <Routes>
           <Route path="/purchase-bills/:id" element={<PurchaseBillDetailPage />} />
@@ -110,6 +120,8 @@ describe('PurchaseBillDetailPage save conflicts (AUT-3259)', () => {
     const notice = await screen.findByTestId('purchase-bill-conflict', undefined, { timeout: 3000 })
     expect(notice).toHaveTextContent(/Von Carla Colleague um \d\d:\d\d geändert/)
     expect((await numberField()).closest('[inert]')).not.toBeNull()
+    expect(notice).toHaveFocus()
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(notice)
     expect(toast.error).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: deFinance.purchaseBills.conflict.reload }))
@@ -153,6 +165,32 @@ describe('PurchaseBillDetailPage save conflicts (AUT-3259)', () => {
     await screen.findByTestId('purchase-bill-conflict')
     expect(writes.map((write) => write.method)).toEqual(['PATCH'])
     expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the form is locked by a conflict THEN Cmd+K offers none of its actions', async () => {
+    writeAnswers = [conflict('PURCHASE_INVOICE_STALE')]
+    renderPage()
+    await numberField()
+    await waitFor(() => expect(palette()).toContain('purchaseInvoice.postDraft'))
+    expect(palette()).toContain('purchaseInvoice.deleteDraft')
+
+    await type('RE-MINE')
+    await screen.findByTestId('purchase-bill-conflict', undefined, { timeout: 3000 })
+
+    await waitFor(() => expect(palette()).toBe(''))
+  })
+
+  it('WHEN opening the post dialog meets a change THEN it closes so nothing can be posted or returned', async () => {
+    writeAnswers = [conflict('PURCHASE_INVOICE_STALE')]
+    renderPage()
+    await numberField()
+    await type('RE-MINE')
+    // Before the autosave fires: the post dialog saves the waiting change itself.
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.postBill }))
+
+    await screen.findByTestId('purchase-bill-conflict')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(writes.map((write) => write.method)).toEqual(['PATCH'])
   })
 
   it('WHEN a saved line is removed THEN the delete names the revision and the next save its successor', async () => {
