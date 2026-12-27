@@ -401,6 +401,59 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
     expect(Number((await poItem(po.itemId)).quantity_received)).toBe(4);
   });
 
+  it('WHEN a cancelled counter order already arrived and is sent back THEN the goods are held on a return', async () => {
+    const item = await part();
+    const customer = await db().customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'PRIVATE',
+        first_name: 'Erika',
+        last_name: 'Musterfrau',
+      },
+    });
+    const sales = await call('post', '/sales-orders')
+      .send({
+        customer_id: customer.id,
+        items: [
+          {
+            catalog_item_id: item.id,
+            description: 'Brake disc',
+            quantity: 2,
+            unit_price: 20,
+            tax_rate: 20,
+          },
+        ],
+      })
+      .expect(201);
+    await call('patch', `/sales-orders/${sales.body.id}`)
+      .send({ status: 'CONFIRMED' })
+      .expect(200);
+    const ordered = await call('post', '/counter-parts/supplier-orders')
+      .send({ vendorId, lines: [{ salesOrderItemId: sales.body.items[0].id }] })
+      .expect(201);
+    const poId = ordered.body.purchaseOrderId as string;
+    await call('post', `/purchase-orders/${poId}/mark-as-sent`).expect(200);
+    const po = (await call('get', `/purchase-orders/${poId}`).expect(200)).body;
+    const lineId = po.items[0].id as string;
+    await call('post', `/purchase-orders/${poId}/receive`)
+      .send({ items: [{ itemId: lineId, quantity: 2 }] })
+      .expect(201);
+    await call('post', `/sales-orders/${sales.body.id}/cancel`)
+      .send({ reason: 'Kunde storniert' })
+      .expect(200);
+
+    await call('post', `/counter-parts/cancellations/${lineId}`)
+      .send({ decision: 'RETURN_TO_VENDOR' })
+      .expect(204);
+
+    expect(await stockByType(item.id)).toMatchObject({ blocked: 2 });
+    expect(await returnFor(poId)).toMatchObject({
+      status: 'OPEN',
+      source: 'COUNTER_CANCELLATION',
+      lines: [{ reason: 'NOT_NEEDED', quantity: 2, heldQuantity: 2 }],
+    });
+  });
+
   it('WHEN another tenant or a technician asks THEN the return is not reachable', async () => {
     const po = await receiveDamaged(false);
     const created = await returnFor(po.poId);
