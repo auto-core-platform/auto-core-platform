@@ -1731,6 +1731,7 @@
         "name": "Name",
         "role": "Funktion",
         "rolePlaceholder": "Funktion, z. B. Außendienst",
+        "nameOrRoleRequired": "Name oder Funktion eingeben",
         "add": "Ansprechpartner hinzufügen",
         "remove": "Entfernen",
         "saved": "Kontaktdaten gespeichert",

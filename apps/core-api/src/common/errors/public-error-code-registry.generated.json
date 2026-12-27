@@ -8306,6 +8306,10 @@
         "fields"
       ]
     },
+    "VENDOR_CONTACT_NAME_OR_ROLE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_COUNTRY_INVALID": {
       "public": true,
       "params": []

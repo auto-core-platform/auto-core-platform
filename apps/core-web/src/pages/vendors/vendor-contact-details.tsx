@@ -13,6 +13,7 @@ import { VendorConflictNotice } from './VendorConflictNotice'
 import {
   buildContactsPayload,
   mergeContactRows,
+  rowsWithoutNameOrRole,
   toContactsDraft,
   type VendorContact,
   type VendorContactsSave,
@@ -40,8 +41,8 @@ function ContactPersonRow({ contact }: { contact: VendorContact }) {
   return (
     <li className='space-y-1 rounded-md border p-3'>
       <div className='text-sm font-medium'>
-        {contact.name}
-        {contact.role ? <span className='font-normal text-muted-foreground'> · {contact.role}</span> : null}
+        {contact.name || contact.role}
+        {contact.name && contact.role ? <span className='font-normal text-muted-foreground'> · {contact.role}</span> : null}
       </div>
       {contact.phone ? <ContactLink kind='tel' value={contact.phone} /> : null}
       {contact.email ? <ContactLink kind='mailto' value={contact.email} /> : null}
@@ -56,6 +57,38 @@ type DialogProps = {
 
 const BLANK_ROW: VendorContact = { name: '', role: '', phone: '', email: '' }
 
+type ContactRowProps = {
+  index: number
+  row: VendorContact
+  emailError: string | undefined
+  nameError: string | undefined
+  onChange: (patch: Partial<VendorContact>) => void
+  onRemove: () => void
+}
+
+function ContactRowFields({ index, row, emailError, nameError, onChange, onRemove }: ContactRowProps) {
+  const { t } = useTranslation('finance')
+  const person = t('vendors.detail.contacts.personN', { n: index + 1 })
+  const nameErrorId = `vendor-contact-name-error-${index}`
+  const emailErrorId = `vendor-contact-email-error-${index}`
+  const nameProps = nameError ? { 'aria-invalid': true, 'aria-describedby': nameErrorId } : {}
+  return (
+    <fieldset className='grid gap-2 rounded-md border p-3'>
+      <legend className='sr-only'>{person}</legend>
+      <Input aria-label={t('vendors.detail.contacts.name')} placeholder={t('vendors.detail.contacts.name')} maxLength={120} {...nameProps} value={row.name} onChange={(e) => onChange({ name: e.target.value })} />
+      {nameError && <p id={nameErrorId} role='alert' className='text-xs text-destructive'>{nameError}</p>}
+      <Input aria-label={t('vendors.detail.contacts.role')} placeholder={t('vendors.detail.contacts.rolePlaceholder')} maxLength={120} value={row.role ?? ''} onChange={(e) => onChange({ role: e.target.value })} />
+      <Input aria-label={`${person}: ${t('vendors.detail.contacts.personPhone')}`} placeholder={t('vendors.detail.contacts.personPhone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => onChange({ phone: e.target.value })} />
+      <Input aria-label={`${person}: ${t('vendors.detail.contacts.personEmail')}`} placeholder={t('vendors.detail.contacts.personEmail')} type='email' aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? emailErrorId : undefined} value={row.email ?? ''} onChange={(e) => onChange({ email: e.target.value })} />
+      {emailError && <p id={emailErrorId} role='alert' className='text-xs text-destructive'>{emailError}</p>}
+      <button type='button' className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')} onClick={onRemove}>
+        <Trash2 className='mr-1 h-4 w-4' aria-hidden='true' />
+        {t('vendors.detail.contacts.remove')}
+      </button>
+    </fieldset>
+  )
+}
+
 function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps & { onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation('finance')
   const [base, setBase] = useState(() => toContactsDraft(vendor))
@@ -67,8 +100,20 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
   const [emailError, setEmailError] = useState<string | null>(null)
   const [rowEmailErrors, setRowEmailErrors] = useState<Record<number, string>>({})
 
+  const [namelessRows, setNamelessRows] = useState<number[]>([])
+
   const setRow = (index: number, patch: Partial<VendorContact>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)))
+
+  /** Row errors are kept by index, so they are cleared whenever the rows move. */
+  const clearRowErrors = () => {
+    setRowEmailErrors({})
+    setNamelessRows([])
+  }
+  const removeRow = (index: number) => {
+    setRows((current) => current.filter((_, i) => i !== index))
+    clearRowErrors()
+  }
 
   /** After a conflict: keeps the input, adds what the other person saved and bases the next save on it. */
   const takeOver = (current: Vendor) => {
@@ -76,7 +121,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
     setEmail((value) => (value === base.email ? fresh.email : value))
     setPhone((value) => (value === base.phone ? fresh.phone : value))
     setRows((mine) => mergeContactRows(base.rows, mine, fresh.rows))
-    setRowEmailErrors({})
+    clearRowErrors()
     setBase(fresh)
   }
 
@@ -90,7 +135,9 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
     })
     setEmailError(emailOk ? null : invalid)
     setRowEmailErrors(rowErrors)
-    if (!emailOk || Object.keys(rowErrors).length > 0) return
+    const nameless = rowsWithoutNameOrRole(rows)
+    setNamelessRows(nameless)
+    if (!emailOk || Object.keys(rowErrors).length + nameless.length > 0) return
     const changes = diffVendorFields(
       buildContactsPayload(email, phone, rows),
       buildContactsPayload(base.email, base.phone, base.rows),
@@ -127,18 +174,15 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
       <div className='space-y-3'>
         <div className='text-sm font-medium'>{t('vendors.detail.contacts.persons')}</div>
         {rows.map((row, index) => (
-          <fieldset key={index} className='grid gap-2 rounded-md border p-3'>
-            <legend className='sr-only'>{t('vendors.detail.contacts.personN', { n: index + 1 })}</legend>
-            <Input aria-label={t('vendors.detail.contacts.name')} placeholder={t('vendors.detail.contacts.name')} maxLength={120} required value={row.name} onChange={(e) => setRow(index, { name: e.target.value })} />
-            <Input aria-label={t('vendors.detail.contacts.role')} placeholder={t('vendors.detail.contacts.rolePlaceholder')} maxLength={120} value={row.role ?? ''} onChange={(e) => setRow(index, { role: e.target.value })} />
-            <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personPhone')}`} placeholder={t('vendors.detail.contacts.personPhone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => setRow(index, { phone: e.target.value })} />
-            <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personEmail')}`} placeholder={t('vendors.detail.contacts.personEmail')} type='email' aria-invalid={rowEmailErrors[index] ? true : undefined} aria-describedby={rowEmailErrors[index] ? `vendor-contact-email-error-${index}` : undefined} value={row.email ?? ''} onChange={(e) => setRow(index, { email: e.target.value })} />
-            {rowEmailErrors[index] && <p id={`vendor-contact-email-error-${index}`} role='alert' className='text-xs text-destructive'>{rowEmailErrors[index]}</p>}
-            <button type='button' className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')} onClick={() => { setRows((current) => current.filter((_, i) => i !== index)); setRowEmailErrors({}) }}>
-              <Trash2 className='mr-1 h-4 w-4' aria-hidden='true' />
-              {t('vendors.detail.contacts.remove')}
-            </button>
-          </fieldset>
+          <ContactRowFields
+            key={index}
+            index={index}
+            row={row}
+            emailError={rowEmailErrors[index]}
+            nameError={namelessRows.includes(index) ? t('vendors.detail.contacts.nameOrRoleRequired') : undefined}
+            onChange={(patch) => setRow(index, patch)}
+            onRemove={() => removeRow(index)}
+          />
         ))}
         <button type='button' className={buttonVariants({ variant: 'outline', size: 'sm' })} onClick={() => setRows((current) => [...current, { ...BLANK_ROW }])}>
           <Plus className='mr-1 h-4 w-4' aria-hidden='true' />
