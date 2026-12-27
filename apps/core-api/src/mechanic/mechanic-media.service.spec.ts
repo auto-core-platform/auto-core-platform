@@ -335,6 +335,9 @@ describe('MechanicMediaService', () => {
     beforeEach(() => {
       task.mockResolvedValue(makeTask());
       proposals.mockResolvedValue([sentFinding('m-sent')]);
+      (mockPrisma.$transaction as jest.Mock).mockImplementation(
+        (work: (tx: unknown) => unknown) => work(mockPrisma),
+      );
     });
 
     it('lists every task photo with a read URL and its sent mark, tenant-scoped', async () => {
@@ -413,6 +416,25 @@ describe('MechanicMediaService', () => {
       await expect(
         service.removeTaskMedia(MECHANIC_ID, TASK_ID, 'foreign'),
       ).rejects.toThrow(NotFoundException);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('does not remove once the order is closed (AUT-3203)', async () => {
+      findFirst.mockResolvedValue(row('m-new'));
+      task.mockResolvedValue(
+        makeTask({
+          workshop_order: {
+            site_id: 'site-1',
+            mechanic_id: MECHANIC_ID,
+            bay_id: null,
+            status: WorkshopOrderStatus.INVOICED,
+          },
+        }),
+      );
+
+      await expect(
+        service.removeTaskMedia(MECHANIC_ID, TASK_ID, 'm-new'),
+      ).rejects.toThrow(ConflictException);
       expect(remove).not.toHaveBeenCalled();
     });
 

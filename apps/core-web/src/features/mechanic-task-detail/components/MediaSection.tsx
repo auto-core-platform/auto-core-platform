@@ -20,6 +20,8 @@ type MediaSectionProps = {
   onReload?: () => void
   attachedCount?: number
   sentCount?: number
+  /** Files that are sent once the connection is back. */
+  waitingCount?: number
 }
 
 export function MediaSection({
@@ -37,6 +39,7 @@ export function MediaSection({
   onReload,
   attachedCount = 0,
   sentCount = 0,
+  waitingCount = 0,
 }: MediaSectionProps) {
   const { t } = useTranslation('workshop')
   const uploading = uploadState === 'uploading'
@@ -76,6 +79,11 @@ export function MediaSection({
         </div>
         {uploadState === 'error' && (
           <p className="mt-2 text-xs text-muted-foreground">{t('mechanic.taskDetail.media.acceptedTypes')}</p>
+        )}
+        {waitingCount > 0 && (
+          <p className="mt-2 text-sm font-medium text-warning" role="status">
+            {t('mechanic.taskDetail.media.waiting', { count: waitingCount })}
+          </p>
         )}
         {sentCount > 0 && (
           <p className="mt-3 text-sm text-muted-foreground">{t('mechanic.taskDetail.media.alreadySent', { count: sentCount })}</p>

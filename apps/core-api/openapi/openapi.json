@@ -12475,6 +12475,7 @@
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "ROUNDING_ACCOUNT_MISSING",
                 "PASS_THROUGH_ACCOUNT_MISSING",
+                "NOVA_ACCOUNT_MISSING",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
@@ -24095,6 +24096,90 @@
             }
           }
         },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/nova-line": {
+      "get": {
+        "operationId": "VehicleSaleController_proposeNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleNovaProposalDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "put": {
+        "operationId": "VehicleSaleController_saveNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveVehicleSaleNovaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/nova-line/confirm": {
+      "post": {
+        "operationId": "VehicleSaleController_confirmNova",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": ""
@@ -39151,6 +39236,37 @@
         ]
       }
     },
+    "/api/inventory-counts/{id}/protocol": {
+      "get": {
+        "operationId": "InventoryCountController_protocol",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountProtocolDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Protocol of a completed or posted stocktake; values only with the right to purchase prices",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
     "/api/inventory-counts/{id}/post": {
       "post": {
         "operationId": "InventoryCountController_post",
@@ -51523,6 +51639,57 @@
           "quantity_available"
         ]
       },
+      "InventoryLastPurchaseDto": {
+        "type": "object",
+        "properties": {
+          "unit_cost": {
+            "type": "string",
+            "example": "30.0000"
+          },
+          "booked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "unit_cost",
+          "booked_at"
+        ]
+      },
+      "InventoryCostSummaryDto": {
+        "type": "object",
+        "properties": {
+          "average_unit_cost": {
+            "type": "string",
+            "nullable": true,
+            "example": "25.0000"
+          },
+          "valued_quantity": {
+            "type": "string",
+            "description": "Valued quantity of the legal entity"
+          },
+          "stock_value": {
+            "type": "string",
+            "nullable": true,
+            "example": "250.00"
+          },
+          "last_purchase": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryLastPurchaseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "average_unit_cost",
+          "valued_quantity",
+          "stock_value",
+          "last_purchase"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -51675,6 +51842,14 @@
           "unit_locked": {
             "type": "boolean",
             "description": "True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554)."
+          },
+          "cost_summary": {
+            "description": "Purchase figures of the active legal entity; only with vehicle_stock.cost.read",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryCostSummaryDto"
+              }
+            ]
           }
         },
         "required": [
@@ -57161,6 +57336,11 @@
             "nullable": true,
             "description": "Account for money paid in the name of the customer (AUT-4550), booked without a tax code. No default."
           },
+          "novaAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account for NoVA on vehicle sales."
+          },
           "roundingSteuercode": {
             "type": "string",
             "nullable": true,
@@ -61111,6 +61291,11 @@
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
           },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
+          },
           "payment_terms": {
             "nullable": true,
             "type": "object",
@@ -61585,6 +61770,11 @@
             "type": "string",
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
+          },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
           },
           "payment_terms": {
             "nullable": true,
@@ -62087,6 +62277,11 @@
             "type": "string",
             "example": "180.00",
             "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
+          },
+          "nova_total": {
+            "type": "string",
+            "example": "1210.00",
+            "description": "NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue."
           },
           "payment_terms": {
             "nullable": true,
@@ -68722,6 +68917,7 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
               "PASS_THROUGH_ACCOUNT_MISSING",
+              "NOVA_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -68833,6 +69029,7 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
               "PASS_THROUGH_ACCOUNT_MISSING",
+              "NOVA_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -80277,6 +80474,11 @@
           "finding_text": {
             "type": "string"
           },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the mechanic who sent the finding."
+          },
           "media": {
             "type": "array",
             "items": {
@@ -80304,6 +80506,7 @@
           "status",
           "workshop_task_id",
           "finding_text",
+          "mechanic_name",
           "media",
           "summary",
           "proposed_line_items",
@@ -86848,6 +87051,105 @@
           "unit_price_gross"
         ]
       },
+      "VehicleSaleNovaPaidDto": {
+        "type": "object",
+        "properties": {
+          "paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "paid_on",
+          "amount"
+        ]
+      },
+      "VehicleSaleNovaProposalDto": {
+        "type": "object",
+        "properties": {
+          "net_price": {
+            "type": "string",
+            "description": "Net of car and accessories after discounts."
+          },
+          "tax_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "co2_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "contract_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "paid": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleNovaPaidDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "net_price",
+          "tax_date",
+          "co2_g_km",
+          "contract_date",
+          "paid"
+        ]
+      },
+      "SaveVehicleSaleNovaDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "CALCULATOR",
+              "MANUAL"
+            ]
+          },
+          "net_price": {
+            "type": "number",
+            "description": "CALCULATOR: net tax base."
+          },
+          "tax_date": {
+            "type": "string",
+            "format": "date",
+            "description": "CALCULATOR: tax day."
+          },
+          "contract_date": {
+            "type": "string",
+            "format": "date",
+            "description": "CALCULATOR: day of the written contract (§ 6 Abs. 7 NoVAG)."
+          },
+          "amount": {
+            "type": "number",
+            "description": "MANUAL: the amount; 0 is allowed."
+          },
+          "source_text": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "MANUAL: where the amount comes from."
+          },
+          "paid_reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Required when the car already counts as NoVA paid."
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
       "PatchVehicleSaleLineDto": {
         "type": "object",
         "properties": {
@@ -90718,6 +91020,11 @@
           "orderNumber": {
             "type": "string"
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the order site; null when the mechanic has only one site."
+          },
           "reportedComplaint": {
             "type": "string",
             "nullable": true
@@ -90814,6 +91121,88 @@
           "updatedAt"
         ]
       },
+      "MechanicPlannedOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/MechanicVehicleDto"
+          },
+          "bay": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicBayDto"
+              }
+            ]
+          },
+          "day": {
+            "type": "string",
+            "description": "Planned calendar day (YYYY-MM-DD)."
+          },
+          "isToday": {
+            "type": "boolean"
+          },
+          "startAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Appointment start (ISO instant)."
+          },
+          "carArrived": {
+            "type": "boolean",
+            "description": "False while the order is still SCHEDULED."
+          },
+          "taskTitles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "vehicle",
+          "day",
+          "isToday",
+          "carArrived",
+          "taskTitles"
+        ]
+      },
+      "MechanicDoneTaskDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/MechanicVehicleDto"
+          },
+          "bookedMinutes": {
+            "type": "number",
+            "description": "Minutes the requesting mechanic booked on the task."
+          }
+        },
+        "required": [
+          "taskId",
+          "taskTitle",
+          "orderNumber",
+          "vehicle",
+          "bookedMinutes"
+        ]
+      },
       "MechanicQueueResponseDto": {
         "type": "object",
         "properties": {
@@ -90822,10 +91211,25 @@
             "items": {
               "$ref": "#/components/schemas/MechanicQueueItemDto"
             }
+          },
+          "planned": {
+            "description": "Own orders for today and the next working day that are not in the queue.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicPlannedOrderDto"
+            }
+          },
+          "doneToday": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicDoneTaskDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "planned",
+          "doneToday"
         ]
       },
       "MechanicRunningTaskDto": {
@@ -91045,6 +91449,11 @@
           },
           "orderNumber": {
             "type": "string"
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the order site; null when the mechanic has only one site."
           },
           "reportedComplaint": {
             "type": "string",
@@ -105367,6 +105776,254 @@
           "blocked",
           "blockedValue",
           "topDeviations"
+        ]
+      },
+      "InventoryCountProtocolLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "expectedQty": {
+            "type": "string",
+            "nullable": true
+          },
+          "countedQty": {
+            "type": "string",
+            "nullable": true
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true
+          },
+          "unitValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "valueSource": {
+            "type": "string",
+            "enum": [
+              "AVG",
+              "LAST_EK",
+              "MANUAL"
+            ],
+            "nullable": true
+          },
+          "stockValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "differenceValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "countKind": {
+            "type": "string",
+            "enum": [
+              "COUNTED",
+              "ASSUMED_ZERO",
+              "NOT_COUNTED"
+            ]
+          },
+          "recount": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "DONE",
+              "MISSING",
+              "NOT_BOOKED"
+            ]
+          },
+          "countedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "countedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lineId",
+          "locationCode",
+          "sku",
+          "itemName",
+          "unit",
+          "countKind",
+          "recount"
+        ]
+      },
+      "InventoryCountProtocolTotalsDto": {
+        "type": "object",
+        "properties": {
+          "stockValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "surplusValue": {
+            "type": "string"
+          },
+          "shortageValue": {
+            "type": "string"
+          },
+          "balanceValue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "surplusValue",
+          "shortageValue",
+          "balanceValue"
+        ]
+      },
+      "InventoryCountProtocolDto": {
+        "type": "object",
+        "properties": {
+          "countNumber": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "OPEN",
+              "COUNTING",
+              "COMPLETED",
+              "POSTED",
+              "CANCELLED"
+            ]
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemCount": {
+            "type": "number"
+          },
+          "effectiveDate": {
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "counterNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "valuation": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PROVISIONAL",
+              "NOT_RECORDED"
+            ]
+          },
+          "valuesVisible": {
+            "type": "boolean",
+            "description": "False without the right to purchase prices: no values."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountProtocolLineDto"
+            }
+          },
+          "totals": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryCountProtocolTotalsDto"
+              }
+            ]
+          },
+          "unvaluedCount": {
+            "type": "number"
+          },
+          "uncountedCount": {
+            "type": "number"
+          },
+          "assumedZeroCount": {
+            "type": "number"
+          },
+          "recountMissingCount": {
+            "type": "number"
+          },
+          "notBookedCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "countNumber",
+          "status",
+          "companyName",
+          "siteName",
+          "scope",
+          "itemCount",
+          "effectiveDate",
+          "counterNames",
+          "valuation",
+          "valuesVisible",
+          "lines",
+          "unvaluedCount",
+          "uncountedCount",
+          "assumedZeroCount",
+          "recountMissingCount",
+          "notBookedCount"
         ]
       },
       "PostInventoryCountDto": {

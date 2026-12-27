@@ -446,7 +446,8 @@
       "post": "Buchen",
       "cancel": "Inventur stornieren",
       "print": "Zählliste drucken",
-      "export": "Inventurprotokoll exportieren"
+      "export": "Protokoll als CSV",
+      "protocolPdf": "Protokoll als PDF"
     },
     "detail": {
       "back": "Zurück zu Inventuren",
@@ -628,7 +629,8 @@
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
-      "recountFailed": "Nachzählung fehlgeschlagen."
+      "recountFailed": "Nachzählung fehlgeschlagen.",
+      "protocolFailed": "Protokoll konnte nicht geladen werden."
     },
     "cancelConfirm": {
       "title": "Inventur stornieren?",
@@ -647,17 +649,64 @@
         "location": "Lagerplatz",
         "sku": "Artikelnr.",
         "item": "Artikel",
+        "unit": "Einheit",
         "expected": "Soll",
         "counted": "Ist",
         "difference": "Differenz",
         "unitValue": "Stückwert (€)",
+        "stockValue": "Bestandswert (€)",
         "differenceValue": "Differenzwert (€)",
         "source": "Wertquelle",
+        "countKind": "Zählart",
+        "recount": "Nachzählung",
         "counter": "Zähler",
-        "countedAt": "Zeitpunkt",
-        "plus": "Summe Plus",
-        "minus": "Summe Minus",
-        "balance": "Saldo"
+        "countedAt": "Zeitpunkt"
+      },
+      "title": "Inventurprotokoll",
+      "head": {
+        "number": "Nummer",
+        "description": "Bezeichnung",
+        "company": "Firma",
+        "site": "Standort",
+        "scope": "Umfang",
+        "effectiveDate": "Stichtag",
+        "status": "Status",
+        "opened": "Eröffnet",
+        "completed": "Abgeschlossen",
+        "posted": "Gebucht",
+        "counters": "Gezählt von",
+        "valuation": "Bewertung"
+      },
+      "status": {
+        "COMPLETED": "Abgeschlossen, nicht gebucht",
+        "POSTED": "Gebucht"
+      },
+      "valuation": {
+        "FIXED": "Beim Buchen festgeschrieben (Ø-EK, sonst letzter EK)",
+        "PROVISIONAL": "Vorläufig, bis zum Buchen",
+        "NOT_RECORDED": "Nicht festgeschrieben, nur Differenzwerte",
+        "HIDDEN": "Keine Berechtigung für Werte"
+      },
+      "countKind": {
+        "COUNTED": "Gezählt",
+        "ASSUMED_ZERO": "Als 0 angenommen",
+        "NOT_COUNTED": "Nicht gezählt"
+      },
+      "recount": {
+        "DONE": "Nachgezählt",
+        "MISSING": "Fehlt",
+        "NOT_BOOKED": "Nicht gebucht, Nachzählung"
+      },
+      "summary": {
+        "stockValue": "Gesamtinventurwert (€)",
+        "surplus": "Summe Plus (€)",
+        "shortage": "Summe Minus (€)",
+        "balance": "Saldo (€)",
+        "unvalued": "Positionen ohne Bewertung",
+        "uncounted": "Nicht gezählt",
+        "assumedZero": "Als 0 angenommen",
+        "recountMissing": "Nachzählung fehlt",
+        "notBooked": "Nicht gebucht"
       }
     },
     "summary": {
@@ -1483,7 +1532,17 @@
   },
   "priceMargin": {
     "figures": "Aufschlag {{markup}} · Marge {{margin}}",
-    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis."
+    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis.",
+    "onCost": "EK: {{figures}}",
+    "onAverage": "Ø: {{figures}}",
+    "belowAverage": "Verkaufspreis liegt unter dem Ø-Einstandspreis."
+  },
+  "costSummary": {
+    "average": "Ø-Einstandspreis",
+    "lastPurchase": "Letzter EK",
+    "stockValue": "Lagerwert",
+    "marginAverage": "Marge (Ø)",
+    "marginCost": "Marge (EK)"
   },
   "retailSuggestion": {
     "text": "VK netto laut Regel „{{rule}}“: {{price}}",

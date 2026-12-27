@@ -213,6 +213,7 @@ VALUES
   ('cash_movements'),
   ('inspection_exchange_imports'),
   ('inspection_report_identities'),
+  ('inventory_count_item_values'),
   ('inventory_count_lines'),
   ('legacy_documents'),
   ('loaner_vehicles'),
@@ -244,7 +245,6 @@ VALUES
   ('vehicle_equipment_selections'),
   ('vehicle_listings'),
   ('vehicle_notices'),
-  ('vehicle_nova_entries'),
   ('vehicle_purchase_contract_versions'),
   ('vehicle_purchase_loans'),
   ('vehicle_sales'),
@@ -262,6 +262,7 @@ VALUES
   ('vehicle_ledger_entries'),
   ('vehicle_listing_channels'),
   ('vehicle_listing_photos'),
+  ('vehicle_nova_entries'),
   ('vehicle_purchase_bills'),
   ('vehicle_purchase_loan_amounts'),
   ('vehicle_sale_financings'),
@@ -671,6 +672,8 @@ VALUES
   ('inventory_count_entries', 'inventory_count_lines', 'tenant_id,line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('inventory_count_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_count_entries', 'users', 'counted_by_user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_item_values', 'inventory_counts', 'tenant_id,count_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('inventory_count_item_values', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_count_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('inventory_count_lines', 'inventory_counts', 'tenant_id,count_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('inventory_count_lines', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
@@ -1123,6 +1126,7 @@ VALUES
   ('vehicle_nova_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_nova_entries', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('vehicle_nova_entries', 'vehicle_purchases', 'tenant_id,vehicle_purchase_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_nova_entries', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_nova_entries', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_order_customer_changes', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_order_customer_changes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1671,6 +1675,8 @@ DELETE FROM public."vehicle_purchase_loan_amounts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_purchase_bills"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_nova_entries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_listing_photos"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_listing_channels"
@@ -1704,8 +1710,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_purchase_loans"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_purchase_contract_versions"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."vehicle_nova_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_notices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1768,6 +1772,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legacy_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_count_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_count_item_values"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_report_identities"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

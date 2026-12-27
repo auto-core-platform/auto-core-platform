@@ -38,6 +38,12 @@ export function lineTaxColumns(
     storedReference?: string | null;
   },
 ): LineTaxColumns {
+  if (rule === VehicleSaleLineTaxRule.NOVA) {
+    throw new UnprocessableEntityException({
+      code: VEHICLE_SALE_LINE_INVALID,
+      message: 'NoVA is added as its own position.',
+    });
+  }
   if (rule !== VehicleSaleLineTaxRule.PASS_THROUGH) {
     return {
       tax_rule: rule,

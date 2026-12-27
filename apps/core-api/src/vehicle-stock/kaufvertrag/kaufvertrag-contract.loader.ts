@@ -27,6 +27,7 @@ export const KAUFVERTRAG_SALE_INCLUDE = {
   site: { include: { legal_entity: true } },
   financing: { select: { driver_customer_id: true } },
   invoice: { select: { tax_mode: true, total_net: true, total_tax: true } },
+  lines: { where: { line_type: 'NOVA' }, select: { line_type: true } },
 } satisfies Prisma.VehicleSaleInclude;
 
 export type LoadedSale = Prisma.VehicleSaleGetPayload<{
@@ -34,7 +35,10 @@ export type LoadedSale = Prisma.VehicleSaleGetPayload<{
 }>;
 
 /** What the frozen facts are read from; a locked draft at finalize carries no invoice yet. */
-export type KaufvertragSigningSource = Omit<LoadedSale, 'site' | 'invoice'> & {
+export type KaufvertragSigningSource = Omit<
+  LoadedSale,
+  'site' | 'invoice' | 'lines'
+> & {
   site: {
     address_city: string | null;
     legal_entity: { country_iso: string; address_city: string | null } | null;

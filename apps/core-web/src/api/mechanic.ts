@@ -10,8 +10,8 @@ import {
 import { optimisticMutationOptions } from "@/lib/optimistic-mutation";
 import type { components } from "./generated/openapi";
 import { fetchWithAuth } from "./client";
-import { ClientValidationError } from "./api-error";
 import { isNetworkError } from "./network-error";
+import { OfflineWriteError } from "./offline-write-error";
 import { createHttpError, throwHttpError } from "@/lib/error-utils";
 
 export type MechanicQueueItem = components["schemas"]["MechanicQueueItemDto"];
@@ -174,12 +174,14 @@ type UpdateMechanicTaskChecklistVariables = {
   items: ChecklistItemEdit[];
 };
 
+export const mechanicChecklistUpdateKey = [...mechanicQueueKeys.all, "task", "checklist", "update"] as const;
+
 const updateMechanicTaskChecklistOptimistic = optimisticMutationOptions<
   MechanicTaskChecklist,
   UpdateMechanicTaskChecklistVariables
 >({
   // Starts with [mechanic] rather than the query key: realtime invalidates that root, so echo deferral still works.
-  mutationKey: [...mechanicQueueKeys.all, "task", "checklist", "update"],
+  mutationKey: mechanicChecklistUpdateKey,
   queryKey: ({ taskId }) => mechanicQueueKeys.taskChecklist(taskId),
   entityId: ({ items }) => items.map((item) => item.id).join(","),
   apply: (checklist, { items }) => applyChecklistEdits(checklist, items),
@@ -253,7 +255,7 @@ async function fetchMechanicWrite(input: string, init: Parameters<typeof fetchWi
   try {
     return await fetchWithAuth(input, init);
   } catch (error) {
-    if (isNetworkError(error)) throw new ClientValidationError(i18n.t("errors:generic.offline"));
+    if (isNetworkError(error)) throw new OfflineWriteError(i18n.t("errors:generic.offline"));
     throw error;
   }
 }
@@ -454,6 +456,9 @@ export type SubmitMechanicFindingResponse = {
 
 export function useSubmitMechanicFinding() {
   return useMutation({
+    // AUT-3198: offline fails at once, so the dialog does not sit there until the network is back.
+    networkMode: "always",
+    retry: false,
     mutationFn: async ({
       taskId,
       payload,
@@ -461,7 +466,7 @@ export function useSubmitMechanicFinding() {
       taskId: string;
       payload: SubmitMechanicFindingPayload;
     }) => {
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/findings`,
         {
           method: "POST",
@@ -499,6 +504,9 @@ export function useMechanicPartSuggestions(taskId: string, query: string) {
 export function useRequestPart() {
   const queryClient = useQueryClient();
   return useMutation({
+    // AUT-3198: offline fails at once, so the dialog does not sit there until the network is back.
+    networkMode: "always",
+    retry: false,
     mutationFn: async ({
       taskId,
       payload,
@@ -506,7 +514,7 @@ export function useRequestPart() {
       taskId: string;
       payload: RequestPartPayload;
     }) => {
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/parts`,
         {
           method: "POST",

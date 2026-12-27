@@ -29,7 +29,8 @@ function TileStatus({ status }: { status: MediaTileData['status'] }) {
   const { t } = useTranslation('workshop')
   if (status === 'ready') return null
   const text = {
-    waiting: t('mechanic.taskDetail.media.waiting'),
+    waiting: t('mechanic.taskDetail.media.queued'),
+    offline: t('mechanic.taskDetail.saveState.waiting'),
     uploading: t('mechanic.taskDetail.media.uploading'),
     failed: t('mechanic.taskDetail.media.failedShort'),
     sent: t('mechanic.taskDetail.media.sent'),
@@ -48,7 +49,7 @@ function Tile({ tile, locked, onRemove, onRetry }: TileActions & { tile: MediaTi
     ? t('mechanic.taskDetail.media.videoNumber', { number: tile.number })
     : t('mechanic.taskDetail.media.photoNumber', { number: tile.number })
   const label = tile.name ?? numbered
-  const removable = tile.status === 'ready' || tile.status === 'waiting' || tile.status === 'failed'
+  const removable = tile.status !== 'sent' && tile.status !== 'uploading'
 
   return (
     <li className="w-28">

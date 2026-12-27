@@ -320,6 +320,7 @@
       "description": "You don't have access to office tools from a mechanic account.",
       "backToQueue": "Go to mechanic queue"
     },
+    "siteName": "Site: {{name}}",
     "queue": {
       "notifications": "Notifications",
       "title": "My Queue",
@@ -366,6 +367,17 @@
         "readyIn": "Ready in {{code}}",
         "open_one": "{{count}} part open",
         "open_other": "{{count}} parts open"
+      },
+      "emptyDescriptionPlanned": "Planned orders are listed below.",
+      "planned": {
+        "title": "Planned",
+        "empty": "Nothing planned.",
+        "carMissing": "Car not here yet"
+      },
+      "done": {
+        "title": "Done today",
+        "empty": "Nothing done yet.",
+        "booked": "{{time}} h"
       }
     },
     "taskDetail": {
@@ -375,6 +387,7 @@
       "backToQueue": "Back to Queue",
       "saveState": {
         "saving": "Saving…",
+        "waiting": "Waiting for connection",
         "saved": "Saved ✓",
         "error": "Error — not saved",
         "failed": "Note could not be saved.",
@@ -467,6 +480,8 @@
         "title": "Media",
         "photoFinding": "Photo finding",
         "uploading": "Uploading…",
+        "waiting_one": "{{count}} file waiting for connection",
+        "waiting_other": "{{count}} files waiting for connection",
         "upload": "Upload Photo / Video",
         "uploaded": "Uploaded ✓",
         "failed": "Upload failed — please retry",
@@ -478,7 +493,7 @@
         "attachedList": "Task photos",
         "photoNumber": "Photo {{number}}",
         "videoNumber": "Video {{number}}",
-        "waiting": "Waiting",
+        "queued": "Waiting",
         "sent": "Sent",
         "failedShort": "Failed",
         "remove": "Remove",
@@ -630,7 +645,7 @@
         "defectLine": "Defect: {{label}} – {{note}}",
         "sendReport": "Send finding to advisor",
         "skipReport": "Complete without report",
-        "uploading": "Photo is still uploading",
+        "uploading": "Photo not uploaded yet",
         "unsent": {
           "line": "Not sent: {{items}}",
           "files_one": "{{count}} file",
@@ -1808,6 +1823,7 @@
       "hint": "Editable starter checklist, not a legal checklist.",
       "ok": "OK",
       "defect": "Defect",
+      "unset": "Not checked",
       "okAria": "OK: {{label}}",
       "defectAria": "Defect: {{label}}",
       "noteAria": "Note: {{label}}",
@@ -1852,7 +1868,7 @@
   },
   "mechanicFinding": {
     "title": "Mechanic findings",
-    "description": "Evidence from the bay. Map local labor and parts lines, then apply through approvals.",
+    "description": "Answered findings and photos from the workshop.",
     "openMedia": "Open {{mimeType}}",
     "lines": {
       "title": "Proposed lines",
@@ -1874,6 +1890,28 @@
     "loadFailed": "Findings and photos not loaded. Reload the page."
   },
   "openFindings": {
+    "banner": {
+      "heading": "Open findings",
+      "accept": "Add to estimate",
+      "call": "Call customer",
+      "reject": "Reject",
+      "rejectTitle": "Reject finding",
+      "rejectDescription": "The finding then counts as answered.",
+      "reasonLabel": "Reason (optional)",
+      "cancel": "Cancel",
+      "rejectConfirm": "Reject",
+      "accepted": "Finding accepted",
+      "rejected": "Finding rejected",
+      "acceptFailed": "Finding not accepted",
+      "rejectFailed": "Finding not rejected",
+      "closed": "The estimate is closed",
+      "linesFailed": "Finding accepted, lines not added",
+      "taskGone": "The task no longer exists",
+      "taskDone": "The task is already done",
+      "linesBlocked": "Lines cannot be added here",
+      "acceptChoice": "Accept finding: {{task}}",
+      "rejectChoice": "Reject finding: {{task}}"
+    },
     "heading": "Open findings",
     "loadFailed": "Findings not checked. Please reload."
   },

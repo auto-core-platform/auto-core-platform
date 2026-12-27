@@ -3,7 +3,10 @@ import { InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../../invoices/invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
-import { isPassThroughAllocation } from '../accounting-profile/pass-through-allocation.js';
+import {
+  isNovaAllocation,
+  isPassThroughAllocation,
+} from '../accounting-profile/pass-through-allocation.js';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import type {
   AccountingExportAllocationRules,
@@ -55,9 +58,14 @@ function contraAccount(
   allocation: ResolvedAccountingAllocation,
   rules: AccountingExportAllocationRules,
 ): Pick<AccountingExportBookingRow, 'revenueAccount' | 'roundingSteuercode'> {
-  return isPassThroughAllocation(allocation)
+  const ownAccount = isPassThroughAllocation(allocation)
+    ? { account: rules.passThroughAccount }
+    : isNovaAllocation(allocation)
+      ? { account: rules.novaAccount }
+      : null;
+  return ownAccount
     ? {
-        revenueAccount: rules.passThroughAccount ?? allocation.revenueAccount,
+        revenueAccount: ownAccount.account ?? allocation.revenueAccount,
         roundingSteuercode: '',
       }
     : { revenueAccount: allocation.revenueAccount };
@@ -73,6 +81,18 @@ export function passThroughIssue(
         code: 'PASS_THROUGH_ACCOUNT_MISSING',
         message:
           'The export profile is missing the account for money paid for customers (pass-through account).',
+      };
+}
+
+/** The blocker of a NoVA line (AUT-4555); it needs no tax code either. */
+export function novaIssue(
+  rules: AccountingExportAllocationRules,
+): AccountingExportRuleIssue | null {
+  return rules.novaAccount
+    ? null
+    : {
+        code: 'NOVA_ACCOUNT_MISSING',
+        message: 'The export profile is missing the NoVA account.',
       };
 }
 

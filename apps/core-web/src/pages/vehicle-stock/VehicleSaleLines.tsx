@@ -10,6 +10,8 @@ import {
   type VehicleSaleLine,
   type VehicleSaleLineChange,
 } from '@/api/vehicle-stock'
+import { useConfirmVehicleSaleNova, useSaveVehicleSaleNova, type SaveVehicleSaleNova } from '@/api/vehicle-sale-nova'
+import { CapabilityGate } from '@/components/CapabilityGate'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -21,9 +23,11 @@ import {
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
-import { awaitsInternalOrder, extraLines, isPassThrough, signedLineTotal } from './vehicle-sale-lines'
+import { awaitsInternalOrder, extraLines, isNonRevenue, isPassThrough, signedLineTotal } from './vehicle-sale-lines'
 import { useLineTypeLabel } from './vehicle-sale-line-form'
 import { VehicleSaleLineDialog } from './VehicleSaleLineDialog'
+import { VehicleSaleNovaDetail } from './VehicleSaleNovaDetail'
+import { VehicleSaleNovaDialog } from './VehicleSaleNovaDialog'
 import { VehicleSaleRemoveLineDialog } from './VehicleSaleRemoveLineDialog'
 
 type LinesProps = {
@@ -37,13 +41,18 @@ type LinesProps = {
   beforeChange: () => Promise<unknown>
 }
 
-/** Positions a discount can take: no discount, no money paid for the buyer, none taken yet; the car first. */
+/** Positions a discount can take: no discount, no money paid for the buyer, no NoVA, none taken yet; the car first. */
 function discountTargets(sale: VehicleSale | undefined): VehicleSaleLine[] {
   const lines = sale?.lines ?? []
   const taken = new Set(lines.map((line) => line.discount_target_line_id))
   return lines.filter(
-    (line) => line.line_type !== 'DISCOUNT' && !isPassThrough(line) && !(line.id && taken.has(line.id)),
+    (line) => line.line_type !== 'DISCOUNT' && !isNonRevenue(line) && !(line.id && taken.has(line.id)),
   )
+}
+
+/** The NoVA position, when it is the one being changed: it has its own dialog. */
+function editedNova(sale: VehicleSale | undefined, dialog: { lineId: string | null } | null): VehicleSaleLine | null {
+  return sale?.lines?.find((line) => line.id === dialog?.lineId && line.line_type === 'NOVA') ?? null
 }
 
 /** Which dialog is open, and the requests behind it and the remove buttons. */
@@ -51,6 +60,9 @@ function useLineChanges(sale: VehicleSale | undefined, saleId: string, beforeCha
   const { t } = useTranslation('vehicleStock')
   const mutation = useChangeVehicleSaleLine(saleId)
   const createOrder = useCreateVehicleSaleInternalOrder(saleId)
+  const saveNova = useSaveVehicleSaleNova(saleId)
+  const confirmNova = useConfirmVehicleSaleNova(saleId)
+  const [novaOpen, setNovaOpen] = useState(false)
   const [dialog, setDialog] = useState<{ lineId: string | null } | null>(null)
   /** The position whose removal needs an answer about the open internal order. */
   const [removal, setRemoval] = useState<VehicleSaleLine | null>(null)
@@ -86,10 +98,18 @@ function useLineChanges(sale: VehicleSale | undefined, saleId: string, beforeCha
       toast.success(t('sale.lines.internalOrder.created', { number: updated.open_internal_order?.order_number ?? '' }))
     }, t('sale.lines.internalOrder.failed'))
 
+  const takeNova = (data: SaveVehicleSaleNova) =>
+    void run(async () => {
+      await saveNova.mutateAsync(data)
+      setNovaOpen(false)
+      setDialog(null)
+    }, t('sale.lines.failed'))
+  const keepNova = () => void run(() => confirmNova.mutateAsync(), t('sale.lines.failed'))
+
   // Cmd+K keeps the context it got first, so the context stays the same and reaches the current requests here.
-  const latest = useRef({ remove, createInternalOrder })
+  const latest = useRef({ remove, createInternalOrder, keepNova })
   useEffect(() => {
-    latest.current = { remove, createInternalOrder }
+    latest.current = { remove, createInternalOrder, keepNova }
   })
   const context = useMemo<VehicleSaleLineRunContext>(
     () => ({
@@ -97,6 +117,8 @@ function useLineChanges(sale: VehicleSale | undefined, saleId: string, beforeCha
       openEdit: (lineId) => setDialog({ lineId }),
       remove: (lineId) => latest.current.remove(lineId),
       createInternalOrder: () => latest.current.createInternalOrder(),
+      openAddNova: () => setNovaOpen(true),
+      confirmNova: () => latest.current.keepNova(),
     }),
     [],
   )
@@ -107,7 +129,12 @@ function useLineChanges(sale: VehicleSale | undefined, saleId: string, beforeCha
     pending,
     apply,
     context,
-    close: () => setDialog(null),
+    novaOpen,
+    takeNova,
+    close: () => {
+      setDialog(null)
+      setNovaOpen(false)
+    },
     closeRemoval: () => setRemoval(null),
   }
 }
@@ -161,6 +188,7 @@ function LineRow({
       <div className="min-w-0 flex-1">
         <div className="break-words font-medium">{line.description}</div>
         <div className="text-xs text-muted-foreground">{detail.filter(Boolean).join(' · ')}</div>
+        <VehicleSaleNovaDetail nova={line.nova} />
         <LineOrderLink order={line.internal_order} />
       </div>
       <span className="whitespace-nowrap">{formatCurrency(signedLineTotal(line))}</span>
@@ -246,27 +274,29 @@ function AddLine({ saleId, pending, context }: { saleId: string; pending: boolea
   )
 }
 
-/** Puts what is not on the car's internal order yet on it (AUT-4551). Also in Cmd+K. */
-function InternalOrderButton({
+type SaleActionProps = { sale: VehicleSale; pending: boolean; context: VehicleSaleLineRunContext }
+
+/** A button for the whole sale that is also in Cmd+K. */
+function SaleActionButton({
   sale,
   pending,
   context,
-}: {
-  sale: VehicleSale
-  pending: boolean
-  context: VehicleSaleLineRunContext
+  action,
+  label,
+}: SaleActionProps & {
+  action: ReturnType<typeof createVehicleSaleLineActions>['add'] | null
+  label?: string
 }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
-  const actions = useMemo(() => createVehicleSaleLineActions(t), [t])
   const record = useMemo(() => ({ id: sale.id, canChange: !pending }), [sale.id, pending])
-  const published = useMemo(() => [actions.createInternalOrder], [actions.createInternalOrder])
+  const published = useMemo(() => (action ? [action] : []), [action])
   usePublishCurrentRecordActions('vehicle_sale', record, published, context, access, t('sale.title'))
-  if (!actions.createInternalOrder.isAllowed(access)) return null
+  if (!action?.isAllowed(access)) return null
   return (
     <RegistryActionButton
-      action={actions.createInternalOrder}
-      label={sale.open_internal_order ? t('sale.lines.internalOrder.addTo') : undefined}
+      action={action}
+      label={label}
       record={record}
       runContext={context}
       access={access}
@@ -276,10 +306,70 @@ function InternalOrderButton({
   )
 }
 
+/** Adds the NoVA position, or keeps its amount once the sale changed. */
+function NovaButton(props: SaleActionProps) {
+  const { t } = useTranslation('vehicleStock')
+  const actions = useMemo(() => createVehicleSaleLineActions(t), [t])
+  const nova = props.sale.lines?.find((line) => line.line_type === 'NOVA')
+  if (!nova) return <SaleActionButton {...props} action={actions.addNova} />
+  return <SaleActionButton {...props} action={nova.nova?.state === 'CHECK' ? actions.confirmNova : null} />
+}
+
+/** Puts what is not on the car's internal order yet on it (AUT-4551). */
+function InternalOrderButton(props: SaleActionProps) {
+  const { t } = useTranslation('vehicleStock')
+  const actions = useMemo(() => createVehicleSaleLineActions(t), [t])
+  return (
+    <SaleActionButton
+      {...props}
+      action={actions.createInternalOrder}
+      label={props.sale.open_internal_order ? t('sale.lines.internalOrder.addTo') : undefined}
+    />
+  )
+}
+
+/** The dialog for the position that is added or changed; NoVA has its own. */
+function LineDialogs({
+  sale,
+  saleId,
+  changes,
+}: {
+  sale: VehicleSale | undefined
+  saleId: string
+  changes: ReturnType<typeof useLineChanges>
+}) {
+  const { dialog } = changes
+  const nova = editedNova(sale, dialog)
+  if (sale && (changes.novaOpen || nova)) {
+    return (
+      <VehicleSaleNovaDialog
+        saleId={saleId}
+        vehicleId={sale.vehicle_id}
+        line={nova}
+        pending={changes.pending}
+        onSubmit={changes.takeNova}
+        onClose={changes.close}
+      />
+    )
+  }
+  if (!dialog) return null
+  return (
+    <VehicleSaleLineDialog
+      saleId={saleId}
+      // No id means adding: the car of a sale without stored lines has none either.
+      line={dialog.lineId === null ? null : (sale?.lines?.find((line) => line.id === dialog.lineId) ?? null)}
+      targets={discountTargets(sale)}
+      pending={changes.pending}
+      onSubmit={(change) => void changes.apply(change)}
+      onClose={changes.close}
+    />
+  )
+}
+
 /** The positions below the price field, which is the car's own row. A sale with only the car needs no click here. */
 export function VehicleSaleLines({ sale, saleId, locked, standard, beforeChange }: LinesProps) {
   const changes = useLineChanges(sale, saleId, beforeChange)
-  const { dialog, context } = changes
+  const { context } = changes
   const canAdd = standard && !locked
   if (!canAdd && extraLines(sale).length === 0) return null
   return (
@@ -287,6 +377,11 @@ export function VehicleSaleLines({ sale, saleId, locked, standard, beforeChange 
       <LineList sale={sale} locked={locked} standard={standard} pending={changes.pending} context={context} />
       <div className="flex flex-wrap items-start gap-2">
         {canAdd ? <AddLine saleId={saleId} pending={changes.pending} context={context} /> : null}
+        {canAdd && sale ? (
+          <CapabilityGate capability="nova">
+            <NovaButton sale={sale} pending={changes.pending} context={context} />
+          </CapabilityGate>
+        ) : null}
         {!locked && sale && extraLines(sale).some(awaitsInternalOrder) ? (
           <InternalOrderButton sale={sale} pending={changes.pending} context={context} />
         ) : null}
@@ -299,17 +394,7 @@ export function VehicleSaleLines({ sale, saleId, locked, standard, beforeChange 
           onClose={changes.closeRemoval}
         />
       ) : null}
-      {dialog ? (
-        <VehicleSaleLineDialog
-          saleId={saleId}
-          // No id means adding: the car of a sale without stored lines has none either.
-          line={dialog.lineId === null ? null : (sale?.lines?.find((line) => line.id === dialog.lineId) ?? null)}
-          targets={discountTargets(sale)}
-          pending={changes.pending}
-          onSubmit={(change) => void changes.apply(change)}
-          onClose={changes.close}
-        />
-      ) : null}
+      <LineDialogs sale={sale} saleId={saleId} changes={changes} />
     </div>
   )
 }

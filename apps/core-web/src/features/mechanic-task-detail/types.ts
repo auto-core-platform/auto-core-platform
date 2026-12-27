@@ -9,7 +9,10 @@ export type QueuedUpload = {
   key: string
   file: File
   previewUrl: string | null
-  status: 'waiting' | 'uploading' | 'failed'
+  /** `offline`: the request did not get through; it goes out again once the connection is back. */
+  status: 'waiting' | 'uploading' | 'offline' | 'failed'
+  /** Stays set while a photo that went offline is being sent again. */
+  held: boolean
 }
 export type MediaTileData = {
   /** Media id once stored, otherwise the queue key. */

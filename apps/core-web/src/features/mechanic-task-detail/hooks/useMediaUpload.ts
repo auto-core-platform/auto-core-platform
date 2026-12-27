@@ -18,8 +18,8 @@ import { useUploadQueue } from './useUploadQueue'
 const MAX_FINDING_MEDIA = 20
 
 function toUploadState(queue: QueuedUpload[], justDone: boolean): UploadState {
-  if (queue.some((item) => item.status !== 'failed')) return 'uploading'
-  if (queue.length > 0) return 'error'
+  if (queue.some((item) => item.status === 'waiting' || item.status === 'uploading')) return 'uploading'
+  if (queue.some((item) => item.status === 'failed')) return 'error'
   return justDone ? 'done' : 'idle'
 }
 
@@ -45,7 +45,7 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
     [],
   )
 
-  const { queue, enqueue, retry, drop, revoke } = useUploadQueue({
+  const { queue, heldCount, enqueue, retry, drop, revoke } = useUploadQueue({
     upload: (file) =>
       uploadMediaFile(taskId, file, {
         createPolicy: createUploadPolicy.mutateAsync,
@@ -113,8 +113,10 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
 
   return {
     uploadState: toUploadState(queue, justDone),
-    /** True while files are on their way or a photo is being removed: a finding must wait. */
-    busy: removing || queue.some((item) => item.status !== 'failed'),
+    /** A file is not on the server yet or is being removed: a finding must wait. */
+    unfinished: removing || queue.some((item) => item.status !== 'failed'),
+    /** Files that are sent once the connection is back. */
+    waitingCount: heldCount,
     removing,
     fileInputRef,
     photoInputRef,

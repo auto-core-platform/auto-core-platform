@@ -64,6 +64,10 @@ PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.OWNER.add('purchase.invoice.skonto_override');
 PERMISSIONS_BY_ROLE.ADMIN.add('purchase.invoice.skonto_override');
+// Purchase values in the stocktake protocol (AUT-3164); accounting reads them, sales does not.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('stock.count.value.read');
+}
 // Supplier bank details: unmasked read and change (AUT-3702).
 for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
   PERMISSIONS_BY_ROLE[role].add('vendor.bank.manage');

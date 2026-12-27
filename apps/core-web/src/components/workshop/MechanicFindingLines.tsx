@@ -6,17 +6,21 @@ import { findingLinesTotalNet, type FindingLine } from '@/lib/mechanic-finding-l
 type MechanicFindingLinesProps = {
   lines: FindingLine[]
   testId: string
+  /** False where no "Genehmigen" button stands next to the lines and accepting adds them. */
+  showApproveNote?: boolean
 }
 
-/** Proposed positions of a finding: quantity, text and net price; approving the proposal does not add them. */
-export function MechanicFindingLines({ lines, testId }: MechanicFindingLinesProps) {
+/** Proposed positions of a finding: quantity, text and net price. */
+export function MechanicFindingLines({ lines, testId, showApproveNote = true }: MechanicFindingLinesProps) {
   const { t, i18n } = useTranslation('workshop')
   if (lines.length === 0) return null
   return (
     <section className='space-y-1' data-testid={testId} aria-label={t('mechanicFinding.lines.title')}>
       <div className='flex items-center gap-1'>
         <h4 className='text-sm font-medium text-foreground'>{t('mechanicFinding.lines.title')}</h4>
-        <InfoHint label={t('mechanicFinding.lines.hintLabel')}>{t('mechanicFinding.lines.approveNote')}</InfoHint>
+        {showApproveNote && (
+          <InfoHint label={t('mechanicFinding.lines.hintLabel')}>{t('mechanicFinding.lines.approveNote')}</InfoHint>
+        )}
       </div>
       <ul className='divide-y divide-border text-sm'>
         {lines.map((line, index) => (

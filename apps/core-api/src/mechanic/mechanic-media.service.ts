@@ -27,6 +27,7 @@ import {
   assertOrderNotCancelled,
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
+  assertTaskRecordOpen,
 } from './mechanic-task-access.js';
 
 /** Object name below the task prefix: server-generated UUID plus optional extension. */
@@ -320,8 +321,12 @@ export class MechanicMediaService {
       });
     }
 
-    await this.prisma.workshopMedia.delete({
-      where: { id: mediaId, tenant_id: tenantId },
+    await this.prisma.$transaction(async (tx) => {
+      // AUT-3203: the record of a finished task or closed order is read-only.
+      await assertTaskRecordOpen(tx, tenantId, taskId);
+      await tx.workshopMedia.delete({
+        where: { id: mediaId, tenant_id: tenantId },
+      });
     });
     await this.mediaStorage.deleteObjectIfExists(
       media.storage_bucket,

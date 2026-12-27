@@ -88,7 +88,8 @@ export class MechanicController {
   ) {}
 
   /**
-   * Returns the active task queue for the authenticated mechanic.
+   * Returns the active task queue for the authenticated mechanic, plus the planned
+   * orders and today's completed tasks (AUT-3205).
    *
    * The mechanic identity is resolved server-side from the authenticated
    * user session — no mechanicId is accepted from the client (ADR-0014 §1).
@@ -100,7 +101,11 @@ export class MechanicController {
   async getQueue(): Promise<MechanicQueueResponseDto> {
     const mechanicId = await this.identity.resolveMechanic();
     const data = await this.execution.getMechanicQueue(mechanicId);
-    return { data };
+    const overview = await this.execution.getMechanicDayOverview(
+      mechanicId,
+      data,
+    );
+    return { data, ...overview };
   }
 
   /**

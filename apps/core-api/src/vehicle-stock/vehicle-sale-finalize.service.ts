@@ -75,6 +75,8 @@ import {
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { vehicleSaleCandidate } from './vehicle-sale.e-invoice.js';
 import { amountToPay } from './lines/vehicle-sale-line.rules.js';
+import { assertNovaIssuable } from './lines/vehicle-sale-nova.rules.js';
+import { recordSaleNova } from './lines/vehicle-sale-nova.entries.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import {
   assertTaxConfirmed,
@@ -344,6 +346,12 @@ export class VehicleSaleFinalizeService {
     const standard = isStandardSale(sale.vehicle, sale.margin_waived);
     const lines = await findSaleLines(tx, tenantId, sale.id);
     if (!standard) assertNoExtraLines(lines);
+    await assertNovaIssuable(
+      tx,
+      { tenantId, siteId: persistedSiteId, vehicleId: sale.vehicle_id },
+      sale,
+      lines,
+    );
     const figures = buildFinalizeFigures(
       sale,
       entries,
@@ -555,6 +563,15 @@ export class VehicleSaleFinalizeService {
       posted.vehicle_id,
       persistedSiteId,
     );
+
+    await recordSaleNova(tx, {
+      tenantId,
+      saleId: posted.id,
+      vehicleId: posted.vehicle_id,
+      userId:
+        (await findAuditActorId(tx, this.tenantContext, tenantId)) ?? null,
+      lines: locked.lines,
+    });
 
     await this.releaseStockAndPostLedger(tx, tenantId, posted, {
       persistedSiteId,
