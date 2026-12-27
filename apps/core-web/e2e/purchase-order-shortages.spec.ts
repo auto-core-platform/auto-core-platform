@@ -3,6 +3,7 @@ import { DE_FINANCE } from './helpers/de-finance'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockDeliveryTargets } from './utils/mock-delivery-targets'
 import { createMockListResponse, createMockPurchaseOrder, createMockStockTransfer, createMockVendor } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
@@ -82,6 +83,8 @@ const orderedPo = createMockPurchaseOrder({
 })
 
 /** Shell calls the flow does not care about, answered empty so no unmocked request reaches the dev proxy. */
+test.beforeEach(async ({ page }) => mockDeliveryTargets(page))
+
 async function mockShell(page: Page) {
   await ensureDefaultScopeContextHandshake(page)
   // The queue asks for open drafts to offer them; tests with drafts or an order list override this.

@@ -79,7 +79,8 @@ export function useReceiveEntry(items: PurchaseOrderItem[]) {
     scan,
     feedback,
     scanned,
-    visibleItems: items.filter((item) => matchesQuery(item, filter)),
+    // Clearing is immediate: a scan scrolls to its line in the same render as the full list.
+    visibleItems: items.filter((item) => matchesQuery(item, query && filter)),
     reset,
   };
 }

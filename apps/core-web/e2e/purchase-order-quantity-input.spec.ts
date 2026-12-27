@@ -3,6 +3,7 @@ import { DE_FINANCE } from "./helpers/de-finance";
 import { collectFlowErrors } from "./helpers/flow-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockScopeContextHandshake } from "./utils/scope-context-handshake";
+import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
 import { expectNoPageScroll, pageOverflow } from "./utils/phone-layout";
 import {
   createMockInventoryItem,
@@ -34,6 +35,8 @@ const json = (body: () => unknown) => (route: Route) =>
   route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
 
 /** Stateful mock order: every write is recorded and applied, so the page shows what was booked. */
+test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
+
 async function openOrder(page: Page, items: Line[], status: "DRAFT" | "SENT") {
   const errors = collectFlowErrors(page);
   const vendor = createMockVendor({ id: VENDOR_ID, name: "Nordteile" });

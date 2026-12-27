@@ -179,7 +179,7 @@ test.describe("AUT-3300: Wareneingang mit Scanner (de-375)", () => {
 
     const row = dialog.locator("#receive-line-i25");
     await expect(row).toBeInViewport();
-    await expect(row.getByRole("textbox")).toHaveValue("2");
+    await expect(row.getByRole("textbox", { name: "Empfangsmenge SKU-25" })).toHaveValue("2");
     await expect(row.getByTestId("receive-target")).toContainText("A-01-03");
     await expect(field).toBeFocused();
     await expect(field).toBeInViewport({ ratio: 1 });
