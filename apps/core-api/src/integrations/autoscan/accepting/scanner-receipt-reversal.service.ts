@@ -76,18 +76,19 @@ export class ScannerReceiptReversalService {
       receipts,
     );
     const putaway = await notYetStored(tx, tenantId, lineId);
+    const staged = reservation?.quantity_staged ?? null;
     const cap = reversalCap({
       receipts,
       freeByBin,
       notInvoiced: line.quantity_received.sub(line.quantity_invoiced),
-      staged: reservation ? reservation.quantity_staged : null,
+      staged,
       notStored: putaway ? putaway.open : null,
     });
     if (request.quantity.gt(cap)) {
       throw acceptingRefusal('REVERSAL_ABOVE_CAP');
     }
     const parts = allocateReversal(
-      limitToStaged(receipts, reservation?.quantity_staged ?? null),
+      limitToStaged(receipts, staged),
       freeByBin,
       request.quantity,
     );
@@ -115,13 +116,24 @@ export class ScannerReceiptReversalService {
         .reduce((sum, part) => sum.add(part.quantity), new Decimal(0));
       await lowerReceived(tx, tenantId, lineId, fromBin);
     }
+    await this.undoJobStaging(tx, tenantId, reservation, parts);
+    await applyReversedReceiptStatus(tx, tenantId, order);
+  }
+
+  /** Only what came out of the job tote lowers the reservation; surplus stock does not (AUT-3293). */
+  private async undoJobStaging(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    reservation: Parameters<typeof undoReceiptStaging>[2] | null,
+    parts: ReturnType<typeof allocateReversal>,
+  ): Promise<void> {
+    if (!reservation) return;
     const fromJob = parts
       .filter((part) => !part.receipt.free)
       .reduce((sum, part) => sum.add(part.quantity), new Decimal(0));
-    if (reservation && fromJob.gt(0)) {
+    if (fromJob.gt(0)) {
       await undoReceiptStaging(tx, tenantId, reservation, fromJob);
     }
-    await applyReversedReceiptStatus(tx, tenantId, order);
   }
 
   private async lockOrder(
