@@ -8,7 +8,6 @@ import {
   type CustomFieldEntity,
   type CustomFieldType,
 } from '@/api/custom-fields'
-import { getErrorBody, getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -29,7 +28,9 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { CustomFieldKeyField } from './CustomFieldKeyField'
 import { OptionRemovalQuestion } from './OptionRemovalQuestion'
+import { useCustomFieldSaveErrors } from './use-custom-field-save-errors'
 import { useDefinitionUpdate } from './use-option-removal'
 
 const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN']
@@ -41,6 +42,16 @@ const displayFlags = (type: CustomFieldType, searchable: boolean, showAsColumn: 
   searchable: canSearchType(type) && searchable,
   show_as_column: showAsColumn,
 })
+
+const NEW_DEFINITION = {
+  label: '',
+  type: 'TEXT' as CustomFieldType,
+  options: [] as string[],
+  purpose: '',
+  personal_data: true,
+  searchable: false,
+  show_as_column: false,
+}
 
 type CustomFieldDefinitionDialogProps = {
   open: boolean
@@ -66,38 +77,27 @@ export function CustomFieldDefinitionDialog({
   const [personalData, setPersonalData] = React.useState(true)
   const [searchable, setSearchable] = React.useState(false)
   const [showAsColumn, setShowAsColumn] = React.useState(false)
-  const [needsArt9Confirm, setNeedsArt9Confirm] = React.useState(false)
   const [confirmNoArt9, setConfirmNoArt9] = React.useState(false)
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+  const errors = useCustomFieldSaveErrors()
+  const resetErrors = errors.reset
   const update = useDefinitionUpdate()
   const resetUpdate = update.reset
 
   React.useEffect(() => {
     if (!open) return
-    if (editing) {
-      setLabel(editing.label)
-      setKey(editing.key)
-      setType(editing.type)
-      setOptionsText((editing.options ?? []).join('\n'))
-      setPurpose(editing.purpose)
-      setPersonalData(editing.personal_data)
-      setSearchable(editing.searchable)
-      setShowAsColumn(editing.show_as_column)
-    } else {
-      setLabel('')
-      setKey('')
-      setType('TEXT')
-      setOptionsText('')
-      setPurpose('')
-      setPersonalData(true)
-      setSearchable(false)
-      setShowAsColumn(false)
-    }
-    setNeedsArt9Confirm(false)
+    const initial = editing ?? NEW_DEFINITION
+    setLabel(initial.label)
+    setKey('')
+    setType(initial.type)
+    setOptionsText((initial.options ?? []).join('\n'))
+    setPurpose(initial.purpose)
+    setPersonalData(initial.personal_data)
+    setSearchable(initial.searchable)
+    setShowAsColumn(initial.show_as_column)
     setConfirmNoArt9(false)
-    setErrorMessage(null)
+    resetErrors()
     resetUpdate()
-  }, [open, editing, resetUpdate])
+  }, [open, editing, resetErrors, resetUpdate])
 
   const effectiveType = editing ? editing.type : type
   const searchableAllowed = canSearchType(effectiveType)
@@ -113,7 +113,7 @@ export function CustomFieldDefinitionDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    setErrorMessage(null)
+    errors.clearMessages()
 
     try {
       if (editing) {
@@ -147,11 +147,7 @@ export function CustomFieldDefinitionDialog({
       }
       onOpenChange(false)
     } catch (error: unknown) {
-      const body = getErrorBody(error)
-      if (body?.code === 'CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED') {
-        setNeedsArt9Confirm(true)
-      }
-      setErrorMessage(getErrorMessage(error, t('settings:customFields.saveFailed')))
+      errors.report(error, key)
     }
   }
 
@@ -178,17 +174,7 @@ export function CustomFieldDefinitionDialog({
           </div>
 
           {!editing && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="cf-key">{t('settings:customFields.dialog.key')}</Label>
-                <Input
-                  id="cf-key"
-                  value={key}
-                  onChange={(e) => setKey(e.target.value)}
-                  maxLength={64}
-                  placeholder={t('settings:customFields.dialog.keyPlaceholder')}
-                />
-              </div>
+            <>
               <div className="space-y-1.5">
                 <Label htmlFor="cf-type">{t('settings:customFields.dialog.type')}</Label>
                 <Select value={type} onValueChange={(v) => setType(v as CustomFieldType)}>
@@ -204,7 +190,15 @@ export function CustomFieldDefinitionDialog({
                   </SelectContent>
                 </Select>
               </div>
-            </div>
+              <CustomFieldKeyField
+                value={key}
+                onChange={(value) => {
+                  setKey(value)
+                  errors.clearKeyError()
+                }}
+                error={errors.key}
+              />
+            </>
           )}
 
           {type === 'SELECT' && (
@@ -295,7 +289,7 @@ export function CustomFieldDefinitionDialog({
             </div>
           </div>
 
-          {needsArt9Confirm && (
+          {errors.needsArt9Confirm && (
             <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-muted/50 p-3">
               <Checkbox
                 id="cf-art9-confirm"
@@ -308,9 +302,9 @@ export function CustomFieldDefinitionDialog({
             </div>
           )}
 
-          {errorMessage && (
+          {errors.form && (
             <p className="text-sm text-destructive" role="alert">
-              {errorMessage}
+              {errors.form}
             </p>
           )}
 
@@ -319,8 +313,14 @@ export function CustomFieldDefinitionDialog({
               {t('common:actions.cancel')}
             </Button>
             <Button type="submit" disabled={isPending}>
-              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isPending ? t('common:documentSave.saving') : t('common:actions.save')}
+              {isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {t('common:documentSave.saving')}
+                </>
+              ) : (
+                t('common:actions.save')
+              )}
             </Button>
           </DialogFooter>
         </form>

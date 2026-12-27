@@ -63,7 +63,7 @@ function OtherSiteRows({
   )
 }
 
-/** "Bestand an anderen Standorten": available stock at the user's other member sites, with a prefilled transfer request. Hidden while loading and when no other site has stock. */
+/** "Bestand an anderen Standorten": available stock at the other sites of the same company, with a prefilled transfer request. Hidden while loading and when no other site has stock. */
 export function InventoryOtherSitesCard({ item, canRequest }: Props) {
   const { t } = useTranslation('inventory')
   const { data, isLoading, error } = useInventoryStockOtherSites(item.id)

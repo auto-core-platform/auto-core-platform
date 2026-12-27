@@ -8,6 +8,7 @@ export {
 
 export {
   DocumentBrandExtractionResponseDto,
+  DocumentBrandFooterStatusDto,
   DocumentBrandProfileResponseDto,
   DocumentBrandAssetResponseDto,
   DocumentBrandPreviewResponseDto,

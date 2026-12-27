@@ -3,14 +3,14 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AtpService } from './atp.service.js';
-import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
+import { findStockAtOtherCompanySites } from './inventory-other-sites.js';
 
 const dec = (value: number) => new Prisma.Decimal(value);
 
-describe('findStockAtOtherMemberSites', () => {
-  const siteMembership = { findMany: jest.fn() };
+describe('findStockAtOtherCompanySites', () => {
+  const site = { findMany: jest.fn() };
   const inventoryStock = { findMany: jest.fn() };
-  const prisma = { siteMembership, inventoryStock } as unknown as PrismaService;
+  const prisma = { site, inventoryStock } as unknown as PrismaService;
   const atp = new AtpService(
     prisma,
     {} as TenantContextService,
@@ -19,15 +19,14 @@ describe('findStockAtOtherMemberSites', () => {
   const scope = {
     tenantId: 'tenant-1',
     activeSiteId: 'site-vie',
-    firebaseUid: 'uid-1',
     itemId: 'item-1',
   };
-  const grz = { site: { id: 'site-grz', code: 'GRZ', name: 'Graz' } };
+  const grz = { id: 'site-grz', code: 'GRZ', name: 'Graz' };
 
   afterEach(() => jest.clearAllMocks());
 
-  it('sums available stock per other member site, tenant-scoped, without staging/transit', async () => {
-    siteMembership.findMany.mockResolvedValue([grz]);
+  it('sums stock per other site of the same company, tenant-scoped, without staging/transit', async () => {
+    site.findMany.mockResolvedValue([grz]);
     inventoryStock.findMany.mockResolvedValue([
       {
         id: 's1',
@@ -46,7 +45,7 @@ describe('findStockAtOtherMemberSites', () => {
     ]);
 
     await expect(
-      findStockAtOtherMemberSites(prisma, atp, scope),
+      findStockAtOtherCompanySites(prisma, atp, scope),
     ).resolves.toEqual([
       {
         site_id: 'site-grz',
@@ -55,11 +54,11 @@ describe('findStockAtOtherMemberSites', () => {
         quantity_available: 12,
       },
     ]);
-    expect(siteMembership.findMany.mock.calls[0][0].where).toMatchObject({
+    expect(site.findMany.mock.calls[0][0].where).toMatchObject({
       tenant_id: 'tenant-1',
       is_active: true,
-      site_id: { not: 'site-vie' },
-      user: { firebaseUid: 'uid-1' },
+      id: { not: 'site-vie' },
+      legal_entity: { sites: { some: { id: 'site-vie' } } },
     });
     const stockWhere = inventoryStock.findMany.mock.calls[0][0].where;
     expect(stockWhere).toMatchObject({
@@ -75,7 +74,7 @@ describe('findStockAtOtherMemberSites', () => {
   });
 
   it('omits sites without available stock', async () => {
-    siteMembership.findMany.mockResolvedValue([grz]);
+    site.findMany.mockResolvedValue([grz]);
     inventoryStock.findMany.mockResolvedValue([
       {
         id: 's1',
@@ -86,25 +85,15 @@ describe('findStockAtOtherMemberSites', () => {
       },
     ]);
     await expect(
-      findStockAtOtherMemberSites(prisma, atp, scope),
+      findStockAtOtherCompanySites(prisma, atp, scope),
     ).resolves.toEqual([]);
   });
 
-  it('returns nothing without other memberships and skips the stock query', async () => {
-    siteMembership.findMany.mockResolvedValue([]);
+  it('returns nothing for a company with one site and skips the stock query', async () => {
+    site.findMany.mockResolvedValue([]);
     await expect(
-      findStockAtOtherMemberSites(prisma, atp, scope),
+      findStockAtOtherCompanySites(prisma, atp, scope),
     ).resolves.toEqual([]);
     expect(inventoryStock.findMany).not.toHaveBeenCalled();
-  });
-
-  it('returns nothing without an authenticated user id', async () => {
-    await expect(
-      findStockAtOtherMemberSites(prisma, atp, {
-        ...scope,
-        firebaseUid: undefined,
-      }),
-    ).resolves.toEqual([]);
-    expect(siteMembership.findMany).not.toHaveBeenCalled();
   });
 });

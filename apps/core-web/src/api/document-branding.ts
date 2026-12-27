@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { fetchWithAuth } from "./client";
 import { throwHttpError } from "@/lib/error-utils";
 
@@ -87,6 +92,10 @@ export const documentBrandingKeys = {
   all: ["document-branding"] as const,
   profile: (legalEntityId: string) =>
     [...documentBrandingKeys.all, "profile", legalEntityId] as const,
+  footerStatuses: (legalEntityId: string) =>
+    [...documentBrandingKeys.all, "footer-status", legalEntityId] as const,
+  footerUpdate: (legalEntityId: string) =>
+    [...documentBrandingKeys.all, "footer-update", legalEntityId] as const,
   asset: (legalEntityId: string, assetId: string) =>
     [...documentBrandingKeys.all, "asset", legalEntityId, assetId] as const,
   extraction: (legalEntityId: string, extractionId: string) =>
@@ -107,6 +116,60 @@ export function useDocumentBrandProfile(legalEntityId: string | null) {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     refetchOnWindowFocus: true,
+  });
+}
+
+/** A stored, confirmed or discarded theme also changes the answer of the footer check. */
+function storeProfile(
+  queryClient: QueryClient,
+  legalEntityId: string,
+  profile: DocumentBrandProfile,
+) {
+  queryClient.setQueryData(documentBrandingKeys.profile(legalEntityId), profile);
+  return queryClient.invalidateQueries({
+    queryKey: documentBrandingKeys.footerStatuses(legalEntityId),
+  });
+}
+
+/**
+ * Whether the printed or drafted footer still holds seller values the legal entity has replaced.
+ * `sellerVersion` changes with the entity's footer values, so an address change asks again.
+ */
+export function useDocumentBrandFooterStatus(
+  legalEntityId: string,
+  sellerVersion: string,
+) {
+  return useQuery<{ outdated: boolean }>({
+    queryKey: [...documentBrandingKeys.footerStatuses(legalEntityId), sellerVersion],
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/legal-entities/${legalEntityId}/document-branding/footer-status`,
+      );
+      if (!response.ok) {
+        await throwHttpError(response, "Failed to check the footer text");
+      }
+      return response.json() as Promise<{ outdated: boolean }>;
+    },
+  });
+}
+
+export function useUpdateDocumentBrandFooter(legalEntityId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: documentBrandingKeys.footerUpdate(legalEntityId),
+    mutationFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/legal-entities/${legalEntityId}/document-branding/footer-update`,
+        { method: "POST" },
+      );
+      if (!response.ok) {
+        await throwHttpError(response, "Failed to update the footer text");
+      }
+      return response.json() as Promise<DocumentBrandProfile>;
+    },
+    onSuccess: async (profile) => {
+      await storeProfile(queryClient, legalEntityId, profile);
+    },
   });
 }
 
@@ -136,10 +199,7 @@ export function useSaveDocumentBrandDraft() {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: (profile, payload) => {
-      queryClient.setQueryData(
-        documentBrandingKeys.profile(payload.legalEntityId),
-        profile,
-      );
+      void storeProfile(queryClient, payload.legalEntityId, profile);
     },
   });
 }
@@ -169,10 +229,7 @@ export function useConfirmDocumentBranding(action: "confirm" | "reset") {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: (profile, payload) => {
-      queryClient.setQueryData(
-        documentBrandingKeys.profile(payload.legalEntityId),
-        profile,
-      );
+      void storeProfile(queryClient, payload.legalEntityId, profile);
     },
   });
 }
@@ -201,10 +258,7 @@ function useDeleteDocumentBrandDraftResource(
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: (profile, payload) => {
-      queryClient.setQueryData(
-        documentBrandingKeys.profile(payload.legalEntityId),
-        profile,
-      );
+      void storeProfile(queryClient, payload.legalEntityId, profile);
     },
   });
 }
@@ -331,10 +385,7 @@ export function useAttachDocumentBrandDraftSource() {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: (profile, payload) => {
-      queryClient.setQueryData(
-        documentBrandingKeys.profile(payload.legalEntityId),
-        profile,
-      );
+      void storeProfile(queryClient, payload.legalEntityId, profile);
     },
   });
 }

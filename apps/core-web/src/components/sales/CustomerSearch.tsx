@@ -156,9 +156,9 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
           aria-expanded={open}
           aria-busy={pending}
           disabled={pending}
-          className="w-full justify-between max-sm:min-h-11"
+          className="w-full min-w-0 justify-between max-sm:min-h-11"
         >
-          {value ? getCustomerName(value) : t('search.selectPlaceholder')}
+          <span className="truncate">{value ? getCustomerName(value) : t('search.selectPlaceholder')}</span>
           {pending ? (
             <Loader2Icon aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />
           ) : (

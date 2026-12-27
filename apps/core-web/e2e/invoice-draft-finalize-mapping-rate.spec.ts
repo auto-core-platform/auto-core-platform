@@ -74,7 +74,7 @@ for (const [language, sales] of [
     await page.getByRole('button', { name: sales.invoices.draft.finalize }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: sales.invoiceEditor.finalizeDialog.confirm }).click()
 
-    const message = sales.finalize.mappingIncompleteLine.replace('{{line}}', '1').replace('{{taxRate}}', '10.00')
+    const message = sales.finalize.mappingIncompleteLine.replace('{{line}}', '1').replace('{{taxRate}}', language === 'en' ? '10%' : '10 %')
     await expect(page.getByRole('alertdialog').getByText(message)).toBeVisible()
     expect(problems).toEqual([])
     await testInfo.attach(`invoice-finalize-mapping-rate-10-${language}-375`, {

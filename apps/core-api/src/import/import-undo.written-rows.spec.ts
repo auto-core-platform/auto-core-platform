@@ -35,6 +35,8 @@ describe('canOfferUndo (AUT-3479)', () => {
     ['VEHICLE', true],
     ['LEGACY_INVOICE', false],
     ['STOCK_OPENING_BALANCE', false],
+    ['PART', false],
+    ['VENDOR', false],
     ['TYRE_SET', false],
   ])('%s: %s', async (entityType, expected) => {
     const client = {

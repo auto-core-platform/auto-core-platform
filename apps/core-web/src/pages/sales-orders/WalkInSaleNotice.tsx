@@ -8,7 +8,7 @@ import type { WalkInSale } from '@/api/sales-orders'
 export function WalkInSaleNotice({ sale, onCompanyInvoice }: { sale: WalkInSale; onCompanyInvoice: () => void }) {
   const { t } = useTranslation('sales')
   return (
-    <div className="space-y-2 rounded-md border bg-muted/50 p-3 text-sm" data-testid="walk-in-notice">
+    <div className="col-span-full space-y-2 rounded-md border bg-muted/50 p-3 text-sm" data-testid="walk-in-notice">
       <p>{t('orders.walkIn.limit', { limit: formatCurrency(Number(sale.limitGross)) })}</p>
       {sale.countryIso === 'AT' && (
         <div className="flex items-center gap-1.5">

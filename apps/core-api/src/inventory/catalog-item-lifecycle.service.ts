@@ -115,62 +115,72 @@ export class CatalogItemLifecycleService {
   async describe(id: string): Promise<CatalogItemLifecycleDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireItem(this.prisma, tenantId, id);
-    const [stock, reservations, picks, orderLines, transferHolds] =
-      await Promise.all([
-        // site-scope-exempt: deactivating hits every site, so the dialog names all stock
-        this.prisma.inventoryStock.aggregate({
-          where: { tenant_id: tenantId, catalog_item_id: id },
-          _sum: { quantity_on_hand: true },
-        }),
-        this.prisma.partsReservation.findMany({
-          where: {
-            tenant_id: tenantId,
-            status: { in: OPEN_RESERVATION_STATUSES },
-            detached_at: null,
-            workshop_task_line_item: {
-              tenant_id: tenantId,
-              catalog_item_id: id,
-            },
-          },
-          select: {
-            quantity: true,
-            quantity_consumed: true,
-            quantity_returned: true,
-          },
-        }),
-        // Sales picks hold their stock until invoiced or released; they are no parts reservations.
-        this.prisma.salesOrderItemPick.findMany({
-          where: { tenant_id: tenantId, catalog_item_id: id },
-          select: {
-            quantity: true,
-            released_quantity: true,
-            consumed_quantity: true,
-          },
-        }),
-        this.prisma.purchaseOrderItem.findMany({
-          where: {
+    const [
+      stock,
+      reservations,
+      picks,
+      salesReserved,
+      orderLines,
+      transferHolds,
+    ] = await Promise.all([
+      // site-scope-exempt: deactivating hits every site, so the dialog names all stock
+      this.prisma.inventoryStock.aggregate({
+        where: { tenant_id: tenantId, catalog_item_id: id },
+        _sum: { quantity_on_hand: true },
+      }),
+      this.prisma.partsReservation.findMany({
+        where: {
+          tenant_id: tenantId,
+          status: { in: OPEN_RESERVATION_STATUSES },
+          detached_at: null,
+          workshop_task_line_item: {
             tenant_id: tenantId,
             catalog_item_id: id,
-            purchase_order: {
-              tenant_id: tenantId,
-              status: { in: OPEN_ORDER_STATUSES },
-            },
           },
-          select: {
-            purchase_order_id: true,
-            quantity: true,
-            quantity_received: true,
-          },
-        }),
-        this.prisma.stockTransferReservation.aggregate({
-          where: {
+        },
+        select: {
+          quantity: true,
+          quantity_consumed: true,
+          quantity_returned: true,
+        },
+      }),
+      // Sales picks hold their stock until invoiced or released; they are no parts reservations.
+      this.prisma.salesOrderItemPick.findMany({
+        where: { tenant_id: tenantId, catalog_item_id: id },
+        select: {
+          quantity: true,
+          released_quantity: true,
+          consumed_quantity: true,
+        },
+      }),
+      this.prisma.salesOrderItemReservation.aggregate({
+        where: { tenant_id: tenantId, catalog_item_id: id },
+        _sum: { quantity: true },
+      }),
+      this.prisma.purchaseOrderItem.findMany({
+        where: {
+          tenant_id: tenantId,
+          catalog_item_id: id,
+          purchase_order: {
             tenant_id: tenantId,
-            catalog_item_id: id,
-            released_at: null,
+            status: { in: OPEN_ORDER_STATUSES },
           },
-          _sum: { quantity: true },
-        }),
-      ]);
+        },
+        select: {
+          purchase_order_id: true,
+          quantity: true,
+          quantity_received: true,
+        },
+      }),
+      this.prisma.stockTransferReservation.aggregate({
+        where: {
+          tenant_id: tenantId,
+          catalog_item_id: id,
+          released_at: null,
+        },
+        _sum: { quantity: true },
+      }),
+    ]);
     const zero = new Prisma.Decimal(0);
     const open = orderLines.filter((line) =>
       new Prisma.Decimal(line.quantity).gt(line.quantity_received),
@@ -181,6 +191,7 @@ export class CatalogItemLifecycleService {
       reserved: reservations
         .reduce((sum, row) => sum.plus(getRemainingCommitment(row)), zero)
         .plus(picks.reduce((sum, row) => sum.plus(openPickQuantity(row)), zero))
+        .plus(salesReserved._sum.quantity ?? zero)
         .plus(transferHolds._sum.quantity ?? zero)
         .toNumber(),
       openOrders: new Set(open.map((line) => line.purchase_order_id)).size,

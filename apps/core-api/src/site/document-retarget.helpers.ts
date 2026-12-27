@@ -119,11 +119,18 @@ export async function lockLegalEntityAndAssertActive(
   throw new NotFoundException('Legal entity not found');
 }
 
+/**
+ * `FOR NO KEY UPDATE` still queues behind every other site lock, but lets foreign key checks through. A holder
+ * that goes on to lock stock needs that: a booking holding the stock re-checks its site key (AUT-3363).
+ */
+export type SiteLockStrength = 'FOR UPDATE' | 'FOR NO KEY UPDATE';
+
 /** Locks the site rows until the transaction ends, in one global order. */
 export async function lockSites(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteIds: string[],
+  strength: SiteLockStrength = 'FOR UPDATE',
 ): Promise<Array<{ id: string; is_active: boolean }>> {
   const sorted = Array.from(new Set(siteIds.filter(Boolean))).sort();
   if (sorted.length === 0) {
@@ -139,7 +146,7 @@ export async function lockSites(
     WHERE tenant_id = ${tenantId}
       AND id IN (${Prisma.join(sorted)})
     ORDER BY id
-    FOR UPDATE
+    ${Prisma.raw(strength)}
   `;
 
   if (lockedSites.length !== sorted.length) {
@@ -154,8 +161,9 @@ export async function lockSitesAndAssertActive(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteIds: string[],
+  strength?: SiteLockStrength,
 ): Promise<void> {
-  const lockedSites = await lockSites(tx, tenantId, siteIds);
+  const lockedSites = await lockSites(tx, tenantId, siteIds, strength);
   const inactive = lockedSites.find((s) => !s.is_active);
   if (inactive) {
     throw new UnprocessableEntityException('Target site is inactive');

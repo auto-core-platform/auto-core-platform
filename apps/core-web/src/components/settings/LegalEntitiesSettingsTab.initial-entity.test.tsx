@@ -31,12 +31,14 @@ vi.mock('@/api/site-admin', async (importOriginal) => {
     useCreateLegalEntity: () => ({ mutateAsync: createAsync, isPending: false }),
     useUpdateLegalEntity: () => idle,
     useAccountingProfile: () => ({ data: undefined, isLoading: true }),
+    useAccountingProfiles: () => [],
     useUpdateAccountingProfile: () => idle,
   }
 })
 vi.mock('@/components/settings/document-branding/DocumentBrandingSettings', () => ({
   DocumentBrandingSettings: () => null,
 }))
+vi.mock('@/components/settings/document-branding/OutdatedFooterNotice', () => ({ OutdatedFooterNotice: () => null }))
 vi.mock('@/components/settings/legal-entity-bank-accounts', () => ({ LegalEntityBankAccounts: () => null }))
 vi.mock('@/components/settings/ShopSuppliesCard', () => ({ ShopSuppliesCard: () => null }))
 

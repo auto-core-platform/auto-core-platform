@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from './client'
-import { salesOrderKeys, useCreateInvoiceFromOrder, useDeleteSalesOrder } from './sales-orders'
+import { salesOrderKeys, useCreateInvoiceFromOrder, useDeleteSalesOrder, useUpdateSalesOrder } from './sales-orders'
 import type { SalesOrder } from './types'
 
 vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
@@ -52,6 +52,21 @@ describe('sales order list cache sync (AUT-1628)', () => {
       await result.current.mutateAsync('so-1')
     })
     await waitFor(() => expect(rowsOf(queryClient, cursorKey)?.map((row) => row.status)).toEqual(['CONFIRMED', 'DRAFT']))
+  })
+
+  it('WHEN lines are saved THEN the cursor row holds their totals and price flags and stays flagged outdated (AUT-3378)', async () => {
+    const { queryClient, cursorKey, wrapper } = harness()
+    const items = [{ id: 'l1', total: '20', below_cost: true }]
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse({ id: 'so-1', total_amount: '20', items }))
+    const { result } = renderHook(() => useUpdateSalesOrder(), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync({ id: 'so-1', data: { items: [] } })
+    })
+    expect(rowsOf(queryClient, cursorKey)).toEqual([
+      { id: 'so-1', status: 'DRAFT', total_amount: '20', items },
+      { id: 'so-2', status: 'DRAFT' },
+    ])
+    expect(queryClient.getQueryState(cursorKey)?.isInvalidated).toBe(true)
   })
 
   it('WHEN an order is deleted THEN an exact count drops by one and a capped count stays flagged outdated', async () => {

@@ -8,7 +8,11 @@ import Decimal = Prisma.Decimal;
 describe('loadBlockingOrders (AUT-3152)', () => {
   const access = { tenantId: 'tenant-1', siteId: 'site-1' };
 
-  function db(picks: unknown[] = [], transferHolds: unknown[] = []) {
+  function db(
+    picks: unknown[] = [],
+    reserved: unknown[] = [],
+    transferHolds: unknown[] = [],
+  ) {
     const findTransferHolds = jest.fn((_args: unknown) =>
       Promise.resolve(transferHolds),
     );
@@ -18,6 +22,9 @@ describe('loadBlockingOrders (AUT-3152)', () => {
       partsReservation: { findMany: findReservations },
       salesOrderItemPick: { findMany: findPicks },
       stockTransferReservation: { findMany: findTransferHolds },
+      salesOrderItemReservation: {
+        findMany: jest.fn((_args: unknown) => Promise.resolve(reserved)),
+      },
     } as unknown as PrismaService;
     return { prisma, findReservations, findPicks, findTransferHolds };
   }
@@ -55,6 +62,34 @@ describe('loadBlockingOrders (AUT-3152)', () => {
     });
   });
 
+  it('names the confirmed sales order that reserves stock of the bin (AUT-3363)', async () => {
+    const { prisma } = db(
+      [],
+      [
+        {
+          catalog_item_id: 'item-1',
+          location_id: 'bin-1',
+          quantity: new Decimal(1),
+          sales_order_item: {
+            sales_order: { id: 'so-2', order_number: 'SO-2' },
+          },
+        },
+      ],
+    );
+    const line = { itemId: 'item-1', locationId: 'bin-1' };
+
+    const ordersOf = await loadBlockingOrders(prisma, access, [line]);
+
+    expect(ordersOf(line)).toEqual([
+      {
+        kind: 'SALES',
+        orderId: 'so-2',
+        orderNumber: 'SO-2',
+        quantity: new Decimal(1),
+      },
+    ]);
+  });
+
   it('sums the open sales pick quantity per order and skips released picks', async () => {
     const { prisma } = db([pick(1), pick(0), pick(3)]);
     const line = { itemId: 'item-1', locationId: 'bin-1' };
@@ -77,7 +112,7 @@ describe('loadBlockingOrders (AUT-3152)', () => {
       quantity: new Decimal(1),
       transfer: { id: 't-1', transfer_number: 'TR-2026-0001' },
     };
-    const { prisma, findTransferHolds } = db([], [hold, hold]);
+    const { prisma, findTransferHolds } = db([], [], [hold, hold]);
     const line = { itemId: 'item-1', locationId: 'bin-1' };
 
     const ordersOf = await loadBlockingOrders(prisma, access, [line]);

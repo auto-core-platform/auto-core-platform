@@ -10,10 +10,20 @@ export interface StockLine {
   catalog_item_id?: string | null
   quantity: number | string
   picked_quantity?: number | string | null
+  reserved_quantity?: number | string | null
+}
+
+/** Another order's claim on a part at the site. */
+export interface SalesHold {
+  order_id: string
+  order_number: string
+  quantity: number
 }
 
 export interface PartStock {
-  /** Open stock at the site plus what this order has already picked. */
+  /** Other orders holding the part; absent when none does. */
+  heldBy?: SalesHold[]
+  /** Open stock at the site plus what this order has already picked or reserved. */
   available: number
   /** Quantity of all lines of the part together. */
   required: number
@@ -29,19 +39,24 @@ export const missingQuantity = ({ available, required }: PartStock) =>
 export function partStocks(
   lines: readonly StockLine[],
   openStock: ReadonlyMap<string, number>,
+  holds: ReadonlyMap<string, readonly SalesHold[]> = new Map(),
+  /** The order on screen: its own claim is not another order's. */
+  orderId?: string,
 ): Map<string, PartStock> {
-  const totals = new Map<string, { required: number; picked: number }>()
+  const totals = new Map<string, { required: number; own: number }>()
   for (const line of lines) {
     if (!line.catalog_item_id) continue
-    const total = totals.get(line.catalog_item_id) ?? { required: 0, picked: 0 }
+    const total = totals.get(line.catalog_item_id) ?? { required: 0, own: 0 }
     total.required = roundQuantity(total.required + positive(line.quantity))
-    total.picked = roundQuantity(total.picked + positive(line.picked_quantity))
+    total.own = roundQuantity(total.own + positive(line.picked_quantity) + positive(line.reserved_quantity))
     totals.set(line.catalog_item_id, total)
   }
   const stocks = new Map<string, PartStock>()
-  for (const [id, { required, picked }] of totals) {
+  for (const [id, { required, own }] of totals) {
     const open = openStock.get(id)
-    if (open !== undefined) stocks.set(id, { required, available: roundQuantity(open + picked) })
+    if (open === undefined) continue
+    const heldBy = holds.get(id)?.filter((hold) => hold.order_id !== orderId)
+    stocks.set(id, { required, available: roundQuantity(open + own), ...(heldBy?.length ? { heldBy } : {}) })
   }
   return stocks
 }
@@ -52,13 +67,15 @@ function useSalesOrderStock(
   lines: readonly StockLine[],
   /** Known figures (e.g. from the part search) shown until the request answers. */
   fallback: Readonly<Record<string, number>> = {},
+  orderId?: string,
 ): Map<string, PartStock> {
   const access = useAccess()
   const ids = lines.flatMap((line) => (line.catalog_item_id ? [line.catalog_item_id] : []))
   const { data: loaded = [] } = useInventoryStockAtSite(siteId ?? '', ids, can(access, 'stock.read'))
   const openStock = new Map<string, number>(Object.entries(fallback))
   for (const row of loaded) openStock.set(row.catalog_item_id, Number(row.quantity_available))
-  return partStocks(lines, openStock)
+  const holds = new Map(loaded.map((row) => [row.catalog_item_id, row.sales_holds]))
+  return partStocks(lines, openStock, holds, orderId)
 }
 
 /**
@@ -67,7 +84,7 @@ function useSalesOrderStock(
  */
 export function useOpenSalesOrderStock(order: SalesOrder): Map<string, PartStock> {
   const closed = order.status === 'INVOICED' || order.status === 'CANCELLED'
-  return useSalesOrderStock(order.site_id, closed ? [] : order.items)
+  return useSalesOrderStock(order.site_id, closed ? [] : order.items, {}, order.id)
 }
 
 /** Stock of the line editor: the stored order's site (a new order: the active site), pre-filled from the part search. */
@@ -75,6 +92,7 @@ export function useSalesOrderLineStocks(
   siteId: string | null | undefined,
   items: ReadonlyArray<StockLine & { order_item_id?: string }>,
   storedItems: Readonly<Record<string, SalesOrderItem>> = {},
+  orderId?: string,
 ) {
   const [searchStock, setSearchStock] = useState<Record<string, number>>({})
   const activeSiteId = useAuthSession().data?.activeSiteId
@@ -84,8 +102,10 @@ export function useSalesOrderLineStocks(
       catalog_item_id: item.catalog_item_id,
       quantity: item.quantity,
       picked_quantity: storedItems[item.order_item_id ?? '']?.picked_quantity,
+      reserved_quantity: storedItems[item.order_item_id ?? '']?.reserved_quantity,
     })),
     searchStock,
+    orderId,
   )
   const rememberPart = (part: InventoryItem) =>
     setSearchStock((prev) => ({ ...prev, [part.id]: Number(part.quantity_available ?? 0) }))

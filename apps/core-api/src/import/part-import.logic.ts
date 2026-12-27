@@ -1,5 +1,6 @@
 import { ImportRowAction } from '@prisma/client';
 import { skuKey } from '../inventory/catalog-item-sku.js';
+import { isInventoryUnit } from '../inventory/inventory-unit.js';
 import {
   cell,
   duplicateExternalIdIssue,
@@ -231,6 +232,18 @@ function resolveOptionalVendor(
   return { vendorId, vendorPartNo: vendorPartNo || null };
 }
 
+/** A unit outside the catalog list is imported as written, but reported. */
+function unknownUnitWarnings(unit: string): ImportRowIssue[] {
+  if (!unit || isInventoryUnit(unit)) return [];
+  return [
+    {
+      code: IMPORT_ERROR_CODES.UNKNOWN_UNIT,
+      message: `Unknown unit '${unit}'`,
+      field: 'unit',
+    },
+  ];
+}
+
 function readRequiredPartStrings(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -341,6 +354,7 @@ export function normalizePartRow(
     mapping,
     issues,
   );
+  warnings.push(...unknownUnitWarnings(unit));
   const { costPrice, retailPrice, ean } = readPartPricesAndEan(
     record,
     mapping,

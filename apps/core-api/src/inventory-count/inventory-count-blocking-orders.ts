@@ -174,6 +174,38 @@ async function addSalesHolds(
   }
 }
 
+/** Confirmed sales orders hold stock on its bin (AUT-3363). */
+async function addSalesReservationHolds(
+  db: PrismaService,
+  { tenantId, siteId }: CountAccess,
+  itemIds: string[],
+  locationIds: string[],
+  holds: BlockingOrders,
+): Promise<void> {
+  const reservations = await db.salesOrderItemReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      catalog_item_id: { in: itemIds },
+      location_id: { in: locationIds },
+    },
+    select: {
+      catalog_item_id: true,
+      location_id: true,
+      quantity: true,
+      sales_order_item: { select: { sales_order: orderSelect } },
+    },
+  });
+  for (const row of reservations) {
+    holds.add(
+      key(row.catalog_item_id, row.location_id),
+      'SALES',
+      row.sales_order_item.sales_order,
+      row.quantity,
+    );
+  }
+}
+
 /** Approved stock transfers hold their source bins until ship, cancel or expiry (AUT-3548). */
 async function addTransferHolds(
   db: PrismaService,
@@ -222,6 +254,7 @@ export async function loadBlockingOrders(
     const locationIds = [...new Set(blocked.map((line) => line.locationId))];
     await addWorkshopHolds(db, access, itemIds, locationIds, holds);
     await addSalesHolds(db, access, itemIds, locationIds, holds);
+    await addSalesReservationHolds(db, access, itemIds, locationIds, holds);
     await addTransferHolds(db, access, itemIds, locationIds, holds);
   }
   return (line) => holds.get(key(line.itemId, line.locationId));

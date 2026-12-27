@@ -88,7 +88,9 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
   });
 
   it('scopes both queries to tenant and the active site only, not every authorized site', async () => {
-    const { service, prisma } = build({ authorizedSites: ['site-1', 'site-2'] });
+    const { service, prisma } = build({
+      authorizedSites: ['site-1', 'site-2'],
+    });
     await service.findBillableOrders();
     expect(prisma.salesOrder.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: 't-1',

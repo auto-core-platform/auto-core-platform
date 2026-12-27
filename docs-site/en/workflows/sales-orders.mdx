@@ -11,6 +11,8 @@ Scrolling loads further rows (at most **2,000**). Sort by customer, status or am
 
 Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, **INVOICED**. The header action you use every day is **Create Invoice**. It starts a linked invoice draft; it does not issue the tax invoice immediately.
 
+From **CONFIRMED** on, the order reserves the free stock of its parts at its site; a draft reserves nothing. Elsewhere you then see, for example, **0 available** and **1 reserved for** with the order number. Cancelling, deleting a line or lowering a quantity frees the stock, and the invoice deducts it once. Missing stock does not block confirmation; goods that arrive later are not reserved automatically, except parts ordered for this order.
+
 ## Walk-in sales
 
 Small parts sales need no customer record. On the new order page, tick **Walk-in customer**.
@@ -52,6 +54,10 @@ A sales order has no mechanic planning and no time tracking. The import of open 
 <Warning>
 A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Stock for catalog lines comes off the shelf when the invoice is finalized, through the inventory ledger — not a silent quantity edit.
 </Warning>
+
+## Price warning on a line
+
+A line shows **Price below minimum** when its value after discount is under the limit of the part, and **Price €0.00** when it costs nothing. **Create invoice** names these lines in its confirmation dialog. It is only a warning: free lines stay possible.
 
 Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 

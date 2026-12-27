@@ -3062,6 +3062,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the footer text still holds former seller values */
+        get: operations["DocumentBrandingController_getFooterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace former seller values in the footer text with current ones */
+        post: operations["DocumentBrandingController_updateFooter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legal-entities/{legalEntityId}/document-branding": {
         parameters: {
             query?: never;
@@ -17507,10 +17541,17 @@ export interface components {
             inactive: boolean;
             similar: components["schemas"]["SimilarSkuItemDto"][];
         };
+        InventorySiteItemSalesHoldDto: {
+            order_id: string;
+            order_number: string;
+            quantity: number;
+        };
         InventorySiteItemStockDto: {
             catalog_item_id: string;
             /** @description Available quantity at the requested site (staging/transit excluded); 0 when none */
             quantity_available: number;
+            /** @description Sales orders holding the part at the requested site */
+            sales_holds: components["schemas"]["InventorySiteItemSalesHoldDto"][];
         };
         CappedListCountResponseDto: {
             count: number;
@@ -19911,6 +19952,8 @@ export interface components {
             required_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             optional_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             mapping_readiness: components["schemas"]["AccountingProfileReadinessDto"];
+            /** @description Tax rates an invoice of this country could carry that the profile cannot book (e.g. "13.00"). Empty when every invoice line can be issued. */
+            issuance_unmapped_tax_rates: string[];
         };
         UpdateAccountingProfileDto: {
             /** @description Optimistic-lock version from the last GET response */
@@ -21572,6 +21615,9 @@ export interface components {
             recipientEmail?: string;
             /** @description E-mail only; text of the message. */
             message?: string;
+        };
+        DocumentBrandFooterStatusDto: {
+            outdated: boolean;
         };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
@@ -24402,6 +24448,8 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /** @description The net value of the line is under the cost of the part. The cost itself needs stock.cost.read. */
+            below_cost?: boolean;
             replaces_item_no?: string | null;
             replacement_list_price?: string | null;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
@@ -24415,6 +24463,8 @@ export interface components {
              * @example 0.000
              */
             picked_quantity?: string;
+            /** @description AUT-3363: held on a bin for this line, not yet set aside */
+            reserved_quantity?: string;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -31216,8 +31266,26 @@ export interface components {
             fitments?: components["schemas"]["LaborOperationFitmentDto"][];
         };
         BulkLaborOperationRateDto: {
-            /** @description New hourly rate (> 0) */
-            hourlyRate: number;
+            /**
+             * @description How the new rate is built; default SET
+             * @enum {string}
+             */
+            mode?: "SET" | "PERCENT" | "AMOUNT";
+            /** @description New hourly rate (> 0); required for SET */
+            hourlyRate?: number;
+            /** @description Change in percent; required for PERCENT */
+            percent?: number;
+            /** @description Change in EUR; required for AMOUNT */
+            amount?: number;
+            /** @description Current rates to change. Omitted: only the most frequent (standard) rate */
+            includeRates?: number[];
+            /** @description First day of the new rate (YYYY-MM-DD); default today */
+            validFrom?: string;
+            /**
+             * @description Also change the selling rate of the labor categories
+             * @default false
+             */
+            includeCategories: boolean;
             /**
              * Format: uuid
              * @description Only active operations of this category
@@ -31231,13 +31299,29 @@ export interface components {
              */
             dryRun: boolean;
         };
+        BulkLaborRateGroupDto: {
+            oldRate: number;
+            newRate: number;
+            operationCount: number;
+            categoryCount: number;
+            /** @description Whether this rate is part of the change */
+            selected: boolean;
+        };
         BulkLaborOperationRateResponseDto: {
             /** @description Operations matched by the filter */
             count: number;
-            /** @description Operations whose rate differs from the new rate */
+            /** @description Selected operations whose rate changes */
             changedCount: number;
             /** @description Matched operations with a fixed price; they are left alone */
             skippedFixedPriceCount: number;
+            /** @description Selected categories whose rate changes */
+            categoryCount: number;
+            /** @description Earlier plans for that day that this change replaces */
+            plannedCount: number;
+            /** @description First day of the new rate (YYYY-MM-DD) */
+            validFrom: string;
+            standardRate: number | null;
+            groups: components["schemas"]["BulkLaborRateGroupDto"][];
             /** @description False for a preview */
             applied: boolean;
         };
@@ -44795,6 +44879,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDeliveryDto"];
+                };
+            };
+        };
+    };
+    DocumentBrandingController_getFooterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legalEntityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBrandFooterStatusDto"];
+                };
+            };
+        };
+    };
+    DocumentBrandingController_updateFooter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legalEntityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBrandProfileResponseDto"];
                 };
             };
         };

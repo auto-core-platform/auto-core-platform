@@ -86,6 +86,31 @@ const RECONCILIATION_STOCK_SELECT = {
   catalog_item_id: true,
 } as const;
 
+/**
+ * AUT-3363: moves the reserved quantity of one stock row for a sales order reservation. The caller holds the row
+ * lock and has read the free quantity under it.
+ */
+export async function shiftReservedQuantity(
+  tx: Prisma.TransactionClient,
+  change: { tenantId: string; stockId: string; delta: Prisma.Decimal },
+): Promise<void> {
+  const { count } = await tx.inventoryStock.updateMany({
+    where: {
+      id: change.stockId,
+      tenant_id: change.tenantId,
+      ...(change.delta.lt(0)
+        ? { quantity_reserved: { gte: change.delta.neg() } }
+        : {}),
+    },
+    data: { quantity_reserved: { increment: change.delta } },
+  });
+  if (count === 0) {
+    throw new ConflictException(
+      `Reserved quantity of inventory stock ${change.stockId} changed concurrently`,
+    );
+  }
+}
+
 @Injectable()
 export class AtpService {
   private readonly logger = new Logger(AtpService.name);
@@ -312,6 +337,7 @@ export class AtpService {
     );
     const reservedBySlices = reservedByWorkshop
       .add(await this.sumOpenSalesPicks(tx, context, stock))
+      .add(await this.sumSalesReservations(tx, context, stock))
       .add(await this.sumOpenTransferReservations(tx, context, stock));
     const cachedReserved = new Prisma.Decimal(stock.quantity_reserved);
 
@@ -368,6 +394,24 @@ export class AtpService {
         location_id: stock.location_id,
         catalog_item_id: stock.catalog_item_id,
         released_at: null,
+      },
+      _sum: { quantity: true },
+    });
+    return new Prisma.Decimal(totals._sum.quantity ?? 0);
+  }
+
+  /** Confirmed sales order lines hold stock on their bin (AUT-3363). */
+  private async sumSalesReservations(
+    tx: AtpTransactionClient,
+    context: AtpRequestContext,
+    stock: { location_id: string; catalog_item_id: string },
+  ): Promise<Prisma.Decimal> {
+    const totals = await tx.salesOrderItemReservation.aggregate({
+      where: {
+        tenant_id: context.tenantId,
+        site_id: context.siteId,
+        location_id: stock.location_id,
+        catalog_item_id: stock.catalog_item_id,
       },
       _sum: { quantity: true },
     });

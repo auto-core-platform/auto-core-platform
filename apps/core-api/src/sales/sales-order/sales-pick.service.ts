@@ -10,11 +10,18 @@ import { TenantContextService } from '../../common/services/tenant-context.servi
 import { AtpService } from '../../inventory/atp.service.js';
 import { CatalogItemDefaultLocationService } from '../../inventory/catalog-item-default-location.service.js';
 import { upsertLocationByCode } from '../../inventory/location-upsert.helpers.js';
+import { InventoryValuationService } from '../../inventory/inventory-valuation.service.js';
 import { LedgerService } from '../../inventory/ledger.service.js';
 import { StockMoveService } from '../../inventory/stock-move.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import type { SalesOrderLineReduction } from '../helpers/sales-order-update.helpers.js';
+import {
+  lockOrderForStock,
+  lockOrdersForReceipt,
+  releaseOrderReservations,
+  syncOrderReservations,
+} from '../helpers/sales-order-reservation.helpers.js';
 import {
   openPickQuantity,
   PICK_LOCATION_SHORT,
@@ -68,6 +75,8 @@ export class SalesPickService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    @Inject(InventoryValuationService)
+    private readonly valuation: InventoryValuationService,
   ) {}
 
   async pick(
@@ -98,9 +107,12 @@ export class SalesPickService {
           message: 'Only lines with an article can be picked.',
         });
       }
+      await lockOrderForStock(tx, scope.tenantId, order.id);
       await this.lockLines(tx, scope, [item.id]);
       // An invoice finalized while this pick waited for the line lock closes the order.
       await this.loadOpenOrder(tx, scope, order.id);
+      // AUT-3363: what the order holds is free for its own pick.
+      await releaseOrderReservations(tx, scope.tenantId, order.id);
 
       const pickedBefore = await this.openQuantityOfLine(tx, item.id);
       if (pickedBefore.add(quantity).gt(item.quantity)) {
@@ -117,6 +129,7 @@ export class SalesPickService {
         quantity,
         params.sourceLocationId,
       );
+      await syncOrderReservations(tx, { ...scope, orderId: order.id });
       return {
         itemId: item.id,
         pickedQuantity: pickedBefore.add(quantity).toString(),
@@ -149,9 +162,11 @@ export class SalesPickService {
       if (items.length !== lineIds.length) {
         throw new NotFoundException('Sales order item not found');
       }
+      await lockOrderForStock(tx, scope.tenantId, orderId);
       await this.lockLines(tx, scope, lineIds);
       // An invoice finalized while this request waited for the line locks closes the order.
       await this.loadOpenOrder(tx, scope, orderId);
+      await releaseOrderReservations(tx, scope.tenantId, orderId);
       for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
         const total = new Decimal(totals.get(item.id) as Prisma.Decimal);
         if (!item.catalog_item_id) {
@@ -179,7 +194,30 @@ export class SalesPickService {
           await this.releaseLine(tx, scope, item.id, total);
         }
       }
+      await syncOrderReservations(tx, { ...scope, orderId });
     });
+  }
+
+  /** AUT-3363: the locks a goods receipt takes for the customer orders among its lines, before it books. */
+  async lockForReceipt(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    received: ReadonlyArray<{
+      catalog_item_id: string;
+      sales_order_item_id: string | null;
+    }>,
+  ): Promise<void> {
+    await lockOrdersForReceipt(
+      tx,
+      {
+        ...scope,
+        salesOrderItemIds: received.flatMap(
+          (line) => line.sales_order_item_id ?? [],
+        ),
+        receivedItemIds: received.map((line) => line.catalog_item_id),
+      },
+      this.valuation,
+    );
   }
 
   /**
@@ -196,6 +234,13 @@ export class SalesPickService {
       sourceLocationId: string;
     },
   ): Promise<void> {
+    // The order row before the line, as every pick takes them; a line never changes its order.
+    const line = await tx.salesOrderItem.findFirst({
+      where: { id: received.salesOrderItemId, tenant_id: scope.tenantId },
+      select: { sales_order_id: true },
+    });
+    if (!line) return;
+    await lockOrderForStock(tx, scope.tenantId, line.sales_order_id);
     await this.lockLines(tx, scope, [received.salesOrderItemId]);
     const item = await tx.salesOrderItem.findFirst({
       where: {
@@ -211,7 +256,12 @@ export class SalesPickService {
           },
         },
       },
-      select: { id: true, catalog_item_id: true, quantity: true },
+      select: {
+        id: true,
+        catalog_item_id: true,
+        quantity: true,
+        sales_order_id: true,
+      },
     });
     if (!item?.catalog_item_id) return;
     const open = item.quantity.sub(
@@ -219,6 +269,7 @@ export class SalesPickService {
     );
     const quantity = Decimal.min(received.quantity, open);
     if (quantity.lte(0)) return;
+    await releaseOrderReservations(tx, scope.tenantId, item.sales_order_id);
     await this.pickLocked(
       tx,
       scope,
@@ -226,6 +277,10 @@ export class SalesPickService {
       quantity,
       received.sourceLocationId,
     );
+    await syncOrderReservations(tx, {
+      ...scope,
+      orderId: item.sales_order_id,
+    });
   }
 
   /** Set aside and handed over: what the line no longer needs. */
@@ -319,9 +374,10 @@ export class SalesPickService {
           tenant_id: scope.tenantId,
           site_id: { in: authorizedSiteIds },
         },
-        select: { id: true },
+        select: { id: true, site_id: true },
       });
       if (!order) throw new NotFoundException('Sales order not found');
+      await lockOrderForStock(tx, scope.tenantId, order.id);
       const lines = await tx.salesOrderItem.findMany({
         where: {
           sales_order_id: order.id,
@@ -338,6 +394,12 @@ export class SalesPickService {
         scope,
         lines.map((line) => ({ id: line.id, keep: new Decimal(0) })),
       );
+      // Back on their bins, the parts stay held for a confirmed order.
+      await syncOrderReservations(tx, {
+        tenantId: scope.tenantId,
+        siteId: order.site_id ?? scope.siteId,
+        orderId: order.id,
+      });
       return { releasedQuantity: released.toString() };
     });
   }

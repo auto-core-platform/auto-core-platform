@@ -167,6 +167,16 @@ describe('computeImportDryRunReconcileUnits (key components)', () => {
   });
 });
 
+describe('part reconcile keys', () => {
+  it('joins part numbers that differ only by case (AUT-3487)', () => {
+    const groups = collectReconcileKeyGroups(ImportEntityType.PART, [
+      { row_no: 1, external_id: 'a', normalized_json: { sku: 'T-1' } },
+      { row_no: 600, external_id: 'b', normalized_json: { sku: 't-1' } },
+    ]);
+    expect(groups.get('sku:T-1')).toEqual([1, 600]);
+  });
+});
+
 describe('supplier price list reconcile keys', () => {
   const row = (row_no: number, external_id: string, ean: string | null) => ({
     row_no,

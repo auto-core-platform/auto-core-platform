@@ -17,6 +17,7 @@ describe('AtpService', () => {
     partsReservation: { findMany: jest.Mock };
     stockTransferReservation: { aggregate: jest.Mock };
     salesOrderItemPick: { aggregate: jest.Mock };
+    salesOrderItemReservation: { aggregate: jest.Mock };
     $executeRaw: jest.Mock<
       Promise<number>,
       [TemplateStringsArray, ...unknown[]]
@@ -45,6 +46,9 @@ describe('AtpService', () => {
           },
         }),
       },
+      salesOrderItemReservation: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { quantity: null } }),
+      },
       $executeRaw: jest.fn(),
     };
     transactionClient = {
@@ -61,6 +65,9 @@ describe('AtpService', () => {
             consumed_quantity: null,
           },
         }),
+      },
+      salesOrderItemReservation: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { quantity: null } }),
       },
       $executeRaw: jest.fn(),
     };

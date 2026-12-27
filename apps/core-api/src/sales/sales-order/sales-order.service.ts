@@ -62,6 +62,11 @@ import {
   writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
 import { repriceLines } from '../../parts-pricing/reprice-lines.js';
+import {
+  flagBelowCost,
+  LINE_COST_SELECT,
+  toFlaggedLines,
+} from '../helpers/sales-order-below-cost.js';
 import { showPartsDiscount } from '../../parts-pricing/parts-pricing.load.js';
 import { repriceOrderLines } from '../helpers/sales-order-reprice.helpers.js';
 import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
@@ -69,6 +74,12 @@ import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-respo
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
 import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
+import {
+  lockOrderForStock,
+  releaseOrderReservations,
+  reservedQuantitiesByItem,
+  syncOrderReservations,
+} from '../helpers/sales-order-reservation.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { assertSalesOrderCreditAcknowledged } from '../../customer/credit-limit/credit-limit-check.js';
 import { findActorUserId } from '../../workshop/workshop-estimate-scope.js';
@@ -269,7 +280,7 @@ export class SalesOrderService {
           },
         },
         include: {
-          items: true,
+          items: { include: { catalog_item: LINE_COST_SELECT } },
           customer: true,
           bill_to_customer: true,
           vehicle: true,
@@ -291,7 +302,7 @@ export class SalesOrderService {
     );
     return {
       ...createdOrder,
-      items: [...createdOrder.items].sort(
+      items: toFlaggedLines(createdOrder.items).sort(
         (a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
       ),
       ...priceChangedFlag(priced.some((line) => line.price_changed)),
@@ -369,15 +380,20 @@ export class SalesOrderService {
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
     const orderForResponse = mapNestedCatalogItemsForHttp(order);
-    const picked = await this.pickedQuantitiesByItem(
-      order.items.map((i) => i.id),
-    );
+    const itemIds = order.items.map((i) => i.id);
+    const picked = await this.pickedQuantitiesByItem(itemIds);
+    const reserved = await reservedQuantitiesByItem(this.prisma, itemIds);
     return {
       ...orderForResponse,
-      items: orderForResponse.items.map((item) => ({
+      items: orderForResponse.items.map((item, index) => ({
         ...item,
+        // From the stored row: the mapper above turns the cost into a string.
+        below_cost: flagBelowCost(order.items[index]).below_cost,
         picked_quantity: (
           picked.get(item.id) ?? new Prisma.Decimal(0)
+        ).toString(),
+        reserved_quantity: (
+          reserved.get(item.id) ?? new Prisma.Decimal(0)
         ).toString(),
       })),
       vehicle: orderForResponse.vehicle
@@ -602,7 +618,7 @@ export class SalesOrderService {
       // Sites before the order row, the order invoice finalization takes them in. Every edit takes
       // the site lock: it writes the order row more than once, and each later write re-checks the
       // site key, so an edit holding only the row would deadlock against a holder of the site.
-      await lockOrderSites(tx, tenantId, siteIds);
+      await lockOrderSites(tx, tenantId, siteIds, 'FOR NO KEY UPDATE');
       // An invoice created meanwhile is reported as such, before the version check below.
       await lockSalesOrderRow(tx, tenantId, authorizedSiteIds, id);
       if (touchesSalesOrderContent(order, updateDto)) {
@@ -616,6 +632,20 @@ export class SalesOrderService {
         expectedUpdatedAt: updateDto.expectedUpdatedAt,
       });
       assertSalesOrderContentEditable(current, updateDto);
+      // AUT-3363: freed before the lines change (a removed line must hold nothing), taken again below.
+      const resyncStock = statusChanging || replacement !== undefined;
+      if (resyncStock || isRetargeting) {
+        // All stock rows at once, with those of the articles the edit brings in.
+        await lockOrderForStock(
+          tx,
+          tenantId,
+          id,
+          replacement?.items.flatMap((item) => item.catalog_item_id ?? []),
+        );
+      }
+      if (resyncStock) {
+        await releaseOrderReservations(tx, tenantId, id);
+      }
 
       if (isRetargeting) {
         // Picks sit on the old site's pick location, so they go back to their bins first.
@@ -658,11 +688,24 @@ export class SalesOrderService {
         : persistedSiteId;
       const refreshed = await tx.salesOrder.findFirst({
         where: { id, tenant_id: tenantId, site_id: siteIdAfterWrite },
-        include: { items: { orderBy: [...DOCUMENT_LINE_ORDER] } },
+        include: {
+          items: {
+            include: { catalog_item: LINE_COST_SELECT },
+            orderBy: [...DOCUMENT_LINE_ORDER],
+          },
+        },
       });
 
       if (!refreshed) {
         throw new NotFoundException('Sales order not found');
+      }
+
+      if (resyncStock) {
+        await syncOrderReservations(tx, {
+          tenantId,
+          siteId: siteIdAfterWrite,
+          orderId: id,
+        });
       }
 
       if (statusChanging) {
@@ -678,7 +721,10 @@ export class SalesOrderService {
       }
 
       return {
-        ...sortItemsByRequest(refreshed, replacement?.items),
+        ...sortItemsByRequest(
+          { ...refreshed, items: toFlaggedLines(refreshed.items) },
+          replacement?.items,
+        ),
         price_changed: repriced?.priceChanged ?? false,
       };
     });
@@ -798,6 +844,7 @@ export class SalesOrderService {
           'Sales order can only be deleted when it is DRAFT and has no invoice.',
         );
       }
+      await releaseOrderReservations(tx, tenantId, order.id);
       await this.salesPicks.releaseForOrder(tx, order.id);
       const result = await tx.salesOrder.deleteMany({
         where: {
@@ -846,7 +893,7 @@ export class SalesOrderService {
 
     const creditNoteIds = await this.prisma.$transaction(async (tx) => {
       // Sites before the order row, the order invoice creation and finalization take them in.
-      await lockSites(tx, tenantId, [siteId]);
+      await lockSites(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
       await lockSalesOrderRow(tx, tenantId, [siteId], id);
       const order = await tx.salesOrder.findFirst({
         where,
@@ -859,6 +906,7 @@ export class SalesOrderService {
       if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
         throw orderAlreadyHasInvoice(order.invoice?.id);
       }
+      await releaseOrderReservations(tx, tenantId, id);
       await this.salesPicks.releaseForOrder(tx, id, pickScope);
       await tx.salesOrder.updateMany({
         where: { id, tenant_id: tenantId },
