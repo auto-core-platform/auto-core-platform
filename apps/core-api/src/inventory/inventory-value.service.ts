@@ -21,11 +21,39 @@ import {
   replayPools,
   sumLateDifferences,
   sumValues,
+  type ValueLine,
 } from './inventory-value.calc.js';
 import { findLateCountRows } from './inventory-value-late-counts.js';
 import type { ValuationState } from './inventory-valuation.math.js';
 
 const ITEM_CHUNK = 5_000;
+
+type ItemLabel = { id: string; sku: string; name: string; unit: string };
+
+/** Report rows, by item name and then part number. */
+function toRows(
+  lines: readonly ValueLine[],
+  items: ReadonlyMap<string, ItemLabel>,
+): InventoryValueReportDto['rows'] {
+  return lines
+    .map((line) => {
+      const item = items.get(line.itemId);
+      return {
+        itemId: line.itemId,
+        sku: item?.sku ?? '',
+        name: item?.name ?? '',
+        unit: item?.unit ?? '',
+        quantity: line.quantity.toString(),
+        averageUnitCost: line.averageUnitCost?.toFixed(4) ?? null,
+        value: line.value?.toFixed(2) ?? null,
+        stockQuantity: line.stockQuantity.toString(),
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, 'de') || a.sku.localeCompare(b.sku),
+    );
+}
 
 interface Scope {
   tenantId: string;
@@ -70,16 +98,14 @@ export class InventoryValueService {
       scope.tenantId,
       lines.map((line) => line.itemId),
     );
-    const late = sumLateDifferences(
+    const late =
       date === today
-        ? []
-        : await findLateCountRows(this.prisma, {
-            tenantId: scope.tenantId,
+        ? null
+        : await this.lateDifferences(scope.tenantId, {
             siteIds: stockSiteIds,
             date,
             cutoff,
-          }),
-    );
+          });
     const total = sumValues(lines.map((line) => line.value));
 
     return {
@@ -89,21 +115,7 @@ export class InventoryValueService {
       siteId,
       legalEntities: scope.legalEntities,
       sites: scope.sites,
-      rows: lines
-        .map((line) => ({
-          itemId: line.itemId,
-          sku: items.get(line.itemId)?.sku ?? '',
-          name: items.get(line.itemId)?.name ?? '',
-          unit: items.get(line.itemId)?.unit ?? '',
-          quantity: line.quantity.toString(),
-          averageUnitCost: line.averageUnitCost?.toFixed(4) ?? null,
-          value: line.value?.toFixed(2) ?? null,
-          stockQuantity: line.stockQuantity.toString(),
-        }))
-        .sort(
-          (a, b) =>
-            a.name.localeCompare(b.name, 'de') || a.sku.localeCompare(b.sku),
-        ),
+      rows: toRows(lines, items),
       totalValue: total.toFixed(2),
       unvaluedCount: lines.filter((line) => line.value === null).length,
       lateCountDifferences: late && {
@@ -113,6 +125,15 @@ export class InventoryValueService {
       },
       totalValueWithLate: total.add(late?.value ?? 0).toFixed(2),
     };
+  }
+
+  private async lateDifferences(
+    tenantId: string,
+    input: { siteIds: string[]; date: string; cutoff: Date },
+  ) {
+    return sumLateDifferences(
+      await findLateCountRows(this.prisma, { tenantId, ...input }),
+    );
   }
 
   /** Legal entities the member works in; an unknown or foreign entity or site answers 404. */
@@ -236,10 +257,7 @@ export class InventoryValueService {
   }
 
   private async itemsById(tenantId: string, ids: string[]) {
-    const items = new Map<
-      string,
-      { id: string; sku: string; name: string; unit: string }
-    >();
+    const items = new Map<string, ItemLabel>();
     for (const chunk of chunkArray(ids, ITEM_CHUNK)) {
       const found = await this.prisma.catalogItem.findMany({
         where: { tenant_id: tenantId, id: { in: chunk } },
