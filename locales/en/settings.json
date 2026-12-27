@@ -3468,7 +3468,7 @@
     },
     "quietHours": {
       "title": "Quiet hours",
-      "info": "No push messages are sent during this time (local time of the site).",
+      "info": "No push messages during this time (local time of the site). One summary follows; finished items are left out.",
       "enabled": "Use quiet hours",
       "from": "From",
       "to": "To",
