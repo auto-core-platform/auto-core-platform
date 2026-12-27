@@ -46176,6 +46176,14 @@
         "operationId": "CashClosingController_list",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "registerId",
             "required": true,
             "in": "path",
@@ -114404,6 +114412,10 @@
           },
           "differenceLimit": {
             "type": "number"
+          },
+          "decidesAlone": {
+            "type": "boolean",
+            "description": "No second person is needed for this one."
           }
         },
         "required": [
@@ -114415,7 +114427,8 @@
           "openPayments",
           "countingBy",
           "openDayBefore",
-          "differenceLimit"
+          "differenceLimit",
+          "decidesAlone"
         ]
       },
       "CloseCashDayDto": {
@@ -114559,10 +114572,15 @@
             "items": {
               "$ref": "#/components/schemas/CashClosingDto"
             }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
-          "data"
+          "data",
+          "nextCursor"
         ]
       },
       "ExplainTerminalDifferenceDto": {

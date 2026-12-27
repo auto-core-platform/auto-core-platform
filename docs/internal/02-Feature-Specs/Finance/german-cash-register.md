@@ -237,7 +237,7 @@ A movement out of the till stores where the money goes, a movement into it where
 - Expected cash = opening cash of the period + all cash movements of the open period. It is visible at any time. A new register opens with 0.00.
 - Starting the count locks the register for new movements and for paying open drafts. Cancelling the step ends the lock and stores nothing. A count that is left alone frees the register after 15 minutes.
 - The user counts by coins and notes or enters the total. The closing is refused when the till changed since the count. A difference needs a note and creates a movement `DifferenzSollIst`. It is the **last movement of the period being closed**.
-- The difference movement is signed first, then the closing is written in one transaction. A repeated request reuses both.
+- The difference movement is signed first, then the closing is written in one transaction. If writing the closing fails, the difference stays in the open period: the next closing counts it as its own difference, with the expected cash from before it, and checks it against the limit. A request that was already stored returns its closing.
 - Opening cash of the next period = counted cash of this closing.
 - The closing gets the next number of the register, without gaps, and contains totals per payment kind, business case and user, and the number of unsigned movements. `NOT_REQUIRED` does not count as unsigned. It can be printed (A4). Registers of one site close independently.
 - After the closing no movement of that period can be added. A day without movements needs no closing.

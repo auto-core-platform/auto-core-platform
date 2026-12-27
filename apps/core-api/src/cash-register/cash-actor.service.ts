@@ -71,4 +71,26 @@ export class CashActorService {
     });
     return resolveActorLabel(user, tenantId);
   }
+
+  /** The names of several people in one query. */
+  async namesOf(
+    tenantId: string,
+    userIds: string[],
+  ): Promise<Map<string, string | null>> {
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(userIds)] } },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        employees: {
+          where: { tenant_id: tenantId },
+          select: { tenant_id: true, name: true },
+        },
+      },
+    });
+    return new Map(
+      users.map((user) => [user.id, resolveActorLabel(user, tenantId)]),
+    );
+  }
 }

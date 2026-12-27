@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { fetchWithAuth } from './client'
 import { cashBookKeys } from './cash-book'
@@ -37,11 +37,19 @@ export function useCashReport(siteId: string, registerId: string, enabled: boole
   })
 }
 
+/** Newest first; older closings are loaded page by page on request. */
 export function useCashClosings(siteId: string, registerId: string, enabled: boolean) {
-  return useQuery<components['schemas']['CashClosingListDto']>({
+  return useInfiniteQuery({
     queryKey: closingKeys.closings(siteId, registerId),
     enabled: enabled && Boolean(registerId),
-    queryFn: async () => (await request(`${path(siteId, registerId)}/closings`)).json(),
+    initialPageParam: '',
+    queryFn: async ({ pageParam }) => {
+      const query = pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''
+      return (await request(`${path(siteId, registerId)}/closings${query}`)).json() as Promise<
+        components['schemas']['CashClosingListDto']
+      >
+    },
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
 }
 

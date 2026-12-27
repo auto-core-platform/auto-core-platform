@@ -10,7 +10,8 @@ import CashBookPage from './CashBookPage'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-1' } }) }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
+let role: 'OWNER' | 'SALES' = 'OWNER'
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))
 
 const text = deFinance.closing
 const actions = deFinance.cashBook.actions
@@ -66,6 +67,7 @@ const report = {
   countingBy: null,
   openDayBefore: null as string | null,
   differenceLimit: 20,
+  decidesAlone: true,
 }
 
 const closing = {
@@ -85,6 +87,8 @@ const closing = {
 let currentReport: typeof report
 let closings: object[]
 let closingStatus: number
+let olderClosings: object[]
+let needsAml: boolean
 const calls: { url: string; method: string; body: unknown }[] = []
 
 const answer = (body: unknown, status = 200) =>
@@ -94,6 +98,9 @@ beforeEach(() => {
   currentReport = report
   closings = []
   closingStatus = 201
+  olderClosings = []
+  needsAml = false
+  role = 'OWNER'
   calls.length = 0
   vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
     const path = String(url).split('?')[0]
@@ -103,14 +110,22 @@ beforeEach(() => {
     if (path.endsWith('/approvals')) return answer({ data: [], nextCursor: null })
     if (path.endsWith('/report') || path.endsWith('/count')) return answer(currentReport)
     if (path.endsWith('/count/cancel') || path.endsWith('/cancel')) return new Response(null, { status: 204 })
-    if (path.endsWith('/closings') && method === 'GET') return answer({ data: closings })
+    if (path.endsWith('/closings') && method === 'GET') {
+      if (String(url).includes('cursor=')) return answer({ data: olderClosings, nextCursor: null })
+      return answer({ data: closings, nextCursor: olderClosings.length ? 'closing-1' : null })
+    }
     if (path.endsWith('/closings')) {
       return closingStatus === 201
         ? answer(closing, 201)
         : answer({ code: 'REGISTER_CLOSING_CHANGED', message: 'changed' }, closingStatus)
     }
     if (path.endsWith('/terminal-explanation')) return answer({})
-    if (path.endsWith('/payment-method')) return answer({ ids: ['mov-2'] })
+    if (path.endsWith('/payment-method')) {
+      const confirmed = (JSON.parse(String(init?.body)) as { amlConfirmed?: boolean }).amlConfirmed
+      return needsAml && !confirmed
+        ? answer({ code: 'CASH_AML_CONFIRMATION_REQUIRED', message: 'aml' }, 422)
+        : answer({ ids: ['mov-2'] })
+    }
     return answer({ message: path }, 404)
   })
 })
@@ -139,6 +154,8 @@ const posted = (suffix: string) => calls.find((call) => call.method === 'POST' &
 
 describe('Cash closing (AUT-4491)', () => {
   it('asks for notes on a count and a terminal difference and sends both', async () => {
+    role = 'SALES'
+    currentReport = { ...report, decidesAlone: false }
     show()
     await press(actions.closing)
     await screen.findByText(text.expected)
@@ -164,6 +181,49 @@ describe('Cash closing (AUT-4491)', () => {
     expect(posted('/count/cancel')).toBeUndefined()
   })
 
+  it('announces no second person to someone who decides alone', async () => {
+    show()
+    await press(actions.closing)
+    await screen.findByText(text.expected)
+    type(text.counted, '150')
+    expect(reasonLine()).toHaveTextContent(text.blockers.note)
+    expect(screen.queryByText(text.secondPersonNeeded)).not.toBeInTheDocument()
+  })
+
+  it('empties the count when the till changed, so it is counted again', async () => {
+    currentReport = { ...report, terminalExpected: '0.00' }
+    closingStatus = 409
+    show()
+    await press(actions.closing)
+    await screen.findByText(text.expected)
+    type(text.counted, '200')
+    await press(text.submit)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(reasonLine()).toHaveTextContent(text.blockers.counted))
+    expect(screen.getByLabelText(text.counted, { exact: false })).toHaveValue('')
+  })
+
+  it('loads older closings on request', async () => {
+    closings = [closing]
+    olderClosings = [{ ...closing, id: 'closing-0', number: 2 }]
+    show()
+    await press(deFinance.cashBook.loadMore)
+    expect(await screen.findByText(text.number.replace('{{number}}', '2'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.cashBook.loadMore })).not.toBeInTheDocument()
+  })
+
+  it('asks for the money laundering confirmation and sends it', async () => {
+    needsAml = true
+    show()
+    await press(text.method.action)
+    type(text.method.reason, 'War bar')
+    await press(text.method.submit)
+    fireEvent.click(await screen.findByRole('checkbox', { name: deFinance.register.amlConfirm }))
+    await press(text.method.submit)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.filter((call) => call.url.endsWith('/payment-method')).at(-1)?.body).toMatchObject({ amlConfirmed: true })
+  })
+
   it('adds up notes and coins and frees the register when the count is left', async () => {
     currentReport = { ...report, terminalExpected: '0.00' }
     show()
@@ -185,7 +245,7 @@ describe('Cash closing (AUT-4491)', () => {
     await waitFor(() => expect(posted('/count/cancel')).toBeDefined())
   })
 
-  it('cancels an own unfinished payment and keeps the reason when the till changed', async () => {
+  it('cancels an own unfinished payment and keeps the typed count', async () => {
     currentReport = {
       ...report,
       terminalExpected: '0.00',
@@ -197,12 +257,12 @@ describe('Cash closing (AUT-4491)', () => {
     type(text.counted, '200')
     expect(reasonLine()).toHaveTextContent(text.blockers.open)
     currentReport = { ...report, terminalExpected: '0.00' }
-    closingStatus = 409
     await press(text.cancelPayment)
     await waitFor(() => expect(posted('/register-payments/draft-1/cancel')).toBeDefined())
     await waitFor(() => expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument())
+    expect((screen.getByLabelText(text.counted, { exact: false }) as HTMLInputElement).value).toMatch(/^200/)
     await press(text.submit)
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(posted('/reg-1/closings')?.body).toMatchObject({ counted: '200.00' }))
   })
 
   it('shows the intermediate report with the unsigned movements', async () => {

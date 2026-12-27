@@ -35956,6 +35956,8 @@ export interface components {
             /** Format: date */
             openDayBefore: string | null;
             differenceLimit: number;
+            /** @description No second person is needed for this one. */
+            decidesAlone: boolean;
         };
         CloseCashDayDto: {
             idempotencyKey: string;
@@ -35998,6 +36000,7 @@ export interface components {
         CashClosingListDto: {
             /** @description Newest first. */
             data: components["schemas"]["CashClosingDto"][];
+            nextCursor: string | null;
         };
         ExplainTerminalDifferenceDto: {
             note: string;
@@ -64760,7 +64763,9 @@ export interface operations {
     };
     CashClosingController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+            };
             header?: never;
             path: {
                 registerId: string;

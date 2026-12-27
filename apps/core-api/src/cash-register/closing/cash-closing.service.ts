@@ -144,16 +144,40 @@ function terminalView(closing: CashClosing) {
   };
 }
 
-/** The difference movement this very request has booked already, if any. */
-function ownDifference<Row extends { idempotency_key: string }>(
-  rows: Row[],
-  idempotencyKey: string,
-): Row | undefined {
-  const key = `closing:${idempotencyKey}`;
-  return rows.find(
+/**
+ * Count differences already booked in the open period: by this closing, or by an earlier try
+ * whose closing was never written. They belong to the closing that ends the period.
+ */
+function bookedDifferences(rows: PeriodRow[]): PeriodRow[] {
+  return rows.filter(
     (row) =>
-      row.idempotency_key === key || row.idempotency_key.startsWith(`${key}~`),
+      BOOKED_STATES.includes(row.signing_state) &&
+      row.takes_back_closing_id === null &&
+      row.lines.some(
+        (line) => line.business_case === CashBusinessCase.DIFFERENZ_SOLL_IST,
+      ),
   );
+}
+
+/**
+ * The closing's own figures: the till holds the counted cash once the difference is booked, and
+ * the difference is everything booked for it in this period.
+ */
+function countFigures(
+  dto: CloseCashDayDto,
+  till: Prisma.Decimal,
+  rows: PeriodRow[],
+) {
+  if (!new Prisma.Decimal(dto.counted).equals(till)) throw changed();
+  const differences = bookedDifferences(rows);
+  const difference = cashOf(differences.flatMap((row) => row.tenders));
+  const reason = differences.at(-1)?.reason ?? null;
+  return {
+    expected_cash: till.minus(difference),
+    counted_cash: till,
+    difference,
+    difference_note: difference.isZero() ? null : reason,
+  };
 }
 
 /** AUT-4491: expected cash, the count and the daily closing of one register. */
@@ -246,7 +270,11 @@ export class CashClosingService {
         idempotency_key: dto.idempotencyKey,
       },
     });
-    if (earlier) return this.view(earlier);
+    if (earlier) {
+      // The answer got lost and a new count was started: it must not keep the register locked.
+      await this.cancel(siteId, registerId);
+      return this.view(earlier);
+    }
     await this.registers.assertRecordsCash(actor, register);
     await this.refreshLock(actor, register);
     await this.bookDifference(actor, register, dto);
@@ -256,17 +284,33 @@ export class CashClosingService {
     return this.view(closing);
   }
 
-  async list(siteId: string, registerId: string): Promise<CashClosingListDto> {
+  /** Newest first; `cursor` is the last closing of the page before. */
+  async list(
+    siteId: string,
+    registerId: string,
+    cursor?: string,
+  ): Promise<CashClosingListDto> {
     const { actor, register } = await this.registers.atRegister(
       siteId,
       registerId,
     );
+    const where = { tenant_id: actor.tenantId, register_id: register.id };
+    const after = cursor
+      ? await this.prisma.cashClosing.findFirst({
+          where: { ...where, id: cursor },
+          select: { number: true },
+        })
+      : null;
     const rows = await this.prisma.cashClosing.findMany({
-      where: { tenant_id: actor.tenantId, register_id: register.id },
+      where: { ...where, ...(after ? { number: { lt: after.number } } : {}) },
       orderBy: { number: 'desc' },
-      take: LIST_SIZE,
+      take: LIST_SIZE + 1,
     });
-    return { data: await Promise.all(rows.map((row) => this.view(row))) };
+    const page = rows.slice(0, LIST_SIZE);
+    return {
+      data: await this.views(actor.tenantId, page),
+      nextCursor: rows.length > LIST_SIZE ? page[page.length - 1].id : null,
+    };
   }
 
   async registerOf(siteId: string, registerId: string) {
@@ -321,28 +365,45 @@ export class CashClosingService {
   }
 
   private async view(closing: CashClosing): Promise<CashClosingDto> {
-    const approval = closing.approval_id
-      ? await this.prisma.cashApproval.findFirst({
-          where: { id: closing.approval_id, tenant_id: closing.tenant_id },
-        })
-      : null;
-    return {
-      id: closing.id,
-      number: closing.number,
-      periodStart: closing.period_start.toISOString(),
-      periodEnd: closing.period_end.toISOString(),
-      openingCash: closing.opening_cash.toFixed(2),
-      expectedCash: closing.expected_cash.toFixed(2),
-      countedCash: closing.counted_cash.toFixed(2),
-      difference: closing.difference.toFixed(2),
-      differenceNote: closing.difference_note,
-      totals: closing.totals as unknown as ClosingTotals,
-      userName: await this.actors.nameOf(closing.tenant_id, closing.user_id),
-      secondPerson: secondPersonState(approval),
-      confirmedByName: approval?.confirmed_by_name ?? null,
-      approvalId: closing.approval_id,
-      ...terminalView(closing),
-    };
+    return (await this.views(closing.tenant_id, [closing]))[0];
+  }
+
+  /** Names and confirmations of a whole page in one query each. */
+  private async views(
+    tenantId: string,
+    closings: CashClosing[],
+  ): Promise<CashClosingDto[]> {
+    const approvalIds = closings.flatMap((row) => row.approval_id ?? []);
+    const [approvals, names] = await Promise.all([
+      this.prisma.cashApproval.findMany({
+        where: { tenant_id: tenantId, id: { in: approvalIds } },
+      }),
+      this.actors.namesOf(
+        tenantId,
+        closings.map((row) => row.user_id),
+      ),
+    ]);
+    return closings.map((closing) => {
+      const approval =
+        approvals.find((row) => row.id === closing.approval_id) ?? null;
+      return {
+        id: closing.id,
+        number: closing.number,
+        periodStart: closing.period_start.toISOString(),
+        periodEnd: closing.period_end.toISOString(),
+        openingCash: closing.opening_cash.toFixed(2),
+        expectedCash: closing.expected_cash.toFixed(2),
+        countedCash: closing.counted_cash.toFixed(2),
+        difference: closing.difference.toFixed(2),
+        differenceNote: closing.difference_note,
+        totals: closing.totals as unknown as ClosingTotals,
+        userName: names.get(closing.user_id) ?? null,
+        secondPerson: secondPersonState(approval),
+        confirmedByName: approval?.confirmed_by_name ?? null,
+        approvalId: closing.approval_id,
+        ...terminalView(closing),
+      };
+    });
   }
 
   private async reportOf(
@@ -383,6 +444,7 @@ export class CashClosingService {
         : null,
       openDayBefore: await openDayBefore(db, register),
       differenceLimit: limits.countDifference,
+      decidesAlone: actor.unlimited,
     };
   }
 
@@ -406,14 +468,10 @@ export class CashClosingService {
     });
   }
 
-  private async names(tenantId: string, rows: PeriodRow[]) {
-    const ids = [...new Set(rows.map((row) => row.user_id))];
-    return new Map(
-      await Promise.all(
-        ids.map(
-          async (id) => [id, await this.actors.nameOf(tenantId, id)] as const,
-        ),
-      ),
+  private names(tenantId: string, rows: PeriodRow[]) {
+    return this.actors.namesOf(
+      tenantId,
+      rows.map((row) => row.user_id),
     );
   }
 
@@ -443,9 +501,6 @@ export class CashClosingService {
     const db = this.prisma as unknown as Tx;
     const rows = await this.periodRows(db, register);
     this.assertNoOpenPayments(rows);
-    const key = `closing:${dto.idempotencyKey}`;
-    const { movement } = await this.payments.requestKey(actor.tenantId, key);
-    if (movement) return;
     const { difference, note } = readCount(
       dto,
       await expectedCash(db, actor.tenantId, register.id),
@@ -453,9 +508,16 @@ export class CashClosingService {
     // Refused before anything is booked.
     readTerminal(dto, terminalExpected(rows));
     if (difference.isZero()) return;
+    const tries = bookedDifferences(rows).length;
+    const key = `closing:${dto.idempotencyKey}`;
     await this.booking.record({
       actor,
-      idempotencyKey: key,
+      idempotencyKey: tries ? `${key}#${tries + 1}` : key,
+      // Under the lock: a second tab has not booked its difference meanwhile.
+      check: async (tx) => {
+        const till = await expectedCash(tx, actor.tenantId, register.id);
+        if (!till.equals(dto.expected)) throw changed();
+      },
       payload: ['closing', register.id, difference.toFixed(2), note],
       duringCount: true,
       parts: [
@@ -512,10 +574,11 @@ export class CashClosingService {
         'There is nothing to close.',
       );
     }
-    const differenceRow = ownDifference(booked, dto.idempotencyKey);
-    const after = await expectedCash(tx, actor.tenantId, register.id);
-    const before = after.minus(cashOf(differenceRow?.tenders ?? []));
-    const { counted, difference, note } = readCount(dto, before);
+    const figures = countFigures(
+      dto,
+      await expectedCash(tx, actor.tenantId, register.id),
+      rows,
+    );
     const previous = await this.previous(tx, register);
     const now = new Date();
     const closing = await tx.cashClosing.create({
@@ -524,17 +587,19 @@ export class CashClosingService {
         site_id: register.site_id,
         register_id: register.id,
         ...follows(previous, rows, now),
-        expected_cash: before,
-        counted_cash: counted,
-        difference,
-        difference_note: note,
+        ...figures,
         totals: closingTotals(
           rows,
           await this.names(actor.tenantId, rows),
         ) as unknown as Prisma.InputJsonObject,
         user_id: actor.userId,
         idempotency_key: dto.idempotencyKey,
-        approval_id: await this.secondPerson(tx, actor, register, difference),
+        approval_id: await this.secondPerson(
+          tx,
+          actor,
+          register,
+          figures.difference,
+        ),
         ...readTerminal(dto, terminalExpected(rows)),
       },
     });

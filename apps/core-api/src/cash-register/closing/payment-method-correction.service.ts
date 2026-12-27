@@ -22,7 +22,11 @@ import {
   cashOf,
   expectedCash,
 } from '../movements/cash-balance.js';
-import { allocateTenders } from '../payment/payment-allocation.js';
+import { oldDocumentsNeedAml } from '../movements/old-document-aml.js';
+import {
+  allocateTenders,
+  type TenderShare,
+} from '../payment/payment-allocation.js';
 import type { ReceiptSnapshot } from '../payment/receipt-snapshot.js';
 import {
   RegisterContextService,
@@ -94,7 +98,19 @@ export class PaymentMethodCorrectionService {
     }
     await this.registers.assertTakesPayments(actor, register);
     const fix = await this.plan(actor, register, found, dto);
-    const ids = await this.book(fix, key);
+    const ids = await this.book(fix, key).catch((error: unknown) => {
+      // Two requests at once: the other one corrected this payment first.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException({
+          code: 'REGISTER_PAYMENT_ALREADY_CORRECTED',
+          message: 'This entry cannot be corrected.',
+        });
+      }
+      throw error;
+    });
     for (const id of ids) await this.signing.sign(actor.tenantId, id);
     await this.resolveTerminal(fix);
     return { ids };
@@ -146,18 +162,30 @@ export class PaymentMethodCorrectionService {
       dto,
       total,
       cashierName: await this.actors.nameOf(actor.tenantId, actor.userId),
-      takeBack: closing
-        ? takenBack(
-            await this.remaining(closing),
-            newCash.minus(cashOf(original.tenders)),
-          )
-        : ZERO,
+      takeBack: await this.takeBackOf(
+        this.prisma,
+        closing,
+        newCash.minus(cashOf(original.tenders)),
+      ),
     };
   }
 
+  private async takeBackOf(
+    db: Tx,
+    closing: CashClosing | null,
+    cashShift: Prisma.Decimal,
+  ): Promise<Prisma.Decimal> {
+    return closing
+      ? takenBack(await this.remaining(db, closing), cashShift)
+      : ZERO;
+  }
+
   /** The count difference of a closed day that nothing has taken back yet. */
-  private async remaining(closing: CashClosing): Promise<Prisma.Decimal> {
-    const rows = await this.prisma.cashMovement.findMany({
+  private async remaining(
+    db: Tx,
+    closing: CashClosing,
+  ): Promise<Prisma.Decimal> {
+    const rows = await db.cashMovement.findMany({
       where: {
         tenant_id: closing.tenant_id,
         takes_back_closing_id: closing.id,
@@ -197,6 +225,20 @@ export class PaymentMethodCorrectionService {
     const { actor, register, original, closing, dto } = fix;
     const [reversal, payment, difference] = drafts;
     const takesBackClosingId = closing?.id ?? null;
+    // Again under the register's lock: another correction may have taken the difference back.
+    await this.payments.lockMovement(tx, actor, register, reversal);
+    const newCash = dto.kind === CashTenderKind.CASH ? fix.total : ZERO;
+    const takeBack = await this.takeBackOf(
+      tx,
+      closing,
+      newCash.minus(cashOf(original.tenders)),
+    );
+    if (!takeBack.equals(fix.takeBack)) {
+      throw new ConflictException({
+        code: 'REGISTER_CLOSING_CHANGED',
+        message: 'The till has changed. Try again.',
+      });
+    }
     await this.payments.bookCorrection(tx, {
       actor,
       register,
@@ -253,12 +295,7 @@ export class PaymentMethodCorrectionService {
       ),
       dto.kind === CashTenderKind.CASH ? total : ZERO,
     );
-    await this.payments.assertAmlChecked(
-      tx,
-      actor.tenantId,
-      parts,
-      dto.amlConfirmed,
-    );
+    await this.assertAmlChecked(tx, fix, parts);
     const hash = createHash('sha256')
       .update(JSON.stringify(['method', original.id, dto.kind]))
       .digest('hex');
@@ -308,6 +345,32 @@ export class PaymentMethodCorrectionService {
         )?.bank_reopen_status,
       })),
     });
+  }
+
+  /** Turning a payment into cash is taking cash: invoices and old-system documents alike. */
+  private async assertAmlChecked(
+    tx: Tx,
+    { actor, original, dto }: Fix,
+    parts: TenderShare[],
+  ) {
+    await this.payments.assertAmlChecked(
+      tx,
+      actor.tenantId,
+      parts,
+      dto.amlConfirmed,
+    );
+    if (dto.kind !== CashTenderKind.CASH || dto.amlConfirmed) return;
+    const documents = original.lines.flatMap((line) =>
+      line.old_document_number
+        ? [{ number: line.old_document_number, amount: line.amount }]
+        : [],
+    );
+    if (await oldDocumentsNeedAml(tx, actor.tenantId, documents)) {
+      throw new ConflictException({
+        code: 'CASH_AML_CONFIRMATION_REQUIRED',
+        message: 'Confirm that the money laundering duties were checked.',
+      });
+    }
   }
 
   private async writeDifference(tx: Tx, fix: Fix, movement: CashMovement) {

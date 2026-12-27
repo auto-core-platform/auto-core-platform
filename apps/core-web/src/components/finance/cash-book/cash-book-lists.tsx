@@ -138,7 +138,7 @@ function CorrectDialog({ siteId, entry, onClose }: { siteId: string; entry: Cash
   )
 }
 
-function OlderButton({ older }: { older: { hasMore: boolean; loading: boolean; failed: boolean; loadMore: () => void } }) {
+export function OlderButton({ older }: { older: { hasMore: boolean; loading: boolean; failed: boolean; loadMore: () => void } }) {
   const { t } = useTranslation('finance')
   if (!older.hasMore) return null
   return (

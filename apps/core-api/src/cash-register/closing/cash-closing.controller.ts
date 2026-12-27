@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
@@ -25,6 +26,7 @@ import {
 import {
   CashClosingDto,
   CashClosingListDto,
+  CashClosingListQueryDto,
   CashReportDto,
   CloseCashDayDto,
   CorrectPaymentMethodDto,
@@ -120,8 +122,9 @@ export class CashClosingController {
   list(
     @Param('siteId') siteId: string,
     @Param('registerId') registerId: string,
+    @Query() query: CashClosingListQueryDto,
   ) {
-    return this.closings.list(siteId, registerId);
+    return this.closings.list(siteId, registerId, query.cursor);
   }
 
   @Get('registers/:registerId/closings/:closingId/pdf')

@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { CashBookEntry } from '@/api/cash-book'
 import { useCorrectPaymentMethod } from '@/api/cash-closing'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
 import { CashDialog, SelectField, TextField } from './cash-dialog'
+import { AmlNotice } from './old-document-dialog'
 
 /** AUT-4491 "Zahlart berichtigen": reversal and new payment in one step. */
 export function MethodDialog({ siteId, entry, onClose }: { siteId: string; entry: CashBookEntry; onClose: () => void }) {
@@ -15,6 +16,7 @@ export function MethodDialog({ siteId, entry, onClose }: { siteId: string; entry
   const [kind, setKind] = useState<'CASH' | 'CARD'>(byCard && Number(entry.cash) === 0 ? 'CASH' : 'CARD')
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [aml, setAml] = useState({ asked: false, confirmed: false })
   const correct = useCorrectPaymentMethod(siteId)
   return (
     <CashDialog
@@ -27,13 +29,16 @@ export function MethodDialog({ siteId, entry, onClose }: { siteId: string; entry
       onClose={onClose}
       onSubmit={() =>
         correct.mutate(
-          { movementId: entry.id, idempotencyKey, kind, reason: reason.trim() },
+          { movementId: entry.id, idempotencyKey, kind, reason: reason.trim(), amlConfirmed: aml.confirmed },
           {
             onSuccess: () => {
               toast.success(t('cashBook.entry.correctionBooked'))
               onClose()
             },
-            onError: (failure) => setError(getErrorMessage(failure, t('cashBook.failed'))),
+            onError: (failure) => {
+              if (getErrorCode(failure) === 'CASH_AML_CONFIRMATION_REQUIRED') setAml({ ...aml, asked: true })
+              setError(getErrorMessage(failure, t('cashBook.failed')))
+            },
           },
         )
       }
@@ -48,6 +53,7 @@ export function MethodDialog({ siteId, entry, onClose }: { siteId: string; entry
         onChange={(value) => setKind(value as 'CASH' | 'CARD')}
       />
       <TextField label={t('closing.method.reason')} value={reason} onChange={setReason} />
+      {aml.asked ? <AmlNotice confirmed={aml.confirmed} onConfirm={(confirmed) => setAml({ asked: true, confirmed })} /> : null}
     </CashDialog>
   )
 }

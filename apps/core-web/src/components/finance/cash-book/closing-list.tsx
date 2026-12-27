@@ -9,6 +9,7 @@ import { createClosingActions, type ClosingDefinition } from '@/features/actions
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { openDocumentInNewTab } from '@/lib/open-document'
+import { OlderButton } from './cash-book-lists'
 import { CashDialog, TextField } from './cash-dialog'
 import { money } from './closing-summary'
 
@@ -114,7 +115,7 @@ export function ClosingList({ siteId, registerId, access }: Scope) {
   const actions = useMemo(() => createClosingActions(t), [t])
   const closings = useCashClosings(siteId, registerId, actions.printClosing.isAllowed(access))
   const [explaining, setExplaining] = useState<CashClosing | null>(null)
-  const rows = closings.data?.data ?? []
+  const rows = closings.data?.pages.flatMap((page) => page.data) ?? []
   if (rows.length === 0) return null
   return (
     <section className="rounded-lg border bg-card p-4" aria-label={t('closing.list')}>
@@ -131,6 +132,14 @@ export function ClosingList({ siteId, registerId, access }: Scope) {
           />
         ))}
       </ul>
+      <OlderButton
+        older={{
+          hasMore: closings.hasNextPage,
+          loading: closings.isFetching,
+          failed: closings.isFetchNextPageError,
+          loadMore: () => void closings.fetchNextPage(),
+        }}
+      />
       {explaining ? (
         <ExplainDialog siteId={siteId} registerId={registerId} closing={explaining} onClose={() => setExplaining(null)} />
       ) : null}

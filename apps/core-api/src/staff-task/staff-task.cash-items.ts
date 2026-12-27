@@ -49,6 +49,8 @@ export async function listOpenCashItems(
           confirmed_at: null,
           // Nobody confirms their own request.
           requested_by_user_id: { not: user.id },
+          // Filtered here: old requests of other sites must not fill the page.
+          register: { ...atRegister.register, site_id: atRegister.site_id },
         },
         select: { id: true },
         take: LIST_SIZE,

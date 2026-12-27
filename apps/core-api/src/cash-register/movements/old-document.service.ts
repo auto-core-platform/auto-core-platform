@@ -3,7 +3,8 @@ import { CashBusinessCase, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CashActorService } from '../cash-actor.service.js';
 import { assertDayBeforeClosed } from '../cash-day.js';
-import { needsAmlConfirmation, sumOf } from '../payment/payment-allocation.js';
+import { sumOf } from '../payment/payment-allocation.js';
+import { oldDocumentsNeedAml } from './old-document-aml.js';
 import type { ReceiptSnapshot } from '../payment/receipt-snapshot.js';
 import {
   RegisterContextService,
@@ -262,38 +263,17 @@ export class OldDocumentService {
     };
   }
 
-  /** Cash of one receipt, or of one old invoice added over all its payments. */
   private async assertAmlChecked(
     db: Db,
     actor: RegisterActor,
     dto: OldPaymentDto,
     amounts: Prisma.Decimal[],
   ) {
-    const earlier = new Map<string, Prisma.Decimal>();
-    for (const document of dto.documents) {
-      const rows = await db.cashMovementLine.findMany({
-        where: {
-          tenant_id: actor.tenantId,
-          old_document_number: {
-            equals: document.number,
-            mode: 'insensitive',
-          },
-          accounting_credit_note_number: null,
-          movement: {
-            signing_state: { in: BOOKED_STATES },
-            tenders: { some: { kind: 'CASH' } },
-          },
-        },
-        select: { amount: true },
-      });
-      earlier.set(document.number, sumOf(rows.map((row) => row.amount)));
-    }
-    const parts = dto.documents.map((document, index) => ({
-      invoiceId: document.number,
-      kind: 'CASH' as const,
+    const documents = dto.documents.map((document, index) => ({
+      number: document.number,
       amount: amounts[index],
     }));
-    if (needsAmlConfirmation(parts, earlier)) {
+    if (await oldDocumentsNeedAml(db, actor.tenantId, documents)) {
       throw new ConflictException({
         code: 'CASH_AML_CONFIRMATION_REQUIRED',
         message: 'Confirm that the money laundering duties were checked.',

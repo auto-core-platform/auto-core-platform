@@ -656,7 +656,96 @@ describe('Register closing (e2e)', () => {
     ]);
     expect((await report(register)).openDayBefore).not.toBeNull();
     await close(register);
+    await lock().expect(200);
     await openPayment(register, invoiceId).expect(200);
+  });
+
+  it('WHEN writing the closing fails after the difference was booked THEN the retry closes the day with the original figures', async () => {
+    const register = await newRegister();
+    await transfer(register, 'IN', '300.00').expect(200);
+    await count(register).expect(200);
+    const body = { expected: '300.00', counted: '298.00', note: 'Wechselgeld' };
+    const sql = (statement: string) =>
+      suite.prisma.$executeRawUnsafe(statement);
+    await sql(`CREATE FUNCTION aut4491_fail() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'aut4491'; END $$`);
+    await sql(`CREATE TRIGGER aut4491_fail BEFORE INSERT ON cash_closings FOR EACH ROW
+      WHEN (NEW.register_id = '${register}') EXECUTE FUNCTION aut4491_fail()`);
+    try {
+      const failed = await submit(register, body);
+      expect(failed.status).toBeGreaterThanOrEqual(500);
+    } finally {
+      await sql('DROP TRIGGER aut4491_fail ON cash_closings');
+      await sql('DROP FUNCTION aut4491_fail()');
+    }
+
+    // The same body no longer fits; the till already holds the difference.
+    await count(register).expect(200);
+    const stale = await submit(register, body).expect(409);
+    const closed = await close(register);
+
+    expect(stale.body.code).toBe('REGISTER_CLOSING_CHANGED');
+    expect(closed).toMatchObject({
+      expectedCash: '300.00',
+      countedCash: '298.00',
+      difference: '-2.00',
+      differenceNote: 'Wechselgeld',
+      secondPerson: 'NOT_NEEDED',
+    });
+    expect(await movements(register)).toHaveLength(2);
+  });
+
+  it('WHEN the intermediate report is printed THEN the PDF shows the till', async () => {
+    const register = await newRegister();
+    await transfer(register, 'IN', '12.00').expect(200);
+
+    const pdf = await get(`/cash-book/registers/${register}/report/pdf`)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+
+    const { text } = await readPdfText(pdf.body as Buffer);
+    expect(normalizePdfText(text)).toContain('Zwischenbericht');
+    expect(normalizePdfText(text)).toContain('12,00');
+  });
+
+  it('WHEN a card payment of 10,000 or more is turned into cash THEN invoices and old documents need the money laundering confirmation', async () => {
+    const register = await newRegister();
+    await transfer(register, 'IN', '1.00').expect(200);
+    const invoiceId = await invoice(5000);
+    const opened = await openPayment(register, invoiceId).expect(200);
+    const { id } = opened.body as { id: string };
+    await post(`/register-payments/${id}/pay`, {
+      lines: [{ invoiceId, amount: '11900.00' }],
+      cashAmount: '0.00',
+      cardAmount: '11900.00',
+    }).expect(200);
+    const old = await post(`/cash-book/registers/${register}/old-payments`, {
+      idempotencyKey: randomUUID(),
+      customerName: 'Muster GmbH',
+      tender: 'CARD',
+      documents: [
+        { number: 'ALT-4491', date: yesterday(), amount: '10000.00' },
+      ],
+    }).expect(200);
+    const [oldId] = (old.body as { ids: string[] }).ids;
+
+    for (const movementId of [id, oldId]) {
+      const fix = (extra: object = {}) =>
+        post(`/cash-book/movements/${movementId}/payment-method`, {
+          idempotencyKey: randomUUID(),
+          kind: 'CASH',
+          reason: 'War bar',
+          ...extra,
+        });
+      const refused = await fix();
+      expect(refused.body.code).toBe('CASH_AML_CONFIRMATION_REQUIRED');
+      await fix({ amlConfirmed: true }).expect(200);
+    }
   });
 
   it('WHEN a technician asks for the report, the count or the closing THEN each is forbidden', async () => {
@@ -666,6 +755,12 @@ describe('Register closing (e2e)', () => {
     await get(`${base}/report`, techToken).expect(403);
     await get(`${base}/report/pdf`, techToken).expect(403);
     await get(`${base}/closings`, techToken).expect(403);
+    await get(`${base}/closings/${randomUUID()}/pdf`, techToken).expect(403);
+    await post(
+      `${base}/closings/${randomUUID()}/terminal-explanation`,
+      { note: 'x' },
+      techToken,
+    ).expect(403);
     await count(register, techToken).expect(403);
     await post(`${base}/count/cancel`, {}, techToken).expect(403);
     await submit(

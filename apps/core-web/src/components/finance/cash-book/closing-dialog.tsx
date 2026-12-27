@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createClosingActions } from '@/features/actions/cash-closing-actions'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
 import { openDocumentInNewTab } from '@/lib/open-document'
 import { apiAmount } from './cash-book-form'
@@ -36,15 +36,19 @@ function useCount(siteId: string, registerId: string) {
   const closed = useRef(false)
   const { mutate } = start
   useEffect(() => mutate(), [mutate])
+  // Kept while counting anew, so the fields stay on screen with what was typed into them.
+  const [report, setReport] = useState<CashReport>()
+  if (start.data && start.data !== report) setReport(start.data)
   return {
-    report: start.data,
+    report,
+    loading: start.isPending,
     error: start.error,
     reload: () => mutate(),
     finish: () => {
       closed.current = true
     },
     leave: () => {
-      if (!closed.current && start.data) cancel.mutate()
+      if (!closed.current && report) cancel.mutate()
     },
   }
 }
@@ -133,7 +137,7 @@ function Differences({ report, values, set }: { report: CashReport; values: Clos
       {counted !== 0 ? (
         <>
           <p className="text-sm font-medium text-warning">{t('closing.difference', { amount: money(String(counted)) })}</p>
-          {Math.abs(counted) > report.differenceLimit ? (
+          {!report.decidesAlone && Math.abs(counted) > report.differenceLimit ? (
             <p className="text-sm text-muted-foreground">{t('closing.secondPersonNeeded')}</p>
           ) : null}
           <TextField label={t('closing.note')} value={values.note} onChange={(note) => set({ note })} />
@@ -211,6 +215,8 @@ export function ClosingDialog(props: Props) {
   const [values, setValues] = useState<ClosingValues>({ counted: null, note: '', terminal: '', terminalNote: '' })
   const [error, setError] = useState<string | null>(null)
   const [closing, setClosing] = useState<CashClosing | null>(null)
+  // A changed till makes the count worthless: a new round starts with empty count fields.
+  const [round, setRound] = useState(0)
   const count = useCount(siteId, registerId)
   const close = useCloseCashDay(siteId, registerId)
   const { report } = count
@@ -225,6 +231,10 @@ export function ClosingDialog(props: Props) {
       setClosing(result)
     } catch (failure) {
       setError(getErrorMessage(failure, t('cashBook.failed')))
+      if (getErrorCode(failure) === 'REGISTER_CLOSING_CHANGED') {
+        set({ counted: null })
+        setRound((current) => current + 1)
+      }
       count.reload()
     }
   }
@@ -234,13 +244,13 @@ export function ClosingDialog(props: Props) {
   }
 
   if (closing) return <Closed {...props} closing={closing} />
-  const blocker = report ? closingBlocker(report, values) : null
+  const blocker = report && !count.loading ? closingBlocker(report, values) : null
   return (
     <CashDialog
       title={t('closing.title')}
       hint={{ label: t('closing.hintLabel'), text: t('closing.closeHint') }}
       submitLabel={t('closing.submit')}
-      reason={report ? (blocker ? t(`closing.blockers.${blocker}`) : null) : t('closing.loading')}
+      reason={report && !count.loading ? (blocker ? t(`closing.blockers.${blocker}`) : null) : t('closing.loading')}
       pending={close.isPending}
       error={error ?? (count.error ? getErrorMessage(count.error, t('cashBook.failed')) : null)}
       onSubmit={() => void submit()}
@@ -250,7 +260,7 @@ export function ClosingDialog(props: Props) {
         <>
           <Rows rows={[[t('closing.expected'), money(report.expectedCash)]]} />
           <OpenPayments siteId={siteId} report={report} access={access} onChanged={count.reload} />
-          <CountedInput onChange={(counted) => set({ counted })} />
+          <CountedInput key={round} onChange={(counted) => set({ counted })} />
           <Differences report={report} values={values} set={set} />
         </>
       ) : null}

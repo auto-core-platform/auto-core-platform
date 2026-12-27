@@ -5,8 +5,9 @@ export const DENOMINATIONS = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 1
 
 export const denominationLabel = (cents: number) => formatCurrency(cents / 100)
 
-/** The counted amount as the API takes it; null while a field holds no whole number. */
+/** The counted amount as the API takes it; null before the first number and for any other text. */
 export function denominationTotal(counts: Record<number, string>): string | null {
+  if (DENOMINATIONS.every((denomination) => !counts[denomination]?.trim())) return null
   let cents = 0
   for (const denomination of DENOMINATIONS) {
     const text = counts[denomination]?.trim() ?? ''

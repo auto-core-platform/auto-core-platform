@@ -168,6 +168,9 @@ export class CashReportDto {
 
   @ApiProperty()
   differenceLimit!: number;
+
+  @ApiProperty({ description: 'No second person is needed for this one.' })
+  decidesAlone!: boolean;
 }
 
 export class CashClosingDto {
@@ -232,4 +235,14 @@ export class CashClosingDto {
 export class CashClosingListDto {
   @ApiProperty({ type: [CashClosingDto], description: 'Newest first.' })
   data!: CashClosingDto[];
+
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor!: string | null;
+}
+
+export class CashClosingListQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4')
+  cursor?: string;
 }
