@@ -398,10 +398,85 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     expect(await listed()).toBe(false);
     const read = await call(clerk, 'GetCustomerOrder', { Id: f.orderId });
     const write = await update(clerk, f, '1');
-    expect(read['StatusCode']).toBe('A40701');
-    expect(write['StatusCode']).toBe('A40701');
+    const byNumber = await call(clerk, 'GetCustomerOrder', {
+      Number: `S:${f.orderNumber}`,
+    });
+    for (const refused of [read, write, byNumber]) {
+      expect(refused['StatusCode']).toBe('A20715');
+      expect(refused['DisplayMessage']).toMatch(/verrechnet|invoiced/i);
+    }
     expect(await statusOf(f.orderId)).toBe('INVOICED');
     expect(await stockAt(await komId())).toEqual({ onHand: 0, reserved: 0 });
+    await expectBooksClean();
+  });
+
+  it('AUT-3372: a draft order is named as a draft, not as unknown', async () => {
+    const f = await fixture(3);
+    await tp().salesOrder.update({
+      where: { id: f.orderId },
+      data: { status: 'DRAFT' },
+    });
+
+    const byNumber = await call(clerk, 'GetCustomerOrder', {
+      Number: `S:${f.orderNumber}`,
+    });
+    const picked = await update(clerk, f, '1');
+
+    for (const result of [byNumber, picked]) {
+      expect(result['StatusCode']).toBe('A20714');
+      expect(result['DisplayMessage']).toMatch(/Entwurf|draft/i);
+    }
+    expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
+  });
+
+  it('AUT-3372: the hidden order of a free invoice stays unknown', async () => {
+    const f = await fixture(1);
+    await tp().salesOrder.update({
+      where: { id: f.orderId },
+      data: { status: 'DRAFT', invoice_only: true },
+    });
+
+    const read = await call(clerk, 'GetCustomerOrder', {
+      Number: `S:${f.orderNumber}`,
+    });
+
+    expect(read['StatusCode']).toBe('A40701');
+  });
+
+  it('AUT-3372: web and scanner picks mix on an order with an invoice draft, and issuing consumes them', async () => {
+    const f = await fixture(3);
+    await http('post', `/sales-orders/${f.orderId}/create-invoice`)
+      .send()
+      .expect(201);
+    const draftId = (
+      await tp().invoice.findFirstOrThrow({
+        where: { sales_order_id: f.orderId },
+      })
+    ).id;
+
+    await update(clerk, f, '1');
+    await http('post', `/sales-orders/${f.orderId}/picks`)
+      .send({ item_id: f.lineId })
+      .expect(204);
+    const shown = await call(clerk, 'GetCustomerOrder', {
+      Number: `S:${f.orderNumber}`,
+    });
+    expect(lineOf(shown, f.lineId)?.['ActualQuantity']).toBe('3.000');
+    const lowered = await update(clerk, f, '2');
+    expect(lowered['StatusCode']).toBe('0');
+    await http('post', `/sales-orders/${f.orderId}/picks`).send({}).expect(204);
+    expect(await stockAt(await komId())).toEqual({ onHand: 3, reserved: 3 });
+    await expectBooksClean();
+
+    await http('put', `/sales/invoices/${draftId}/finalize`)
+      .send()
+      .expect(200);
+
+    expect(await stockAt(await komId())).toEqual({ onHand: 0, reserved: 0 });
+    expect(await stockAt(binR12)).toEqual({ onHand: 2, reserved: 0 });
+    const late = await http('post', `/sales-orders/${f.orderId}/picks`).send({});
+    expect(late.status).toBe(422);
+    expect(late.body.code).toBe('SALES_PICK_ORDER_CLOSED');
     await expectBooksClean();
   });
 

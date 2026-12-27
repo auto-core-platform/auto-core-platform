@@ -117,7 +117,11 @@ export class VehicleSaleNovaService {
     return this.lines.change(saleId, async (draft) => {
       await assertNovaDraft(draft);
       const line = findNovaLine(draft.lines);
-      if (!line) throw new NotFoundException('NoVA position not found.');
+      if (!line)
+        throw new NotFoundException({
+          code: 'VEHICLE_SALE_NOVA_LINE_NOT_FOUND',
+          message: 'NoVA position not found.',
+        });
       await draft.tx.vehicleSaleLine.updateMany({
         where: { id: line.id, tenant_id: draft.tenantId },
         data: {
@@ -143,7 +147,10 @@ export class VehicleSaleNovaService {
       include: { vehicle: true, lines: true },
     });
     if (!sale?.site_id) {
-      throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${saleId} not found`,
+      });
     }
     await assertNovaSite(this.prisma, tenantId, sale.site_id);
     return sale;

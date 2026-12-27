@@ -216,7 +216,10 @@ export class VehicleMediaService {
       where: { tenant_id: tenantId, vehicle_id: vehicleId, id: mediaId },
     });
     if (!row) {
-      throw new NotFoundException('Vehicle photo not found.');
+      throw new NotFoundException({
+        code: 'VEHICLE_PHOTO_NOT_FOUND',
+        message: 'Vehicle photo not found.',
+      });
     }
     const variants = row.variant_storage_keys as VehicleMediaVariantMap;
     const key =
@@ -237,13 +240,17 @@ export class VehicleMediaService {
     await this.assertStockVehicleAtActiveSite(tenantId, vehicleId);
 
     if (!Array.isArray(mediaIds) || mediaIds.length === 0) {
-      throw new BadRequestException(
-        'mediaIds must be a non-empty ordered list.',
-      );
+      throw new BadRequestException({
+        code: 'VEHICLE_PHOTO_ORDER_EMPTY',
+        message: 'mediaIds must be a non-empty ordered list.',
+      });
     }
     const unique = new Set(mediaIds);
     if (unique.size !== mediaIds.length) {
-      throw new BadRequestException('mediaIds must not contain duplicates.');
+      throw new BadRequestException({
+        code: 'VEHICLE_PHOTO_ORDER_DUPLICATE',
+        message: 'mediaIds must not contain duplicates.',
+      });
     }
 
     const existing = await this.prisma.vehicleMedia.findMany({
@@ -251,16 +258,20 @@ export class VehicleMediaService {
       select: { id: true },
     });
     if (existing.length !== mediaIds.length) {
-      throw new BadRequestException(
-        'mediaIds must list every photo for this vehicle exactly once.',
-      );
+      throw new BadRequestException({
+        code: 'VEHICLE_PHOTO_ORDER_INCOMPLETE',
+        message:
+          'mediaIds must list every photo for this vehicle exactly once.',
+      });
     }
     const existingIds = new Set(existing.map((row) => row.id));
     for (const id of mediaIds) {
       if (!existingIds.has(id)) {
-        throw new BadRequestException(
-          'mediaIds contains a photo that does not belong to this vehicle.',
-        );
+        throw new BadRequestException({
+          code: 'VEHICLE_PHOTO_ORDER_FOREIGN',
+          message:
+            'mediaIds contains a photo that does not belong to this vehicle.',
+        });
       }
     }
 
@@ -282,7 +293,10 @@ export class VehicleMediaService {
       },
     });
     if (!target) {
-      throw new NotFoundException('Vehicle photo not found.');
+      throw new NotFoundException({
+        code: 'VEHICLE_PHOTO_NOT_FOUND',
+        message: 'Vehicle photo not found.',
+      });
     }
 
     const current = await readGalleryIds(this.prisma, { tenantId, vehicleId });
@@ -316,7 +330,10 @@ export class VehicleMediaService {
       },
     });
     if (!row) {
-      throw new NotFoundException('Vehicle photo not found.');
+      throw new NotFoundException({
+        code: 'VEHICLE_PHOTO_NOT_FOUND',
+        message: 'Vehicle photo not found.',
+      });
     }
 
     const keys = collectVehicleMediaObjectKeys(row);
@@ -332,7 +349,10 @@ export class VehicleMediaService {
         },
       });
       if (!current) {
-        throw new NotFoundException('Vehicle photo not found.');
+        throw new NotFoundException({
+          code: 'VEHICLE_PHOTO_NOT_FOUND',
+          message: 'Vehicle photo not found.',
+        });
       }
       const wasCover = current.is_cover;
       // Listings keep a restricting reference to their photos: drop it first, then re-hash.
@@ -412,7 +432,10 @@ export class VehicleMediaService {
       select: { id: true, site_id: true },
     });
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     return vehicle;
   }

@@ -805,7 +805,32 @@ describe('VehicleStockQueryService', () => {
         prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
       });
 
+      const dayFromNow = (days: number) =>
+        new Date(Date.now() + days * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10);
+
+      it('refuses a validity before today and writes nothing (AUT-3596)', async () => {
+        prisma.vehicle.findFirst.mockResolvedValue({
+          id: 'v-1',
+          inventory_role: VehicleInventoryRole.USED,
+          stock_status: VehicleStockStatus.IN_STOCK,
+          reserved_for_customer_id: null,
+        });
+
+        await expect(
+          service.patch('v-1', {
+            reserved_for_customer_id: 'cust-1',
+            reserved_until: dayFromNow(-2),
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'RESERVATION_UNTIL_IN_PAST' },
+        });
+        expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+      });
+
       it('stores validity, note, deposit and creator and journals the reservation', async () => {
+        const until = dayFromNow(30);
         prisma.vehicle.findFirst
           .mockResolvedValueOnce({
             id: 'v-1',
@@ -823,7 +848,7 @@ describe('VehicleStockQueryService', () => {
 
         await service.patch('v-1', {
           reserved_for_customer_id: 'cust-1',
-          reserved_until: '2026-12-12',
+          reserved_until: until,
           reservation_note: ' Finanzierung in Prüfung ',
           reservation_deposit: 500,
           reservation_deposit_method: 'BANK_TRANSFER',
@@ -842,7 +867,7 @@ describe('VehicleStockQueryService', () => {
           expect.objectContaining({
             data: expect.objectContaining({
               reserved_for_customer_id: 'cust-1',
-              reserved_until: new Date('2026-12-12T00:00:00.000Z'),
+              reserved_until: new Date(`${until}T00:00:00.000Z`),
               reservation_note: 'Finanzierung in Prüfung',
               reservation_deposit: 500,
               reserved_by_user_id: 'user-1',
@@ -858,7 +883,7 @@ describe('VehicleStockQueryService', () => {
             diff: { event: 'RESERVED', note_changed: true },
             after: {
               customer_id: 'cust-1',
-              reserved_until: '2026-12-12',
+              reserved_until: until,
               note: '[OMITTED]',
               deposit: '500.00',
             },

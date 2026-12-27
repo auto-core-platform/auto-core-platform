@@ -236,6 +236,23 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'SalesQuoteController.getPdf': op(
+    'sales.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'SalesQuoteController.send': op('sales.order.update', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
+  'SalesQuoteController.convert': op(
+    'sales.order.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'SalesQuoteController.reject': op('sales.order.update', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
   'SalesOrderController.create': op('sales.order.create', BACK_OFFICE, 'site'),
   'SalesOrderController.walkInSale': op(
     'sales.order.create',
@@ -277,6 +294,9 @@ export const SALES_OPERATIONS: OperationTable = {
     'business_state',
   ]),
   'SalesOrderController.cancel': op('sales.order.update', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
+  'SalesOrderController.pick': op('sales.order.update', BACK_OFFICE, 'site', [
     'business_state',
   ]),
   'SalesOrderController.releasePicks': op(

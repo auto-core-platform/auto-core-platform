@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import {
+  assertReservationUntilNotPast,
   mapReservationHistory,
   saleReservationDeposit,
 } from './vehicle-reservation.js';
@@ -48,5 +49,26 @@ describe('saleReservationDeposit (AUT-4600)', () => {
     const leased = { ...sale, financing: { driver_customer_id: 'driver' } };
     expect(saleReservationDeposit(leased)?.toNumber()).toBe(300);
     expect(saleReservationDeposit(sale)).toBeNull();
+  });
+});
+
+describe('assertReservationUntilNotPast (AUT-3596)', () => {
+  // 23:30 UTC on 9 June is already 10 June in Vienna.
+  const now = new Date('2026-06-09T23:30:00.000Z');
+
+  it('refuses a day before today in Vienna', () => {
+    expect(() =>
+      assertReservationUntilNotPast('cust-1', '2026-06-09', now),
+    ).toThrow('The reservation cannot end in the past.');
+  });
+
+  it.each([
+    ['today', 'cust-1', '2026-06-10'],
+    ['no validity day', 'cust-1', null],
+    ['a release', null, '2020-01-01'],
+  ])('accepts %s', (_case, customerId, until) => {
+    expect(() =>
+      assertReservationUntilNotPast(customerId, until, now),
+    ).not.toThrow();
   });
 });

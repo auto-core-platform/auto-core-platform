@@ -16,7 +16,10 @@ export async function assertTenantStorageLocationExists(
     select: { id: true },
   });
   if (!location) {
-    throw new NotFoundException(`Location ${locationId} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_STOCK_LOCATION_NOT_FOUND',
+      message: `Location ${locationId} not found`,
+    });
   }
 }
 
@@ -30,7 +33,10 @@ export async function assertTenantCustomerExists(
     select: { id: true },
   });
   if (!customer) {
-    throw new NotFoundException(`Customer ${customerId} not found`);
+    throw new NotFoundException({
+      code: 'CUSTOMER_NOT_FOUND',
+      message: `Customer ${customerId} not found`,
+    });
   }
 }
 
@@ -44,6 +50,9 @@ export async function assertTenantVendorExists(
     select: { id: true },
   });
   if (!vendor) {
-    throw new NotFoundException(`Vendor ${vendorId} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_STOCK_VENDOR_NOT_FOUND',
+      message: `Vendor ${vendorId} not found`,
+    });
   }
 }

@@ -846,6 +846,20 @@
     "lateCostRow": "Kosten-Nachtrag zu {{invoice}}"
   },
   "listing": {
+    "price": {
+      "lastChanged": "Preis zuletzt geändert am {{date}} von {{name}}",
+      "history": "Preisverlauf",
+      "historyFailed": "Preisverlauf nicht geladen",
+      "unknownUser": "unbekannt",
+      "noPrice": "kein Preis",
+      "confirmTitle": "Preis ändern?",
+      "largeChange": "Änderung über 20 %: {{from}} → {{to}}",
+      "belowCost": "Preis unter Einstand",
+      "belowFloor": "Preis unter der Untergrenze",
+      "confirm": "Preis speichern",
+      "cancel": "Abbrechen",
+      "checkFailed": "Preis nicht geprüft und nicht gespeichert"
+    },
     "title": "Inserat bearbeiten",
     "backToStock": "Zurück zum Fahrzeugbestand",
     "loading": "Inserat wird geladen…",
@@ -1068,13 +1082,21 @@
       "resolution": "Wählen, was mit der Anzahlung passiert.",
       "bankOnly": "Nur Überweisung möglich.",
       "receipt": "Belegnummer der Kassa fehlt.",
-      "payBackMethod": "Wählen, wie zurückgezahlt wird."
+      "payBackMethod": "Wählen, wie zurückgezahlt wird.",
+      "untilPast": "Datum liegt in der Vergangenheit."
     },
     "bankOnly": "Kassa aktiv: vorerst nur Überweisung.",
     "payBackMethod": "Wie zurückgezahlt?",
     "payBackMethods": {
       "BANK_TRANSFER": "Überweisung",
       "CASH": "Kassa"
+    },
+    "expiredSale": {
+      "title": "Reservierung abgelaufen",
+      "question_one": "Reservierung für {{name}} ist seit {{count}} Tag abgelaufen. Aufheben und verkaufen?",
+      "question_other": "Reservierung für {{name}} ist seit {{count}} Tagen abgelaufen. Aufheben und verkaufen?",
+      "action": "Aufheben und verkaufen",
+      "pending": "Reservierung für {{name}} zuerst aufheben."
     }
   },
   "vehiclePhotos": {

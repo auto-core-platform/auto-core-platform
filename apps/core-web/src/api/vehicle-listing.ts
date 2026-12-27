@@ -13,12 +13,18 @@ export type VehicleListingExportValidationResponse =
   components['schemas']['VehicleListingExportValidationResponseDto']
 export type VehicleListingExportFieldIssue =
   components['schemas']['VehicleListingExportFieldIssueDto']
+export type VehicleListingPriceWarning =
+  components['schemas']['VehicleListingPriceCheckDto']['warnings'][number]
 
 export const vehicleListingKeys = {
   all: ['vehicle-listing'] as const,
   detail: (vehicleId: string) => [...vehicleListingKeys.all, vehicleId] as const,
   validation: (vehicleId: string) =>
     [...vehicleListingKeys.all, vehicleId, 'validation'] as const,
+  priceHistory: (vehicleId: string) =>
+    [...vehicleListingKeys.all, vehicleId, 'price-history'] as const,
+  priceCheck: (vehicleId: string, savedPrice: unknown, price: number) =>
+    [...vehicleListingKeys.all, vehicleId, 'price-check', savedPrice, price] as const,
 }
 
 function listedPhotoKey(listing: VehicleListingDto | null | undefined): string {
@@ -47,6 +53,39 @@ export function useVehicleListing(vehicleId: string, enabled = true) {
     queryFn: () => fetchVehicleListing(vehicleId),
     enabled: Boolean(vehicleId) && enabled,
   })
+}
+
+export function useVehicleListingPriceHistory(vehicleId: string, enabled = true) {
+  return useQuery({
+    queryKey: vehicleListingKeys.priceHistory(vehicleId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicle-stock/${vehicleId}/listing/price-history`)
+      if (!response.ok) {
+        await parseError(response, 'Failed to load the price history')
+      }
+      const body = (await response.json()) as components['schemas']['VehicleListingPriceHistoryDto']
+      return body.items
+    },
+    enabled: Boolean(vehicleId) && enabled,
+  })
+}
+
+/** What has to be confirmed before `price` replaces `savedPrice`. */
+export function listingPriceCheckQuery(vehicleId: string, savedPrice: unknown, price: number) {
+  return {
+    queryKey: vehicleListingKeys.priceCheck(vehicleId, savedPrice, price),
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/vehicle-stock/${vehicleId}/listing/price-check?price_gross_eur=${price}`,
+      )
+      if (!response.ok) {
+        await parseError(response, 'Failed to check the price')
+      }
+      const body = (await response.json()) as components['schemas']['VehicleListingPriceCheckDto']
+      return body.warnings
+    },
+    staleTime: 30_000,
+  }
 }
 
 export function useVehicleListingValidation(vehicleId: string, enabled = true) {
@@ -110,6 +149,7 @@ export function usePatchVehicleListing(vehicleId: string) {
         void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       }
       queryClient.setQueryData(vehicleListingKeys.detail(vehicleId), data)
+      void queryClient.invalidateQueries({ queryKey: vehicleListingKeys.priceHistory(vehicleId) })
       void queryClient.invalidateQueries({ queryKey: vehicleListingKeys.validation(vehicleId) })
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.detail(vehicleId) })
     },

@@ -173,7 +173,11 @@ export class VehiclePurchaseBillService {
       },
       select: { storage_bucket: true, storage_key: true, filename: true },
     });
-    if (!bill) throw new NotFoundException('Vehicle purchase bill not found');
+    if (!bill)
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_BILL_NOT_FOUND',
+        message: 'Vehicle purchase bill not found',
+      });
     const object = await this.storage.getPdfStream({
       bucket: bill.storage_bucket,
       key: bill.storage_key,
@@ -194,7 +198,11 @@ export class VehiclePurchaseBillService {
       where: { id, tenant_id: scope.tenantId, site_id: { in: scope.siteIds } },
       include: BILL_PURCHASE_INCLUDE,
     });
-    if (!purchase) throw new NotFoundException('Vehicle purchase not found');
+    if (!purchase)
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_NOT_FOUND',
+        message: 'Vehicle purchase not found',
+      });
     return purchase;
   }
 
@@ -360,7 +368,11 @@ export class VehiclePurchaseBillService {
       where: { id: siteId, tenant_id: tenantId },
       select: { legal_entity_id: true },
     });
-    if (!site) throw new NotFoundException('Site not found');
+    if (!site)
+      throw new NotFoundException({
+        code: 'VEHICLE_STOCK_SITE_NOT_FOUND',
+        message: 'Site not found',
+      });
     await lockFinanceSettings(tx, tenantId);
     const day = billBookingDay(
       bill.invoiceDay,

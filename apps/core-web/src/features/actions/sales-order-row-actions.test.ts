@@ -186,6 +186,23 @@ describe('sales order row actions', () => {
       }
     })
 
+    it('offers "Alles bereitgelegt" only while an article line is open and no invoice is issued (AUT-3372)', () => {
+      const admin = accessForRole('ADMIN')
+      const open = {
+        ...confirmedOrder,
+        items: [{ id: 'line-1', catalog_item_id: 'cat-1', quantity: '3', picked_quantity: '1' }],
+      } as unknown as SalesOrder
+      const offered = (order: SalesOrder) =>
+        filterEntityActions(definitions, admin, order).some(({ id }) => id === ENTITY_ACTION_IDS.salesOrderPick)
+
+      expect(offered(open)).toBe(true)
+      expect(offered({ ...open, invoice: { id: 'inv-1', status: 'DRAFT' } } as SalesOrder)).toBe(true)
+      expect(offered({ ...open, invoice: { id: 'inv-1', status: 'ISSUED' } } as SalesOrder)).toBe(false)
+      expect(offered({ ...open, status: 'CANCELLED' } as SalesOrder)).toBe(false)
+      expect(offered({ ...open, status: 'QUOTE' } as SalesOrder)).toBe(false)
+      expect(offered(pickedOrder)).toBe(false)
+    })
+
     it('stays hidden without picks and on invoiced orders', () => {
       const admin = accessForRole('ADMIN')
       expect(filterEntityActions(definitions, admin, draftOrder).map(({ id }) => id)).not.toContain(releaseId)

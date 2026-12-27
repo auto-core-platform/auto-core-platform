@@ -71,10 +71,11 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
 test.describe('Vehicle reservation details (AUT-1703)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
 
-  test('WHEN a vehicle is reserved with a validity of yesterday THEN the detail marks it expired', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
+  test('WHEN a validity of yesterday is typed THEN the field refuses it, and a later day saves', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockCommon(page)
     const yesterday = isoDay(-1)
+    const later = isoDay(3)
     let current: unknown = freeVehicle
     let patched: Record<string, unknown> | null = null
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => {
@@ -93,6 +94,11 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await dialog.getByRole('textbox', { name: t.until }).fill(displayDay(yesterday))
     await dialog.getByLabel(t.note).fill('Finanzierung in Prüfung')
     await dialog.getByLabel(t.deposit).fill('500')
+    await expect(dialog.getByRole('alert')).toHaveText(t.blocked.untilPast)
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(t.blocked.untilPast)
+    await expect(dialog.getByRole('button', { name: t.save })).toBeDisabled()
+    await shot(page, testInfo, 'reservation-until-past-refused-de-375')
+    await dialog.getByRole('textbox', { name: t.until }).fill(displayDay(later))
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(t.blocked.method)
     await dialog.getByRole('radio', { name: t.methods.BANK_TRANSFER }).check()
     await expectNoPageScroll(page)
@@ -100,19 +106,19 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await dialog.getByRole('button', { name: t.save }).click()
 
     const summary = page.getByTestId('stock-reservation-summary')
-    await expect(summary).toContainText(`Susi Sorglos bis ${displayDay(yesterday)}`)
+    await expect(summary).toContainText(`Susi Sorglos bis ${displayDay(later)}`)
     await expect(summary).toContainText('Anna Verkauf')
     await expect(summary).toContainText('Finanzierung in Prüfung')
-    await expect(summary.getByText(t.expired)).toBeVisible()
+    await expect(summary.getByText(t.expired)).toHaveCount(0)
     expect(patched).toMatchObject({
       reserved_for_customer_id: customer.id,
-      reserved_until: yesterday,
+      reserved_until: later,
       reservation_note: 'Finanzierung in Prüfung',
       reservation_deposit: 500,
       reservation_deposit_method: 'BANK_TRANSFER',
     })
     await expect(page.getByTestId('stock-reservation-history')).toContainText('Reserviert für Susi Sorglos')
-    await shot(page, testInfo, 'reservation-expired-detail-de-375')
+    await shot(page, testInfo, 'reservation-saved-detail-de-375')
     expect(errors).toEqual([])
   })
 

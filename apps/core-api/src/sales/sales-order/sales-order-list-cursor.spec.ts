@@ -5,8 +5,9 @@ import {
   resolveSalesOrderCursorLimit,
   resolveSalesOrderCursorSort,
   salesOrderListFilterContext,
-  salesOrderStatusQueryFilter,
+  salesOrderStatusWhere,
 } from './sales-order-list-cursor.js';
+import { salesOrderSearchConditions } from './sales-order-search-where.js';
 
 describe('sales order list cursor helpers', () => {
   it.each([
@@ -158,18 +159,53 @@ describe('sales order list cursor helpers', () => {
     });
   });
 
-  it('WHEN the offset status query has one or several statuses THEN it maps to equals or in', () => {
-    expect(salesOrderStatusQueryFilter(undefined)).toBeUndefined();
-    expect(salesOrderStatusQueryFilter('DRAFT')).toEqual({
-      field: 'status',
-      operator: 'equals',
-      value: SalesOrderStatus.DRAFT,
+  it('WHEN statuses are plain THEN the filter is equals or in', () => {
+    expect(salesOrderStatusWhere([SalesOrderStatus.DRAFT])).toEqual({
+      status: SalesOrderStatus.DRAFT,
     });
-    expect(salesOrderStatusQueryFilter('CONFIRMED,DRAFT')).toEqual({
-      field: 'status',
-      operator: 'in',
-      value: [SalesOrderStatus.DRAFT, SalesOrderStatus.CONFIRMED],
+    expect(
+      salesOrderStatusWhere([
+        SalesOrderStatus.DRAFT,
+        SalesOrderStatus.CONFIRMED,
+      ]),
+    ).toEqual({
+      status: { in: [SalesOrderStatus.DRAFT, SalesOrderStatus.CONFIRMED] },
     });
+  });
+
+  it('WHEN quote filters are used THEN valid and expired quotes are split by the site day (AUT-3370)', () => {
+    // 23:30 UTC is already the next day in Vienna.
+    const now = new Date('2026-03-10T23:30:00Z');
+    const today = new Date('2026-03-11T00:00:00.000Z');
+    expect(salesOrderStatusWhere([SalesOrderStatus.QUOTE], now)).toEqual({
+      status: SalesOrderStatus.QUOTE,
+      quote_valid_until: { gte: today },
+    });
+    expect(salesOrderStatusWhere(['QUOTE_EXPIRED'], now)).toEqual({
+      status: SalesOrderStatus.QUOTE,
+      quote_valid_until: { lt: today },
+    });
+    expect(
+      salesOrderStatusWhere(
+        [SalesOrderStatus.QUOTE, SalesOrderStatus.DRAFT],
+        now,
+      ),
+    ).toEqual({
+      OR: [
+        { status: SalesOrderStatus.DRAFT },
+        { status: SalesOrderStatus.QUOTE, quote_valid_until: { gte: today } },
+      ],
+    });
+  });
+
+  it('WHEN a mixed status filter meets a search THEN neither OR is lost', () => {
+    const where = buildSalesOrderListWhere(
+      'tenant-1',
+      'site-1',
+      resolveSalesOrderCursorRequest({ search: 'x', status: 'QUOTE,DRAFT' }),
+    );
+    expect(where.AND).toHaveLength(1);
+    expect(where.OR).toEqual(salesOrderSearchConditions('tenant-1', 'x'));
   });
 
   it('keeps whitespace-only search literal in both where and filterHashInput', () => {

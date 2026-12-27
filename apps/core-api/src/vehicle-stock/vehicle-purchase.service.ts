@@ -186,8 +186,9 @@ function assertNotTradeInKind(
   action: TradeInGuardAction,
 ): void {
   if (acquisitionKind === VehicleAcquisitionKind.TRADE_IN) {
-    throw new ConflictException(
-      `Trade-in purchases cannot be ${action} here; change the trade-in on its vehicle sale instead`,
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_TRADE_IN_MANAGED_BY_SALE',
+      message: `Trade-in purchases cannot be ${action} here; change the trade-in on its vehicle sale instead`,
+    });
   }
 }

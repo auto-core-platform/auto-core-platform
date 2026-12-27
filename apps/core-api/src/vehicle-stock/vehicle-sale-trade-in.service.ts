@@ -81,9 +81,11 @@ export class VehicleSaleTradeInService {
     );
 
     if (existing && existing.status !== VehiclePurchaseStatus.DRAFT) {
-      throw new ConflictException(
-        'The trade-in vehicle is already received and can no longer be changed on this sale.',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_TRADE_IN_RECEIVED',
+        message:
+          'The trade-in vehicle is already received and can no longer be changed on this sale.',
+      });
     }
     await this.assertTradeInVehicleTakeover(
       tenantId,
@@ -121,7 +123,10 @@ export class VehicleSaleTradeInService {
           data: { trade_in_purchase_id: existing.id },
         });
         if (sold.count !== 1) {
-          throw new ConflictException(SALE_CHANGED_MESSAGE);
+          throw new ConflictException({
+            code: 'VEHICLE_SALE_STATE_CHANGED',
+            message: SALE_CHANGED_MESSAGE,
+          });
         }
         const guarded = await tx.vehiclePurchase.updateMany({
           where: {
@@ -134,7 +139,10 @@ export class VehicleSaleTradeInService {
           data: identity,
         });
         if (guarded.count !== 1) {
-          throw new ConflictException(TRADE_IN_CHANGED_MESSAGE);
+          throw new ConflictException({
+            code: 'VEHICLE_SALE_TRADE_IN_CHANGED',
+            message: TRADE_IN_CHANGED_MESSAGE,
+          });
         }
         purchaseId = existing.id;
       } else {
@@ -160,7 +168,10 @@ export class VehicleSaleTradeInService {
           data: { trade_in_purchase_id: created.id },
         });
         if (linked.count !== 1) {
-          throw new ConflictException(SALE_CHANGED_MESSAGE);
+          throw new ConflictException({
+            code: 'VEHICLE_SALE_STATE_CHANGED',
+            message: SALE_CHANGED_MESSAGE,
+          });
         }
         purchaseId = created.id;
       }
@@ -187,9 +198,11 @@ export class VehicleSaleTradeInService {
       return this.sales.findOne(saleId);
     }
     if (existing.status !== VehiclePurchaseStatus.DRAFT) {
-      throw new ConflictException(
-        'The trade-in vehicle is already received and can no longer be removed from this sale.',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_TRADE_IN_RECEIVED',
+        message:
+          'The trade-in vehicle is already received and can no longer be removed from this sale.',
+      });
     }
     const siteId = assertPersistedSiteId(
       sale.site_id,
@@ -211,7 +224,10 @@ export class VehicleSaleTradeInService {
         data: { trade_in_purchase_id: null },
       });
       if (unlinked.count !== 1) {
-        throw new ConflictException(SALE_CHANGED_MESSAGE);
+        throw new ConflictException({
+          code: 'VEHICLE_SALE_STATE_CHANGED',
+          message: SALE_CHANGED_MESSAGE,
+        });
       }
 
       await deleteDraftTradeInPurchase(tx, {
@@ -268,10 +284,16 @@ export class VehicleSaleTradeInService {
       include: { vehicle: true, financing: true },
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${saleId} not found`,
+      });
     }
     if (sale.status !== VehicleSaleStatus.DRAFT) {
-      throw new UnprocessableEntityException('Only DRAFT sales can be updated');
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_SALE_EDIT_NOT_DRAFT',
+        message: 'Only DRAFT sales can be updated',
+      });
     }
     const tradeIn = sale.trade_in_purchase_id
       ? await this.prisma.vehiclePurchase.findFirst({
@@ -336,7 +358,10 @@ export async function deleteDraftTradeInPurchase(
     },
   });
   if (deleted.count !== 1) {
-    throw new ConflictException(TRADE_IN_CHANGED_MESSAGE);
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_TRADE_IN_CHANGED',
+      message: TRADE_IN_CHANGED_MESSAGE,
+    });
   }
 }
 

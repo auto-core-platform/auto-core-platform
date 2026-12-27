@@ -24,7 +24,10 @@ export async function loadSiteVatRate(
     select: { legal_entity: { select: { country_iso: true } } },
   });
   if (!site) {
-    throw new NotFoundException(`Site ${siteId} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_STOCK_SITE_NOT_FOUND',
+      message: `Site ${siteId} not found`,
+    });
   }
   return vehicleSaleVatRate(site.legal_entity.country_iso);
 }
