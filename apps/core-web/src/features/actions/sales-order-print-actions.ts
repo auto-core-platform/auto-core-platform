@@ -15,7 +15,9 @@ const hasGoods = (order: SalesOrder) => order.items.some((item) => !item.is_labo
 
 /** Which documents the order can print now; the server enforces the same rules. */
 const PRINTABLE: Record<SalesOrderDocumentKind, (order: SalesOrder) => boolean> = {
-  'pick-list': (order) => order.status !== 'CANCELLED' && order.status !== 'INVOICED' && hasGoods(order),
+  // Picking is closed once any invoice exists, a draft included.
+  'pick-list': (order) =>
+    order.status !== 'CANCELLED' && order.status !== 'INVOICED' && order.invoice == null && hasGoods(order),
   'delivery-note': (order) => order.status !== 'CANCELLED' && hasGoods(order),
   'order-confirmation': (order) => order.status !== 'CANCELLED' && order.items.length > 0,
 }

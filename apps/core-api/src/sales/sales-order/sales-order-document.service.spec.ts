@@ -9,6 +9,7 @@ import {
   installTypst,
 } from '../../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
+import { CatalogItemDefaultLocationService } from '../../inventory/catalog-item-default-location.service.js';
 import { SalesOrderDocumentService } from './sales-order-document.service.js';
 import type { SalesOrderDocumentKind } from './sales-order-document.content.js';
 
@@ -39,6 +40,7 @@ const order = (overrides: Record<string, unknown> = {}) => ({
   createdAt: new Date('2026-03-02T09:00:00Z'),
   show_parts_discount: null,
   loaner_fee_booking: null,
+  invoice: null,
   // Present on the record; no document may print it.
   notes: INTERNAL_NOTE,
   customer: {
@@ -117,7 +119,12 @@ function setup(found: ReturnType<typeof order> | null) {
     stockRow('item-1', 'R-09-9'),
     stockRow('item-2', 'A-01-1'),
   ]);
+  const findDefaults = jest.fn<(args: object) => Promise<unknown>>();
+  findDefaults.mockResolvedValue([]);
+  const findLocation = jest.fn();
   const prisma = {
+    catalogItemDefaultLocation: { findMany: findDefaults },
+    storageLocation: { findFirst: findLocation },
     salesOrder: { findFirst },
     inventoryStock: { findMany: findStock },
     tenant: {
@@ -136,11 +143,15 @@ function setup(found: ReturnType<typeof order> | null) {
     prisma as never,
     { getTenantId: () => Promise.resolve('tenant-a') } as never,
     { listAuthorizedSiteIds: () => Promise.resolve(['site-1']) } as never,
-    { lookup: () => Promise.resolve(null) } as never,
+    new CatalogItemDefaultLocationService(
+      prisma as never,
+      {} as never,
+      {} as never,
+    ),
     {} as never,
     new TypstRenderer(),
   );
-  return { service, findFirst, findStock };
+  return { service, findFirst, findStock, findDefaults, findLocation };
 }
 
 const textOf = async (pdf: Buffer) =>
@@ -192,6 +203,23 @@ describe('SalesOrderDocumentService (AUT-3371)', () => {
     expect(text).not.toContain('€');
   });
 
+  it('loads the default bins of all articles in one query', async () => {
+    const { service, findDefaults, findLocation } = setup(order());
+
+    await service.render('order-1', 'pick-list');
+
+    expect(findDefaults).toHaveBeenCalledTimes(1);
+    expect(findDefaults.mock.calls[0]?.[0]).toMatchObject({
+      where: {
+        tenant_id: 'tenant-a',
+        site_id: 'site-1',
+        catalog_item_id: { in: ['item-1', 'item-2'] },
+        warehouse_root_id: null,
+      },
+    });
+    expect(findLocation).not.toHaveBeenCalled();
+  });
+
   it('prints the delivery note without prices or labor', async () => {
     const { service, findStock } = setup(order());
     const text = await textOf(
@@ -229,6 +257,50 @@ describe('SalesOrderDocumentService (AUT-3371)', () => {
 
     expect(text).not.toContain('10 %');
     expect(text).toMatch(/€\s*45,00/);
+  });
+
+  it('keeps up to four decimals of a discounted unit price, so it matches the invoice', async () => {
+    const hidden = order({
+      show_parts_discount: false,
+      items: [item({ quantity: d(100), unit_price: d(0.35), total: d(31.5) })],
+    });
+
+    const text = await textOf(
+      (await setup(hidden).service.render('order-1', 'order-confirmation')).pdf,
+    );
+
+    expect(text).toMatch(/€\s*0,315/);
+    expect(text).toMatch(/€\s*31,50/);
+    expect(text).not.toContain('10 %');
+  });
+
+  it('hides the discount of a labor line too, as the invoice does', async () => {
+    const labor = item({
+      is_labor: true,
+      catalog_item_id: null,
+      catalog_item: null,
+      description: 'Montage',
+    });
+    const found = order({ show_parts_discount: false, items: [labor] });
+
+    const text = await textOf(
+      (await setup(found).service.render('order-1', 'order-confirmation')).pdf,
+    );
+
+    expect(text).not.toContain('10 %');
+    expect(text).toMatch(/€\s*45,00/);
+  });
+
+  it('labels the VAT ID by the country of the seller', async () => {
+    const german = order();
+    german.site.legal_entity.country_iso = 'DE';
+    german.site.legal_entity.vat_id = 'DE123456789';
+
+    const text = await textOf(
+      (await setup(german).service.render('order-1', 'delivery-note')).pdf,
+    );
+
+    expect(text).toContain('USt-IdNr.: DE123456789');
   });
 
   it("writes customer documents in the customer's language and the pick list in the tenant's", async () => {
@@ -279,6 +351,17 @@ describe('SalesOrderDocumentService (AUT-3371)', () => {
     await expect(
       rejected(order({ status: 'INVOICED' }), 'pick-list'),
     ).resolves.toMatchObject({ code: 'SALES_PICK_ORDER_CLOSED' });
+  });
+
+  it('refuses the pick list once a draft invoice exists, not the other documents', async () => {
+    const drafted = order({ invoice: { id: 'inv-1' } });
+
+    await expect(rejected(drafted, 'pick-list')).resolves.toMatchObject({
+      code: 'SALES_PICK_ORDER_CLOSED',
+    });
+    await expect(
+      setup(drafted).service.render('order-1', 'delivery-note'),
+    ).resolves.toMatchObject({ filename: 'delivery-note-SO-2026-0149.pdf' });
   });
 
   it.each(KINDS)('refuses the %s of an order without lines', async (kind) => {

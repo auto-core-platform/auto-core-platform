@@ -73,6 +73,7 @@ describe('sales order print menu (AUT-3371)', () => {
 
   it.each([
     ['invoiced', { status: 'INVOICED' }, [DELIVERY_NOTE, CONFIRMATION]],
+    ['on a draft invoice', { invoice: { id: 'inv-1', status: 'DRAFT' } }, [DELIVERY_NOTE, CONFIRMATION]],
     ['labor only', { items: [{ id: 'l', is_labor: true }] }, [CONFIRMATION]],
   ])('WHEN the order is %s THEN only the fitting documents are offered', async (_name, overrides, expected) => {
     render(<SalesOrderPrintMenu order={order(overrides)} />)

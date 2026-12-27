@@ -1,5 +1,9 @@
 import { Prisma } from '@prisma/client';
-import type { DisplayLanguage } from '../../common/i18n/display-language.js';
+import { createDocumentNumberFormatter } from '../../common/format/document-number-format.js';
+import {
+  formatLocaleForDisplayLanguage,
+  type DisplayLanguage,
+} from '../../common/i18n/display-language.js';
 import { createPdfTranslator } from '../../common/i18n/pdf-i18n.js';
 import {
   barcodeBlocks,
@@ -59,23 +63,23 @@ const TITLE_KEY = {
   'order-confirmation': 'salesOrder.orderConfirmationTitle',
 } as const;
 
+/** Numbers read as on the invoice, including up to four decimals of a unit price. */
 function formats(locale: DisplayLanguage) {
-  const tag = locale === 'de' ? 'de-AT' : 'en-GB';
-  const money = new Intl.NumberFormat(tag, {
-    style: 'currency',
-    currency: 'EUR',
-  });
-  const number = new Intl.NumberFormat(tag, { maximumFractionDigits: 3 });
-  const date = new Intl.DateTimeFormat(tag, {
+  const formatLocale = formatLocaleForDisplayLanguage(locale);
+  const numbers = createDocumentNumberFormatter(formatLocale);
+  const date = new Intl.DateTimeFormat(formatLocale, {
     dateStyle: 'medium',
     timeZone: 'Europe/Vienna',
   });
   return {
     money: (value: Prisma.Decimal) =>
-      money.format(
-        value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).toNumber(),
+      numbers.formatAmount(
+        value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).toString(),
       ),
-    number: (value: Prisma.Decimal | string) => number.format(Number(value)),
+    unitPrice: (value: Prisma.Decimal) =>
+      numbers.formatUnitPrice(value.toDecimalPlaces(4).toString()),
+    number: (value: Prisma.Decimal | string) =>
+      numbers.formatQuantity(value.toString()),
     date: (value: Date) => date.format(value),
   };
 }
@@ -228,7 +232,7 @@ function confirmationBlocks(context: Context): TypstBlock[] {
       data.lines.map((line, index) => [
         ...lineCells(line, index),
         quantityCell(line, context),
-        format.money(line.unitPrice),
+        format.unitPrice(line.unitPrice),
         discountText(line, context),
         `${format.number(line.taxRate)} %`,
         format.money(line.net),

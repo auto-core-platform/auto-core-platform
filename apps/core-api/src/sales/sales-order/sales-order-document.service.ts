@@ -12,6 +12,8 @@ import {
 } from '../../common/i18n/customer-document-language.js';
 import type { DisplayLanguage } from '../../common/i18n/display-language.js';
 import { germanUnitLabel } from '../../common/i18n/inventory-unit-i18n.js';
+import { createPdfTranslator } from '../../common/i18n/pdf-i18n.js';
+import { findCountryPack } from '../../common/country-pack/country-pack.registry.js';
 import { buildRecipientName } from '../../customer/customer-salutation.js';
 import { DocumentBrandingAssetStorage } from '../../document-branding/document-branding-asset-storage.js';
 import { CatalogItemDefaultLocationService } from '../../inventory/catalog-item-default-location.service.js';
@@ -55,6 +57,7 @@ const ORDER_SELECT = {
   site_id: true,
   createdAt: true,
   show_parts_discount: true,
+  invoice: { select: { id: true } },
   loaner_fee_booking: { select: { fee_unit_price_cents: true } },
   customer: true,
   vehicle: {
@@ -84,7 +87,9 @@ function assertPrintable(order: Order, kind: SalesOrderDocumentKind): void {
       message: SALES_ORDER_CANCELLED_MESSAGE,
     });
   }
-  if (kind === 'pick-list' && order.status === SalesOrderStatus.INVOICED) {
+  const closedForPicking =
+    order.status === SalesOrderStatus.INVOICED || order.invoice !== null;
+  if (kind === 'pick-list' && closedForPicking) {
     throw new UnprocessableEntityException({
       code: 'SALES_PICK_ORDER_CLOSED',
       message: 'An invoiced sales order cannot be picked.',
@@ -97,8 +102,18 @@ function assertPrintable(order: Order, kind: SalesOrderDocumentKind): void {
   if (lines.length === 0) throw orderHasNoItems();
 }
 
-const vatLine = (vatId: string | null, locale: DisplayLanguage) =>
-  vatId ? `${locale === 'de' ? 'UID' : 'VAT ID'}: ${vatId}` : null;
+/** Labelled like on the invoice: by the seller's country. */
+function vatLine(
+  vatId: string | null,
+  order: Order,
+  locale: DisplayLanguage,
+): string | null {
+  if (!vatId) return null;
+  const key =
+    findCountryPack(order.site?.legal_entity?.country_iso)?.vatIdLabelKey ??
+    'invoice.vatIdLabel';
+  return `${createPdfTranslator(locale)(key)}: ${vatId}`;
+}
 
 function sellerLines(order: Order, locale: DisplayLanguage): string[] {
   const entity = order.site?.legal_entity;
@@ -110,7 +125,7 @@ function sellerLines(order: Order, locale: DisplayLanguage): string[] {
     [entity.address_zip, entity.address_city].filter(Boolean).join(' '),
     entity.phone,
     entity.email,
-    vatLine(entity.vat_id, locale),
+    vatLine(entity.vat_id, order, locale),
   ].filter((line): line is string => Boolean(line));
 }
 
@@ -125,7 +140,7 @@ function recipientLines(order: Order, locale: DisplayLanguage): string[] {
       order.site?.legal_entity?.country_iso,
       locale,
     ),
-    vatLine(customer.vat_id, locale),
+    vatLine(customer.vat_id, order, locale),
   ].filter((line): line is string => Boolean(line));
 }
 
@@ -144,7 +159,7 @@ function unitLabel(unit: string | undefined, locale: DisplayLanguage): string {
 
 type PrintedPrice = Pick<SalesOrderDocumentLine, 'unitPrice' | 'discount'>;
 
-/** A customer without parts discount display sees the net price per unit instead (AUT-4354). */
+/** With the discount hidden every line shows its net price per unit instead, as on the invoice (AUT-4354). */
 function printedPrice(
   item: OrderItem,
   showPartsDiscount: boolean,
@@ -155,7 +170,7 @@ function printedPrice(
     unit_price: unitPrice,
   } = item;
   if (!type || !value) return { unitPrice, discount: null };
-  if (showPartsDiscount || item.is_labor || item.quantity.isZero()) {
+  if (showPartsDiscount || item.quantity.isZero()) {
     return { unitPrice, discount: { type, value } };
   }
   return { unitPrice: item.total.div(item.quantity), discount: null };
@@ -307,16 +322,12 @@ export class SalesOrderDocumentService {
       });
       candidates.set(stock.catalog_item_id, bins);
     }
-    const defaultLocationIds = new Map<string, string | null>();
-    for (const itemId of siteId ? itemIds : []) {
-      defaultLocationIds.set(
-        itemId,
-        await this.defaultLocations.lookup(
-          { tenantId, siteId: siteId as string, itemId },
-          null,
-        ),
-      );
-    }
+    const defaultLocationIds = siteId
+      ? await this.defaultLocations.lookupSiteWide(
+          { tenantId, siteId },
+          itemIds,
+        )
+      : new Map<string, string>();
     return buildPickListRows(
       goods.map((item) => {
         const open = item.picks.map((pick) => ({
