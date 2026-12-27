@@ -20,6 +20,8 @@ export const PurchaseOrderCreate = lazyWithRetry(() => import('@/pages/purchase-
 export const DirectReceiptPage = lazyWithRetry(() => import('@/pages/purchase-orders/without-order/DirectReceiptPage'))
 export const PartsShortageQueue = lazyWithRetry(() => import('@/pages/purchase-orders/PartsShortageQueue'))
 export const PurchaseOrderDetail = lazyWithRetry(() => import('@/pages/purchase-orders/PurchaseOrderDetail'))
+export const SupplierReturnList = lazyWithRetry(() => import('@/pages/supplier-returns/SupplierReturnList'))
+export const SupplierReturnDetail = lazyWithRetry(() => import('@/pages/supplier-returns/SupplierReturnDetail'))
 export const InventoryValuePage = lazyWithRetry(() => import('@/pages/inventory-value/InventoryValuePage'))
 export const loadInventoryCountList = () => import('@/pages/inventory-counts/InventoryCountList')
 export const InventoryCountList = lazyWithRetry(loadInventoryCountList)

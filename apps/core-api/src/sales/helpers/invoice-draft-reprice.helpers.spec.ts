@@ -128,6 +128,42 @@ describe('saving a sales invoice draft (AUT-4354)', () => {
 
   // What the editor sends is what the user saw, whatever was typed before (AUT-4354).
   it.each([
+    [DiscountType.FLAT_AMOUNT, 10, '40.00', PriceSource.MANUAL],
+    [DiscountType.PERCENTAGE, 10, '45.00', PriceSource.GROUP_RULE],
+  ])(
+    'compares type and value of a sent discount (%s %d, AUT-3341)',
+    async (lineDiscountType, lineDiscountValue, total, source) => {
+      const result = await save(
+        [item({ lineDiscountType, lineDiscountValue })],
+        [stored],
+      );
+      expect(result.totalNet).toBe(total);
+      expect(result.lines[0]).toMatchObject({ discount: 10, source });
+    },
+  );
+
+  it.each([
+    [
+      'sent',
+      { lineDiscountType: DiscountType.PERCENTAGE, lineDiscountValue: 10 },
+    ],
+    ['stored', {}],
+  ])(
+    'refuses a %s discount on a deduction line (AUT-3341)',
+    async (_case, discount) => {
+      const deduction = item({
+        unitPrice: -20,
+        priceSource: PriceSource.MANUAL,
+        ...discount,
+      });
+      const manual = { ...stored, price_source: PriceSource.MANUAL };
+      await expect(save([deduction], [manual])).rejects.toMatchObject({
+        response: { code: 'INVOICE_DISCOUNT_INVALID' },
+      });
+    },
+  );
+
+  it.each([
     ['50,0 → 50,5', 50.5, null, 0, '50.50', 'MANUAL'],
     ['5 → 50', 50, 10, 10, '45.00', 'GROUP_RULE'],
   ])(
@@ -161,6 +197,18 @@ describe('saving a sales invoice draft (AUT-4354)', () => {
       ),
     ).rejects.toMatchObject({
       response: { code: 'INVOICE_DISCOUNT_INVALID' },
+    });
+  });
+
+  it('keeps the discount entered on a new line that has its own price (AUT-3341)', async () => {
+    const typed = item({
+      priceSource: PriceSource.MANUAL,
+      lineDiscountType: DiscountType.PERCENTAGE,
+      lineDiscountValue: 10,
+    });
+    expect(await save([typed], [])).toEqual({
+      totalNet: '45.00',
+      lines: [expect.objectContaining({ discount: 10 })],
     });
   });
 });

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowRight, ArrowRightLeft, Download, Eye, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, Download, Eye, Plus, Send, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
@@ -38,6 +38,7 @@ type InvoiceDetailRunContext = {
   onCreateCreditNote: () => void
   onRequestCreditNote: () => void
   onOpenPreview: () => void
+  onSend: () => void
   switchSite?: (siteId: string) => void
 }
 
@@ -81,6 +82,24 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
     // A draft has no PDF yet (the server refuses it): its customer document is the preview.
     isEnabled: (invoice) => invoice.status !== 'DRAFT',
     run: async (invoice, { onDownloadPdf }) => { await onDownloadPdf(invoice) },
+  }
+}
+
+const SENDABLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
+
+/** AUT-3332: mirrors `POST /invoices/:id/deliveries`; `sentBefore` names the button "send again". */
+export function invoiceSendAction(
+  t: TFunction<'sales'>,
+  sentBefore: boolean,
+): EntityActionDefinition<Pick<Invoice, 'status'>, { onSend: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoiceSend,
+    kind: 'dialog',
+    label: sentBefore ? t('invoices.delivery.resend') : t('invoices.delivery.send'),
+    icon: Send,
+    isAllowed: (access) => can(access, 'invoice.send'),
+    isEnabled: (invoice) => SENDABLE_STATUSES.has(invoice.status),
+    run: (_invoice, { onSend }) => onSend(),
   }
 }
 

@@ -34,6 +34,8 @@ function foundSalesOrder(
     order_number: 'SO-2026-0001',
     order_number_search: 'SO20260001',
     customer_id: 'cust-1',
+    bill_to_customer_id: null,
+    bill_to_customer: null,
     vehicle_id: null,
     status: SalesOrderStatus.DRAFT,
     show_parts_discount: null,
