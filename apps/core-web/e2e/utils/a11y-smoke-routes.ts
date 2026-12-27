@@ -322,6 +322,8 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await mockShellApis(page);
       const entity = createMockLegalEntity({ id: 'le-a11y-1', name: 'Autohaus Beispiel GmbH' });
       await mockApi(page, '/api/legal-entities', [entity]);
+      // The hidden shop supplies card stays mounted on every section and lists the groups (AUT-3400).
+      await mockApi(page, '/api/finance/revenue-groups', []);
       await mockApi(
         page,
         `/api/legal-entities/${entity.id}/accounting-profile`,
