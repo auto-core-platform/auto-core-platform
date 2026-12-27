@@ -216,6 +216,18 @@ function InvoicePage() {
   )
 }
 
+describe('receipt step without a TSE signature', () => {
+  it('shows a German payment only the TSE text', async () => {
+    server.paid = { ...payment, country: 'DE', state: 'UNSIGNED_TSE_FAILURE', signatureFailed: true }
+    const pay = await openDialog()
+    await waitFor(() => expect(pay).toBeEnabled())
+    fireEvent.click(pay)
+
+    expect(await screen.findByText(text.receipt.unsigned)).toBeInTheDocument()
+    expect(screen.queryByText(text.receipt.atFailed)).not.toBeInTheDocument()
+  })
+})
+
 describe('invoice page at the register (AUT-4489)', () => {
   it.each(['OWNER', 'SALES'] as const)('keeps the receipt step open after a full payment (%s)', async (name) => {
     role = name
@@ -250,7 +262,7 @@ describe('Austrian register on the invoice page (AUT-4499)', () => {
   it('takes the money in the register dialog and says that it is signed later', async () => {
     settlement = { ...settlement, ...austrian }
     server.options = { ...options, registers: [{ ...options.registers[0], country: 'AT', tseDown: true }] }
-    server.paid = { ...payment, state: 'UNSIGNED_REPLAY_PENDING', signatureFailed: true }
+    server.paid = { ...payment, country: 'AT', state: 'UNSIGNED_REPLAY_PENDING', signatureFailed: true }
     renderUi(<InvoicePage />)
 
     fireEvent.click(await screen.findByRole('button', { name: text.take }))

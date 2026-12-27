@@ -51,11 +51,13 @@ describe('Austrian register payments (e2e)', () => {
   beforeEach(() => {
     fake.state.unreachable = false;
     fake.state.substituteSignature = false;
+    fake.state.signingDown = false;
   });
 
   // Every test starts without receipts that still wait.
   afterEach(async () => {
     fake.state.unreachable = false;
+    fake.state.signingDown = false;
     await recover();
   });
 
@@ -385,8 +387,52 @@ describe('Austrian register payments (e2e)', () => {
     fake.state.unreachable = false;
     expect((await report().expect(200)).body).toEqual({ reported: true });
     expect((await outage()).state).toBe('OUTAGE');
+    // A reported outage does not stop payments.
+    const unpaid = await invoice();
+    const settlement = await api(
+      'get',
+      `/api/invoices/${unpaid.id}/settlement`,
+    ).expect(200);
+    expect(settlement.body).toMatchObject({ fiscalisationBlocker: null });
+    const during = await pay([[unpaid.id, '120.00']], '120.00');
+    expect(['SIGNED', 'UNSIGNED_REPLAY_PENDING']).toContain(during.state);
     await recover(HOUR);
     expect((await outage()).state).toBe('ACTIVE');
+  });
+
+  it('A8: WHEN the outage is reported and signing still fails THEN it stays reported as running, until a receipt is signed', async () => {
+    const providerState = () => [...fake.registers.values()][0].state;
+    const latestOutage = () =>
+      suite.tenantPrisma.registerOutage.findFirstOrThrow({
+        where: { tenant_id: suite.tenant.tenantId, kind: 'PROVIDER' },
+        orderBy: { createdAt: 'desc' },
+      });
+    fake.state.signingDown = true;
+    const paid = await pay([[(await invoice()).id, '120.00']], '120.00');
+    await api(
+      'post',
+      `/api/sites/${suite.siteId}/cash-registers/${registerId}/outage-report`,
+    )
+      .send({})
+      .expect(200, { reported: true });
+
+    await recover(HOUR);
+
+    expect((await movement(paid.id)).signing_state).toBe(
+      'UNSIGNED_REPLAY_PENDING',
+    );
+    expect(providerState()).toBe('OUTAGE');
+    expect(await latestOutage()).toMatchObject({
+      ended_at: null,
+      end_reported_at: null,
+    });
+
+    fake.state.signingDown = false;
+    await recover(HOUR);
+
+    expect((await movement(paid.id)).signing_state).toBe('SIGNED');
+    expect(providerState()).toBe('INITIALIZED');
+    expect((await latestOutage()).end_reported_at).not.toBeNull();
   });
 
   it('A13: WHEN a payment of 120.00 is corrected THEN a CANCELLATION of -120.00 is signed and the invoice is open', async () => {

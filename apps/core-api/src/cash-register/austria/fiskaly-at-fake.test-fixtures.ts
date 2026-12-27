@@ -29,6 +29,8 @@ export function createFakeFiskalyAt() {
     periodLagMs: 0,
     /** Every SIGN AT call fails, like a provider that cannot be reached. */
     unreachable: false,
+    /** Only signing and reading receipts fails; the register itself still answers. */
+    signingDown: false,
     /** The provider signs with its substitute signature (`signed: false`). */
     substituteSignature: false,
     /** Refuses every receipt whose line text contains this, with a 400. */
@@ -213,11 +215,18 @@ export function createFakeFiskalyAt() {
     return found ? [200, withCheck(found)] : [404, { message: 'not found' }];
   }
 
+  /** Calls that do not reach the provider at all. */
+  function isDown(url: URL): boolean {
+    const { pathname } = url;
+    return (
+      (state.unreachable && pathname.includes('/cash-register/')) ||
+      (state.signingDown && pathname.includes('/receipt/'))
+    );
+  }
+
   /** Whether this call's answer never arrives. */
   function answerIsLost(method: string, url: URL, body?: Body): boolean {
-    if (state.unreachable && url.pathname.includes('/cash-register/')) {
-      return true;
-    }
+    if (isDown(url)) return true;
     const lose = state.loseAnswerTo;
     if (
       !lose ||
@@ -269,10 +278,7 @@ export function createFakeFiskalyAt() {
       ? (JSON.parse(init.body as string) as Body)
       : undefined;
     calls.push({ method, path: url.pathname, body });
-    const [status, answer] =
-      state.unreachable && url.pathname.includes('/cash-register/')
-        ? [0, {}]
-        : route(method, url, body);
+    const [status, answer] = isDown(url) ? [0, {}] : route(method, url, body);
     if (answerIsLost(method, url, body)) {
       return Promise.reject(new TypeError('fetch failed'));
     }

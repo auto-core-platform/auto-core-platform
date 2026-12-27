@@ -25,8 +25,8 @@ export const AT_TURN_LIMIT_MS = 5_000;
 /** A running "Bezahlt" request is done long before this. */
 export const AT_PENDING_GRACE_MS = 2 * 60_000;
 const BUSY_RETRY_MS = 100;
-/** One movement: up to three provider calls of 5 seconds, and a login. */
-const STEP_TIMEOUT_MS = 45_000;
+/** One movement: three receipt calls, a reported outage lifted and set again, and a login. */
+const STEP_TIMEOUT_MS = 70_000;
 
 const WAITING: CashMovementState[] = [
   CashMovementState.PENDING,
@@ -213,24 +213,53 @@ export class AtSigningService {
       return { kind: 'unavailable' };
     }
     const credentials = this.accounts.credentialsOf(account);
+    // A register in OUTAGE cannot sign: it is set to INITIALIZED for the attempt.
+    const reported = register.state === CashRegisterState.OUTAGE;
     try {
-      if (register.state === CashRegisterState.OUTAGE) {
-        await this.endReportedOutage(tx, register, credentials);
+      if (reported) {
+        await this.provider.setRegisterState(
+          credentials,
+          register.provider_register_id,
+          'INITIALIZED',
+        );
       }
       // Only the request of a waiting cashier is certainly the first one.
       const first = movement.id === run.target;
-      return {
-        kind: 'signed',
-        answer: await this.receipt(
-          credentials,
-          register.provider_register_id,
-          movement,
-          first,
-        ),
-      };
+      const answer = await this.receipt(
+        credentials,
+        register.provider_register_id,
+        movement,
+        first,
+      );
+      // Only a signature ends the outage.
+      if (reported) await this.endReportedOutage(tx, register);
+      return { kind: 'signed', answer };
     } catch (error) {
       if (!(error instanceof AtProviderError)) throw error;
+      if (reported) await this.restoreOutage(credentials, register);
       return { kind: error.kind === 'rejected' ? 'rejected' : 'unavailable' };
+    }
+  }
+
+  /**
+   * Nothing was signed, so the outage goes on at the provider too. ACP's register never left
+   * OUTAGE; should this call fail, the next attempt sets the states again.
+   */
+  private async restoreOutage(
+    credentials: AtAccountCredentials,
+    register: CashRegister,
+  ) {
+    try {
+      await this.provider.setRegisterState(
+        credentials,
+        register.provider_register_id!,
+        'OUTAGE',
+      );
+    } catch (error) {
+      if (!(error instanceof AtProviderError)) throw error;
+      this.logger.warn(
+        `Register ${register.id} could not be set back to OUTAGE at the provider`,
+      );
     }
   }
 
@@ -263,17 +292,10 @@ export class AtSigningService {
     return found ?? send();
   }
 
-  /** A register in OUTAGE cannot sign: it is set back to INITIALIZED first. */
   private async endReportedOutage(
     tx: Prisma.TransactionClient,
     register: CashRegister,
-    credentials: AtAccountCredentials,
   ) {
-    await this.provider.setRegisterState(
-      credentials,
-      register.provider_register_id!,
-      'INITIALIZED',
-    );
     const where = { tenant_id: register.tenant_id, register_id: register.id };
     await tx.cashRegister.updateMany({
       where: { id: register.id, tenant_id: register.tenant_id },

@@ -49,14 +49,27 @@ describe('registerBlocker (AUT-4498)', () => {
     ).resolves.toBeNull();
   });
 
-  it.each(['PENDING_SETUP', 'OUTAGE'])(
-    'A9: blocks while the only register of the site is %s',
-    async (state) => {
-      await expect(
-        registerBlocker(db({ registers: [{ state, env: 'TEST' }] }), params),
-      ).resolves.toBe('ACP_REGISTER_NOT_READY');
-    },
-  );
+  it('A9: blocks while the only register of the site is PENDING_SETUP', async () => {
+    const registers = [{ state: 'PENDING_SETUP', env: 'TEST' as const }];
+    await expect(registerBlocker(db({ registers }), params)).resolves.toBe(
+      'ACP_REGISTER_NOT_READY',
+    );
+  });
+
+  it('A8: takes payments while the only register of the site is in OUTAGE', async () => {
+    const registers = [{ state: 'OUTAGE', env: 'TEST' as const }];
+    await expect(
+      registerBlocker(db({ registers }), params),
+    ).resolves.toBeNull();
+  });
+
+  it('A15: refuses a test register in OUTAGE in a production tenant', async () => {
+    process.env.NODE_ENV = 'production';
+    const registers = [{ state: 'OUTAGE', env: 'TEST' as const }];
+    await expect(registerBlocker(db({ registers }), params)).resolves.toBe(
+      'ACP_TEST_REGISTER',
+    );
+  });
 
   it.each([
     [
