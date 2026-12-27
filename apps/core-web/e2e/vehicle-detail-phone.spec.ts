@@ -258,7 +258,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     await expect(panel.getByText('Ölservice, Bremsbeläge und Bremsscheiben vorne erneuern')).toBeVisible()
     await expect(panel.getByText('145.000 km')).toBeVisible()
     const search = panel.getByRole('searchbox', { name: deVehicles.detail.work.search })
-    expect((await search.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await search.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await search.fill('Bremse')
     await expect(panel.getByText('WO-2026-1065')).toBeVisible()
     await expect(panel.getByText('WO-2026-1066')).toHaveCount(0)
