@@ -307,13 +307,16 @@ describe('German register export (e2e)', () => {
   });
 
   it('WHEN the period ends before it starts or is no date THEN 400', async () => {
+    const yesterday = new Date(Date.parse(today) - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     await post('/cash-register-exports', {
-      from: '2027-02-02',
-      to: '2027-02-01',
+      from: today,
+      to: yesterday,
     }).expect(400);
     await post('/cash-register-exports', {
-      from: '2027-02-30',
-      to: '2027-03-01',
+      from: `${today.slice(0, 4)}-02-30`,
+      to: today,
     }).expect(400);
   });
 

@@ -94,7 +94,7 @@ describe('FiskalyDsfinvkAdapter', () => {
 
     const done = await adapter.fetchExport(ref, 'e1');
     expect(done!.file!.toString()).toBe('PK-synthetic-dsfinvk');
-    expect(fake.exports.get('e1')).toMatchObject({
+    expect(fake.exportJobs.get('e1')).toMatchObject({
       request: {
         business_date_start: '2027-01-01',
         business_date_end: '2027-01-31',

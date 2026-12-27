@@ -81,7 +81,7 @@ export function createFakeDsfinvk() {
     state,
     registers,
     closings,
-    exports: exportsById,
+    exportJobs: exportsById,
     calls,
     /** The provider has checked every closing it holds. */
     completeClosings() {

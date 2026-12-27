@@ -25,7 +25,7 @@ import { GermanExportService } from './german-export.service.js';
 @UseGuards(PermissionGuard)
 @Controller('sites/:siteId/cash-register-exports')
 export class GermanExportController {
-  constructor(private readonly exports: GermanExportService) {}
+  constructor(private readonly service: GermanExportService) {}
 
   @Get()
   @ApiOperation({
@@ -34,7 +34,7 @@ export class GermanExportController {
   })
   @ApiOkResponse({ type: GermanExportOverviewDto })
   list(@Param('siteId') siteId: string) {
-    return this.exports.overview(siteId);
+    return this.service.overview(siteId);
   }
 
   @Post()
@@ -48,7 +48,7 @@ export class GermanExportController {
     @Param('siteId') siteId: string,
     @Body() period: GermanExportPeriodDto,
   ) {
-    return this.exports.create(siteId, period);
+    return this.service.create(siteId, period);
   }
 
   @Get(':fileId/download')
@@ -61,7 +61,7 @@ export class GermanExportController {
     @Param('siteId') siteId: string,
     @Param('fileId') fileId: string,
   ) {
-    const file = await this.exports.download(siteId, fileId);
+    const file = await this.service.download(siteId, fileId);
     return new StreamableFile(file.content, {
       type: 'application/octet-stream',
       disposition: `attachment; filename="${file.filename}"`,
@@ -79,6 +79,6 @@ export class GermanExportController {
     @Param('siteId') siteId: string,
     @Param('closingId') closingId: string,
   ) {
-    return this.exports.resend(siteId, closingId);
+    return this.service.resend(siteId, closingId);
   }
 }
