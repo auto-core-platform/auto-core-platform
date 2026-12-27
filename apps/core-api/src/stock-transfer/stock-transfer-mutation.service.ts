@@ -52,6 +52,11 @@ import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 import { updateTransferLines } from './stock-transfer-line-updates.js';
 import { unreceivedQty } from './stock-transfer-outstanding.js';
+import {
+  lockJobForReceive,
+  reserveReceivedForJob,
+} from './stock-transfer-job-reservation.js';
+import type { AtpService } from '../inventory/atp.service.js';
 
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import Decimal = Prisma.Decimal;
@@ -65,6 +70,7 @@ export class StockTransferMutationService {
     private readonly ledgerPostingService: StockTransferLedgerPostingService,
     private readonly commandService: StockTransferCommandService,
     private readonly commitService: StockTransferCommitService,
+    private readonly atpService: AtpService,
   ) {}
 
   async create(dto: CreateStockTransferDto): Promise<SerializedStockTransfer> {
@@ -562,6 +568,7 @@ export class StockTransferMutationService {
             access.tenantId,
             transfer,
           );
+          const job = await lockJobForReceive(tx, access.tenantId, transfer);
 
           const linesById = new Map(
             transfer.lines.map((line) => [line.id, line]),
@@ -685,6 +692,18 @@ export class StockTransferMutationService {
             },
           );
 
+          const jobReservation = await reserveReceivedForJob(
+            tx,
+            this.atpService,
+            access.tenantId,
+            job,
+            dto.lines.map((update) => ({
+              catalogItemId: linesById.get(update.id)!.catalog_item_id,
+              quantity: update.receiveQty,
+              locationId: update.destLocationId,
+            })),
+          );
+
           return await this.commandService.settleAndStoreCommand(
             tx,
             access.tenantId,
@@ -693,6 +712,8 @@ export class StockTransferMutationService {
             StockTransferCommandAction.RECEIVE,
             dto.idempotencyKey,
             dto,
+            undefined,
+            jobReservation,
           );
         },
       );

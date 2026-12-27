@@ -172,6 +172,7 @@ describe('StockTransferService', () => {
     emitStockTransferUpdated: jest.fn(),
   } as unknown as Pick<DashboardRealtimeService, 'emitStockTransferUpdated'>;
   const notificationOutbox = { enqueueInTx: jest.fn() };
+  const atpService = { reserveOnHand: jest.fn() };
 
   let prisma: ReturnType<typeof buildTransactionClient> & {
     $transaction: jest.Mock;
@@ -264,6 +265,7 @@ describe('StockTransferService', () => {
       ledgerService as never,
       realtimeService as never,
       notificationOutbox as never,
+      atpService as never,
     );
   });
 

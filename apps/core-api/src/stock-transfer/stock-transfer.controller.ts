@@ -18,6 +18,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import {
@@ -63,8 +64,9 @@ export class StockTransferController {
       'List same-GmbH stock transfers (membership on from or to; source bins redacted without from-site access)',
   })
   @ApiOkResponse({ type: [StockTransferResponseDto] })
-  list() {
-    return this.stockTransferService.list();
+  @ApiQuery({ name: 'workshopOrderId', required: false, type: String })
+  list(@Query('workshopOrderId') workshopOrderId?: string) {
+    return this.stockTransferService.list(workshopOrderId);
   }
 
   @Get('open-steps')
