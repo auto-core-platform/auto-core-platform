@@ -1,4 +1,5 @@
 import { laborLineHours } from '../common/labor/labor-line-hours.js';
+import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import {
   Prisma,
   WorkshopOrderStatus,
@@ -51,6 +52,24 @@ export function buildScheduledDateFilter(
   };
 }
 
+type AppointmentOrder = {
+  scheduled_start_at?: Date | null;
+  site?: { timezone: string } | null;
+};
+
+/**
+ * AUT-3194: the day of a task is the order's appointment day in the site's time zone. `WorkshopTask.scheduled_date`
+ * is only a copy taken when the task was created (no screen sets it on purpose), so it goes stale on a reschedule.
+ */
+function appointmentDay(order: AppointmentOrder): string | null {
+  return order.scheduled_start_at
+    ? formatLocalDate(
+        order.scheduled_start_at,
+        order.site?.timezone ?? 'Europe/Vienna',
+      )
+    : null;
+}
+
 export type RawQueueTaskRecord = {
   id: string;
   title: string;
@@ -64,6 +83,7 @@ export type RawQueueTaskRecord = {
     reported_issue: string | null;
     scheduled_start_at?: Date | null;
     scheduled_end_at?: Date | null;
+    site?: { timezone: string } | null;
     bay?: { id: string; name: string } | null;
     stagingLocation?: { code: string } | null;
     vehicle: {
@@ -105,6 +125,8 @@ export type RawTaskDetailRecord = {
     odometer: number | null;
     mechanic_id: string | null;
     bay_id: string | null;
+    scheduled_start_at?: Date | null;
+    site?: { timezone: string } | null;
     bay?: { id: string; name: string } | null;
     stagingLocation?: { code: string } | null;
     vehicle: {
@@ -164,9 +186,7 @@ export function mapToMechanicQueueItem(
     bay: bay ? { id: bay.id, name: bay.name } : null,
     stagingToteCode: order.stagingLocation?.code ?? null,
     sequence: task.sequence,
-    scheduledDate: task.scheduled_date
-      ? task.scheduled_date.toISOString().split('T')[0]
-      : null,
+    scheduledDate: appointmentDay(order),
     orderScheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
     orderScheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
     hasOpenLaborEntry: openLabor !== null,
@@ -262,9 +282,7 @@ export function mapToMechanicTaskDetail(
     bay: bay ? { id: bay.id, name: bay.name } : null,
     stagingToteCode: order.stagingLocation?.code ?? null,
     sequence: task.sequence,
-    scheduledDate: task.scheduled_date
-      ? task.scheduled_date.toISOString().split('T')[0]
-      : null,
+    scheduledDate: appointmentDay(order),
     blockedByParts: blockingLineIds.size > 0,
     hasPickerlChecklist: Boolean(task.inspections?.length),
     lineItems: task.line_items.map((li) => ({

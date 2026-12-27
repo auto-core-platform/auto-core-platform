@@ -315,6 +315,61 @@ describe('Mechanic Execution Engine (e2e)', () => {
     },
   );
 
+  it('WHEN the office moves an order THEN queue and task show the new day on every task (AUT-3194)', async () => {
+    // Future Tuesday and Thursday: a reschedule refuses past and closed days.
+    const tuesday = new Date();
+    tuesday.setUTCDate(tuesday.getUTCDate() + 14);
+    while (tuesday.getUTCDay() !== 2) {
+      tuesday.setUTCDate(tuesday.getUTCDate() + 1);
+    }
+    tuesday.setUTCHours(9, 0, 0, 0);
+    const thursday = new Date(tuesday.getTime() + 2 * 86_400_000);
+    const oldDay = tuesday.toISOString().slice(0, 10);
+    const newDay = thursday.toISOString().slice(0, 10);
+    const hourLater = (date: Date) => new Date(date.getTime() + 3_600_000);
+    await runWithTenantContext(tenantId, async () => {
+      const bay = await basePrisma.bay.create({
+        data: { tenant_id: tenantId, site_id: mainSiteId, name: 'Bay 3194' },
+      });
+      await basePrisma.workshopOrder.update({
+        where: { id: orderId, tenant_id: tenantId },
+        data: {
+          bay_id: bay.id,
+          scheduled_start_at: tuesday,
+          scheduled_end_at: hourLater(tuesday),
+        },
+      });
+      // Only the first task carries a copy of the old day, as task creation leaves it.
+      await basePrisma.workshopTask.update({
+        where: { id: taskId, tenant_id: tenantId },
+        data: { scheduled_date: new Date(`${oldDay}T00:00:00.000Z`) },
+      });
+    });
+
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set(
+        'Authorization',
+        `Bearer ${createTestAuthToken(app.get(AuthService), fixtureTenant)}`,
+      )
+      .send({ scheduledStartAt: thursday, scheduledEndAt: hourLater(thursday) })
+      .expect(200);
+
+    const queue = await request(app.getHttpServer())
+      .get('/api/mechanic/queue')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    const days = queue.body.data
+      .filter((t: { orderId: string }) => t.orderId === orderId)
+      .map((t: { scheduledDate: string | null }) => t.scheduledDate);
+    expect(days).toEqual([newDay, newDay, newDay]);
+    const detail = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(detail.body.scheduledDate).toBe(newDay);
+  });
+
   // ─── Execution: Start ─────────────────────────────────────────────────────
 
   it('POST /tasks/:taskId/start transitions task to IN_PROGRESS', async () => {
