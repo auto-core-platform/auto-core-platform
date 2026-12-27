@@ -70,3 +70,18 @@ export async function loadVehicleMakeNames(
   }
   return names;
 }
+
+/** Comparison key of a make: every spelling of a brand (name or alias) gives the same one. */
+export type VehicleMakeKey = (make: string) => string;
+
+export async function loadVehicleMakeKey(
+  db: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+): Promise<VehicleMakeKey> {
+  const names = await loadVehicleMakeNames(db, tenantId);
+  return (make) => {
+    const normalized = normalizeVehicleMakeAlias(make);
+    const name = names.get(normalized);
+    return name ? normalizeVehicleMakeAlias(name) : normalized;
+  };
+}

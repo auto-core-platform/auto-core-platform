@@ -35,6 +35,8 @@ describe('CatalogService Search (Mocked)', () => {
     },
     vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
     catalogOemConcernMake: { findFirst: jest.fn().mockResolvedValue(null) },
+    brand: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
   };
 
   const mockTenantContext = {
@@ -254,6 +256,35 @@ describe('CatalogService Search (Mocked)', () => {
 
     const where = mockPrisma.masterPart.findMany.mock.calls[0][0].where;
     expect(JSON.stringify(where)).toContain('"make":{"in":["MERCEDES BENZ"]');
+  });
+
+  it('matches a "VW" part fitment to a vehicle stored as Volkswagen', async () => {
+    mockPrisma.brand.findMany.mockResolvedValueOnce([
+      { id: 1, name: 'Volkswagen', normalized_name: 'VOLKSWAGEN' },
+    ]);
+    mockPrisma.vehicleMakeAlias.findMany.mockResolvedValueOnce([
+      { alias_normalized: 'VW', brand_id: 1 },
+    ]);
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
+        engine_code: null,
+      },
+    });
+    mockPrisma.partFitment.findMany.mockResolvedValueOnce([
+      { make: 'VW' },
+      { make: 'Audi' },
+    ]);
+    mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+
+    await service.search('filter', 'mock-order-id');
+
+    const where = mockPrisma.masterPart.findMany.mock.calls[0][0].where;
+    expect(JSON.stringify(where)).toContain('"make":{"in":["VW"]');
   });
 
   it.each([

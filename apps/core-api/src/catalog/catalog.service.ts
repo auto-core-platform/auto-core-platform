@@ -12,7 +12,10 @@ import { LocationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { normalizeVehicleMakeAlias } from './vehicle-make-alias.util.js';
+import {
+  loadVehicleMakeKey,
+  type VehicleMakeKey,
+} from '../vehicle/vehicle-make-brand.js';
 import {
   loadTenantAwMinutes,
   resolveAwMinutes,
@@ -117,12 +120,13 @@ export class CatalogService {
       siteId,
       trimmedWorkshopOrderId,
     );
+    const makeKey = await loadVehicleMakeKey(this.prisma, tenantId);
     const { laborOperations, masterParts, catalogItems } =
       await this.querySearchEntities(
         tenantId,
         siteId,
         trimmedQuery,
-        vehicle,
+        { ...vehicle, makeKey },
         makeBrandId ?? vehicle.make_brand_id,
       );
 
@@ -144,7 +148,7 @@ export class CatalogService {
           pickLaborTime(
             operation.standard_aw,
             fitmentsByOperation.get(operation.id) ?? [],
-            vehicle,
+            { ...vehicle, makeKey },
           ),
           awMinutes,
         );
@@ -226,18 +230,21 @@ export class CatalogService {
   }
 
   /**
-   * Stored fitment makes that equal the vehicle make after alias normalization,
-   * the same comparison labor time resolution uses ("VW" / "Volkswagen" spellings).
+   * Stored fitment makes that name the vehicle's make, the same comparison labor
+   * time resolution uses ("VW" / "Volkswagen" spellings).
    */
-  private async resolvePartFitmentMakes(vehicleMake: string) {
-    const normalized = normalizeVehicleMakeAlias(vehicleMake);
+  private async resolvePartFitmentMakes(
+    vehicleMake: string,
+    makeKey: VehicleMakeKey,
+  ) {
+    const wanted = makeKey(vehicleMake);
     const stored = await this.prisma.partFitment.findMany({
       distinct: ['make'],
       select: { make: true },
     });
     const matches = stored
       .map((row) => row.make)
-      .filter((make) => normalizeVehicleMakeAlias(make) === normalized);
+      .filter((make) => makeKey(make) === wanted);
     return matches.length > 0 ? matches : [vehicleMake];
   }
 
@@ -250,11 +257,15 @@ export class CatalogService {
       model: string;
       year: number;
       engine_code: string | null;
+      makeKey: VehicleMakeKey;
     },
     makeBrandId: number | null,
   ) {
     const makeWhere = buildMakeBrandWhere(makeBrandId);
-    const partMakes = await this.resolvePartFitmentMakes(vehicle.make);
+    const partMakes = await this.resolvePartFitmentMakes(
+      vehicle.make,
+      vehicle.makeKey,
+    );
     const partFitmentFilter: Prisma.PartFitmentWhereInput = buildFitmentFilter(
       partMakes,
       vehicle.model,
