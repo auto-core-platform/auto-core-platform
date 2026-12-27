@@ -183,6 +183,41 @@
       "available"
     ]
   },
+  "SALES_QUOTE_EMAIL_NOT_DELIVERED": {
+    "en": "The quote e-mail could not be delivered.",
+    "de": "Die Angebots-E-Mail konnte nicht zugestellt werden.",
+    "public": true
+  },
+  "SALES_QUOTE_EXPIRED": {
+    "en": "The validity of this quote has passed.",
+    "de": "Die Gültigkeit dieses Angebots ist abgelaufen.",
+    "public": true
+  },
+  "SALES_QUOTE_NOT_OPEN": {
+    "en": "This quote is no longer open.",
+    "de": "Dieses Angebot ist nicht mehr offen.",
+    "public": true
+  },
+  "SALES_QUOTE_NOT_ORDER": {
+    "en": "This is a quote. Convert it to an order first.",
+    "de": "Das ist ein Angebot. Bitte zuerst in einen Auftrag umwandeln.",
+    "public": true
+  },
+  "SALES_QUOTE_PDF_UNAVAILABLE": {
+    "en": "The quote PDF could not be generated.",
+    "de": "Das Angebots-PDF konnte nicht erstellt werden.",
+    "public": true
+  },
+  "SALES_QUOTE_RECIPIENT_INVALID": {
+    "en": "The recipient e-mail address is missing or invalid.",
+    "de": "Die Empfänger-E-Mail-Adresse fehlt oder ist ungültig.",
+    "public": true
+  },
+  "SALES_QUOTE_VALIDITY_PAST": {
+    "en": "The quote must be valid today or later.",
+    "de": "„Gültig bis“ darf nicht in der Vergangenheit liegen.",
+    "public": true
+  },
   "WALK_IN_LIMIT_EXCEEDED": {
     "en": "Over {{limit}} gross, pick a customer with name and address.",
     "de": "Über {{limit}} brutto Kunde mit Name und Adresse wählen.",

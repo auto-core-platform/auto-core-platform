@@ -42,6 +42,7 @@ export const canonicalAuditEntityTypes = (entityTypes: string[]): string[] =>
  * (`AUDITED_MODELS`). Together they are the "known" types of `get_entity_history` (AUT-2621).
  */
 export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
+  'VehicleListing',
   'AccountingExport',
   'AccountingManualBooking',
   'AgentPolicyRule',

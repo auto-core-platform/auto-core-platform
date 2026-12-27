@@ -1360,6 +1360,7 @@
       "VendorCreditNote": "Lieferantengutschrift",
       "Vehicle": "Fahrzeug",
       "VehicleDeposit": "Fahrzeug-Anzahlung",
+      "VehicleListing": "Fahrzeuginserat",
       "VehicleInspectionRecord": "Fahrzeugprüfung",
       "VehicleLedgerEntry": "Fahrzeugbuchung",
       "VehicleMakeAlias": "Marken-Alias",

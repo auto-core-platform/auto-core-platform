@@ -16348,7 +16348,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
+            "description": "One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
             "schema": {
               "type": "string"
             }
@@ -16433,7 +16433,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
+            "description": "One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
             "schema": {
               "type": "string"
             }
@@ -16812,6 +16812,171 @@
         "summary": "Pick list (sorted by bin), delivery note (no prices) or order confirmation of a sales order as PDF; never prints the internal notes",
         "tags": [
           "SalesOrderDocument"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/quote/pdf": {
+      "get": {
+        "operationId": "SalesQuoteController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Quote PDF for the customer",
+        "tags": [
+          "SalesQuote"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/quote/send": {
+      "post": {
+        "operationId": "SalesQuoteController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSalesQuoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "recipient"
+                  ],
+                  "properties": {
+                    "recipient": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "E-mail the quote PDF to the customer",
+        "tags": [
+          "SalesQuote"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/quote/convert": {
+      "post": {
+        "operationId": "SalesQuoteController_convert",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertSalesQuoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn an open quote into an order; lines and prices are kept",
+        "tags": [
+          "SalesQuote"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/quote/reject": {
+      "post": {
+        "operationId": "SalesQuoteController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Note that the customer rejected the quote",
+        "tags": [
+          "SalesQuote"
         ]
       }
     },
@@ -36094,6 +36259,77 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/listing/price-history": {
+      "get": {
+        "operationId": "VehicleListingController_getPriceHistory",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleListingPriceHistoryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Price changes of the current listing",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/listing/price-check": {
+      "get": {
+        "operationId": "VehicleListingController_checkPrice",
+        "parameters": [
+          {
+            "name": "price_gross_eur",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 18990,
+              "type": "number"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleListingPriceCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reasons to confirm a new asking price",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing": {
       "get": {
         "operationId": "VehicleListingController_get",
@@ -39503,7 +39739,16 @@
     "/api/stock-transfers": {
       "get": {
         "operationId": "StockTransferController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "workshopOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -67559,12 +67804,14 @@
           "status": {
             "type": "string",
             "enum": [
+              "QUOTE",
               "DRAFT",
               "CONFIRMED",
               "IN_PROGRESS",
               "COMPLETED",
               "INVOICED",
-              "CANCELLED"
+              "CANCELLED",
+              "QUOTE_REJECTED"
             ]
           },
           "total_amount": {
@@ -76179,6 +76426,11 @@
           "notes": {
             "type": "string"
           },
+          "quote_valid_until": {
+            "type": "string",
+            "format": "date",
+            "description": "Creates a quote (status QUOTE) that holds its prices through this day."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -76194,12 +76446,14 @@
       "SalesOrderStatus": {
         "type": "string",
         "enum": [
+          "QUOTE",
           "DRAFT",
           "CONFIRMED",
           "IN_PROGRESS",
           "COMPLETED",
           "INVOICED",
-          "CANCELLED"
+          "CANCELLED",
+          "QUOTE_REJECTED"
         ]
       },
       "SalesOrderItemResponseDto": {
@@ -76421,6 +76675,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "quote_valid_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last day a quote holds its prices."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -76639,6 +76899,11 @@
           "notes": {
             "type": "string"
           },
+          "quote_valid_until": {
+            "type": "string",
+            "format": "date",
+            "description": "Creates a quote (status QUOTE) that holds its prices through this day."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -76720,6 +76985,38 @@
           "creditLimitReason": {
             "type": "string",
             "description": "AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged."
+          }
+        }
+      },
+      "SendSalesQuoteDto": {
+        "type": "object",
+        "properties": {
+          "recipientEmail": {
+            "type": "string",
+            "description": "Defaults to the e-mail address of the customer."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          }
+        }
+      },
+      "ConvertSalesQuoteDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "acceptExpired": {
+            "type": "boolean",
+            "description": "Required to convert a quote whose validity has passed."
           }
         }
       },
@@ -104708,6 +105005,68 @@
           "free_text_lines"
         ]
       },
+      "VehicleListingPriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "old_price_gross_eur": {
+            "type": "string",
+            "nullable": true,
+            "example": "15990.00"
+          },
+          "new_price_gross_eur": {
+            "type": "string",
+            "nullable": true,
+            "example": "14990.00"
+          }
+        },
+        "required": [
+          "changed_at",
+          "changed_by_name",
+          "old_price_gross_eur",
+          "new_price_gross_eur"
+        ]
+      },
+      "VehicleListingPriceHistoryDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleListingPriceChangeDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "VehicleListingPriceCheckDto": {
+        "type": "object",
+        "properties": {
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "LARGE_CHANGE",
+                "BELOW_COST",
+                "BELOW_FLOOR"
+              ]
+            }
+          }
+        },
+        "required": [
+          "warnings"
+        ]
+      },
       "VehicleListingDescriptionLanguage": {
         "type": "string",
         "enum": [
@@ -109057,6 +109416,37 @@
           "permissionsVersion"
         ]
       },
+      "StockTransferJobReservationDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "workshopOrderNumber": {
+            "type": "string",
+            "example": "WO-1001"
+          },
+          "reservedQty": {
+            "type": "string",
+            "example": "1"
+          },
+          "skipped": {
+            "type": "string",
+            "enum": [
+              "CANCELLED",
+              "INVOICED"
+            ],
+            "nullable": true,
+            "description": "Set when the order is cancelled or invoiced: nothing was reserved."
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "workshopOrderNumber",
+          "reservedQty",
+          "skipped"
+        ]
+      },
       "StockTransferLineSourceBinDto": {
         "type": "object",
         "properties": {
@@ -109344,6 +109734,16 @@
             "type": "string",
             "nullable": true,
             "example": "WO-1001"
+          },
+          "jobReservation": {
+            "nullable": true,
+            "description": "Only in the answer of a receive: what was reserved for the workshop order of the transfer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockTransferJobReservationDto"
+              }
+            ]
           },
           "createdAt": {
             "type": "string",

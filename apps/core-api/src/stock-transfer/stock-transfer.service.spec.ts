@@ -181,6 +181,10 @@ describe('StockTransferService', () => {
     enqueueInTx: jest.fn().mockResolvedValue([]),
     wakeUp: jest.fn(),
   };
+  const atpService = {
+    reserveOnHand: jest.fn(),
+    changeReservedMany: jest.fn(),
+  };
 
   let prisma: ReturnType<typeof buildTransactionClient> & {
     $transaction: jest.Mock;
@@ -275,7 +279,7 @@ describe('StockTransferService', () => {
       realtimeService as never,
       notificationOutbox as never,
       pushNotifier as never,
-      { changeReservedMany: jest.fn() } as never,
+      atpService as never,
     );
   });
 
@@ -2527,10 +2531,13 @@ describe('StockTransferService', () => {
 
       beforeEach(() => {
         pushNotifier.enqueueInTx.mockResolvedValue(['push-1']);
-        tx.workshopOrder.findFirst.mockResolvedValue({
-          id: orderId,
-          site_id: orderSiteId,
-        });
+        // The lookup scoped to the destination site locks the job for reservation (AUT-3546); not under test here.
+        tx.workshopOrder.findFirst.mockImplementation(
+          (args: { where: { site_id?: string } }) =>
+            Promise.resolve(
+              args.where.site_id ? null : { id: orderId, site_id: orderSiteId },
+            ),
+        );
         tx.workshopOrder.findMany.mockResolvedValue([
           { id: orderId, order_number: 'WO-1', site_id: orderSiteId },
         ]);
@@ -2665,10 +2672,14 @@ describe('StockTransferService', () => {
             user: { firebaseUid: 'firebase-1' },
           },
         ]);
-        tx.workshopOrder.findFirst.mockResolvedValue({
-          id: orderId,
-          site_id: 'order-site',
-        });
+        tx.workshopOrder.findFirst.mockImplementation(
+          (args: { where: { site_id?: string } }) =>
+            Promise.resolve(
+              args.where.site_id
+                ? null
+                : { id: orderId, site_id: 'order-site' },
+            ),
+        );
         loadsAs(StockTransferStatus.SHIPPED, { workshop_order_id: orderId });
 
         await service.receive(transferId, receiveAll);
