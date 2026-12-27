@@ -92,7 +92,7 @@ export class StockVehicleSearchProvider implements SearchProvider {
           await loadStockSearchValues(this.prisma, ctx.query.text, scope),
         );
         const list = { OR: vehicleSearchFilters(ctx.query.text) };
-        return find({ OR: [...(match ? [match] : []), stock, list] });
+        return find({ OR: [stock, list] });
       },
     );
     const rows = await appendFuzzyMatches<VehicleSearchRow>({

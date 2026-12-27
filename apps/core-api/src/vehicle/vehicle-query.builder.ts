@@ -4,6 +4,7 @@ import { normalizePhone } from '../customer/customer-phone.util.js';
 import { foldSearchText } from '../search/phonetic.js';
 import {
   normalizePlate,
+  PLATE_SEPARATORS,
   plateSearchKey,
   unifyDashes,
 } from './vehicle-plate.util.js';
@@ -68,7 +69,7 @@ const MAKE_SEARCH_ALIASES: Record<string, string> = {
   mb: 'Mercedes',
 };
 
-/** Bounds the query size: each word adds ~12 bind parameters (twice per request). */
+/** Bounds the query size: each word adds ~9 bind parameters (twice per request). */
 const MAX_SEARCH_WORDS = 5;
 /** Shorter input ("MB") would match random letters inside VINs. */
 const MIN_VIN_TERM_LENGTH = 3;
@@ -76,7 +77,7 @@ const MIN_PHONE_SEARCH_DIGITS = 6;
 const PHONE_INPUT_RE = /^(\+|0)[\d\s/().-]*$/;
 const MODEL_YEAR_RE = /^(19|20)\d{2}$/;
 /** A VIN never contains O, I or Q: typed ones are read as the digits they look like. */
-const VIN_LOOKALIKES: Record<string, string> = { o: '0', i: '1', q: '0' };
+const VIN_LOOKALIKES: Record<string, string> = { O: '0', I: '1', Q: '0' };
 const VIN_TYPO_RE = /^(?=.*\d)(?=.*[oiq])[a-z0-9]{6,17}$/i;
 
 export interface VehicleSearchOptions {
@@ -97,17 +98,26 @@ function stripAccents(value: string): string {
 }
 
 function vinFilters(term: string): Prisma.VehicleWhereInput[] {
-  const compact = stripAccents(term).replace(/[\s-]+/g, '');
+  const compact = stripAccents(term)
+    .replace(PLATE_SEPARATORS, '')
+    .toUpperCase();
   if (compact.length < MIN_VIN_TERM_LENGTH) return [];
-  const variants = [stripAccents(term), compact];
+  const variants = [compact];
   if (VIN_TYPO_RE.test(compact)) {
-    variants.push(
-      compact.replace(/[oiq]/gi, (char) => VIN_LOOKALIKES[char.toLowerCase()]),
-    );
+    variants.push(compact.replace(/[OIQ]/g, (char) => VIN_LOOKALIKES[char]));
   }
-  return [...new Set(variants)].map((variant) => ({
-    vin: { contains: escapeLike(variant), mode: 'insensitive' },
+  return variants.map((variant) => ({
+    vin_search_key: { contains: escapeLike(variant) },
   }));
+}
+
+/**
+ * Whether a `LIKE` on a folded key finds everything an `ILIKE` on the typed columns would. Not for a term that may
+ * start inside a folded pair ("emotion" in "Bluemotion", stored as "blumotion") or that keeps non-ASCII characters
+ * `unaccent` may map differently. An `ILIKE` costs a multiple of a `LIKE`, so it only runs when needed.
+ */
+function foldedKeyCovers(folded: string): boolean {
+  return /^(?!e)[\x20-\x7e]+$/.test(folded);
 }
 
 /** Everything one word (or the whole input) may stand for. */
@@ -117,6 +127,10 @@ function termFilters(term: string): Prisma.VehicleWhereInput[] {
     mode: 'insensitive',
   });
   const folded = unifyDashes(foldSearchText(term));
+  const typed = !foldedKeyCovers(folded);
+  const keyFilter = folded
+    ? [{ search_key: { contains: escapeLike(folded) } }]
+    : [];
   const plateNormalized = normalizePlate(term);
   const plateKey = plateSearchKey(term);
   const alias = MAKE_SEARCH_ALIASES[folded];
@@ -127,21 +141,23 @@ function termFilters(term: string): Prisma.VehicleWhereInput[] {
     ...(plateKey
       ? [{ plate_search_key: { contains: escapeLike(plateKey) } }]
       : []),
-    { make: contains(term) },
-    ...(alias ? [{ make: contains(alias) }] : []),
-    { model: contains(term) },
-    ...(folded ? [{ search_key: { contains: escapeLike(folded) } }] : []),
-    { plate: contains(term) },
+    ...keyFilter,
+    ...(alias ? [{ search_key: { contains: foldSearchText(alias) } }] : []),
+    ...(typed ? [{ make: contains(term) }, { model: contains(term) }] : []),
     ...vinFilters(term),
     { engine_code: contains(stripAccents(term)) },
     ...(MODEL_YEAR_RE.test(term) ? [{ year: Number(term) }] : []),
     {
       customer: {
         OR: [
-          { first_name: contains(term) },
-          { last_name: contains(term) },
-          { company_name: contains(term) },
-          ...(folded ? [{ search_key: { contains: escapeLike(folded) } }] : []),
+          ...keyFilter,
+          ...(typed
+            ? [
+                { first_name: contains(term) },
+                { last_name: contains(term) },
+                { company_name: contains(term) },
+              ]
+            : []),
         ],
       },
     },
@@ -163,6 +179,8 @@ export function vehicleSearchFilters(
   search: string,
   { includePhone = false }: VehicleSearchOptions = {},
 ): Prisma.VehicleWhereInput[] {
+  // The blocks of a phone number are no search words of their own.
+  const isPhone = PHONE_INPUT_RE.test(search.trim());
   const seen = new Set<string>();
   const words = search
     .split(/\s+/)
@@ -176,7 +194,7 @@ export function vehicleSearchFilters(
   return [
     ...termFilters(search),
     ...(includePhone ? ownerPhoneFilters(search.trim()) : []),
-    ...(words.length > 1
+    ...(words.length > 1 && !isPhone
       ? [{ AND: words.map((word) => ({ OR: termFilters(word) })) }]
       : []),
   ];

@@ -4488,6 +4488,8 @@ model Vehicle {
   search_key                      String?
   /// AUT-3640: folded plate without separators ("GÜ-123AB" -> "gu123ab"), kept by DB trigger.
   plate_search_key                String?
+  /// AUT-3640: upper-cased VIN without separators, kept by DB trigger.
+  vin_search_key                  String?
   /// AUT-2491: generated, plate without the district prefix and separators ("W-QA24B" -> "QA24B"); never written by the app; backs prefix search.
   plate_after_district            String?                         @default(dbgenerated())
   make_brand_id                   Int?                            @map("make_brand_id")

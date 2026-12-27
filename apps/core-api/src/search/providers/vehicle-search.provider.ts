@@ -153,8 +153,10 @@ export class VehicleSearchProvider implements SearchProvider {
           tier,
         );
         const clauses: Prisma.VehicleWhereInput[] = [];
-        if (match) clauses.push(match);
-        clauses.push(...listSearchClauses(ctx, tier));
+        // The list search covers the contains tier of `match`, so only one of the two is sent.
+        const list = listSearchClauses(ctx, tier);
+        if (list.length > 0) clauses.push(...list);
+        else if (match) clauses.push(match);
         if (externalIds.length > 0) clauses.push({ id: { in: externalIds } });
         if (tier === 'contains') clauses.push(...customFieldClauses);
         if (clauses.length === 0) return [];

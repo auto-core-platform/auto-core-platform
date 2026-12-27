@@ -1,8 +1,10 @@
--- AUT-3640: folded make/model and plate keys for vehicle search, and every dash counts as a plate separator.
--- Expand-only: two nullable columns, one trigger, two indexes. Folding is acp_search_fold() (AUT-1250), the SQL
+-- AUT-3640: folded make/model, plate and VIN keys for vehicle search, and every dash counts as a plate separator.
+-- Expand-only: three nullable columns, one trigger, two indexes. Folding is acp_search_fold() (AUT-1250), the SQL
 -- twin of foldSearchText(); the separator class is the one of normalizePlate() in vehicle-plate.util.ts.
 ALTER TABLE "vehicles" ADD COLUMN "search_key" TEXT;
 ALTER TABLE "vehicles" ADD COLUMN "plate_search_key" TEXT;
+-- Upper-cased VIN without separators: a LIKE on it costs a fraction of an ILIKE on "vin".
+ALTER TABLE "vehicles" ADD COLUMN "vin_search_key" TEXT;
 
 CREATE OR REPLACE FUNCTION public.vehicles_search_columns_sync() RETURNS trigger
 LANGUAGE plpgsql
@@ -11,13 +13,15 @@ BEGIN
   NEW.search_key := public.acp_search_fold(concat_ws(' ', NEW.make, NEW.model));
   NEW.plate_search_key := NULLIF(public.acp_search_fold(regexp_replace(
     NEW.plate, '[ \t\n\r\f\v\u00a0\ufeff.\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d-]+', '', 'g')), '');
+  NEW.vin_search_key := NULLIF(upper(regexp_replace(
+    NEW.vin, '[ \t\n\r\f\v\u00a0\ufeff.\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d-]+', '', 'g')), '');
   RETURN NEW;
 END
 $$;
 
 -- Trigger first, backfill second: rows written while the backfill runs are already covered.
 CREATE TRIGGER vehicles_search_columns_sync
-  BEFORE INSERT OR UPDATE OF make, model, plate ON "vehicles"
+  BEFORE INSERT OR UPDATE OF make, model, plate, vin ON "vehicles"
   FOR EACH ROW EXECUTE FUNCTION public.vehicles_search_columns_sync();
 
 -- Backfill in keyset batches of 5000 rows; `SET make = make` runs the trigger.

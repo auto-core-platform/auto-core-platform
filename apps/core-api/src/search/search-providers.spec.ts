@@ -1394,8 +1394,9 @@ describe('vehicle providers and the shared plate normaliser', () => {
       { startsWith: 'ZZZ1KZAW123456', mode: 'insensitive' },
     ]);
     const containsWhere = JSON.stringify(findMany.mock.calls[2][0].where);
-    expect(containsWhere).toContain('"endsWith":"ZZZ1KZAW123456"');
-    expect(containsWhere).toContain('"contains":"zzz1kzaw123456"');
+    expect(containsWhere).toContain(
+      '"vin_search_key":{"contains":"ZZZ1KZAW123456"}',
+    );
   });
 
   it('does not search the VIN for fragments shorter than 3 characters (AUT-3640)', async () => {
