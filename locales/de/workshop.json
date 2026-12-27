@@ -4233,7 +4233,8 @@
     "holdLift": "Sperrvermerk aufheben",
     "holdSet": "Sperrvermerk gesetzt",
     "holdLifted": "Sperrvermerk aufgehoben",
-    "holdFailed": "Sperrvermerk nicht gespeichert"
+    "holdFailed": "Sperrvermerk nicht gespeichert",
+    "requestBy": "Anfrage von {{name}}, nicht Halter"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

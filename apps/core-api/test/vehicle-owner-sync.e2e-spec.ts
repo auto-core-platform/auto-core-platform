@@ -515,4 +515,63 @@ describe('Vehicle owner and customer_id stay in sync (e2e)', () => {
       );
     },
   );
+
+  it('AUT-3638: the vehicle detail names the previous owner on its documents after a holder change', async () => {
+    const newCustomer = (first_name: string) =>
+      suite.prisma.customer.create({
+        data: {
+          tenant_id: suite.tenantId,
+          first_name,
+          last_name: 'Synthetic',
+        },
+      });
+    const before = await newCustomer('Johanna');
+    const after = await newCustomer('Klaus');
+    const vehicle = await suite.prisma.vehicle.create({
+      data: {
+        tenant_id: suite.tenantId,
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
+        vin: vin('AUT3638HOLDER'),
+        customer_id: before.id,
+      },
+    });
+    const site = await suite.prisma.site.findFirstOrThrow({
+      where: { tenant_id: suite.tenantId },
+    });
+    await suite.prisma.workshopOrder.create({
+      data: {
+        tenant_id: suite.tenantId,
+        site_id: site.id,
+        vehicle_id: vehicle.id,
+        customer_id: before.id,
+        order_number: 'AUT3638-WO-1',
+        odometer: 1,
+        fuel_level: 50,
+      },
+    });
+    const server = suite.app.getHttpServer();
+    const auth = { Authorization: `Bearer ${suite.authToken}` };
+
+    await request(server)
+      .patch(`/api/vehicles/${vehicle.id}`)
+      .set(auth)
+      .send({ customer_id: after.id })
+      .expect(200);
+    const { body } = await request(server)
+      .get(`/api/vehicles/${vehicle.id}`)
+      .set(auth)
+      .expect(200);
+
+    expect(body.workshop_orders).toHaveLength(1);
+    expect(body.other_customers).toEqual([
+      {
+        id: before.id,
+        name: 'Johanna Synthetic',
+        previous_owner: true,
+        current_party: false,
+      },
+    ]);
+  });
 });

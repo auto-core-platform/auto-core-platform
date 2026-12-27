@@ -64211,6 +64211,32 @@
           "last_inspected_on"
         ]
       },
+      "VehicleOtherCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "previous_owner": {
+            "type": "boolean",
+            "description": "Held the vehicle before the current holder."
+          },
+          "current_party": {
+            "type": "boolean",
+            "description": "Is a party of the vehicle today, e.g. payer or leasing."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "previous_owner",
+          "current_party"
+        ]
+      },
       "VehiclePartyRole": {
         "type": "string",
         "enum": [
@@ -64669,6 +64695,13 @@
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
           },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
@@ -80185,6 +80218,13 @@
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
+          },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
             "type": "array",
@@ -80508,6 +80548,13 @@
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
+          },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
             "type": "array",
@@ -80797,6 +80844,13 @@
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
           },
           "parties": {
             "description": "Detail only: parties active today, each with role and customer.",
