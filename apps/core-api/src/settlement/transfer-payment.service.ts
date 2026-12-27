@@ -39,7 +39,13 @@ import {
   assertSiteReadAccess,
   requireActiveCurrentUser,
 } from '../site/site.authorization.js';
+import {
+  assertPaymentWarningsConfirmed,
+  paymentDateWarnings,
+  paymentFieldError,
+} from './payment-checks.js';
 import type {
+  ConfirmableTransferPaymentDto,
   RecordTransferPaymentDto,
   ReverseRecordedTransferDto,
   ReverseTransferPaymentDto,
@@ -75,6 +81,7 @@ type FreshInvoice = Prisma.InvoiceGetPayload<{
   select: ReturnType<typeof invoiceBalanceSelect> & {
     status: true;
     date: true;
+    date_day: true;
     legal_entity_id: true;
     site_id: true;
   };
@@ -213,12 +220,13 @@ export class TransferPaymentService {
     private readonly settlement: SettlementService,
   ) {}
 
-  async record(invoiceId: string, dto: RecordTransferPaymentDto) {
+  async record(invoiceId: string, dto: ConfirmableTransferPaymentDto) {
     assertBankReconciliationRole(this.tenantContext);
     const { tenantId, siteId } = await this.scope();
     if (dto.bookingDate > viennaToday()) {
-      throw transferBadRequest(
+      throw paymentFieldError(
         TRANSFER_ERROR_CODES.TRANSFER_DATE_IN_FUTURE,
+        'bookingDate',
         'The transfer date cannot be in the future.',
       );
     }
@@ -261,7 +269,7 @@ export class TransferPaymentService {
     tenantId: string,
     siteId: string,
     invoiceId: string,
-    dto: RecordTransferPaymentDto,
+    dto: ConfirmableTransferPaymentDto,
     amount: Prisma.Decimal,
     hash: string,
   ) {
@@ -293,6 +301,10 @@ export class TransferPaymentService {
       if (await hasUnfinishedPayment(tx, tenantId, invoiceId)) {
         throw transferPaymentPending();
       }
+      assertPaymentWarningsConfirmed(
+        paymentDateWarnings(dto.bookingDate, fresh.date_day),
+        dto.confirmWarnings,
+      );
       const payment = await tx.payment.create({
         data: {
           tenant_id: tenantId,
@@ -488,6 +500,7 @@ export class TransferPaymentService {
         ...invoiceBalanceSelect(tenantId),
         status: true,
         date: true,
+        date_day: true,
         legal_entity_id: true,
         site_id: true,
       },

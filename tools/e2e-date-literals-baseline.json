@@ -67,7 +67,6 @@
     "apps/core-api/test/workshop-estimate-list.e2e-spec.ts": 1,
     "apps/core-api/test/workshop-intake-promote.e2e-spec.ts": 6,
     "apps/core-api/test/workshop-intake.e2e-spec.ts": 3,
-    "apps/core-api/test/workshop-invoicing-branding-origin.e2e-spec.ts": 2,
     "apps/core-api/test/workshop-kpi-reports.e2e-spec.ts": 6,
     "apps/core-api/test/workshop-orders-cursor.e2e-spec.ts": 4,
     "apps/core-api/test/workshop-planner-booking.e2e-spec.ts": 14,

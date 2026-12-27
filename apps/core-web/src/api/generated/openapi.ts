@@ -36171,11 +36171,14 @@ export interface components {
              * @example 700.00
              */
             amount?: string;
+            /** @description Trimmed, not blank. */
             externalReceiptNumber?: string;
             /** Format: date */
             externalReceiptDate?: string;
+            /** @description Book although the receipt date or number raised PAYMENT_CONFIRMATION_REQUIRED. */
+            confirmWarnings?: boolean;
         };
-        RecordTransferPaymentDto: {
+        ConfirmableTransferPaymentDto: {
             /** Format: uuid */
             idempotencyKey: string;
             /**
@@ -36192,6 +36195,8 @@ export interface components {
             reference: string;
             /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
             fromFinancer?: boolean;
+            /** @description Book although the date raised PAYMENT_CONFIRMATION_REQUIRED. */
+            confirmWarnings?: boolean;
         };
         ReverseRecordedTransferDto: {
             /** @description Trimmed, not empty. */
@@ -64697,7 +64702,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordTransferPaymentDto"];
+                "application/json": components["schemas"]["ConfirmableTransferPaymentDto"];
             };
         };
         responses: {
