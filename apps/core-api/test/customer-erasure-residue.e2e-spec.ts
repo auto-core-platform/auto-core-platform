@@ -171,6 +171,31 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
     });
     signatureId = signature.id;
 
+    const invoice = await prisma.invoice.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        customer_id: customerId,
+        // Cancelled: an unpaid issued invoice would block the erasure.
+        status: 'CANCELLED',
+        invoice_number: `RE-${SUFFIX}`,
+        due_date: new Date(),
+        total_net: 100,
+        total_tax: 20,
+        total_gross: 120,
+      },
+    });
+    await prisma.invoiceDelivery.create({
+      data: {
+        tenant_id: tenantId,
+        invoice_id: invoice.id,
+        channel: 'EMAIL',
+        state: 'SENT',
+        recipient_email: EMAIL,
+        request_key: `request-${SUFFIX}`,
+      },
+    });
+
     const typeId = await seedAppointmentType(prisma, tenantId);
     bookingIds = [
       await seedBooking(prisma, tenantId, siteId, typeId, EMAIL),
@@ -233,6 +258,12 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
 
   /** Every table that holds personal data of a customer and what it must look like after the erasure. */
   const PERSONAL_DATA_TABLES: Record<string, () => Promise<void>> = {
+    invoice_deliveries: async () => {
+      const rows = await prisma.invoiceDelivery.findMany({
+        where: { tenant_id: tenantId },
+      });
+      expect(rows.map((row) => row.recipient_email)).toEqual([null]);
+    },
     customers: async () => {
       const row = await prisma.customer.findFirstOrThrow({
         where: { id: customerId, tenant_id: tenantId },

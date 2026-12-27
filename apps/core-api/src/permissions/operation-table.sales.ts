@@ -172,6 +172,19 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  // AUT-3332: history, e-mail delivery and "handed over" of an issued invoice.
+  'InvoiceDeliveryController.list': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'InvoiceDeliveryController.create': op(
+    'invoice.send',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'InvoicesController.getOrderCostBearers': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

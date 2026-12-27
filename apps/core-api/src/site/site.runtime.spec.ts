@@ -242,6 +242,46 @@ describe('SiteService behavior', () => {
     });
   });
 
+  describe('getSite response per role (AUT-3396)', () => {
+    const BILLING = ['iban', 'bic', 'vat_id', 'tax_number'];
+
+    it.each([
+      ['OWNER', true, true],
+      ['ADMIN', true, true],
+      ['ACCOUNTING', true, false],
+      ['SALES', false, false],
+      ['DEMO', false, false],
+      ['TECH', false, false],
+    ])(
+      'selects for %s: billing data %s, members %s',
+      async (role, billing, members) => {
+        harness.tenantContext.getAuthenticatedUser.mockReturnValue({
+          ...adminUser,
+          role,
+        });
+        harness.prisma.user.findUnique.mockResolvedValue({ id: 'u-1' });
+        harness.prisma.tenantMember.findFirst.mockResolvedValue({ id: 'tm-1' });
+        harness.prisma.siteMembership.findFirst.mockResolvedValue({
+          id: 'sm-1',
+        });
+        harness.prisma.site.findFirst.mockResolvedValue({ id: 'site-1' });
+
+        await service.getSite('site-1');
+
+        const [{ where, select, include }] =
+          harness.prisma.site.findFirst.mock.calls[0];
+        expect(where).toEqual({ id: 'site-1', tenant_id: TENANT_ID });
+        expect(include).toBeUndefined();
+        const companyFields = Object.keys(select.legal_entity.select);
+        expect(companyFields).toContain('name');
+        expect(BILLING.filter((key) => companyFields.includes(key))).toEqual(
+          billing ? BILLING : [],
+        );
+        expect(Boolean(select.memberships)).toBe(members);
+      },
+    );
+  });
+
   describe('createSite', () => {
     const validHours = Array.from({ length: 7 }, (_, index) => ({
       weekday: index + 1,
@@ -277,7 +317,11 @@ describe('SiteService behavior', () => {
           role,
         });
         await expect(
-          service.createSite({ legalEntityId: 'le-1', code: 'W', name: 'Wien' }),
+          service.createSite({
+            legalEntityId: 'le-1',
+            code: 'W',
+            name: 'Wien',
+          }),
         ).rejects.toBeInstanceOf(ForbiddenException);
         expect(harness.prisma.site.create).not.toHaveBeenCalled();
       },
@@ -512,26 +556,29 @@ describe('SiteService behavior', () => {
       ['vehiclePurchase'],
       ['vehicleOrder'],
       ['vehicleSale'],
-    ] as const)('blocks deactivation while a %s is not in its terminal state', async (model) => {
-      harness.prisma.site.findFirst.mockResolvedValue({
-        id: 'site-1',
-        tenant_id: TENANT_ID,
-        legal_entity_id: 'le-1',
-        is_active: true,
-      });
-      harness.prisma.inventoryStock.count.mockResolvedValue(0);
-      harness.prisma.vehicle.count.mockResolvedValue(0);
-      harness.prisma.stockTransfer.count.mockResolvedValue(0);
-      harness.prisma[model].count.mockResolvedValue(1);
+    ] as const)(
+      'blocks deactivation while a %s is not in its terminal state',
+      async (model) => {
+        harness.prisma.site.findFirst.mockResolvedValue({
+          id: 'site-1',
+          tenant_id: TENANT_ID,
+          legal_entity_id: 'le-1',
+          is_active: true,
+        });
+        harness.prisma.inventoryStock.count.mockResolvedValue(0);
+        harness.prisma.vehicle.count.mockResolvedValue(0);
+        harness.prisma.stockTransfer.count.mockResolvedValue(0);
+        harness.prisma[model].count.mockResolvedValue(1);
 
-      await expect(
-        service.updateSite('site-1', { isActive: false }),
-      ).rejects.toMatchObject({
-        response: { code: 'SITE_DEACTIVATION_BLOCKED' },
-        status: 422,
-      });
-      expect(harness.prisma.site.update).not.toHaveBeenCalled();
-    });
+        await expect(
+          service.updateSite('site-1', { isActive: false }),
+        ).rejects.toMatchObject({
+          response: { code: 'SITE_DEACTIVATION_BLOCKED' },
+          status: 422,
+        });
+        expect(harness.prisma.site.update).not.toHaveBeenCalled();
+      },
+    );
 
     it('locks the site row before rechecking and toggling, inside the transaction', async () => {
       const order: string[] = [];
@@ -587,7 +634,9 @@ describe('SiteService behavior', () => {
       harness.prisma.inventoryStock.count.mockResolvedValue(0);
       harness.prisma.vehicle.count.mockResolvedValue(0);
       harness.prisma.stockTransfer.count.mockResolvedValue(0);
-      harness.prisma.user.findMany.mockResolvedValue([{ firebaseUid: 'uid-1' }]);
+      harness.prisma.user.findMany.mockResolvedValue([
+        { firebaseUid: 'uid-1' },
+      ]);
       harness.prisma.site.update.mockResolvedValue({ id: 'site-1' });
 
       await service.updateSite('site-1', { isActive: false });
@@ -596,11 +645,9 @@ describe('SiteService behavior', () => {
         where: { active_site_id: 'site-1' },
         data: { active_site_id: null },
       });
-      expect(harness.dashboardRealtime.emitSiteContextUpdated).toHaveBeenCalledWith(
-        'uid-1',
-        null,
-        TENANT_ID,
-      );
+      expect(
+        harness.dashboardRealtime.emitSiteContextUpdated,
+      ).toHaveBeenCalledWith('uid-1', null, TENANT_ID);
     });
 
     it('deactivates a site once the guard passes', async () => {

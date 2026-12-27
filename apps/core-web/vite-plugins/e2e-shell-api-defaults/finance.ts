@@ -29,6 +29,9 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
   // AUT-2925: an open invoice offers the customer's credit without an invoice; there is none.
   '/api/invoices/:id/customer-advances': { items: [] },
 
+  // AUT-3332: an issued invoice asks for its delivery history; it was not sent yet.
+  '/api/invoices/:id/deliveries': { deliveries: [], draft: null },
+
   // AUT-4292: an invoice draft asks for its e-invoice facts; nobody uses e-invoicing.
   '/api/invoices/:id/e-invoice-recipient': {
     relevant: false, customer_type: null,

@@ -151,6 +151,43 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(errors).toEqual([])
   })
 
+  test('AUT-3384: WHEN a removed line is undone after the autosave THEN reload shows it again in its old place', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    const lines = [line('line-1', 'Bremsscheibe', 3, 80), line('line-2', 'Wischer', 1, 12)]
+    await mockOrder(page, { overrides: { status: 'CONFIRMED' }, lines, patches })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await page.getByRole('button', { name: /Bremsscheibe.*entfernen/ }).click()
+    await expect.poll(() => patches.at(-1)?.items.map((row) => row.description)).toEqual(['Wischer'])
+
+    const undo = page.getByRole('button', { name: deSales.orders.detail.undoRemove })
+    await expect.poll(heightOf(undo)).toBeGreaterThanOrEqual(44)
+    await expect(page.getByText(deSales.orders.detail.lineRemoved)).toBeVisible()
+    await testInfo.attach('sales-order-line-removed-undo-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+    await undo.click()
+
+    await expect.poll(() => patches.at(-1)?.items).toMatchObject([
+      { description: 'Bremsscheibe', quantity: 3, unit_price: 80 },
+      { id: 'line-2', description: 'Wischer' },
+    ])
+    await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
+    await page.reload()
+    await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
+    await expect(page.locator('#line-0-description')).toHaveValue('Bremsscheibe')
+    await expect(page.locator('#line-0-quantity')).toHaveValue('3')
+    await expect(page.locator('#line-0-price')).toHaveValue('80,00')
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('sales-order-line-restored-after-reload-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   test('AUT-3338: WHEN 1.500 € are asked on a draft order THEN the down payment invoice is listed as open', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
     const asked: unknown[] = []

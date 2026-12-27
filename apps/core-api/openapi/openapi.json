@@ -7993,7 +7993,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -8182,7 +8182,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -8230,7 +8230,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance), `OVERDUE` (open and due date passed) and `UNSENT` (issued, neither e-mailed nor handed over). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -8690,6 +8690,82 @@
         },
         "tags": [
           "Invoices"
+        ]
+      }
+    },
+    "/api/invoices/{id}/deliveries": {
+      "get": {
+        "operationId": "InvoiceDeliveryController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDeliveriesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "invoices"
+        ]
+      },
+      "post": {
+        "operationId": "InvoiceDeliveryController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInvoiceDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDeliveryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "invoices"
         ]
       }
     },
@@ -64998,6 +65074,10 @@
             "type": "string",
             "nullable": true,
             "description": "Country-specific margin-scheme legal notice for on-screen invoice display."
+          },
+          "is_unsent": {
+            "type": "boolean",
+            "description": "Unpaged list only: issued, neither e-mailed nor handed over (`UNSENT`)."
           }
         },
         "required": [
@@ -65785,6 +65865,121 @@
             "description": "AUT-4588: owner and admin issue without the payer numbers, with this reason."
           }
         }
+      },
+      "InvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "HANDED_OVER"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SENDING",
+              "SENT",
+              "UNCONFIRMED"
+            ]
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "state",
+          "recipientEmail",
+          "createdAt",
+          "createdByName"
+        ]
+      },
+      "InvoiceDeliveryDraftDto": {
+        "type": "object",
+        "properties": {
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "attachmentName": {
+            "type": "string"
+          },
+          "eInvoice": {
+            "type": "boolean",
+            "description": "The invoice has a structured e-invoice; e-mail goes through that."
+          }
+        },
+        "required": [
+          "recipientEmail",
+          "message",
+          "attachmentName",
+          "eInvoice"
+        ]
+      },
+      "InvoiceDeliveriesDto": {
+        "type": "object",
+        "properties": {
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceDeliveryDto"
+            }
+          },
+          "draft": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDeliveryDraftDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "deliveries",
+          "draft"
+        ]
+      },
+      "CreateInvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "HANDED_OVER"
+            ]
+          },
+          "recipientEmail": {
+            "type": "string",
+            "description": "E-mail only; defaults to the billed customer."
+          },
+          "message": {
+            "type": "string",
+            "description": "E-mail only; text of the message."
+          }
+        },
+        "required": [
+          "channel"
+        ]
       },
       "DocumentBrandFooterStatusDto": {
         "type": "object",

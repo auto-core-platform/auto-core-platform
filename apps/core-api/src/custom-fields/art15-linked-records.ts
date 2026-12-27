@@ -508,6 +508,7 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
     privacyReceipts,
     signatureRequests,
     eInvoiceRequirements,
+    invoiceDeliveries,
   ] = await Promise.all([
     prisma.customerCommunicationState.findMany({
       where,
@@ -595,8 +596,24 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
         updatedAt: true,
       },
     }),
+    // AUT-3332: the address may have been typed for one send and exists nowhere else.
+    prisma.invoiceDelivery.findMany({
+      where: {
+        tenant_id: tenantId,
+        invoice: { tenant_id: tenantId, customer_id: customerId },
+      },
+      select: {
+        invoice: { select: { invoice_number: true } },
+        channel: true,
+        state: true,
+        recipient_email: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'asc' },
+    }),
   ]);
   return {
+    invoice_deliveries: invoiceDeliveries,
     e_invoice_requirements: eInvoiceRequirements,
     communication_states: communicationStates,
     dunning_blocks: dunningBlocks,
