@@ -114,16 +114,6 @@ export class AutoCorePage {
           body: '{"sites":[],"employees":[]}',
         }),
     );
-    // AUT-3644: the vehicle dialog and file ask for data providers; specs not about them have none.
-    await this.page.context().route(
-      /\/api\/(vehicles\/identity-lookup(\?.*)?|workshop\/registration-intakes\/availability)$/,
-      (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: '{"available":false,"suggestion":null}',
-        }),
-    );
     // AUT-4613: the bill form and the credit dialog read the lock day; specs not about it have nothing locked.
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher("/api/purchase-invoices/posting-lock"),
