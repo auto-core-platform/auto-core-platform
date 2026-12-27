@@ -29,6 +29,9 @@ export type PurchaseOrderDetailActionRecord = Pick<
   unbilledCount: number
   /** Legacy drafts that were already sent (sent_at set) can only be cancelled, never deleted. */
   sent_at?: string | null
+  /** AUT-3294: changed or cancelled after sending, the vendor has not been told. */
+  supplier_change_pending?: boolean
+  without_order?: boolean
   /** Only the flag the actions read: an inactive vendor blocks sending (AUT-2574). */
   vendor?: { is_active?: boolean }
   /** AUT-4579: the order is confirmed file by file, so it is neither sent nor marked as sent as a whole. */
@@ -37,6 +40,19 @@ export type PurchaseOrderDetailActionRecord = Pick<
 
 export const isSentPurchaseOrder = (po: Pick<PurchaseOrderDetailActionRecord, 'status' | 'sent_at'>) =>
   po.status === 'SENT' || po.status === 'PARTIAL' || (po.status === 'DRAFT' && Boolean(po.sent_at))
+
+/** AUT-3294: a pending change can always be reported; an open sent order can also just go out again. */
+function canResendPurchaseOrder(po: PurchaseOrderDetailActionRecord): boolean {
+  if (po.without_order || po.status === 'DRAFT') return false
+  if (po.supplier_change_pending) return true
+  const open = po.status === 'SENT' || po.status === 'PARTIAL'
+  return open && !po.perFile && po.vendor?.is_active !== false
+}
+
+function resendLabel(t: TFunction<'finance'>, status?: PurchaseOrder['status'], changePending?: boolean): string {
+  if (!changePending) return t('actions.resend')
+  return status === 'CANCELLED' ? t('actions.sendCancellation') : t('actions.sendChange')
+}
 
 export type PurchaseOrderActionContext = {
   navigate: NavigateFunction
@@ -156,6 +172,7 @@ export function createPurchaseOrderDetailActions(
   t: TFunction<'finance'>,
   unbilledCount = 0,
   status?: PurchaseOrder['status'],
+  supplierChangePending?: boolean,
 ) {
   const markAsSent: EntityActionDefinition<
     PurchaseOrderDetailActionRecord,
@@ -179,6 +196,16 @@ export function createPurchaseOrderDetailActions(
     isAllowed: canSendPurchaseOrder,
     isEnabled: (po) => po.status === 'DRAFT' && !po.perFile && po.items.length > 0 && po.vendor?.is_active !== false,
     whenUnavailable: (po) => (po.status === 'DRAFT' && !po.perFile ? 'disable' : 'hide'),
+    run: (po, { onSend }) => onSend(po),
+  }
+
+  const resend: EntityActionDefinition<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderResend,
+    kind: 'dialog',
+    label: resendLabel(t, status, supplierChangePending),
+    icon: Mail,
+    isAllowed: canSendPurchaseOrder,
+    isEnabled: canResendPurchaseOrder,
     run: (po, { onSend }) => onSend(po),
   }
 
@@ -383,7 +410,7 @@ export function createPurchaseOrderDetailActions(
 
   return {
     markAsSent,
-    send,
+    send, resend,
     cancel,
     viewPdf,
     createBill,

@@ -2402,7 +2402,38 @@
             }
           }
         },
-        "summary": "E-mail the purchase order PDF to the vendor and mark it sent",
+        "summary": "E-mail the order PDF to the vendor: first send, or again as change or cancellation",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/supplier-informed": {
+      "post": {
+        "operationId": "PurchaseController_supplierInformed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Note that the vendor was told about a change on the phone",
         "tags": [
           "Purchase"
         ]
@@ -54570,6 +54601,10 @@
             "format": "date-time",
             "nullable": true
           },
+          "supplier_change_pending": {
+            "type": "boolean",
+            "description": "Changed or cancelled after sending and the vendor was not told yet."
+          },
           "invoices": {
             "description": "Purchase bills (not cancelled) billing lines of this order. Detail only.",
             "type": "array",
@@ -54872,6 +54907,10 @@
               "en"
             ],
             "default": "de"
+          },
+          "resend": {
+            "type": "boolean",
+            "description": "Send a sent or cancelled order again. Without it only a draft can be sent."
           }
         }
       },
@@ -54916,6 +54955,10 @@
         "enum": [
           "ORDER_CREATED",
           "ORDER_SENT",
+          "ORDER_RESENT",
+          "CHANGE_SENT",
+          "CANCELLATION_SENT",
+          "SUPPLIER_INFORMED_BY_PHONE",
           "ORDER_CANCELLED",
           "ITEM_ADDED",
           "ITEM_REMOVED",

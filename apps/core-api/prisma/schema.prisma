@@ -3660,6 +3660,12 @@ model PurchaseOrder {
   sent_at                DateTime?
   /// AUT-3290: reservation of a running e-mail dispatch, so the supplier gets one e-mail only.
   send_started_at        DateTime?
+  /// AUT-3294: the order changed (or was cancelled) after sending and the supplier was not told yet.
+  supplier_change_pending Boolean  @default(false)
+  /// AUT-3294: version the supplier has when the pending change started; later line changes are marked.
+  supplier_change_since   DateTime?
+  /// AUT-3294: last re-send or phone call to the supplier.
+  supplier_informed_at    DateTime?
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
   cancelled_at  DateTime?
   cancel_reason String?
