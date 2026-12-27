@@ -11,16 +11,18 @@ export function FollowUpOutcomeField({
   id,
   value,
   onChange,
-  invalid,
+  attempted,
 }: {
   id: string
   value: FollowUpOutcome | ''
   onChange: (value: FollowUpOutcome) => void
-  invalid: boolean
+  /** True after a submit attempt: an empty field is then marked. */
+  attempted: boolean
 }) {
   const { t } = useTranslation('vehicles')
   const labels = useFollowUpLabels()
   const errorId = `${id}-error`
+  const invalid = attempted && !value
   return (
     <div className="space-y-2">
       <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>

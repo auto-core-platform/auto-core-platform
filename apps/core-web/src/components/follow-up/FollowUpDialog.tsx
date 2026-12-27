@@ -86,7 +86,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
             id="follow-up-outcome"
             value={outcome}
             onChange={setOutcome}
-            invalid={required.attempted && outcome === ''}
+            attempted={required.attempted}
           />
           <div className="space-y-2">
             <Label htmlFor="follow-up-note">{t('vehicles:followUp.note')}</Label>

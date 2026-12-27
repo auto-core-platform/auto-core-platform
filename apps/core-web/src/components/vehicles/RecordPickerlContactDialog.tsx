@@ -161,14 +161,13 @@ export function RecordPickerlContactDialog({
   const recordMutation = useRecordPickerlContact()
   const needsConsentReason = requiresConsentReason(channel, phoneConsentAllowed || grantConsent)
   const saveLabel = recordMutation.isPending ? t('common:documentSave.saving') : t('common:actions.save')
-  const reasonMissing = needsConsentReason && !noConsentReason
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (recordMutation.isPending) return
     const complete = required.check([
       { id: 'pickerl-contact-outcome', missing: !outcome },
-      { id: 'pickerl-contact-no-consent-reason', missing: reasonMissing },
+      { id: 'pickerl-contact-no-consent-reason', missing: needsConsentReason && !noConsentReason },
     ])
     if (!complete || !outcome) return
     try {
@@ -220,7 +219,7 @@ export function RecordPickerlContactDialog({
             id="pickerl-contact-outcome"
             value={outcome}
             onChange={setOutcome}
-            invalid={required.attempted && outcome === ''}
+            attempted={required.attempted}
           />
 
           <PickerlFollowUpFields draft={followUp} />
@@ -229,7 +228,7 @@ export function RecordPickerlContactDialog({
             <NoConsentReasonField
               value={noConsentReason}
               onChange={setNoConsentReason}
-              invalid={required.attempted && reasonMissing}
+              attempted={required.attempted}
             />
           )}
 

@@ -20,13 +20,15 @@ const ERROR_ID = 'pickerl-contact-no-consent-reason-error'
 export function NoConsentReasonField({
   value,
   onChange,
-  invalid,
+  attempted,
 }: {
   value: NoConsentReason | ''
   onChange: (value: NoConsentReason) => void
-  invalid: boolean
+  /** True after a submit attempt: an empty field is then marked. */
+  attempted: boolean
 }) {
   const { t } = useTranslation('vehicles')
+  const invalid = attempted && !value
   return (
     <div className="space-y-2">
       <Label htmlFor="pickerl-contact-no-consent-reason" className={REQUIRED_LABEL_CLASS}>
