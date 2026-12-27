@@ -1,4 +1,5 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type DiscountType } from '@prisma/client';
+import { lineNetBeforeGlobalDiscount } from './invoice-snapshot-v2.js';
 import { presentPassThrough } from './invoice-pass-through.js';
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
@@ -40,6 +41,44 @@ function printedPrice(
   };
 }
 
+/**
+ * AUT-3341: a discount on the whole invoice is stored only as smaller line nets. The printed document shows the
+ * lines before it and the discount as its own amount, so the customer sees it.
+ */
+function printedLines<
+  T extends {
+    quantity: string;
+    unit_price: string;
+    net: string;
+    line_discount_type: InvoiceSnapshot['items'][number]['line_discount_type'];
+    line_discount_value: InvoiceSnapshot['items'][number]['line_discount_value'];
+  },
+>(items: T[]) {
+  const before = items.map((item) =>
+    lineNetBeforeGlobalDiscount({
+      quantity: new Prisma.Decimal(item.quantity),
+      unitPrice: new Prisma.Decimal(item.unit_price),
+      lineDiscountType: item.line_discount_type as DiscountType | null,
+      lineDiscountValue:
+        item.line_discount_value == null
+          ? null
+          : new Prisma.Decimal(item.line_discount_value),
+    }).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+  );
+  const discount = items.reduce(
+    (sum, item, index) => sum.add(before[index]).sub(item.net),
+    new Prisma.Decimal(0),
+  );
+  if (discount.lte(0)) return { items, globalDiscount: null };
+  return {
+    items: items.map((item, index) => ({
+      ...item,
+      net: before[index].toFixed(2),
+    })),
+    globalDiscount: discount.toFixed(2),
+  };
+}
+
 export type InvoiceRenderOptions = {
   /** AUT-4354: prints price and discount even if hidden. A hybrid e-invoice PDF must match its XML. */
   showDiscount?: boolean;
@@ -57,6 +96,8 @@ export function toRenderableInvoiceSnapshot(
 
   const localeFields = readDocumentSnapshotLocaleFields(snapshot);
 
+  const lines = printedLines(snapshot.items);
+
   return {
     id: invoiceId,
     invoice_number: invoiceNumber,
@@ -65,6 +106,9 @@ export function toRenderableInvoiceSnapshot(
     total_net: snapshot.total_net,
     total_tax: snapshot.total_tax,
     total_gross: snapshot.total_gross,
+    ...(lines.globalDiscount
+      ? { global_discount_amount: lines.globalDiscount }
+      : {}),
     ...(snapshot.rounding_amount
       ? { rounding_amount: snapshot.rounding_amount }
       : {}),
@@ -87,7 +131,7 @@ export function toRenderableInvoiceSnapshot(
       : {}),
     ...pickDocumentReferences(snapshot),
     vehicle: snapshot.vehicle,
-    items: snapshot.items.map((item) => ({
+    items: lines.items.map((item) => ({
       description: descriptionWithTaxReason(item.description, item.tax_reason),
       quantity: item.quantity,
       ...printedPrice(

@@ -71,6 +71,8 @@
     "quantityHeader": "Menge",
     "unitPriceHeader": "Einzelpreis",
     "totalHeader": "Gesamt",
+    "subtotalLabel": "Zwischensumme",
+    "globalDiscountLabel": "Rabatt auf die Rechnung",
     "netLabel": "Netto",
     "passThroughLabel": "Durchlaufende Posten (ohne USt)",
     "novaLabel": "NoVA (ohne USt)",

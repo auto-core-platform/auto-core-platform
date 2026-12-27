@@ -71,6 +71,8 @@
     "quantityHeader": "Qty",
     "unitPriceHeader": "Unit price",
     "totalHeader": "Total",
+    "subtotalLabel": "Subtotal",
+    "globalDiscountLabel": "Invoice discount",
     "netLabel": "Net",
     "passThroughLabel": "Paid in your name (no VAT)",
     "novaLabel": "NoVA (no VAT)",

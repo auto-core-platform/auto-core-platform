@@ -163,4 +163,16 @@ describe('saving a sales invoice draft (AUT-4354)', () => {
       response: { code: 'INVOICE_DISCOUNT_INVALID' },
     });
   });
+
+  it('keeps the discount entered on a new line that has its own price (AUT-3341)', async () => {
+    const typed = item({
+      priceSource: PriceSource.MANUAL,
+      lineDiscountType: DiscountType.PERCENTAGE,
+      lineDiscountValue: 10,
+    });
+    expect(await save([typed], [])).toEqual({
+      totalNet: '45.00',
+      lines: [expect.objectContaining({ discount: 10 })],
+    });
+  });
 });

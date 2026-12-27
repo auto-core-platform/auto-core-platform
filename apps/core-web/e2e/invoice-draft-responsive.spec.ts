@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures/test'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { AutoCorePage } from './pom/AutoCorePage'
 import { openInvoiceDraft } from './utils/invoice-draft'
 import { createMockInvoiceDraft } from './utils/mock-factories'
 
@@ -41,7 +42,7 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
     const { copy, problems } = await openInvoiceDraft(page, 'de')
     const lines = copy.invoiceEditor.lineItemsTable
 
-    for (const name of [lines.description, lines.qty, lines.price, lines.tax, lines.total]) {
+    for (const name of [lines.description, lines.qty, lines.price, lines.tax, lines.discount, lines.total]) {
       await expect(page.getByRole('columnheader', { name, exact: true })).toBeVisible()
     }
     await expectNoPageScroll(page)
@@ -65,6 +66,36 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('invoice-draft-line-sku-once-de-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('AUT-3341: WHEN a 10 % line discount is changed to 5 % and an invoice discount is set THEN the totals follow and nothing overflows at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const draft = createMockInvoiceDraft()
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${draft.id}`), (route) =>
+      route.request().method() === 'PATCH'
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+        : route.fallback(),
+    )
+    const { copy, problems } = await openInvoiceDraft(page, 'de', draft)
+    const lineDiscount = page.getByLabel(copy.invoiceEditor.lineItemsTable.discountAria.replace('{{index}}', '1'))
+
+    await lineDiscount.fill('10')
+    await expect(page.getByText(/€\s90,90/).first()).toBeVisible()
+    await lineDiscount.fill('5')
+    await expect(page.getByText(/€\s95,95/).first()).toBeVisible()
+    const invoiceDiscount = page.getByRole('textbox', { name: copy.invoiceEditor.globalDiscount.label })
+    await invoiceDiscount.fill('10')
+
+    await expect(page.getByTestId('invoice-discount-amount')).toContainText('17,6')
+    await expect(page.getByText(/€\s190,02/)).toBeVisible()
+    for (const field of [lineDiscount, invoiceDiscount]) {
+      const box = (await field.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.width).toBeGreaterThanOrEqual(44)
+    }
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach('invoice-draft-discounts-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN the draft has no lines at 390px THEN only the add button shows and nothing overflows', async ({ page }, testInfo) => {

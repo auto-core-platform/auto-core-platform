@@ -62714,6 +62714,19 @@
             "type": "string",
             "format": "date-time",
             "description": "`updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE."
+          },
+          "globalDiscountType": {
+            "nullable": true,
+            "description": "Discount on the whole invoice; null means none. Omitted keeps the stored one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "globalDiscountValue": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [

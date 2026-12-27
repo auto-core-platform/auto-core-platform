@@ -210,6 +210,8 @@
         "quantity": "Quantity in line {{position}} must be above 0",
         "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
+        "discount": "Discount in line {{position}} too high or invalid",
+        "globalDiscount": "Invoice discount too high or invalid",
         "totalNegative": "Total below 0 – use a credit note",
         "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
@@ -451,8 +453,20 @@
     }
   },
   "invoiceEditor": {
+    "discountErrors": {
+      "negative": "Not below 0",
+      "percent": "At most 100 %",
+      "amount": "At most {{max}}"
+    },
+    "globalDiscount": {
+      "label": "Invoice discount",
+      "typeAria": "Invoice discount type"
+    },
     "lineItemsTable": {
       "tableAria": "Line items",
+      "discount": "Discount",
+      "discountTypeAria": "Discount type line {{index}}",
+      "discountAria": "Discount line {{index}}",
       "description": "Item / description",
       "qty": "Qty",
       "price": "Price (€)",

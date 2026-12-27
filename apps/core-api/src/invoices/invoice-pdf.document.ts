@@ -492,6 +492,22 @@ function passThroughRows({ snapshot, copy, numbers }: Parts) {
   );
 }
 
+/** AUT-3341: what the discount on the whole invoice takes off, above the net amount. */
+function globalDiscountRows({ snapshot, copy, numbers }: Parts) {
+  const discount = snapshot.global_discount_amount;
+  if (!discount) return [];
+  const before = new Prisma.Decimal(netWithoutPassThrough(snapshot))
+    .add(discount)
+    .toFixed(2);
+  return [
+    field(copy.t('invoice.subtotalLabel'), numbers.formatAmount(before)),
+    field(
+      copy.t('invoice.globalDiscountLabel'),
+      numbers.formatAmount(`-${discount}`),
+    ),
+  ];
+}
+
 function taxCaseNoteBlocks(snapshot: Parts['snapshot']): TypstBlock[] {
   return snapshot.tax_case
     ? [
@@ -543,6 +559,7 @@ function totalsBlocks(parts: Parts): TypstBlock[] {
         {
           type: 'totals',
           rows: [
+            ...globalDiscountRows(parts),
             field(
               copy.t('invoice.netLabel'),
               numbers.formatAmount(netWithoutPassThrough(snapshot)),

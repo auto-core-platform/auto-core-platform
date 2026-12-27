@@ -643,4 +643,13 @@ describe('invoice document sections', () => {
     expect(text).toContain('Position 40');
     expect(text).not.toContain('Internal Group');
   });
+
+  it('prints the invoice discount above the net amount (AUT-3341)', () => {
+    const snapshot = createV2Snapshot();
+    snapshot.global_discount_amount = '20.00';
+
+    const text = invoiceText(snapshot);
+
+    expect(text).toMatch(/Zwischensumme: .*Rabatt auf die Rechnung: -.*20,00.*Netto:/);
+  });
 });

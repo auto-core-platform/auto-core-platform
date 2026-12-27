@@ -29,6 +29,8 @@ export type InvoiceSnapshot = {
   total_tax: string;
   total_gross: string;
   rounding_amount?: string;
+  /** AUT-3341: printed documents only; the net taken off by the discount on the whole invoice. */
+  global_discount_amount?: string;
   /** AUT-4354: the customer sees net unit prices only; e-invoice data keeps price and discount. */
   hide_parts_discount?: true;
   /** AUT-3330: mandatory wording of a tax-free or not taxable document. */

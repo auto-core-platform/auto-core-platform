@@ -60,11 +60,38 @@ describe('useInvoiceEditor line discount', () => {
     expect(hook.result.current.totals.subtotal).toBe(180)
   })
 
-  it('drops the discount of a free line once it is renamed', () => {
+  it('keeps the discount of a free line while it is renamed (AUT-3341)', () => {
     const hook = discounted()
     act(() => hook.result.current.updateItem(0, { description: 'Anderer Name' }))
-    expect(hook.result.current.items[0].line_discount_value).toBeNull()
-    expect(hook.result.current.totals.subtotal).toBe(100)
+    expect(hook.result.current.items[0].line_discount_value).toBe(10)
+    expect(hook.result.current.totals.subtotal).toBe(90)
+  })
+
+  it('takes the discount on the whole invoice off the net after the line discounts', () => {
+    const hook = discounted()
+    act(() => hook.result.current.setGlobalDiscount({ type: 'PERCENTAGE', value: 10 }))
+    expect(hook.result.current.totals).toMatchObject({ subtotal: 90, discountTotal: 9, net: 81, taxTotal: 16.2, total: 97.2 })
+    act(() => hook.result.current.setGlobalDiscount({ type: 'PERCENTAGE', value: '' }))
+    expect(hook.result.current.totals).toMatchObject({ discountTotal: 0, total: 108 })
+  })
+
+  it.each([
+    ['a line over 100 %', (e: ReturnType<typeof useInvoiceEditor>) => e.updateItem(0, { line_discount_value: 101 })],
+    ['a line amount over the line', (e: ReturnType<typeof useInvoiceEditor>) => e.updateItem(0, { line_discount_type: 'FLAT_AMOUNT', line_discount_value: 100.01 })],
+    ['an unreadable line discount', (e: ReturnType<typeof useInvoiceEditor>) => e.updateItem(0, { line_discount_value: Number.NaN })],
+    ['an invoice amount over the sum', (e: ReturnType<typeof useInvoiceEditor>) => e.setGlobalDiscount({ type: 'FLAT_AMOUNT', value: 90.01 })],
+    ['an invoice discount over 100 %', (e: ReturnType<typeof useInvoiceEditor>) => e.setGlobalDiscount({ type: 'PERCENTAGE', value: 101 })],
+  ])('is invalid with %s', (_case, change) => {
+    const hook = discounted()
+    act(() => change(hook.result.current))
+    expect(hook.result.current.isValid).toBe(false)
+  })
+
+  it('makes a group-priced line manual once its discount is changed', () => {
+    const hook = discounted()
+    act(() => hook.result.current.updateItem(0, { price_source: 'GROUP_RULE' }))
+    act(() => hook.result.current.updateItem(0, { line_discount_type: 'PERCENTAGE', line_discount_value: 5 }))
+    expect(hook.result.current.items[0]).toMatchObject({ price_source: 'MANUAL', line_discount_value: 5 })
   })
 })
 

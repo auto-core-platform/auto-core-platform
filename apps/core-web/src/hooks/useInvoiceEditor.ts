@@ -6,7 +6,8 @@ import type { Customer } from '../api/types'
 import type { DiscountType } from '@/api/types'
 import { dueBeforeInvoiceDate } from '@/lib/invoice-due-date'
 import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
-import { centsToMoney, computeMoneyTotals } from '@/lib/money'
+import { discountError, type DraftDiscount } from '@/lib/invoice-discount'
+import { centsToMoney, computeMoneyTotals, lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
 import { DEFAULT_INVOICE_TAX_RATES, invoiceLineHasError, invoiceTotalIsNegative } from '@/lib/invoice-line-validation'
 
 export interface InvoiceEditorItem {
@@ -22,7 +23,7 @@ export interface InvoiceEditorItem {
     tax_rate: number
     /** Read-only: price incl. VAT of a line agreed gross (AUT-3985); it goes when price or rate change. */
     gross_unit_price?: number | null
-    /** Read-only: the discount stored on the draft line (e.g. taken over from a sales order). */
+    /** The line discount (e.g. taken over from a sales order), editable since AUT-3341. */
     line_discount_type?: DiscountType | null
     line_discount_value?: number | string | null
     /** AUT-4354: set on a picked part so the server prices it; `MANUAL` once the price is typed over. */
@@ -45,10 +46,9 @@ export function invoiceEditorLineDiscount(item: InvoiceEditorItem): number {
     )
 }
 
-/** What the lines agreed incl. VAT add to net + VAT, rounded as the server saves it. */
-function grossPriceDifference(items: InvoiceEditorItem[]): number {
-    if (!items.some(item => item.gross_unit_price != null)) return 0
-    const totals = computeMoneyTotals(items.map(item => ({
+function toMoneyLine(item: InvoiceEditorItem) {
+    // A line with unreadable input counts as 0 until it is fixed.
+    return {
         id: item.tempId,
         quantity: item.quantity || 0,
         unitPrice: item.unit_price || 0,
@@ -56,8 +56,37 @@ function grossPriceDifference(items: InvoiceEditorItem[]): number {
         taxRate: item.tax_rate,
         discountType: item.line_discount_type,
         discountValue: parseDiscountValue(item.line_discount_value),
-    })))
-    return centsToMoney(totals.grossCents - totals.netCents - totals.taxCents)
+    }
+}
+
+/** The net of all lines after their own discounts: what the discount on the whole invoice is taken from. */
+function invoiceEditorSubtotal(items: InvoiceEditorItem[]): number {
+    return roundMoney(items.reduce((sum, item) => sum + roundMoney(lineNetBeforeGlobalDiscount(toMoneyLine(item))), 0))
+}
+
+/** Draft totals, rounded as the server saves them. */
+function draftTotals(items: InvoiceEditorItem[], discount: DraftDiscount | null) {
+    const totals = computeMoneyTotals(
+        items.map(toMoneyLine),
+        discount ? { type: discount.type, value: parseDiscountValue(discount.value) } : undefined,
+    )
+    const subtotal = invoiceEditorSubtotal(items)
+    const net = centsToMoney(totals.netCents)
+    return {
+        subtotal,
+        discountTotal: roundMoney(subtotal - net),
+        net,
+        taxTotal: centsToMoney(totals.taxCents),
+        total: centsToMoney(totals.grossCents),
+    }
+}
+
+/** True when the line or invoice discounts can be saved as typed. */
+function discountsValid(items: InvoiceEditorItem[], discount: DraftDiscount | null): boolean {
+    return (
+        items.every(i => !discountError(i.line_discount_type, i.line_discount_value, i.quantity * i.unit_price)) &&
+        !discountError(discount?.type, discount?.value, invoiceEditorSubtotal(items))
+    )
 }
 
 /** True when the server would no longer keep the line's price incl. VAT after this change. */
@@ -74,6 +103,7 @@ interface InvoiceDraftState {
     supplyDateTo: Date | null
     items: InvoiceEditorItem[]
     allowedTaxRates: readonly number[]
+    globalDiscount: DraftDiscount | null
 }
 
 function supplyRangeReversed(from: Date | null, to: Date | null): boolean {
@@ -88,7 +118,7 @@ function linesValid({ items, allowedTaxRates }: InvoiceDraftState): boolean {
 function isInvoiceDraftValid(draft: InvoiceDraftState): boolean {
     if (!draft.customer) return false
     // The issue day is today at the earliest; an empty due date is computed from it.
-    return !dueBeforeInvoiceDate(new Date(), draft.dueDate) && !supplyRangeReversed(draft.supplyDate, draft.supplyDateTo) && linesValid(draft)
+    return !dueBeforeInvoiceDate(new Date(), draft.dueDate) && !supplyRangeReversed(draft.supplyDate, draft.supplyDateTo) && linesValid(draft) && discountsValid(draft.items, draft.globalDiscount)
 }
 
 /** The price group's or price list's offer on a line, if it has one. */
@@ -113,18 +143,20 @@ function priceEdit(current: InvoiceEditorItem, updates: Partial<InvoiceEditorIte
     return offered ? { ...manual, ...NO_DISCOUNT, offered } : manual
 }
 
+/** AUT-3341: a changed discount is the user's own, so a group-priced line keeps it as a manual one. */
+function discountEdit(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): Partial<InvoiceEditorItem> {
+    if (!current.price_source || updates.price_source !== undefined) return {}
+    if (invoiceEditorLineDiscount({ ...current, ...updates }) === invoiceEditorLineDiscount(current)) return {}
+    if (updates.line_discount_value === undefined && updates.line_discount_type === undefined) return {}
+    return { price_source: 'MANUAL', price_note: undefined, offered: undefined }
+}
+
 function editedItem(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): InvoiceEditorItem {
-    // The server keeps a stored discount only while the line is matched again; a renamed free
-    // line is stored without it, so the editor stops showing it.
-    const loseDiscount =
-        !current.catalog_item_id &&
-        updates.description !== undefined &&
-        updates.description !== current.description
     return {
         ...current,
         ...updates,
         ...priceEdit(current, updates),
-        ...(loseDiscount ? NO_DISCOUNT : {}),
+        ...discountEdit(current, updates),
         ...(losesGrossPrice(current, updates) ? { gross_unit_price: null } : {}),
     }
 }
@@ -145,25 +177,11 @@ export function useInvoiceEditor() {
     const [supplyDateTo, setSupplyDateTo] = useState<Date | null>(null)
     const [items, setItems] = useState<InvoiceEditorItem[]>([])
     const [allowedTaxRates, setAllowedTaxRates] = useState<readonly number[]>(DEFAULT_INVOICE_TAX_RATES)
+    /** Null while the draft never had a discount on the whole invoice: then none is sent. */
+    const [globalDiscount, setGlobalDiscount] = useState<DraftDiscount | null>(null)
 
-    const totals = useMemo(() => {
-        let subtotal = 0
-        let taxTotal = 0
-
-        items.forEach(item => {
-            // A line with unreadable input counts as 0 until it is fixed.
-            const lineTotal = (item.quantity * item.unit_price || 0) - invoiceEditorLineDiscount(item)
-            const lineTax = lineTotal * (item.tax_rate / 100)
-            subtotal += lineTotal
-            taxTotal += lineTax
-        })
-
-        return {
-            subtotal,
-            taxTotal,
-            total: subtotal + taxTotal + grossPriceDifference(items)
-        }
-    }, [items])
+    const totals = useMemo(() => draftTotals(items, globalDiscount), [items, globalDiscount])
+    const discountBase = useMemo(() => invoiceEditorSubtotal(items), [items])
 
     const addItem = () => {
         setItems(prev => [
@@ -208,7 +226,9 @@ export function useInvoiceEditor() {
         supplyDateTo: Date | null
         items: InvoiceEditorItem[]
         allowedTaxRates?: readonly number[]
+        globalDiscount?: DraftDiscount | null
     }) => {
+        setGlobalDiscount(snapshot.globalDiscount ?? null)
         if (snapshot.allowedTaxRates?.length) setAllowedTaxRates(snapshot.allowedTaxRates)
         setCustomer(snapshot.customer)
         setDueDateState(snapshot.dueDate)
@@ -219,8 +239,8 @@ export function useInvoiceEditor() {
     }, [])
 
     const isValid = useMemo(
-        () => isInvoiceDraftValid({ customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates }),
-        [customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates],
+        () => isInvoiceDraftValid({ customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates, globalDiscount }),
+        [customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates, globalDiscount],
     )
 
     return {
@@ -240,6 +260,9 @@ export function useInvoiceEditor() {
         removeItem,
         restoreItem,
         hydrateFromSnapshot,
+        globalDiscount,
+        setGlobalDiscount,
+        discountBase,
         totals,
         isValid
     }

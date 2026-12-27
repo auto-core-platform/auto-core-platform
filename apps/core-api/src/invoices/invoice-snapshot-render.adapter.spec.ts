@@ -302,4 +302,35 @@ describe('toRenderableInvoiceSnapshot', () => {
       expect(JSON.stringify(blocks).replace(/\u00a0/g, ' ')).toMatch(expected);
     },
   );
+
+  it('prints the lines before the invoice discount and the discount as its own amount (AUT-3341)', () => {
+    const discounted = {
+      ...v2Snapshot,
+      items: [{ ...v2Snapshot.items[0], net: '90.00' }],
+      total_net: '90.00',
+    };
+    const renderable = toRenderableInvoiceSnapshot(discounted, 'RE-1', 'inv-1');
+
+    expect(renderable?.global_discount_amount).toBe('10.00');
+    expect(renderable?.items[0].line_total).toBe('100.00');
+    expect(renderable?.total_net).toBe('90.00');
+  });
+
+  it('adds no invoice discount to an invoice with only a line discount (AUT-3341)', () => {
+    const lineOnly = {
+      ...v2Snapshot,
+      items: [
+        {
+          ...v2Snapshot.items[0],
+          line_discount_type: 'PERCENTAGE',
+          line_discount_value: '10.00',
+          net: '90.00',
+        },
+      ],
+    };
+    const renderable = toRenderableInvoiceSnapshot(lineOnly, 'RE-1', 'inv-1');
+
+    expect(renderable).not.toHaveProperty('global_discount_amount');
+    expect(renderable?.items[0].line_total).toBe('90.00');
+  });
 });
