@@ -158,6 +158,15 @@ describe('billTotals (AUT-3273)', () => {
     expect(billTotals(saved, [{ ...typed, taxRate: 10 }])?.grandTotal).toBe(88)
     expect(billTotals(saved, [])).toBeNull()
   })
+
+  it.each([
+    ['a missing price', { unitCost: 0 }],
+    ['an unreadable price', { unitCost: 0, unitCostText: '12,3x' }],
+    ['an unreadable quantity', { quantity: 0, quantityText: '1x' }],
+  ])('WHEN a line has %s THEN the saved totals stay and a new bill shows none', (_case, broken) => {
+    expect(billTotals(saved, [{ ...typed, ...broken }])?.grandTotal).toBe(96.01)
+    expect(billTotals(undefined, [{ ...typed, ...broken }])).toBeNull()
+  })
 })
 
 describe('serverBillTotals', () => {

@@ -2,7 +2,7 @@ import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem }
 import { generateId } from '@/lib/id'
 import { formatNumber } from '@/lib/format'
 import { parseEuroInput } from '@/lib/euro-input'
-import { grossCents, netCents } from './bill-line-signs'
+import { grossCents, lineQuantityIssue, netCents } from './bill-line-signs'
 import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
@@ -130,15 +130,20 @@ const amountKey = (lines: BillLine[]) =>
     .sort()
     .join()
 
+/** A line with a missing or unreadable price or quantity cannot be saved, so it has no amount yet. */
+const hasOpenAmount = (lines: BillLine[]) =>
+  hasUnreadableAmount('', lines) || hasMissingUnitCost(lines) || lines.some((line) => lineQuantityIssue(line) !== null)
+
 /**
  * Totals on screen (AUT-3273): the server's once it has stored these amounts, until then the browser's
- * own. Null while there is neither a line nor a saved total.
+ * own. With an open amount the saved totals stay. Null while there is nothing to show.
  */
 export function billTotals(
   saved: { total_amount?: string | null; lines?: PurchaseInvoiceLine[] } | null | undefined,
   lines: BillLine[],
 ): BillTotals | null {
   const server = serverBillTotals(saved)
+  if (hasOpenAmount(lines)) return server
   if (server && amountKey(mapInvoiceLinesToBillLines(saved?.lines ?? [])) === amountKey(lines)) return server
   return lines.length > 0 ? localBillTotals(lines) : null
 }
