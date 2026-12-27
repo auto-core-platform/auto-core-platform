@@ -257,6 +257,8 @@ export async function customerIdsWithOverdueInvoice(
     where: {
       tenant_id: tenantId,
       customer_id: { in: [...customerIds] },
+      // AUT-3368: unpaid counter sales are not a debt of the walk-in customer.
+      customer: { is_walk_in: false },
       status: { in: OPEN_INVOICE_STATUSES },
       due_date: { lt: viennaMidnightUtc(today) },
     },

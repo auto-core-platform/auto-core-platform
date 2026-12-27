@@ -6,24 +6,26 @@ import {
   RATE_TRANSACTION_OPTIONS,
   writeRates,
 } from './labor-rate-write.js';
+import { findLaborOperationMatches } from './labor-operation-match.js';
 
-export function bulkRateWhere(
+export async function bulkRateWhere(
+  prisma: PrismaService,
   tenantId: string,
   filter: { categoryId?: string; search?: string },
-): Prisma.LaborOperationWhereInput {
-  return {
+) {
+  const where = {
     tenant_id: tenantId,
     is_active: true,
     ...(filter.categoryId ? { category_id: filter.categoryId } : {}),
-    ...(filter.search
-      ? {
-          OR: [
-            { code: { contains: filter.search, mode: 'insensitive' } },
-            { description: { contains: filter.search, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
   };
+  const search = filter.search?.trim();
+  if (!search) return where;
+  // The same matches the list shows for this search (AUT-3452).
+  const matches = await findLaborOperationMatches(prisma, {
+    where,
+    query: search,
+  });
+  return { ...where, id: { in: matches.map((match) => match.id) } };
 }
 
 /** With a search, only the categories of the matched work values are part of the change. */

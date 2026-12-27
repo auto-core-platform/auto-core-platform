@@ -1,5 +1,6 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { LegalEntity } from '@prisma/client';
+import { STATUTORY_SMALL_AMOUNT_LIMITS } from '../invoices/small-amount-invoice.js';
 import type { UpdateLegalEntityDto } from './dto/site.dto.js';
 import type { buildLegalEntitySellerUpdateData } from './legal-entity-seller.validation.js';
 
@@ -51,6 +52,8 @@ export function buildLegalEntityProfileUpdateData(
     data.loaner_driver_retention_months = dto.loanerDriverRetentionMonths;
   }
 
+  applySmallAmountLimit(data, existing, dto);
+
   if (dto.rksvMode !== undefined) {
     data.rksv_mode = dto.rksvMode;
   }
@@ -100,4 +103,23 @@ function applyShopSuppliesUpdate(
     data.shop_supplies_revenue_group =
       dto.shopSuppliesRevenueGroup?.trim() || null;
   }
+}
+
+/** AUT-3368: the business may lower the statutory small-amount limit, never raise it. */
+function applySmallAmountLimit(
+  data: Record<string, unknown>,
+  existing: LegalEntity,
+  dto: UpdateLegalEntityDto,
+): void {
+  const limit = dto.smallAmountInvoiceLimit;
+  if (limit === undefined) return;
+  const statutory = STATUTORY_SMALL_AMOUNT_LIMITS[existing.country_iso];
+  if (limit !== null && limit > Number(statutory)) {
+    throw new UnprocessableEntityException({
+      code: 'SMALL_AMOUNT_LIMIT_TOO_HIGH',
+      message: `The limit can be at most ${statutory}.`,
+      params: { limit: statutory, currency: 'EUR' },
+    });
+  }
+  data.small_amount_invoice_limit = limit;
 }

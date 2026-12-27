@@ -40,6 +40,8 @@ vi.mock('@/api/purchase-order-history', () => ({
 }))
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
+const deliveryTargetsMock = vi.hoisted(() => ({ data: undefined as unknown }))
+vi.mock('@/api/purchase-deliveries', () => ({ useDeliveryTargets: () => ({ data: deliveryTargetsMock.data }) }))
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>(
@@ -61,6 +63,7 @@ vi.mock('sonner', () => ({
 
 beforeEach(() => {
   asMock(purchaseOrderApi.useUpdatePODeliveryDate).mockReturnValue({ mutate: vi.fn(), isPending: false })
+  deliveryTargetsMock.data = undefined
 })
 
 const draftPurchaseOrder = {
@@ -1627,6 +1630,150 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(receiveMutate).not.toHaveBeenCalled()
     })
 
+    describe('AUT-3300: scan or search a part', () => {
+      beforeEach(() => {
+        setPo({
+          ...draftPurchaseOrder,
+          status: 'PARTIAL',
+          items: [
+            {
+              id: 'item-1',
+              catalog_item_id: 'catalog-1',
+              catalog_item: { sku: 'BRK-001', name: 'Brake pads', ean: '4006633000017' },
+              quantity: 5,
+              quantity_received: 0,
+              unit_cost: '10.00',
+            },
+            {
+              id: 'item-2',
+              catalog_item_id: 'catalog-2',
+              catalog_item: { sku: '04E-115 561', name: 'Oil filter' },
+              quantity: 2,
+              quantity_received: 0,
+              unit_cost: '4.00',
+            },
+          ],
+        })
+      })
+
+      const scanField = (dialog: ReturnType<typeof openDialog>) =>
+        dialog.getByRole('textbox', { name: detail.receiveDialog.scanLabel })
+      const scan = (dialog: ReturnType<typeof openDialog>, code: string) => {
+        fireEvent.change(scanField(dialog), { target: { value: code } })
+        fireEvent.keyDown(scanField(dialog), { key: 'Enter' })
+      }
+      const quantityOf = (dialog: ReturnType<typeof openDialog>, sku: string) =>
+        dialog.getByRole('textbox', { name: new RegExp(`Empfangsmenge ${sku}`) })
+
+      it('WHEN the dialog opens THEN the cursor is in the scan field', () => {
+        const dialog = openDialog()
+        expect(scanField(dialog)).toHaveFocus()
+      })
+
+      it('WHEN a part number is scanned twice THEN that line counts to 2 and the field is empty again', () => {
+        const dialog = openDialog()
+        scan(dialog, 'BRK-001')
+        scan(dialog, 'brk001')
+        expect(quantityOf(dialog, 'BRK-001')).toHaveValue('2')
+        expect(quantityOf(dialog, '04E-115 561')).toHaveValue('')
+        expect(scanField(dialog)).toHaveValue('')
+        expect(scanField(dialog)).toHaveFocus()
+        expect(dialog.getByTestId('receive-scan-message')).toHaveTextContent('BRK-001: 2')
+      })
+
+      it('WHEN an EAN is scanned THEN the line of that part counts 1 up', () => {
+        const dialog = openDialog()
+        scan(dialog, '4006633000017')
+        expect(quantityOf(dialog, 'BRK-001')).toHaveValue('1')
+      })
+
+      it('WHEN a scan counts past the open quantity THEN the over-delivery choice appears', () => {
+        const dialog = openDialog()
+        for (let i = 0; i < 3; i += 1) scan(dialog, '04E115561')
+        expect(dialog.getByTestId('over-delivery-item-2')).toBeInTheDocument()
+      })
+
+      it('WHEN an unknown code is scanned THEN it is named and no quantity changes', () => {
+        const dialog = openDialog()
+        scan(dialog, '9999999999999')
+        expect(dialog.getByRole('alert')).toHaveTextContent('Nicht gefunden: 9999999999999')
+        expect(quantityOf(dialog, 'BRK-001')).toHaveValue('')
+      })
+
+      it('WHEN the code is only part of another part number THEN it is named and the next scan replaces it', () => {
+        const dialog = openDialog()
+        scan(dialog, 'BRK-00')
+        expect(dialog.getByRole('alert')).toHaveTextContent('Nicht gefunden: BRK-00')
+        const field = scanField(dialog) as HTMLInputElement
+        // The typed search keeps its filter; the selected text is what the next scan overwrites.
+        expect(field).toHaveValue('BRK-00')
+        expect([field.selectionStart, field.selectionEnd]).toEqual([0, 'BRK-00'.length])
+        scan(dialog, 'BRK-001')
+        expect(quantityOf(dialog, 'BRK-001')).toHaveValue('1')
+        expect(field).toHaveValue('')
+      })
+
+      it('WHEN 1 of 2 scanned units is damaged THEN 1 is booked and 1 is complained', () => {
+        const dialog = openDialog()
+        scan(dialog, 'BRK-001')
+        scan(dialog, 'BRK-001')
+        const text = deFinance.supplierReturns.receive
+        fireEvent.click(dialog.getByRole('button', { name: text.complainNamed.replace('{{item}}', 'BRK-001') }))
+        fireEvent.change(dialog.getByLabelText(text.quantityNamed.replace('{{item}}', 'BRK-001')), { target: { value: '1' } })
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+        expect(receiveMutate.mock.calls[0][0]).toMatchObject({
+          items: [{ itemId: 'item-1', quantity: 1 }],
+          complaints: [{ itemId: 'item-1', quantity: 1, reason: 'DAMAGED' }],
+        })
+      })
+
+      it('WHEN a fully received part is scanned THEN the dialog says it is complete', () => {
+        setPo({
+          ...draftPurchaseOrder,
+          status: 'PARTIAL',
+          items: [
+            { id: 'done', catalog_item_id: 'c', catalog_item: { sku: 'DONE-1', name: 'Done' }, quantity: 1, quantity_received: 1, unit_cost: '1.00' },
+            { id: 'open', catalog_item_id: 'd', catalog_item: { sku: 'OPEN-1', name: 'Open' }, quantity: 1, quantity_received: 0, unit_cost: '1.00' },
+          ],
+        })
+        const dialog = openDialog()
+        scan(dialog, 'DONE-1')
+        expect(dialog.getByRole('alert')).toHaveTextContent('DONE-1: schon vollständig')
+      })
+
+      it('WHEN the lines are searched THEN only matches show and entered quantities stay', () => {
+        const dialog = openDialog()
+        fireEvent.change(quantityOf(dialog, '04E-115 561'), { target: { value: '2' } })
+        fireEvent.change(scanField(dialog), { target: { value: 'brake' } })
+        expect(dialog.queryByText('04E-115 561')).not.toBeInTheDocument()
+        expect(dialog.getByText('BRK-001')).toBeInTheDocument()
+        fireEvent.change(scanField(dialog), { target: { value: 'nothing' } })
+        expect(dialog.getByText(detail.receiveDialog.noMatch)).toBeInTheDocument()
+        fireEvent.change(scanField(dialog), { target: { value: '' } })
+        expect(quantityOf(dialog, '04E-115 561')).toHaveValue('2')
+      })
+
+      it('WHEN parts have a default bin THEN the line names it and the receipt books there', () => {
+        setLocations([warehouse('wh-parts', 'WH-VIE-01', 'Teilelager')])
+        deliveryTargetsMock.data = {
+          warehouses: [{ warehouseId: 'wh-parts', generalBinCode: 'WH-VIE-01-GEN' }],
+          bins: [{ catalogItemId: 'catalog-1', warehouseId: 'wh-parts', locationId: 'bin-a01', code: 'A-01-03' }],
+        }
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        const targets = dialog.getAllByTestId('receive-target')
+        expect(targets[0]).toHaveTextContent('→ Fach A-01-03 · Teilelager')
+        expect(targets[1]).toHaveTextContent('→ Fach WH-VIE-01-GEN · Teilelager')
+        scan(dialog, 'BRK-001')
+        scan(dialog, '04E115561')
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+        expect(receiveMutate.mock.calls[0][0].items).toEqual([
+          { itemId: 'item-1', quantity: 1, locationId: 'bin-a01' },
+          { itemId: 'item-2', quantity: 1 },
+        ])
+      })
+    })
+
     it('submits the positive quantities, shows a success toast and closes on success', () => {
       succeedWith(receiveMutate)
       const dialog = openDialog()
@@ -1735,7 +1882,7 @@ describe('PurchaseOrderDetail behavior', () => {
         renderPage()
         fireEvent.click(screen.getByRole('button', { name: language === 'de' ? deFinance.actions.receiveGoods : enFinance.actions.receiveGoods }))
         const dialog = within(screen.getByRole('dialog'))
-        fireEvent.change(dialog.getAllByRole('textbox')[0], { target: { value: '1' } })
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge|quantity/i }), { target: { value: '1' } })
 
         const texts = language === 'de' ? deFinance : enFinance
         expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(texts.purchaseOrders.detail.receiveDialog.offlineQueued)

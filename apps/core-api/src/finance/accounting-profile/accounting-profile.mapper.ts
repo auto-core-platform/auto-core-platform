@@ -5,6 +5,10 @@ import {
   type CoreCategoryNeeds,
   computeAccountingProfileReadiness,
 } from './accounting-profile-readiness.js';
+import {
+  buildIssuanceCategories,
+  findUnmappedTaxRates,
+} from './accounting-profile-issuance.js';
 import { isAccountingExportReleased } from './accounting-export-release.js';
 import { computeExportGapFields } from './accounting-profile-export-gaps.js';
 import { isDatevProfileCode } from './accounting-profile.codes.js';
@@ -43,6 +47,7 @@ export type AccountingProfileResponse = {
     missing_fields: string[];
     unmapped_categories: string[];
   };
+  issuance_unmapped_tax_rates: string[];
 };
 
 function parseMappingRules(value: unknown): AccountingMappingRule[] {
@@ -130,5 +135,15 @@ export function toAccountingProfileResponse(
       missing_fields: readiness.missingFields,
       unmapped_categories: readiness.unmappedCategories,
     },
+    issuance_unmapped_tax_rates: findUnmappedTaxRates(
+      profile,
+      countryIso,
+      buildIssuanceCategories(
+        countryIso,
+        revenueGroups,
+        [...new Set(defaultRevenueGroupIds)],
+        core ?? { countryIso, hasCoreParts: false },
+      ),
+    ),
   };
 }

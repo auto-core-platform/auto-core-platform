@@ -28,6 +28,12 @@ import {
   resolveAwMinutes,
 } from './labor-aw-hours.js';
 import { rethrowAsConflict } from './labor-shared.helpers.js';
+import {
+  findLaborOperationMatches,
+  inIdOrder,
+  pinExactCode,
+  rankByRelevance,
+} from './labor-operation-match.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { siteDay } from '../common/i18n/vienna-date-time.js';
 import { planBulkRate } from './labor-bulk-rate.helpers.js';
@@ -109,29 +115,21 @@ export class LaborService {
       makeBrandId ?? workshopOrder.vehicle.make_brand_id,
     );
 
-    const laborWhere: Prisma.LaborOperationWhereInput = {
-      tenant_id: tenantId,
-      is_active: true,
-      ...(makeWhere ? { AND: [makeWhere] } : {}),
-      OR: [
-        {
-          code: {
-            contains: trimmedQuery,
-            mode: 'insensitive',
-          },
+    const matches = rankByRelevance(
+      await findLaborOperationMatches(this.prisma, {
+        where: {
+          tenant_id: tenantId,
+          is_active: true,
+          ...(makeWhere ? { AND: [makeWhere] } : {}),
         },
-        {
-          description: {
-            contains: trimmedQuery,
-            mode: 'insensitive',
-          },
-        },
-      ],
-    };
-
-    const [laborOperations, total] = await Promise.all([
-      this.prisma.laborOperation.findMany({
-        where: laborWhere,
+        query: trimmedQuery,
+      }),
+    );
+    const ids = matches.slice(0, SEARCH_LIMIT).map((match) => match.id);
+    const laborOperations = inIdOrder(
+      ids,
+      await this.prisma.laborOperation.findMany({
+        where: { tenant_id: tenantId, id: { in: ids } },
         select: {
           id: true,
           code: true,
@@ -141,13 +139,8 @@ export class LaborService {
           fixed_price_net: true,
           category: { select: { name: true } },
         },
-        orderBy: [{ code: 'asc' }],
-        take: SEARCH_LIMIT,
       }),
-      this.prisma.laborOperation.count({
-        where: laborWhere,
-      }),
-    ]);
+    );
 
     const awMinutes = await loadTenantAwMinutes(this.prisma, tenantId);
 
@@ -163,7 +156,7 @@ export class LaborService {
         categoryName: operation.category?.name ?? null,
       })),
       meta: {
-        total,
+        total: matches.length,
         limit: SEARCH_LIMIT,
       },
     };
@@ -227,13 +220,6 @@ export class LaborService {
 
     const where: Prisma.LaborOperationWhereInput = { tenant_id: tenantId };
 
-    if (search) {
-      where.OR = [
-        { code: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-      ];
-    }
-
     if (categoryId !== undefined) {
       where.category_id = categoryId;
     }
@@ -265,19 +251,13 @@ export class LaborService {
     const safeLimit = Math.min(100, Math.max(1, limit));
     const skip = (safePage - 1) * safeLimit;
 
-    const [data, total] = await Promise.all([
-      this.prisma.laborOperation.findMany({
-        where,
-        include: {
-          category: { select: { id: true, name: true } },
-          fitments: true,
-        },
-        orderBy: withIdTieBreak(orderBy),
-        skip,
-        take: safeLimit,
-      }),
-      this.prisma.laborOperation.count({ where }),
-    ]);
+    const { data, total } = await this.findPage(
+      { ...where, tenant_id: tenantId },
+      search?.trim(),
+      withIdTieBreak(orderBy),
+      skip,
+      safeLimit,
+    );
 
     return {
       data: data.map((op) => this.mapLaborOperation(op)),
@@ -288,6 +268,46 @@ export class LaborService {
         totalPages: Math.max(1, Math.ceil(total / safeLimit)),
       },
     };
+  }
+
+  /** With a search term the matches are paged in memory, the exact code on top. */
+  private async findPage(
+    where: Prisma.LaborOperationWhereInput & { tenant_id: string },
+    search: string | undefined,
+    orderBy: Prisma.LaborOperationOrderByWithRelationInput[],
+    skip: number,
+    take: number,
+  ) {
+    const include = {
+      category: { select: { id: true, name: true } },
+      fitments: true,
+    } as const;
+    if (!search) {
+      const [data, total] = await Promise.all([
+        this.prisma.laborOperation.findMany({
+          where,
+          include,
+          orderBy,
+          skip,
+          take,
+        }),
+        this.prisma.laborOperation.count({ where }),
+      ]);
+      return { data, total };
+    }
+    const matches = pinExactCode(
+      await findLaborOperationMatches(this.prisma, {
+        where,
+        query: search,
+        orderBy,
+      }),
+    );
+    const ids = matches.slice(skip, skip + take).map((match) => match.id);
+    const rows = await this.prisma.laborOperation.findMany({
+      where: { tenant_id: where.tenant_id, id: { in: ids } },
+      include,
+    });
+    return { data: inIdOrder(ids, rows), total: matches.length };
   }
 
   async findOne(id: string) {
@@ -596,7 +616,7 @@ export class LaborService {
     if (validFrom < today) {
       throw new BadRequestException({ code: 'LABOR_BULK_RATE_DATE_PAST' });
     }
-    const where = bulkRateWhere(tenantId, dto);
+    const where = await bulkRateWhere(this.prisma, tenantId, dto);
     const count = await this.prisma.laborOperation.count({ where });
     // AUT-4352: a fixed price is not derived from the rate, so those operations are left alone.
     const operations = await this.prisma.laborOperation.findMany({

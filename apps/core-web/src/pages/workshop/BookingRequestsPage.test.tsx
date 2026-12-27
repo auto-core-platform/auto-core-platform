@@ -53,6 +53,7 @@ const request: BookingRequestItem = {
   bayName: 'Bay 1',
   slotStartAt: '2026-12-10T09:00:00.000Z',
   slotEndAt: '2026-12-10T10:00:00.000Z',
+  workMinutes: 60,
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
   customerStatus: 'MATCHED',
   vehicleStatus: 'KNOWN',

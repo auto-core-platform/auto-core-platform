@@ -959,6 +959,7 @@ describe('customer provider phonetic search (AUT-1250)', () => {
       );
     expect(phoneticCall.where).toEqual({
       tenant_id: expect.any(String),
+      is_walk_in: false,
       AND: [{ phonetic_codes: { has: '67' } }],
     });
   });

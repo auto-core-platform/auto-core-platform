@@ -164,6 +164,9 @@ test.describe('Settings repeated OK-state badges (AUT-952)', () => {
       await mockCommonSettingsApi(page)
       await mockEmptyLaborLists(page)
       await page.route(AutoCorePage.apiRouteMatcher(/\/api\/legal-entities\/[^/]+\/document-branding$/), (route) => route.fulfill(json(documentBranding)))
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/legal-entities\/[^/]+\/accounting-profile$/), (route) =>
+        route.fulfill(json(createMockAccountingProfile({ issuance_unmapped_tax_rates: [], mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] } }))),
+      )
       await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/memberships'), (route) => route.fulfill(json([])))
       await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
         await route.fulfill(json([createMockLegalEntity({ is_active: true, seller_readiness: { is_ready: true, missing_fields: [] } })]))

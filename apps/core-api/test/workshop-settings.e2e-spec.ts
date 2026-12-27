@@ -509,11 +509,11 @@ describe('Workshop settings and holidays (e2e)', () => {
     openHolidaysOk([
       {
         id: 'oh-neujahr',
-        startDate: `${currentYear}-01-01`,
-        endDate: `${currentYear}-01-01`,
+        startDate: `${currentYear + 1}-05-01`,
+        endDate: `${currentYear + 1}-05-01`,
         type: 'Public',
         nationwide: true,
-        name: [{ language: 'DE', text: 'Neujahr' }],
+        name: [{ language: 'DE', text: 'Staatsfeiertag' }],
       },
       {
         id: 'oh-next',
@@ -548,8 +548,8 @@ describe('Workshop settings and holidays (e2e)', () => {
     expect(list.body.data).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          name: 'Neujahr',
-          observedOn: `${currentYear}-01-01`,
+          name: 'Staatsfeiertag',
+          observedOn: `${currentYear + 1}-05-01`,
           source: 'IMPORTED',
         }),
         expect.objectContaining({
@@ -558,6 +558,59 @@ describe('Workshop settings and holidays (e2e)', () => {
         }),
       ]),
     );
+  });
+
+  it('POST /holidays/import replaces imported days after a country change and keeps deletions (AUT-3436)', async () => {
+    const tenant = await createTestTenant(basePrisma, 'workshop-country');
+    const token = createTestAuthToken(app.get(AuthService), tenant);
+    const year = new Date().getUTCFullYear() + 1;
+    const day = (monthDay: string) => ({
+      id: `oh-${monthDay}`,
+      startDate: `${year}-${monthDay}`,
+      endDate: `${year}-${monthDay}`,
+      type: 'Public',
+      nationwide: true,
+      name: [{ language: 'DE', text: monthDay }],
+    });
+    const runImport = async (...monthDays: string[]) => {
+      openHolidaysOk(monthDays.map(day));
+      const response = await request(app.getHttpServer())
+        .post('/api/workshop/holidays/import')
+        .set('Authorization', `Bearer ${token}`)
+        .send({})
+        .expect(201);
+      return response.body as {
+        imported: number;
+        removed: number;
+        skipped: number;
+      };
+    };
+    const list = async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/workshop/holidays')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      return response.body.data as { id: string; observedOn: string }[];
+    };
+
+    await runImport('10-26', '12-08', '12-25');
+    const changed = await runImport('10-03', '12-08', '12-25');
+    expect(changed).toMatchObject({ imported: 1, removed: 1, skipped: 0 });
+
+    const conception = (await list()).find(
+      (row) => row.observedOn === `${year}-12-08`,
+    );
+    await request(app.getHttpServer())
+      .delete(`/api/workshop/holidays/${conception!.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const again = await runImport('10-03', '12-08', '12-25');
+    expect(again).toMatchObject({ imported: 0, removed: 0, skipped: 1 });
+    expect((await list()).map((row) => row.observedOn)).toEqual([
+      `${year}-10-03`,
+      `${year}-12-25`,
+    ]);
   });
 
   it('POST /holidays/import re-charges existing vacation, audits it and reports the count', async () => {
@@ -645,12 +698,13 @@ describe('Workshop settings and holidays (e2e)', () => {
   });
 
   it('POST /holidays/import is idempotent and refreshes imported rows', async () => {
-    const currentYear = new Date().getFullYear();
+    // Next year: an import leaves past days alone (AUT-3436).
+    const nextYear = new Date().getUTCFullYear() + 1;
     openHolidaysOk([
       {
         id: 'oh-idempotent',
-        startDate: `${currentYear}-05-01`,
-        endDate: `${currentYear}-05-01`,
+        startDate: `${nextYear}-05-02`,
+        endDate: `${nextYear}-05-02`,
         type: 'Public',
         nationwide: true,
         name: [{ language: 'DE', text: 'Staatsfeiertag' }],
@@ -668,8 +722,8 @@ describe('Workshop settings and holidays (e2e)', () => {
     openHolidaysOk([
       {
         id: 'oh-idempotent',
-        startDate: `${currentYear}-05-01`,
-        endDate: `${currentYear}-05-01`,
+        startDate: `${nextYear}-05-02`,
+        endDate: `${nextYear}-05-02`,
         type: 'Public',
         nationwide: true,
         name: [{ language: 'DE', text: 'Staatsfeiertag (updated)' }],
@@ -682,13 +736,13 @@ describe('Workshop settings and holidays (e2e)', () => {
       .send({})
       .expect(201);
 
-    expect(second.body.imported).toBe(1);
+    expect(second.body.imported).toBe(0);
     expect(second.body.skipped).toBe(0);
 
     const rows = await prisma.workshopHoliday.findMany({
       where: {
         tenant_id: tenantId,
-        observed_on: new Date(`${currentYear}-05-01T00:00:00.000Z`),
+        observed_on: new Date(`${nextYear}-05-02T00:00:00.000Z`),
       },
     });
     expect(rows).toHaveLength(1);
@@ -696,13 +750,14 @@ describe('Workshop settings and holidays (e2e)', () => {
   });
 
   it('POST /holidays/import skips dates that collide with MANUAL holidays', async () => {
-    const currentYear = new Date().getFullYear();
+    // Next year: an import leaves past days alone (AUT-3436).
+    const nextYear = new Date().getUTCFullYear() + 1;
     await request(app.getHttpServer())
       .post('/api/workshop/holidays')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
         name: 'Betriebsurlaub',
-        observedOn: `${currentYear}-12-24`,
+        observedOn: `${nextYear}-12-24`,
         isClosed: true,
       })
       .expect(201);
@@ -710,16 +765,16 @@ describe('Workshop settings and holidays (e2e)', () => {
     openHolidaysOk([
       {
         id: 'oh-neujahr',
-        startDate: `${currentYear}-01-01`,
-        endDate: `${currentYear}-01-01`,
+        startDate: `${nextYear}-01-01`,
+        endDate: `${nextYear}-01-01`,
         type: 'Public',
         nationwide: true,
         name: [{ language: 'DE', text: 'Neujahr' }],
       },
       {
         id: 'oh-xmas-eve',
-        startDate: `${currentYear}-12-24`,
-        endDate: `${currentYear}-12-24`,
+        startDate: `${nextYear}-12-24`,
+        endDate: `${nextYear}-12-24`,
         type: 'Public',
         nationwide: true,
         name: [{ language: 'DE', text: 'Heiliger Abend' }],
@@ -738,7 +793,7 @@ describe('Workshop settings and holidays (e2e)', () => {
     const manual = await prisma.workshopHoliday.findFirst({
       where: {
         tenant_id: tenantId,
-        observed_on: new Date(`${currentYear}-12-24T00:00:00.000Z`),
+        observed_on: new Date(`${nextYear}-12-24T00:00:00.000Z`),
       },
     });
     expect(manual?.name).toBe('Betriebsurlaub');

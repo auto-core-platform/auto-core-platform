@@ -139,6 +139,28 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  // AUT-3300: one delivery across several orders of one supplier.
+  'PurchaseDeliveryController.listVendors': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PurchaseDeliveryController.openDelivery': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PurchaseDeliveryController.orderTargets': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PurchaseDeliveryController.receive': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'DirectReceiptController.create': op(
     ['purchase.order.create', 'purchase.order.receive'],
     BACK_OFFICE,

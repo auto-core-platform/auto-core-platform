@@ -308,6 +308,14 @@
       }
     },
     "detail": {
+      "partial": {
+        "action": "Nur Vorhandenes verrechnen",
+        "title": "Nur Vorhandenes verrechnen?",
+        "confirm": "Der Rest kommt in einen Folgeauftrag.",
+        "linkedTitle": "Teillieferung",
+        "followUp": "Folgeauftrag {{number}}",
+        "followUpOf": "Rest aus {{number}}"
+      },
       "lineRemoved": "Position entfernt",
       "undoRemove": "Rückgängig",
       "removePickedTitle": "Kommissionierte Position entfernen?",
@@ -337,6 +345,11 @@
       "createInvoiceDraftConfirm": "Der Kundenauftrag wird bestätigt und ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "createInvoiceLinkedConfirm": "Zu diesem Kundenauftrag wird ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "openInvoice": "Rechnung öffnen",
+      "invoiceOutstanding": "Offener Betrag: {{amount}}",
+      "return": "Rückgabe",
+      "returnGuidance": "Rückgabe: Gutschrift durch Inhaber, Admin oder Buchhaltung.",
+      "invoiceStateFailed": "Rechnungsstand nicht geladen.",
+      "invoiceStateReload": "Neu laden",
       "invoiceCardTitle": "Rechnung",
       "openInvoiceDraft": "Rechnungsentwurf öffnen",
       "invoiceDraftCreated": "Rechnungsentwurf erstellt",
@@ -344,6 +357,10 @@
       "invoiced": "Verrechnet",
       "customer": "Kunde",
       "viewProfile": "Profil anzeigen",
+      "change": "Ändern",
+      "changeCustomer": "Kunde ändern",
+      "changeCancel": "Abbrechen",
+      "selectCustomer": "Neuer Kunde",
       "vehicle": "Fahrzeug",
       "vinLabel": "FIN: {{vin}}",
       "notes": "Notizen",
@@ -456,6 +473,7 @@
       "selectCustomer": "Kunde auswählen",
       "lineItems": "Positionen",
       "addLine": "Position hinzufügen",
+      "quantityRaised": "Menge erhöht: {{name}} × {{quantity}}",
       "searchParts": "Teile suchen…",
       "noParts": "Keine Teile gefunden.",
       "searchingParts": "Teile werden gesucht …",
@@ -538,6 +556,16 @@
       "reasonRequired": "Bitte eine Begründung eingeben.",
       "back": "Zurück",
       "submit": "Trotzdem fortfahren"
+    },
+    "walkIn": {
+      "toggle": "Laufkundschaft",
+      "limit": "Ohne Kundendaten bis {{limit}} brutto",
+      "aboveLimit": "Über {{limit}}: Kunde mit Name und Adresse wählen",
+      "cashReceipt": "Bar: Beleg aus der Registrierkasse Pflicht",
+      "cashReceiptInfo": "Bei Barzahlung ist in Österreich immer ein Kassenbeleg Pflicht, auch bei 1 €. Er kommt aus der externen Registrierkasse; ACP ersetzt ihn nicht.",
+      "cashReceiptInfoAria": "Hinweis zum Kassenbeleg",
+      "companyInvoice": "Rechnung mit Firmendaten",
+      "failed": "Laufkundschaft nicht verfügbar"
     }
   },
   "invoiceEditor": {
@@ -605,7 +633,7 @@
     "autosaveError": "Ihre Änderungen konnten nicht automatisch gespeichert werden. Bitte speichern Sie erneut, bevor Sie die Rechnung ausstellen.",
     "notNumbered": "Die Rechnung wurde ohne Rechnungsnummer zurückgegeben. Bitte laden Sie die Seite neu.",
     "salesOrderBlocked": "Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.",
-    "mappingIncompleteLine": "Zeile {{line}}: Für den Steuersatz {{taxRate}} % fehlt die Buchhaltungszuordnung. Bitte Steuersatz der Zeile prüfen oder die Zuordnung in den Buchhaltungseinstellungen ergänzen."
+    "mappingIncompleteLine": "Zeile {{line}}: Für den Steuersatz {{taxRate}} fehlt die Buchhaltungszuordnung. Bitte Steuersatz der Zeile prüfen oder die Zuordnung in den Buchhaltungseinstellungen ergänzen."
   },
   "errors": {
     "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",

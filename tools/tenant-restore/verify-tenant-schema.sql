@@ -964,6 +964,7 @@ VALUES
   ('sales_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_orders', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_orders', 'customers', 'tenant_id,bill_to_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_orders', 'sales_orders', 'tenant_id,follow_up_of_id', 'tenant_id,id', 'NO ACTION', 'NO ACTION'),
   ('sales_orders', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('sales_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_orders', 'vehicles', 'vehicle_id', 'id', 'SET NULL', 'CASCADE'),

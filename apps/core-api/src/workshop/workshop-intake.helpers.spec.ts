@@ -273,6 +273,12 @@ describe('workshop-intake.helpers', () => {
   });
 
   describe('buildWorkshopCustomerSearchWhere', () => {
+    it('never offers the walk-in customer (AUT-3368)', () => {
+      expect(
+        buildWorkshopCustomerSearchWhere('tenant-1', 'Laufkundschaft'),
+      ).toMatchObject({ is_walk_in: false });
+    });
+
     it.each([undefined, ''])('does not throw for %p', (query) => {
       const where = buildWorkshopCustomerSearchWhere(
         'tenant-1',
@@ -285,6 +291,7 @@ describe('workshop-intake.helpers', () => {
       const where = buildWorkshopCustomerSearchWhere('tenant-1', 'Doe');
       expect(where).toEqual({
         tenant_id: 'tenant-1',
+        is_walk_in: false,
         OR: [
           { first_name: { contains: 'Doe', mode: 'insensitive' } },
           { last_name: { contains: 'Doe', mode: 'insensitive' } },
@@ -1021,6 +1028,26 @@ describe('workshop-intake.helpers', () => {
         asFake<RegisterIntakeDto>({ customerId: 'c-1' }),
       );
       expect(id).toBe('c-1');
+    });
+
+    it('refuses to register a vehicle for the walk-in customer (AUT-3368)', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'walk-in', is_walk_in: true }),
+        },
+      } as any;
+
+      await expect(
+        computeCustomerId(
+          prisma,
+          'tenant-1',
+          asFake<RegisterIntakeDto>({ customerId: 'walk-in' }),
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'WALK_IN_CUSTOMER_PROTECTED' },
+      });
     });
 
     it('throws NotFoundException when customerId does not exist', async () => {

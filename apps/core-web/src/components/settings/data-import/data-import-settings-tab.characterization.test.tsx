@@ -727,21 +727,26 @@ describe('DataImportSettingsTab characterization', () => {
       expect(screen.queryByText(di.result.title)).not.toBeInTheDocument()
     })
 
-    it('disables the apply button while the dry run has more errors than allowed', async () => {
-      mocks.dryRun.mutateAsync.mockResolvedValue({
-        ...customerDryRunJob,
-        totals: { ...customerDryRunJob.totals, error: 2 },
-      })
+    it('WHEN two of four rows have errors THEN they are left out after confirming and the apply button is gone', async () => {
+      const dryRunJob = { ...customerDryRunJob, totals: { rows: 4, create: 2, update: 0, skip: 0, error: 2 } }
+      mocks.dryRun.mutateAsync.mockResolvedValue(dryRunJob)
+      mocks.apply.mutateAsync.mockResolvedValue({ ...dryRunJob, status: 'APPLIED' })
       renderImportSettingsTab()
 
       await goToMappingStep()
       await runDryRun()
+      const name = di.dryRun.importRows.replace('{{value}}', '2').replace('{{total}}', '4')
+      fireEvent.click(screen.getByRole('button', { name }))
 
-      expect(screen.getByRole('button', { name: di.dryRun.applyImport })).toBeDisabled()
+      const dialog = screen.getByRole('alertdialog')
+      expect(
+        within(dialog).getByText(di.confirm.skippedErrors_other.replace('{{value}}', '2')),
+      ).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: di.confirm.confirm }))
 
-      fireEvent.change(screen.getByLabelText(di.dryRun.maxErrors), { target: { value: '2' } })
-
-      expect(screen.getByRole('button', { name: di.dryRun.applyImport })).toBeEnabled()
+      expect(await screen.findByText(di.result.title)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: di.dryRun.applyImport })).not.toBeInTheDocument()
     })
 
     it('sends the accepted price jump rows when applying a supplier price list', async () => {
