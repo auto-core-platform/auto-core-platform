@@ -2673,7 +2673,7 @@ test.describe('Inventory counts: scan into the quantity field (AUT-3158)', () =>
     await page.keyboard.type('25', { delay: 80 })
     await page.keyboard.press('Enter')
     await expect(page.getByLabel(T.detail.searchPlaceholder)).toBeFocused()
-    expect(mock.calls.filter((call) => call.startsWith('POST'))).toHaveLength(2)
+    await expect.poll(() => mock.calls.filter((call) => call.startsWith('POST'))).toHaveLength(2)
     expect(flow.errors).toEqual([])
   })
 })
