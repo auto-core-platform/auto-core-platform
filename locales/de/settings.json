@@ -3151,7 +3151,8 @@
       "snapshotReplacementAccept": "Ich bestätige das Ersetzen",
       "snapshotReplacementReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen",
-      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
+      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}",
+      "notUndoable": "Kann nicht rückgängig gemacht werden."
     },
     "toast": {
       "csvReadFailed": "CSV-Datei konnte nicht gelesen werden",

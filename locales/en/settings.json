@@ -3151,7 +3151,8 @@
       "snapshotReplacementAccept": "I confirm the replacement",
       "snapshotReplacementReason": "Confirm the replacement first",
       "confirm": "Confirm",
-      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}"
+      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}",
+      "notUndoable": "This cannot be undone."
     },
     "toast": {
       "csvReadFailed": "Could not read CSV file",

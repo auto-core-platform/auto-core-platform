@@ -82,7 +82,7 @@ import {
   deleteCreatedEntity,
   restoreUpdatedEntity,
 } from './import-undo-writer.js';
-import { isDocOrFinancialImport } from './import-undo.guard.js';
+import { isUndoSupportedEntityType } from './import-undo.guard.js';
 import type { UndoImportJobDto } from './dto/undo-import-job.dto.js';
 import type { ImportJobTotals } from './import.types.js';
 
@@ -299,7 +299,7 @@ export class ImportUndoService {
     }
     assertImportJobRowsAvailable(job.options_json);
     await this.assertUndoBasisStaged(tenantId, job);
-    if (isDocOrFinancialImport(job.entity_type)) {
+    if (!isUndoSupportedEntityType(job.entity_type)) {
       throw importJobNotUndoable();
     }
     this.assertUndoableStatus(job.status);
