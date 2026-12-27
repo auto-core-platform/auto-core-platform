@@ -504,6 +504,7 @@ describe('row actions (AUT-1768)', () => {
     expect(summary.getByText('Anna Alpin')).toBeInTheDocument()
     expect(summary.getByRole('link', { name: '+43 1 234' })).toHaveAttribute('href', 'tel:+431234')
     expect(summary.getByText(deVehicles.gewaehrleistungDue.columns.warrantyEnds)).toBeInTheDocument()
+    expect(summary.getByText('16.12.2026')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: /W-a/ })).toBeInTheDocument()
   })
 })
