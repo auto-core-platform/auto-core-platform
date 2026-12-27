@@ -40,6 +40,8 @@ type SalesOrderListResponse = {
     }
 }
 
+export type WalkInSale = components['schemas']['WalkInSaleResponseDto']
+
 type SalesOrderMutationPayload = Record<string, unknown>
 
 const SALES_ORDER_LIST_URL = {
@@ -98,6 +100,18 @@ export function useSalesOrder(id: string, options?: { live?: boolean }) {
 function refreshCounterParts(queryClient: QueryClient) {
     void queryClient.invalidateQueries({ queryKey: counterPartKeys.all })
     void queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
+}
+
+/** AUT-3368: the walk-in customer of the tenant and the gross limit at the active site. */
+export function useWalkInSale() {
+    return useMutation({
+        mutationKey: [...salesOrderKeys.all, 'walk-in'],
+        mutationFn: async () => {
+            const response = await fetchWithAuth('/api/sales-orders/walk-in-customer', { method: 'POST' })
+            await throwIfSalesResponseNotOk(response, i18n.t('common:documentSave.error'))
+            return response.json() as Promise<WalkInSale>
+        },
+    })
 }
 
 export function useCreateSalesOrder() {

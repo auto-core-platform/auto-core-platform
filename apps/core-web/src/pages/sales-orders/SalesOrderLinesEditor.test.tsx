@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +7,7 @@ import SalesOrderDetail from './SalesOrderDetail'
 import { isSalesOrderEditable, toItemsPayload } from './SalesOrderLinesEditor'
 import * as salesOrdersApi from '@/api/sales-orders'
 import deSales from '../../../../../locales/de/sales.json'
+import deFinance from '../../../../../locales/de/finance.json'
 import { accessForRole } from '@/access/test-access'
 import { guardedNavigation } from '@/lib/navigation-guard'
 import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
@@ -13,9 +15,15 @@ import type { SalesOrder } from '@/api/types'
 
 let role: 'ADMIN' | 'ACCOUNTING' = 'ADMIN'
 vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: undefined, isError: false, refetch: vi.fn() }) }))
+let onOrderParts: unknown[] = []
+vi.mock('@/api/part-cancellations', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/part-cancellations')>()),
+  useOnOrderParts: () => ({ data: onOrderParts }),
+  useSendCancellationWish: () => ({ mutateAsync: vi.fn() }),
+}))
 vi.mock('@/api/sales-orders')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }))
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) => fn as unknown as ReturnType<typeof vi.fn>
 
@@ -203,5 +211,159 @@ describe('SalesOrderDetail clearing a just typed discount (AUT-3353)', () => {
     fireEvent.change(discountInput(), { target: { value: '' } })
     await waitFor(() => expect(createInvoiceButton()).toBeEnabled(), wait)
     expect(update).not.toHaveBeenCalled()
+  })
+})
+
+describe('SalesOrderDetail removing a line (AUT-3384)', () => {
+  beforeEach(() => {
+    role = 'ADMIN'
+    vi.clearAllMocks()
+    onOrderParts = []
+  })
+  afterEach(cleanup)
+
+  const stored = (id: string, description: string, extra: Record<string, unknown> = {}) => ({
+    ...order.items[0],
+    id,
+    description,
+    ...extra,
+  })
+  const three = (first: Record<string, unknown> = {}) =>
+    ({
+      ...order,
+      status: 'CONFIRMED',
+      items: [
+        stored('l1', 'Bremsscheibe', {
+          quantity: '3',
+          unit_price: '80',
+          line_discount_type: 'PERCENTAGE',
+          line_discount_value: '5',
+          ...first,
+        }),
+        stored('l2', 'Bremsbelag'),
+        stored('l3', 'Wischer'),
+      ],
+    }) as unknown as SalesOrder
+
+  /** Answers like the API: every sent line comes back, new ones with an id. */
+  const answering = () =>
+    vi.fn().mockImplementation(async ({ data }: { data: { items: { id?: string }[] } }) => ({
+      id: 'so-1',
+      items: data.items.map((item, index) => ({ ...item, id: item.id ?? `new-${index}` })),
+    }))
+
+  const descriptions = () =>
+    Array.from(document.querySelectorAll<HTMLInputElement>('input[id$="-description"]'), (input) => input.value)
+  const removeLine = (index: number) =>
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(`${descriptions()[index]}.*entfernen|Position ${index + 1}`) }),
+    )
+  const undoOf = (call: number) => {
+    const options = asMock(toast.success).mock.calls[call][1] as { action: { label: string; onClick: () => void } }
+    expect(options.action.label).toBe(deSales.orders.detail.undoRemove)
+    act(() => options.action.onClick())
+  }
+  const wait = { timeout: 3000 }
+
+  it('WHEN a line is removed THEN it says so without asking and "Undo" restores it before the save', async () => {
+    const update = renderDetail(three(), answering())
+    removeLine(0)
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(descriptions()).toEqual(['Bremsbelag', 'Wischer'])
+    expect(toast.success).toHaveBeenCalledWith(deSales.orders.detail.lineRemoved, expect.anything())
+    undoOf(0)
+
+    expect(descriptions()).toEqual(['Bremsscheibe', 'Bremsbelag', 'Wischer'])
+    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 250))
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('WHEN "Undo" follows the autosave THEN part, quantity, price, discount and position are saved again', async () => {
+    const update = renderDetail(three({ catalog_item_id: 'part-9' }), answering())
+    removeLine(0)
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), wait)
+
+    undoOf(0)
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2), wait)
+    const sent = update.mock.calls[1][0].data.items
+    expect(sent.map((item: { description: string }) => item.description)).toEqual([
+      'Bremsscheibe',
+      'Bremsbelag',
+      'Wischer',
+    ])
+    expect(sent[0]).toMatchObject({
+      catalog_item_id: 'part-9',
+      quantity: 3,
+      unit_price: 80,
+      line_discount_type: 'PERCENTAGE',
+      line_discount_value: 5,
+    })
+    // The stored line is gone, so it goes back as a new one.
+    expect(sent[0]).not.toHaveProperty('id')
+  })
+
+  it('WHEN two removals are undone in the order they happened THEN the old order is back', () => {
+    renderDetail(three(), answering())
+    removeLine(0)
+    removeLine(0)
+    expect(descriptions()).toEqual(['Wischer'])
+
+    undoOf(0)
+    expect(descriptions()).toEqual(['Bremsscheibe', 'Wischer'])
+    undoOf(1)
+    expect(descriptions()).toEqual(['Bremsscheibe', 'Bremsbelag', 'Wischer'])
+  })
+
+  it('WHEN "Undo" is pressed twice THEN the line comes back once', () => {
+    renderDetail(three(), answering())
+    removeLine(1)
+    undoOf(0)
+    undoOf(0)
+    expect(descriptions()).toEqual(['Bremsscheibe', 'Bremsbelag', 'Wischer'])
+  })
+
+  it('WHEN a picked line is removed THEN it asks first that the parts go back to the bin', async () => {
+    const update = renderDetail(three({ picked_quantity: '2' }), answering())
+    removeLine(0)
+
+    const hint = deSales.orders.detail.removePickedHint.replace('{{quantity}}', '2')
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(hint)
+    expect(hint).toContain('geht zurück ins Fach')
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(descriptions()).toHaveLength(3)
+    expect(toast.success).not.toHaveBeenCalled()
+
+    removeLine(0)
+    fireEvent.click(await screen.findByRole('button', { name: deSales.orders.detail.removePickedConfirm }))
+    expect(descriptions()).toEqual(['Bremsbelag', 'Wischer'])
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), wait)
+    undoOf(0)
+    expect(descriptions()).toEqual(['Bremsscheibe', 'Bremsbelag', 'Wischer'])
+  })
+
+  it('WHEN a line on order is removed THEN only the existing question is asked and no "Undo" follows', async () => {
+    onOrderParts = [
+      {
+        purchaseOrderItemId: 'poi-1',
+        workshopLineItemId: null,
+        salesOrderItemId: 'l1',
+        partName: 'Bremsscheibe',
+        sku: 'BS-1',
+        vendorName: 'Lieferant',
+        state: 'ORDERED',
+        expectedDate: null,
+        quantity: '1',
+        unit: 'pcs',
+      },
+    ]
+    renderDetail(three(), answering())
+    removeLine(0)
+
+    fireEvent.click(await screen.findByRole('button', { name: deFinance.partCancellation.removeLine }))
+    expect(descriptions()).toEqual(['Bremsbelag', 'Wischer'])
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })

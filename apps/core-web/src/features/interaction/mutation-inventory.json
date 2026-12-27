@@ -387,6 +387,13 @@
       "serverConfirmedReason": "Goods receipt posts stock ledger entries and recomputes the order status. Quantities stay server-confirmed."
     },
     {
+      "operationId": "purchase-order.receive-delivery",
+      "owningHook": "useReceiveDelivery",
+      "sourceFile": "api/purchase-deliveries.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "One delivery posts stock ledger entries and recomputes the status of several orders. Quantities stay server-confirmed."
+    },
+    {
       "operationId": "purchase-order.direct-receipt",
       "owningHook": "useCreateDirectReceipt",
       "sourceFile": "api/direct-receipt.ts",
@@ -1008,6 +1015,13 @@
       "sourceFile": "api/sales-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server copies prices and assigns the draft identity from the sales order. There is no deduplication contract. The list shows a pending row without a number or a price."
+    },
+    {
+      "operationId": "sales.order.walkInSale",
+      "owningHook": "useWalkInSale",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates the walk-in customer on first use and returns it with the limit of the legal entity; the client knows neither before the answer."
     },
     {
       "operationId": "sales.order.releasePicks",

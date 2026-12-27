@@ -51,6 +51,8 @@ export type InvoiceSnapshot = {
     address_city: string | null;
     address_zip: string | null;
     address_country: string | null;
+    /** AUT-3368: sale without customer data; the document names no recipient. */
+    walk_in?: true;
   };
 
   vehicle: null | {

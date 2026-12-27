@@ -18,7 +18,11 @@ import {
   type RevenueGroupRef,
 } from '../../finance/default-revenue-groups.helpers.js';
 import { lockInvoiceSource } from '../../invoices/invoice-ownership.resolver.js';
-import { orderPayerOf } from '../../invoices/payer/order-payer.js';
+import { assertWithinSmallAmountLimit } from '../../invoices/small-amount-invoice.js';
+import {
+  orderPayerOf,
+  orderPayerRecordOf,
+} from '../../invoices/payer/order-payer.js';
 import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
 import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
@@ -150,6 +154,8 @@ export async function createDraftInvoiceFromOrder(
       items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       invoice: { select: { id: true } },
       loaner_fee_booking: { select: { fee_unit_price_cents: true } },
+      customer: { select: { is_walk_in: true } },
+      bill_to_customer: { select: { is_walk_in: true } },
     },
   });
   if (!order) {
@@ -220,6 +226,16 @@ export async function createDraftInvoiceFromOrder(
     order.items,
     order.loaner_fee_booking?.fee_unit_price_cents,
   );
+
+  // AUT-3368: refused before a draft exists, so the order still takes a customer with name and address.
+  // A stored recipient has name and address of their own, so only the payer decides.
+  if (orderPayerRecordOf(order)?.is_walk_in) {
+    const seller = await tx.legalEntity.findFirstOrThrow({
+      where: { id: site.legal_entity_id, tenant_id: tenantId },
+      select: { country_iso: true, small_amount_invoice_limit: true },
+    });
+    assertWithinSmallAmountLimit(seller, totalGross);
+  }
 
   return tx.invoice.create({
     data: {

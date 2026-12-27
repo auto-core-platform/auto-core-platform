@@ -7,8 +7,11 @@ export function useOnOrderLineRemoval(filter: OnOrderFilter, enabled: boolean) {
   const onOrder = useOnOrderWish(filter, enabled)
   const [pending, setPending] = useState<{ parts: OnOrderPart[]; proceed: () => void } | null>(null)
 
+  const partsOf = (lineId: string) =>
+    onOrder.parts.filter((part) => part.workshopLineItemId === lineId || part.salesOrderItemId === lineId)
+
   const remove = (lineId: string, proceed: () => void) => {
-    const parts = onOrder.parts.filter((part) => part.workshopLineItemId === lineId || part.salesOrderItemId === lineId)
+    const parts = partsOf(lineId)
     if (parts.length === 0) proceed()
     else setPending({ parts, proceed })
   }
@@ -22,6 +25,7 @@ export function useOnOrderLineRemoval(filter: OnOrderFilter, enabled: boolean) {
 
   return {
     remove,
+    isOnOrder: (lineId: string) => partsOf(lineId).length > 0,
     dialog: {
       parts: pending?.parts ?? [],
       wish: onOrder.wish,

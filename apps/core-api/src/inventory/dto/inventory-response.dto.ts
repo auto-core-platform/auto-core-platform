@@ -464,6 +464,9 @@ export class CatalogItemResponseDto {
   @ApiProperty()
   unit!: string;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  ean?: string | null;
+
   @ApiProperty({ type: Number, required: false, nullable: true })
   brand_id?: number | null;
 

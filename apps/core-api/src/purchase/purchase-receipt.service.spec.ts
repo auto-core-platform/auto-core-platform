@@ -732,6 +732,21 @@ describe('PurchaseReceiptService', () => {
       expect(result.status).toBe(PurchaseOrderStatus.COMPLETED);
     });
 
+    it('locks all orders of a delivery, then their customer orders in one step (AUT-3363)', async () => {
+      mockReceiptOrder([buildPoItem(buildReservation({}))]);
+      const { lockForReceipt } = mockSalesPickService;
+      lockForReceipt.mockClear();
+
+      await service.lockReceiptsInTransaction(mockPrismaService as never, [
+        { orderId: 'order-1', items: [{ itemId: 'poi-1', quantity: 1 }] },
+        { orderId: 'order-2', items: [{ itemId: 'poi-1', quantity: 1 }] },
+      ]);
+
+      expect(lockForReceipt).toHaveBeenCalledTimes(1);
+      expect(lockForReceipt.mock.calls[0]?.[2]).toHaveLength(2);
+      expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
+    });
+
     it('receiveItemsInTransaction joins the caller transaction and returns the ledger row per PO item', async () => {
       mockReceiptOrder([buildPoItem(null)]);
       mockLedgerService.recordTransactions.mockResolvedValue(['ledger-1']);

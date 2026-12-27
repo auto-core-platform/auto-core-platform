@@ -537,6 +537,47 @@ export class PurchaseReceiptService {
    * `receiveItems` inside a transaction the caller owns (the scanner holds an advisory lock and stores its own
    * rows in the same transaction). Returns the receipt's ledger rows with the PO line each belongs to.
    */
+  /**
+   * AUT-3363: a delivery over several orders takes all row locks before its first booking, so it never waits
+   * for a further customer order while it already holds stock. `orders` come in the order they are booked.
+   */
+  async lockReceiptsInTransaction(
+    tx: Prisma.TransactionClient,
+    orders: ReadonlyArray<{ orderId: string; items: IncomingReceiptItem[] }>,
+  ): Promise<void> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const received: ReceiptPoItem[] = [];
+    for (const { orderId, items } of orders) {
+      const po = await this.lockReceiptOrder(tx, tenantId, siteId, orderId);
+      const itemIds = new Set(items.map((item) => item.itemId));
+      received.push(...po.items.filter((item) => itemIds.has(item.id)));
+    }
+    await this.salesPicks.lockForReceipt(tx, { tenantId, siteId }, received);
+  }
+
+  /** The order's receipt row locks, and the order as it stands under them. */
+  private async lockReceiptOrder(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    orderId: string,
+  ) {
+    const snapshot = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
+    this.assertReceivable(snapshot);
+
+    const locks = collectReceiptLocks(snapshot);
+    await lockWorkshopTasks(tx, tenantId, locks.taskIds);
+    await lockWorkshopTaskLineItems(tx, tenantId, locks.lineIds);
+    await lockPartsReservations(tx, tenantId, locks.reservationIds);
+    await lockPurchaseOrderHeader(tx, tenantId, orderId);
+    await lockPurchaseOrderItems(tx, tenantId, locks.itemIds);
+
+    const po = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
+    this.assertReceivable(po);
+    return po;
+  }
+
   async receiveItemsInTransaction(
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -552,18 +593,7 @@ export class PurchaseReceiptService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
-    const snapshot = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
-    this.assertReceivable(snapshot);
-
-    const locks = collectReceiptLocks(snapshot);
-    await lockWorkshopTasks(tx, tenantId, locks.taskIds);
-    await lockWorkshopTaskLineItems(tx, tenantId, locks.lineIds);
-    await lockPartsReservations(tx, tenantId, locks.reservationIds);
-    await lockPurchaseOrderHeader(tx, tenantId, orderId);
-    await lockPurchaseOrderItems(tx, tenantId, locks.itemIds);
-
-    const po = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
-    this.assertReceivable(po);
+    const po = await this.lockReceiptOrder(tx, tenantId, siteId, orderId);
 
     await this.fillMissingCosts(tx, tenantId, po.items, receivedItems);
     const poItemById = new Map(po.items.map((item) => [item.id, item]));

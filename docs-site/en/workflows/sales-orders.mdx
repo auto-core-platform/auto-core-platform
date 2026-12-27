@@ -13,6 +13,15 @@ Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, 
 
 From **CONFIRMED** on, the order reserves the free stock of its parts at its site; a draft reserves nothing. Elsewhere you then see, for example, **0 available** and **1 reserved for** with the order number. Cancelling, deleting a line or lowering a quantity frees the stock, and the invoice deducts it once. Missing stock does not block confirmation; goods that arrive later are not reserved automatically, except parts ordered for this order.
 
+## Walk-in sales
+
+Small parts sales need no customer record. On the new order page, tick **Walk-in customer**.
+
+- Allowed up to **€400 gross** (Austria) or **€250 gross** (Germany), inclusive. The country of the selling company counts. Above that, choose a customer with name and address.
+- On the [legal entity](/en/settings/legal-entities), **OWNER** and **ADMIN** can lower the limit, never raise it.
+- The invoice names no recipient. If a business needs to deduct input VAT, choose **Invoice with company data** and record the customer.
+- **Cash in Austria:** a receipt from the cash register is always mandatory, even for €1. ACP does not replace it.
+- Tax-free EU supplies and reverse charge need a recorded customer.
 ## Invoicing someone else
 
 If the car or the customer has a different bill-to stored (leasing company, firm), a new sales order takes it over like a workshop order does. The detail page shows it under **Bill to**; **Change recipient** (also via Ctrl+K) works until there is an invoice. Payment terms, blocks and the credit limit apply to the recipient. The invoice draft also shows **for** with the name of the ordering customer.
@@ -32,7 +41,7 @@ A sales order has no mechanic planning and no time tracking. The import of open 
     **+ New order** opens `/sales-orders/new`. Search the customer. Add at least one line from inventory (description, qty, unit price, tax). Save fails with **Please add at least one item** if the grid is empty.
   </Step>
   <Step title="Work the draft">
-    Detail shows customer card and lines. Auto-save applies on complex documents. You cannot edit after **INVOICED**.
+    Detail shows customer card and lines. Auto-save applies on complex documents. The bin icon removes a line at once; **Undo** in the message brings it back for a few seconds. For picked parts the page asks first, because they go back to their bin. You cannot edit after **INVOICED**.
   </Step>
   <Step title="Create the invoice draft">
     Top-right **Create Invoice**, then confirm. From **DRAFT**, this confirms the sales order and creates a linked draft. From later statuses, it creates the linked draft without issuing it. The draft editor opens at `/sales/invoices/:id/edit`.
@@ -59,6 +68,10 @@ On the order, **Print** (also in Ctrl+K) offers three PDFs:
 - **Order confirmation**: with prices and totals.
 
 None of them shows the internal notes. A cancelled order cannot be printed. Once an invoice exists, a draft included, there is no pick list. Printing books nothing.
+
+## Payment status and returns
+
+The **Invoice** card on the order shows the same payment status as the invoice (open, partially paid, paid, credited), the open amount and the related credit notes. **Return** (also in Ctrl+K) opens the credit note for that invoice. Owners, admins and accounting issue credit notes. Book goods back into stock from the [credit note](/en/workflows/invoices).
 
 ## Requesting a down payment
 

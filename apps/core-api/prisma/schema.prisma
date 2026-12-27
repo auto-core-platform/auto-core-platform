@@ -964,6 +964,8 @@ model LegalEntity {
   vat_taxation                     VatTaxation?
   /// AUT-4490: a legal form with a private owner; only then are private movements allowed.
   private_owner                    Boolean                               @default(false)
+  /// AUT-3368: own gross limit for invoices without customer data; null = the statutory limit (AT 400, DE 250).
+  small_amount_invoice_limit       Decimal?                              @db.Decimal(10, 2)
   /// AUT-3275: freight and packaging billed with goods are part of their stock value.
   freight_in_inventory_cost        Boolean                               @default(true)
   cash_limits                      CashLimits?
@@ -4271,6 +4273,9 @@ model Customer {
 
   /// AUT-644: DE § 24 UStG; no automatic Altteil VAT.
   vat_flat_rate_farmer Boolean @default(false)
+  /// AUT-3368: the tenant's one system customer for sales without customer data; hidden from customer lists.
+  /// At most one per tenant (partial unique index in the migration).
+  is_walk_in Boolean @default(false)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, email]) // tenant-scoped
