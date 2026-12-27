@@ -54,7 +54,7 @@ function renderCancellation(sale: VehicleSale | undefined, open = true) {
       open={open}
       onOpenChange={onOpenChange}
       draft={{ settlePendingSave } as unknown as VehicleSaleDraft}
-      tradeInRef={{ current: { flush: flushTradeIn, unsaved: vi.fn() } }}
+      tradeInRef={{ current: { flush: flushTradeIn, unsaved: vi.fn(), revealProblem: vi.fn() } }}
       reloadSale={reloadSale}
       onReload={onReload}
     />,

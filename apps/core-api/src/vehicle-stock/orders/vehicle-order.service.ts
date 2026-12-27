@@ -157,7 +157,11 @@ async function assertVendor(
     where: { id: vendorId, tenant_id: tenantId },
     select: { id: true },
   });
-  if (!vendor) throw new NotFoundException(`Vendor ${vendorId} not found`);
+  if (!vendor)
+    throw new NotFoundException({
+      code: 'VEHICLE_STOCK_VENDOR_NOT_FOUND',
+      message: `Vendor ${vendorId} not found`,
+    });
 }
 
 function optionRows(tenantId: string, options: VehicleOrderOptionDto[]) {
@@ -298,7 +302,11 @@ export class VehicleOrderService {
       where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
       include: DETAIL_INCLUDE,
     });
-    if (!order) throw new NotFoundException(`Vehicle order ${id} not found`);
+    if (!order)
+      throw new NotFoundException({
+        code: 'VEHICLE_ORDER_NOT_FOUND',
+        message: `Vehicle order ${id} not found`,
+      });
     const [today, actors] = await Promise.all([
       this.today(tenantId, order.site_id),
       resolveAuditActors(
@@ -597,7 +605,10 @@ export class VehicleOrderService {
   private async lockSite(tx: Tx, tenantId: string, siteId: string) {
     const guard = new SiteDeactivationGuardService(this.prisma);
     if (!(await guard.lockActiveSite(tx, tenantId, siteId))) {
-      throw new NotFoundException(`Site ${siteId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_STOCK_SITE_NOT_FOUND',
+        message: `Site ${siteId} not found`,
+      });
     }
   }
 

@@ -512,7 +512,18 @@
         "error": "Speichern fehlgeschlagen"
       },
       "agreedCondition": "Vereinbarter Zustand (optional)",
-      "validUntil": "Bewertung gültig bis (optional)"
+      "validUntil": "Bewertung gültig bis (optional)",
+      "incompleteTitle": "Inzahlungnahme unvollständig",
+      "invalid": {
+        "allowance": "Anrechnung: einen Betrag größer als 0 eingeben.",
+        "allowanceDecimals": "Anrechnung: höchstens zwei Nachkommastellen.",
+        "allowanceAbovePrice": "Anrechnung: höchstens den Verkaufspreis eingeben.",
+        "vin": "FIN: 17 Zeichen ohne I, O oder Q eingeben.",
+        "makeModel": "Marke und Modell der Inzahlungnahme eingeben.",
+        "year": "Baujahr: ein gültiges Jahr eingeben.",
+        "mileage": "Kilometerstand: ganze Zahl ab 0 eingeben.",
+        "firstRegistration": "Erstzulassung: darf nicht in der Zukunft liegen."
+      }
     },
     "confirm": {
       "title": "Rechnung ausstellen?",

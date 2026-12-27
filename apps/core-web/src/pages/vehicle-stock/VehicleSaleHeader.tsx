@@ -149,6 +149,7 @@ function useSaleActionRecord({
   isFinalizing,
   isDownloading,
   confirmSummary,
+  tradeInIncomplete,
   blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan, openInternalOrder, contractDateMissing },
 }: {
   saleId: string
@@ -158,6 +159,7 @@ function useSaleActionRecord({
   isFinalizing: boolean
   isDownloading: boolean
   confirmSummary: string
+  tradeInIncomplete: boolean
   blockers: FinalizeBlockers
 }) {
   const taxBlocked = taxBlock !== null
@@ -172,6 +174,7 @@ function useSaleActionRecord({
       isDownloading,
       isSaving: saveStatus === 'saving',
       confirmSummary,
+      tradeInIncomplete,
       purchasePriceMissing,
       buyerBlocked,
       taxBlocked,
@@ -179,7 +182,7 @@ function useSaleActionRecord({
       internalOrderOpen,
       contractDateMissing,
     }),
-    [contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+    [tradeInIncomplete, contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
 }
 
@@ -195,8 +198,12 @@ export function VehicleSaleActions({
   blockers,
   onDownload,
   onFinalize,
+  tradeInIncomplete,
+  onTradeInIncomplete,
   onCancel,
 }: {
+  tradeInIncomplete: boolean
+  onTradeInIncomplete: () => void
   onCancel: () => void
   blockers: FinalizeBlockers
   saleId: string
@@ -221,11 +228,12 @@ export function VehicleSaleActions({
     isFinalizing,
     isDownloading,
     confirmSummary,
+    tradeInIncomplete,
     blockers,
   })
   const runContext = useMemo(
-    () => ({ navigate, onDownload, onFinalize, onCancel }),
-    [navigate, onDownload, onFinalize, onCancel],
+    () => ({ navigate, onDownload, onFinalize, onTradeInIncomplete, onCancel }),
+    [navigate, onDownload, onFinalize, onTradeInIncomplete, onCancel],
   )
   const reasonId = useId()
   const reason = invoiceButtonReason(t, { isDraft, isCancelled }, blockers)

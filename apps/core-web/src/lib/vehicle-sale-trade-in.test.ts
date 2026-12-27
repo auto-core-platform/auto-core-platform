@@ -1,3 +1,4 @@
+import { deVehicleStock } from '@/test/de-vehicleStock'
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
@@ -23,6 +24,8 @@ const validDraft: TradeInDraft = {
   validUntil: '',
   color: ' ',
 }
+
+const invalid = deVehicleStock.sale.tradeIn.invalid
 
 describe('buildTradeInInput', () => {
   it('reports an untouched form as empty so nothing is saved', () => {
@@ -55,10 +58,10 @@ describe('buildTradeInInput', () => {
   })
 
   it.each([
-    ['zero', '0', 'Enter a trade-in allowance greater than zero.'],
-    ['negative', '-250', 'Enter a trade-in allowance greater than zero.'],
-    ['more than two decimals', '15000.005', 'The allowance can have at most two decimal places.'],
-    ['above the sale price', '20000.01', 'The allowance cannot exceed the sale price.'],
+    ['zero', '0', invalid.allowance],
+    ['negative', '-250', invalid.allowance],
+    ['more than two decimals', '15000.005', invalid.allowanceDecimals],
+    ['above the sale price', '20000.01', invalid.allowanceAbovePrice],
   ])('rejects an allowance that is %s', (_label, allowance, message) => {
     expect(buildTradeInInput({ ...validDraft, allowance }, 20000, TODAY)).toEqual({
       status: 'invalid',
@@ -80,7 +83,7 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, vin }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'vin',
-      message: 'The VIN must have 17 characters and no I, O or Q.',
+      message: invalid.vin,
     })
   })
 
@@ -88,7 +91,7 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, model: '  ' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'model',
-      message: 'Enter the make and model of the trade-in vehicle.',
+      message: invalid.makeModel,
     })
   })
 
@@ -96,7 +99,7 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, make: '' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'make',
-      message: 'Enter the make and model of the trade-in vehicle.',
+      message: invalid.makeModel,
     })
   })
 
@@ -104,12 +107,12 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, year: '1850' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'year',
-      message: 'Enter a valid model year.',
+      message: invalid.year,
     })
   })
 
   it('rejects negative or fractional mileage', () => {
-    const message = 'Mileage must be a whole number of zero or more.'
+    const message = invalid.mileage
     expect(buildTradeInInput({ ...validDraft, mileage: '-1' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'mileage',
@@ -126,7 +129,7 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, firstRegistrationDate: '2027-01-01' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'firstRegistrationDate',
-      message: 'First registration cannot be in the future.',
+      message: invalid.firstRegistration,
     })
   })
 })

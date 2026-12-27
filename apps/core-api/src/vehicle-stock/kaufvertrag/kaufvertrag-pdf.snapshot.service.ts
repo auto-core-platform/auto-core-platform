@@ -184,7 +184,10 @@ export class KaufvertragPdfSnapshotService {
       include: KAUFVERTRAG_SALE_INCLUDE,
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${saleId} not found`,
+      });
     }
     return sale;
   }
@@ -198,7 +201,10 @@ export class KaufvertragPdfSnapshotService {
       include: KAUFVERTRAG_SALE_INCLUDE,
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${saleId} not found`,
+      });
     }
     return sale;
   }
@@ -215,7 +221,10 @@ export class KaufvertragPdfSnapshotService {
       },
     });
     if (!sale?.site?.legal_entity?.country_iso) {
-      throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${saleId} not found`,
+      });
     }
     return sale.site.legal_entity.country_iso;
   }

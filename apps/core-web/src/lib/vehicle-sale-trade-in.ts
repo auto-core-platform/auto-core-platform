@@ -60,6 +60,18 @@ export type TradeInDraftResult =
   | { status: 'invalid'; field: TradeInField; message: string }
   | { status: 'valid'; input: VehicleSaleTradeInInput }
 
+type TradeInInvalidKey =
+  | 'allowance'
+  | 'allowanceDecimals'
+  | 'allowanceAbovePrice'
+  | 'vin'
+  | 'makeModel'
+  | 'year'
+  | 'mileage'
+  | 'firstRegistration'
+
+const invalidText = (key: TradeInInvalidKey) => i18n.t(`sale.tradeIn.invalid.${key}`, { ns: 'vehicleStock' })
+
 /** What the contract says about the car's state and how long the valuation counts; both optional. */
 function contractFacts(draft: TradeInDraft) {
   return {
@@ -85,13 +97,13 @@ export function buildTradeInInput(
   const allowanceText = draft.allowance.trim()
   const allowance = Number(allowanceText)
   if (!allowanceText || !Number.isFinite(allowance) || allowance <= 0) {
-    return { status: 'invalid', field: 'allowance', message: 'Enter a trade-in allowance greater than zero.' }
+    return { status: 'invalid', field: 'allowance', message: invalidText('allowance') }
   }
   if (!/^\d+(\.\d{1,2})?$/.test(allowanceText)) {
-    return { status: 'invalid', field: 'allowance', message: 'The allowance can have at most two decimal places.' }
+    return { status: 'invalid', field: 'allowance', message: invalidText('allowanceDecimals') }
   }
   if (Number.isFinite(salePrice) && salePrice > 0 && allowance > salePrice) {
-    return { status: 'invalid', field: 'allowance', message: 'The allowance cannot exceed the sale price.' }
+    return { status: 'invalid', field: 'allowance', message: invalidText('allowanceAbovePrice') }
   }
 
   if (actualValueApplies && !isActualValueValid(draft.actualValue, allowance)) {
@@ -104,7 +116,7 @@ export function buildTradeInInput(
 
   const vin = draft.vin.trim().toUpperCase()
   if (!TRADE_IN_VIN_PATTERN.test(vin)) {
-    return { status: 'invalid', field: 'vin', message: 'The VIN must have 17 characters and no I, O or Q.' }
+    return { status: 'invalid', field: 'vin', message: invalidText('vin') }
   }
 
   const make = draft.make.trim()
@@ -113,24 +125,24 @@ export function buildTradeInInput(
     return {
       status: 'invalid',
       field: make ? 'model' : 'make',
-      message: 'Enter the make and model of the trade-in vehicle.',
+      message: invalidText('makeModel'),
     }
   }
 
   const year = Number(draft.year)
   if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-    return { status: 'invalid', field: 'year', message: 'Enter a valid model year.' }
+    return { status: 'invalid', field: 'year', message: invalidText('year') }
   }
 
   const mileageText = draft.mileage.trim()
   const mileage = mileageText === '' ? undefined : Number(mileageText)
   if (mileage !== undefined && (!Number.isInteger(mileage) || mileage < 0)) {
-    return { status: 'invalid', field: 'mileage', message: 'Mileage must be a whole number of zero or more.' }
+    return { status: 'invalid', field: 'mileage', message: invalidText('mileage') }
   }
 
   const firstRegistration = draft.firstRegistrationDate.trim()
   if (firstRegistration && new Date(firstRegistration).getTime() > today.getTime()) {
-    return { status: 'invalid', field: 'firstRegistrationDate', message: 'First registration cannot be in the future.' }
+    return { status: 'invalid', field: 'firstRegistrationDate', message: invalidText('firstRegistration') }
   }
 
   return {

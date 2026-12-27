@@ -41,6 +41,8 @@ export type VehicleSaleTradeInHandle = {
   flush: () => Promise<void>
   /** What is on the form but not stored: the page asks or saves before it is left. */
   unsaved: () => TradeInUnsaved
+  /** AUT-3585: jumps to the field that keeps the trade-in incomplete and says what to do. */
+  revealProblem: () => void
 }
 
 /** Runs tasks one after another. A failed task does not block the tasks queued after it. */
@@ -72,6 +74,8 @@ type VehicleSaleTradeInSectionProps = {
   customer: Customer | null
   /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
   onCurrentChange?: (current: TradeInSummary | null) => void
+  /** AUT-3585: true while the form holds a trade-in that cannot be invoiced. */
+  onIncompleteChange?: (incomplete: boolean) => void
   ref?: Ref<VehicleSaleTradeInHandle>
 }
 
@@ -91,6 +95,33 @@ function useReportCurrentTradeIn(
   }, [make, model, vin, allowance, onCurrentChange])
 }
 
+/**
+ * AUT-3585: a trade-in that is half typed, or blanked while one is stored, keeps the sale from being invoiced.
+ * The page asks before its confirmation; `revealProblem` then focuses the field and names it.
+ */
+function useTradeInProblem(
+  result: ReturnType<typeof buildTradeInInput>,
+  stored: boolean,
+  onIncompleteChange: VehicleSaleTradeInSectionProps['onIncompleteChange'],
+) {
+  const { t } = useTranslation('vehicleStock')
+  const sectionRef = useRef<HTMLElement>(null)
+  const incomplete = result.status === 'invalid' || (result.status === 'empty' && stored)
+  useEffect(() => {
+    onIncompleteChange?.(incomplete)
+  }, [incomplete, onIncompleteChange])
+  const revealProblem = () => {
+    const section = sectionRef.current
+    const field = section?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? section?.querySelector('input')
+    field?.scrollIntoView?.({ block: 'center' })
+    field?.focus({ preventScroll: true })
+    toast.error(t('sale.tradeIn.incompleteTitle'), {
+      description: result.status === 'invalid' ? result.message : t('sale.tradeIn.storedIncomplete'),
+    })
+  }
+  return { sectionRef, revealProblem }
+}
+
 /** What the buyer still pays after the trade-in; null until the form and the price are complete. */
 function formatAmountDue(result: ReturnType<typeof buildTradeInInput>, salePrice: number, bankAmount: string | null | undefined) {
   if (result.status !== 'valid' || !Number.isFinite(salePrice) || salePrice <= 0) return null
@@ -106,6 +137,7 @@ export function VehicleSaleTradeInSection({
   bankAmount,
   actualValueApplies = false,
   onCurrentChange,
+  onIncompleteChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
   const { t } = useTranslation('vehicleStock')
@@ -145,6 +177,7 @@ export function VehicleSaleTradeInSection({
   const showActualValue = editable ? actualValueApplies : purchase?.trade_in_actual_value != null
   const canEdit = editable && saleId !== '' && !isRemoving
   useReportCurrentTradeIn(result, onCurrentChange)
+  const { sectionRef, revealProblem } = useTradeInProblem(result, purchase !== null, onIncompleteChange)
 
   const saveTradeIn = (snapshot: TradeInSnapshot) => {
     savingCount.current += 1
@@ -200,6 +233,7 @@ export function VehicleSaleTradeInSection({
 
   // Re-created on every render, so the page always flushes the form it is showing.
   useImperativeHandle(ref, () => ({
+    revealProblem,
     flush: async () => {
       // Not gated on `editable`: the page turns editing off before it flushes, to stop further edits.
       if (saleId === '') return
@@ -282,7 +316,7 @@ export function VehicleSaleTradeInSection({
   const amountDue = formatAmountDue(result, salePrice, bankAmount)
 
   return (
-    <section aria-labelledby="trade-in-form-title" className="space-y-3 rounded-lg border p-4">
+    <section ref={sectionRef} aria-labelledby="trade-in-form-title" className="space-y-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <h2 id="trade-in-form-title" className="font-medium">{t('sale.tradeIn.title')}</h2>

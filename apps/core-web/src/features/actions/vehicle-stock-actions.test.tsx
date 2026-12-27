@@ -6,7 +6,11 @@ import { accessForRole } from '@/access/test-access'
 import { buildPaletteContextSection } from '@/components/global-search/build-palette-context-section'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import type { PaletteContextTranslations } from '@/components/global-search/use-palette-context-translations'
+import { getErrorMessage } from '@/api/api-error'
+import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import errorsDe from '../../../../../locales/de/errors.json'
+import errorsEn from '../../../../../locales/en/errors.json'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { executeEntityAction, filterEntityActions } from './entity-action'
@@ -280,5 +284,42 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deVehicleStock.shared.delete }))
     expect(onDeleteDraft).toHaveBeenCalledWith('pur-1')
+  })
+})
+
+describe('AUT-3585: invoicing with an incomplete trade-in', () => {
+  const record = {
+    id: 'sale-1',
+    vehicleId: 'veh-1',
+    isDraft: true,
+    isCancelled: false,
+    isFinalizing: false,
+    isDownloading: false,
+    isSaving: false,
+    tradeInIncomplete: true,
+  }
+
+  it('asks no confirmation and shows the field instead of invoicing, from the page and Strg+K', () => {
+    const { finalize } = createVehicleSaleActions(vehicleStockT)
+    const context = { navigate: vi.fn(), onDownload: vi.fn(), onFinalize: vi.fn(), onTradeInIncomplete: vi.fn() }
+
+    executeEntityAction(finalize, record, context)
+
+    expect(context.onTradeInIncomplete).toHaveBeenCalledOnce()
+    expect(context.onFinalize).not.toHaveBeenCalled()
+  })
+})
+
+describe('AUT-3585: Kaufvertrag without a contract date', () => {
+  it.each([
+    ['de', errorsDe],
+    ['en', errorsEn],
+  ])('names the missing field in %s', async (language, errors) => {
+    i18n.addResourceBundle(language, 'errors', errors, true, true)
+    await i18n.changeLanguage(language)
+    const refusal = { status: 422, data: { code: 'KAUFVERTRAG_CONTRACT_DATE_REQUIRED' } }
+
+    expect(getErrorMessage(refusal)).toBe(errors.codes.KAUFVERTRAG_CONTRACT_DATE_REQUIRED)
+    await i18n.changeLanguage('de')
   })
 })

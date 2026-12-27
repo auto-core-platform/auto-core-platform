@@ -59,7 +59,11 @@ export class VehicleNovaStatusService {
       },
       select: { id: true },
     });
-    if (!vehicle) throw new NotFoundException('Vehicle not found');
+    if (!vehicle)
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: 'Vehicle not found',
+      });
     return tenantId;
   }
 
@@ -155,7 +159,10 @@ export class VehicleNovaStatusService {
       where: { id: entryId, tenant_id: tenantId, vehicle_id: vehicleId },
     });
     if (!entry?.document_storage_key) {
-      throw new NotFoundException('NoVA document not found');
+      throw new NotFoundException({
+        code: 'VEHICLE_NOVA_DOCUMENT_NOT_FOUND',
+        message: 'NoVA document not found',
+      });
     }
     const object = await this.storage.getPdfStream({
       bucket: entry.document_storage_bucket ?? undefined,

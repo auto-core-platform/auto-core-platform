@@ -164,7 +164,10 @@ export class VehicleCostService {
       select: { stock_status: true },
     });
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     if (
       !vehicle.stock_status ||

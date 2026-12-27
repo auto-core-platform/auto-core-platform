@@ -159,7 +159,10 @@ export class VehicleSaleCancelService {
       include: { financing: true },
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${id} not found`,
+      });
     }
     if (sale.status !== VehicleSaleStatus.DRAFT) {
       throw new ConflictException({
@@ -194,7 +197,10 @@ export class VehicleSaleCancelService {
       },
     });
     if (cancelled.count !== 1) {
-      throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_STATE_CHANGED',
+        message: SALE_STATE_CHANGED_MESSAGE,
+      });
     }
   }
 
@@ -271,7 +277,10 @@ export class VehicleSaleCancelService {
       data,
     });
     if (released.count !== 1) {
-      throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_STATE_CHANGED',
+        message: SALE_STATE_CHANGED_MESSAGE,
+      });
     }
     // Refuses without a decision on a held deposit, which rolls the whole cancellation back.
     const depositResolution = await syncReservationDeposit(

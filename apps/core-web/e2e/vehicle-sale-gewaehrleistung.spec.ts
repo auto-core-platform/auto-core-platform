@@ -5,6 +5,7 @@ import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' };
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import { mockNoEmployees } from './utils/mock-employees';
 
 const SALE_ID = 'sale-1';
@@ -388,5 +389,36 @@ test.describe('Vehicle sale handover after the invoice (AUT-3582)', () => {
     await expectNoPageScroll(page);
     await testInfo.attach('sale-handover-recorded-periods-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Vehicle sale errors name the field (AUT-3585)', () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test('WHEN the trade-in is incomplete or the contract date is missing THEN the field and the fix are named', async ({ page }, testInfo) => {
+    await mockNoEmployees(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
+    }
+    await mockSalePage(page, createSale(), (route) => fulfillJson(route, createSale()));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/kaufvertrag/pdf`), (route) =>
+      fulfillJson(route, { statusCode: 422, code: 'KAUFVERTRAG_CONTRACT_DATE_REQUIRED' }, 422),
+    );
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`);
+
+    const tradeIn = page.getByRole('region', { name: deVehicleStock.sale.tradeIn.title });
+    await tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.allowanceLabel }).fill('5000');
+    await tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.vin }).fill('TRDNB0000000000O1');
+    await page.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }).click();
+
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.vin })).toBeFocused();
+    await expect(tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.vin })).toBeInViewport();
+    await expect(page.getByText(deVehicleStock.sale.tradeIn.incompleteTitle)).toBeVisible();
+    await testInfo.attach('sale-trade-in-incomplete-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+
+    await page.getByRole('button', { name: deVehicleStock.sale.downloadKaufvertrag }).click();
+    await expect(page.getByText(deErrors.codes.KAUFVERTRAG_CONTRACT_DATE_REQUIRED)).toBeVisible();
+    await testInfo.attach('sale-kaufvertrag-contract-date-missing-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   });
 });

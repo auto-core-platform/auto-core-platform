@@ -17,7 +17,10 @@ export function resolveGewaehrleistungDueSiteIds(
     return [...new Set([activeSiteId, ...authorizedSiteIds])].sort();
   }
   if (!authorizedSiteIds.includes(requested)) {
-    throw new ForbiddenException('No access to this site.');
+    throw new ForbiddenException({
+      code: 'VEHICLE_STOCK_SITE_ACCESS_DENIED',
+      message: 'No access to this site.',
+    });
   }
   return [requested];
 }

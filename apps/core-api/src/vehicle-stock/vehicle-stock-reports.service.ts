@@ -107,7 +107,10 @@ function pageWindow(page?: number, limit?: number, offset?: number) {
   const skip =
     offset === undefined ? (safePage - 1) * safeLimit : Math.floor(offset);
   if (!Number.isSafeInteger(skip) || skip < 0) {
-    throw new BadRequestException('page is too large for a safe report offset');
+    throw new BadRequestException({
+      code: 'VEHICLE_REPORT_PAGE_TOO_LARGE',
+      message: 'page is too large for a safe report offset',
+    });
   }
   return {
     page: Math.floor(skip / safeLimit) + 1,
@@ -161,9 +164,10 @@ function validatePeriod(from: string, to: string) {
     !Number.isNaN(date.valueOf()) &&
     date.toISOString().slice(0, 10) === value;
   if (!isCalendarDate(from, start) || !isCalendarDate(to, end) || start > end) {
-    throw new BadRequestException(
-      'from and to must be valid ISO dates with from <= to',
-    );
+    throw new BadRequestException({
+      code: 'VEHICLE_REPORT_PERIOD_INVALID',
+      message: 'from and to must be valid ISO dates with from <= to',
+    });
   }
   return { start, end };
 }
@@ -175,7 +179,10 @@ function stockReceivedWindow(
 ): Prisma.VehicleWhereInput {
   if (from === undefined && to === undefined) return {};
   if (from === undefined || to === undefined) {
-    throw new BadRequestException('from and to must be given together');
+    throw new BadRequestException({
+      code: 'VEHICLE_REPORT_PERIOD_INCOMPLETE',
+      message: 'from and to must be given together',
+    });
   }
   const { start, end } = validatePeriod(from, to);
   return { AND: [{ stock_received_at: { gte: start, lte: end } }] };
@@ -393,7 +400,10 @@ export class VehicleStockReportsService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     if (siteId === ALL_REPORT_SITES) return authorizedSiteIds;
     if (!authorizedSiteIds.includes(siteId)) {
-      throw new NotFoundException('Vehicle stock report site not found');
+      throw new NotFoundException({
+        code: 'VEHICLE_REPORT_SITE_NOT_FOUND',
+        message: 'Vehicle stock report site not found',
+      });
     }
     return [siteId];
   }
