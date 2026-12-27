@@ -120,14 +120,14 @@ test.describe('Purchase bill date entry (AUT-3256)', () => {
 
     await expect(dateInput).toHaveAttribute('aria-invalid', 'true')
     await expect(dateInput).toHaveAccessibleDescription(texts.invoiceDateOutOfRange)
-    await page.waitForTimeout(1500)
-    expect(patches).toEqual([])
+    await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
 
     const ahead = addMonths(new Date(), 5)
     await typeAndTab(page, dateInput, format(ahead, 'dd.MM.yyyy'))
 
     await expect(dateInput).toHaveAccessibleDescription(texts.invoiceDateInFuture)
     await expect.poll(() => patches.at(-1)?.invoiceDate).toBe(format(ahead, 'yyyy-MM-dd'))
+    expect(patches.map((patch) => patch.invoiceDate)).not.toContain('1926-12-01')
     expect(problems).toEqual([])
     await dateInput.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'aut3267-bill-date-future-hint-de-375')

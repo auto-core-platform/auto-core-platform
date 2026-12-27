@@ -9,10 +9,9 @@ export type InvoiceDateIssue = 'outOfRange' | 'future' | 'olderThan12Months' | '
 
 export const siteToday = () => formatLocalDateInZone(new Date(), DEFAULT_TIME_ZONE)
 
+/** Only for comparing `yyyy-MM-dd` text, so a 29 February needs no special case. */
 function shiftYears(day: string, years: number): string {
-  const date = new Date(`${day}T00:00:00.000Z`)
-  date.setUTCFullYear(date.getUTCFullYear() + years)
-  return date.toISOString().slice(0, 10)
+  return `${Number(day.slice(0, 4)) + years}${day.slice(4)}`
 }
 
 export function invoiceDateIssue(invoiceDate: string, today: string = siteToday()): InvoiceDateIssue | null {
