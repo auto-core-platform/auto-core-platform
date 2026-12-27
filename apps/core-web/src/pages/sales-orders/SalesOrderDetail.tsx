@@ -37,6 +37,7 @@ import {
   SalesOrderLockedNotice,
 } from './SalesOrderLinesEditor'
 import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
+import { SalesOrderRecipientControls } from './SalesOrderRecipientControls'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { WalkInCompanyInvoice } from './WalkInCompanyInvoice'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
@@ -260,7 +261,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCancelledCard order={order} />
           <SalesOrderCustomerCard customer={order.customer}>
-            <WalkInCompanyInvoice order={order} />
+            {/* A walk-in order moves to a named customer with its own button (AUT-3368). */}
+            {order.customer.is_walk_in ? <WalkInCompanyInvoice order={order} /> : <SalesOrderRecipientControls order={order} />}
           </SalesOrderCustomerCard>
           <SalesOrderBillToCard
             order={order}

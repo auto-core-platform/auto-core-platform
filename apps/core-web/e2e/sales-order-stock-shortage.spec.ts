@@ -56,6 +56,9 @@ async function mockBase(page: Page, language: 'de' | 'en' = 'de') {
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })
   await mockJson(page, '/api/inventory', createMockListResponse([]))
+  // AUT-3376: the detail page offers the customer's vehicles.
+  const { customer } = createMockSalesOrder()
+  await mockJson(page, `/api/customers/${customer.id}`, customer)
 }
 
 async function mockOrder(page: Page, items: ReturnType<typeof line>[], overrides: Record<string, unknown> = {}) {

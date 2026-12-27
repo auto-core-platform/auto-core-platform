@@ -71,7 +71,7 @@ export function SalesOrderCustomerCard({
   children,
 }: {
   customer: SalesOrder['customer']
-  /** Shown for the walk-in customer instead of contact data. */
+  /** Customer actions of the page; the walk-in customer has nothing else to show. */
   children?: ReactNode
 }) {
   const { t } = useTranslation('sales')
@@ -88,7 +88,8 @@ export function SalesOrderCustomerCard({
         <OverdueInvoicesHint customerId={customer.id} />
         <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
         {/* AUT-3368: the walk-in customer has no contact data and no profile. */}
-        {customer.is_walk_in ? children : <CustomerContact customer={customer} />}
+        {!customer.is_walk_in && <CustomerContact customer={customer} />}
+        {children}
       </CardContent>
     </Card>
   )

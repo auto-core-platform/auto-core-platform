@@ -687,6 +687,7 @@ export const ENTITY_ACTION_IDS = {
   purchaseBillAddLine: 'purchaseBill.addLine',
   purchaseBillRemoveLine: 'purchaseBill.removeLine',
   purchaseBillApplyPaymentTerm: 'purchaseBill.applyPaymentTerm',
+  salesOrderChangeCustomer: 'salesOrder.changeCustomer',
   salesOrderFinishCreate: 'salesOrder.finishCreate',
   salesOrderRemoveLine: 'salesOrder.removeLine',
   salesOrderRetrySave: 'salesOrder.retrySave',

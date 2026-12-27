@@ -158,6 +158,17 @@ describe('invoice recipient of a sales order (AUT-3337)', () => {
     ).resolves.toBe('firm');
   });
 
+  it('WHEN the order moves to another customer THEN the dropped car proposes nothing (AUT-3376)', async () => {
+    const fake = leased();
+
+    await expect(
+      nextSalesOrderPayer(fake.db, TENANT, onLeasedCar, {
+        customer_id: 'cust-2',
+      }),
+    ).resolves.toBeNull();
+    expect(fake.prisma.vehicleParty.findMany).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['another company', 'other'],
     ['the customer', null],
