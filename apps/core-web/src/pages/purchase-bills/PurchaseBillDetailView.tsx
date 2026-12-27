@@ -69,6 +69,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                 onOpenChange={setPaymentOpen}
                 invoiceId={invoice.id}
                 openAmount={parseFloat(invoice.open_amount)}
+                payee={{ vendorId: invoice.vendor_id, reference: invoice.vendor_invoice_number }}
                 terms={{
                     invoiceDate: invoice.invoice_date.slice(0, 10),
                     total: parseFloat(invoice.total_amount),
