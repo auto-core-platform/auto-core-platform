@@ -32,29 +32,39 @@ export class StockTransferReservationExpiryService {
       JOB,
       async () => {
         const tenants = await this.systemPrisma.tenant.findMany({
+          where: {
+            stockTransferReservations: {
+              some: { released_at: null, expires_at: { lte: now } },
+            },
+          },
           select: { id: true },
         });
         for (const tenant of tenants) {
-          try {
-            await this.requestContext.runAsWorker(
-              tenant.id,
-              () =>
-                this.prisma.$transaction((tx) =>
-                  releaseReservations(tx, this.atp, {
-                    tenant_id: tenant.id,
-                    expires_at: { lte: now },
-                  }),
-                ),
-              { workerId: JOB },
-            );
-          } catch (cause) {
-            this.logger.error(
-              `Stock transfer reservation expiry failed: ${cause instanceof Error ? cause.message : 'unknown'}`,
-            );
-          }
+          await this.releaseForTenant(tenant.id, now);
         }
       },
       this.logger,
     );
+  }
+
+  /** One failing tenant must not keep the others' stock reserved. */
+  private async releaseForTenant(tenantId: string, now: Date): Promise<void> {
+    try {
+      await this.requestContext.runAsWorker(
+        tenantId,
+        () =>
+          this.prisma.$transaction((tx) =>
+            releaseReservations(tx, this.atp, {
+              tenant_id: tenantId,
+              expires_at: { lte: now },
+            }),
+          ),
+        { workerId: JOB },
+      );
+    } catch (cause) {
+      this.logger.error(
+        `Stock transfer reservation expiry failed: ${cause instanceof Error ? cause.message : 'unknown'}`,
+      );
+    }
   }
 }

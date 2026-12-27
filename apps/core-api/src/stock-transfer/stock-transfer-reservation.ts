@@ -1,6 +1,7 @@
 import { LocationType, Prisma } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
 import { transferError } from './stock-transfer-errors.js';
+import { lockStockRows } from './stock-transfer-line-validation.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -175,6 +176,11 @@ export async function releaseReservations(
     catalog_item_id: string;
     location_id: string;
   }) => `${row.site_id}:${row.catalog_item_id}:${row.location_id}`;
+  await lockStockRows(
+    tx,
+    where.tenant_id,
+    stocks.map((stock) => stock.id).sort(),
+  );
   const stockIds = new Map(stocks.map((stock) => [keyOf(stock), stock.id]));
   for (const siteId of new Set(released.map((row) => row.site_id))) {
     await atp.changeReservedMany(
@@ -204,17 +210,16 @@ async function loadFreeBins(
       catalog_item_id: { in: [...new Set(itemIds)] },
       location: { type: LocationType.bin, deletedAt: null },
     },
-    select: {
-      id: true,
-      catalog_item_id: true,
-      location_id: true,
-      quantity_on_hand: true,
-      quantity_reserved: true,
-    },
-    orderBy: { location_id: 'asc' },
+    select: { id: true },
   });
+  // Locked, so sales and workshop cannot take the free quantity before it is reserved.
+  const locked = await lockStockRows(
+    tx,
+    tenantId,
+    stocks.map((stock) => stock.id).sort(),
+  );
   const byItem = new Map<string, BinStock[]>();
-  for (const stock of stocks) {
+  for (const stock of locked) {
     const bins = byItem.get(stock.catalog_item_id) ?? [];
     bins.push({
       id: stock.id,

@@ -35,6 +35,8 @@ const heldBy = (location: string) => ({
 
 function setup(stocks: unknown[], others: unknown[] = []) {
   const tx = {
+    // The row lock returns the locked rows with their quantities.
+    $queryRaw: jest.fn().mockResolvedValue(stocks),
     inventoryStock: { findMany: jest.fn().mockResolvedValue(stocks) },
     stockTransferReservation: {
       findMany: jest.fn().mockResolvedValue(others),

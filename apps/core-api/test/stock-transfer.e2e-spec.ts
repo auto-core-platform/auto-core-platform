@@ -1055,11 +1055,12 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
   // AUT-2508: every grouped InventoryStock updateMany reads its row ids and sites first so that each stock row
   // emits one event with its id (+1 statement per quantity group, so +1 for equal quantities).
-  // AUT-3548: the reservation is batched: approve claims expired holds, reads the free bins and other
-  // holds, then writes them (+6 statements); ship releases its own hold (+3 statements).
+  // AUT-3548: the reservation is batched: approve claims expired holds, locks the bins, reads other
+  // holds, then writes them (+8 statements); ship locks and releases its own hold (+5 statements).
+  // Like the other grouped InventoryStock writes, each extra reserved quantity adds its own group.
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 27, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 37, groupsPerExtraQuantity: 3 },
+    approve: { equalQuantityStatements: 29, groupsPerExtraQuantity: 3 },
+    ship: { equalQuantityStatements: 39, groupsPerExtraQuantity: 5 },
     receive: { equalQuantityStatements: 37, groupsPerExtraQuantity: 3 },
   } as const;
 
