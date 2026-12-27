@@ -181,6 +181,7 @@ test.describe('Purchase bill stack by keyboard (AUT-3261)', () => {
       await press('Control+Enter')
       const next = page.getByRole('button', { name: deFinance.purchaseBills.form.postAndNext })
       await expect(next).toBeEnabled()
+      if (index === 0) await shot(page, testInfo, 'bill-stack-post-and-next-de-1280')
       if (index === 1) {
         await expect(page.getByRole('button', { name: deFinance.purchaseBills.form.postRound })).toBeVisible()
         const dialog = page.getByRole('alertdialog')
