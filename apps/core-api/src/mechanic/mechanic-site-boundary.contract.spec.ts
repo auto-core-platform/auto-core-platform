@@ -152,6 +152,8 @@ function buildController(scenario: Scenario) {
         Promise.resolve({ id: 'inspection-1' }),
       updateTaskChecklistForMechanic: () =>
         Promise.resolve({ id: 'inspection-1' }),
+      addTaskChecklistForMechanic: () =>
+        Promise.resolve({ id: 'inspection-1' }),
     } as never,
     new MechanicFindingService(
       prisma,
@@ -181,6 +183,7 @@ const CALLS: Record<string, (c: MechanicController) => Promise<unknown>> = {
   getTaskDetail: (c) => c.getTaskDetail(TASK_ID),
   getTaskChecklist: (c) => c.getTaskChecklist(TASK_ID),
   updateTaskChecklist: (c) => c.updateTaskChecklist(TASK_ID, {} as never),
+  addTaskChecklist: (c) => c.addTaskChecklist(TASK_ID),
   startTask: (c) => c.startTask(TASK_ID, undefined),
   switchTask: (c) =>
     c.switchTask(TASK_ID, { previousPauseReason: 'BREAK' } as never),

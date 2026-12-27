@@ -1,5 +1,6 @@
 import { loadExceptedCustomerIds } from '../customer/customer-block-exception.helpers.js';
 import type { CustomerBlockSubject } from '../customer/customer-block.helpers.js';
+import { findTaskIdsWithPickerlChecklist } from './workshop-pickerl.helpers.js';
 import { loadWorkshopOrderVatRates } from './workshop-order-vat-rates.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
@@ -254,8 +255,8 @@ export class WorkshopIntakeService {
 
   /**
    * AUT-2468: clocked time is shown as "Ist" when no actual hours were entered by hand. AUT-631: an imported
-   * order shows its number of the old system. Every endpoint whose response the web writes into the order
-   * detail cache adds both, so an edit never drops them.
+   * order shows its number of the old system. AUT-3204: whether a §57a task has its checklist. Every endpoint
+   * whose response the web writes into the order detail cache adds these, so an edit never drops them.
    */
   private async withDetailExtras<
     T extends {
@@ -264,7 +265,7 @@ export class WorkshopIntakeService {
       approval_limit_cents?: number | null;
       payer_approval_date?: Date | null;
       payer_approval_limit_cents?: number | null;
-      tasks?: Array<{ id: string }>;
+      tasks?: Array<{ id: string; is_pickerl?: boolean }>;
       customer?: CustomerBlockSubject | null;
       bill_to_customer?: CustomerBlockSubject | null;
     },
@@ -275,7 +276,12 @@ export class WorkshopIntakeService {
       approvalLimitCheck: ApprovalLimitCheck | null;
       legacy_ids: LegacyId[];
       block_exception_customer_ids: string[];
-      tasks: Array<NonNullable<T['tasks']>[number] & { trackedHours: number }>;
+      tasks: Array<
+        NonNullable<T['tasks']>[number] & {
+          trackedHours: number;
+          has_pickerl_checklist: boolean;
+        }
+      >;
     }
   > {
     const services = this.getServices();
@@ -296,6 +302,11 @@ export class WorkshopIntakeService {
         select: { workshop_task_id: true, started_at: true, ended_at: true },
       }),
     );
+    const withChecklist = await findTaskIdsWithPickerlChecklist(
+      services.prisma,
+      tenantId,
+      orderTasks,
+    );
     const approvalLimitCheck = await loadOrderApprovalLimitCheck(
       services.prisma,
       tenantId,
@@ -313,6 +324,7 @@ export class WorkshopIntakeService {
       tasks: orderTasks.map((task) => ({
         ...task,
         trackedHours: trackedHours.get(task.id) ?? 0,
+        has_pickerl_checklist: withChecklist.has(task.id),
       })),
     };
   }

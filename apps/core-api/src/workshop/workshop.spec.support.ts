@@ -186,7 +186,9 @@ export const mockPrisma = {
   },
   workshopInspection: {
     findFirst: jest.fn(),
+    findMany: jest.fn().mockResolvedValue([]),
     create: jest.fn(),
+    deleteMany: jest.fn(),
   },
   workshopInspectionItem: {
     findMany: jest.fn(),

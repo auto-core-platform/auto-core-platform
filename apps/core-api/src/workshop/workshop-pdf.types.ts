@@ -24,7 +24,7 @@ export type WorkshopOrderForPdf = {
   odometer: number | null;
   fuel_level: number | null;
   reported_issue: string | null;
-  notes: string | null;
+  workshop_note: string | null;
   customer: {
     type: string;
     first_name: string;

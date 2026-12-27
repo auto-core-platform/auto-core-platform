@@ -20,7 +20,7 @@ export function buildWorkshopPdfFixtureOrder(
     odometer: 45000,
     fuel_level: 80,
     reported_issue: 'Squeaking brakes',
-    notes: 'Internal note',
+    workshop_note: 'Wheel lock in the glove box',
     customer: {
       type: 'PRIVATE',
       first_name: 'Test',

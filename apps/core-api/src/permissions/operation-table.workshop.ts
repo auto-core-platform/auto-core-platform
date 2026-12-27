@@ -1274,6 +1274,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['employee_identity', 'task_assignment'],
   ),
+  'MechanicController.addTaskChecklist': op(
+    'mechanic.task.checklist.update',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
   'MechanicController.startTask': op('mechanic.task.start', TECH_ONLY, 'site', [
     'employee_identity',
     'task_assignment',

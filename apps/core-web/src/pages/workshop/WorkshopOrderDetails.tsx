@@ -33,6 +33,7 @@ import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderUnavailable } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
+import { WorkshopNoteCard } from "./components/WorkshopNoteCard";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
@@ -212,6 +213,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             expandedTaskId={expandedTaskId}
             onNewTaskTitleChange={taskActions.setNewTaskTitle}
             onAddTask={() => void taskActions.addTask()}
+            pickerlOption={taskActions.pickerlOption}
             onToggleTask={(taskId, checked) => void taskActions.toggleTask(taskId, checked)}
             onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
             onExpandedTaskIdChange={setExpandedTaskId}
@@ -297,6 +299,11 @@ function OrderContextColumn({
         isAssigningTech={tech.isAssigningTech}
         onAssignedTechChange={tech.onAssignedTechChange}
         schedule={schedule}
+      />
+      <WorkshopNoteCard
+        order={order}
+        isLocked={isLocked}
+        onSave={(value, knownValue) => void orderActions.saveWorkshopNote(value, knownValue)}
       />
       <InternalNotesCard
         order={order}
