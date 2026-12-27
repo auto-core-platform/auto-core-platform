@@ -413,8 +413,49 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     renderWithConfirm()
 
     expect(screen.getByRole('columnheader', { name: deSales.orders.detail.columns.picked })).toBeInTheDocument()
-    expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('2')
-    expect(screen.getByTestId('sales-order-picked-line-2')).toHaveTextContent('0')
+    expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('2 von 3')
+    expect(screen.getByTestId('sales-order-picked-line-2')).toHaveTextContent('0 von 1')
+  })
+
+  it('shows a check mark and the quantity once a line is complete, and a dash for free text', () => {
+    const [brake, wiper] = pickedOrder.items
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: {
+        ...pickedOrder,
+        items: [{ ...brake, picked_quantity: '3' }, { ...wiper, catalog_item: null, description: 'Kleinmaterial' }],
+      },
+      isLoading: false,
+    })
+    renderWithConfirm()
+
+    const complete = screen.getByTestId('sales-order-picked-line-1')
+    expect(within(complete).getByRole('img', { name: deSales.orders.detail.pickedComplete })).toBeInTheDocument()
+    expect(complete.textContent).toBe('3')
+    expect(screen.queryByTestId('sales-order-picked-line-2')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the order is locked by an invoice THEN discount and unit show like in the open order (AUT-4718)', async () => {
+    const [brake, wiper] = pickedOrder.items
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: {
+        ...pickedOrder,
+        status: 'INVOICED',
+        invoice: { id: 'inv-1', invoice_number: 'RE-1', status: 'FINALIZED' },
+        items: [
+          { ...brake, catalog_item: { sku: 'BP-1', unit: 'l' }, line_discount_type: 'FLAT_AMOUNT', line_discount_value: '10' },
+          { ...wiper, catalog_item: null },
+        ],
+      },
+      isLoading: false,
+    })
+    renderWithConfirm()
+
+    expect(screen.getByTestId('sales-order-discount-line-1')).toHaveTextContent('−10,00 €')
+    expect(screen.getByTestId('sales-order-discount-line-2')).toHaveTextContent('–')
+    expect(await screen.findByText('l')).toBeInTheDocument()
+    expect(screen.queryByText('Stk.')).not.toBeInTheDocument()
+    // Nothing is left to set aside once the invoice is out.
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.picked })).not.toBeInTheDocument()
   })
 
   it('resets the picking of the whole order after confirmation', async () => {

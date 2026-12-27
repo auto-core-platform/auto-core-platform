@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { LaborLineMark } from './LaborLineMark'
 import { PriceWarningNote } from './PriceWarningNote'
 import { storedPriceWarning } from './sales-order-price-warning'
@@ -6,13 +6,7 @@ import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
-import { useAccess } from '@/access/use-access'
-import {
-  createSalesOrderLinePickAction,
-  createSalesOrderLineReleasePicksAction,
-} from '@/features/actions/sales-order-row-actions'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { isSalesOrderIssued } from '@/features/actions/action-role-predicates'
+import { hasPickedColumn } from '@/features/actions/action-role-predicates'
 import { formatDate } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -21,16 +15,25 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { vehicleOptionLabel } from './sales-order-form'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { summarizeTax } from './sales-order-tax'
-import { CardLabel, LINE_ROW_BASE, LineHeaderRow, StickyTotals } from './sales-order-line-layout'
+import {
+  CardLabel,
+  LINE_COLUMNS,
+  LINE_DISCOUNT_BELOW,
+  LINE_DISCOUNT_LABEL,
+  LINE_NUMBER,
+  LINE_NUMBER_INSET,
+  LINE_ROW,
+  LineHeaderRow,
+  LineUnit,
+  StickyTotals,
+} from './sales-order-line-layout'
+import { LinePartFacts, LinePickedCell } from './sales-order-line-cells'
+import { formatLineDecimal } from '@/lib/line-decimal'
+import { useUnitLabel } from '@/lib/inventory-unit'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
-import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
-
-const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_8rem_5.5rem_3.5rem_6rem]'
-/** Once the invoice is issued the parts are handed over: no picked column. */
-const ISSUED_ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_3.5rem_6rem]'
 
 /** AUT-3373: the order a follow-up came from, and the follow-ups of an order. */
 export function SalesOrderLinkedOrdersCard({ order }: { order: SalesOrder }) {
@@ -204,74 +207,10 @@ export function SalesOrderNotesCard({
 
 type LineCallback = (itemId: string) => void | Promise<void>
 
-function SalesOrderPickedCell({
-  item,
-  onReleaseLine,
-  onPickLine,
-}: {
-  item: SalesOrder['items'][number]
-  onReleaseLine?: LineCallback
-  onPickLine?: LineCallback
-}) {
-  const { t } = useTranslation('sales')
-  return (
-    <div role="cell">
-      <CardLabel>{t('orders.detail.columns.picked')}</CardLabel>
-      <span className="inline-flex flex-wrap items-center gap-1">
-        <span data-testid={`sales-order-picked-${item.id}`}>{Number(item.picked_quantity ?? 0)}</span>
-        <SalesOrderLinePickButtons item={item} onReleaseLine={onReleaseLine} onPickLine={onPickLine} />
-      </span>
-    </div>
-  )
-}
-
-/** "Bereitgelegt" and its reset for one line; each shows only when it has something to do. */
-export function SalesOrderLinePickButtons({
-  item,
-  onReleaseLine,
-  onPickLine,
-}: {
-  item: SalesOrder['items'][number]
-  onReleaseLine?: LineCallback
-  onPickLine?: LineCallback
-}) {
-  const { t } = useTranslation('sales')
-  const access = useAccess()
-  const pickAction = useMemo(() => createSalesOrderLinePickAction(t), [t])
-  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
-  const pickContext = useMemo(() => (onPickLine ? { onPickLine } : null), [onPickLine])
-  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
-  const buttonProps = {
-    record: item,
-    access,
-    variant: 'ghost',
-    size: 'icon',
-    label: '',
-    iconClassName: 'mr-0',
-    className: 'min-h-11 min-w-11',
-  } as const
-
-  return (
-    <>
-      {pickContext && (
-        <RegistryActionButton
-          {...buttonProps}
-          action={pickAction}
-          runContext={pickContext}
-          aria-label={t('orders.detail.pickLine')}
-          title={t('orders.detail.pickLine')}
-        />
-      )}
-      {releaseContext && (
-        <RegistryActionButton
-          {...buttonProps}
-          action={releaseAction}
-          runContext={releaseContext}
-          aria-label={t('orders.detail.releaseLinePicks')}
-        />
-      )}
-    </>
-  )
+/** What the line discount takes off: "−10 %" or "−100,00 €", "–" without one. */
+function discountText({ line_discount_type: type, line_discount_value: value }: SalesOrder['items'][number]): string {
+  if (!type || !value) return '–'
+  return type === 'PERCENTAGE' ? `−${formatLineDecimal('qty', Number(value))} %` : `−${formatLineDecimal('price', Number(value))} €`
 }
 
 function SalesOrderItemRows({
@@ -288,6 +227,7 @@ function SalesOrderItemRows({
   onPickLine?: LineCallback
 }) {
   const { t } = useTranslation('sales')
+  const unitLabel = useUnitLabel()
 
   if (items.length === 0) {
     return (
@@ -299,50 +239,55 @@ function SalesOrderItemRows({
     )
   }
 
-  const stockBadge = (catalogItemId: string | null | undefined) => {
-    const stock = catalogItemId ? stocks.get(catalogItemId) : undefined
-    return stock && <SalesOrderStockBadge {...stock} />
-  }
-
-  return items.map((item) => (
-    <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2 @xl:py-1', showPicked ? ITEM_COLUMNS : ISSUED_ITEM_COLUMNS)}>
-      <div role="cell" className="col-span-2 min-w-0 @xl:col-span-1">
+  return items.map((item, index) => (
+    <div
+      key={item.id}
+      role="row"
+      className={cn(LINE_ROW, 'line-table:py-2', showPicked ? LINE_COLUMNS.lockedPicked : LINE_COLUMNS.locked)}
+    >
+      <span role="cell" className="hidden text-center text-muted-foreground line-table:block">
+        {index + 1}
+      </span>
+      <div role="cell" className="col-span-3 min-w-0 break-words line-table:col-span-1">
         <div className="font-medium">{item.description}</div>
         <LaborLineMark isLabor={item.is_labor} />
-        <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
+        <LinePartFacts sku={item.catalog_item?.sku} stock={item.catalog_item_id ? stocks.get(item.catalog_item_id) : undefined} />
         <ReplacedPartNote replacesItemNo={item.replaces_item_no} listPrice={item.replacement_list_price} unitPrice={item.unit_price} />
         <PriceWarningNote warning={storedPriceWarning(item)} />
-        {stockBadge(item.catalog_item_id)}
         <LineSupplyInfo lineId={item.id} />
       </div>
-      <div role="cell">
+      <div role="cell" className={LINE_NUMBER}>
         <CardLabel>{t('orders.detail.columns.qty')}</CardLabel>
-        {Number(item.quantity)}
+        <span className="flex gap-1 line-table:justify-end line-table:gap-[9px]">
+          {formatLineDecimal('qty', Number(item.quantity))}
+          <LineUnit>{item.catalog_item ? unitLabel(item.catalog_item.unit) : ''}</LineUnit>
+        </span>
+      </div>
+      <div role="cell" className={cn(LINE_NUMBER, LINE_NUMBER_INSET)}>
+        <CardLabel>{t('orders.detail.columns.price')}</CardLabel>
+        {formatLineDecimal('price', Number(item.unit_price))}
+      </div>
+      <div role="cell" className={cn(LINE_NUMBER, showPicked && LINE_DISCOUNT_BELOW)} data-testid={`sales-order-discount-${item.id}`}>
+        <CardLabel className={showPicked ? LINE_DISCOUNT_LABEL : undefined}>{t('orders.create.columns.discount')}</CardLabel>
+        {discountText(item)}
       </div>
       {showPicked && (
-        <SalesOrderPickedCell item={item} onReleaseLine={onReleaseLine} onPickLine={onPickLine} />
+        <LinePickedCell
+          item={item}
+          quantity={Number(item.quantity)}
+          hasPart={Boolean(item.catalog_item_id || item.catalog_item)}
+          className="line-table:pointer-fine:-my-1 line-table:pointer-fine:min-h-7"
+          onReleaseLine={onReleaseLine}
+          onPickLine={onPickLine}
+        />
       )}
-      <div role="cell">
-        <CardLabel>{t('orders.detail.columns.price')}</CardLabel>
-        {formatCurrency(Number(item.unit_price))}
-        {item.line_discount_type && item.line_discount_value && (
-          <div className="text-xs text-muted-foreground" data-testid={`sales-order-discount-${item.id}`}>
-            {t('orders.detail.discountLine', {
-              value:
-                item.line_discount_type === 'PERCENTAGE'
-                  ? `${Number(item.line_discount_value)} %`
-                  : formatCurrency(Number(item.line_discount_value)),
-            })}
-          </div>
-        )}
-      </div>
-      <div role="cell">
+      <div role="cell" className={cn(LINE_NUMBER, LINE_NUMBER_INSET)}>
         <CardLabel>{t('orders.detail.columns.tax')}</CardLabel>
         {Number(item.tax_rate)} %
       </div>
-      <div role="cell" className="@xl:text-right">
+      <div role="cell" className={cn('font-medium', LINE_NUMBER)}>
         <CardLabel>{t('orders.detail.columns.total')}</CardLabel>
-        {formatCurrency(Number(item.total))}
+        {formatLineDecimal('price', Number(item.total))}
       </div>
     </div>
   ))
@@ -381,7 +326,7 @@ export function SalesOrderItemsCard({
   headerAction?: ReactNode
 }) {
   const { t } = useTranslation('sales')
-  const showPicked = !isSalesOrderIssued(order)
+  const showPicked = hasPickedColumn(order)
   const stocks = useOpenSalesOrderStock(order)
 
   return (
@@ -392,14 +337,7 @@ export function SalesOrderItemsCard({
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.detail.tableAria')}>
-          <LineHeaderRow columns={showPicked ? ITEM_COLUMNS : ISSUED_ITEM_COLUMNS}>
-            <span role="columnheader">{t('orders.detail.columns.description')}</span>
-            <span role="columnheader">{t('orders.detail.columns.qty')}</span>
-            {showPicked && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
-            <span role="columnheader">{t('orders.detail.columns.price')}</span>
-            <span role="columnheader">{t('orders.detail.columns.tax')}</span>
-            <span role="columnheader" className="text-right">{t('orders.detail.columns.total')}</span>
-          </LineHeaderRow>
+          <LineHeaderRow columns={showPicked ? LINE_COLUMNS.lockedPicked : LINE_COLUMNS.locked} picked={showPicked} editable={false} />
           <SalesOrderItemRows
             items={order.items}
             stocks={stocks}

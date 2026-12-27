@@ -1656,7 +1656,7 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     const inStockOption = page.getByRole('option', { name: /OIL-1003/ })
     const outOfStockOption = page.getByRole('option', { name: /OIL-1004/ })
-    await expect(inStockOption).toContainText('verfügbar 4')
+    await expect(inStockOption).toContainText('4 verfügbar')
     await expect(inStockOption).toContainText('Lagerplatz A-01')
     await expect(page.getByRole('option', { name: /OF-1007-MAH/ })).toContainText('Lagerplatz Regal A, Fach 01')
     await expect(outOfStockOption).toContainText(deSales.orders.create.stock.none)

@@ -132,6 +132,11 @@ export function isSalesOrderIssued(order: Pick<SalesOrder, 'status' | 'invoice'>
   return order.status === 'INVOICED' || Boolean(order.invoice && order.invoice.status !== 'DRAFT')
 }
 
+/** Quotes and cancelled orders have nothing to set aside, issued ones have handed it over: no picked column. */
+export function hasPickedColumn(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
+  return order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && !isSalesOrderIssued(order)
+}
+
 /** An article line that still has parts to set aside. Without `picked_quantity` (list rows) nothing is offered. */
 export function isSalesLinePickable(item: SalesOrder['items'][number]): boolean {
   return (
@@ -142,7 +147,7 @@ export function isSalesLinePickable(item: SalesOrder['items'][number]): boolean 
 }
 
 export function hasSalesOrderOpenPicks(order: Pick<SalesOrder, 'status' | 'invoice' | 'items'>): boolean {
-  return order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && !isSalesOrderIssued(order) && order.items.some(isSalesLinePickable)
+  return hasPickedColumn(order) && order.items.some(isSalesLinePickable)
 }
 
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */

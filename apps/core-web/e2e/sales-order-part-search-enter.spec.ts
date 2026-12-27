@@ -187,9 +187,9 @@ test.describe('Sales order part search takes the scanned part (AUT-3352)', () =>
     await page.getByPlaceholder(deSales.orders.create.searchPartsBySku).fill('06J-115-403-C')
 
     const replaced = page.getByRole('option', { name: /Ersetzt durch 06J-115-561-B/ })
-    await expect(replaced).toContainText('verfügbar 25')
+    await expect(replaced).toContainText('25 verfügbar')
     await expect(replaced).toContainText('18,00')
-    await expect(page.getByRole('option', { name: /Altes Teil 06J-115-403-C nehmen/ })).toContainText('verfügbar 2')
+    await expect(page.getByRole('option', { name: /Altes Teil 06J-115-403-C nehmen/ })).toContainText('2 verfügbar')
     await testInfo.attach('sales-order-part-search-superseded-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await replaced.click()
