@@ -844,6 +844,20 @@
     "lateCostRow": "Late cost booking for {{invoice}}"
   },
   "listing": {
+    "price": {
+      "lastChanged": "Price last changed on {{date}} by {{name}}",
+      "history": "Price history",
+      "historyFailed": "Price history not loaded",
+      "unknownUser": "unknown",
+      "noPrice": "no price",
+      "confirmTitle": "Change price?",
+      "largeChange": "Change over 20%: {{from}} → {{to}}",
+      "belowCost": "Price below cost",
+      "belowFloor": "Price below the floor",
+      "confirm": "Save price",
+      "cancel": "Cancel",
+      "checkFailed": "Price not checked and not saved"
+    },
     "title": "Edit listing",
     "backToStock": "Back to vehicle stock",
     "loading": "Loading listing…",
@@ -1066,13 +1080,21 @@
       "resolution": "Choose what happens with the deposit.",
       "bankOnly": "Only bank transfer is possible.",
       "receipt": "Register receipt number is missing.",
-      "payBackMethod": "Choose how it is paid back."
+      "payBackMethod": "Choose how it is paid back.",
+      "untilPast": "Date is in the past."
     },
     "bankOnly": "Register active: bank transfer only for now.",
     "payBackMethod": "Paid back how?",
     "payBackMethods": {
       "BANK_TRANSFER": "Bank transfer",
       "CASH": "Register"
+    },
+    "expiredSale": {
+      "title": "Reservation expired",
+      "question_one": "The reservation for {{name}} expired {{count}} day ago. Release it and sell?",
+      "question_other": "The reservation for {{name}} expired {{count}} days ago. Release it and sell?",
+      "action": "Release and sell",
+      "pending": "Release the reservation for {{name}} first."
     }
   },
   "vehiclePhotos": {

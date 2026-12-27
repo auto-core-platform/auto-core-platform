@@ -62,9 +62,10 @@ export function resolveGewaehrleistungDueWindow(
 ) {
   const { endsWithinDays, expiredWithinDays } = range;
   if ((endsWithinDays === undefined) === (expiredWithinDays === undefined)) {
-    throw new BadRequestException(
-      'Provide exactly one of endsWithinDays or expiredWithinDays',
-    );
+    throw new BadRequestException({
+      code: 'VEHICLE_WARRANTY_DUE_FILTER_INVALID',
+      message: 'Provide exactly one of endsWithinDays or expiredWithinDays',
+    });
   }
   return expiredWithinDays === undefined
     ? gewaehrleistungDueWindow(today, endsWithinDays as number)

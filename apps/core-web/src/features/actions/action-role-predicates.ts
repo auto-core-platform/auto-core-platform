@@ -6,6 +6,7 @@
 
 import type { SalesOrder } from '@/api/types'
 import { can, canAny, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
+import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 
 /** Work order and appointment creation (Cmd+K, phone Create button). Mechanics (TECH) stay in the mechanic shell. */
 export function canCreateWorkshopEntry(access: Access | null | undefined): boolean {
@@ -93,6 +94,11 @@ export function canInvoiceSalesOrder(access: Access | null | undefined): boolean
   return can(access, 'sales.order.invoice')
 }
 
+/** Mirrors backend `sales.order.read`: a reader may print a quote. */
+export function canReadSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.read')
+}
+
 /** Mirrors backend `sales.order.delete` (BACK_OFFICE: OWNER, ADMIN, SALES). */
 export function canDeleteSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.delete')
@@ -108,7 +114,7 @@ export function isSalesOrderDraftDeletable(
 export function isSalesOrderCancellable(
   order: Pick<SalesOrder, 'status' | 'invoice'>,
 ): boolean {
-  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && !order.invoice
 }
 
 /** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
@@ -118,7 +124,7 @@ export function canUpdateSalesOrder(access: Access | null | undefined): boolean 
 
 /** True while at least one line still holds picked stock on the pick location. */
 export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
-  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
 }
 
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */

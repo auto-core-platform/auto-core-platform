@@ -20,7 +20,20 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { EffectiveCapabilitiesService } from '../../common/country-pack/effective-capabilities.guard.js';
-import { resolveCurrentReceivedStockPurchaseId } from '../equipment/vehicle-equipment-stock-cycle.js';
+import {
+  findReceivedStockPurchaseIdForActiveSite,
+  resolveCurrentReceivedStockPurchaseId,
+} from '../equipment/vehicle-equipment-stock-cycle.js';
+import { VehicleCostVisibility } from '../../vehicle-stock/vehicle-cost-visibility.js';
+import { listingPriceWarnings } from './vehicle-listing-price-check.js';
+import {
+  loadListingPriceHistory,
+  recordListingPriceChange,
+} from './vehicle-listing-price-history.js';
+import type {
+  VehicleListingPriceCheckDto,
+  VehicleListingPriceHistoryDto,
+} from './dto/vehicle-listing-price.dto.js';
 import { getEquipmentPortalProfileConfig } from '../equipment/vehicle-equipment-portal-map.registry.js';
 import type { EquipmentListingSerializerProfile } from '../equipment/vehicle-equipment-portal-map.types.js';
 import {
@@ -51,7 +64,78 @@ export class VehicleListingService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly capabilities: EffectiveCapabilitiesService,
+    private readonly costVisibility: VehicleCostVisibility,
   ) {}
+
+  /** Price changes of the current stock cycle's listing; empty without a listing. */
+  async getPriceHistory(
+    vehicleId: string,
+  ): Promise<VehicleListingPriceHistoryDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    await this.assertUsedStockVehicleAtActiveSite(tenantId, vehicleId, siteId);
+    const stockPurchaseId = await findReceivedStockPurchaseIdForActiveSite(
+      this.prisma,
+      tenantId,
+      vehicleId,
+      siteId,
+    );
+    if (!stockPurchaseId) return { items: [] };
+    const listing = await this.prisma.vehicleListing.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: vehicleId,
+        stock_purchase_id: stockPurchaseId,
+        site_id: siteId,
+      },
+      select: { id: true },
+    });
+    return {
+      items: listing
+        ? await loadListingPriceHistory(this.prisma, tenantId, listing.id)
+        : [],
+    };
+  }
+
+  /** What the editor has to ask before it saves `price`. */
+  async checkPrice(
+    vehicleId: string,
+    price: number,
+  ): Promise<VehicleListingPriceCheckDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const vehicle = await this.assertUsedStockVehicleAtActiveSite(
+      tenantId,
+      vehicleId,
+      siteId,
+    );
+    const stockPurchaseId = await resolveCurrentReceivedStockPurchaseId(
+      this.prisma,
+      tenantId,
+      vehicleId,
+      siteId,
+    );
+    const listing = await this.prisma.vehicleListing.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: vehicleId,
+        stock_purchase_id: stockPurchaseId,
+        site_id: siteId,
+      },
+      select: { price_gross_eur: true },
+    });
+    return {
+      warnings: await listingPriceWarnings(this.prisma, {
+        tenantId,
+        siteId,
+        stockPurchaseId,
+        vehicle,
+        price: new Decimal(price),
+        savedPrice: listing?.price_gross_eur ?? null,
+        canReadCost: await this.costVisibility.canRead(),
+      }),
+    };
+  }
 
   async getListing(vehicleId: string): Promise<VehicleListingDto | null> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -394,6 +478,14 @@ export class VehicleListingService {
           message: 'Listing was modified by another request.',
         });
       }
+
+      // Writes nothing when the price stays as it is.
+      await recordListingPriceChange(
+        tx,
+        current,
+        current.price_gross_eur,
+        merged.price_gross_eur,
+      );
 
       if (
         hashChanged &&

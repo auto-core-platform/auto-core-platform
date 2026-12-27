@@ -17,6 +17,7 @@ vi.mock('@/access/use-access', async () => {
 })
 vi.mock('@/api/vehicle-listing', () => ({
   useVehicleListing: () => ({ data: { price_display: { price_gross_eur: '24990.00' } }, isLoading: false, isError: false }),
+  useVehicleListingPriceHistory: () => ({ data: [], isError: false }),
 }))
 
 const base = {

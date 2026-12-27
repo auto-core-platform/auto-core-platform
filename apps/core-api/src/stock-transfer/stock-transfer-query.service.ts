@@ -24,7 +24,7 @@ export class StockTransferQueryService {
     private readonly accessService: StockTransferAccessService,
   ) {}
 
-  async list(): Promise<SerializedStockTransfer[]> {
+  async list(workshopOrderId?: string): Promise<SerializedStockTransfer[]> {
     const access = await this.accessService.loadCallerAccess();
     const siteIds = [...access.accessBySite.keys()];
     if (siteIds.length === 0) {
@@ -34,6 +34,7 @@ export class StockTransferQueryService {
     const transfers = await this.prisma.stockTransfer.findMany({
       where: {
         tenant_id: access.tenantId,
+        ...(workshopOrderId ? { workshop_order_id: workshopOrderId } : {}),
         OR: [
           { from_site_id: { in: siteIds } },
           { to_site_id: { in: siteIds } },

@@ -1017,6 +1017,13 @@
       "serverConfirmedReason": "The server copies prices and assigns the draft identity from the sales order. There is no deduplication contract. The list shows a pending row without a number or a price."
     },
     {
+      "operationId": "sales.order.quoteStep",
+      "owningHook": "useSalesQuoteStep",
+      "sourceFile": "api/sales-quotes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending, converting and rejecting a quote are refused by the server when the quote is closed, expired or its recipient is blocked; the client cannot predict that."
+    },
+    {
       "operationId": "sales.order.walkInSale",
       "owningHook": "useWalkInSale",
       "sourceFile": "api/sales-orders.ts",

@@ -127,7 +127,11 @@ export class VehicleOrderDocumentService {
         order: { select: { order_number: true } },
       },
     });
-    if (!document) throw new NotFoundException('Signed order not found');
+    if (!document)
+      throw new NotFoundException({
+        code: 'VEHICLE_ORDER_SIGNED_DOCUMENT_NOT_FOUND',
+        message: 'Signed order not found',
+      });
     const object = await this.storage.getPdfStream({
       bucket: document.storage_bucket ?? undefined,
       key: document.storage_key,

@@ -318,3 +318,32 @@ describe('reservation deposit as received money (AUT-4444)', () => {
     expect(screen.getByTestId('stock-reservation-history')).toHaveTextContent(t.resolved.PAID_BACK)
   })
 })
+
+describe('reservation validity (AUT-3596)', () => {
+  it('WHEN the validity lies before today THEN the field says so and saving is blocked', async () => {
+    const reserve = renderPanel(base)
+    fireEvent.click(screen.getByRole('button', { name: t.reserve }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('combobox'))
+    fireEvent.click(await screen.findByText('Pilot Customer'))
+    const until = within(dialog).getByRole('textbox', { name: t.until })
+    fireEvent.change(until, { target: { value: '01.01.2020' } })
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.blocked.untilPast)
+    expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(t.blocked.untilPast)
+    expect(within(dialog).getByRole('button', { name: t.save })).toBeDisabled()
+    expect(reserve).not.toHaveBeenCalled()
+  })
+})
+
+describe('re-reserving an expired reservation (AUT-3596)', () => {
+  it('WHEN the stored validity has passed THEN the dialog suggests a new day and can save', async () => {
+    const reserve = renderPanel(reservedVehicle)
+    fireEvent.click(screen.getByRole('button', { name: t.change }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: t.confirm.change.action }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('textbox', { name: t.until })).not.toHaveValue('01.01.2020')
+    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
+    expect(reserve).toHaveBeenCalledOnce()
+  })
+})
