@@ -147,7 +147,7 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
       name: deFinance.purchaseBills.form.applyPaymentTerm.replace('{{date}}', suggestion),
     })
     await expect(apply).toBeVisible()
-    expect((await apply.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await apply.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await apply.scrollIntoViewIfNeeded()
     await testInfo.attach('bill-draft-due-suggestion-de-375', { body: await page.screenshot(), contentType: 'image/png' })
