@@ -29,7 +29,7 @@ export function TaskHeaderActions({ state, handlers }: TaskHeaderActionsProps) {
   const completeReason = completeBlocked ? completeBlockedReason : null
 
   return (
-    <div className="flex shrink-0 items-center gap-4 flex-wrap justify-start sm:justify-end sm:flex-nowrap">
+    <div data-task-bar-anchor="" className="flex shrink-0 items-center gap-4 flex-wrap justify-start sm:justify-end sm:flex-nowrap">
       {canStart ? (
         <Button
           onClick={onStart}

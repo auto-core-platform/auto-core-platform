@@ -425,6 +425,9 @@
         "toQueue": "Zur Warteschlange",
         "noMoreTasks": "Keine weiteren Aufgaben für Sie an diesem Fahrzeug"
       },
+      "stickyBar": {
+        "aria": "Aktuelle Aufgabe"
+      },
       "header": {
         "backAria": "Zurück zur Warteschlange",
         "labor": {

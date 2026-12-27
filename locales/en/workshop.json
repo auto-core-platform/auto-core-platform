@@ -425,6 +425,9 @@
         "toQueue": "To queue",
         "noMoreTasks": "No more tasks for you on this vehicle"
       },
+      "stickyBar": {
+        "aria": "Current task"
+      },
       "header": {
         "backAria": "Back to queue",
         "labor": {
