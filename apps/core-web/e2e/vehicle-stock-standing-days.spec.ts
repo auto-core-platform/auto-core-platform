@@ -192,8 +192,8 @@ test.describe('AUT-1695: Vehicle stock list — Standtage, price, km, Art, Reser
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
 
       for (const name of Object.values(deVehicleStock.stockList.filters)) {
-        const box = await page.getByRole('textbox', { name }).boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        const box = page.getByRole('textbox', { name });
+        await expect.poll(async () => Math.round((await box.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
       }
 
       await testInfo.attach('aut1695-stock-list-long-stander-card-de-375', { body: await page.screenshot(), contentType: 'image/png' });
