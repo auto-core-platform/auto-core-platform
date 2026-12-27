@@ -166,9 +166,12 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
     return (await call('get', `/supplier-returns/${rows[0].id}`).expect(200))
       .body as Return;
   };
-  const receiveDamaged = async (keepOpen: boolean) => {
-    const po = await order(4);
-    await call('post', `/purchase-orders/${po.poId}/receive`)
+  /** 3 of the 4 ordered units arrive fine, 1 arrives damaged. */
+  const receiveWithDamage = (
+    po: { poId: string; itemId: string },
+    keepOpen: boolean,
+  ) =>
+    call('post', `/purchase-orders/${po.poId}/receive`)
       .send({
         items: [{ itemId: po.itemId, quantity: 3 }],
         complaints: [
@@ -176,6 +179,9 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
         ],
       })
       .expect(201);
+  const receiveDamaged = async (keepOpen: boolean) => {
+    const po = await order(4);
+    await receiveWithDamage(po, keepOpen);
     return po;
   };
   const poItem = (itemId: string) =>
@@ -192,14 +198,7 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
         quantity: 4,
       },
     );
-    await call('post', `/purchase-orders/${po.poId}/receive`)
-      .send({
-        items: [{ itemId: po.itemId, quantity: 3 }],
-        complaints: [
-          { itemId: po.itemId, quantity: 1, reason: 'DAMAGED', keepOpen },
-        ],
-      })
-      .expect(201);
+    await receiveWithDamage(po, keepOpen);
     return { po, lineId: reservation.workshop_task_line_item_id };
   };
   const jobSlices = async (workshopTaskLineId: string) => {
