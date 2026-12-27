@@ -325,7 +325,7 @@ function FiscalisationGate(props: InvoiceSettlementActionsBodyProps) {
   )
 }
 
-/** AUT-4489: a German register with TSE has its own "Kassieren" dialog. */
+/** AUT-4489: a cash register has its own "Kassieren" dialog. */
 function takesAtRegister({
   siteId,
   rksvMode,

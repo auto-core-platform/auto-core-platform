@@ -8,6 +8,7 @@ import {
   FiscalRegisterEnv,
   LegalEntityCountry,
   Prisma,
+  RegisterOutageKind,
   RegisterReceiptType,
   RksvMode,
 } from '@prisma/client';
@@ -118,7 +119,10 @@ export class CashRegisterService {
     }
   }
 
-  /** The receipts that decide the state of a register: its start and its period closes. */
+  /**
+   * The receipts that decide the state of a register: its start and its period closes. With them the
+   * provider outage that still needs attention (AUT-4499).
+   */
   receiptInclude(tenantId: string) {
     return {
       receipts: {
@@ -134,6 +138,24 @@ export class CashRegisterService {
         },
         orderBy: { signed_at: 'desc' },
         select: { receipt_type: true, signed_at: true, check_result: true },
+      },
+      outages: {
+        where: {
+          tenant_id: tenantId,
+          kind: RegisterOutageKind.PROVIDER,
+          OR: [
+            { ended_at: null },
+            { reported_manually: true, end_reported_at: null },
+          ],
+        },
+        orderBy: { started_at: 'desc' },
+        take: 1,
+        select: {
+          started_at: true,
+          ended_at: true,
+          reported_at: true,
+          reported_manually: true,
+        },
       },
     } satisfies Prisma.CashRegisterInclude;
   }

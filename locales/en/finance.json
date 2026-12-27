@@ -3191,7 +3191,8 @@
       "printerReason": "What is wrong with the printer?",
       "reportPrinter": "Report defect",
       "done": "Done",
-      "printFailed": "The receipt could not be created."
+      "printFailed": "The receipt could not be created.",
+      "atFailed": "Signing device is down"
     },
     "list": {
       "title": "Register receipts",
@@ -3199,13 +3200,15 @@
       "correction": "Correction",
       "corrected": "Corrected",
       "unsigned": "TSE not available",
-      "pending": "Being signed"
+      "pending": "Being signed",
+      "waiting": "Waiting to be signed"
     },
     "correct": "Correct",
     "correctTitle": "Correct receipt no. {{number}}",
     "correctHint": "The whole receipt is booked back. The invoices are open again afterwards.",
     "reason": "Reason",
-    "confirmCorrect": "Book correction"
+    "confirmCorrect": "Book correction",
+    "atDown": "Signing device is down. You can take the payment; it is signed later."
   },
   "dunning": {
     "title": "Dunning",
@@ -3341,6 +3344,7 @@
       "oldPayout": "Pay out old invoice",
       "safeDeposit": "Safe to bank",
       "safeCount": "Count safe",
+      "zeroReceipt": "Zero receipt",
       "closing": "Close the day",
       "report": "Intermediate report"
     },
@@ -3359,6 +3363,7 @@
       "PRIVATE_DEPOSIT": "Private deposit",
       "PRIVATE_WITHDRAWAL": "Private withdrawal",
       "OTHER_INCOME": "Other money in",
+      "ZERO_RECEIPT": "Zero receipt",
       "DIFFERENCE": "Till difference"
     },
     "movement": {
@@ -3436,7 +3441,8 @@
       "unsigned": "No TSE signature",
       "receipt": "Print receipt",
       "voucher": "View voucher",
-      "card": "(card)"
+      "card": "(card)",
+      "waiting": "Waiting to be signed"
     },
     "approvals": {
       "title": "Waiting for a second person",

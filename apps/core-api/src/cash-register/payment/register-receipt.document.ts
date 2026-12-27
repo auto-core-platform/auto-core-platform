@@ -63,15 +63,18 @@ export function euro(amount: string): string {
   }).format(Number(amount));
 }
 
-const strong = (text: string): TypstBlock => ({
+export const strong = (text: string): TypstBlock => ({
   type: 'text',
   text,
   style: 'strong',
 });
 
-const line = (text: string): TypstBlock => ({ type: 'text', text });
+export const line = (text: string): TypstBlock => ({ type: 'text', text });
 
-function companyLines(company: ReceiptSnapshot['company']): string {
+export function companyLines(
+  company: ReceiptSnapshot['company'],
+  vatIdLabel = 'USt-IdNr.',
+): string {
   const taxNumber = company.taxNumber
     ? `Steuernummer ${company.taxNumber}`
     : '';
@@ -79,7 +82,7 @@ function companyLines(company: ReceiptSnapshot['company']): string {
     company.name,
     company.addressStreet,
     `${company.addressZip} ${company.addressCity}`.trim(),
-    company.vatId ? `USt-IdNr. ${company.vatId}` : taxNumber,
+    company.vatId ? `${vatIdLabel} ${company.vatId}` : taxNumber,
   ]
     .filter(Boolean)
     .join('\n');
@@ -142,7 +145,9 @@ function receiptEntryText(entry: ReceiptSnapshot['invoices'][number]): string {
   return `Auszahlung zu Gutschrift ${reference}${entry.oldInvoice ? `, Rechnung ${entry.oldInvoice}` : ''}`;
 }
 
-function amountBlocks({ snapshot }: ReceiptInput): TypstBlock[] {
+export function amountBlocks({
+  snapshot,
+}: Pick<ReceiptInput, 'snapshot'>): TypstBlock[] {
   const total = snapshot.tenders.reduce(
     (sum, tender) => sum + Math.round(Number(tender.amount) * 100),
     0,
@@ -195,25 +200,19 @@ function tseBlocks(input: ReceiptInput): TypstBlock[] {
       text: `Prüfwert: ${tse.signature.value}`,
       style: 'small',
     },
-    ...(input.qrCode
-      ? [
-          {
-            type: 'image',
-            name: 'tse-qr.png',
-            width_mm: 45,
-            height_mm: 45,
-            align: 'center',
-          } satisfies TypstBlock,
-        ]
-      : []),
+    ...(input.qrCode ? [qrImage] : []),
   ];
 }
 
-export function buildRegisterReceiptDocument(
+/** Paper size, footer and branding of a register receipt, for both countries. */
+export function receiptDocument(
   tenantId: string,
-  input: ReceiptInput,
+  input: Pick<ReceiptInput, 'endedAt' | 'format' | 'qrCode'> & {
+    title: string;
+  },
+  blocks: TypstBlock[],
 ): TypstDocument {
-  const title = `${RECEIPT_TEXTS.title} ${input.number}`;
+  const { title } = input;
   return {
     images: input.qrCode ? { 'tse-qr.png': input.qrCode } : undefined,
     // Names and reasons are frozen with the movement and cannot be corrected any more.
@@ -228,12 +227,31 @@ export function buildRegisterReceiptDocument(
       footer: { label: title, page_numbers: input.format === 'A4' },
       watermark: null,
       branding: plainBranding(),
-      blocks: [
-        ...headBlocks(input),
-        timeBlocks(input),
-        ...amountBlocks(input),
-        ...tseBlocks(input),
-      ],
+      blocks,
     },
   };
+}
+
+export const qrImage: TypstBlock = {
+  type: 'image',
+  name: 'tse-qr.png',
+  width_mm: 45,
+  height_mm: 45,
+  align: 'center',
+};
+
+export function buildRegisterReceiptDocument(
+  tenantId: string,
+  input: ReceiptInput,
+): TypstDocument {
+  return receiptDocument(
+    tenantId,
+    { ...input, title: `${RECEIPT_TEXTS.title} ${input.number}` },
+    [
+      ...headBlocks(input),
+      timeBlocks(input),
+      ...amountBlocks(input),
+      ...tseBlocks(input),
+    ],
+  );
 }

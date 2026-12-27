@@ -14412,6 +14412,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers/{registerId}/outage-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Austria: report an outage of the signing provider or its end (OWNER/ADMIN) */
+        post: operations["CashRegisterController_reportRegisterOutage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites/{siteId}/cash-registers": {
         parameters: {
             query?: never;
@@ -14816,6 +14833,23 @@ export interface paths {
         put?: never;
         /** Start a payment (TSE recording starts) */
         post: operations["RegisterPaymentController_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/registers/{registerId}/zero-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Austria: sign a receipt with 0.00 */
+        post: operations["RegisterPaymentController_zeroReceipt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -35868,6 +35902,8 @@ export interface components {
              * @enum {string|null}
              */
             fiscalisationBlocker?: "ACP_COUNTRY" | "ACP_VAT_RATE" | "ACP_REGISTER_NOT_READY" | "ACP_TEST_REGISTER" | null;
+            /** @description Cash and card are taken in the cash register screen. Set on GET only. */
+            usesCashRegister?: boolean;
             /** @example Europe/Vienna */
             siteTimezone?: string;
             /** @description Amount still collectable: gross minus finalized credit notes minus settled payments (never negative). Set on GET only. */
@@ -36020,6 +36056,25 @@ export interface components {
             /** Format: uuid */
             idempotencyKey: string;
         };
+        RegisterOutageReportDto: {
+            /** @description When it was reported by hand in FinanzOnline. Without it ACP reports through the provider. */
+            reportedAt?: string;
+        };
+        RegisterOutageReportResultDto: {
+            /** @description False: the provider did not answer, report by hand. */
+            reported: boolean;
+        };
+        RegisterOutageDto: {
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** @description Open for 24 hours and not reported yet: it must be reported before 48 hours are over. */
+            reportDue: boolean;
+            /** Format: date-time */
+            reportedAt: string | null;
+            reportedManually: boolean | null;
+        };
         AnnualReceiptDto: {
             /** @example 2026 */
             year: number;
@@ -36065,6 +36120,8 @@ export interface components {
             env: "TEST" | "LIVE";
             /** @enum {string} */
             state: "PENDING_SETUP" | "ACTIVE" | "OUTAGE" | "DECOMMISSIONED";
+            /** @description Austria: the outage of the signing provider still to handle. */
+            outage?: components["schemas"]["RegisterOutageDto"];
             /**
              * @description Austria: FinanzOnline check of the start receipt; null before it exists.
              * @enum {string|null}
@@ -36209,6 +36266,8 @@ export interface components {
             testEnvironment: boolean;
             /** @description The last signature failed. */
             tseDown: boolean;
+            /** @enum {string} */
+            country: "AT" | "DE";
         };
         RegisterPaymentInvoiceDto: {
             id: string;
@@ -36234,7 +36293,7 @@ export interface components {
             number: number;
             registerName: string;
             /** @enum {string} */
-            state: "PENDING" | "SIGNED" | "UNSIGNED_TSE_FAILURE" | "CANCELLED" | "DRAFT";
+            state: "PENDING" | "SIGNED" | "UNSIGNED_TSE_FAILURE" | "UNSIGNED_REPLAY_PENDING" | "CANCELLED" | "DRAFT";
             createdAt: string;
             invoices: components["schemas"]["RegisterPaymentShareDto"][];
             total: string;
@@ -36243,6 +36302,12 @@ export interface components {
             change: string | null;
             qrCodeData: string | null;
             testEnvironment: boolean;
+            /** @enum {string} */
+            country: "AT" | "DE";
+            /** @description The receipt says that the security unit failed. */
+            signatureFailed: boolean;
+            /** @description Austria: 0.00 receipt without a payment. */
+            zeroReceipt: boolean;
             /** @description Set on a correction entry. */
             isCorrection: boolean;
             /** @description A correction of this entry exists. */
@@ -36267,6 +36332,9 @@ export interface components {
             id: string;
             number: number;
             tseAvailable: boolean;
+        };
+        ZeroReceiptDto: {
+            idempotencyKey: string;
         };
         RegisterPaymentLineDto: {
             invoiceId: string;
@@ -36320,7 +36388,7 @@ export interface components {
             createdAt: string;
             state: string;
             /** @enum {string} */
-            kind: "INVOICE_PAYMENT" | "OLD_PAYMENT" | "REFUND" | "OLD_PAYOUT" | "TRANSIT" | "EXPENSE" | "PRIVATE_DEPOSIT" | "PRIVATE_WITHDRAWAL" | "OTHER_INCOME" | "DIFFERENCE";
+            kind: "INVOICE_PAYMENT" | "OLD_PAYMENT" | "REFUND" | "OLD_PAYOUT" | "ZERO_RECEIPT" | "TRANSIT" | "EXPENSE" | "PRIVATE_DEPOSIT" | "PRIVATE_WITHDRAWAL" | "OTHER_INCOME" | "DIFFERENCE";
             /** @description A payment whose payment kind can be corrected in one step. */
             methodCorrectable: boolean;
             /** @enum {string|null} */
@@ -64510,6 +64578,32 @@ export interface operations {
             };
         };
     };
+    CashRegisterController_reportRegisterOutage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterOutageReportDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOutageReportResultDto"];
+                };
+            };
+        };
+    };
     CashRegisterController_listCashRegisters: {
         parameters: {
             query?: never;
@@ -65117,6 +65211,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegisterPaymentOpenedDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_zeroReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZeroReceiptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
                 };
             };
         };

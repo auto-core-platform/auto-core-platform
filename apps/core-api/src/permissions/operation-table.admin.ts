@@ -296,6 +296,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     CASHIERS,
     'site',
   ),
+  'RegisterPaymentController.zeroReceipt': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
   'RegisterPaymentController.pay': op(
     'cash_register.payment.take',
     CASHIERS,
@@ -392,6 +397,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'site',
   ),
   'CashRegisterController.decommissionCashRegister': op(
+    'cash_register.manage',
+    ADMINS,
+    'site',
+  ),
+  'CashRegisterController.reportRegisterOutage': op(
     'cash_register.manage',
     ADMINS,
     'site',

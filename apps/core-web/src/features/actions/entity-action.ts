@@ -389,6 +389,7 @@ export const ENTITY_ACTION_IDS = {
   cashBookOldPayout: 'cashBook.oldPayout',
   cashBookSafeDeposit: 'cashBook.safeDeposit',
   cashBookSafeCount: 'cashBook.safeCount',
+  cashBookZeroReceipt: 'cashBook.zeroReceipt',
   cashBookCorrect: 'cashBook.correct',
   cashBookPrintReceipt: 'cashBook.printReceipt',
   cashBookVoucher: 'cashBook.voucher',

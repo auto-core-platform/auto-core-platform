@@ -4265,6 +4265,18 @@
       "registers": "Kassen ({{count}})",
       "registerKind": "Art: Software-Kasse ACP",
       "noTse": "Noch keine TSE eingerichtet."
+    },
+    "outage": {
+      "since": "Sicherheitseinrichtung ausgefallen seit {{date}}.",
+      "due": "Meldung an FinanzOnline vor Ablauf von 48 Stunden.",
+      "reportEnd": "Ausfall beendet am {{date}}. Ende auch an FinanzOnline melden.",
+      "report": "Ausfall melden",
+      "byHand": "Anbieter nicht erreichbar. Melden Sie in FinanzOnline: Kasse {{register}}, Ausfall seit {{date}}.",
+      "reportedAt": "Gemeldet am",
+      "save": "Meldung speichern",
+      "timeMissing": "Zeitpunkt der Meldung eingeben",
+      "saved": "Meldung gespeichert.",
+      "failed": "Meldung fehlgeschlagen."
     }
   },
   "purchaseContractText": {

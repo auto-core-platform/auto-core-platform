@@ -1,18 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CashMovementState,
-  InvoiceStatus,
-  PaymentStatus,
+  LegalEntityCountry,
   Prisma,
   RegisterOutageKind,
 } from '@prisma/client';
-import {
-  computeInvoiceBalance,
-  invoiceBalanceSelect,
-} from '../../finance/receivables/invoice-balance.js';
-import { resolveReversalDay } from '../../finance/reversal-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { SETTLEABLE_INVOICE_STATUSES } from '../../settlement/settlement.constants.js';
+import { AtSigningService } from '../austria/at-signing.service.js';
 import {
   GERMAN_TSE_PROVIDER,
   TseProviderError,
@@ -26,6 +20,7 @@ import {
   tseAmounts,
   tseRef,
 } from './register-tse.js';
+import { applyMovementMoney } from './register-outcome.js';
 
 export type SigningOutcome =
   { transaction: TseTransaction } | { error: string };
@@ -57,12 +52,18 @@ export class RegisterSigningService {
     private readonly prisma: PrismaService,
     @Inject(GERMAN_TSE_PROVIDER)
     private readonly tse: GermanTseProvider,
+    private readonly austria: AtSigningService,
   ) {}
 
   /** Finishes the transaction of a PENDING movement; a failed start is repeated first. */
   async sign(tenantId: string, movementId: string): Promise<void> {
     const movement = await this.pending(tenantId, movementId);
     if (!movement) return;
+    // Austria signs through the queue of the register and may sign later (AUT-4499).
+    if (movement.country === LegalEntityCountry.AT) {
+      await this.austria.sign(tenantId, movement.register_id, movement.id);
+      return;
+    }
     await this.finalize(movement, await this.finish(movement));
   }
 
@@ -155,90 +156,9 @@ export class RegisterSigningService {
             },
       });
       if (count === 0) return;
-      if (movement.corrects_movement_id) {
-        await this.reverseOriginal(tx, movement);
-      } else {
-        await this.settle(tx, movement);
-      }
+      await applyMovementMoney(tx, movement);
       await this.logOutage(tx, movement, signed);
     });
-  }
-
-  private async settle(
-    tx: Prisma.TransactionClient,
-    movement: PendingMovement,
-  ) {
-    const scope = {
-      tenant_id: movement.tenant_id,
-      cash_movement_id: movement.id,
-      status: PaymentStatus.PENDING,
-    };
-    const payments = await tx.payment.findMany({
-      where: scope,
-      select: { invoice_id: true },
-    });
-    await tx.payment.updateMany({
-      where: scope,
-      data: { status: PaymentStatus.SETTLED },
-    });
-    for (const invoiceId of new Set(payments.map((row) => row.invoice_id))) {
-      const invoice = await tx.invoice.findFirstOrThrow({
-        where: { id: invoiceId, tenant_id: movement.tenant_id },
-        select: invoiceBalanceSelect(movement.tenant_id),
-      });
-      if (computeInvoiceBalance(invoice).outstanding.gt(0)) continue;
-      // Never fails: the money is taken, whatever happened to the invoice meanwhile.
-      await tx.invoice.updateMany({
-        where: {
-          id: invoiceId,
-          tenant_id: movement.tenant_id,
-          status: { in: [...SETTLEABLE_INVOICE_STATUSES] },
-        },
-        data: { status: InvoiceStatus.PAID },
-      });
-    }
-  }
-
-  /** The invoices are open again only now, with the correction in its final state. */
-  private async reverseOriginal(
-    tx: Prisma.TransactionClient,
-    movement: PendingMovement,
-  ) {
-    const scope = {
-      tenant_id: movement.tenant_id,
-      cash_movement_id: movement.corrects_movement_id,
-      status: PaymentStatus.SETTLED,
-    };
-    const payments = await tx.payment.findMany({
-      where: scope,
-      select: { invoice_id: true, bank_reopen_status: true, amount: true },
-    });
-    await tx.payment.updateMany({
-      where: scope,
-      data: {
-        status: PaymentStatus.REVERSED,
-        reversed_at: new Date(),
-        reversed_on: resolveReversalDay(undefined, []),
-        reversal_reason: movement.reason,
-      },
-    });
-    // A reversed refund gives the credit back; the invoice stays as it is.
-    for (const payment of payments.filter((row) => row.amount.gt(0))) {
-      // AUT-4491: a corrected payment kind may already have paid the invoice again.
-      const invoice = await tx.invoice.findFirstOrThrow({
-        where: { id: payment.invoice_id, tenant_id: movement.tenant_id },
-        select: invoiceBalanceSelect(movement.tenant_id),
-      });
-      if (computeInvoiceBalance(invoice).outstanding.isZero()) continue;
-      await tx.invoice.updateMany({
-        where: {
-          id: payment.invoice_id,
-          tenant_id: movement.tenant_id,
-          status: InvoiceStatus.PAID,
-        },
-        data: { status: payment.bank_reopen_status ?? InvoiceStatus.ISSUED },
-      });
-    }
   }
 
   private async logOutage(
