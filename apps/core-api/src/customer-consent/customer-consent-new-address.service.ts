@@ -18,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   contactKey,
   eventsForPresentContact,
+  hasUnreadableContactPoint,
   isForPresentContact,
 } from './consent-contact.js';
 import { auditConsentCreated } from './customer-consent-audit.js';
@@ -68,7 +69,8 @@ export function grantsOfEarlierAddress(
       const carriable =
         newest?.status === 'GRANTED' &&
         marketingGrantProofComplete(newest) &&
-        !isForPresentContact(newest, customer);
+        !isForPresentContact(newest, customer) &&
+        !hasUnreadableContactPoint(newest);
       return carriable && !hasCounting ? [newest] : [];
     }),
   );

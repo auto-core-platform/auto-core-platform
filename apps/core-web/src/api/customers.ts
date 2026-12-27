@@ -258,6 +258,10 @@ export function useUpdateCustomer() {
             patchCustomer(`/api/customers/${id}`, id, 'Failed to update customer', variables),
         // An optimistic edit is reconciled by the helper on settle; a server-confirmed one (e-mail, tax id, type) refetches here.
         onSuccess: (_data, variables) => {
+            // SMS and phone permission depend on the stored number, whatever is answered about the new one (AUT-4700).
+            if ('phone' in variables.data) {
+                void queryClient.invalidateQueries({ queryKey: ['customer-consent', 'preferences', variables.id] })
+            }
             if (isCustomerUpdateOptimisticEligible(variables)) return
             const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
             // The save waits for these too, so no view still shows the old confirmation.

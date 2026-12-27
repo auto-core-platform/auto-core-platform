@@ -185,6 +185,58 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     expect((await stateAt(null)).get('cust-1')).toBe('UNKNOWN');
   });
 
+  it('gives the other customers their state next to an erased one (AUT-4700)', async () => {
+    const event = (customerId: string, contactPoint: object | null) => ({
+      customer_id: customerId,
+      controller_legal_entity_id: 'le-1',
+      purpose: 'PICKERL_REMINDER',
+      channel: 'PHONE',
+      status: 'GRANTED',
+      sequence: 1,
+      basis: 'CONSENT',
+      text_version: 'v1',
+      text_snapshot: 'Wording',
+      evidence: null,
+      contact_point: contactPoint,
+    });
+    const prisma = {
+      customer: {
+        findMany: jest.fn().mockResolvedValue(
+          ['erased', 'normal'].map((id) => ({
+            id,
+            legacy_restricted_at: null,
+            custom_fields: null,
+          })),
+        ),
+      },
+      legalEntity: { findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]) },
+      customerCommunicationState: { findMany: jest.fn().mockResolvedValue([]) },
+      customerConsent: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            event('erased', { encrypted_address: 'ERASED' }),
+            event('normal', null),
+          ]),
+      },
+    };
+    const service = new CustomerConsentService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.loadPhoneContactStateByCustomerIds(
+      'tenant-1',
+      ['erased', 'normal'],
+      null,
+    );
+
+    expect(result.get('erased')).toBe('UNKNOWN');
+    expect(result.get('normal')).toBe('GRANTED');
+  });
+
   it('rejects PHONE SOFT_OPT_IN and incomplete GRANTED proof', async () => {
     const prisma = {
       customer: {

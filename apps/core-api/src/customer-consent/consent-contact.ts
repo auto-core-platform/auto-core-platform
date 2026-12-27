@@ -28,19 +28,34 @@ export function contactKey(
   return normalizePhone((raw ?? '').replace(/\(0\)/g, ''));
 }
 
+/** The stored address, or null when the erasure overwrote it or it cannot be read. */
+function readAddress(encrypted: string): string | null {
+  try {
+    return decryptContactAddress(encrypted);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the contact point of a consent can no longer be read, for example after a GDPR erasure. */
+export function hasUnreadableContactPoint(event: ContactBoundEvent): boolean {
+  return (
+    !!event.contact_point &&
+    readAddress(event.contact_point.encrypted_address) === null
+  );
+}
+
 /** Whether a consent's contact point is the present one. A consent without a contact point stays as it was. */
 export function isForPresentContact(
   event: ContactBoundEvent,
   present: PresentContact,
 ): boolean {
   if (!event.contact_point) return true;
+  const stored = readAddress(event.contact_point.encrypted_address);
+  if (stored === null) return false;
   const current = event.channel === 'EMAIL' ? present.email : present.phone;
   return (
-    contactKey(event.channel, current) ===
-    contactKey(
-      event.channel,
-      decryptContactAddress(event.contact_point.encrypted_address),
-    )
+    contactKey(event.channel, current) === contactKey(event.channel, stored)
   );
 }
 

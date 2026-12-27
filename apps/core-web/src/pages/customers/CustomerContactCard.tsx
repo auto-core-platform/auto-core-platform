@@ -7,6 +7,7 @@ import { useAccess } from '@/access/use-access'
 import { canUpdateCustomer } from '@/features/actions/action-role-predicates'
 import { formatCountryName } from './customer-country'
 import { formatCustomerName } from '@/lib/format-customer-name'
+import { isDiscardedUpdate } from '@/api/customer-conflict'
 import { useUpdateCustomer } from '@/api/customers'
 import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field-limits'
 import { ContactValue } from '@/components/contact/ContactValue'
@@ -61,7 +62,8 @@ function useSaveCustomerField(customerId: string, onContactSaved: (field: Custom
     isOptimistic: (field, edit) => isOptimisticField(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: edit.next } }),
     onSaved: (result, field, edit) => {
       toastCustomerSaved(result, t('detail.updated'), t('conflict.kept'))
-      onContactSaved(field, edit.next)
+      // The entry the user gave up in a conflict was never stored: there is nothing to ask about.
+      if (!isDiscardedUpdate(result)) onContactSaved(field, edit.next)
     },
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),

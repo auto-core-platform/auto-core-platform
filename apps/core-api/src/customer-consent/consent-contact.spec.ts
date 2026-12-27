@@ -1,5 +1,6 @@
 import { encryptContactAddress } from './customer-consent-address-crypto.js';
 import { contactKey, eventsForPresentContact } from './consent-contact.js';
+import { grantsOfEarlierAddress } from './customer-consent-new-address.service.js';
 import { canContact } from './customer-consent.permissions.js';
 
 const OLD = 'alt@example.test';
@@ -63,6 +64,16 @@ describe('consent belongs to a contact point (AUT-4700)', () => {
     expect(allowed([{ ...grant(OLD, 1), contact_point: null }], NEW)).toBe(
       true,
     );
+  });
+
+  it('does not count an erased or unreadable contact point, and does not throw', () => {
+    for (const encrypted_address of ['ERASED', 'a:b:c']) {
+      const erased = { ...grant(OLD, 1), contact_point: { encrypted_address } };
+      expect(allowed([erased], OLD)).toBe(false);
+      expect(
+        grantsOfEarlierAddress([erased] as never, { email: NEW, phone: null }),
+      ).toEqual([]);
+    }
   });
 
   it.each([
