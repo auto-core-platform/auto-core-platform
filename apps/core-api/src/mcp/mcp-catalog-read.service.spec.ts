@@ -671,6 +671,7 @@ function buildTables() {
     vendor: vendors,
     vendorArticle: vendorArticles,
     brand: brands,
+    vehicleMakeAlias: [] as Row[],
     revenueGroup: revenueGroups,
     inventoryStock: inventoryStocks,
   };
@@ -696,6 +697,7 @@ function createService(
     vendor: delegate(tables.vendor),
     vendorArticle: delegate(tables.vendorArticle),
     brand: delegate(tables.brand),
+    vehicleMakeAlias: delegate(tables.vehicleMakeAlias),
     revenueGroup: delegate(tables.revenueGroup),
     inventoryStock: delegate(tables.inventoryStock),
   };
