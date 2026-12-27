@@ -844,6 +844,7 @@
           "ITEM_REMOVED": "Line removed",
           "QUANTITY_CHANGED": "Quantity changed",
           "PRICE_CHANGED": "Unit cost changed",
+          "DELIVERY_PRICE_CHANGED": "Delivery price differs",
           "GOODS_RECEIVED": "Goods received",
           "GOODS_RECEIPT_REVERSED": "Goods receipt reversed",
           "ORDER_CANCELLED": "Order cancelled",
@@ -889,7 +890,7 @@
       "invoices": "Purchase bills",
       "deleteItem": "Delete item",
       "editCost": "Edit unit cost",
-      "costLockedReceived": "Locked after goods receipt",
+      "costLockedReceived": "New price: enter at goods receipt",
       "lineActionsHeader": "Line actions",
       "editOrder": "Edit order",
       "editOrderConfirm": {
@@ -934,6 +935,9 @@
         "noTote": "→ Free job tote, else stock",
         "receiveAll": "Receive all",
         "quantityLabel": "Received quantity {{item}}",
+        "price": "Net cost",
+        "priceLabel": "Unit cost {{item}}",
+        "priceCheck": "Check the price",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
         "quantityCheck": "Check the quantity",
@@ -1316,7 +1320,9 @@
         }
       },
       "receiptDeliveryNotes": "Delivery note {{numbers}}",
-      "receiptPriceEstimated": "Estimated price – enter the billed one"
+      "receiptPriceEstimated": "Estimated price – enter the billed one",
+      "createAndPost": "Create and post",
+      "postAndNext": "Post and next"
     },
     "payment": {
       "title": "Record payment",
@@ -2567,7 +2573,7 @@
     "vendorLoadFailed": "Vendors not loaded",
     "order": "Order",
     "unitCostLabel": "Unit cost {{item}}",
-    "unitCostError": "0 to 99,999.99, max. 2 decimals",
+    "unitCostError": "0 to 99,999.99, max. 4 decimals",
     "reason": {
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",

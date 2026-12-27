@@ -4,6 +4,7 @@ import type { InventoryItem } from '@/api/types'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import { marginOf } from './PriceMarginHint'
 import { stockAverageOf } from './stock-average'
+import { formatUnitPrice } from '@/lib/unit-price'
 
 type Item = Pick<InventoryItem, 'price' | 'cost_price'> & { cost_summary?: InventoryCostSummary }
 
@@ -41,7 +42,7 @@ function CostSummaryList({ summary, item }: { summary: InventoryCostSummary; ite
       <Figure label={t('costSummary.average')} value={money(summary.average_unit_cost)} />
       <Figure
         label={t('costSummary.lastPurchase')}
-        value={last ? `${money(last.unit_cost)} · ${formatDate(last.booked_at)}` : '–'}
+        value={last ? `${formatUnitPrice(last.unit_cost)} · ${formatDate(last.booked_at)}` : '–'}
       />
       <Figure label={t('costSummary.stockValue')} value={money(summary.stock_value)} />
       <MarginFigure average={stockAverageOf(summary)} item={item} />
