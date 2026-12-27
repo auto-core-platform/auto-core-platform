@@ -74,7 +74,7 @@
     "netLabel": "Netto",
     "passThroughLabel": "Durchlaufende Posten (ohne USt)",
     "novaLabel": "NoVA (ohne USt)",
-    "novaExplanation": "Steuersatz {{rate}} % · CO₂ {{co2}} g/km · Malus {{malus}} · Abzug {{deduction}}",
+    "novaExplanation": "Steuersatz {{rate}} % · CO2 {{co2}} g/km · Malus {{malus}} · Abzug {{deduction}}",
     "novaSource": "Quelle: {{source}}",
     "taxLabel": "Umsatzsteuer",
     "roundingLabel": "Rundung",

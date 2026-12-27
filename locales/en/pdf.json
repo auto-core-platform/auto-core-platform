@@ -74,7 +74,7 @@
     "netLabel": "Net",
     "passThroughLabel": "Paid in your name (no VAT)",
     "novaLabel": "NoVA (no VAT)",
-    "novaExplanation": "Rate {{rate}} % · CO₂ {{co2}} g/km · malus {{malus}} · deduction {{deduction}}",
+    "novaExplanation": "Rate {{rate}} % · CO2 {{co2}} g/km · malus {{malus}} · deduction {{deduction}}",
     "novaSource": "Source: {{source}}",
     "taxLabel": "VAT",
     "roundingLabel": "Rounding",

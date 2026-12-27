@@ -334,6 +334,27 @@ describe('InvoicePdfRenderer with Typst', () => {
   const textOf = async (snapshot: InvoiceSnapshot, assets = {}) =>
     (await read(snapshot, assets)).pages.map((page) => page.text).join(' ');
 
+  it.each(['de', 'en'] as const)(
+    'AUT-4555: renders the NoVA explanation with characters the PDF font has (%s)',
+    async (locale) => {
+      const snapshot = localized(locale, {
+        items: [
+          {
+            ...legacy().items[0],
+            nova_details: {
+              source: 'CALCULATOR',
+              rate: 13,
+              co2: 160,
+              malus: '1800.00',
+              deduction: '350.00',
+            },
+          },
+        ],
+      });
+      await expect(textOf(snapshot)).resolves.toContain('CO2 160 g/km');
+    },
+  );
+
   it.each([
     ['schema 1', legacy(), ['Invoice', 'Bill to', 'Test note']],
     ['DACH v2 without bundle', dach(), ['Rechnung', 'Netto', 'Brutto']],
