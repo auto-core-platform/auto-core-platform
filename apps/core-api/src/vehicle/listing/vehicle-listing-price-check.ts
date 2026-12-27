@@ -36,7 +36,11 @@ async function isBelowCost(
       where: { tenant_id: tenantId, vehicle_id: vehicle.id },
     }),
     db.vehiclePurchase.findFirst({
-      where: { tenant_id: tenantId, id: input.stockPurchaseId },
+      where: {
+        tenant_id: tenantId,
+        id: input.stockPurchaseId,
+        vehicle: { tenant_id: tenantId, location: { site_id: input.siteId } },
+      },
       select: { tax_basis: true },
     }),
     loadSiteVatRate(db as Prisma.TransactionClient, tenantId, input.siteId),
