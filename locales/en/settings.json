@@ -3320,7 +3320,10 @@
     },
     "footerStale": {
       "message": "Footer text still has old company data.",
-      "action": "Adjust now"
+      "action": "Adjust now",
+      "replace": "Replace with current details",
+      "placeholders": "Placeholders: {firma}, {anschrift}, {uid}",
+      "failed": "The footer text could not be replaced."
     },
     "conflict": {
       "message": "Another session saved newer document branding while you were editing. Your local edits are still shown here.",

@@ -3320,7 +3320,10 @@
     },
     "footerStale": {
       "message": "Fußtext enthält noch alte Firmendaten.",
-      "action": "Jetzt anpassen"
+      "action": "Jetzt anpassen",
+      "replace": "Durch aktuelle Angaben ersetzen",
+      "placeholders": "Platzhalter: {firma}, {anschrift}, {uid}",
+      "failed": "Fußtext konnte nicht ersetzt werden."
     },
     "conflict": {
       "message": "Eine andere Sitzung hat neueres Dokumentenbranding gespeichert, während Sie bearbeitet haben. Ihre lokalen Änderungen werden weiterhin hier angezeigt.",

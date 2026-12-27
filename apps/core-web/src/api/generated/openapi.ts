@@ -3062,6 +3062,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the footer text still holds former seller values */
+        get: operations["DocumentBrandingController_getFooterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace former seller values in the footer text with current ones */
+        post: operations["DocumentBrandingController_updateFooter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legal-entities/{legalEntityId}/document-branding": {
         parameters: {
             query?: never;
@@ -21567,6 +21601,9 @@ export interface components {
             recipientEmail?: string;
             /** @description E-mail only; text of the message. */
             message?: string;
+        };
+        DocumentBrandFooterStatusDto: {
+            outdated: boolean;
         };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
@@ -44792,6 +44829,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDeliveryDto"];
+                };
+            };
+        };
+    };
+    DocumentBrandingController_getFooterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legalEntityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBrandFooterStatusDto"];
+                };
+            };
+        };
+    };
+    DocumentBrandingController_updateFooter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legalEntityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBrandProfileResponseDto"];
                 };
             };
         };

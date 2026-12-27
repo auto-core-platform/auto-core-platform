@@ -32,6 +32,9 @@ export type DocumentBrandThemeV1 = {
   footerText: string;
 };
 
+/** A printed footer has its placeholders filled in, so it may outgrow the edited text. */
+export const DOCUMENT_BRAND_PRINTED_FOOTER_MAX_CODE_POINTS = 400;
+
 const THEME_FIELDS = Object.keys(DEFAULT_DOCUMENT_BRAND_THEME).sort();
 const CONTROL_OR_FORMAT_CHARACTER = /[\p{Cc}\p{Cf}]/u;
 const UUID =
@@ -39,6 +42,7 @@ const UUID =
 
 export function validateDocumentBrandTheme(
   value: unknown,
+  footerMaxCodePoints: number = DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS,
 ): DocumentBrandThemeV1 {
   if (!isPlainRecord(value)) return invalidTheme();
 
@@ -72,6 +76,7 @@ export function validateDocumentBrandTheme(
     'footerText',
     value.footerText,
     false,
+    footerMaxCodePoints,
   );
 
   return {
@@ -121,16 +126,17 @@ function assertDecorativeText(
   field: 'headerText' | 'footerText',
   value: string,
   allowOneNewline: boolean,
+  maxCodePoints: number = DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS,
 ): string {
   const normalized = value.replace(/\r\n?/g, '\n').normalize('NFC');
   const codePoints = Array.from(normalized);
   const newlines = codePoints.filter((character) => character === '\n').length;
   const label = field === 'headerText' ? 'header' : 'footer';
 
-  if (codePoints.length > DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS) {
+  if (codePoints.length > maxCodePoints) {
     throw new BadRequestException({
       code: 'BRAND_THEME_TEXT_TOO_LONG',
-      message: `Decorative ${label} text must be at most ${DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS} characters.`,
+      message: `Decorative ${label} text must be at most ${maxCodePoints} characters.`,
     });
   }
 
