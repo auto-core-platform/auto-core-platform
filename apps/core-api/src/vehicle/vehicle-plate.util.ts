@@ -1,12 +1,27 @@
-// Explicit set (not \s) so the SQL backfill in the AUT-662 migration can mirror it exactly.
-const PLATE_SEPARATORS = /[ \t\n\r\f\v\u00a0\ufeff.-]+/g;
+import { foldSearchText } from '../search/phonetic.js';
 
-/** Shared by vehicle import and global search: spaces, hyphens and dots are dropped, letters upper-cased. */
+// Explicit set (not \s) so the SQL of the AUT-662 and AUT-3640 migrations can mirror it exactly. Besides the hyphen
+// every dash counts: plates copied from an e-mail often carry an en dash.
+const PLATE_SEPARATORS =
+  /[ \t\n\r\f\v\u00a0\ufeff.\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d-]+/g;
+
+/** Shared by vehicle import and global search: spaces, dashes and dots are dropped, letters upper-cased. */
 export function normalizePlate(
   value: string | null | undefined,
 ): string | null {
   const normalized = value?.replace(PLATE_SEPARATORS, '').toUpperCase() ?? '';
   return normalized.length > 0 ? normalized : null;
+}
+
+/**
+ * Comparison form of a plate for search and duplicate checks: `normalizePlate` plus accents and umlauts removed
+ * ("GÜ-123AB", "GUE 123AB" and "GU123AB" are equal). Same as `vehicles.plate_search_key`.
+ */
+export function plateSearchKey(
+  value: string | null | undefined,
+): string | null {
+  const normalized = normalizePlate(value);
+  return normalized ? foldSearchText(normalized) : null;
 }
 
 /** Stored form of a plate: trimmed, inner whitespace collapsed, upper-cased ("w  777 ua" -> "W 777 UA"). */

@@ -7,6 +7,10 @@ import { buildCustomFieldSearchClauses } from '../../custom-fields/custom-field-
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { normalizePlate } from '../../vehicle/vehicle-plate.util.js';
 import {
+  vehicleSearchFilters,
+  vehicleSearchOptionsFor,
+} from '../../vehicle/vehicle-query.builder.js';
+import {
   collectMatches,
   type MatchTier,
   type ScoredRow,
@@ -20,6 +24,7 @@ import {
   anchorConditions,
   appendFuzzyMatches,
   fuzzyFlag,
+  nameFuzzy,
   plateFuzzy,
 } from '../fuzzy-match.js';
 import { findSearchableCustomFields } from './custom-field-definitions.js';
@@ -71,6 +76,53 @@ function toResult({
   };
 }
 
+type VehicleFuzzyRow = VehicleSearchRow & {
+  customer?: {
+    first_name: string;
+    last_name: string;
+    company_name: string | null;
+  } | null;
+};
+
+const VEHICLE_FUZZY_SELECT = {
+  ...VEHICLE_SEARCH_SELECT,
+  customer: {
+    select: { first_name: true, last_name: true, company_name: true },
+  },
+} as const;
+
+/** Typo tolerance: one differing character for a plate, similar make, model or owner name for words. */
+function vehicleFuzzy(query: SearchContext['query']) {
+  if (query.kind === 'plate') {
+    return plateFuzzy(query, (row: VehicleFuzzyRow) =>
+      row.plate ? normalizePlate(row.plate) : null,
+    );
+  }
+  return nameFuzzy(query, (row: VehicleFuzzyRow) => [
+    row.make,
+    row.model,
+    row.customer?.first_name,
+    row.customer?.last_name,
+    row.customer?.company_name,
+  ]);
+}
+
+/** Contains tier: everything the vehicle list finds, so the list and Strg+K agree (AUT-3640). */
+function listSearchClauses(
+  ctx: SearchContext,
+  tier: MatchTier,
+): Prisma.VehicleWhereInput[] {
+  if (tier !== 'contains' || ctx.query.kind === 'uuid') return [];
+  return [
+    {
+      OR: vehicleSearchFilters(
+        ctx.query.text,
+        vehicleSearchOptionsFor(ctx.role),
+      ),
+    },
+  ];
+}
+
 /** CRM vehicle identity is tenant-wide (ADR-0022); dealer stock lots are a separate type. */
 export class VehicleSearchProvider implements SearchProvider {
   readonly type = 'vehicle';
@@ -102,6 +154,7 @@ export class VehicleSearchProvider implements SearchProvider {
         );
         const clauses: Prisma.VehicleWhereInput[] = [];
         if (match) clauses.push(match);
+        clauses.push(...listSearchClauses(ctx, tier));
         if (externalIds.length > 0) clauses.push({ id: { in: externalIds } });
         if (tier === 'contains') clauses.push(...customFieldClauses);
         if (clauses.length === 0) return [];
@@ -117,26 +170,45 @@ export class VehicleSearchProvider implements SearchProvider {
         });
       },
     );
-    const rows = await appendFuzzyMatches<VehicleSearchRow>({
+    const find = (match: Prisma.VehicleWhereInput, take: number) =>
+      this.prisma.vehicle.findMany({
+        where: {
+          tenant_id: ctx.tenantId,
+          inventory_role: 'CUSTOMER',
+          ...match,
+        },
+        select: VEHICLE_FUZZY_SELECT,
+        orderBy: VEHICLE_SEARCH_ORDER_BY,
+        take,
+      });
+    const rows = await appendFuzzyMatches<VehicleFuzzyRow>({
       limit: ctx.limit,
       exact,
-      ...plateFuzzy(ctx.query, (row: VehicleSearchRow) =>
-        row.plate ? normalizePlate(row.plate) : null,
-      ),
+      ...vehicleFuzzy(ctx.query),
       fetchCandidates: (anchors, take) =>
-        this.prisma.vehicle.findMany({
-          where: {
-            tenant_id: ctx.tenantId,
-            inventory_role: 'CUSTOMER',
-            OR: anchorConditions<Prisma.VehicleWhereInput>(
-              ['plate_normalized'],
-              anchors,
-            ),
+        find(
+          {
+            OR:
+              ctx.query.kind === 'plate'
+                ? anchorConditions<Prisma.VehicleWhereInput>(
+                    ['plate_normalized'],
+                    anchors,
+                  )
+                : [
+                    ...anchorConditions<Prisma.VehicleWhereInput>(
+                      ['search_key'],
+                      anchors,
+                    ),
+                    ...anchorConditions<Prisma.CustomerWhereInput>(
+                      ['search_key'],
+                      anchors,
+                    ).map((customer) => ({ customer })),
+                  ],
           },
-          select: VEHICLE_SEARCH_SELECT,
-          orderBy: VEHICLE_SEARCH_ORDER_BY,
           take,
-        }),
+        ),
+      fetchPhonetic: (codes, take) =>
+        find({ customer: { phonetic_codes: { hasEvery: codes } } }, take),
     });
     return rows.map(toResult);
   }

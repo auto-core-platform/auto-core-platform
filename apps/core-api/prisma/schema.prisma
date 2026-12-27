@@ -4484,6 +4484,10 @@ model Vehicle {
   plate                           String?
   /// AUT-662: normalizePlate(plate), kept in sync by every plate write path; backs plate search.
   plate_normalized                String?
+  /// AUT-3640: folded make and model (accents and umlauts removed), kept by DB trigger; backs vehicle search.
+  search_key                      String?
+  /// AUT-3640: folded plate without separators ("GÜ-123AB" -> "gu123ab"), kept by DB trigger.
+  plate_search_key                String?
   /// AUT-2491: generated, plate without the district prefix and separators ("W-QA24B" -> "QA24B"); never written by the app; backs prefix search.
   plate_after_district            String?                         @default(dbgenerated())
   make_brand_id                   Int?                            @map("make_brand_id")
@@ -4596,6 +4600,8 @@ model Vehicle {
   @@index([tenant_id, site_id, stock_status, id])
   @@index([tenant_id, pickerl_due_idx_legacy, id], map: "idx_vehicles_tenant_pickerl_due_legacy")
   @@index([tenant_id, pickerl_due_idx_kfg42, id], map: "idx_vehicles_tenant_pickerl_due_kfg42")
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_search_key_trgm_idx")
+  @@index([plate_search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_search_key_trgm_idx")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
   @@index([vin(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_vin_trgm_idx")
   @@map("vehicles")
