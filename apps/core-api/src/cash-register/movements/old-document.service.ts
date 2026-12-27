@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { CashBusinessCase, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CashActorService } from '../cash-actor.service.js';
+import { assertDayBeforeClosed } from '../cash-day.js';
 import { needsAmlConfirmation, sumOf } from '../payment/payment-allocation.js';
 import type { ReceiptSnapshot } from '../payment/receipt-snapshot.js';
 import {
@@ -250,6 +251,7 @@ export class OldDocumentService {
   private async atGermanRegister(siteId: string, registerId: string) {
     const at = await this.registers.atRegister(siteId, registerId);
     await this.registers.assertTakesPayments(at.actor, at.register);
+    await assertDayBeforeClosed(this.prisma, at.register);
     return at;
   }
 

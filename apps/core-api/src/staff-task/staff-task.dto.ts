@@ -239,6 +239,23 @@ export class StaffTaskFollowUpDto {
   link!: StaffTaskLinkDto | null;
 }
 
+export class StaffTaskCashItemDto {
+  @ApiProperty({ description: 'The closing.' })
+  id!: string;
+
+  @ApiProperty({ enum: ['SECOND_PERSON', 'TERMINAL_DIFFERENCE'] })
+  kind!: 'SECOND_PERSON' | 'TERMINAL_DIFFERENCE';
+
+  @ApiProperty()
+  register_name!: string;
+
+  @ApiProperty()
+  closing_number!: number;
+
+  @ApiProperty({ description: 'The difference in EUR, signed.' })
+  amount!: string;
+}
+
 export class MyStaffTasksResponseDto {
   @ApiProperty({ type: [StaffTaskResponseDto] })
   tasks!: StaffTaskResponseDto[];
@@ -251,6 +268,12 @@ export class MyStaffTasksResponseDto {
     description: 'Managers only: open tasks of people who left or are absent.',
   })
   for_reassignment!: StaffTaskResponseDto[];
+
+  @ApiProperty({
+    type: [StaffTaskCashItemDto],
+    description: 'Open points of closed register days (AUT-4491).',
+  })
+  cash_items!: StaffTaskCashItemDto[];
 }
 
 export class StaffTaskListResponseDto {

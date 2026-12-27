@@ -3,7 +3,7 @@ title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
-status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489), slice 4 cash movements and refunds implemented (AUT-4490); setup and end of use from ACP implemented (AUT-4687); the check for an unclosed earlier day comes with slice 5"
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489), slice 4 cash movements and refunds implemented (AUT-4490); setup and end of use from ACP implemented (AUT-4687); slice 5 count and daily closing implemented (AUT-4491)"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -13,7 +13,7 @@ tags: [feature-spec, finance, cash-register, germany]
 
 ## Summary
 
-ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; slice 1, the slice 2 adapter and slices 3 and 4 are implemented.
+ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; slice 1, the slice 2 adapter and slices 3 to 5 are implemented.
 
 ## User Stories
 
@@ -91,6 +91,7 @@ Each action asks `POST /sites/{siteId}/cash-registers/{registerId}/clearances/{a
 - As soon as a movement has left `DRAFT` (also into `CANCELLED` or `NOT_REQUIRED`), amounts, times, references and request of it never change, and no row is deleted. Only the signing state (along the table in slice 3), the answer, the closing number, the export state and one late TSE answer are filled in. Austria: a request rejected by the provider may get a second version, see the [Austrian spec](austrian-cash-register.md).
 - Every table has `tenant_id` and the site.
 - **After a restore of the database** a movement number that was already signed must not be used again. A register that signed anything after the restore point is therefore taken out of use at the provider and replaced by a new register with a new serial number.
+  How the lost movements get back is described under [After a Database Restore](#after-a-database-restore).
 - Setting the mode asks how the company is taxed. For a company taxed on payments received (§ 20 UStG) the mode is refused with a clear message.
 
 ## Slice 2: SIGN DE Adapter
@@ -234,14 +235,51 @@ A movement out of the till stores where the money goes, a movement into it where
 ## Slice 5: Count and Daily Closing
 
 - Expected cash = opening cash of the period + all cash movements of the open period. It is visible at any time. A new register opens with 0.00.
-- Starting the closing locks the register for new movements. Count, difference movement and closing are one step. If the user cancels the step, the lock ends and nothing is stored.
-- The user counts by coins and notes or enters the total. A difference needs a note and creates a movement `DifferenzSollIst`. It is the **last movement of the period being closed**.
+- Starting the count locks the register for new movements and for paying open drafts. Cancelling the step ends the lock and stores nothing. A count that is left alone frees the register after 15 minutes.
+- The user counts by coins and notes or enters the total. The closing is refused when the till changed since the count. A difference needs a note and creates a movement `DifferenzSollIst`. It is the **last movement of the period being closed**.
+- The difference movement is signed first, then the closing is written in one transaction. A repeated request reuses both.
 - Opening cash of the next period = counted cash of this closing.
-- The closing gets the next number of the register and contains totals per payment kind, business case and user, and the number of unsigned movements. `NOT_REQUIRED` does not count as unsigned.
+- The closing gets the next number of the register, without gaps, and contains totals per payment kind, business case and user, and the number of unsigned movements. `NOT_REQUIRED` does not count as unsigned. It can be printed (A4). Registers of one site close independently.
 - After the closing no movement of that period can be added. A day without movements needs no closing.
-- If an earlier day with movements is not closed, the first payment of a new day is blocked until it is closed.
-- A fiscal lock date cannot be set to a day with movements that are not closed.
+- If an earlier day with movements is not closed, the first payment, payout or old document of a new day is blocked until it is closed.
+- A fiscal lock date cannot be set to a day with movements that are not closed. Registers taken out of use do not count.
 - An intermediate report is possible at any time and changes nothing.
+
+### Unfinished Payments (added 2026-12-26)
+
+The closing step lists the unfinished payments of the register. The user cancels their **own** drafts there without waiting 60 minutes. The day closes only when none is left.
+
+### Card Terminal (added 2026-12-25 and 2026-12-26)
+
+- At the closing the user enters the total of the card terminal's daily report. It is required when the period has card payments.
+- ACP compares it with the card payments of the period. A difference needs a note. It creates no movement, does not change the expected cash and does not block the closing.
+- The difference stays open as one line in "Meine Aufgaben" until a user explains it or corrects the payment kind with exactly that amount.
+
+### Second Person at the Closing (added 2026-12-26)
+
+If the count difference is above the limit and the user may not decide it alone, the closing goes through with the state "zweite Person offen". The next day is not blocked. Another allowed person confirms in the cash book; the open confirmation is one line in "Meine Aufgaben" (AUT-4642).
+
+### "Zahlart berichtigen" (added 2026-12-26)
+
+For an invoice or old-system payment booked with the wrong payment kind, also of a closed day. Germany only. The rights for correcting a payment apply (see "Who May Do What").
+
+- One action books the reversal and the new payment together, with a reason.
+- If the day is closed and its count difference came from this mistake, the same action takes that difference back. Example: 500.00 by card booked as cash, closed with −500.00. The correction books −500.00 cash, +500.00 card and +500.00 difference; the till holds what it held before.
+- "Expected cash never below 0.00" is checked once, after all movements.
+- The closed day is unchanged. The movements belong to the open period and do not count against the terminal total of that period.
+
+## After a Database Restore
+
+A restore loses the business data written after the restore point. The provider still has the signatures, but ACP cannot rebuild a movement from them: the business data is entered again. Before anybody takes money at the site:
+
+1. Download the TSE export of every register that signed after the restore point. Its transactions after that point are the list of what is missing.
+2. Re-create what the list refers to and is lost in ACP (orders, invoices, credit notes).
+3. In the restored ACP, close the old register with **counted = expected**. No difference is booked there, so no movement number is used again. Then take it out of use.
+4. Set up a new register with a new serial number. Put the cash of the restored closing into it as its first `Geldtransit` (from the bank); accounting clears this entry against the old register, because no bank statement line exists for it.
+5. Enter every missing movement on the new register, oldest first. Payments as a "Nacherfassung" with the original time and, as paper receipt number, the old receipt number. Payouts, expenses and transfers with their normal action and the old movement number in the reason.
+6. Count the till and close. From this closing the movements reach the accounting export, each once. Movements that had already reached accounting before the restore are removed there by accounting.
+
+The provider then holds two signatures for the same money: the lost one and the new one. The list from step 1 is kept with the process documentation and links both. Whether this is enough is open for the tax adviser (AUT-4493).
 
 ## Slice 6: Export, Archive, Reporting
 

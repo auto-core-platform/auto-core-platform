@@ -110,6 +110,8 @@ export function createFinanceFakeTx(options: {
 
   const tx = {
     $queryRaw: jest.fn(async () => [{ id: 'fs-1' }]),
+    // AUT-4491: no register movements wait for a closing.
+    cashMovement: { findFirst: jest.fn(async () => null) },
     legalEntity: {
       findFirst: jest.fn(
         async ({ where }: { where?: Where; orderBy?: unknown }) =>
