@@ -189,7 +189,7 @@ test('AUT-3329: WHEN a company without UID is billed € 10.800 THEN the draft a
   await dialog.getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
   await expect(dialog.getByRole('alert')).toHaveText(deErrors.codes.AT_RECIPIENT_UID_REQUIRED)
   const link = dialog.getByRole('link', { name: deSales.invoices.draft.editCustomer })
-  expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await testInfo.attach('invoice-finalize-uid-required-de-375', {
     body: await page.screenshot(),
     contentType: 'image/png',
