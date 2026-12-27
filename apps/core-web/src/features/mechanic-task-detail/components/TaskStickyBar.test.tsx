@@ -122,4 +122,24 @@ describe('TaskStickyBar (AUT-3211)', () => {
     expect(bar()).not.toBeNull()
     vi.useRealTimers()
   })
+
+  it('stays away until the press that left the text field is released', () => {
+    vi.useFakeTimers()
+    renderBar()
+    report(0)
+    const notes = screen.getByRole('textbox', { name: 'notes' })
+    act(() => notes.focus())
+    act(() => {
+      fireEvent.pointerDown(document.body)
+      notes.blur()
+      vi.runAllTimers()
+    })
+    expect(bar()).toBeNull()
+    act(() => {
+      fireEvent.pointerUp(document.body)
+      vi.runAllTimers()
+    })
+    expect(bar()).not.toBeNull()
+    vi.useRealTimers()
+  })
 })
