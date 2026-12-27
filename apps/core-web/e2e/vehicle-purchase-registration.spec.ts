@@ -127,4 +127,32 @@ test.describe('Vehicle purchase registration data (AUT-1712)', () => {
     });
     expect(problems).toEqual([]);
   });
+
+  test('WHEN saved optional fields are emptied and the page reloads THEN they stay empty', async ({ page }, testInfo) => {
+    await mockPurchaseBase(page);
+    const problems = watchForErrors(page);
+    let stored: Record<string, unknown> = draftPurchase({ plate: 'W-1AB', color: 'Rot', mileage: 1000, key_number: 'KEY-7' });
+    await page.route(AutoCorePage.apiRouteMatcher(purchaseUrl), (route) => {
+      if (route.request().method() === 'PATCH') stored = { ...stored, ...route.request().postDataJSON() };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored) });
+    });
+    const copy = deVehicleStock.purchase;
+    await new AutoCorePage(page, copy.title).navigate(`/vehicle-stock/purchases/${PURCHASE_ID}`);
+    const fields = [copy.plate, copy.color, copy.mileage, reg.keyNumber].map((label) => page.getByLabel(label, { exact: true }));
+    await expect(fields[0]).toHaveValue('W-1AB');
+
+    for (const field of fields) await field.fill('');
+
+    await expect.poll(() => [stored.plate, stored.color, stored.mileage, stored.key_number]).toEqual([null, null, null, null]);
+    await expect(page.getByText(deVehicleStock.shared.saved, { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel(copy.make)).toHaveValue('Volkswagen');
+    for (const field of fields) await expect(field).toHaveValue('');
+    await fields[0].scrollIntoViewIfNeeded();
+    await testInfo.attach('aut3593-purchase-cleared-fields-reloaded-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
 });

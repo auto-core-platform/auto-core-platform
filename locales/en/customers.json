@@ -326,7 +326,8 @@
       "show_parts_discount": "Show parts discount on documents",
       "is_warranty_payer": "Possible warranty payer",
       "requires_order_number": "Order number required",
-      "requires_approval": "Approval required"
+      "requires_approval": "Approval required",
+      "parts_discount_percent": "Parts discount"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
@@ -406,7 +407,8 @@
       "errors": {
         "integer": "Enter a whole number.",
         "range": "Enter 0 to {{max}} days.",
-        "amount": "Enter an amount like 2000.00."
+        "amount": "Enter an amount like 2000.00.",
+        "percent": "Enter 0 to 100."
       },
       "save": "Save",
       "readOnlyHint": "Changed by accounting, admins or owners.",
@@ -418,7 +420,8 @@
         "ON_ACCOUNT": "On account"
       },
       "creditLimit": "Credit limit (€, gross)",
-      "noLimit": "No limit"
+      "noLimit": "No limit",
+      "partsDiscount": "Parts discount (%)"
     },
     "priceGroup": {
       "label": "Price group",

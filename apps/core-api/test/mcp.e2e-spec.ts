@@ -1,3 +1,4 @@
+import { siteDay } from '../src/common/i18n/vienna-date-time.js';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -5040,6 +5041,41 @@ describe('MCP server (e2e)', () => {
         rounding: 'ROUND_90',
       });
       expect(rules.map((rule) => rule.id)).not.toContain(otherTenantRuleId);
+    });
+
+    it('AUT-3443: prices with a planned rate when an MCP call is the first request of the day', async () => {
+      const operation = await inTenant(tenantA, () =>
+        prisma.laborOperation.findFirstOrThrow({
+          where: { tenant_id: tenantA, code: LABOR_CODE },
+        }),
+      );
+      // Due today, written directly: no other request has run for the tenant since.
+      await inTenant(tenantA, () =>
+        prisma.laborRateChange.create({
+          data: {
+            tenant_id: tenantA,
+            labor_operation_id: operation.id,
+            hourly_rate: 123,
+            valid_from: new Date(`${siteDay(new Date())}T00:00:00.000Z`),
+          },
+        }),
+      );
+
+      const listed = parsePayload<{ data: { price_net: string }[] }>(
+        await catalogCall('list_catalog_items', {
+          type: 'labor',
+          query: LABOR_CODE,
+          pageSize: 5,
+        }),
+      );
+
+      expect(Number(listed.data[0].price_net)).toBe(123);
+      await inTenant(tenantA, () =>
+        prisma.laborOperation.updateMany({
+          where: { id: operation.id, tenant_id: tenantA },
+          data: { hourly_rate: operation.hourly_rate },
+        }),
+      );
     });
 
     it('lists labor operations as type labor with the hourly rate as net price', async () => {

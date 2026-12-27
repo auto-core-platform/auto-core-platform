@@ -553,5 +553,84 @@ describe('CustomFieldsSettingsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
     expect(patchBodies()).toHaveLength(0)
   })
+
+  it.each(['Reifen (Winter)', '2. Schlüssel', 'Größe/Maß', 'ÖBB Nr.', 'Señor-Code', '123'])(
+    'AUT-3529: sends the name %s without a key, so the server derives it',
+    async (name) => {
+      mockFetchJsonWithAuth.mockResolvedValue([])
+      renderTab()
+      const copy = await openCreateDialog()
+      fireEvent.change(screen.getByLabelText(copy.label), { target: { value: name } })
+      fireEvent.change(screen.getByLabelText(copy.purpose), { target: { value: 'Werkstatt' } })
+      fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(createdDefinitionPayload()).toMatchObject({ label: name })
+      expect(createdDefinitionPayload()).not.toHaveProperty('key')
+    },
+  )
+
+  it.each([
+    {
+      language: 'de' as DialogLanguage,
+      section: 'Für Schnittstellen',
+      key: 'Schlüssel',
+      expected: 'Schlüssel: nur a–z, 0–9 und _, beginnend mit einem Buchstaben (max. 64 Zeichen).',
+    },
+    {
+      language: 'en' as DialogLanguage,
+      section: 'For interfaces',
+      key: 'Key',
+      expected: 'Key: use only a–z, 0–9 and _, starting with a letter (max. 64 characters).',
+    },
+  ])('AUT-3529: an invalid typed key is explained at the key field ($language)', async (text) => {
+    if (text.language === 'en') await changeUiLanguage('en')
+    mockCreateRejects({
+      status: 422,
+      data: { statusCode: 422, code: 'CUSTOM_FIELD_KEY_INVALID', message: 'Invalid key.' },
+    })
+    renderTab()
+    const copy = await openCreateDialog(text.language)
+    const section = screen.getByText(text.section).closest('details')
+    expect(section).not.toHaveAttribute('open')
+
+    fireEvent.change(screen.getByLabelText(copy.label), { target: { value: 'Reifen' } })
+    fireEvent.change(screen.getByLabelText(copy.purpose), { target: { value: 'Lager' } })
+    fireEvent.change(screen.getByLabelText(text.key), { target: { value: '2_reifen' } })
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text.expected)
+    expect(screen.getByLabelText(text.key)).toHaveAccessibleDescription(text.expected)
+    expect(screen.getByLabelText(text.key)).toHaveAttribute('aria-invalid', 'true')
+    expect(section).toHaveAttribute('open')
+
+    fireEvent.change(screen.getByLabelText(text.key), { target: { value: 'reifen' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3529: the key cannot be changed after creation', async () => {
+    mockFetchJsonWithAuth.mockResolvedValue([
+      {
+        id: 'def-1',
+        entity: 'CUSTOMER',
+        key: 'reifen_winter',
+        label: 'Reifen (Winter)',
+        type: 'TEXT',
+        options: null,
+        purpose: 'Lager',
+        personal_data: true,
+        retention_class: 'PARENT_OBJECT',
+        archived: false,
+        sort_order: 0,
+      },
+    ])
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByText('Für Schnittstellen')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Schlüssel')).not.toBeInTheDocument()
+  })
+
 })
 

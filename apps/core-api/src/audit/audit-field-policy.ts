@@ -84,6 +84,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'payment_terms_days',
     'payment_mode',
     'credit_limit',
+    'parts_discount_percent',
     'erasure_requested_at',
     'erasure_response_due_at',
     'erasure_response_completed_at',
@@ -281,6 +282,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'PartsRequisitionLine',
   'LoanerVehicle',
   'StockTransfer',
+  'MarginRule',
+  'LegalEntityAccountingProfile',
   // other entity types written through recordTenantMutation, the import writer and the import undo
   'AccountingExport',
   'AgentPolicyRule',

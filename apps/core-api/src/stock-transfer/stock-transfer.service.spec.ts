@@ -148,6 +148,11 @@ function buildTransactionClient() {
     inventoryStock: {
       findMany: jest.fn(),
     },
+    stockTransferReservation: {
+      findMany: jest.fn().mockResolvedValue([]),
+      createMany: jest.fn(),
+      updateManyAndReturn: jest.fn().mockResolvedValue([]),
+    },
     financeSettings: {
       upsert: jest.fn(),
       update: jest.fn(),
@@ -172,7 +177,10 @@ describe('StockTransferService', () => {
     emitStockTransferUpdated: jest.fn(),
   } as unknown as Pick<DashboardRealtimeService, 'emitStockTransferUpdated'>;
   const notificationOutbox = { enqueueInTx: jest.fn() };
-  const atpService = { reserveOnHand: jest.fn() };
+  const atpService = {
+    reserveOnHand: jest.fn(),
+    changeReservedMany: jest.fn(),
+  };
 
   let prisma: ReturnType<typeof buildTransactionClient> & {
     $transaction: jest.Mock;
@@ -243,6 +251,7 @@ describe('StockTransferService', () => {
       { id: itemId, cost_price: decimal('12.50') },
     ]);
     tx.inventoryTransaction.findMany.mockResolvedValue([]);
+    tx.inventoryStock.findMany.mockResolvedValue([]);
     // Every requested line matches, however many lines share one statement.
     tx.stockTransferLine.updateMany.mockImplementation(
       ({ where }: { where: { id: string | { in: string[] } } }) =>
@@ -313,7 +322,13 @@ describe('StockTransferService', () => {
           })),
         ),
       );
-      tx.inventoryStock.findMany.mockResolvedValue([{ id: 'stock-1' }]);
+      tx.inventoryStock.findMany.mockResolvedValue([
+        {
+          id: 'stock-1',
+          quantity_on_hand: decimal('5'),
+          quantity_reserved: decimal('0'),
+        },
+      ]);
       tx.$queryRaw.mockResolvedValue([
         {
           id: 'stock-1',

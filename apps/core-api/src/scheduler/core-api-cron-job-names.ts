@@ -27,6 +27,7 @@ export const CORE_API_CRON_JOB_NAMES = [
   'push-device-cleanup',
   'registration-intake-byte-purge',
   'registration-intake-expiry',
+  'stock-transfer-reservation-expiry',
   'webhook-delivery-runner',
   'workshop-check-in-orphan-upload-cleanup',
   'workshop-command-session-purge',

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   EMPTY_TRADE_IN_DRAFT,
   buildTradeInInput,
@@ -7,6 +7,8 @@ import {
   tradeInDraftFromPurchase,
   type TradeInDraft,
 } from './vehicle-sale-trade-in'
+import source from './vehicle-sale-trade-in.ts?raw'
+import { changeUiLanguage, ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 
 const TODAY = new Date('2026-10-09T12:00:00Z')
 
@@ -23,6 +25,12 @@ const validDraft: TradeInDraft = {
   validUntil: '',
   color: ' ',
 }
+
+// The expected messages below are the English ones; the shared setup goes back to German after each test.
+beforeEach(async () => {
+  await changeUiLanguage('en')
+  await ensureNamespaceLoaded('vehicleStock')
+})
 
 describe('buildTradeInInput', () => {
   it('reports an untouched form as empty so nothing is saved', () => {
@@ -186,5 +194,31 @@ describe('tradeInCredit (AUT-4601)', () => {
     [15000, null, 15000],
   ])('takes %s with a loan of %s off the price as %s', (allowance, bank, credit) => {
     expect(tradeInCredit(allowance, bank)).toBe(credit)
+  })
+})
+
+describe('the messages of the trade-in form (AUT-3584)', () => {
+  const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+
+  it('holds no sentence in the code: every message comes from the translation files', () => {
+    const literals = [...code.matchAll(/(['"`])((?:(?!\1)[^\\\n])*)\1/g)].map((match) => match[2])
+    expect(literals.filter((literal) => /\s/.test(literal ?? ''))).toEqual([])
+    // Every refusal goes through `invalid(field, …)`, and its text is a translation call.
+    const refusals = [...code.matchAll(/return invalid\([^,]+, (.*)/g)].map((match) => match[1] ?? '')
+    expect(refusals.length).toBe(9)
+    expect(refusals.filter((text) => !text.startsWith('i18n.t('))).toEqual([])
+  })
+
+  it.each(['de', 'en'])('has every referenced key in %s', (lng) => {
+    const keys = [...code.matchAll(/i18n\.t\('([^']+)'/g)].map((match) => match[1] ?? '')
+    expect(keys.length).toBeGreaterThanOrEqual(9)
+    expect(keys.filter((key) => !i18n.exists(key, { ns: 'vehicleStock', lng, fallbackLng: [] }))).toEqual([])
+  })
+
+  it('answers in German when the app is German', async () => {
+    await changeUiLanguage('de')
+    expect(buildTradeInInput({ ...validDraft, vin: 'ABC' }, 20000, TODAY)).toMatchObject({
+      message: 'Die FIN braucht 17 Zeichen, ohne I, O oder Q.',
+    })
   })
 })

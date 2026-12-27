@@ -19,12 +19,12 @@ describe('vehicle cost form (AUT-1706)', () => {
   })
 
   it('WHEN the amount is invalid THEN no request body is built', () => {
-    expect(toCostInput({ amount: 'x', category: 'PAINT', supplier: '', documentReference: '', postingDate: '', notes: '' })).toBeNull()
+    expect(toCostInput({ kind: 'COST', amount: 'x', category: 'PAINT', supplier: '', documentReference: '', postingDate: '', notes: '' })).toBeNull()
   })
 
   it('drops blank optional fields from the request body', () => {
     expect(
-      toCostInput({ amount: '350', category: 'PAINT', supplier: ' ', documentReference: 'RE-1', postingDate: '', notes: '' }),
+      toCostInput({ kind: 'COST', amount: '350', category: 'PAINT', supplier: ' ', documentReference: 'RE-1', postingDate: '', notes: '' }),
     ).toEqual({ amount: 350, category: 'PAINT', supplier: undefined, documentReference: 'RE-1', postingDate: undefined, notes: undefined })
   })
 

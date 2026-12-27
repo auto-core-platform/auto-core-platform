@@ -14,6 +14,9 @@ Lager, Serviceberater und Administratoren legen Umlagerungen an. Mechaniker verb
   <Step title="Umlagerung anlegen">
     Wählen Sie **von** Standort/Lagerort und **nach** Standort/Lagerort. Fügen Sie Positionen mit SKU und Menge hinzu.
   </Step>
+  <Step title="Freigeben">
+    Die Freigabe reserviert die Menge am Quellstandort bis zum Versand, bis zum Storno oder für 7 Tage. Hält eine andere Umlagerung das Teil bereits, wird die Freigabe mit deren Nummer abgelehnt. Die Reservierung steht beim Artikel unter **Bestand je Lagerplatz** mit Link zur Umlagerung.
+  </Step>
   <Step title="Versenden und empfangen">
     Markieren Sie versendete Mengen, wenn die Ware losgeht. Am Zielstandort den Empfang bestätigen. Bei Erfolg zeigt ein Toast **Ware empfangen** und die Positionsliste spiegelt den Empfang wider; schlägt der Vorgang fehl, zeigt ACP **Umlagerung konnte nicht empfangen werden**. Gehört die Umlagerung zu einem Werkstattauftrag, wird beim Empfang die fehlende Menge für diesen Auftrag reserviert, der Rest bleibt frei. Ist der Auftrag storniert oder verrechnet, wird nichts reserviert und ein Hinweis erscheint. Der Auftrag zeigt seine Umlagerungen mit Status und **Benötigt bis**.
   </Step>
