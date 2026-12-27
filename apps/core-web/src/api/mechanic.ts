@@ -166,6 +166,25 @@ export function useMechanicTaskChecklist(taskId: string) {
   });
 }
 
+/** AUT-3204: adds the §57a checklist to a task that has none. */
+export function useAddMechanicTaskChecklist() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...mechanicQueueKeys.all, "task", "checklist", "add"],
+    mutationFn: async (taskId: string) => {
+      const response = await fetchWithAuth(
+        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/checklist`,
+        { method: "POST" },
+      );
+      if (!response.ok)
+        await throwHttpError(response, i18n.t('common:apiErrors.workshop.mechanic.saveChecklistFailed'));
+    },
+    // Covers the task detail and the checklist below it.
+    onSuccess: (_result, taskId) =>
+      queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.taskDetail(taskId) }),
+  });
+}
+
 type UpdateMechanicTaskChecklistVariables = {
   taskId: string;
   items: ChecklistItemEdit[];

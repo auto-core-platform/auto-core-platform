@@ -8901,6 +8901,8 @@ model WorkshopTask {
   payer_customer    Customer?      @relation("WorkshopTaskPayer", fields: [tenant_id, payer_customer_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-4590: created from a recall or service campaign notice, so the manufacturer normally pays.
   from_recall       Boolean        @default(false)
+  /// AUT-3204: §57a inspection task; decides the checklist and the Pickerl recording, never the title.
+  is_pickerl        Boolean        @default(false)
 
   // Task-level assignments override order-level assignments independently when set.
   // Mechanic precedence: task.mechanic_id > order.mechanic_id.

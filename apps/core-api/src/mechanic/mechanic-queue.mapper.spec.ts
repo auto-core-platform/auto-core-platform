@@ -226,6 +226,7 @@ describe('mechanic-queue.mapper', () => {
       scheduledDate: null,
       blockedByParts: false,
       hasPickerlChecklist: false,
+      isPickerlTask: false,
       lineItems: [
         {
           id: 'li-2',

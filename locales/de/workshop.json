@@ -560,7 +560,10 @@
       },
       "checklist": {
         "saveError": "Checkliste konnte nicht gespeichert werden",
-        "loading": "Checkliste wird geladen…"
+        "loading": "Checkliste wird geladen…",
+        "add": "Checkliste hinzufügen",
+        "missing": "Keine §57a-Checkliste",
+        "addError": "Checkliste konnte nicht hinzugefügt werden"
       },
       "lifecycle": {
         "toast": {
@@ -2865,6 +2868,7 @@
     "costBearer": "Kostenträger",
     "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger.",
     "addTaskNeedsTitle": "Titel der Aufgabe eingeben",
+    "pickerlOption": "§57a Begutachtung mit Checkliste",
     "columns": {
       "task": "Aufgabe",
       "hours": "Soll-Zeit",

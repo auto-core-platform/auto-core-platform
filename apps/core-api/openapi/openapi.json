@@ -27906,6 +27906,34 @@
           "mechanic"
         ]
       },
+      "post": {
+        "operationId": "MechanicController_addTaskChecklist",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopInspectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "mechanic"
+        ]
+      },
       "patch": {
         "operationId": "MechanicController_updateTaskChecklist",
         "parameters": [
@@ -77453,6 +77481,14 @@
             "type": "boolean",
             "description": "AUT-4590: created from a recall or service campaign, so the manufacturer normally pays."
           },
+          "is_pickerl": {
+            "type": "boolean",
+            "description": "AUT-3204: §57a inspection task, independent of the title."
+          },
+          "has_pickerl_checklist": {
+            "type": "boolean",
+            "description": "Order detail and order-edit responses: the task carries the §57a preparation checklist."
+          },
           "line_items": {
             "type": "array",
             "items": {
@@ -78953,6 +78989,10 @@
         "properties": {
           "title": {
             "type": "string"
+          },
+          "isPickerl": {
+            "type": "boolean",
+            "description": "AUT-3204: §57a inspection task with the preparation checklist."
           }
         },
         "required": [
@@ -91748,6 +91788,10 @@
           "hasPickerlChecklist": {
             "type": "boolean",
             "description": "True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point."
+          },
+          "isPickerlTask": {
+            "type": "boolean",
+            "description": "True for a §57a task (flag, not title); without a checklist the page offers to add it."
           },
           "mediaIds": {
             "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",

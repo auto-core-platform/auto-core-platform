@@ -8889,7 +8889,7 @@ export interface paths {
         };
         get: operations["MechanicController_getTaskChecklist"];
         put?: never;
-        post?: never;
+        post: operations["MechanicController_addTaskChecklist"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24724,6 +24724,10 @@ export interface components {
             warranty_claim_id?: string | null;
             /** @description AUT-4590: created from a recall or service campaign, so the manufacturer normally pays. */
             from_recall?: boolean;
+            /** @description AUT-3204: §57a inspection task, independent of the title. */
+            is_pickerl?: boolean;
+            /** @description Order detail and order-edit responses: the task carries the §57a preparation checklist. */
+            has_pickerl_checklist?: boolean;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
@@ -25171,6 +25175,8 @@ export interface components {
         };
         CreateWorkshopTaskDto: {
             title: string;
+            /** @description AUT-3204: §57a inspection task with the preparation checklist. */
+            isPickerl?: boolean;
         };
         AddWorkshopNoticeTaskDto: {
             /**
@@ -28857,6 +28863,8 @@ export interface components {
             blockedByParts: boolean;
             /** @description True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point. */
             hasPickerlChecklist?: boolean;
+            /** @description True for a §57a task (flag, not title); without a checklist the page offers to add it. */
+            isPickerlTask?: boolean;
             /** @description Ids of the media this mechanic uploaded for the task that no finding carries yet. */
             mediaIds?: string[];
             /** @description Ids of the mechanic media that an earlier finding of this task already carries. */
@@ -54000,6 +54008,27 @@ export interface operations {
         };
     };
     MechanicController_getTaskChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopInspectionResponseDto"];
+                };
+            };
+        };
+    };
+    MechanicController_addTaskChecklist: {
         parameters: {
             query?: never;
             header?: never;

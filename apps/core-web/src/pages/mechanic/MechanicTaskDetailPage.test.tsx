@@ -1370,7 +1370,7 @@ describe('MechanicTaskDetailPage', () => {
     })
 
     it('has no small controls on the Pickerl inspection checklist', () => {
-      setupDefaultMocks(makeTask({ taskTitle: '§57a Begutachtung', taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }))
+      setupDefaultMocks(makeTask({ hasPickerlChecklist: true, taskTitle: '§57a Begutachtung', taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }))
       asMock(mechanicApi.useMechanicTaskChecklist).mockReturnValue({
         isLoading: false,
         isError: false,

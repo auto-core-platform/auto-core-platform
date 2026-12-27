@@ -23,6 +23,7 @@ import { TaskTyreLink } from "./components/TaskTyreLink";
 import { WorkshopNote } from "./components/WorkshopNote";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
 import { GuardedInspectionChecklist } from "./components/GuardedInspectionChecklist";
+import { AddPickerlChecklistCard } from "./components/AddPickerlChecklistCard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
@@ -134,6 +135,8 @@ export function MechanicTaskDetailView({
       <VehicleInfoCard task={task} />
 
       <VehicleNoticeBanner vehicleId={task.vehicle.id} />
+
+      <AddPickerlChecklistCard task={task} readOnly={capabilities.isDone} />
 
       <GuardedInspectionChecklist
         taskId={task.taskId}

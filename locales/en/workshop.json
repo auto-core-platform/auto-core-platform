@@ -560,7 +560,10 @@
       },
       "checklist": {
         "saveError": "Could not save checklist",
-        "loading": "Loading checklist…"
+        "loading": "Loading checklist…",
+        "add": "Add checklist",
+        "missing": "No §57a checklist",
+        "addError": "Could not add the checklist"
       },
       "lifecycle": {
         "toast": {
@@ -2865,6 +2868,7 @@
     "costBearer": "Cost bearer",
     "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer.",
     "addTaskNeedsTitle": "Enter a task title",
+    "pickerlOption": "§57a inspection with checklist",
     "columns": {
       "task": "Task",
       "hours": "Planned time",
