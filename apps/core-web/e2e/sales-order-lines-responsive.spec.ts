@@ -152,18 +152,18 @@ const editableOrder = {
   })),
 }
 
-async function openEditableOrder(page: Page, width: number, height: number) {
+async function openEditableOrder(page: Page, width: number, height: number, stored = editableOrder) {
   await page.setViewportSize({ width, height })
   await mockShell(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) =>
     route.fulfill({ json: editableOrder.items.map((item) => ({ catalog_item_id: item.catalog_item_id, quantity_available: '12' })) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${editableOrder.id}`), (route) =>
-    route.fulfill({ json: editableOrder }),
+    route.fulfill({ json: stored }),
   )
   // The vehicle select of the editable order reads the customer's vehicles (AUT-3376).
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${editableOrder.customer.id}`), (route) =>
-    route.fulfill({ json: { ...editableOrder.customer, vehicles: [editableOrder.vehicle] } }),
+    route.fulfill({ json: { ...stored.customer, vehicles: [stored.vehicle] } }),
   )
   await new AutoCorePage(page, editableOrder.order_number).navigate(`/sales-orders/${editableOrder.id}`)
   await expect(page.locator('#line-5-price')).toHaveValue('67,00')
@@ -189,6 +189,14 @@ const billToOverflow = (page: Page) =>
     return Math.round(button.getBoundingClientRect().right - inner)
   })
 
+/** Pixels by which anything in an info card reaches past the card's padding. */
+const cardOverflow = (page: Page, testId: string) =>
+  page.getByTestId(testId).evaluate((card) => {
+    const content = card.lastElementChild!
+    const inner = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
+    return Math.round(Math.max(...[...content.querySelectorAll('*')].map((child) => child.getBoundingClientRect().right)) - inner)
+  })
+
 test.describe('Stored sales order as a compact table (AUT-3375)', () => {
   test('WHEN an order with a VIN opens at 1280x800 THEN the VIN and the recipient button stay inside their cards', async ({ page }, testInfo) => {
     const problems = trackErrors(page)
@@ -198,6 +206,24 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-vin-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the customer of a company order is changed at 1280px THEN the search stays inside its card', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    const company = {
+      ...editableOrder,
+      customer: { ...editableOrder.customer, type: 'COMPANY', company_name: 'Autohaus Muster Fahrzeughandel und Werkstatt GmbH' },
+    }
+    await openEditableOrder(page, 1280, 800, company)
+    const card = 'sales-order-recipient-controls'
+    await page.getByRole('button', { name: deSales.orders.detail.changeCustomer }).click()
+    await expect(page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.selectCustomer) })).toContainText('Autohaus Muster')
+    // The open search takes a whole row of the info cards.
+    await expect.poll(async () => (await page.getByTestId(card).boundingBox())?.width ?? 0).toBeGreaterThan(600)
+    await expect.poll(() => cardOverflow(page, card)).toBeLessThanOrEqual(0)
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach('sales-order-detail-change-customer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN an order with six lines opens at 1440x900 THEN all lines and the gross total are visible without scrolling', async ({ page }, testInfo) => {
@@ -283,14 +309,6 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
   })
 })
 
-/** Pixels by which anything in the invoice card reaches past the card's padding. */
-const invoiceCardOverflow = (page: Page) =>
-  page.getByTestId('sales-order-invoice-card').evaluate((card) => {
-    const content = card.lastElementChild!
-    const inner = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
-    return Math.round(Math.max(...[...content.querySelectorAll('*')].map((child) => child.getBoundingClientRect().right)) - inner)
-  })
-
 test.describe('Invoice card of a stored sales order (AUT-3375)', () => {
   for (const width of [1280, 1440]) {
     test(`WHEN an invoiced order with a credit note opens at ${width}px THEN the invoice card holds its button and credit note`, async ({ page }, testInfo) => {
@@ -323,7 +341,7 @@ test.describe('Invoice card of a stored sales order (AUT-3375)', () => {
       const card = page.getByTestId('sales-order-invoice-card')
       await expect(card.getByRole('button', { name: deSales.orders.detail.return })).toBeVisible()
       await expect(card.locator('a[href="/finance/credit-notes/cn-lines-3"]')).toBeVisible()
-      await expect.poll(() => invoiceCardOverflow(page)).toBeLessThanOrEqual(0)
+      await expect.poll(() => cardOverflow(page, 'sales-order-invoice-card')).toBeLessThanOrEqual(0)
       await expectNoPageScroll(page)
       expect(problems).toEqual([])
       await testInfo.attach(`sales-order-detail-invoice-card-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

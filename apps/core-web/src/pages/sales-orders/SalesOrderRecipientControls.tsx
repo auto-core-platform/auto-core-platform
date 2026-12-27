@@ -70,7 +70,7 @@ function CustomerChange({ order, change, pending }: { order: SalesOrder } & Chan
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-slot="customer-search">
       <Label id={labelId}>{t('orders.detail.selectCustomer')}</Label>
       <CustomerSearch
         labelledBy={labelId}

@@ -244,7 +244,7 @@ function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
  * the invoice recipient takes a whole row while it has input fields, and the invoice card widens for credit notes.
  */
 const INFO_ROW =
-  'flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start md:[&>*]:min-w-0 md:[&>*]:flex-[1_1_8.5rem] md:[&>[data-slot=customer]]:flex-[2_1_14rem] md:[&>[data-slot=vehicle]]:flex-[2_1_13rem] md:[&>[data-testid=sales-order-bill-to]]:basis-[10.5rem] md:[&>[data-testid=sales-order-bill-to]:has(input)]:basis-full md:[&>[data-testid=sales-order-recipient-controls]]:basis-[10.5rem] md:[&>[data-testid=sales-order-recipient-controls]:has(input)]:basis-full md:[&>[data-testid=sales-order-invoice-card]]:basis-[10.5rem] md:[&>[data-testid=sales-order-invoice-card]:has([data-slot=credit-notes])]:basis-[20rem]'
+  'flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start md:[&>*]:min-w-0 md:[&>*]:flex-[1_1_8.5rem] md:[&>[data-slot=customer]]:flex-[2_1_14rem] md:[&>[data-slot=vehicle]]:flex-[2_1_13rem] md:[&>[data-testid=sales-order-bill-to]]:basis-[10.5rem] md:[&>[data-testid=sales-order-bill-to]:has(input)]:basis-full md:[&>[data-testid=sales-order-recipient-controls]]:basis-[10.5rem] md:[&>[data-testid=sales-order-recipient-controls]:has([data-slot=customer-search])]:basis-full md:[&>[data-testid=sales-order-invoice-card]]:basis-[10.5rem] md:[&>[data-testid=sales-order-invoice-card]:has([data-slot=credit-notes])]:basis-[20rem]'
 
 function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
