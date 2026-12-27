@@ -222,6 +222,14 @@ export class PostPurchaseInvoiceDto {
   @IsBoolean()
   acknowledgeTotalDifference?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Adds a rounding line so the total equals the document total (difference up to 0.05).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  roundToDocumentTotal?: boolean;
+
   @ApiPropertyOptional({ type: () => [PurchaseInvoiceDifferenceChoiceDto] })
   @IsOptional()
   @IsArray()

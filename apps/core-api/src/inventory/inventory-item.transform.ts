@@ -72,7 +72,7 @@ function toDefaultLocations(
 }
 
 /** Newest supplier price per vendor (purchase-side price source, before `cost_price`). */
-function toVendorCosts(
+export function toVendorCosts(
   articles: CatalogItemWithStocksAndBrand['vendorArticles'],
 ): { vendor_id: string; last_cost: number }[] {
   const newestFirst = [...(articles ?? [])].sort(

@@ -131,15 +131,22 @@ export class InventoryCountProtocolService {
     };
   }
 
-  /** Purchase prices: the right to purchase cost, or the accounting read right on stocktake values. */
+  /**
+   * Purchase prices: the right to purchase cost, the accounting read right on stocktake values, or
+   * `stock.cost.read`, which also covers the Teiledienst function (AUT-3137).
+   */
   private async canSeeValues(): Promise<boolean> {
     const holds = (
-      permission: 'vehicle_stock.cost.read' | 'stock.count.value.read',
+      permission:
+        | 'vehicle_stock.cost.read'
+        | 'stock.count.value.read'
+        | 'stock.cost.read',
     ) =>
       callerHoldsPermission(this.tenantContext, this.permissions, permission);
     return (
       (await holds('stock.count.value.read')) ||
-      (await holds('vehicle_stock.cost.read'))
+      (await holds('vehicle_stock.cost.read')) ||
+      (await holds('stock.cost.read'))
     );
   }
 
