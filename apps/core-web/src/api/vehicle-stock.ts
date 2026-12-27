@@ -70,8 +70,8 @@ export const vehicleStockKeys = {
     [...vehicleStockKeys.all, 'reports', 'margin', filters] as const,
 }
 
-/** Stand filter of the warranty-due list (the API filter `followUpStand`; ACTIVE hides finished cases). */
-export type GewaehrleistungFollowUpStand = 'ALL' | 'ACTIVE' | 'OPEN' | 'IN_PROGRESS' | 'DONE'
+/** Stand filter of the warranty-due list (the API filter `followUpStand`; ACTIVE hides finished cases without a due day). */
+export type GewaehrleistungFollowUpStand = 'ALL' | 'ACTIVE' | 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'FOLLOW_UP_DUE'
 
 export const vehicleGewaehrleistungKeys = {
   all: ['vehicle-gewaehrleistung'] as const,

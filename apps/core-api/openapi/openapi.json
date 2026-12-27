@@ -27823,7 +27823,8 @@
                 "ACTIVE",
                 "OPEN",
                 "IN_PROGRESS",
-                "DONE"
+                "DONE",
+                "FOLLOW_UP_DUE"
               ]
             }
           },
@@ -27976,7 +27977,8 @@
                 "ACTIVE",
                 "OPEN",
                 "IN_PROGRESS",
-                "DONE"
+                "DONE",
+                "FOLLOW_UP_DUE"
               ]
             }
           },

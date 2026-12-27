@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
+import { viennaToday } from '@/lib/remaining-days'
 import { patchRecordInCache } from '@/lib/optimistic-record-patch'
 import type { FollowUpEntry } from './follow-up'
 import { vehicleGewaehrleistungKeys, type GewaehrleistungFollowUpStand } from './vehicle-stock'
@@ -16,10 +17,17 @@ function standOfKey(key: QueryKey): GewaehrleistungFollowUpStand | undefined {
 }
 
 /** True when a case with this entry still belongs into a list requested with `stand`. */
-export function standIncludesEntry(stand: GewaehrleistungFollowUpStand | undefined, status: FollowUpEntry['status']): boolean {
+export function standIncludesEntry(
+  stand: GewaehrleistungFollowUpStand | undefined,
+  status: FollowUpEntry['status'],
+  followUpOn?: string | null,
+): boolean {
+  const due = Boolean(followUpOn) && (followUpOn as string) <= viennaToday()
   switch (stand) {
     case 'ACTIVE':
-      return status !== 'DONE'
+      return status !== 'DONE' || due
+    case 'FOLLOW_UP_DUE':
+      return due
     case 'OPEN':
       return false
     case 'IN_PROGRESS':
@@ -41,6 +49,26 @@ function removeRow(cache: unknown, id: string): unknown {
   return cache
 }
 
+/** Cursor lists in the default order keep cases with a future day at the end (see the API). */
+function sinksInList(key: QueryKey, followUpOn: string | null): boolean {
+  if (key[1] !== 'cursor' || !isRecord(key[2]) || key[2].sortDirection === 'desc') return false
+  return (followUpOn ?? '') > viennaToday()
+}
+
+/**
+ * Moves the row behind the loaded rows. With more pages to load it is only taken out: the server serves it at the end.
+ */
+function sinkRow(cache: unknown, id: string): unknown {
+  if (!isRecord(cache) || !Array.isArray(cache.pages)) return cache
+  const pages = cache.pages as Row[]
+  const row = pages.flatMap((page) => (page.data as Row[]) ?? []).find((candidate) => candidate.id === id)
+  if (!row) return cache
+  const without = removeRow(cache, id) as { pages: Row[] }
+  const last = without.pages[without.pages.length - 1]
+  if ((last.meta as Row | undefined)?.hasNextPage) return without
+  return { ...without, pages: [...without.pages.slice(0, -1), { ...last, data: [...(last.data as Row[]), row] }] }
+}
+
 /**
  * Shows a saved entry in every cached list of the warranty-due list at once: the row takes the new stand, or leaves
  * the list when its stand no longer matches the list's filter (a finished case leaves "offen und in Bearbeitung").
@@ -50,11 +78,11 @@ export function applyFollowUpToCachedLists(queryClient: QueryClient, saleId: str
   for (const [key, cache] of queryClient.getQueriesData({ queryKey: vehicleGewaehrleistungKeys.all })) {
     const stand = standOfKey(key)
     if (stand === undefined) continue
-    queryClient.setQueryData(
-      key,
-      standIncludesEntry(stand, entry.status)
-        ? patchRecordInCache(cache, saleId, { follow_up: entry, stand: entry.status } satisfies Row)
-        : removeRow(cache, saleId),
-    )
+    if (!standIncludesEntry(stand, entry.status, entry.follow_up_on)) {
+      queryClient.setQueryData(key, removeRow(cache, saleId))
+      continue
+    }
+    const patched = patchRecordInCache(cache, saleId, { follow_up: entry, stand: entry.status } satisfies Row)
+    queryClient.setQueryData(key, sinksInList(key, entry.follow_up_on) ? sinkRow(patched, saleId) : patched)
   }
 }

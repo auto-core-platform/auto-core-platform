@@ -632,4 +632,108 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       ).expect(404);
     });
   });
+
+  describe('resubmissions (AUT-3672)', () => {
+    let declined: string;
+    let waiting: string;
+
+    const ids = async (query: string, bearer = token) =>
+      ((await list(query, bearer)).body.data as Row[]).map((row) => row.id);
+
+    beforeAll(async () => {
+      declined = await seedSale(tenantId, siteId, 17);
+      waiting = await seedSale(tenantId, siteId, 18);
+    });
+
+    it('keeps "Kein Interesse" with a day in progress and not done', async () => {
+      const created = await record({
+        subject_id: declined,
+        outcome: 'DECLINED',
+        follow_up_on: addIsoDays(today, 7),
+      }).expect(201);
+      expect(created.body.status).toBe('IN_PROGRESS');
+      expect(await ids('&followUpStand=ACTIVE')).toContain(declined);
+      expect(await ids('&followUpStand=IN_PROGRESS')).toContain(declined);
+      expect(await ids('&followUpStand=DONE')).not.toContain(declined);
+      expect(await ids('&followUpStand=FOLLOW_UP_DUE')).not.toContain(declined);
+    });
+
+    it('lists an entry on its day whatever the result, also beyond the window', async () => {
+      const far = await seedSale(tenantId, siteId, 200);
+      for (const saleId of [declined, far]) {
+        await record({
+          subject_id: saleId,
+          outcome: saleId === far ? 'APPOINTMENT_BOOKED' : 'DECLINED',
+          follow_up_on: today,
+        }).expect(201);
+      }
+      const due = await ids('&followUpStand=FOLLOW_UP_DUE');
+      expect(due).toEqual(expect.arrayContaining([declined, far]));
+      expect(due).not.toContain(waiting);
+      expect(await ids('&followUpStand=ACTIVE')).toContain(declined);
+    });
+
+    it('keeps an overdue day due and does not show it to another tenant', async () => {
+      const overdue = await seedSale(tenantId, siteId, 19);
+      await createTenantAwarePrisma(prisma, tenantId).followUpEntry.create({
+        data: {
+          tenant_id: tenantId,
+          subject_type: 'GEWAEHRLEISTUNG_SALE',
+          vehicle_sale_id: overdue,
+          outcome: 'DECLINED',
+          status: 'DONE',
+          follow_up_on: new Date(`${addIsoDays(today, -2)}T00:00:00.000Z`),
+        },
+      });
+      expect(await ids('&followUpStand=FOLLOW_UP_DUE')).toContain(overdue);
+      expect(await ids('&followUpStand=FOLLOW_UP_DUE', otherToken)).toEqual([]);
+    });
+
+    it('denies the TECH role on the due filter', async () => {
+      await request(app.getHttpServer())
+        .get(
+          '/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30&followUpStand=FOLLOW_UP_DUE',
+        )
+        .set('Authorization', `Bearer ${techToken}`)
+        .expect(403);
+    });
+
+    it('serves a case waiting for its day last, each case once across the cursor pages', async () => {
+      await record({
+        subject_id: waiting,
+        outcome: 'NO_ANSWER',
+        follow_up_on: addIsoDays(today, 7),
+      }).expect(201);
+      const handshake = await request(app.getHttpServer())
+        .post('/api/auth/scope-context')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      const scopeContext = handshake.body.scopeContext as string;
+      const all = await ids('&followUpStand=ALL');
+
+      for (const limit of [1, 2, 3, 100]) {
+        const seen: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const response: {
+            body: { data: Row[]; meta: { nextCursor: string | null } };
+          } = await request(app.getHttpServer())
+            .get('/api/vehicle-stock/gewaehrleistung-due')
+            .query({
+              endsWithinDays: 30,
+              followUpStand: 'ALL',
+              pagination: 'cursor',
+              limit,
+              ...(cursor ? { cursor } : {}),
+            })
+            .set('Authorization', `Bearer ${token}`)
+            .set(SCOPE_CONTEXT_HEADER, scopeContext)
+            .expect(200);
+          seen.push(...response.body.data.map((row) => row.id));
+          cursor = response.body.meta.nextCursor;
+        } while (cursor);
+        expect(seen.sort()).toEqual([...all].sort());
+      }
+    });
+  });
 });

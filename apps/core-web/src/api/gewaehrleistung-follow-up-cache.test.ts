@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { FollowUpEntry } from './follow-up'
 import { applyFollowUpToCachedLists, standIncludesEntry } from './gewaehrleistung-follow-up-cache'
 import { vehicleGewaehrleistungKeys } from './vehicle-stock'
+import { followUpInDays } from '@/components/vehicles/pickerl-follow-up'
 
 const entry = (status: FollowUpEntry['status']): FollowUpEntry => ({
   id: 'fu-1',
@@ -64,5 +65,44 @@ describe('applyFollowUpToCachedLists', () => {
     client.setQueryData(key, { count: 2, isCapped: false })
     applyFollowUpToCachedLists(client, 'sale-1', entry('DONE'))
     expect(client.getQueryData(key)).toEqual({ count: 2, isCapped: false })
+  })
+})
+
+describe('resubmissions in cached lists (AUT-3672)', () => {
+  const dated = (days: number, status: FollowUpEntry['status'] = 'IN_PROGRESS') => ({
+    ...entry(status),
+    follow_up_on: followUpInDays(days),
+  })
+  type Pages = { pages: { data: { id: string }[] }[] }
+  const idsOf = (client: QueryClient, key: readonly unknown[]) =>
+    client.getQueryData<Pages>(key)?.pages.flatMap((page) => page.data.map((row) => row.id))
+  const activeKey = vehicleGewaehrleistungKeys.cursorList({ endsWithinDays: '30', followUpStand: 'ACTIVE' })
+
+  it('keeps a due case in the active and the due list, whatever its stand', () => {
+    expect(standIncludesEntry('ACTIVE', 'DONE', followUpInDays(0))).toBe(true)
+    expect(standIncludesEntry('FOLLOW_UP_DUE', 'DONE', followUpInDays(0))).toBe(true)
+    expect(standIncludesEntry('FOLLOW_UP_DUE', 'IN_PROGRESS', followUpInDays(7))).toBe(false)
+    expect(standIncludesEntry('FOLLOW_UP_DUE', 'IN_PROGRESS', null)).toBe(false)
+  })
+
+  it('moves a case with a later day behind the other rows', () => {
+    const client = new QueryClient()
+    client.setQueryData(activeKey, { pages: [{ data: rows(), meta: { hasNextPage: false } }], pageParams: [undefined] })
+    applyFollowUpToCachedLists(client, 'sale-1', dated(7))
+    expect(idsOf(client, activeKey)).toEqual(['sale-2', 'sale-1'])
+  })
+
+  it('takes it out while further pages are still to load', () => {
+    const client = new QueryClient()
+    client.setQueryData(activeKey, { pages: [{ data: rows(), meta: { hasNextPage: true } }], pageParams: [undefined] })
+    applyFollowUpToCachedLists(client, 'sale-1', dated(7))
+    expect(idsOf(client, activeKey)).toEqual(['sale-2'])
+  })
+
+  it('keeps the place of a case that is due today', () => {
+    const client = new QueryClient()
+    client.setQueryData(activeKey, { pages: [{ data: rows(), meta: { hasNextPage: false } }], pageParams: [undefined] })
+    applyFollowUpToCachedLists(client, 'sale-1', dated(0))
+    expect(idsOf(client, activeKey)).toEqual(['sale-1', 'sale-2'])
   })
 })

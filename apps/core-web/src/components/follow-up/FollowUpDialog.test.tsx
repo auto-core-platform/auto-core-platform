@@ -107,3 +107,22 @@ describe('FollowUpDialog', () => {
     expect(screen.getByText('Kein Bedarf')).toBeInTheDocument()
   })
 })
+
+describe('FollowUpDialog quick picks (AUT-3672)', () => {
+  it('sets tomorrow or in one week like the Pickerl dialog and clears the day', () => {
+    renderDialog()
+    const field = screen.getByLabelText(deVehicles.followUp.followUpOn)
+    const contact = deVehicles.pickerlDue.contactDialog
+    expect(screen.queryByRole('button', { name: contact.followUpClear })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: contact.followUpTomorrow }))
+    const tomorrow = (field as HTMLInputElement).value
+    fireEvent.click(screen.getByRole('button', { name: contact.followUpWeek }))
+    const week = (field as HTMLInputElement).value
+    expect(tomorrow).not.toBe('')
+    expect(week).not.toBe(tomorrow)
+
+    fireEvent.click(screen.getByRole('button', { name: contact.followUpClear }))
+    expect(field).toHaveValue('')
+  })
+})
