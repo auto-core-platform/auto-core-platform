@@ -1,18 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Camera, FileUp, Loader2, X } from 'lucide-react'
-import { toast } from 'sonner'
+import { ArrowDown, ArrowUp, Camera, FileUp, Loader2, X, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { downscaleCheckInPhoto } from '@/features/workshop/check-in/check-in-photo-downscale'
-import {
-    addBillPages,
-    BILL_DOCUMENT_ACCEPT,
-    isCameraPhoto,
-    isPdfFile,
-    moveBillPage,
-    type BillPagesProblem,
-} from '../document-file'
+import { cn } from '@/lib/utils'
+import { BILL_DOCUMENT_ACCEPT, isPdfFile, moveBillPage } from '../document-file'
+import { useBillPagePicking } from '../hooks/useBillPagePicking'
 
 type Props = {
     pages: File[]
@@ -30,20 +23,6 @@ type Props = {
 }
 
 const PICKER_BUTTON = 'min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring'
-
-const PROBLEM_KEYS = {
-    invalidType: 'invalidTypeBill',
-    tooLarge: 'tooLarge',
-    pdfAlone: 'pdfAlone',
-    tooMany: 'tooMany',
-} as const satisfies Record<BillPagesProblem, string>
-
-/** One after the other, so a phone does not decode several large photos at once. */
-async function shrinkPhotos(files: File[]): Promise<File[]> {
-    const prepared: File[] = []
-    for (const file of files) prepared.push(isCameraPhoto(file) ? await downscaleCheckInPhoto(file) : file)
-    return prepared
-}
 
 /** Small preview to tell pages apart; stays blank where the browser cannot show the photo (HEIC). */
 function PageThumbnail({ file }: { file: File }) {
@@ -122,55 +101,47 @@ function PageList({ pages, onPagesChange, disabled }: { pages: File[]; onPagesCh
     )
 }
 
+type PickerButtonProps = {
+    icon: LucideIcon
+    iconClassName?: string
+    label: string
+    className?: string
+    disabled: boolean
+    testId: string
+    accept: string
+    capture?: 'environment'
+    multiple?: boolean
+    onPick: (files: File[]) => void
+}
+
+/** A button that opens a file input; the input is emptied so the same file can be picked again. */
+function PickerButton({ icon: Icon, iconClassName, label, className, disabled, testId, onPick, ...input }: PickerButtonProps) {
+    return (
+        <Button variant="outline" className={cn(PICKER_BUTTON, className)} asChild>
+            <label aria-disabled={disabled} className={disabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'}>
+                <Icon className={cn('mr-2 h-4 w-4', iconClassName)} />
+                {label}
+                <input
+                    type="file"
+                    {...input}
+                    className="sr-only"
+                    disabled={disabled}
+                    data-testid={testId}
+                    onChange={(event) => {
+                        const picked = Array.from(event.target.files ?? [])
+                        event.target.value = ''
+                        onPick(picked)
+                    }}
+                />
+            </label>
+        </Button>
+    )
+}
+
 /** Chooses the original of a bill: files or camera photos, with a reorderable list of pages. */
 export function BillDocumentPicker({ pages, onPagesChange, hasDocument, busy = false, onSingleFile, onBusyChange, error, children }: Props) {
     const { t } = useTranslation('finance')
-    const [preparing, setPreparing] = useState(false)
-    // The reason stays on the card; a toast alone disappears before it is read.
-    const [reason, setReason] = useState<string | null>(null)
-    const disabled = busy || preparing
-    useEffect(() => {
-        onBusyChange?.(disabled)
-        return () => onBusyChange?.(false)
-    }, [disabled, onBusyChange])
-
-    const refuse = (problem: BillPagesProblem) => {
-        const text = t(`purchaseBills.document.toast.${PROBLEM_KEYS[problem]}`)
-        setReason(text)
-        toast.error(text)
-    }
-    const accept = (next: File[], fromDialog: boolean) => {
-        setReason(null)
-        const uploadNow = fromDialog && !pages.length && next.length === 1
-        if (uploadNow && onSingleFile) onSingleFile(next[0])
-        else onPagesChange(next)
-    }
-    const add = async (picked: File[], fromDialog: boolean) => {
-        if (!picked.length) return
-        setPreparing(true)
-        const prepared = await shrinkPhotos(picked)
-        setPreparing(false)
-
-        const result = addBillPages(pages, prepared)
-        if ('problem' in result) refuse(result.problem)
-        else accept(result.pages, fromDialog)
-    }
-
-    const input = (testId: string, fromDialog: boolean, props: { accept: string; capture?: 'environment'; multiple?: boolean }) => (
-        <input
-            type="file"
-            {...props}
-            className="sr-only"
-            disabled={disabled}
-            data-testid={testId}
-            onChange={(event) => {
-                const picked = Array.from(event.target.files ?? [])
-                event.target.value = ''
-                void add(picked, fromDialog)
-            }}
-        />
-    )
-    const labelClass = disabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+    const { add, reason, disabled } = useBillPagePicking({ pages, onPagesChange, busy, onSingleFile, onBusyChange })
     const chooseText = () => {
         if (busy) return t('purchaseBills.document.uploading')
         if (pages.length) return t('purchaseBills.document.pages.more')
@@ -191,20 +162,26 @@ export function BillDocumentPicker({ pages, onPagesChange, hasDocument, busy = f
             {pages.length > 0 && <PageList pages={pages} onPagesChange={onPagesChange} disabled={disabled} />}
             <div className="flex flex-wrap justify-center gap-2">
                 {/* Phones and tablets only: a mouse device has no camera to open. */}
-                <Button variant="outline" className={`hidden pointer-coarse:inline-flex ${PICKER_BUTTON}`} asChild>
-                    <label aria-disabled={disabled} className={labelClass}>
-                        <Camera className="mr-2 h-4 w-4" />
-                        {t('purchaseBills.document.takePhoto')}
-                        {input('purchase-bill-document-camera', false, { accept: 'image/*', capture: 'environment' })}
-                    </label>
-                </Button>
-                <Button variant="outline" className={PICKER_BUTTON} asChild>
-                    <label aria-disabled={disabled} className={labelClass}>
-                        {disabled ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                        {chooseText()}
-                        {input('purchase-bill-document-input', true, { accept: BILL_DOCUMENT_ACCEPT, multiple: true })}
-                    </label>
-                </Button>
+                <PickerButton
+                    icon={Camera}
+                    label={t('purchaseBills.document.takePhoto')}
+                    className="hidden pointer-coarse:inline-flex"
+                    disabled={disabled}
+                    testId="purchase-bill-document-camera"
+                    accept="image/*"
+                    capture="environment"
+                    onPick={(files) => void add(files, false)}
+                />
+                <PickerButton
+                    icon={disabled ? Loader2 : FileUp}
+                    iconClassName={disabled ? 'animate-spin' : undefined}
+                    label={chooseText()}
+                    disabled={disabled}
+                    testId="purchase-bill-document-input"
+                    accept={BILL_DOCUMENT_ACCEPT}
+                    multiple
+                    onPick={(files) => void add(files, true)}
+                />
             </div>
             {pages.length > 0 && children}
             {(reason ?? error) && (

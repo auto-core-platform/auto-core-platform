@@ -43,6 +43,7 @@ import {
 import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
 import { billPostFlags } from '../post-rounding'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
+import { useBillDocumentDraft } from './useBillDocumentDraft'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
@@ -1004,9 +1005,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
-  const [documentFiles, setDocumentFiles] = useState<File[]>([])
-  // Photos being shrunk or a file being uploaded: neither creating nor posting may run past them.
-  const [documentBusy, setDocumentBusy] = useState(false)
+  const documentDraft = useBillDocumentDraft()
 
   const quickEntry = usePurchaseBillQuickEntry()
   const vendorData = usePurchaseBillVendorData(
@@ -1100,7 +1099,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     lines: linesManager.lines,
     loadVendorTerms: vendorData.loadVendorTerms,
     savedSkonto: initial.savedSkonto,
-    documentFiles,
+    documentFiles: documentDraft.documentFiles,
     totalDifference,
     mutations: { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation },
     flush,
@@ -1130,10 +1129,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     dueSuggestion,
     documentTotal,
     setDocumentTotal,
-    documentFiles,
-    setDocumentFiles,
-    documentBusy,
-    setDocumentBusy,
+    ...documentDraft,
     invalidDates,
     totalDifference,
     receiptFilter,
