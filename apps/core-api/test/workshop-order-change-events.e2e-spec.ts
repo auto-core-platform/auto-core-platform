@@ -351,7 +351,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
         .post(`/api/workshop/orders/${orderId}/cancel`)
         .set('Authorization', staff)
         .expect(409);
-      expect(res.body.code).toBe('WORKSHOP_ORDER_NOT_CANCELLABLE');
+      expect(res.body.code).toBe('WORKSHOP_ORDER_WORK_STARTED');
 
       expect(await eventsOf(orderId, CANCELLED)).toHaveLength(0);
       const order = await tenantPrisma.workshopOrder.findFirstOrThrow({

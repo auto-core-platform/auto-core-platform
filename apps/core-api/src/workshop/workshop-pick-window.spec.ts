@@ -74,4 +74,17 @@ describe('pick window (AUT-4079)', () => {
       expect(pickStageOfRow(order, window)).toBe(stage);
     },
   );
+
+  it.each([WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED])(
+    'flags the box of a stopped %s order for return (AUT-3202)',
+    async (status) => {
+      const window = await resolvePickWindow(makePrisma(), 't', 's', friday);
+      const order = {
+        status,
+        scheduled_start_at: null,
+        aborted_at: new Date('2026-03-12T08:00:00Z'),
+      };
+      expect(pickStageOfRow(order, window)).toBe('RETURN');
+    },
+  );
 });

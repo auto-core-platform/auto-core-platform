@@ -506,7 +506,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
   const customerActions = createCustomerPageActions(input.translations.customers)
-  const { salesOrder, startService, addVehicle, privacy, grant, revoke, merge } = customerActions
+  const { salesOrder, freeInvoice, startService, addVehicle, privacy, grant, revoke, merge } = customerActions
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -540,6 +540,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
     [
       ...createCustomerRowActions(input.translations.customers),
       salesOrder,
+      freeInvoice,
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
       privacy,

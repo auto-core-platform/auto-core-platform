@@ -1,5 +1,6 @@
 import {
   buildInvoiceListWhere,
+  findInvoiceIdsByCompactNumber,
   invoiceListFilterContext,
   parseInvoiceSearchAmount,
   invoiceListNeedsBalance,
@@ -152,6 +153,7 @@ describe('invoice list cursor helpers', () => {
       sales_order: {
         is: {
           tenant_id: 'tenant-1',
+          invoice_only: false,
           order_number: { contains: 'SO-2026-6', mode: 'insensitive' },
         },
       },
@@ -393,5 +395,30 @@ describe('withUnsentFlag (AUT-3332)', () => {
       status: invoice.status,
       is_unsent: unsent,
     });
+  });
+});
+
+describe('findInvoiceIdsByCompactNumber (AUT-3333)', () => {
+  it('WHEN only the hidden order of a free invoice holds the number THEN the invoice is not found', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'free',
+        invoice_number: 'RE-2026-0001',
+        draft_number: null,
+        sales_order: { order_number: 'FREE-4a1b', invoice_only: true },
+        workshop_order: null,
+      },
+    ]);
+
+    await expect(
+      findInvoiceIdsByCompactNumber(
+        { invoice: { findMany } },
+        'tenant-1',
+        'free4a',
+      ),
+    ).resolves.toEqual([]);
+    expect(JSON.stringify(findMany.mock.calls[0])).toContain(
+      '"invoice_only":false',
+    );
   });
 });

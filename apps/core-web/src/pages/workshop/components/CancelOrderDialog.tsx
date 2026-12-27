@@ -14,9 +14,9 @@ import {
 } from '@/components/ui/alert-dialog'
 import { buttonVariants } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { OnOrderParts } from '@/features/part-cancellations/OnOrderParts'
-import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { StagedPartsReturnSection } from './StagedPartsReturnSection'
+import { hasUnchosenBin } from './staged-return-bins'
 import { CancelOrderCustomerNotice, type CancelCustomerNotice } from './CancelOrderCustomerNotice'
 
 interface CancelOrderDialogProps {
@@ -35,161 +35,6 @@ interface CancelOrderDialogProps {
   onConfirm: () => void
 }
 
-function formatBinLabel(bin: { code: string; name: string }): string {
-  return bin.name && bin.code && bin.name !== bin.code ? `${bin.name} (${bin.code})` : bin.name || bin.code
-}
-
-interface StagedPartReturnRowProps {
-  part: CancelWorkshopOrderPreviewItem
-  bins: StorageLocation[]
-  selectedId: string
-  isCancelling: boolean
-  onReturnLocationChange?: (reservationId: string, locationId: string) => void
-}
-
-function resolveStagedPartDisplay(
-  part: CancelWorkshopOrderPreviewItem,
-  bins: StorageLocation[],
-  selectedId: string,
-) {
-  const selectedBin =
-    bins.find((bin) => bin.id === selectedId) ??
-    (part.resolvedLocation?.id === selectedId ? part.resolvedLocation : undefined)
-  const availableBins =
-    selectedBin && !bins.some((b) => b.id === selectedBin.id) ? [selectedBin, ...bins] : bins
-  return {
-    selectedBin,
-    availableBins,
-    partLabel: part.itemNo || part.description,
-    showDefaultHint: part.resolutionSource === 'default' && selectedId === part.resolvedLocation?.id,
-  }
-}
-
-function StagedPartReturnRow({
-  part,
-  bins,
-  selectedId,
-  isCancelling,
-  onReturnLocationChange,
-}: StagedPartReturnRowProps) {
-  const { t } = useTranslation('workshop')
-  const formatQty = useQuantityWithUnit()
-  const { selectedBin, availableBins, partLabel, showDefaultHint } = resolveStagedPartDisplay(
-    part,
-    bins,
-    selectedId,
-  )
-  const qtyWithUnit = formatQty(part.quantity, part.unit)
-  const summaryText = selectedBin
-    ? t('statusMenu.dialog.returnLine', {
-        quantity: qtyWithUnit,
-        part: partLabel,
-        location: selectedBin.name || selectedBin.code,
-      })
-    : t('statusMenu.dialog.returnLineMissing', {
-        quantity: qtyWithUnit,
-        part: partLabel,
-      })
-
-  return (
-    <li className="rounded-md border bg-muted/30 p-3 space-y-2" data-testid={`cancel-staged-part-${part.reservationId}`}>
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium leading-snug">{summaryText}</p>
-        {part.itemNo && part.description ? <p className="text-xs text-muted-foreground">{part.description}</p> : null}
-        {showDefaultHint ? (
-          <p className="text-xs text-muted-foreground">{t('statusMenu.dialog.defaultBinHint')}</p>
-        ) : null}
-      </div>
-
-      <Select
-        value={selectedId}
-        onValueChange={(value) => onReturnLocationChange?.(part.reservationId, value)}
-        disabled={isCancelling}
-      >
-        <SelectTrigger
-          className="min-h-11 w-full"
-          aria-label={`${t('statusMenu.dialog.returnLocationLabel')}: ${partLabel}`}
-          data-testid={`cancel-return-bin-${part.reservationId}`}
-        >
-          <SelectValue placeholder={t('statusMenu.dialog.returnLocationPlaceholder')} />
-        </SelectTrigger>
-        <SelectContent>
-          {availableBins.map((bin) => (
-            <SelectItem key={bin.id} value={bin.id}>
-              {formatBinLabel(bin)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </li>
-  )
-}
-
-interface StagedPartsReturnSectionProps {
-  hasStagedParts: boolean
-  isLoadingPreview: boolean
-  previewError: boolean
-  stagedParts: CancelWorkshopOrderPreviewItem[]
-  bins: StorageLocation[]
-  selectedLocations: Record<string, string>
-  isCancelling: boolean
-  onReturnLocationChange?: (reservationId: string, locationId: string) => void
-}
-
-function StagedPartsReturnSection({
-  hasStagedParts,
-  isLoadingPreview,
-  previewError,
-  stagedParts,
-  bins,
-  selectedLocations,
-  isCancelling,
-  onReturnLocationChange,
-}: StagedPartsReturnSectionProps) {
-  const { t } = useTranslation('workshop')
-
-  if (!hasStagedParts) return null
-  if (isLoadingPreview) {
-    return (
-      <div className="space-y-3" data-testid="cancel-order-staged-parts">
-        <p className="text-sm text-muted-foreground">{t('statusMenu.dialog.loadingParts')}</p>
-      </div>
-    )
-  }
-  if (previewError) {
-    return (
-      <div className="space-y-3" data-testid="cancel-order-staged-parts">
-        <p className="text-sm text-destructive" role="alert">
-          {t('statusMenu.dialog.previewError')}
-        </p>
-      </div>
-    )
-  }
-  if (stagedParts.length === 0) return null
-
-  return (
-    <div className="space-y-3" data-testid="cancel-order-staged-parts">
-      <div className="space-y-2.5">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {t('statusMenu.dialog.returnHeading')}
-        </p>
-        <ul className="space-y-2.5">
-          {stagedParts.map((part) => (
-            <StagedPartReturnRow
-              key={part.reservationId}
-              part={part}
-              bins={bins}
-              selectedId={selectedLocations[part.reservationId] ?? ''}
-              isCancelling={isCancelling}
-              onReturnLocationChange={onReturnLocationChange}
-            />
-          ))}
-        </ul>
-      </div>
-    </div>
-  )
-}
-
 /** Why the confirm button is blocked; loading and load errors block so no customer notice is skipped unseen. */
 function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boolean, missingBin: boolean) {
   if (isLoadingPreview) return 'statusMenu.dialog.loadingReason' as const
@@ -199,15 +44,6 @@ function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boole
 }
 
 const NOTHING_ON_ORDER: ComponentProps<typeof OnOrderParts> = { parts: [], wish: 'CANCEL', onWishChange: () => {} }
-
-/** A staged part whose return bin is still to be chosen, once the preview is there. */
-function hasUnchosenBin(
-  previewShown: boolean,
-  stagedParts: CancelWorkshopOrderPreviewItem[],
-  selectedLocations: Record<string, string>,
-) {
-  return previewShown && stagedParts.some((part) => !selectedLocations[part.reservationId])
-}
 
 /** Confirmation before an order is cancelled (AUT-2499, AUT-3124); the server re-checks every rule. */
 export function CancelOrderDialog({

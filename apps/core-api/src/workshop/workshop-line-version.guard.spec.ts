@@ -47,6 +47,11 @@ const KNOWN: Record<string, [places: number, raisedIn: string]> = {
   // Core charge of a part line: every caller adds or changes that part line and raises the version there.
   'workshop/workshop-core-lines.ts': [1, 'workshop/workshop-task.helpers.ts'],
   'workshop/workshop-core-line.service.ts': [1, 'self'],
+  // AUT-3202: the time lines of stopped work; the abort raises every task's version afterwards.
+  'workshop/workshop-order-abort.time.ts': [
+    1,
+    'workshop/workshop-order-abort.helpers.ts',
+  ],
   'workshop/workshop-package-line.service.ts': [1, 'self'],
   // Lines of tasks created in the same transaction: no screen holds a version of them.
   'workshop/workshop-position-plan.service.ts': [1, 'new order'],

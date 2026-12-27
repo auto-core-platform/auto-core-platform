@@ -54,3 +54,9 @@ describe("supplyDateRangeError", () => {
     expect(supplyDateRangeError(null, new Date(2026, 8, 3))).toBeNull()
   })
 })
+
+describe('supplyDatePayload with an impossible year (AUT-3328)', () => {
+  it('sends nothing', () => {
+    expect(supplyDatePayload(new Date(2126, 11, 1), null)).toEqual({})
+  })
+})

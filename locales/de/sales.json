@@ -78,6 +78,15 @@
       "workshopLink": "Werkstattaufträge öffnen",
       "openOrders": "Kundenaufträge öffnen"
     },
+    "free": {
+      "title": "Freie Rechnung",
+      "search": "Kunde suchen",
+      "create": "Entwurf anlegen",
+      "loading": "Kunden werden geladen…",
+      "empty": "Kein Kunde gefunden.",
+      "loadFailed": "Kunden konnten nicht geladen werden.",
+      "failed": "Entwurf konnte nicht angelegt werden."
+    },
     "detail": {
       "loading": "Rechnung wird geladen…",
       "notFound": "Rechnung nicht gefunden.",
@@ -167,6 +176,7 @@
       "viewInvoice": "Rechnung anzeigen",
       "notEditableTitle": "Rechnung ist nicht bearbeitbar",
       "notEditableDescription": "Nur Rechnungsentwürfe können hier bearbeitet werden.",
+      "backToListAria": "Zurück zur Rechnungsliste",
       "backToOrderAria": "Zurück zum Kundenauftrag",
       "title": "Entwurf {{number}}",
       "fromOrder": "aus Kundenauftrag {{orderNumber}}",
@@ -181,6 +191,13 @@
       "dueDateHint": "Leer lassen: Das Zahlungsziel zählt ab dem Ausstellungstag.",
       "supplyDate": "Leistungsdatum",
       "supplyDateTo": "Leistungsende (optional)",
+      "supplyDateEnd": "Leistungsende",
+      "dateNotes": {
+        "outOfRange": "Jahr prüfen: max. 5 Jahre zurück, 1 voraus",
+        "dueFar": "Fällig in über 180 Tagen",
+        "supplyFuture": "Leistung in der Zukunft",
+        "supplyOld": "Älter als 12 Monate"
+      },
       "supplyRangeInvalid": "Ende vor Beginn",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Ausstellungstag",
       "subtotal": "Zwischensumme",
@@ -204,6 +221,7 @@
         "reload": "Neu laden"
       },
       "noteConflict": "Konflikt: {{note}}",
+      "previewUnsaved": "Keine Vorschau: Der Entwurf ist nicht gespeichert.",
       "incompleteDraft": "Der Rechnungsentwurf ist unvollständig. Bitte ergänzen Sie Kunde und Positionen, bevor Sie die Rechnung ausstellen.",
       "finalizedSuccess": "Rechnung ausgestellt, Rechnungsnummer vergeben.",
       "finalizeFailed": "Rechnung konnte nicht ausgestellt werden",
@@ -217,6 +235,7 @@
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
+        "dateRange": "Ein Datum ist nicht möglich – Jahr prüfen",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
       },
       "editCustomer": "Kunde bearbeiten",
@@ -435,6 +454,8 @@
         "short_other": "verfügbar {{available}}, {{missing}} fehlen",
         "location": "Lagerplatz {{location}}"
       },
+      "supersededBy": "Ersetzt durch {{sku}},",
+      "takeOldPart": "Altes Teil {{sku}} nehmen",
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "fieldAria": "{{field}}: {{label}}",
@@ -513,6 +534,7 @@
     "finalizeDialog": {
       "title": "Rechnung ausstellen?",
       "description": "Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht. Danach ist der Entwurf nicht mehr bearbeitbar.",
+      "checkDates": "Ungewöhnliche Daten – bitte prüfen:",
       "confirm": "Rechnung ausstellen",
       "finalizing": "Rechnung wird ausgestellt…",
       "unbilled": {

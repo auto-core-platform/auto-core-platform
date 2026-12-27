@@ -7,9 +7,10 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import { framedPdf } from './utils/preview-frame'
 import { previewPdf } from './utils/preview-pdf'
 import { openPalette } from './utils/palette'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockInvoiceDraft, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { collectFlowErrors } from './helpers/flow-errors'
+import { openInvoiceDraft } from './utils/invoice-draft'
 import { expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-2551: the invoice detail has a "Vorschau" that shows the customer document, for a draft and for an issued invoice. */
@@ -169,6 +170,34 @@ for (const way of ['button', 'palette'] as const) {
     await testInfo.attach(`invoice-preview-new-tab-${way}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
+
+test('WHEN a price is changed in the draft editor and "Vorschau" is opened (375px) THEN the preview shows the new price', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const draft = createMockInvoiceDraft({ id: INVOICE_ID })
+  let savedPrice = String(draft.items[0]!.unit_price)
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    savedPrice = String((route.request().postDataJSON() as { items: { unitPrice: number }[] }).items[0]!.unitPrice)
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), (route) =>
+    fulfillPdf([['ENTWURF', `Preis ${savedPrice}`]])(route),
+  )
+  const { copy, problems } = await openInvoiceDraft(page, 'de', draft)
+
+  const price = page.locator('input[id$="-price"]').first()
+  await price.fill('4711')
+  const button = page.getByRole('button', { name: copy.invoices.detail.preview, exact: true })
+  await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await button.click()
+
+  const source = await framedPdf(page.getByTestId('invoice-preview-frame'))
+  expect(source).toContain('Preis 4711')
+  expect(source).toContain('ENTWURF')
+  await expectNoPageScroll(page)
+  expect(problems).toEqual([])
+  await testInfo.attach('invoice-draft-preview-new-price-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
 
 test('WHEN the preview fails THEN the dialog shows an error instead of an empty frame', async ({ page }, testInfo) => {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), (route) =>

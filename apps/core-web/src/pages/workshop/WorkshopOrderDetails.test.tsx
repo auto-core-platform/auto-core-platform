@@ -2575,6 +2575,39 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(mockUpdateDiscount.mock.invocationCallOrder[0]).toBeLessThan(mockIssue.mock.invocationCallOrder[0]);
     });
 
+    // AUT-3336: the preview must show a discount that was only just typed.
+    it("saves a pending discount before the draft preview opens", async () => {
+      setupDefaultMocks({ ...completedOrder, invoice: { id: "inv-draft-1" } });
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: {
+          id: "inv-draft-1",
+          status: "DRAFT",
+          invoice_number: "RE-2026-0001",
+          items: [{ id: "line-1", unit_price: 15, qty: 1, tax_rate: 21 }],
+        },
+        isLoading: false,
+      });
+      let finishSave = () => {};
+      const mockUpdateDiscount = vi.fn(
+        () => new Promise<void>((resolve) => { finishSave = resolve; }),
+      );
+      asMock(invoicesApi.useUpdateInvoiceDiscount).mockReturnValue(
+        createMutationMock({ mutateAsync: mockUpdateDiscount }),
+      );
+      asMock(invoicesApi.fetchInvoicePreview).mockReturnValue(new Promise(() => {}));
+
+      renderComponent();
+      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+      fireEvent.change(screen.getAllByPlaceholderText("0")[0], { target: { value: "5" } });
+
+      fireEvent.click(screen.getByRole("button", { name: checkoutSummaryCopy.previewDraft }));
+
+      await waitFor(() => expect(mockUpdateDiscount).toHaveBeenCalled());
+      expect(screen.queryByTestId("invoice-preview-loading")).not.toBeInTheDocument();
+      finishSave();
+      expect(await screen.findByTestId("invoice-preview-loading")).toBeInTheDocument();
+    });
+
     // WHEN the discount save is still running after confirm THEN Cancel is disabled, so issue cannot follow a cancel.
     it("blocks cancel while the discount is saved before issuing", async () => {
       setupDefaultMocks({ ...completedOrder, invoice: { id: "inv-draft-1" } });

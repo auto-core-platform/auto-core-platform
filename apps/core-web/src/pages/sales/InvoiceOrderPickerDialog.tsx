@@ -19,6 +19,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { ReopenedCreate } from '@/features/interaction/use-list-pending-create'
+import { FreeInvoiceDialog, useFreeInvoiceDialog } from './FreeInvoiceDialog'
 import { useInvoiceOrderPicker } from './useInvoiceOrderPicker'
 import { invoiceOrderCustomerName, type InvoiceDraftCreateRequest } from './useInvoicePendingCreate'
 
@@ -32,6 +33,8 @@ type Props = {
   onCreate: (order: SalesOrder) => void
   /** Order with an invoice draft: the list opens it. */
   onOpenDraft: (order: SalesOrder) => void
+  /** AUT-3333: an invoice without an order. */
+  onFreeInvoice: () => void
   /** The refusal of the create taken back with "Bearbeiten", and the customer it was for (the search start). */
   refusal?: { message: string; search: string } | null
 }
@@ -62,7 +65,7 @@ function PickerRefusal({ message }: { message?: string }) {
 }
 
 /** Completed sales orders waiting for an invoice. A pick creates (or reopens) the draft. */
-function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft, refusal }: Props) {
+function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft, onFreeInvoice, refusal }: Props) {
   const { t } = useTranslation('sales')
   const { search, setSearch, debounced } = usePickerSearch(refusal?.search)
 
@@ -86,6 +89,17 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft, r
           <DialogTitle>{t('invoices.picker.title')}</DialogTitle>
         </DialogHeader>
         <PickerRefusal message={refusal?.message} />
+        <Button
+          type="button"
+          data-action-id={ENTITY_ACTION_IDS.invoiceCreateFree}
+          className="min-h-11"
+          onClick={() => {
+            onOpenChange(false)
+            onFreeInvoice()
+          }}
+        >
+          <Plus className="mr-2 h-4 w-4" /> {t('invoices.free.title')}
+        </Button>
         <Input
           type="search"
           value={search}
@@ -157,12 +171,14 @@ type NewInvoiceProps = {
 export function NewInvoiceButton({ submit, draft, onDraftConsumed }: NewInvoiceProps) {
   const { t } = useTranslation('sales')
   const picker = useInvoiceOrderPicker(submit, draft, onDraftConsumed)
+  const free = useFreeInvoiceDialog()
   return (
     <>
       <Button data-action-id={ENTITY_ACTION_IDS.invoiceCreateFromOrder} onClick={picker.openPicker}>
         <Plus className="mr-2 h-4 w-4" /> {t('invoices.list.newInvoice')}
       </Button>
-      <InvoiceOrderPickerDialog {...picker.dialogProps} />
+      <InvoiceOrderPickerDialog {...picker.dialogProps} onFreeInvoice={free.openDialog} />
+      <FreeInvoiceDialog {...free.dialogProps} />
     </>
   )
 }

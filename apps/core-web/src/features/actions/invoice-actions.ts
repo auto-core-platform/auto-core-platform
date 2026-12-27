@@ -151,6 +151,21 @@ export function invoiceOpenWorkshopOrderAction(
   }
 }
 
+/** The customer document of an invoice; the detail page and the draft page offer the same action. */
+export function invoicePreviewAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<Pick<Invoice, 'id'>, { onOpenPreview: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoicePreview,
+    kind: 'dialog',
+    label: t('invoices.detail.preview'),
+    icon: Eye,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_invoice, { onOpenPreview }) => onOpenPreview(),
+  }
+}
+
 export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | null) {
   const downloadPdf = createInvoiceDownloadAction<InvoiceDetailRunContext>(t)
   const createCreditNote: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
@@ -172,15 +187,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
     isEnabled: canCreateInvoiceCreditNote,
     run: (_invoice, { onRequestCreditNote }) => onRequestCreditNote(),
   }
-  const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
-    id: ENTITY_ACTION_IDS.invoicePreview,
-    kind: 'dialog',
-    label: t('invoices.detail.preview'),
-    icon: Eye,
-    isAllowed: canOpenBackOfficeDetail,
-    isEnabled: () => true,
-    run: (_invoice, { onOpenPreview }) => onOpenPreview(),
-  }
+  const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = invoicePreviewAction(t)
   // Payments are recorded at the invoice's site: the page offers the switch instead of a dead-end form.
   const switchSite: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
     id: ENTITY_ACTION_IDS.invoiceSwitchSite,
@@ -196,7 +203,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
   return { downloadPdf, createCreditNote, requestCreditNote, preview, switchSite }
 }
 
-/** Invoice list: opens the order picker that creates the draft. */
+/** Invoice list: the order picker and the invoice without an order (AUT-3333). */
 export function createInvoiceListActions(t: TFunction<'sales'>) {
   const createFromOrder: EntityActionDefinition<Record<string, never>, { onOpenPicker: () => void }> = {
     id: ENTITY_ACTION_IDS.invoiceCreateFromOrder,
@@ -207,7 +214,16 @@ export function createInvoiceListActions(t: TFunction<'sales'>) {
     isEnabled: () => true,
     run: (_record, { onOpenPicker }) => onOpenPicker(),
   }
-  return { createFromOrder }
+  const createFree: EntityActionDefinition<Record<string, never>, { onOpenFree: () => void }> = {
+    id: ENTITY_ACTION_IDS.invoiceCreateFree,
+    kind: 'dialog',
+    label: t('invoices.free.title'),
+    icon: Plus,
+    isAllowed: canCreateInvoiceDraft,
+    isEnabled: () => true,
+    run: (_record, { onOpenFree }) => onOpenFree(),
+  }
+  return { createFromOrder, createFree }
 }
 
 export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefinition<

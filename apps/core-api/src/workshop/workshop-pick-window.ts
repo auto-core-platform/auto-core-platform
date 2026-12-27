@@ -109,8 +109,8 @@ export function pickableStatusWhere(
 }
 
 /**
- * Boxes that must go back to stock: a cancelled order still holding its tote (cancel keeps it until the
- * box is confirmed empty), or a planned order with picked parts whose appointment left the window.
+ * Boxes that must go back to stock: a cancelled or stopped order still holding its tote (both keep it until
+ * the box is confirmed empty), or a planned order with picked parts whose appointment left the window.
  * Only picked (ON_HAND) stock counts: it could only be staged while the appointment was inside the window,
  * so it has moved since. Goods receipt stages ordered (REQUISITION) parts for any date; those stay in the box.
  */
@@ -124,6 +124,8 @@ export function returnOrderWhere(
         status: WorkshopOrderStatus.CANCELLED,
         staging_location_id: { not: null },
       },
+      // AUT-3202: stopped with billing, so completed or already invoiced.
+      { aborted_at: { not: null }, staging_location_id: { not: null } },
       {
         status: WorkshopOrderStatus.SCHEDULED,
         OR: [
@@ -155,10 +157,16 @@ export function returnOrderWhere(
 
 /** Flag of a queue row; only rows of the pick list query may be passed. */
 export function pickStageOfRow(
-  order: { status: WorkshopOrderStatus; scheduled_start_at: Date | null },
+  order: {
+    status: WorkshopOrderStatus;
+    scheduled_start_at: Date | null;
+    aborted_at?: Date | null;
+  },
   window: PickWindow,
 ): PickStage | null {
-  if (order.status === WorkshopOrderStatus.CANCELLED) return 'RETURN';
+  if (order.status === WorkshopOrderStatus.CANCELLED || order.aborted_at) {
+    return 'RETURN';
+  }
   if (order.status !== WorkshopOrderStatus.SCHEDULED) return null;
   return isStartInPickWindow(order.scheduled_start_at, window)
     ? 'PLANNED'

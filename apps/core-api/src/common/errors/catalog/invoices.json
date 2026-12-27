@@ -141,6 +141,19 @@
     "de": "Fälligkeit liegt vor dem Rechnungsdatum.",
     "public": true
   },
+  "INVOICE_DATE_OUT_OF_RANGE": {
+    "en": "A date is more than 5 years back or 1 year ahead. Check the year.",
+    "de": "Ein Datum liegt über 5 Jahre zurück oder 1 Jahr voraus. Jahr prüfen.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "INVOICE_DATES_UNCONFIRMED": {
+    "en": "Unusual dates. Check them and issue again.",
+    "de": "Ungewöhnliche Daten. Bitte prüfen und erneut ausstellen.",
+    "public": true
+  },
   "INVOICE_DUE_DATE_INVALID": {
     "en": "Due date is not a valid date.",
     "de": "Fälligkeit ist kein gültiges Datum.",

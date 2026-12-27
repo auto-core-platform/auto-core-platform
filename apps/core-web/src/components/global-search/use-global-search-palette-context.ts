@@ -279,8 +279,11 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
     return mapRegistryActionsToPalette([action], c.access, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
   },
   [APP_ROUTE_PATHS.salesInvoices]: (c) => {
-    const action = createInvoiceListActions(c.translations.sales).createFromOrder
-    return mapRegistryActionsToPalette([action], c.access, {}, { onOpenPicker: () => openDialog(c, action.id) }, () => '')
+    const { createFromOrder, createFree } = createInvoiceListActions(c.translations.sales)
+    return [
+      ...mapRegistryActionsToPalette([createFromOrder], c.access, {}, { onOpenPicker: () => openDialog(c, createFromOrder.id) }, () => ''),
+      ...mapRegistryActionsToPalette([createFree], c.access, {}, { onOpenFree: () => openDialog(c, createFree.id) }, () => ''),
+    ]
   },
   [APP_ROUTE_PATHS.inventoryCounts]: (c) => {
     const action = createInventoryCountCreateAction(c.inventoryT)

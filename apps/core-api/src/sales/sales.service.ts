@@ -35,6 +35,7 @@ import {
   draftCustomerPaysImmediately,
   resolveDueDateUpdate,
 } from './helpers/invoice-due-date.helpers.js';
+import { assertInvoiceDaysInRange } from './helpers/invoice-date-plausibility.js';
 import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
 import {
   lockDraftInvoice,
@@ -115,6 +116,7 @@ export class SalesService {
       );
     }
 
+    assertInvoiceDaysInRange(invoiceData);
     assertInvoiceItemsValid(
       items,
       allowedInvoiceTaxRates(
@@ -143,6 +145,18 @@ export class SalesService {
             .manual,
         });
       assertInvoiceTotalNotNegative(totalGross);
+
+      // AUT-3333: the hidden order of an invoice without an order follows its customer.
+      if (invoiceData.customerId && draft.sales_order_id) {
+        await tx.salesOrder.updateMany({
+          where: {
+            id: draft.sales_order_id,
+            tenant_id: tenantId,
+            invoice_only: true,
+          },
+          data: { customer_id: invoiceData.customerId },
+        });
+      }
 
       return reconcileDraftInvoiceItems(tx, {
         invoiceId: id,
@@ -214,6 +228,7 @@ export class SalesService {
             invoice,
             {
               override: options,
+              confirmUnusualDates: options?.confirmUnusualDates,
               dropUnbilledQuantity: options?.dropUnbilledQuantity,
               userRole: authUser?.role,
               userId: authUser?.userId,
@@ -266,7 +281,7 @@ export class SalesService {
         write_offs,
         vehicle: true,
         site: { select: { name: true } },
-        sales_order: { select: { order_number: true } },
+        sales_order: { select: { order_number: true, invoice_only: true } },
         workshop_order: { select: { order_number: true } },
         ...invoiceDeliveryInclude(tenantId),
       },
@@ -294,7 +309,7 @@ export class SalesService {
         },
         vehicle: true,
         site: { select: { name: true } },
-        sales_order: { select: { order_number: true } },
+        sales_order: { select: { order_number: true, invoice_only: true } },
         workshop_order: { select: { order_number: true } },
         eInvoiceDocument: { select: { id: true } },
         credit_notes,

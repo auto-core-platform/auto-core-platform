@@ -125,7 +125,10 @@ describe('CustomFieldsGdprService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn(),
       },
-      invoiceDelivery: { updateMany: jest.fn() },
+      invoiceDelivery: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
       customerContactPoint: {
         findMany: jest.fn().mockResolvedValue([
           {
