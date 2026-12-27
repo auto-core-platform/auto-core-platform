@@ -528,6 +528,10 @@
       "recountBadge": "Nachzählung angefordert",
       "implausibleBadge": "Auffällig: bitte nachzählen",
       "implausibleConfirm": "Gleiche Menge erneut eingeben bestätigt sie.",
+      "scanQuantityMissing": "Menge für {{sku}} fehlt noch",
+      "scanUnconfirmed": "Erst Menge für {{sku}} bestätigen",
+      "scanWhileSaving": "{{sku}} wird gespeichert. Erneut scannen.",
+      "confirmImplausible": "Auffällig: Menge für {{sku}} bestätigen",
       "unvalued": "Ohne Wert",
       "valueSource": {
         "AVG": "Ø-EK netto",

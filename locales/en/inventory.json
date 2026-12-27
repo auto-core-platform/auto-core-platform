@@ -528,6 +528,10 @@
       "recountBadge": "Recount requested",
       "implausibleBadge": "Conspicuous: please recount",
       "implausibleConfirm": "Entering the same quantity again confirms it.",
+      "scanQuantityMissing": "Quantity for {{sku}} is missing",
+      "scanUnconfirmed": "Confirm the quantity for {{sku}} first",
+      "scanWhileSaving": "Saving {{sku}}. Scan again.",
+      "confirmImplausible": "Conspicuous: confirm quantity for {{sku}}",
       "unvalued": "No value",
       "valueSource": {
         "AVG": "Avg net cost",

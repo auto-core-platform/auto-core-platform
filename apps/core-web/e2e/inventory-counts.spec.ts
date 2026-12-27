@@ -2611,3 +2611,69 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
     await attach(page, testInfo, 'inventory-count-counted-at-error-de-1280')
   })
 })
+
+test.describe('Inventory counts: scan into the quantity field (AUT-3158)', () => {
+  // A blind count, so the screenshots also show that the confirmation names no expected quantity.
+  const lines = () => [
+    createMockInventoryCountLine({ id: 'count-line-1', sku: '0986494123', itemName: 'Brake Pad Set', locationCode: 'WH-VIE-01-A01', expectedQtySnapshot: null }),
+    createMockInventoryCountLine({ id: 'count-line-2', sku: '12345', itemName: 'Oil Filter', locationCode: 'BIN-B2', expectedQtySnapshot: null }),
+  ]
+  const quantityOf = (page: Page, sku: string, location: string) =>
+    page.getByLabel(T.detail.countedAria.replace('{{sku}}', sku).replace('{{location}}', location))
+  const message = (text: string, sku: string) => text.replace('{{sku}}', sku)
+  /** A handheld scanner: the code at 4 ms per character, then Enter. */
+  const scan = async (page: Page, code: string) => {
+    await page.keyboard.type(code, { delay: 4 })
+    await page.keyboard.press('Enter')
+  }
+
+  async function openAndScanFirst(page: Page) {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const mock = await mockCounts(page, countIn('COUNTING', { blindCount: true, lines: lines(), lineCount: 2, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByLabel(T.detail.searchPlaceholder).focus()
+    await scan(page, '0986494123')
+    await expect(quantityOf(page, '0986494123', 'WH-VIE-01-A01')).toBeFocused()
+    return mock
+  }
+
+  test('two scans in a row save no quantity and name the open position (375px)', async ({ page }, testInfo) => {
+    const flow = collectFlowErrors(page)
+    const mock = await openAndScanFirst(page)
+
+    await scan(page, '12345')
+
+    await expect(page.getByText(message(T.detail.scanQuantityMissing, '0986494123'))).toBeVisible()
+    await expect(quantityOf(page, '12345', 'BIN-B2')).toBeFocused()
+    await expect(quantityOf(page, '12345', 'BIN-B2')).toHaveValue('')
+    expect(mock.calls.filter((call) => call.startsWith('POST'))).toEqual([])
+    expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-count-second-scan-de-375')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('a conspicuous quantity keeps the focus until it is entered again (375px)', async ({ page }, testInfo) => {
+    const flow = collectFlowErrors(page)
+    const mock = await openAndScanFirst(page)
+    await scan(page, '12345')
+    const quantity = quantityOf(page, '12345', 'BIN-B2')
+    await expect(quantity).toBeFocused()
+
+    await page.keyboard.type('25', { delay: 80 })
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByText(message(T.detail.confirmImplausible, '12345'))).toBeVisible()
+    await expect(quantity).toBeFocused()
+    await scan(page, '0986494123')
+    await expect(page.getByText(message(T.detail.scanUnconfirmed, '12345'))).toBeVisible()
+    await expect(quantity).toBeFocused()
+    await expect(quantity).toHaveValue('')
+    await attach(page, testInfo, 'inventory-count-confirm-quantity-de-375')
+
+    await page.keyboard.type('25', { delay: 80 })
+    await page.keyboard.press('Enter')
+    await expect(page.getByLabel(T.detail.searchPlaceholder)).toBeFocused()
+    expect(mock.calls.filter((call) => call.startsWith('POST'))).toHaveLength(2)
+    expect(flow.errors).toEqual([])
+  })
+})
