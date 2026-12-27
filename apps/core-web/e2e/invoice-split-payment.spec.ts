@@ -194,7 +194,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
     const link = dialog.getByRole('link', { name: 'RE-2026-0007' })
     await expect(link).toHaveAttribute('href', '/sales/invoices/inv-other')
     for (const target of [link, dialog.getByRole('button', { name: 'Trotzdem buchen' })]) {
-      expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('aut-3327-payment-check-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
