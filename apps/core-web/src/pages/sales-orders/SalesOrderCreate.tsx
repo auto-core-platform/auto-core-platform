@@ -339,6 +339,17 @@ function DiscountSummary({ items }: { items: SalesOrderForm['items'] }) {
   )
 }
 
+/** The price note of a line and, below it, the warning (AUT-3378). */
+function linePriceProps(
+  line: SalesOrderForm['items'][number],
+  prices: ReturnType<typeof usePartLinePrices>,
+  storedReasons?: StoredPriceReasons,
+  checkedLines: readonly CheckedLine[] = [],
+) {
+  const priceNote = priceNoteFor(line, prices, storedReasons)
+  return { priceNote, priceWarning: linePriceWarning(line, checkedLines, priceNote.belowCost) }
+}
+
 /** Line items of the new sales order: part search, editable rows and the running total. */
 export function SalesOrderLinesCard({
   form,
@@ -348,7 +359,7 @@ export function SalesOrderLinesCard({
   siteId,
   orderId,
   storedReasons,
-  checkedLines = [],
+  checkedLines,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -436,23 +447,19 @@ export function SalesOrderLinesCard({
               </div>
             </div>
           ) : (
-            fields.map((item, index) => {
-              const priceNote = priceNoteFor(items[index], prices, storedReasons)
-              return (
-                <LineRow
-                  key={item.id}
-                  form={form}
-                  index={index}
-                  removal={{ ...removal, lineKey: item.id }}
-                  picks={picks}
-                  allowedRates={allowedRates}
-                  stock={stocks.get(item.catalog_item_id ?? '')}
-                  sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
-                  priceNote={priceNote}
-                  priceWarning={linePriceWarning(items[index] ?? item, checkedLines, priceNote.belowCost)}
-                />
-              )
-            })
+            fields.map((item, index) => (
+              <LineRow
+                key={item.id}
+                form={form}
+                index={index}
+                removal={{ ...removal, lineKey: item.id }}
+                picks={picks}
+                allowedRates={allowedRates}
+                stock={stocks.get(item.catalog_item_id ?? '')}
+                sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
+                {...linePriceProps(items[index], prices, storedReasons, checkedLines)}
+              />
+            ))
           )}
         </div>
         <DiscountSummary items={items} />
