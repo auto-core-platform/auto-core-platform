@@ -188,7 +188,7 @@ test('WHEN a price is changed in the draft editor and "Vorschau" is opened (375p
   const price = page.locator('input[id$="-price"]').first()
   await price.fill('4711')
   const button = page.getByRole('button', { name: copy.invoices.detail.preview, exact: true })
-  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await button.click()
 
   const source = await framedPdf(page.getByTestId('invoice-preview-frame'))
