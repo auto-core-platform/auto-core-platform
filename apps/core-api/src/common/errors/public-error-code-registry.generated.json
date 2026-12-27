@@ -5006,6 +5006,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DELIVERY_BEFORE_ORDER_DATE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DELIVERY_TOO_FAR_AHEAD": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_LOCKED": {
       "public": true,
       "params": []

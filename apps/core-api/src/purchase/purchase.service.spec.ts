@@ -1719,6 +1719,8 @@ describe('PurchaseService', () => {
         site_id: 'site-1',
         status,
         items: [],
+        createdAt: new Date('2026-01-05T09:00:00.000Z'),
+        expected_delivery_date: null,
       });
 
     it('WHEN a delivery day is set on a sent order THEN it is stored as a calendar date', async () => {
@@ -1744,6 +1746,39 @@ describe('PurchaseService', () => {
         },
         data: { expected_delivery_date: new Date('2026-12-24T00:00:00.000Z') },
       });
+    });
+
+    it('WHEN a delivery day lies before the order date THEN nothing is stored (AUT-3305)', async () => {
+      open(PurchaseOrderStatus.SENT);
+
+      await expect(
+        service.updatePurchaseOrder('po-1', {
+          expectedDeliveryDate: '2020-01-01',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_DELIVERY_BEFORE_ORDER_DATE' },
+      });
+      expect(mockPrismaService.purchaseOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('WHEN an implausible delivery day is confirmed THEN it is stored (AUT-3305)', async () => {
+      open(PurchaseOrderStatus.SENT);
+      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
+        count: 1,
+      });
+
+      await service.updatePurchaseOrder('po-1', {
+        expectedDeliveryDate: '2020-01-01',
+        confirmDeliveryDate: true,
+      });
+
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            expected_delivery_date: new Date('2020-01-01T00:00:00.000Z'),
+          },
+        }),
+      );
     });
 
     it('WHEN the delivery day is null THEN it is cleared', async () => {

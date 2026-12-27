@@ -973,7 +973,8 @@
         "deliveryNoteNumber": "Delivery note no.",
         "receivedOn": "Delivery date",
         "note": "Note",
-        "notePlaceholder": "e.g. box damaged"
+        "notePlaceholder": "e.g. box damaged",
+        "beforeOrderDate": "Before the order date ({{date}})"
       },
       "overDelivery": {
         "accepted_one": "{{count}} unit over-delivery accepted",
@@ -1070,7 +1071,11 @@
       "saved": "Delivery date saved",
       "failed": "Could not save the delivery date",
       "filterOverdue": "Overdue",
-      "notSent": "Not sent yet"
+      "notSent": "Not sent yet",
+      "beforeOrderDate": "Before the order date ({{date}})",
+      "farAhead": "More than a year ahead",
+      "confirm": "Save anyway",
+      "discard": "Discard"
     },
     "withoutOrder": {
       "title": "Goods without an order",

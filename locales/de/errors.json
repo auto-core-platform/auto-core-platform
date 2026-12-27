@@ -1163,6 +1163,8 @@
     "PURCHASE_CONTRACT_SELLER_REQUIRED": "Zuerst den Verkäufer wählen.",
     "PURCHASE_CONTRACT_UNAVAILABLE": "Ein Vertrag ist nur für einen direkten, nicht stornierten Ankauf möglich.",
     "PURCHASE_CONTRACT_VIN_REQUIRED": "Zuerst die FIN eintragen.",
+    "PURCHASE_DELIVERY_BEFORE_ORDER_DATE": "Der Liefertermin liegt vor dem Bestelldatum.",
+    "PURCHASE_DELIVERY_TOO_FAR_AHEAD": "Der Liefertermin liegt mehr als ein Jahr voraus.",
     "PURCHASE_DOCUMENT_LOCKED": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",
     "PURCHASE_DOCUMENT_REQUIRED": "Bitte eine Datei wählen.",
     "PURCHASE_DOCUMENT_TOO_LARGE": "Datei ist größer als 10 MB.",

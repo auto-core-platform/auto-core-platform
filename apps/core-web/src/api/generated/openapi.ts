@@ -18064,6 +18064,8 @@ export interface components {
              * @example 2026-12-24
              */
             expectedDeliveryDate?: string | null;
+            /** @description Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD). */
+            confirmDeliveryDate?: boolean;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
