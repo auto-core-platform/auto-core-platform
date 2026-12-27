@@ -9,7 +9,7 @@ import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
-import { TransactionType } from '@prisma/client';
+import { NotificationEventType, TransactionType } from '@prisma/client';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -1682,6 +1682,151 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     it('WHEN the kind is unknown THEN 400', async () => {
       const transferId = await createApprovedTransfer();
       await getDocument(transferId, 'invoice').expect(400);
+    });
+  });
+
+  describe('notices for cancellation, difference and receipt (AUT-3555)', () => {
+    async function notices(eventType: NotificationEventType) {
+      return createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).notificationOutbox.findMany({
+        where: { tenant_id: tenant.tenantId, event_type: eventType },
+        select: { channel: true, payload: true },
+      });
+    }
+
+    /** A MAIN -> GRZ request of 2 pieces, approved. */
+    async function approved(workshopOrderId?: string) {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        ...(workshopOrderId ? { workshopOrderId } : {}),
+        lines: [
+          {
+            catalogItemId,
+            requestedQty: 2,
+            sourceLocationId: mainBinId,
+          },
+        ],
+      }).expect(201);
+      const transferId: string = created.body.id;
+      await postAction(transferId, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      return { transferId, lineId: created.body.lines[0].id as string };
+    }
+
+    async function shipped(workshopOrderId?: string) {
+      const transfer = await approved(workshopOrderId);
+      await postAction(transfer.transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: transfer.lineId }],
+      }).expect(201);
+      return transfer;
+    }
+
+    it('WHEN an approved transfer is cancelled THEN the source site gets one notice', async () => {
+      const { transferId } = await approved();
+
+      await postAction(transferId, 'cancel', { expectedVersion: 2 }).expect(
+        201,
+      );
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_CANCELLED),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          channel: 'IN_APP',
+          payload: expect.objectContaining({ targetSiteId: mainSiteId }),
+        }),
+      ]);
+    });
+
+    it('WHEN a difference is reported THEN the source site gets part, quantity and reason once, also on a retry', async () => {
+      const { transferId, lineId } = await shipped();
+      const report = {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3555-report',
+        reason: 'NOT_ARRIVED',
+        lines: [{ id: lineId, returnQty: 1 }],
+      };
+
+      await postAction(transferId, 'return', report).expect(200);
+      await postAction(transferId, 'return', report).expect(200);
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_DISCREPANCY),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            targetSiteId: mainSiteId,
+            reason: 'NOT_ARRIVED',
+            lines: [
+              expect.objectContaining({
+                name: 'Brake pad set',
+                quantity: '1',
+              }),
+            ],
+          }),
+        }),
+      ]);
+    });
+
+    async function createGrzOrder(): Promise<string> {
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const vehicle = await db.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          make: 'Audi',
+          model: 'A4',
+          year: 2021,
+          vin: `VIN-AUT3555-${randomUUID()}`,
+        },
+      });
+      const order = await db.workshopOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: grzSiteId,
+          order_number: `WO-AUT3555-${Date.now()}`,
+          vehicle_id: vehicle.id,
+          status: 'INTAKE',
+        },
+      });
+      return order.id;
+    }
+
+    it('WHEN a transfer for a workshop order is received THEN the order site gets one notice', async () => {
+      const { transferId, lineId } = await shipped(await createGrzOrder());
+
+      await postAction(transferId, 'receive', {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3555-receive-order',
+        lines: [{ id: lineId, receiveQty: 2, destLocationId: grzBinId }],
+      }).expect(200);
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_RECEIVED),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          payload: expect.objectContaining({ targetSiteId: grzSiteId }),
+        }),
+      ]);
+    });
+
+    it('WHEN a transfer without a workshop order is received THEN nobody gets a notice', async () => {
+      const { transferId, lineId } = await shipped();
+
+      await postAction(transferId, 'receive', {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3555-receive',
+        lines: [{ id: lineId, receiveQty: 2, destLocationId: grzBinId }],
+      }).expect(200);
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_RECEIVED),
+      ).resolves.toEqual([]);
     });
   });
 

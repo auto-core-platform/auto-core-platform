@@ -4,6 +4,7 @@ import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realti
 import { LedgerService } from '../inventory/ledger.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import type {
   AcceptReturnStockTransferDto,
   ApproveStockTransferDto,
@@ -36,6 +37,7 @@ export class StockTransferService {
     @Inject(LedgerService) ledgerService: LedgerService,
     realtimeService: DashboardRealtimeService,
     notificationOutbox: NotificationOutboxService,
+    pushNotifier: PushNotifierService,
   ) {
     const wired = wireStockTransferServiceForUnitTest(
       prisma,
@@ -43,6 +45,7 @@ export class StockTransferService {
       ledgerService,
       realtimeService,
       notificationOutbox,
+      pushNotifier,
     );
     this.queryService = wired.queryService;
     this.mutationService = wired.mutationService;

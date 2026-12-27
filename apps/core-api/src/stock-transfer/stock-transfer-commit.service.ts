@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   calendarYearInTimeZone,
@@ -11,13 +12,19 @@ import {
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import {
   buildStockTransferNotification,
-  type StockTransferNoticeKind,
+  type StockTransferNotice,
 } from './stock-transfer.notification.js';
 import {
   serializeStockTransfer,
   SerializedStockTransfer,
   StockTransferWithSitesAndLines,
 } from './stock-transfer-serializer.js';
+
+const PUSHED_NOTICES: ReadonlySet<StockTransferNotice['kind']> = new Set([
+  'CANCELLED',
+  'DISCREPANCY',
+  'RECEIVED',
+]);
 
 @Injectable()
 export class StockTransferCommitService {
@@ -29,6 +36,7 @@ export class StockTransferCommitService {
     private readonly tenantContext: TenantContextService,
     private readonly realtimeService: DashboardRealtimeService,
     private readonly notificationOutbox: NotificationOutboxService,
+    private readonly pushNotifier: PushNotifierService,
   ) {}
 
   async generateTransferNumber(tx: Prisma.TransactionClient) {
@@ -115,27 +123,33 @@ export class StockTransferCommitService {
     return [...byFirebaseUid.values()];
   }
 
+  /**
+   * `notice` is read after the mutation, so a step can decide from what it loaded whether anyone is told.
+   */
   async commitTransfer(
     access: CallerAccess,
     action: 'CREATED' | 'UPDATED',
     mutation: (
       tx: Prisma.TransactionClient,
     ) => Promise<StockTransferWithSitesAndLines>,
-    notice?: StockTransferNoticeKind,
+    notice?: () => StockTransferNotice | undefined,
   ): Promise<SerializedStockTransfer> {
-    const transfer = await this.prisma.$transaction(async (tx) => {
-      const changed = await mutation(tx);
-      if (notice) {
+    const { transfer, told, pushRowIds } = await this.prisma.$transaction(
+      async (tx) => {
+        const changed = await mutation(tx);
+        const told = notice?.();
         // Same transaction as the state change: no step without its notice (AUT-1682).
-        await this.notificationOutbox.enqueueInTx(
-          tx,
-          buildStockTransferNotification(access.tenantId, notice, changed),
-        );
-      }
-      return changed;
-    });
+        const pushRowIds = told
+          ? await this.enqueueNotices(tx, access, told, changed)
+          : [];
+        return { transfer: changed, told, pushRowIds };
+      },
+    );
+    if (pushRowIds.length > 0) {
+      await this.pushNotifier.wakeUp(access.tenantId, pushRowIds);
+    }
     try {
-      await this.emitTransferUpdated(access.tenantId, action, transfer);
+      await this.emitTransferUpdated(access.tenantId, action, transfer, told);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(
@@ -148,10 +162,60 @@ export class StockTransferCommitService {
     });
   }
 
+  /** The in-app record of a step and, for the AUT-3555 steps, the push rows of its recipients. */
+  private async enqueueNotices(
+    tx: Prisma.TransactionClient,
+    access: CallerAccess,
+    notice: StockTransferNotice,
+    transfer: StockTransferWithSitesAndLines,
+  ): Promise<string[]> {
+    const { tenantId } = access;
+    const order =
+      notice.kind === 'RECEIVED' && transfer.workshop_order_id
+        ? await tx.workshopOrder.findFirst({
+            where: {
+              tenant_id: tenantId,
+              id: transfer.workshop_order_id,
+              // Same scope as linking the order to the request: an order without a site or of one of the caller's.
+              OR: [
+                { site_id: null },
+                { site_id: { in: [...access.accessBySite.keys()] } },
+              ],
+            },
+            select: { id: true, site_id: true },
+          })
+        : null;
+    const input = buildStockTransferNotification(
+      tenantId,
+      notice,
+      transfer,
+      order?.site_id ?? undefined,
+    );
+    await this.notificationOutbox.enqueueInTx(tx, input);
+    if (!PUSHED_NOTICES.has(notice.kind)) return [];
+    const siteId = input.recipientKey.slice('site:'.length);
+    return this.pushNotifier.enqueueInTx(tx, {
+      tenantId,
+      siteId,
+      // The push of an order names it and opens it; without a site the order is not reachable.
+      workshopOrderId: order?.site_id ? order.id : undefined,
+      eventType: input.eventType,
+      occurrenceId: input.occurrenceId,
+      sourceEntityType: 'StockTransfer',
+      sourceEntityId: transfer.id,
+      payload: {
+        transferId: transfer.id,
+        transferNumber: transfer.transfer_number,
+        siteId,
+      },
+    });
+  }
+
   async emitTransferUpdated(
     tenantId: string,
     action: 'CREATED' | 'UPDATED',
     transfer: StockTransferWithSitesAndLines,
+    notice?: StockTransferNotice,
   ): Promise<void> {
     const recipients = await this.resolveRecipients(
       tenantId,
@@ -162,9 +226,11 @@ export class StockTransferCommitService {
       action,
       fromSiteId: transfer.from_site_id,
       toSiteId: transfer.to_site_id,
-      transfer: serializeStockTransfer(transfer, {
-        includeSourceBin: true,
-      }) as unknown as Record<string, unknown>,
+      transfer: {
+        ...serializeStockTransfer(transfer, { includeSourceBin: true }),
+        // Tells the web app what this update reports, which the status alone does not (AUT-3555).
+        ...(notice ? { notice } : {}),
+      },
       recipients,
     });
   }

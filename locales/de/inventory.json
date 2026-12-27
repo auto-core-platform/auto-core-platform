@@ -1053,7 +1053,10 @@
       "approved": "{{number}} freigegeben",
       "rejected": "{{number}} abgelehnt: {{reason}}",
       "shipped": "{{number}} versendet ({{count}} Pos.)",
-      "rejectedNoReason": "{{number}} abgelehnt"
+      "rejectedNoReason": "{{number}} abgelehnt",
+      "cancelled": "{{number}} storniert – nicht mehr packen",
+      "discrepancy": "{{number}} Differenz ({{reason}}): {{items}}",
+      "received": "{{number}} für {{order}} eingetroffen"
     }
   },
   "tyreStorage": {

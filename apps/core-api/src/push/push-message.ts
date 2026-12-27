@@ -28,6 +28,14 @@ export interface PushMessageInput {
   decision: 'APPROVED' | 'DECLINED' | null;
   /** From the outbox payload of WORKSHOP_FINDING_DECIDED: the link opens this task. */
   taskId?: string | null;
+  /** From the outbox payload of a stock transfer event: the push names it and opens it. */
+  transfer?: StockTransferRef | null;
+}
+
+export interface StockTransferRef {
+  id: string;
+  number: string;
+  siteId: string;
 }
 
 interface Texts {
@@ -68,6 +76,15 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
       title: 'Fahrzeug nicht auslieferbar',
       body: 'Bei der Ankunftsprüfung gab es einen Befund.',
     },
+    transferCancelled: {
+      title: 'Umlagerung storniert',
+      body: '{transfer}',
+    },
+    transferDiscrepancy: {
+      title: 'Differenz bei Umlagerung',
+      body: '{transfer}',
+    },
+    transferReceived: { title: 'Teile eingetroffen', body: '{order}' },
     test: {
       title: 'Testbenachrichtigung',
       body: 'Push ist auf diesem Gerät aktiv.',
@@ -95,11 +112,19 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
       title: 'Car not deliverable',
       body: 'The arrival check found a problem.',
     },
+    transferCancelled: { title: 'Transfer cancelled', body: '{transfer}' },
+    transferDiscrepancy: { title: 'Transfer difference', body: '{transfer}' },
+    transferReceived: { title: 'Parts received', body: '{order}' },
     test: {
       title: 'Test notification',
       body: 'Push is active on this device.',
     },
   },
+};
+
+const TRANSFER_LABEL: Record<DisplayLanguage, string> = {
+  de: 'Umlagerung',
+  en: 'Transfer',
 };
 
 const ORDER_LABEL: Record<DisplayLanguage, string> = {
@@ -111,33 +136,35 @@ function findingKey(decision: PushMessageInput['decision']): string {
   return decision === 'DECLINED' ? 'findingRejected' : 'findingAccepted';
 }
 
+/** Events whose text does not depend on the content of the row. */
+const FIXED_TEXT_KEYS: Partial<Record<NotificationEventType, string>> = {
+  [NotificationEventType.WORKSHOP_TASK_WAITING_CUSTOMER]: 'waitingCustomer',
+  [NotificationEventType.WORKSHOP_ORDER_READY]: 'orderReady',
+  [NotificationEventType.WORKSHOP_PART_REQUESTED]: 'partRequested',
+  [NotificationEventType.WORKSHOP_PARTS_READY]: 'partsReady',
+  [NotificationEventType.AUTOSIGN_CONNECTION_PAUSED]: 'autosignPaused',
+  [NotificationEventType.AUTOSIGN_CONNECTION_RESUMED]: 'autosignResumed',
+  [NotificationEventType.VEHICLE_ARRIVAL_FINDING]: 'arrivalFinding',
+  [NotificationEventType.STOCK_TRANSFER_CANCELLED]: 'transferCancelled',
+  [NotificationEventType.STOCK_TRANSFER_DISCREPANCY]: 'transferDiscrepancy',
+  [NotificationEventType.STOCK_TRANSFER_RECEIVED]: 'transferReceived',
+  [NotificationEventType.PUSH_TEST]: 'test',
+};
+
+function estimateKey(decision: PushMessageInput['decision']): string {
+  if (decision === 'APPROVED') return 'estimateApproved';
+  if (decision === 'DECLINED') return 'estimateDeclined';
+  return 'estimateDecided';
+}
+
 function textKey(input: PushMessageInput): string | null {
-  switch (input.eventType) {
-    case NotificationEventType.CUSTOMER_ESTIMATE_DECIDED:
-      if (input.decision === 'APPROVED') return 'estimateApproved';
-      if (input.decision === 'DECLINED') return 'estimateDeclined';
-      return 'estimateDecided';
-    case NotificationEventType.WORKSHOP_TASK_WAITING_CUSTOMER:
-      return 'waitingCustomer';
-    case NotificationEventType.WORKSHOP_ORDER_READY:
-      return 'orderReady';
-    case NotificationEventType.WORKSHOP_PART_REQUESTED:
-      return 'partRequested';
-    case NotificationEventType.WORKSHOP_PARTS_READY:
-      return 'partsReady';
-    case NotificationEventType.WORKSHOP_FINDING_DECIDED:
-      return findingKey(input.decision);
-    case NotificationEventType.AUTOSIGN_CONNECTION_PAUSED:
-      return 'autosignPaused';
-    case NotificationEventType.AUTOSIGN_CONNECTION_RESUMED:
-      return 'autosignResumed';
-    case NotificationEventType.VEHICLE_ARRIVAL_FINDING:
-      return 'arrivalFinding';
-    case NotificationEventType.PUSH_TEST:
-      return 'test';
-    default:
-      return null;
+  if (input.eventType === NotificationEventType.CUSTOMER_ESTIMATE_DECIDED) {
+    return estimateKey(input.decision);
   }
+  if (input.eventType === NotificationEventType.WORKSHOP_FINDING_DECIDED) {
+    return findingKey(input.decision);
+  }
+  return FIXED_TEXT_KEYS[input.eventType] ?? null;
 }
 
 /** Query parameters of the order link. The app reads them, switches tenant and site through the authorized flow, then drops them. */
@@ -149,7 +176,7 @@ export const PUSH_LINK_SITE_PARAM = 'pushSite';
  * active tenant and site, so a recipient who works in another context needs it. The ids are routing hints, never
  * authorization: the switch is validated by the server against the user's memberships.
  */
-function buildOrderLink(
+function buildScopedLink(
   path: string,
   tenantId: string,
   siteId: string | null,
@@ -157,6 +184,12 @@ function buildOrderLink(
   const params = new URLSearchParams({ [PUSH_LINK_TENANT_PARAM]: tenantId });
   if (siteId) params.set(PUSH_LINK_SITE_PARAM, siteId);
   return `${path}?${params.toString()}`;
+}
+
+function transferText(input: PushMessageInput): string {
+  return input.transfer
+    ? `${TRANSFER_LABEL[input.locale]} ${input.transfer.number}`
+    : '';
 }
 
 /** The data message for one push, or null for an event that has no push text. */
@@ -169,7 +202,11 @@ export function buildPushMessage(input: PushMessageInput): PushData | null {
     : '';
   const data: PushData = {
     title: texts.title,
-    body: texts.body.replace('{order}', orderText).trim() || texts.title,
+    body:
+      texts.body
+        .replace('{order}', orderText)
+        .replace('{transfer}', transferText(input))
+        .trim() || texts.title,
     eventType: input.eventType,
     tag: input.orderId
       ? `${input.eventType}:${input.orderId}`
@@ -181,6 +218,14 @@ export function buildPushMessage(input: PushMessageInput): PushData | null {
   if (input.eventType === NotificationEventType.VEHICLE_ARRIVAL_FINDING) {
     data.url = '/vehicle-stock/transport-damages';
   }
+  if (input.transfer && !input.orderId) {
+    data.url = buildScopedLink(
+      `/stock-transfers/${input.transfer.id}`,
+      input.tenantId,
+      input.transfer.siteId,
+    );
+    data.tag = `${input.eventType}:${input.transfer.id}`;
+  }
   if (input.orderId) {
     data.orderId = input.orderId;
     // A mechanic has no access to the order page; their answer is on the task.
@@ -189,7 +234,7 @@ export function buildPushMessage(input: PushMessageInput): PushData | null {
       input.taskId
         ? `/mechanic/tasks/${input.taskId}`
         : `/workshop/orders/${input.orderId}`;
-    data.url = buildOrderLink(path, input.tenantId, input.siteId);
+    data.url = buildScopedLink(path, input.tenantId, input.siteId);
   }
   return data;
 }

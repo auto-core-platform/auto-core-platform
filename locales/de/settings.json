@@ -3461,10 +3461,23 @@
         "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater",
         "WORKSHOP_PART_REQUESTED": "Serviceberater und Teiledienst",
         "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker",
-        "WORKSHOP_FINDING_DECIDED": "Mechaniker, der den Befund gesendet hat"
+        "WORKSHOP_FINDING_DECIDED": "Mechaniker, der den Befund gesendet hat",
+        "STOCK_TRANSFER_CANCELLED": "Teiledienst",
+        "STOCK_TRANSFER_DISCREPANCY": "Teiledienst",
+        "STOCK_TRANSFER_RECEIVED": "Serviceberater"
       },
       "recipientsLine": "An: {{who}} am Auftragsstandort",
-      "notRecipient": "Ausgegraute Ereignisse erreichen Ihre Mitarbeiter-Rolle nicht."
+      "notRecipient": "Ausgegraute Ereignisse erreichen Ihre Mitarbeiter-Rolle nicht.",
+      "STOCK_TRANSFER_CANCELLED": {
+        "label": "Umlagerung storniert"
+      },
+      "STOCK_TRANSFER_DISCREPANCY": {
+        "label": "Differenz bei Umlagerung"
+      },
+      "STOCK_TRANSFER_RECEIVED": {
+        "label": "Teile für Auftrag eingetroffen"
+      },
+      "recipientsLineSource": "An: {{who}} am Quellstandort"
     },
     "quietHours": {
       "title": "Ruhezeiten",

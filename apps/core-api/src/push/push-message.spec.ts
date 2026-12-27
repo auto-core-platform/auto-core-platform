@@ -119,6 +119,54 @@ describe('push message', () => {
     ).toBe('Finding rejected');
   });
 
+  it.each([
+    ['de', 'STOCK_TRANSFER_CANCELLED', 'Umlagerung storniert'],
+    ['en', 'STOCK_TRANSFER_CANCELLED', 'Transfer cancelled'],
+    ['de', 'STOCK_TRANSFER_DISCREPANCY', 'Differenz bei Umlagerung'],
+    ['en', 'STOCK_TRANSFER_DISCREPANCY', 'Transfer difference'],
+  ] as const)(
+    'names and links the transfer in %s for %s (AUT-3555)',
+    (locale, eventType, title) => {
+      const message = buildPushMessage({
+        eventType,
+        locale,
+        orderId: null,
+        orderNumber: null,
+        tenantId: 'tenant-1',
+        siteId: null,
+        decision: null,
+        transfer: { id: 't-1', number: 'TR-2026-0001', siteId: 'site-1' },
+      });
+
+      expect(message).toEqual({
+        title,
+        body: `${locale === 'de' ? 'Umlagerung' : 'Transfer'} TR-2026-0001`,
+        eventType,
+        tag: `${eventType}:t-1`,
+        url: '/stock-transfers/t-1?pushTenant=tenant-1&pushSite=site-1',
+      });
+    },
+  );
+
+  it('says that parts arrived and links the order (AUT-3555)', () => {
+    expect(
+      buildPushMessage({
+        eventType: 'STOCK_TRANSFER_RECEIVED',
+        locale: 'de',
+        orderId: 'order-1',
+        orderNumber: 'WO-1',
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        decision: null,
+        transfer: { id: 't-1', number: 'TR-2026-0001', siteId: 'site-1' },
+      }),
+    ).toMatchObject({
+      title: 'Teile eingetroffen',
+      body: 'Auftrag WO-1',
+      url: '/workshop/orders/order-1?pushTenant=tenant-1&pushSite=site-1',
+    });
+  });
+
   it('has no text for an event that is not pushed', () => {
     expect(
       buildPushMessage({
