@@ -181,11 +181,11 @@ function useDetailDialogs() {
 type DialogSetters = ReturnType<typeof useDetailDialogs>
 
 /** Page-level action context: status moves, dialogs, print and the protocol export. */
-function useDetailContext(runAction: ReturnType<typeof useInventoryCountAction>['mutate'], dialogs: DialogSetters, protocol: ReturnType<typeof useInventoryCountProtocol>): InventoryCountDetailContext {
+function useDetailContext(countId: string, runAction: ReturnType<typeof useInventoryCountAction>['mutate'], dialogs: DialogSetters) {
   const { t } = useTranslation('inventory')
   const { setPostOpen, setCompleteOpen, setCancelOpen } = dialogs
-  const { printCountSheet, exportCsv, printProtocol } = protocol
-  return useMemo<InventoryCountDetailContext>(
+  const { sheet, printCountSheet, exportCsv, printProtocol } = useInventoryCountProtocol(countId)
+  const context = useMemo<InventoryCountDetailContext>(
     () => ({
       run: (action) =>
         runAction(action, {
@@ -200,6 +200,7 @@ function useDetailContext(runAction: ReturnType<typeof useInventoryCountAction>[
     }),
     [runAction, t, setPostOpen, setCompleteOpen, setCancelOpen, printCountSheet, exportCsv, printProtocol],
   )
+  return { context, protocolSheet: sheet }
 }
 
 /** The one sheet the print dialog gets: the protocol while it is being printed, else the count sheet. */
@@ -221,8 +222,7 @@ export default function InventoryCountDetail() {
   const actionMutation = useInventoryCountAction(id)
   const recount = useRequestInventoryRecount(id)
 
-  const protocol = useInventoryCountProtocol(id)
-  const context = useDetailContext(actionMutation.mutate, dialogs, protocol)
+  const { context, protocolSheet } = useDetailContext(id, actionMutation.mutate, dialogs)
 
   const lineFilter = chosenFilter ?? (count ? defaultLineFilter(count) : 'all')
 
@@ -255,7 +255,7 @@ export default function InventoryCountDetail() {
       />
       <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
       <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
-      <PrintSheet count={count} protocol={protocol.sheet} />
+      <PrintSheet count={count} protocol={protocolSheet} />
     </div>
   )
 }
