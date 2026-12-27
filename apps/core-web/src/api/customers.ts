@@ -10,6 +10,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { throwApiResponseError } from './api-error'
 import { saveWithConflictChoice } from './customer-conflict'
+import { consentPreferencesKey } from './customer-consent-keys'
 import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
@@ -260,7 +261,7 @@ export function useUpdateCustomer() {
         onSuccess: (_data, variables) => {
             // SMS and phone permission depend on the stored number, whatever is answered about the new one (AUT-4700).
             if ('phone' in variables.data) {
-                void queryClient.invalidateQueries({ queryKey: ['customer-consent', 'preferences', variables.id] })
+                void queryClient.invalidateQueries({ queryKey: consentPreferencesKey(variables.id) })
             }
             if (isCustomerUpdateOptimisticEligible(variables)) return
             const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
