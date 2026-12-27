@@ -26,13 +26,18 @@ import {
   extractCustomFieldMappings,
   loadValidatedImportCustomFieldDefs,
 } from './import-custom-fields.util.js';
+import {
+  addPlateWarnings,
+  type FilePlateIndex,
+  type PlateWarningContext,
+} from './vehicle-import-plate-warnings.js';
 
 async function loadVehicleMatchContext(
   prisma: PrismaService,
   tenantId: string,
   sourceSystem: string,
   includeCustomFields: boolean,
-): Promise<VehicleMatchContext> {
+): Promise<VehicleMatchContext & Pick<PlateWarningContext, 'plateHolders'>> {
   const mappings = await prisma.externalIdMapping.findMany({
     where: { tenant_id: tenantId, source_system: sourceSystem },
   });
@@ -49,6 +54,7 @@ async function loadVehicleMatchContext(
   const vehicleByVin = new Map<string, string>();
   const vehicleByPlate = new Map<string, string>();
   const vehicleById = new Map<string, Record<string, unknown>>();
+  const plateHolders = new Map<string, string[]>();
   for (const vehicle of vehicles) {
     const snapshot = pickVehicleImportAuditSnapshot(vehicle);
     if (includeCustomFields) {
@@ -61,6 +67,7 @@ async function loadVehicleMatchContext(
     const plate = normalizePlate(vehicle.plate);
     if (plate) {
       vehicleByPlate.set(plate, vehicle.id);
+      plateHolders.set(plate, [...(plateHolders.get(plate) ?? []), vehicle.id]);
     }
   }
 
@@ -71,6 +78,7 @@ async function loadVehicleMatchContext(
     vehicleByVin,
     vehicleByPlate,
     vehicleById,
+    plateHolders,
     customerExternalToEntityId: new Map(
       customerMappings.map((row) => [row.external_id, row.entity_id]),
     ),
@@ -83,7 +91,7 @@ function planVehicleCsvRow(
   rowNo: number,
   record: Record<string, string>,
   input: ImportDryRunInput,
-  context: VehicleMatchContext,
+  context: VehicleMatchContext & PlateWarningContext,
   makeNames: Map<string, string>,
   customFieldsContext?: CustomFieldsDryRunContext,
 ): DryRunRowResult {
@@ -105,7 +113,7 @@ function planVehicleCsvRow(
     };
   }
   const { make } = normalized.row;
-  return planVehicleDryRunRow(
+  const planned = planVehicleDryRunRow(
     rowNo,
     {
       ...normalized.row,
@@ -115,6 +123,7 @@ function planVehicleCsvRow(
     input.options,
     normalized.warnings,
   );
+  return addPlateWarnings(planned, context, input.options);
 }
 
 /** Plans every vehicle row of an upload, in file order. */
@@ -122,6 +131,7 @@ export async function planVehicleDryRun(
   prisma: PrismaService,
   input: ImportDryRunInput,
   parsed: ParsedCsv,
+  plateIndex: FilePlateIndex,
 ): Promise<DryRunRowResult[]> {
   const mappedFields = extractCustomFieldMappings(input.mapping);
   const defsByKey = await loadValidatedImportCustomFieldDefs(
@@ -134,12 +144,15 @@ export async function planVehicleDryRun(
     mappedFields,
     defsByKey,
   };
-  const context = await loadVehicleMatchContext(
-    prisma,
-    input.tenantId,
-    input.sourceSystem,
-    mappedFields.length > 0,
-  );
+  const context = {
+    ...(await loadVehicleMatchContext(
+      prisma,
+      input.tenantId,
+      input.sourceSystem,
+      mappedFields.length > 0,
+    )),
+    repeatedFilePlates: await plateIndex.load(input, parsed),
+  };
   const makeNames = await loadVehicleMakeNames(prisma, input.tenantId);
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,

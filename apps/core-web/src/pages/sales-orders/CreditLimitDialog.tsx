@@ -33,13 +33,13 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
 
   /** Repeats the refused step with the reason. */
   const goOn = async () => {
-    const { orderId, status } = warning
+    const { orderId, status, partial } = warning
     const creditLimitReason = reason.trim()
     if (status) {
       await advance.mutateAsync({ orderId, status, creditLimitReason })
       toast.success(t('orders.detail.advance.done'))
     } else {
-      const invoice = await createInvoice.mutateAsync({ orderId, creditLimitReason })
+      const invoice = await createInvoice.mutateAsync({ orderId, creditLimitReason, partial })
       toast.success(t('orders.detail.invoiceDraftCreated'))
       requestInvoiceDraftEditorNavigation(invoice.id)
     }

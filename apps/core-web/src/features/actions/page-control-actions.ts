@@ -15,6 +15,7 @@ import {
   Save,
   RotateCcw,
   CalendarCheck,
+  UserRoundPen,
 } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
@@ -225,6 +226,19 @@ export function createSalesOrderFinishAction(
     t('orders.create.done'),
     CircleCheck,
     (access) => can(access, 'sales.order.create'),
+  )
+}
+
+/** `salesOrder.changeCustomer`: opens the customer search of a stored order without an invoice. */
+export function createSalesOrderChangeCustomerAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderChangeCustomer,
+    t('orders.detail.change'),
+    UserRoundPen,
+    (access) => can(access, 'sales.order.update'),
+    t('orders.detail.changeCustomer'),
   )
 }
 

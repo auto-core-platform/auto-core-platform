@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type RefObject } from 'react'
+import type { ComponentProps, RefObject } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { Customer } from '@/api/types'
@@ -23,6 +23,7 @@ export function SalesOrderRecipientFields({
   block,
   payerBlock,
   customerFieldRef,
+  onCustomerSelected,
 }: {
   form: UseFormReturn<SalesOrderForm>
   walkIn: ReturnType<typeof useWalkInSaleDraft>
@@ -31,18 +32,16 @@ export function SalesOrderRecipientFields({
   block: ReturnType<typeof useSalesOrderCreateBlock>
   payerBlock: ComponentProps<typeof SalesOrderCreatePayerBlock>['block']
   customerFieldRef: RefObject<HTMLDivElement | null>
+  /** After a choice in the search; true if the focus was moved on (AUT-3383). */
+  onCustomerSelected: ComponentProps<typeof CustomerSearch>['onSelectedFocus']
 }) {
   const { t } = useTranslation('sales')
-  /** After "Rechnung mit Firmendaten" the search takes the focus. */
-  const [companyInvoice, setCompanyInvoice] = useState(false)
-
   return (
     <>
       <WalkInSaleToggle
         checked={walkIn.sale !== null}
         pending={walkIn.pending}
         onCheckedChange={(checked) => {
-          setCompanyInvoice(false)
           if (checked) void walkIn.start()
           else walkIn.stop()
         }}
@@ -50,10 +49,7 @@ export function SalesOrderRecipientFields({
       {walkIn.sale ? (
         <WalkInSaleNotice
           sale={walkIn.sale}
-          onCompanyInvoice={() => {
-            setCompanyInvoice(true)
-            walkIn.stop()
-          }}
+          onCompanyInvoice={walkIn.stop}
         />
       ) : (
         <>
@@ -71,7 +67,9 @@ export function SalesOrderRecipientFields({
                       labelledBy="order-create-customer-label"
                       quickCreate={QuickCreateCustomer}
                       value={customer}
-                      initialFocus={companyInvoice}
+                      // The page starts here, also after "Rechnung mit Firmendaten".
+                      initialFocus
+                      onSelectedFocus={onCustomerSelected}
                       onChange={onChoose}
                     />
                   </FormControl>

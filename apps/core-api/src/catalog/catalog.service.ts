@@ -26,6 +26,11 @@ import {
   pickLaborTime,
   fixedPriceField,
 } from '../labor/labor-resolve.helpers.js';
+import {
+  findLaborOperationMatches,
+  inIdOrder,
+  rankByRelevance,
+} from '../labor/labor-operation-match.js';
 import { catalogCodeWhere } from '../inventory/catalog-code-match.js';
 import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 import { withStandardHours } from '../labor/labor-time-hours.js';
@@ -35,22 +40,6 @@ import {
 } from '../inventory/catalog-item-lifecycle.js';
 
 const SEARCH_LIMIT = 20;
-
-function buildInsensitiveContainsFilter(query: string): Prisma.StringFilter {
-  return {
-    contains: escapeLike(query),
-    mode: Prisma.QueryMode.insensitive,
-  };
-}
-
-function buildLaborTextSearchFilter(
-  query: string,
-): Prisma.LaborOperationWhereInput {
-  const text = buildInsensitiveContainsFilter(query);
-  return {
-    OR: [{ code: text }, { description: text }, { category: { name: text } }],
-  };
-}
 
 /** Stock articles match like in the warehouse list: name, SKU with or without separators, brand, EAN, OEM. */
 function buildCatalogItemSearchFilter(
@@ -121,7 +110,7 @@ export class CatalogService {
       trimmedWorkshopOrderId,
     );
     const makeKey = await loadVehicleMakeKey(this.prisma, tenantId);
-    const { laborOperations, masterParts, catalogItems } =
+    const { laborOperations, codeGrades, masterParts, catalogItems } =
       await this.querySearchEntities(
         tenantId,
         siteId,
@@ -164,8 +153,9 @@ export class CatalogService {
       })
       .sort(
         (a, b) =>
+          (codeGrades.get(b.id) ?? 0) - (codeGrades.get(a.id) ?? 0) ||
           Number(b.timeSource !== 'OPERATION') -
-          Number(a.timeSource !== 'OPERATION'),
+            Number(a.timeSource !== 'OPERATION'),
       );
 
     // AUT-3137: the search also feeds the MCP read, so the price is blanked here.
@@ -273,29 +263,8 @@ export class CatalogService {
       vehicle.engine_code,
     ) as Prisma.PartFitmentWhereInput;
 
-    const [laborOperations, masterParts, catalogItems] = await Promise.all([
-      this.prisma.laborOperation.findMany({
-        where: {
-          tenant_id: tenantId,
-          is_active: true,
-          AND: [
-            buildLaborTextSearchFilter(query),
-            ...(makeWhere ? [makeWhere] : []),
-          ],
-        },
-        select: {
-          id: true,
-          code: true,
-          description: true,
-          standard_aw: true,
-          hourly_rate: true,
-          fixed_price_net: true,
-          fixed_price_follows_price_group: true,
-          category: { select: { name: true } },
-        },
-        orderBy: [{ code: 'asc' }],
-        take: SEARCH_LIMIT,
-      }),
+    const [labor, masterParts, catalogItems] = await Promise.all([
+      this.queryLaborOperations(tenantId, query, makeWhere),
       this.prisma.masterPart.findMany({
         where: {
           AND: [
@@ -386,7 +355,43 @@ export class CatalogService {
       }),
     ]);
 
-    return { laborOperations, masterParts, catalogItems };
+    return { ...labor, masterParts, catalogItems };
+  }
+
+  private async queryLaborOperations(
+    tenantId: string,
+    query: string,
+    makeWhere: ReturnType<typeof buildMakeBrandWhere>,
+  ) {
+    const matches = rankByRelevance(
+      await findLaborOperationMatches(this.prisma, {
+        where: {
+          tenant_id: tenantId,
+          is_active: true,
+          ...(makeWhere ? { AND: [makeWhere] } : {}),
+        },
+        query,
+        withCategory: true,
+      }),
+    ).slice(0, SEARCH_LIMIT);
+    const ids = matches.map((match) => match.id);
+    const rows = await this.prisma.laborOperation.findMany({
+      where: { tenant_id: tenantId, id: { in: ids } },
+      select: {
+        id: true,
+        code: true,
+        description: true,
+        standard_aw: true,
+        hourly_rate: true,
+        fixed_price_net: true,
+        fixed_price_follows_price_group: true,
+        category: { select: { name: true } },
+      },
+    });
+    return {
+      laborOperations: inIdOrder(ids, rows),
+      codeGrades: new Map(matches.map((match) => [match.id, match.codeGrade])),
+    };
   }
 
   private transformPartResults(

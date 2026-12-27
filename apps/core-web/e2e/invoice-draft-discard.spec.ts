@@ -40,6 +40,8 @@ for (const locale of ['de', 'en'] as const) {
     await mockCursorList(page, { path: '/api/sales/invoices', rows: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/billable-orders'), (route) => route.fulfill(json({ data: [], total: 0 })))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) => route.fulfill(json(order)))
+    // AUT-3376: the order page offers the customer's vehicles.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${order.customer_id}`), (route) => route.fulfill(json(order.customer)))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}/create-invoice`), (route) => route.fulfill(json(next, 201)))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${next.id}`), (route) => route.fulfill(json(next)))
 

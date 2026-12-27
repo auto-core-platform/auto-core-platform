@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 /** `siblings` are further parts whose number contains the searched text. */
-async function openSearch(page: Page, { delayMs = 0, siblings = [] as string[] } = {}) {
+async function openSearch(page: Page, { delayMs = 0, siblings = [] as string[], mouse = true } = {}) {
   const customer = createMockCustomer({ id: 'cust-scan-1', first_name: 'Ada', last_name: 'Lovelace' })
   const part = createMockInventoryItem({ id: 'part-scan-1', sku: 'OF-1025-VAL', name: 'Ölfilter Valeo', price: 12.5 })
   const others = siblings.map((sku, index) => createMockInventoryItem({ id: `part-other-${index}`, sku, name: `Teil ${sku}`, price: 8 }))
@@ -43,9 +43,16 @@ async function openSearch(page: Page, { delayMs = 0, siblings = [] as string[] }
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-scan-1'), (route) => route.fulfill({ json: saved }))
 
   await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
-  await page.getByRole('combobox').first().click()
-  await page.getByRole('option', { name: /Ada Lovelace/i }).click()
-  await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+  if (mouse) {
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+  } else {
+    await expect(page.getByRole('combobox').first()).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('option', { name: /Ada Lovelace/i })).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Enter')
+  }
+  // Choosing the customer opens the part search (AUT-3383).
   await expect(page.getByPlaceholder(deSales.orders.create.searchPartsBySku)).toBeFocused()
   return { posts }
 }
@@ -124,6 +131,47 @@ test.describe('Sales order part search takes the scanned part (AUT-3352)', () =>
     await page.keyboard.press('Enter')
     await expect.poll(() => server.posts.length).toBe(1)
     expect(server.posts[0].items).toEqual([expect.objectContaining({ catalog_item_id: 'part-other-0' })])
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN an order is entered with the keyboard only THEN three parts with quantities are saved by "Done"', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    const server = await openSearch(page, { siblings: ['BP-1025-HEL', 'LF-7-MAN'], mouse: false })
+    const updates: Array<{ items: Array<Record<string, unknown>> }> = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-scan-1'), (route) => {
+      if (route.request().method() !== 'GET') updates.push(route.request().postDataJSON())
+      return route.fallback()
+    })
+    const search = page.getByPlaceholder(deSales.orders.create.searchPartsBySku)
+
+    for (const [index, code] of ['OF-1025-VAL', 'BP-1025-HEL', 'LF-7-MAN'].entries()) {
+      await expect(search).toBeFocused()
+      await scan(page, code)
+      await expect(page.locator(`#line-${index}-quantity`)).toBeFocused()
+      await page.keyboard.type(String(index + 2))
+      await page.keyboard.press('Enter')
+    }
+    // Scanned once more, the first part raises its line instead of adding one.
+    await expect(search).toBeFocused()
+    await scan(page, 'OF-1025-VAL')
+    await expect(page.locator('#line-0-quantity')).toBeFocused()
+    await expect(page.locator('#line-0-quantity')).toHaveValue('3')
+    await expect(page.locator('#line-3-quantity')).toHaveCount(0)
+    await expect(page.getByText(deSales.orders.create.quantityRaised.replace('{{name}}', 'Ölfilter Valeo').replace('{{quantity}}', '3'))).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]').last()).toHaveCSS('opacity', '1')
+    await testInfo.attach('sales-order-keyboard-entry-quantity-raised-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    const done = page.getByRole('button', { name: deSales.orders.create.done })
+    for (let tabs = 0; tabs < 60 && !(await done.evaluate((el) => el === document.activeElement)); tabs += 1) await page.keyboard.press('Tab')
+    await expect(done).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/sales-orders\/so-scan-1$/)
+    const sent = [...server.posts, ...updates].at(-1)!
+    expect(sent.items.map((item) => [item.catalog_item_id, item.quantity])).toEqual([
+      ['part-scan-1', 3],
+      ['part-other-0', 3],
+      ['part-other-1', 4],
+    ])
     expect(problems).toEqual([])
   })
 

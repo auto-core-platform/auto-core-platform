@@ -18,16 +18,18 @@ Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Bereich.
     Der Assistent listet **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte**, **Lieferant**, **Teile** und **Reifensätze**. Laden Sie bei Bedarf die Vorlage. Bei Fahrzeugen enthält sie **Erstzulassung** (Datum wie `TT.MM.JJJJ`, `TT.MM.JJ` oder ISO-Tag; `MM/JJJJ` wird zum Monatsersten). Als **Baujahr** geht auch `MM/JJJJ`. Eine bekannte Marke oder deren Alias (z. B. „VW“) wird unter dem Markennamen gespeichert. Die FIN-Prüfziffer wird nur bei FIN aus Nordamerika (erste Stelle 1 bis 5) geprüft.
   </Step>
   <Step title="Hochladen und Probelauf">
-    CSV hochladen. Zuerst einen **Probelauf** ausführen. Beheben Sie Validierungsfehler in der Datei, bevor Sie den Live-Import starten.
+    CSV hochladen. Zuerst einen **Probelauf** ausführen. Zeilen mit Fehlern lässt der Import aus; die **Fehlerzeilen CSV** listet sie zum Korrigieren.
   </Step>
   <Step title="Import ausführen">
-    Starten Sie den Live-Import, wenn der Probelauf sauber ist. Öffnen Sie den Audit-Link in der Jobzeile, wenn Sie die Import-Job-ID in [Audit-Logs](/settings/audit-logs) brauchen.
+    **Import anwenden** wählen und bestätigen. Bei Fehlerzeilen nennt der Knopf die Zahl, zum Beispiel **2 von 4 Zeilen importieren**. Öffnen Sie den Audit-Link in der Jobzeile, wenn Sie die Import-Job-ID in [Audit-Logs](/settings/audit-logs) brauchen.
   </Step>
 </Steps>
 
 <Warning>
 Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E-Mail zusammen, sofern der Assistentsschritt kein Matching explizit anbietet — lesen Sie jeden Schritt, bevor Sie ausführen.
 </Warning>
+
+Bei Fahrzeugen warnt der Testlauf, wenn ein Kennzeichen schon zu einem anderen Fahrzeug gehört oder in der Datei mehrfach vorkommt (Leerzeichen, Bindestriche, Punkte und Groß-/Kleinschreibung zählen nicht). Der Import bleibt möglich, weil Kennzeichen weitergegeben werden.
 
 <AccordionGroup>
   <Accordion title="Wer das nutzen darf">
