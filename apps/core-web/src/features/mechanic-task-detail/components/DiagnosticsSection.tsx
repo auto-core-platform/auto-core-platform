@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
@@ -11,6 +12,18 @@ import { VoiceNoteControls } from './VoiceNoteControls'
 import { Textarea } from '@/components/ui/textarea'
 
 const FINDING_NOTES_TITLE_ID = 'finding-notes-title'
+
+/** The "Sicherheitsmangel" toggle of the finding to send (AUT-3197). */
+type SafetyMark = { marked: boolean; onChange: (marked: boolean) => void }
+
+/** Sending the notes to the advisor as a finding. */
+type FindingSend = {
+  canSubmit: boolean
+  pending: boolean
+  sent: FindingNoteValue | null
+  onSubmit: () => void
+  safety?: SafetyMark
+}
 
 type DiagnosticsSectionProps = {
   notesValue: string
@@ -26,10 +39,7 @@ type DiagnosticsSectionProps = {
   onVoiceDraftChange: (value: string) => void
   onAcceptVoiceDraft: () => void
   onDiscardVoiceDraft: () => void
-  canSubmitFinding?: boolean
-  submitFindingPending?: boolean
-  sentFinding?: FindingNoteValue | null
-  onSubmitFinding?: () => void
+  finding?: FindingSend
   mediaSlot?: ReactNode
 }
 
@@ -48,26 +58,31 @@ function NotesSaveFailed({ state, onRetry }: { state: SaveState; onRetry: () => 
   )
 }
 
-function FindingSubmitRow({
-  canSubmit,
-  pending,
-  sentFinding,
-  onSubmit,
-}: {
-  canSubmit: boolean
-  pending: boolean
-  sentFinding: FindingNoteValue | null
-  onSubmit?: () => void
-}) {
+function FindingSubmitRow({ finding }: { finding?: FindingSend }) {
   const { t } = useTranslation('workshop')
-  if (!onSubmit) return null
+  if (!finding) return null
+  const { canSubmit, pending, sent, onSubmit, safety } = finding
   let label = t('mechanic.taskDetail.diagnostics.sendFinding')
   if (pending) label = t('mechanic.taskDetail.diagnostics.sending')
-  else if (sentFinding) label = t('mechanic.taskDetail.diagnostics.sendAddition')
+  else if (sent) label = t('mechanic.taskDetail.diagnostics.sendAddition')
 
   return (
     <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-      {sentFinding && <SentFindingNote sentFinding={sentFinding} />}
+      {sent && <SentFindingNote sentFinding={sent} />}
+      {safety && (
+        <Button
+          type="button"
+          variant={safety.marked ? 'destructive' : 'outline'}
+          className="min-h-11"
+          aria-pressed={safety.marked}
+          disabled={pending}
+          data-action-exempt="ui-state"
+          onClick={() => safety.onChange(!safety.marked)}
+        >
+          <AlertTriangle className="mr-2 h-4 w-4" aria-hidden />
+          {t('mechanic.taskDetail.diagnostics.safetyDefect')}
+        </Button>
+      )}
       <Button type="button" className="min-h-11" disabled={!canSubmit || pending} onClick={onSubmit}>
         {label}
       </Button>
@@ -89,10 +104,7 @@ export function DiagnosticsSection({
   onVoiceDraftChange,
   onAcceptVoiceDraft,
   onDiscardVoiceDraft,
-  canSubmitFinding = false,
-  submitFindingPending = false,
-  sentFinding = null,
-  onSubmitFinding,
+  finding,
   mediaSlot = null,
 }: DiagnosticsSectionProps) {
   const { t } = useTranslation('workshop')
@@ -129,12 +141,7 @@ export function DiagnosticsSection({
         />
         <NotesSaveFailed state={saveState} onRetry={onRetrySave} />
         <div className="mt-4 empty:hidden">{mediaSlot}</div>
-        <FindingSubmitRow
-          canSubmit={canSubmitFinding}
-          pending={submitFindingPending}
-          sentFinding={sentFinding}
-          onSubmit={onSubmitFinding}
-        />
+        <FindingSubmitRow finding={finding} />
       </CardContent>
     </Card>
   )

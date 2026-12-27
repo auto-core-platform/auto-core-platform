@@ -47,6 +47,7 @@ export const mockPrisma = {
     findMany: jest.fn().mockResolvedValue([]),
   },
   workshopEstimateVersion: { findFirst: jest.fn().mockResolvedValue(null) },
+  workshopSafetyDefect: { upsert: jest.fn() },
   workshopVoiceNoteDraft: {
     create: jest.fn(),
     findFirst: jest.fn(),

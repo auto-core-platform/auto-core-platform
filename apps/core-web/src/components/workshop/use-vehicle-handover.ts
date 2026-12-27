@@ -2,11 +2,14 @@ import { useCallback } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { boardKeys, workshopKeys } from '@/api/workshop'
+import { boardKeys, fetchLatestWorkshopOrder, workshopKeys } from '@/api/workshop'
+import type { WorkshopOrder } from '@/api/types'
 import { handOverWorkshopVehicle, revertWorkshopVehicleHandover } from '@/api/workshop-ready-email'
 import { canRevertVehicleHandover } from '@/features/actions/work-order-handover-actions'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
-import { getErrorMessage } from '@/lib/error-utils'
+import { askSafetyAnswer } from '@/features/workshop/safety-defect/ask-safety-answer'
+import { SAFETY_DEFECT_ANSWER_REQUIRED_CODE } from '@/features/workshop/safety-defect/safety-answer'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 
 export type VehicleHandoverVariables = {
@@ -52,6 +55,27 @@ export function useVehicleHandoverRevert() {
   })
 }
 
+/** Asks "Kunde informiert?" for the defects of this order, then hands over; null when cancelled. */
+async function askThenHandOver(order: WorkshopOrder) {
+  const answer = await askSafetyAnswer(order)
+  return answer ? handOverWorkshopVehicle(order.id, answer) : null
+}
+
+/**
+ * With open safety defects, asks before sending, so the browser sees no refused request. The 409 of the server stays
+ * the backstop for a defect reported after the order was loaded (AUT-3197).
+ */
+async function handOverAskingForSafetyAnswer(orderId: string) {
+  const order = await fetchLatestWorkshopOrder(orderId)
+  if (order.openSafetyDefects?.length) return askThenHandOver(order)
+  try {
+    return await handOverWorkshopVehicle(orderId)
+  } catch (error) {
+    if (getErrorCode(error) !== SAFETY_DEFECT_ANSWER_REQUIRED_CODE) throw error
+    return askThenHandOver(await fetchLatestWorkshopOrder(orderId))
+  }
+}
+
 /** Records the vehicle handover of an order; the toast names the car and offers "Rückgängig" (AUT-2650, AUT-3750). */
 export function useVehicleHandover() {
   const { t } = useTranslation('workshop')
@@ -59,8 +83,10 @@ export function useVehicleHandover() {
   const { mutate: revert } = useVehicleHandoverRevert()
   return useMutation({
     mutationKey: [...workshopKeys.all, 'vehicle-handover'],
-    mutationFn: ({ orderId }: VehicleHandoverVariables) => handOverWorkshopVehicle(orderId),
-    onSuccess: async (_result, { orderId, orderStatus, vehicleLabel }) => {
+    mutationFn: ({ orderId }: VehicleHandoverVariables) => handOverAskingForSafetyAnswer(orderId),
+    onSuccess: async (result, { orderId, orderStatus, vehicleLabel }) => {
+      // Cancelled at "Kunde informiert?": nothing was handed over.
+      if (result === null) return
       const message = t('handover.success', { vehicle: vehicleLabel })
       if (canRevertVehicleHandover({ orderId, orderStatus, handedOverAt: new Date() })) {
         toastSuccessWithUndo(message, t('handover.undo'), () => revert(orderId))

@@ -8277,6 +8277,14 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SAFETY_DEFECT_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_SCHEDULE_CHANGED": {
       "public": true,
       "params": [

@@ -24560,6 +24560,15 @@ export interface components {
             count?: number;
             total?: number;
         };
+        WorkshopSafetyDefectDto: {
+            id: string;
+            workshop_task_id: string;
+            finding_text: string;
+            /** @description Latest answer; null = never answered. */
+            customer_informed: boolean | null;
+            /** Format: date-time */
+            created_at: string;
+        };
         /** @enum {string} */
         WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
         WorkshopApprovalLimitCheckDto: {
@@ -24851,6 +24860,8 @@ export interface components {
             blocker?: components["schemas"]["WorkshopOrderBlockerDto"] | null;
             /** @description List rows only: a manufacturer approval of this order is past its last valid day. */
             warrantyApprovalExpired?: boolean;
+            /** @description AUT-3197: safety defects the customer is not yet recorded as informed of; set on list rows and the order detail. */
+            openSafetyDefects?: components["schemas"]["WorkshopSafetyDefectDto"][];
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             /**
@@ -25391,6 +25402,11 @@ export interface components {
             transferGroupId: string;
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
         };
+        SafetyDefectAnswerDto: {
+            customerInformed: boolean;
+            /** @description Person who was informed; required when customerInformed. */
+            informedName?: string;
+        };
         UpdateWorkshopTaskDto: {
             /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
             expectedMechanicNotes?: string | null;
@@ -25411,6 +25427,8 @@ export interface components {
             payerCustomerId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
+            /** @description AUT-3197: answer to "Kunde informiert?", required when this update completes an order with open safety defects. */
+            safetyDefectAnswer?: components["schemas"]["SafetyDefectAnswerDto"];
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
             /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
@@ -26273,6 +26291,10 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        HandOverVehicleDto: {
+            /** @description AUT-3197: answer to "Kunde informiert?", required for an order with open safety defects. */
+            safetyDefectAnswer?: components["schemas"]["SafetyDefectAnswerDto"];
         };
         WorkshopOrderHandoverDto: {
             orderId: string;
@@ -28947,6 +28969,8 @@ export interface components {
             voice_note_draft_id?: string;
             /** @description Optional short label for the advisor queue. Finding text comes from saved mechanic notes. */
             summary?: string;
+            /** @description AUT-3197: the mechanic marks this finding as a safety defect. The order shows it until the office records that the customer was informed. */
+            safety_defect?: boolean;
         };
         SubmitMechanicFindingResponseDto: {
             /** Format: uuid */
@@ -49305,7 +49329,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverVehicleDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

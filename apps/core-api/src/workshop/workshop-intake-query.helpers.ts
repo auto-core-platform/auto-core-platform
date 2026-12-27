@@ -1,4 +1,9 @@
 import {
+  OPEN_SAFETY_DEFECTS_INCLUDE,
+  type OpenSafetyDefectRow,
+  toOpenSafetyDefects,
+} from './workshop-safety-defect.js';
+import {
   LoanerBookingStatus,
   PartsReservationStatus,
   Prisma,
@@ -75,6 +80,7 @@ export const ORDER_WITH_RELATIONS = {
 export const ORDER_LIST_INCLUDE = {
   ...ORDER_WITH_RELATIONS,
   mechanic: { select: { name: true } },
+  safety_defects: OPEN_SAFETY_DEFECTS_INCLUDE,
   // AUT-4022: check-in and estimate dates carry the reason an order hangs on.
   check_in: WORKSHOP_ORDER_BLOCKER_SELECT.check_in,
   estimates: WORKSHOP_ORDER_BLOCKER_SELECT.estimates,
@@ -94,6 +100,7 @@ export function mapWorkshopOrderListRow(
   order: WorkshopOrderWithRelations & {
     estimates?: Parameters<typeof orderEstimateState>[0]['estimates'];
     mechanic?: { name: string } | null;
+    safety_defects?: OpenSafetyDefectRow[];
     check_in?: WorkshopOrderBlockerInput['check_in'];
     warranty_approval_requests?: Parameters<typeof hasExpiredApproval>[1];
   },
@@ -101,6 +108,7 @@ export function mapWorkshopOrderListRow(
   const {
     estimates,
     mechanic,
+    safety_defects: safetyDefects,
     check_in: _checkIn,
     warranty_approval_requests: approvals,
     ...rest
@@ -113,6 +121,7 @@ export function mapWorkshopOrderListRow(
       toViennaDayString(new Date()),
     ),
     mechanic_name: mechanic?.name ?? null,
+    openSafetyDefects: toOpenSafetyDefects(safetyDefects ?? []),
     estimateState: orderEstimateState({ estimates }),
     // List rows only: the detail read does not load the check-in.
     blocker:
@@ -783,6 +792,7 @@ export async function executeFindOneWorkshopOrder(
     include: {
       ...buildOrderDetailInclude(tenantId),
       mechanic: { select: { name: true } },
+      safety_defects: OPEN_SAFETY_DEFECTS_INCLUDE,
       ...ORDER_ESTIMATE_STATE_INCLUDE,
     },
   });
