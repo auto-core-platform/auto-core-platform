@@ -15,6 +15,7 @@ import {
   type PurchaseOrderCursorQuery,
   type PurchaseOrderListFilters,
 } from './purchase-order-list-cursor.js';
+import { resolvePurchaseOrderListSearch } from './purchase-order-search-list.js';
 
 /**
  * Cursor list and capped count of the purchase order list (ADR-0035), both behind the Scope Context
@@ -31,11 +32,16 @@ export class PurchaseOrderListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'PurchaseController.findAll' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         assertNoPurchaseOrderOffsetParams(query);
         const { field, direction, config } = resolvePurchaseOrderCursorSort(
           query.sortField,
           query.sortDirection,
+        );
+        const search = await resolvePurchaseOrderListSearch(
+          tx,
+          { tenantId, siteIds: [siteId] },
+          query.search,
         );
         return fetchKeysetListPage(
           {
@@ -49,7 +55,9 @@ export class PurchaseOrderListService {
             sortConfig: config,
             cursor: query.cursor,
             limit: resolvePurchaseOrderCursorLimit(query.limit),
-            baseWhere: buildPurchaseOrderCursorWhere(tenantId, siteId, query),
+            baseWhere: search.restrict(
+              buildPurchaseOrderCursorWhere(tenantId, siteId, query),
+            ),
           },
           {
             findMany: (where, orderBy, take) =>
@@ -61,7 +69,7 @@ export class PurchaseOrderListService {
                 orderBy,
                 take,
               }),
-            mapRow: (row) => row,
+            mapRow: (row) => search.annotate(row),
             readSortValue: (row, prismaField) =>
               row[prismaField as keyof typeof row],
           },
@@ -79,12 +87,19 @@ export class PurchaseOrderListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'PurchaseController.cappedCount' },
-      ({ tx, tenantId, siteId }) => {
+      async ({ tx, tenantId, siteId }) => {
         assertNoPurchaseOrderOffsetParams(query);
+        const search = await resolvePurchaseOrderListSearch(
+          tx,
+          { tenantId, siteIds: [siteId] },
+          query.search,
+        );
         return cappedPurchaseOrderListCount(
           tx,
           { tenantId, siteId },
-          buildPurchaseOrderCursorWhere(tenantId, siteId, query),
+          search.restrict(
+            buildPurchaseOrderCursorWhere(tenantId, siteId, query),
+          ),
         );
       },
     );

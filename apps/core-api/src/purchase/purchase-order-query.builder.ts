@@ -51,6 +51,7 @@ export class PurchaseOrderQueryBuilder {
     return query.status;
   }
 
+  /** Without the search: it is applied on top of this query (`purchase-order-search-list.ts`). */
   static toPrismaQuery(
     query: FindPurchaseOrdersQueryDto,
   ): Prisma.PurchaseOrderFindManyArgs {

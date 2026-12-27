@@ -561,11 +561,12 @@ describe('workshop-task.helpers', () => {
         orderId: 'o1',
         siteId: 's1',
         applyDerivedStatus: apply,
+        addsWork: false,
       });
 
       expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith({
         where: { id: 'o1', tenant_id: 't1', site_id: 's1' },
-        select: { status: true },
+        select: { status: true, aborted_at: true },
       });
       expect(apply).toHaveBeenCalledWith(
         tx,
@@ -574,6 +575,42 @@ describe('workshop-task.helpers', () => {
         WorkshopOrderStatus.SCHEDULED,
       );
     });
+  });
+
+  describe('recalculateAndApplyOrderStatus on a stopped order (AUT-3202)', () => {
+    it.each([
+      { addsWork: false, calls: 0 },
+      { addsWork: true, calls: 1 },
+    ])(
+      'applies the derived status $calls times when addsWork is $addsWork',
+      async ({ addsWork, calls }) => {
+        const tx = {
+          workshopTask: {
+            findMany: jest
+              .fn()
+              .mockResolvedValue([{ status: WorkshopTaskStatus.PAUSED }]),
+          },
+          workshopOrder: {
+            findFirst: jest.fn().mockResolvedValue({
+              status: WorkshopOrderStatus.COMPLETED,
+              aborted_at: new Date('2026-03-12T08:00:00Z'),
+            }),
+          },
+        } as any;
+        const apply = jest.fn().mockResolvedValue(true);
+
+        await recalculateAndApplyOrderStatus({
+          tx,
+          tenantId: 't1',
+          orderId: 'o1',
+          siteId: 's1',
+          applyDerivedStatus: apply,
+          addsWork,
+        });
+
+        expect(apply).toHaveBeenCalledTimes(calls);
+      },
+    );
   });
 
   describe('executeApplyDerivedOrderStatus', () => {

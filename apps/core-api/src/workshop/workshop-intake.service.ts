@@ -7,7 +7,9 @@ import { AuditService } from '../audit/audit.service.js';
 import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
+import type { AbortWorkshopOrderDto } from './dto/abort-workshop-order.dto.js';
 import type { CancelWorkshopOrderDto } from './dto/cancel-workshop-order.dto.js';
+import { executeAbortWorkshopOrder } from './workshop-order-abort.helpers.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import { assertVehicleYear } from '../vehicle/vehicle-year.validation.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
@@ -355,6 +357,16 @@ export class WorkshopIntakeService {
       dto,
     );
     return this.withDetailExtras(normalizeWorkshopOrder(cancelled));
+  }
+
+  /** AUT-3202: ends a started order with a reason, billing nothing or the clocked time. */
+  async abortOrder(id: string, dto: AbortWorkshopOrderDto) {
+    const aborted = await executeAbortWorkshopOrder(
+      this.getServices(),
+      id,
+      dto,
+    );
+    return this.withDetailExtras(normalizeWorkshopOrder(aborted));
   }
 
   async search(query: string) {

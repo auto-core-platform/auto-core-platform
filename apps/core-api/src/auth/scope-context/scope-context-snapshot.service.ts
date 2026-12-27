@@ -41,6 +41,8 @@ type CursorListTable =
   | 'purchaseInvoice'
   | 'purchaseOrder'
   | 'purchaseOrderItem'
+  | 'purchaseReceipt'
+  | 'partsReservation'
   | 'salesOrder'
   | 'site'
   | 'storageLocation'

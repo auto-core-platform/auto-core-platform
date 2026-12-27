@@ -305,7 +305,8 @@ function invoiceReferenceMatches(
   };
   const matches: Prisma.InvoiceWhereInput[] = [
     ...invoiceVehicleMatches(tenantId, search),
-    { sales_order: orderNumber },
+    // AUT-3333: the hidden order of a free invoice is not searchable.
+    { sales_order: { is: { ...orderNumber.is, invoice_only: false } } },
     { workshop_order: orderNumber },
   ];
   const amount = parseInvoiceSearchAmount(search);
@@ -369,7 +370,7 @@ export async function findInvoiceIdsByCompactNumber(
       OR: [
         { invoice_number: like },
         { draft_number: like },
-        { sales_order: order },
+        { sales_order: { is: { ...order.is, invoice_only: false } } },
         { workshop_order: order },
       ],
     },
@@ -377,7 +378,7 @@ export async function findInvoiceIdsByCompactNumber(
       id: true,
       invoice_number: true,
       draft_number: true,
-      sales_order: { select: { order_number: true } },
+      sales_order: { select: { order_number: true, invoice_only: true } },
       workshop_order: { select: { order_number: true } },
     },
   });
@@ -387,7 +388,10 @@ export async function findInvoiceIdsByCompactNumber(
       [
         invoice.invoice_number,
         invoice.draft_number,
-        invoice.sales_order?.order_number,
+        // AUT-3333: a row found by another number must not match its hidden order.
+        invoice.sales_order?.invoice_only
+          ? null
+          : invoice.sales_order?.order_number,
         invoice.workshop_order?.order_number,
       ].some(
         (number) => number && compactDocumentNumber(number).includes(needle),

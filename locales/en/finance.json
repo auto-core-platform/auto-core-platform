@@ -707,13 +707,21 @@
       "recordFailed": "Could not record the settlement.",
       "reconcileFailed": "Reconciliation failed.",
       "cancellationFailed": "Could not submit the cancellation.",
-      "missingIdempotencyKey": "Please reload the page before you can reconcile this settlement."
+      "missingIdempotencyKey": "Please reload the page before you can reconcile this settlement.",
+      "notBooked": "Not booked, please try again",
+      "stateUnknown": "State unknown – reload before taking payment again"
     },
     "toast": {
       "settlementOpen": "Settlement attempt is still open — reconcile if needed.",
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",
       "recorded": "Settlement recorded"
+    },
+    "delivery": {
+      "offline": "No connection – the payment is sent once the network is back",
+      "checking": "Reply missing – checking the payment",
+      "cancelled": "Payment not sent.",
+      "confirmed": "Payment is booked"
     },
     "externalReversal": {
       "title": "Reverse payment",
@@ -802,6 +810,7 @@
       "title": "Purchase orders",
       "subtitle": "Manage your orders and track incoming deliveries.",
       "create": "Purchase order",
+      "searchMatch": "Match: {{value}}",
       "saveViewTitle": "Purchase orders",
       "searchPlaceholder": "Search orders…",
       "deleteConfirmTitle": "Delete purchase order",
@@ -948,6 +957,8 @@
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Choose warehouse",
         "noTote": "→ Free job tote, else stock",
+        "split": "{{job}} {{jobTarget}}, {{surplus}} → {{warehouse}}",
+        "stock": "stock",
         "receiveAll": "Receive all",
         "showFull": "Show full lines",
         "hideFull": "Hide full lines",
@@ -1184,7 +1195,9 @@
       "title": "Discard bill?",
       "message": "Your entries are not saved yet.",
       "stay": "Keep editing",
-      "discard": "Discard"
+      "discard": "Discard",
+      "documentTitle": "Discard document?",
+      "documentMessage": "The document is not uploaded yet."
     },
     "history": {
       "title": "History",
@@ -1253,6 +1266,8 @@
       "postRound": "Round to document total",
       "postRoundDescription": "The total differs from the document by {{difference}}. ACP adds a rounding line.",
       "dateBlocked": "Fix the invalid date first",
+      "documentWaiting": "Upload the document first",
+      "documentBusy": "Document is still processing",
       "postDisabledTotal": "Total must be greater than 0.",
       "postConfirmTitle": "Are you sure?",
       "postConfirmDescription": "Posting this bill will lock it for further editing. Are you sure?",
@@ -1449,7 +1464,17 @@
     },
     "document": {
       "title": "Original document",
-      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
+      "retention": "PDF, JPG, PNG or HEIC up to 10 MB. Several photos become one PDF. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
+      "takePhoto": "Take photo",
+      "upload": "Upload document",
+      "pages": {
+        "list": "Document pages",
+        "page": "Page {{number}}",
+        "up": "Move page {{number}} up",
+        "down": "Move page {{number}} down",
+        "remove": "Remove page {{number}}",
+        "more": "Add page"
+      },
       "hintLabel": "Note on the original document",
       "dropTitle": "Drop document here",
       "choose": "Choose file",
@@ -1465,6 +1490,9 @@
       "toast": {
         "uploaded": "Document attached",
         "uploadFailed": "Document could not be uploaded",
+        "invalidTypeBill": "Only PDF, JPG, PNG or HEIC, up to 10 MB",
+        "pdfAlone": "Choose a PDF on its own",
+        "tooMany": "At most 10 photos",
         "invalidType": "PDF, JPG or PNG only, up to 10 MB",
         "tooLarge": "File is larger than 10 MB"
       },
@@ -3109,6 +3137,10 @@
     "back": "Back",
     "listTitle": "No longer needed",
     "orderTitle": "Cancellations",
+    "lineCancel": "Cancel line",
+    "reason": "Reason",
+    "reasonMissing": "Enter a reason",
+    "reasonShown": "Reason: {{reason}}",
     "request": "Request cancellation",
     "dropDraft": "Remove from draft",
     "keep": "Keep for stock",

@@ -92,6 +92,7 @@ export class SalesOrderSearchProvider implements SearchProvider {
         return this.prisma.salesOrder.findMany({
           where: {
             ...match,
+            invoice_only: false,
             tenant_id: ctx.tenantId,
             site_id: { in: siteIds },
           },

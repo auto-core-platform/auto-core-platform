@@ -23,6 +23,7 @@ export function buildOpenSalesOrdersArgs(
       customer_id: customerId,
       site_id: { in: [...authorizedSiteIds] },
       status: { notIn: [...SALES_ORDER_CLOSED_STATUSES] },
+      invoice_only: false,
     },
   } satisfies Prisma.SalesOrderFindManyArgs;
 }
@@ -114,7 +115,7 @@ export function buildCustomerDetailInclude(
     },
     sales_orders: {
       ...salesOrdersHistorySlice(slice),
-      where: { site_id: { in: [...authorizedSiteIds] } },
+      where: { site_id: { in: [...authorizedSiteIds] }, invoice_only: false },
     },
     workshop_orders: {
       ...workshopOrdersHistorySlice('customer-detail', slice),

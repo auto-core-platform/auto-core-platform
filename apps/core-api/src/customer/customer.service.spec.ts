@@ -419,7 +419,7 @@ describe('CustomerService', () => {
       expect.objectContaining({
         include: expect.objectContaining({
           sales_orders: expect.objectContaining({
-            where: { site_id: { in: ['site-1'] } },
+            where: { site_id: { in: ['site-1'] }, invoice_only: false },
           }),
           workshop_orders: expect.objectContaining({
             where: { site_id: { in: ['site-1'] } },
@@ -471,6 +471,7 @@ describe('CustomerService', () => {
           customer_id: 'customer-1',
           site_id: { in: ['site-1'] },
           status: { notIn: ['INVOICED', 'CANCELLED', 'QUOTE_REJECTED'] },
+          invoice_only: false,
         },
       }),
     );

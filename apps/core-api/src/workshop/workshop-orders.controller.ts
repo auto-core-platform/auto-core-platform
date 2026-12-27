@@ -1,3 +1,4 @@
+import { AbortWorkshopOrderDto } from './dto/abort-workshop-order.dto.js';
 import {
   Body,
   Controller,
@@ -258,6 +259,18 @@ export class WorkshopOrdersController {
   @ApiWorkshopOrderOkResponse()
   cancelOrder(@Param('id') id: string, @Body() dto?: CancelWorkshopOrderDto) {
     return this.intakeService.cancelOrder(id, dto);
+  }
+
+  @Post('orders/:id/abort')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_abortOrder',
+    summary:
+      'Stop started work with a reason; bill nothing or the clocked time (AUT-3202)',
+  })
+  @ApiWorkshopOrderOkResponse()
+  abortOrder(@Param('id') id: string, @Body() dto: AbortWorkshopOrderDto) {
+    return this.intakeService.abortOrder(id, dto);
   }
 
   @Post('orders/:id/create-invoice')

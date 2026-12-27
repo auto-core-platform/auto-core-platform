@@ -137,6 +137,7 @@ export interface PostedReceiptRow {
   poItemId: string;
   locationId: string;
   ledgerRowId: string;
+  quantity: Decimal;
 }
 
 export interface ReceiptResult {
@@ -613,6 +614,7 @@ export class PurchaseReceiptService {
       order,
       rows: pending.map((p, index) => ({
         poItemId: p.poItemId,
+        quantity: new Decimal(p.entry.quantity),
         locationId: p.entry.locationId,
         ledgerRowId: ledgerRowIds[index],
       })),

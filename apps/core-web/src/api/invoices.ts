@@ -254,3 +254,23 @@ export async function fetchInvoicePreview(invoiceId: string): Promise<Blob> {
   }
   return response.blob()
 }
+
+/** AUT-3333: an empty invoice draft for a customer, without an order. */
+export function useCreateFreeInvoice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'create-free'],
+    mutationFn: async (customerId: string) => {
+      const response = await fetchWithAuth('/api/sales/free-invoices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customerId }),
+      })
+      if (!response.ok) await throwHttpError(response, i18n.t('sales:invoices.free.failed'))
+      return (await response.json()) as { id: string }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+    },
+  })
+}

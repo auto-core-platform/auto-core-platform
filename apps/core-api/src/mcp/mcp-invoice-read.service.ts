@@ -239,6 +239,7 @@ export class McpInvoiceReadService {
         ? this.prisma.salesOrder.findFirst({
             where: {
               id: invoice.sales_order_id,
+              invoice_only: false,
               tenant_id: tenantId,
               site_id: siteId,
             },

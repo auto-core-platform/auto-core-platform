@@ -3510,6 +3510,17 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DATES_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "INVOICE_DISCOUNT_INVALID": {
       "public": true,
       "params": []
@@ -5014,7 +5025,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DOCUMENT_BILL_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_PDF_NOT_COMBINABLE": {
       "public": true,
       "params": []
     },
@@ -5026,7 +5045,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DOCUMENT_TOO_MANY_PAGES": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_UNREADABLE": {
       "public": true,
       "params": []
     },
@@ -5220,6 +5247,19 @@
     "PURCHASE_ORDER_ITEM_REPLACED": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_ITEM_RESERVED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "quantity"
+      ]
+    },
+    "PURCHASE_ORDER_ITEM_RESERVED_SENT": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
     },
     "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
       "public": true,
@@ -7935,6 +7975,10 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_ABORT_NO_TIME": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
       "public": true,
       "params": [
@@ -8245,6 +8289,10 @@
         "siteName"
       ]
     },
+    "WORKSHOP_ORDER_BOX_WAITING": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,
       "params": []
@@ -8266,6 +8314,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_NOT_ABORTABLE": {
       "public": true,
       "params": []
     },
@@ -8300,6 +8352,14 @@
       ]
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTS_ISSUED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_WORK_STARTED": {
       "public": true,
       "params": []
     },

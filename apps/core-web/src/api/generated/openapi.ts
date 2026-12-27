@@ -2593,6 +2593,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/free-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Empty invoice draft for a customer, no order */
+        post: operations["FreeInvoiceController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
         parameters: {
             query?: never;
@@ -5875,6 +5892,23 @@ export interface paths {
         put?: never;
         /** Cancel a scheduled or checked-in order before work starts (AUT-1159) */
         post: operations["WorkshopController_cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/abort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop started work with a reason; bill nothing or the clocked time (AUT-3202) */
+        post: operations["WorkshopController_abortOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17301,6 +17335,55 @@ export interface components {
             id: string;
             sku: string;
         };
+        InventoryItemResponseDto: {
+            id: string;
+            /** @description Deactivated part */
+            inactive?: boolean;
+            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
+            discontinued?: boolean;
+            sku: string;
+            name: string;
+            brand: string;
+            brand_id?: number | null;
+            revenue_group_id?: number | null;
+            /** @description AUT-644: set only if true. */
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            /** @description AUT-644: set only if true. */
+            is_starter_battery?: boolean;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
+            price: number;
+            cost_price?: number | null;
+            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
+            /** @enum {string} */
+            status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
+            quantity_available: number;
+            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
+            availability_clamped?: boolean;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
+            warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
+            default_location?: string | null;
+            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
+            /** @description Minimum stock at the active site. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site. */
+            refill_to?: number | null;
+            /** Format: int64 */
+            revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain as a full part; only when asked for (part search of sales orders) */
+            successor_item?: components["schemas"]["InventoryItemResponseDto"];
+        };
         InventoryAvailableSuccessorDto: {
             id: string;
             sku: string;
@@ -17368,6 +17451,8 @@ export interface components {
             on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain as a full part; only when asked for (part search of sales orders) */
+            successor_item?: components["schemas"]["InventoryItemResponseDto"];
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
             ean: string | null;
@@ -17441,53 +17526,6 @@ export interface components {
         PaginatedResponseDto: {
             data: Record<string, never>[];
             meta: components["schemas"]["PaginationMetaDto"];
-        };
-        InventoryItemResponseDto: {
-            id: string;
-            /** @description Deactivated part */
-            inactive?: boolean;
-            /** @description Deactivated part with stock left at any site: sellable, "Auslaufteil" */
-            discontinued?: boolean;
-            sku: string;
-            name: string;
-            brand: string;
-            brand_id?: number | null;
-            revenue_group_id?: number | null;
-            /** @description AUT-644: set only if true. */
-            is_exchange_part?: boolean;
-            core_charge_net?: string | null;
-            /** @description AUT-644: set only if true. */
-            is_starter_battery?: boolean;
-            /** @description Vendors supplying the brand; only set when notVendorId is used. */
-            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
-            price: number;
-            cost_price?: number | null;
-            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
-            /** @enum {string} */
-            status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
-            quantity_available: number;
-            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
-            availability_clamped?: boolean;
-            /** @description Unit of measure (pcs, l, m, kg, set) */
-            unit: string;
-            warehouse_location: string | null;
-            /** @description Available quantity on the shown bin (warehouse filter aware). */
-            warehouse_location_quantity?: number | null;
-            /** @description Further bins with available stock. */
-            warehouse_location_more?: number;
-            default_location?: string | null;
-            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
-            /** @description Minimum stock at the active site. */
-            min_stock?: number | null;
-            /** @description Stock to refill up to at the active site. */
-            refill_to?: number | null;
-            /** Format: int64 */
-            revision: number;
-            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
-            quantity_on_order?: number;
-            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
-            /** @description Direct successor (only set for superseded items) */
-            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: {
             /** @description Exchange part (Austauschteil): a core charge line is proposed. */
@@ -17884,6 +17922,8 @@ export interface components {
         PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
         PurchaseOrderJobReservationDto: {
             status: components["schemas"]["PartsReservationStatus"];
+            /** @description What the job still waits for; a delivery above it goes to stock. */
+            outstandingQuantity: number;
             /** Format: uuid */
             workshopOrderId: string;
             workshopOrderNumber: string;
@@ -17948,6 +17988,8 @@ export interface components {
             vendor: components["schemas"]["VendorResponseDto"];
             status: components["schemas"]["PurchaseOrderStatus"];
             order_number: string;
+            /** @description List search only: why the order matches when neither number nor supplier name says so (e.g. delivery note). */
+            search_match?: string;
             items: components["schemas"]["PurchaseOrderItemResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -18853,6 +18895,7 @@ export interface components {
             requestedAt: string | null;
             costAmount: string | null;
             costNote: string | null;
+            reason: string | null;
         };
         OnOrderPartDto: {
             purchaseOrderItemId: string;
@@ -18891,6 +18934,8 @@ export interface components {
             costNote?: string;
             /** @enum {string} */
             channel: "EMAIL" | "PORTAL" | "PHONE";
+            /** @description Why the line is cancelled. */
+            reason?: string;
             /** @description Who was called (channel PHONE). */
             contactName?: string;
             recipientEmail?: string;
@@ -20286,6 +20331,8 @@ export interface components {
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
+            /** @description Sales orders only: hidden carrier of an invoice without an order. */
+            invoice_only?: boolean;
         };
         /**
          * @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.
@@ -20525,6 +20572,8 @@ export interface components {
             blockOverrideReason?: string;
             /** @description Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED. */
             dropUnbilledQuantity?: boolean;
+            /** @description Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED. */
+            confirmUnusualDates?: boolean;
         };
         BillableOrderDto: {
             id: string;
@@ -20693,6 +20742,17 @@ export interface components {
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        CreateFreeInvoiceDto: {
+            /** Format: uuid */
+            customerId: string;
+        };
+        FreeInvoiceDraftResponseDto: {
+            /**
+             * Format: uuid
+             * @description The new invoice draft.
+             */
+            id: string;
         };
         OrderCostBearerGroupDto: {
             cost_bearer: components["schemas"]["CostBearer"];
@@ -25729,6 +25789,14 @@ export interface components {
             vehicle_handed_over_at?: string | null;
             /**
              * Format: date-time
+             * @description Set when started work was stopped (AUT-3202).
+             */
+            aborted_at?: string | null;
+            abort_reason?: string | null;
+            /** @enum {string|null} */
+            abort_charge?: "NOTHING" | "TIME" | null;
+            /**
+             * Format: date-time
              * @description Set while the customer has the car (AUT-4621).
              */
             car_with_customer_since?: string | null;
@@ -25996,6 +26064,10 @@ export interface components {
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
             /** @description Set when the order has a confirmed online booking and a future appointment. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
+            /** @description Clocked minutes on the order, running times included. */
+            trackedMinutes: number;
+            /** @description Rate of a labor line on the order, offered for "bill time". */
+            suggestedHourlyRate: number | null;
         };
         CancelWorkshopOrderReturnLocationDto: {
             /** Format: uuid */
@@ -26015,6 +26087,25 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
+        };
+        AbortWorkshopOrderDto: {
+            /**
+             * Format: uuid
+             * @description Fallback return bin ID for staged parts when no per-reservation override is given.
+             */
+            returnLocationId?: string;
+            /** @description Per-reservation return bin overrides for staged parts. */
+            returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+            reason: string;
+            /**
+             * @description NOTHING cancels the order; TIME completes it with the clocked time.
+             * @enum {string}
+             */
+            charge: "NOTHING" | "TIME";
+            /** @description Net hourly rate; required for TIME. */
+            hourlyRate?: number;
+            /** @description Text of the invoice line, followed by the task title; required for TIME. */
+            timeLineLabel?: string;
         };
         SupplementaryBillingResponseDto: {
             id: string;
@@ -39678,6 +39769,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 sortField?: "sku" | "name" | "price";
                 vendorId?: string;
+                /** @description Adds `successor_item` to superseded parts; offset pagination only. */
+                withSuccessors?: boolean;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -40919,11 +41012,8 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description PDF, JPG or PNG, at most 10 MB
-                     */
-                    file: string;
+                    /** @description One PDF, JPG, PNG or HEIC, or up to 10 photos in page order; 10 MB each. Several photos are stored as one PDF, HEIC as JPEG. */
+                    file: string[];
                 };
             };
         };
@@ -43350,6 +43440,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceAggregateResponseDto"];
+                };
+            };
+        };
+    };
+    FreeInvoiceController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFreeInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeInvoiceDraftResponseDto"];
                 };
             };
         };
@@ -49405,6 +49518,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CancelWorkshopOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_abortOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbortWorkshopOrderDto"];
             };
         };
         responses: {
