@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { heightOf } from "./utils/height-of";
 import { pageOverflow } from "./utils/phone-layout";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { trackErrors } from "./utils/track-errors";
@@ -82,11 +83,16 @@ test.describe("AUT-3712 assign a supplier article (375px, touch)", () => {
 
     // The price and both row actions are on screen without sideways scrolling.
     for (const name of ["Bremsbelagsatz Vorderachse ändern", "Bremsbelagsatz Vorderachse entfernen"]) {
-      const box = await page.getByRole("button", { name }).boundingBox();
-      expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(375);
+      const action = page.getByRole("button", { name });
+      await expect
+        .poll(async () => {
+          const box = await action.boundingBox();
+          return Math.round((box?.x ?? 0) + (box?.width ?? 999));
+        })
+        .toBeLessThanOrEqual(375);
     }
     const assign = page.getByRole("button", { name: "Artikel zuordnen" });
-    expect((await assign.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.poll(heightOf(assign)).toBeGreaterThanOrEqual(44);
     await assign.click();
 
     const dialog = page.getByRole("dialog");
