@@ -15,6 +15,7 @@ import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { triggerBlobDownload } from '@/lib/download'
 import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import { isSalesQuoteExpired } from './sales-quote'
+import { flushOrderEdits } from './sales-order-edit-flush'
 
 function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: boolean } {
   const { t, i18n } = useTranslation('sales')
@@ -22,8 +23,10 @@ function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: boolean
 
   return useMemo(() => {
     const language = i18n.language?.startsWith('en') ? ('en' as const) : ('de' as const)
-    const attempt = async (work: () => Promise<void>) => {
+    /** Every step shows or locks the stored lines, so pending edits are saved first; a failed save stops it. */
+    const attempt = async (order: SalesOrder, work: () => Promise<void>) => {
       try {
+        if (!(await flushOrderEdits(order.id))) return
         await work()
       } catch (error: unknown) {
         toast.error(translateSalesApiError(t, error))
@@ -32,24 +35,24 @@ function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: boolean
     return {
       pending: isPending,
       onPdf: (order) =>
-        void attempt(async () => {
+        void attempt(order, async () => {
           triggerBlobDownload(await fetchSalesQuotePdf(order.id, language), `${order.order_number}.pdf`)
         }),
       onSend: (order) =>
-        void attempt(async () => {
+        void attempt(order, async () => {
           // The mail is written in the customer's language, not in the seller's.
           const body = { language: order.customer.preferred_language ?? language }
           const { recipient } = await mutateAsync({ id: order.id, step: 'send', body })
           toast.success(t('orders.quote.sent', { email: recipient }))
         }),
       onConvert: (order) =>
-        void attempt(async () => {
+        void attempt(order, async () => {
           const body = isSalesQuoteExpired(order) ? { acceptExpired: true } : {}
           await mutateAsync({ id: order.id, step: 'convert', body })
           toast.success(t('orders.quote.converted'))
         }),
       onReject: (order) =>
-        void attempt(async () => {
+        void attempt(order, async () => {
           await mutateAsync({ id: order.id, step: 'reject' })
           toast.success(t('orders.quote.rejected'))
         }),
@@ -63,7 +66,7 @@ function sendBlockReason(order: SalesOrder) {
   return isSalesQuoteExpired(order) ? ('orders.quote.sendExpired' as const) : ('orders.quote.sendNoEmail' as const)
 }
 
-function SalesQuoteButtons({ order }: { order: SalesOrder }) {
+function SalesQuoteButtons({ order, blocked }: { order: SalesOrder; blocked: boolean }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const context = useSalesQuoteRunContext()
@@ -85,7 +88,7 @@ function SalesQuoteButtons({ order }: { order: SalesOrder }) {
             variant="outline"
             size="lg"
             className="gap-2 max-sm:min-h-11"
-            disabled={context.pending}
+            disabled={context.pending || blocked}
             aria-describedby={
               action.id === ENTITY_ACTION_IDS.salesQuoteSend
                 ? disabledReasonDescribedBy('sales-quote-send-reason', reason)
@@ -100,6 +103,13 @@ function SalesQuoteButtons({ order }: { order: SalesOrder }) {
 }
 
 /** Header actions of a parts quote; nothing for an order. */
-export function SalesQuoteActions({ order }: { order: SalesOrder }) {
-  return isSalesQuoteStatus(order.status) ? <SalesQuoteButtons order={order} /> : null
+export function SalesQuoteActions({
+  order,
+  editorBlocked = false,
+}: {
+  order: SalesOrder
+  /** True while the line editor is saving, failed or invalid: nothing goes out from this state. */
+  editorBlocked?: boolean
+}) {
+  return isSalesQuoteStatus(order.status) ? <SalesQuoteButtons order={order} blocked={editorBlocked} /> : null
 }

@@ -1,12 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { fetchSalesQuotePdf } from '@/api/sales-quotes'
 import { accessForRole } from '@/access/test-access'
 import type { SalesOrder } from '@/api/types'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { viennaToday } from '@/lib/remaining-days'
 import { deSales } from '@/test/de-sales'
 import { SalesQuoteActions } from './SalesQuoteActions'
+import { registerOrderFlush } from './sales-order-edit-flush'
 import { defaultQuoteValidUntil, salesOrderDisplayStatus } from './sales-quote'
 
 const auth = vi.hoisted(() => ({ role: 'SALES' as 'SALES' | 'ACCOUNTING' }))
@@ -16,6 +18,7 @@ vi.mock('@/api/sales-quotes', () => ({
   useSalesQuoteStep: () => ({ mutateAsync: step, isPending: false }),
   fetchSalesQuotePdf: vi.fn(),
 }))
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const quote = (overrides: Partial<SalesOrder> = {}, email: string | null = 'kunde@example.com') =>
@@ -51,6 +54,7 @@ describe('SalesQuoteActions (AUT-3370)', () => {
   beforeEach(() => {
     auth.role = 'SALES'
     step.mockReset()
+    vi.mocked(fetchSalesQuotePdf).mockReset()
     step.mockResolvedValue({ recipient: 'kunde@example.com' })
   })
   afterEach(cleanup)
@@ -107,5 +111,60 @@ describe('SalesQuoteActions (AUT-3370)', () => {
     expect(screen.getByText(text.convertConfirm)).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: text.convert }).at(-1)!)
     await waitFor(() => expect(step).toHaveBeenCalledWith({ id: 'so-1', step: 'convert', body: {} }))
+  })
+
+  /** Clicks the action and, where it asks first, confirms it. */
+  const run = (name: string) => {
+    fireEvent.click(button(name)!)
+    const confirm = screen.queryByRole('alertdialog')
+    if (confirm) fireEvent.click(screen.getAllByRole('button', { name }).at(-1)!)
+  }
+
+  it.each([text.pdf, text.send, text.convert, text.reject])(
+    'WHEN the line edits cannot be saved THEN "%s" sends no request',
+    async (name) => {
+      const flush = vi.fn().mockResolvedValue(false)
+      const unregister = registerOrderFlush('so-1', flush)
+      renderActions(quote())
+
+      run(name)
+
+      await waitFor(() => expect(flush).toHaveBeenCalled())
+      expect(step).not.toHaveBeenCalled()
+      expect(fetchSalesQuotePdf).not.toHaveBeenCalled()
+      unregister()
+    },
+  )
+
+  it.each([text.pdf, text.send, text.convert, text.reject])(
+    'WHEN line edits are pending THEN they are saved before "%s"',
+    async (name) => {
+      const calls: string[] = []
+      const unregister = registerOrderFlush('so-1', async () => {
+        calls.push('flush')
+        return true
+      })
+      step.mockImplementation(async () => {
+        calls.push('request')
+        return {}
+      })
+      vi.mocked(fetchSalesQuotePdf).mockImplementation(async () => {
+        calls.push('request')
+        return new Blob()
+      })
+      renderActions(quote())
+
+      run(name)
+
+      await waitFor(() => expect(calls).toEqual(['flush', 'request']))
+      unregister()
+    },
+  )
+
+  it('WHEN the line editor is blocked THEN no quote action can be started', () => {
+    render(<SalesQuoteActions order={quote()} editorBlocked />)
+    for (const name of [text.pdf, text.send, text.convert, text.reject]) {
+      expect(button(name)).toBeDisabled()
+    }
   })
 })

@@ -25,7 +25,7 @@ export function useSalesQuoteDraft(
     invalidRef.current = reason !== null
   }, [reason])
   const held = useCallback(() => invalidRef.current || isHeld(), [isHeld])
-    const title = t(isQuote ? 'orders.quote.createTitle' : 'orders.create.title')
+  const title = t(isQuote ? 'orders.quote.createTitle' : 'orders.create.title')
   /** A quote page has no subtitle. */
   const orderOnly = (text: string) => (isQuote ? undefined : text)
   /** The recipient's reason comes first; then the quote's own. */

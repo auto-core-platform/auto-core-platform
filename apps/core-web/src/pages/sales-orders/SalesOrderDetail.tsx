@@ -302,7 +302,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
             <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderCancelControl order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
-            <SalesQuoteActions order={order} />
+            <SalesQuoteActions order={order} editorBlocked={editorBlocked} />
             {!isQuote && (
               <SalesOrderHeaderActions
                 order={order}

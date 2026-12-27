@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useState, useEffect, useMemo, useRef, type RefObject, type MouseEvent } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -470,6 +471,25 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
   }
 }
 
+/** After the customer comes the part search; a blocked customer is dealt with first. */
+function startPartSearch(customer: Customer, partSearch: PartSearchHandle | null): boolean {
+  if (customer.block_level === 'ALL') return false
+  partSearch?.start()
+  return true
+}
+
+/** A plain click keeps the unsaved-entries prompt and the empty-draft cleanup; "open in new tab" stays a real link. */
+function cancelToList(event: MouseEvent, navigate: (to: string) => void | Promise<void>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  void navigate('/sales-orders')
+}
+
+/** A correction of a legacy document starts with its number in the notes. */
+function initialNotes(t: TFunction<'sales'>, legacyDocNo: string | null): string {
+  return legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : ''
+}
+
 export default function SalesOrderCreate() {
   const { t } = useTranslation('sales')
   useEffect(() => {
@@ -485,7 +505,7 @@ export default function SalesOrderCreate() {
     defaultValues: {
       customer_id: '',
       vehicle_id: '',
-      notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
+      notes: initialNotes(t, legacyDocNo),
       items: [],
       quote_valid_until: initialQuoteValidUntil(searchParams),
     },
@@ -550,12 +570,7 @@ export default function SalesOrderCreate() {
                 block={block}
                 payerBlock={payer.block}
                 customerFieldRef={customerFieldRef}
-                onCustomerSelected={(customer) => {
-                  // A blocked customer is dealt with first.
-                  if (customer.block_level === 'ALL') return false
-                  partSearch.current?.start()
-                  return true
-                }}
+                onCustomerSelected={(customer) => startPartSearch(customer, partSearch.current)}
               />
               <SalesQuoteValidityField form={form} quote={quote} />
               <div className="mt-4">
@@ -582,12 +597,7 @@ export default function SalesOrderCreate() {
             <Button variant="outline" className="max-md:min-h-11" asChild>
               <Link
                 to="/sales-orders"
-                onClick={(event) => {
-                  // A plain click keeps the unsaved-entries prompt and the empty-draft cleanup; "open in new tab" stays a real link.
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                  event.preventDefault()
-                  void navigate('/sales-orders')
-                }}
+                onClick={(event) => cancelToList(event, navigate)}
               >
                 {t('shared.cancel')}
               </Link>
