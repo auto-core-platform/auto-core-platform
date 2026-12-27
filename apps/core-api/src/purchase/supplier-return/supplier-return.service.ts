@@ -16,7 +16,10 @@ import type {
   ResolveSupplierReturnDto,
   SupplierReturnDto,
   SupplierReturnLineInputDto,
+  SupplierReturnListDto,
 } from '../dto/supplier-return.dto.js';
+import { acceptKeptOpenUnits } from './supplier-return-order-line.js';
+import { lastReceivedDay } from './supplier-return-received-day.js';
 import { returnInvalid, returnStateInvalid } from './supplier-return.errors.js';
 import {
   loadReturn,
@@ -44,7 +47,7 @@ import Decimal = Prisma.Decimal;
 type Tx = Prisma.TransactionClient;
 type ReturnLine = ReturnRow['lines'][number];
 
-const LIST_LIMIT = 200;
+const PAGE_SIZE = 25;
 
 /** AUT-3298: returns to suppliers: start, approve, settle. Shipping is in the dispatch service. */
 @Injectable()
@@ -57,7 +60,7 @@ export class SupplierReturnService {
     private readonly writer: SupplierReturnWriterService,
   ) {}
 
-  async list(openOnly: boolean): Promise<SupplierReturnDto[]> {
+  async list(openOnly: boolean, page = 1): Promise<SupplierReturnListDto> {
     const { tenantId, siteId } = await this.scope();
     const rows = await this.prisma.supplierReturn.findMany({
       where: {
@@ -72,14 +75,21 @@ export class SupplierReturnService {
           : {}),
       },
       include: RETURN_INCLUDE,
-      // Deadline first: the returns that need to leave soon lead the list.
+      // Open ones first (the enum lists them first), among them the return that has to leave soonest.
       orderBy: [
+        { status: 'asc' },
         { return_deadline: { sort: 'asc', nulls: 'last' } },
         { createdAt: 'desc' },
+        { id: 'asc' },
       ],
-      take: LIST_LIMIT,
+      skip: (page - 1) * PAGE_SIZE,
+      // One more than shown tells whether another page follows.
+      take: PAGE_SIZE + 1,
     });
-    return rows.map((row) => toReturnDto(row));
+    return {
+      data: rows.slice(0, PAGE_SIZE).map((row) => toReturnDto(row)),
+      meta: { page, hasMore: rows.length > PAGE_SIZE },
+    };
   }
 
   async get(id: string): Promise<SupplierReturnDto> {
@@ -173,21 +183,11 @@ export class SupplierReturnService {
     const scope = await this.scope();
     return this.change(id, async (tx, row) => {
       const reason = dto.reason.trim();
-      if (!reason) throw returnInvalid('SUPPLIER_RETURN_REASON_REQUIRED');
-      const open =
-        row.status === SupplierReturnStatus.OPEN ||
-        row.status === SupplierReturnStatus.SENT;
-      if (!open) throw returnStateInvalid();
       const line = lineOf(row, dto.lineId);
       const shipped = dto.pool === 'SHIPPED';
       const quantity = new Decimal(dto.quantity);
-      const available = shipped
-        ? openShippedQuantity(line)
-        : heldQuantity(line);
-      if (quantity.gt(available)) {
-        throw returnInvalid('SUPPLIER_RETURN_QUANTITY_INVALID');
-      }
       const restock = dto.disposition === 'RESTOCK';
+      assertResolvable(row, line, { reason, shipped, quantity, restock });
       await tx.supplierReturnLine.updateMany({
         where: { id: line.id, tenant_id: row.tenant_id },
         data: {
@@ -204,6 +204,9 @@ export class SupplierReturnService {
         shipped,
         reason,
       });
+      if (restock) {
+        await acceptKeptOpenUnits(tx, scope, line, quantity);
+      }
     });
   }
 
@@ -273,6 +276,7 @@ export class SupplierReturnService {
         throw returnInvalid('SUPPLIER_RETURN_REASON_REQUIRED');
       }
       const line = lineOf(row, lineId);
+      if (openShippedQuantity(line).isZero()) throw returnStateInvalid();
       await tx.supplierReturnLine.updateMany({
         where: { id: line.id, tenant_id: row.tenant_id },
         data: { closed_reason: reason.trim() },
@@ -328,34 +332,7 @@ export class SupplierReturnService {
         line.source_location_id,
       );
     }
-    // Units kept open for a redelivery are accepted after all.
-    if (line.purchase_order_item_id && line.uncounted_quantity.gt(0)) {
-      const item = await tx.purchaseOrderItem.findFirst({
-        where: {
-          id: line.purchase_order_item_id,
-          tenant_id: scope.tenantId,
-        },
-        select: { quantity: true, quantity_received: true },
-      });
-      if (!item) return;
-      await tx.purchaseOrderItem.updateMany({
-        where: {
-          id: line.purchase_order_item_id,
-          tenant_id: scope.tenantId,
-        },
-        data: {
-          quantity_received: {
-            increment: Decimal.max(
-              Decimal.min(
-                line.uncounted_quantity,
-                item.quantity.sub(item.quantity_received),
-              ),
-              0,
-            ),
-          },
-        },
-      });
-    }
+    await acceptKeptOpenUnits(tx, scope, line, line.quantity);
   }
 
   private async bookResolution(
@@ -370,13 +347,14 @@ export class SupplierReturnService {
       reason: string;
     },
   ): Promise<void> {
-    if (!line.stocked || !line.catalog_item_id) return;
+    if (!line.catalog_item_id) return;
     const piece = {
       itemId: line.catalog_item_id,
       quantity: how.quantity,
       unitCost: line.unit_cost,
     };
-    if (how.shipped) {
+    // Never booked (fitted or wrong part): only taking it into stock moves anything.
+    if (how.shipped || !line.stocked) {
       // A scrapped shipment already left the stock.
       if (how.restock) {
         await this.stock.takeBack(
@@ -451,6 +429,12 @@ export class SupplierReturnService {
         ? await this.lastCost(tx, scope.tenantId, vendorId, item.id)
         : null,
       brandId: item?.brand_id,
+      receivedDay: item
+        ? await lastReceivedDay(tx, scope.tenantId, {
+            vendorId,
+            catalogItemId: item.id,
+          })
+        : null,
     };
   }
 
@@ -520,6 +504,33 @@ function lineText(
     throw returnInvalid('SUPPLIER_RETURN_QUANTITY_INVALID');
   }
   return { partNumber, description };
+}
+
+function assertResolvable(
+  row: ReturnRow,
+  line: ReturnLine,
+  how: {
+    reason: string;
+    shipped: boolean;
+    quantity: Decimal;
+    restock: boolean;
+  },
+): void {
+  if (!how.reason) throw returnInvalid('SUPPLIER_RETURN_REASON_REQUIRED');
+  const open =
+    row.status === SupplierReturnStatus.OPEN ||
+    row.status === SupplierReturnStatus.SENT;
+  if (!open) throw returnStateInvalid();
+  const available = how.shipped
+    ? openShippedQuantity(line)
+    : heldQuantity(line);
+  if (how.quantity.gt(available)) {
+    throw returnInvalid('SUPPLIER_RETURN_QUANTITY_INVALID');
+  }
+  // Without a catalog item there is nothing that could be booked into stock.
+  if (how.restock && !line.catalog_item_id) {
+    throw returnInvalid('SUPPLIER_RETURN_NOT_STOCKABLE');
+  }
 }
 
 function lineOf(row: ReturnRow, lineId: string): ReturnLine {

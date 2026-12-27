@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
@@ -40,10 +40,14 @@ async function sendJson<T>(path: string, body: unknown, method = 'POST'): Promis
   return response.json() as Promise<T>
 }
 
+/** Returns a page at a time, open ones first. */
 export function useSupplierReturns(openOnly: boolean) {
-  return useQuery<SupplierReturn[]>({
+  return useInfiniteQuery({
     queryKey: supplierReturnKeys.list(openOnly),
-    queryFn: () => readJson(`${API}?openOnly=${openOnly}`),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => readJson<Schemas['SupplierReturnListDto']>(`${API}?openOnly=${openOnly}&page=${pageParam}`),
+    getNextPageParam: (last) => (last.meta.hasMore ? last.meta.page + 1 : undefined),
+    select: ({ pages }) => pages.flatMap((page) => page.data),
   })
 }
 

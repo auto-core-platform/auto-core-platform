@@ -82,7 +82,7 @@ test('AUT-3298: WHEN an open return is opened from the list and approved in part
     lines: [createMockReturnLine({ quantity: 5, heldQuantity: 5, expectedAmount: 1900 })],
     expectedAmount: 1900,
   })
-  await mock(page, '/api/supplier-returns', [open])
+  await mock(page, '/api/supplier-returns', { data: [open], meta: { page: 1, hasMore: false } })
   await mock(page, `/api/supplier-returns/${open.id}`, open)
   await mock(page, `/api/supplier-returns/${open.id}/channel`, { method: 'EMAIL', portalUrl: null })
   await mock(page, '/api/vendors', createMockListResponse([vendor]))

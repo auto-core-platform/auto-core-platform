@@ -5,6 +5,7 @@ import {
   SupplierReturnSource,
 } from '@prisma/client';
 import { deliveryUnitCost } from '../purchase-receipt-cost.helpers.js';
+import { lastReceivedDay } from './supplier-return-received-day.js';
 import { returnInvalid } from './supplier-return.errors.js';
 import {
   SupplierReturnStockService,
@@ -105,8 +106,10 @@ export class SupplierReturnReceiptService {
       purchaseOrderId: context.orderId,
       purchaseReceiptId: context.receiptId,
       userId: context.userId,
-      receivedDay: context.receivedDay,
-      lines,
+      lines: lines.map((line) => ({
+        ...line,
+        receivedDay: context.receivedDay,
+      })),
     });
   }
 
@@ -119,7 +122,7 @@ export class SupplierReturnReceiptService {
     context: Omit<
       ReceiptContext,
       'receiptId' | 'receivedDay' | 'userId' | 'binId' | 'orderNumber'
-    >,
+    > & { receivedDay?: string },
     { itemId, quantity }: SendBackLine,
   ): Promise<void> {
     const item = await tx.purchaseOrderItem.findFirst({
@@ -152,6 +155,9 @@ export class SupplierReturnReceiptService {
         piece.locationId,
       );
     }
+    const receivedDay =
+      context.receivedDay ??
+      (await lastReceivedDay(tx, context.tenantId, { orderLineId: item.id }));
     await this.writer.create(tx, {
       tenantId: context.tenantId,
       siteId: context.siteId,
@@ -169,6 +175,7 @@ export class SupplierReturnReceiptService {
         brandId: item.catalog_item.brand_id,
         stocked: true,
         sourceLocationId: piece.locationId,
+        receivedDay,
       })),
     });
   }

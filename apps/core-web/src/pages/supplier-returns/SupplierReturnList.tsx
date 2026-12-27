@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
 import { useSupplierReturns, type SupplierReturn } from '@/api/supplier-returns'
+import { LoadMoreButton } from '@/components/list/LoadMoreButton'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -41,18 +42,22 @@ function ReturnRow({ record }: { record: SupplierReturn }) {
 
 function ReturnList({ openOnly }: { openOnly: boolean }) {
   const { t } = useTranslation('finance')
-  const { data, isLoading, isError } = useSupplierReturns(openOnly)
+  const { data, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage } = useSupplierReturns(openOnly)
   if (isLoading) return <PageLoader />
-  if (isError || !data) return <p role='alert' className='text-destructive'>{t('supplierReturns.loadFailed')}</p>
+  if (!data) return <p role='alert' className='text-destructive'>{t('supplierReturns.loadFailed')}</p>
   if (data.length === 0) return <p className='text-muted-foreground'>{t(openOnly ? 'supplierReturns.list.emptyOpen' : 'supplierReturns.list.empty')}</p>
   return (
-    <Card>
-      <CardContent className='py-0'>
-        <ul className='divide-y'>
-          {data.map((record) => <ReturnRow key={record.id} record={record} />)}
-        </ul>
-      </CardContent>
-    </Card>
+    <div className='space-y-3'>
+      <Card>
+        <CardContent className='py-0'>
+          <ul className='divide-y'>
+            {data.map((record) => <ReturnRow key={record.id} record={record} />)}
+          </ul>
+        </CardContent>
+      </Card>
+      {isError && <p role='alert' className='text-destructive'>{t('supplierReturns.loadFailed')}</p>}
+      {hasNextPage && <LoadMoreButton isLoading={isFetchingNextPage} onLoadMore={() => void fetchNextPage()} />}
+    </div>
   )
 }
 

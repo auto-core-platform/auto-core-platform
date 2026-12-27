@@ -119,9 +119,36 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
     return totals;
   };
 
-  const returns = async (query = '') =>
-    (await call('get', `/supplier-returns${query}`).expect(200))
-      .body as Return[];
+  const returnPage = async (query = '') =>
+    (await call('get', `/supplier-returns${query}`).expect(200)).body as {
+      data: Return[];
+      meta: { page: number; hasMore: boolean };
+    };
+  const returns = async (query = '') => (await returnPage(query)).data;
+  const orderStatus = async (poId: string) =>
+    (await db().purchaseOrder.findFirstOrThrow({ where: { id: poId } })).status;
+  const resolve = (id: string, body: object) =>
+    call('post', `/supplier-returns/${id}/resolve`).send({
+      reason: 'Refused',
+      ...body,
+    });
+  /** `quantity` units of a part received and then returned from stock. */
+  const stockReturn = async (quantity: number) => {
+    const po = await order(quantity);
+    await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({ items: [{ itemId: po.itemId, quantity }] })
+      .expect(201);
+    const created = (
+      await call('post', '/supplier-returns')
+        .send({
+          vendorId,
+          source: 'STOCK',
+          lines: [{ catalogItemId: po.catalogItemId, quantity }],
+        })
+        .expect(200)
+    ).body as Return;
+    return { po, created, lineId: created.lines[0].id };
+  };
   const returnFor = async (poId: string) => {
     const rows = await db().supplierReturn.findMany({
       where: { purchase_order_id: poId },
@@ -399,6 +426,267 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
 
     expect(await stockByType(po.catalogItemId)).toEqual({ bin: 4, blocked: 0 });
     expect(Number((await poItem(po.itemId)).quantity_received)).toBe(4);
+    expect(await orderStatus(po.poId)).toBe('COMPLETED');
+  });
+
+  it('WHEN a unit kept open is refused and restocked THEN the order line counts it and the order is done', async () => {
+    const po = await receiveDamaged(true);
+    const created = await returnFor(po.poId);
+    await send(created.id).expect(200);
+    expect(await orderStatus(po.poId)).toBe('PARTIAL');
+
+    await resolve(created.id, {
+      lineId: created.lines[0].id,
+      quantity: 1,
+      pool: 'SHIPPED',
+      disposition: 'RESTOCK',
+    }).expect(200);
+
+    expect(Number((await poItem(po.itemId)).quantity_received)).toBe(4);
+    expect(await orderStatus(po.poId)).toBe('COMPLETED');
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 4, blocked: 0 });
+  });
+
+  it('WHEN 3 of 5 are sent and settled without credit note THEN the 2 held units can still be scrapped', async () => {
+    const { po, created, lineId } = await stockReturn(5);
+    await call('post', `/supplier-returns/${created.id}/approval`)
+      .send({ lines: [{ lineId, approvedQuantity: 3 }] })
+      .expect(200);
+    await send(created.id).expect(200);
+
+    const closed = (
+      await call(
+        'post',
+        `/supplier-returns/${created.id}/lines/${lineId}/close`,
+      )
+        .send({ reason: 'Replacement delivered' })
+        .expect(200)
+    ).body as Return;
+
+    expect(closed.status).toBe('SENT');
+    expect(closed.lines[0]).toMatchObject({
+      heldQuantity: 2,
+      openShippedQuantity: 0,
+      settled: false,
+    });
+    const done = (
+      await resolve(created.id, {
+        lineId,
+        quantity: 2,
+        pool: 'HELD',
+        disposition: 'SCRAP',
+      }).expect(200)
+    ).body as Return;
+    expect(done.status).toBe('CLOSED');
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 0, blocked: 0 });
+  });
+
+  it('WHEN a fitted part is refused and taken back THEN it goes into stock', async () => {
+    const item = await part();
+    const created = (
+      await call('post', '/supplier-returns')
+        .send({
+          vendorId,
+          source: 'AFTER_INSTALLATION',
+          lines: [{ catalogItemId: item.id, quantity: 1, reason: 'DEFECT' }],
+        })
+        .expect(200)
+    ).body as Return;
+    await send(created.id).expect(200);
+    expect(await stockByType(item.id)).toEqual({});
+
+    await resolve(created.id, {
+      lineId: created.lines[0].id,
+      quantity: 1,
+      pool: 'SHIPPED',
+      disposition: 'RESTOCK',
+    }).expect(200);
+
+    expect(await stockByType(item.id)).toEqual({ bin: 1 });
+  });
+
+  it('WHEN a part without catalog entry is to be restocked THEN it is refused', async () => {
+    const created = (
+      await call('post', '/supplier-returns')
+        .send({
+          vendorId,
+          source: 'AFTER_INSTALLATION',
+          lines: [{ description: 'Unknown bracket', quantity: 1 }],
+        })
+        .expect(200)
+    ).body as Return;
+    expect(created.returnDeadline).toBeNull();
+
+    const response = await resolve(created.id, {
+      lineId: created.lines[0].id,
+      quantity: 1,
+      pool: 'HELD',
+      disposition: 'RESTOCK',
+    }).expect(422);
+
+    expect(response.body.code).toBe('SUPPLIER_RETURN_NOT_STOCKABLE');
+  });
+
+  it('WHEN the part arrived before the return window THEN the deadline is overdue', async () => {
+    await call('put', '/supplier-returns/rules')
+      .send({ vendorId, returnDays: 30, deductionPercent: 10 })
+      .expect(200);
+    const po = await order(1);
+    await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({
+        items: [{ itemId: po.itemId, quantity: 1 }],
+        receivedOn: '2025-01-10',
+      })
+      .expect(201);
+
+    const created = (
+      await call('post', '/supplier-returns')
+        .send({
+          vendorId,
+          source: 'STOCK',
+          lines: [{ catalogItemId: po.catalogItemId, quantity: 1 }],
+        })
+        .expect(200)
+    ).body as Return;
+
+    expect(created).toMatchObject({
+      returnDeadline: '2025-02-09',
+      deadlineState: 'OVERDUE',
+    });
+  });
+
+  it('WHEN one credit note covers two returns THEN each line is linked, up to the amount of the note', async () => {
+    const first = await stockReturn(1);
+    const second = await stockReturn(1);
+    const third = await stockReturn(1);
+    const note = await creditNote(180);
+    const link = (target: { created: Return; lineId: string }) =>
+      call('post', `/supplier-returns/${target.created.id}/credits`).send({
+        creditNoteId: note.id,
+        lines: [
+          {
+            lineId: target.lineId,
+            amount: 85.5,
+            differenceReason: 'Usual deduction',
+          },
+        ],
+      });
+    for (const target of [first, second, third]) {
+      await send(target.created.id).expect(200);
+    }
+
+    await link(first).expect(200);
+    await link(second).expect(200);
+    const refused = await link(third).expect(422);
+
+    expect(refused.body.code).toBe('SUPPLIER_RETURN_CREDIT_INVALID');
+    const linked = await db().supplierReturnCredit.findMany({
+      where: { vendor_credit_note_id: note.id },
+    });
+    expect(linked.map((row) => row.return_line_id).sort()).toEqual(
+      [first.lineId, second.lineId].sort(),
+    );
+  });
+
+  it('WHEN the brand is ordered by file THEN the return goes that way, else as the supplier default', async () => {
+    const brand = await db().brand.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Filebrand',
+        normalized_name: 'filebrand',
+      },
+    });
+    const vendor = await db().vendor.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'File vendor',
+        email: 'file@vendor.test',
+        own_customer_number: '0042',
+        supportedBrands: { connect: [{ id: brand.id }] },
+      },
+    });
+    const format = await call('post', '/order-setup/formats')
+      .send({
+        name: 'Return CSV',
+        spec: {
+          fileType: 'CSV',
+          delimiter: ';',
+          charset: 'windows-1252',
+          lineEnd: 'CRLF',
+          header: false,
+          wholeQuantities: true,
+          columns: [
+            { field: 'customerNumber' },
+            { field: 'partNumber' },
+            { field: 'quantity' },
+          ],
+        },
+      })
+      .expect(200);
+    const setting = (body: object) =>
+      call('put', `/order-setup/vendors/${vendor.id}/settings`)
+        .send({ orderTypes: [], ...body })
+        .expect(200);
+    await setting({ method: 'EMAIL' });
+    await setting({
+      method: 'FILE',
+      brandId: brand.id,
+      formatId: format.body.id,
+    });
+    const returnOf = async (brandId: number | null) => {
+      const item = await part();
+      await db().catalogItem.updateMany({
+        where: { id: item.id, tenant_id: tenant.tenantId },
+        data: { brand_id: brandId },
+      });
+      const created = await call('post', '/supplier-returns')
+        .send({
+          vendorId: vendor.id,
+          source: 'AFTER_INSTALLATION',
+          lines: [{ catalogItemId: item.id, quantity: 2 }],
+        })
+        .expect(200);
+      return { id: created.body.id as string, sku: item.sku };
+    };
+
+    const branded = await returnOf(brand.id);
+    const other = await returnOf(null);
+
+    const channel = async (id: string) =>
+      (await call('get', `/supplier-returns/${id}/channel`).expect(200)).body
+        .method as string;
+    expect(await channel(branded.id)).toBe('FILE');
+    expect(await channel(other.id)).toBe('EMAIL');
+    const file = await call('get', `/supplier-returns/${branded.id}/file`)
+      .expect(200)
+      .expect('Content-Type', /text\/plain/);
+    expect(file.text).toBe(`0042;${branded.sku};2\r\n`);
+  });
+
+  it('WHEN there are more returns than one page THEN open ones lead and the rest follows', async () => {
+    await db().supplierReturn.createMany({
+      data: Array.from({ length: 30 }, (_, index) => ({
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        vendor_id: vendorId,
+        return_number: `PAGE-${index}`,
+        source: 'STOCK' as const,
+        status: 'CLOSED' as const,
+        return_deadline: new Date('2025-01-01T00:00:00.000Z'),
+      })),
+    });
+    const open = (await stockReturn(1)).created;
+
+    const first = await returnPage();
+    const second = await returnPage('?page=2');
+
+    expect(first.meta).toEqual({ page: 1, hasMore: true });
+    expect(first.data).toHaveLength(25);
+    expect(first.data[0].status).toBe('OPEN');
+    expect(first.data.map((row) => row.id)).toContain(open.id);
+    expect(second.data.length).toBeGreaterThan(0);
+    const ids = [...first.data, ...second.data].map((row) => row.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('WHEN a cancelled counter order already arrived and is sent back THEN the goods are held on a return', async () => {

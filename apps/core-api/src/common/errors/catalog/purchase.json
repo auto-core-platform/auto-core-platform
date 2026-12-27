@@ -674,6 +674,11 @@
     "de": "Nicht genug freier Bestand für diese Rücksendung.",
     "public": true
   },
+  "SUPPLIER_RETURN_NOT_STOCKABLE": {
+    "en": "This part is not in the catalog, so it cannot go into stock.",
+    "de": "Ohne Katalogteil ist keine Lagerbuchung möglich.",
+    "public": true
+  },
   "SUPPLIER_RETURN_NOTHING_TO_SEND": {
     "en": "Nothing is approved for sending.",
     "de": "Keine Menge zum Versenden freigegeben.",

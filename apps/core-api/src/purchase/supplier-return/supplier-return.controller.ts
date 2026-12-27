@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  DefaultValuePipe,
   Delete,
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   Post,
   Put,
   Query,
@@ -31,6 +33,7 @@ import {
   SendSupplierReturnDto,
   SupplierReturnChannelDto,
   SupplierReturnDto,
+  SupplierReturnListDto,
   SupplierReturnRuleDto,
 } from '../dto/supplier-return.dto.js';
 import { SupplierReturnDispatchService } from './supplier-return-dispatch.service.js';
@@ -49,9 +52,13 @@ export class SupplierReturnController {
 
   @Get()
   @ApiQuery({ name: 'openOnly', required: false, schema: { type: 'boolean' } })
-  @ApiOkResponse({ type: [SupplierReturnDto] })
-  list(@Query('openOnly') openOnly?: string) {
-    return this.service.list(openOnly === 'true');
+  @ApiQuery({ name: 'page', required: false, schema: { type: 'integer' } })
+  @ApiOkResponse({ type: SupplierReturnListDto })
+  list(
+    @Query('openOnly') openOnly?: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page = 1,
+  ) {
+    return this.service.list(openOnly === 'true', Math.max(page, 1));
   }
 
   @Get('rules')

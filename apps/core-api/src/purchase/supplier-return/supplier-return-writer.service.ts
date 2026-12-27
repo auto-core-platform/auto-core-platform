@@ -25,6 +25,8 @@ export interface NewReturnLine {
   stocked: boolean;
   sourceLocationId?: string | null;
   uncountedQuantity?: Decimal;
+  /** The day the goods came in; the return window counts from it. Unknown: no deadline. */
+  receivedDay?: string | null;
 }
 
 export interface NewReturn {
@@ -37,8 +39,6 @@ export interface NewReturn {
   workshopOrderId?: string;
   note?: string;
   userId?: string | null;
-  /** The day the goods came in; the return window counts from here. */
-  receivedDay?: string;
   lines: NewReturnLine[];
 }
 
@@ -73,8 +73,10 @@ export class SupplierReturnWriterService {
         created_by_user_id: input.userId ?? null,
         return_deadline: returnDeadline(
           rules,
-          input.lines.map((line) => line.brandId ?? null),
-          input.receivedDay ?? today,
+          input.lines.map((line) => ({
+            brandId: line.brandId ?? null,
+            receivedDay: line.receivedDay ?? null,
+          })),
         ),
       },
       select: { id: true },

@@ -18966,6 +18966,8 @@ export interface components {
             openShippedQuantity: number;
             restockedQuantity: number;
             scrappedQuantity: number;
+            /** @description A catalog part: taking it back can book it into stock. */
+            restockable: boolean;
             unitCost: number | null;
             deductionPercent: number;
             expectedAmount: number | null;
@@ -18998,6 +19000,14 @@ export interface components {
             expectedAmount: number | null;
             creditedAmount: number;
             lines: components["schemas"]["SupplierReturnLineDto"][];
+        };
+        SupplierReturnPageMetaDto: {
+            page: number;
+            hasMore: boolean;
+        };
+        SupplierReturnListDto: {
+            data: components["schemas"]["SupplierReturnDto"][];
+            meta: components["schemas"]["SupplierReturnPageMetaDto"];
         };
         SupplierReturnRuleDto: {
             id: string;
@@ -41720,6 +41730,7 @@ export interface operations {
         parameters: {
             query?: {
                 openOnly?: boolean;
+                page?: number;
             };
             header?: never;
             path?: never;
@@ -41732,7 +41743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SupplierReturnDto"][];
+                    "application/json": components["schemas"]["SupplierReturnListDto"];
                 };
             };
         };

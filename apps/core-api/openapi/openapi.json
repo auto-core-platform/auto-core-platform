@@ -5057,6 +5057,14 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -5065,10 +5073,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SupplierReturnDto"
-                  }
+                  "$ref": "#/components/schemas/SupplierReturnListDto"
                 }
               }
             }
@@ -58187,6 +58192,10 @@
           "scrappedQuantity": {
             "type": "number"
           },
+          "restockable": {
+            "type": "boolean",
+            "description": "A catalog part: taking it back can book it into stock."
+          },
           "unitCost": {
             "type": "number",
             "nullable": true
@@ -58228,6 +58237,7 @@
           "openShippedQuantity",
           "restockedQuantity",
           "scrappedQuantity",
+          "restockable",
           "unitCost",
           "deductionPercent",
           "expectedAmount",
@@ -58349,6 +58359,39 @@
           "expectedAmount",
           "creditedAmount",
           "lines"
+        ]
+      },
+      "SupplierReturnPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "hasMore"
+        ]
+      },
+      "SupplierReturnListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierReturnDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SupplierReturnPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "SupplierReturnRuleDto": {

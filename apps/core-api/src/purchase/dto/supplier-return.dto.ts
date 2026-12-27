@@ -286,6 +286,10 @@ export class SupplierReturnLineDto {
   @ApiProperty() openShippedQuantity!: number;
   @ApiProperty() restockedQuantity!: number;
   @ApiProperty() scrappedQuantity!: number;
+  @ApiProperty({
+    description: 'A catalog part: taking it back can book it into stock.',
+  })
+  restockable!: boolean;
   @ApiProperty({ type: Number, nullable: true }) unitCost!: number | null;
   @ApiProperty() deductionPercent!: number;
   @ApiProperty({ type: Number, nullable: true })
@@ -336,4 +340,16 @@ export class SupplierReturnChannelDto {
   })
   method!: 'EMAIL' | 'FILE' | 'PORTAL';
   @ApiProperty({ type: String, nullable: true }) portalUrl!: string | null;
+}
+
+export class SupplierReturnPageMetaDto {
+  @ApiProperty() page!: number;
+  @ApiProperty() hasMore!: boolean;
+}
+
+export class SupplierReturnListDto {
+  @ApiProperty({ type: () => [SupplierReturnDto] })
+  data!: SupplierReturnDto[];
+  @ApiProperty({ type: () => SupplierReturnPageMetaDto })
+  meta!: SupplierReturnPageMetaDto;
 }

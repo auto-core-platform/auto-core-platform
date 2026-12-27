@@ -2,6 +2,8 @@ import { Prisma, SupplierReturnStatus } from '@prisma/client';
 import {
   creditFor,
   deadlineState,
+  heldQuantity,
+  openShippedQuantity,
   returnDeadline,
   ruleFor,
   shipQuantity,
@@ -59,10 +61,42 @@ describe('supplier return rules (AUT-3298)', () => {
     const rules = [rule(null, 30), rule(7, 14)];
     expect(ruleFor(rules, 7)?.return_days).toBe(14);
     expect(ruleFor(rules, 8)?.return_days).toBe(30);
+    const day = '2026-01-01';
+    const lines = [7, 8].map((brandId) => ({ brandId, receivedDay: day }));
+    expect(returnDeadline(rules, lines)?.toISOString().slice(0, 10)).toBe(
+      '2026-01-15',
+    );
+    expect(returnDeadline([], lines)).toBeNull();
+  });
+
+  it('counts each line from its own receipt, and sets nothing without one', () => {
+    const rules = [rule(null, 30)];
+    const older = { brandId: null, receivedDay: '2025-11-01' };
+    const newer = { brandId: null, receivedDay: '2026-01-01' };
+    const unknown = { brandId: null, receivedDay: null };
     expect(
-      returnDeadline(rules, [7, 8], '2026-01-01')?.toISOString().slice(0, 10),
-    ).toBe('2026-01-15');
-    expect(returnDeadline([], [7], '2026-01-01')).toBeNull();
+      returnDeadline(rules, [newer, older, unknown])
+        ?.toISOString()
+        .slice(0, 10),
+    ).toBe('2025-12-01');
+    expect(returnDeadline(rules, [unknown])).toBeNull();
+  });
+
+  it('keeps a line open while units are still here, also after its shipped part was closed', () => {
+    const closed = line({
+      shipped_quantity: d(3),
+      closed_reason: 'Replacement',
+    });
+    expect(openShippedQuantity(closed).toNumber()).toBe(0);
+    expect(heldQuantity(closed).toNumber()).toBe(2);
+    expect(statusAfterChange(SupplierReturnStatus.SENT, [closed])).toBe(
+      SupplierReturnStatus.SENT,
+    );
+    expect(
+      statusAfterChange(SupplierReturnStatus.SENT, [
+        { ...closed, scrapped_quantity: d(2) },
+      ]),
+    ).toBe(SupplierReturnStatus.CLOSED);
   });
 
   it('warns five days before the window closes, only while open', () => {

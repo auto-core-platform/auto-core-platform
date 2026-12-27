@@ -93,6 +93,7 @@ export function toReturnDto(
       openShippedQuantity: openShippedQuantity(line).toNumber(),
       restockedQuantity: line.restocked_quantity.toNumber(),
       scrappedQuantity: line.scrapped_quantity.toNumber(),
+      restockable: line.catalog_item_id !== null,
       unitCost: line.unit_cost?.toNumber() ?? null,
       deductionPercent: line.deduction_percent.toNumber(),
       expectedAmount: amounts[index]?.toNumber() ?? null,

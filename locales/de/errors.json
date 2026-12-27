@@ -1474,6 +1474,7 @@
     "SUPPLIER_RETURN_EMAIL_MISSING": "Der Lieferant hat keine gültige E-Mail-Adresse.",
     "SUPPLIER_RETURN_NOTHING_TO_SEND": "Keine Menge zum Versenden freigegeben.",
     "SUPPLIER_RETURN_NOT_FOUND": "Rücksendung nicht gefunden.",
+    "SUPPLIER_RETURN_NOT_STOCKABLE": "Ohne Katalogteil ist keine Lagerbuchung möglich.",
     "SUPPLIER_RETURN_PORTAL_REFERENCE_REQUIRED": "Bitte die Nummer aus dem Portal eingeben.",
     "SUPPLIER_RETURN_QUANTITY_INVALID": "Die Menge passt nicht.",
     "SUPPLIER_RETURN_REASON_REQUIRED": "Bitte den Grund angeben.",

@@ -14,7 +14,8 @@ export function ResolveDialog({ returnId, line, onClose }: { returnId: string; l
   const available: Record<Pool, number> = { HELD: line.heldQuantity, SHIPPED: line.openShippedQuantity }
   const pools = (['SHIPPED', 'HELD'] as const).filter((pool) => available[pool] > 0)
   const [pool, setPool] = useState<Pool>(pools[0] ?? 'HELD')
-  const [disposition, setDisposition] = useState<'RESTOCK' | 'SCRAP'>('RESTOCK')
+  const dispositions = line.restockable ? (['RESTOCK', 'SCRAP'] as const) : (['SCRAP'] as const)
+  const [disposition, setDisposition] = useState<'RESTOCK' | 'SCRAP'>(dispositions[0])
   const [quantity, setQuantity] = useState(String(available[pool]))
   const [reason, setReason] = useState('')
   const units = quantityWithin(quantity, available[pool])
@@ -44,7 +45,7 @@ export function ResolveDialog({ returnId, line, onClose }: { returnId: string; l
         id='resolve-disposition'
         label={t('supplierReturns.resolve.what')}
         value={disposition}
-        options={(['RESTOCK', 'SCRAP'] as const).map((value) => ({ value, label: t(`supplierReturns.resolve.disposition.${value}`) }))}
+        options={dispositions.map((value) => ({ value, label: t(`supplierReturns.resolve.disposition.${value}`) }))}
         onChange={(value) => setDisposition(value as 'RESTOCK' | 'SCRAP')}
       />
       <TextField id='resolve-quantity' inputMode='decimal' required label={t('supplierReturns.quantity')} value={quantity} onChange={setQuantity} />

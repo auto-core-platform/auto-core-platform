@@ -76,7 +76,8 @@ export function createSupplierReturnLineActions(t: TFunction<'finance'>) {
     kind: 'dialog',
     label: t('supplierReturns.detail.closeLine'),
     isAllowed: mayBook,
-    isEnabled: ({ line, status }) => status === 'SENT' && !line.settled,
+    // Closing settles the shipped units; what is still here is taken back or scrapped.
+    isEnabled: ({ line, status }) => status === 'SENT' && line.openShippedQuantity > 0,
     run: (_row, context) => context.close(),
   }
   return { resolve, close }

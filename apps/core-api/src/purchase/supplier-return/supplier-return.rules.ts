@@ -31,8 +31,9 @@ export function heldQuantity(line: LineAmounts): Decimal {
   return max0(line.quantity.sub(line.shipped_quantity).sub(resolvedHeld));
 }
 
-/** Shipped and still waiting for a credit note or a refusal. */
+/** Shipped and still waiting for a credit note or a refusal; nothing once settled without one. */
 export function openShippedQuantity(line: LineAmounts): Decimal {
+  if (line.closed_reason !== null) return ZERO;
   return max0(
     line.shipped_quantity
       .sub(line.refused_quantity)
@@ -40,8 +41,8 @@ export function openShippedQuantity(line: LineAmounts): Decimal {
   );
 }
 
+/** Units still here keep a line open, also after its shipped part was closed. */
 export function lineSettled(line: LineAmounts): boolean {
-  if (line.closed_reason !== null) return true;
   return heldQuantity(line).isZero() && openShippedQuantity(line).isZero();
 }
 
@@ -108,19 +109,19 @@ export function ruleFor(
   );
 }
 
-/** The shortest return window of the lines, counted from the day the goods came in. */
+/** The first return window of the lines to close, each counted from the day its goods came in. */
 export function returnDeadline(
   rules: ReturnRuleRow[],
-  brandIds: (number | null)[],
-  receivedDay: string,
+  lines: { brandId: number | null; receivedDay: string | null }[],
 ): Date | null {
-  const days = brandIds.flatMap(
-    (brandId) => ruleFor(rules, brandId)?.return_days ?? [],
-  );
-  if (days.length === 0) return null;
-  return new Date(
-    `${addIsoDays(receivedDay, Math.min(...days))}T00:00:00.000Z`,
-  );
+  const ends = lines.flatMap(({ brandId, receivedDay }) => {
+    const days = ruleFor(rules, brandId)?.return_days;
+    return days == null || receivedDay === null
+      ? []
+      : [addIsoDays(receivedDay, days)];
+  });
+  const first = ends.sort()[0];
+  return first === undefined ? null : new Date(`${first}T00:00:00.000Z`);
 }
 
 /** Days before the deadline from which the hint shows. */

@@ -480,7 +480,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     name: 'supplier returns list',
     path: A11Y_SMOKE_PATHS_BY_NAME['supplier returns list'],
     mock: async (page) => {
-      await mockApi(page, '/api/supplier-returns', [createMockSupplierReturn()]);
+      await mockApi(page, '/api/supplier-returns', { data: [createMockSupplierReturn()], meta: { page: 1, hasMore: false } });
     },
     ready: titleReady(financeDe.supplierReturns.list.title),
   },

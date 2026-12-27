@@ -11,6 +11,7 @@ import type { Vendor } from '@/api/types'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { ReturnRulesCard } from '@/pages/vendors/ReturnRulesCard'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { createMockReturnLine, createMockSupplierReturn } from '../../../e2e/utils/supplier-return-mocks'
 import SupplierReturnDetail from './SupplierReturnDetail'
@@ -53,8 +54,8 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const list = (data: returnApi.SupplierReturn[] | undefined, isError = false) => {
-  vi.mocked(returnApi.useSupplierReturns).mockReturnValue({ data, isError, isLoading: false } as never)
+const list = (data: returnApi.SupplierReturn[] | undefined, isError = false, more: { hasNextPage?: boolean; fetchNextPage?: () => void } = {}) => {
+  vi.mocked(returnApi.useSupplierReturns).mockReturnValue({ data, isError, isLoading: false, ...more } as never)
   render(<MemoryRouter><SupplierReturnList /></MemoryRouter>)
 }
 
@@ -98,6 +99,13 @@ describe('supplier return list (AUT-3298)', () => {
   it('WHEN loading fails THEN the error shows', () => {
     list(undefined, true)
     expect(screen.getByRole('alert')).toHaveTextContent(texts.loadFailed)
+  })
+
+  it('WHEN there are more returns THEN the next page is loaded on request', () => {
+    const fetchNextPage = vi.fn()
+    list([createMockSupplierReturn()], false, { hasNextPage: true, fetchNextPage })
+    click(deCommon.dataTable.infinite.loadMore)
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
   })
 
   it('WHEN the role may not receive goods THEN no new return is offered', () => {
@@ -181,6 +189,20 @@ describe('supplier return detail (AUT-3298)', () => {
     type(texts.reason, 'Ersatzlieferung')
     submit(texts.save)
     await vi.waitFor(() => expect(run).toHaveBeenCalledWith({ lineId: 'line-1', reason: 'Ersatzlieferung' }))
+  })
+
+  it('WHEN a part without catalog entry is refused THEN only scrapping is offered', () => {
+    detail({ ...sent(), lines: [createMockReturnLine({ ...sent().lines[0], restockable: false })] })
+    click(texts.detail.resolve)
+    const options = within(dialog().getByLabelText(texts.resolve.what)).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([texts.resolve.disposition.SCRAP])
+    expect(dialog().getByRole('button', { name: texts.resolve.scrap })).toBeInTheDocument()
+  })
+
+  it('WHEN the shipped units are settled and some are still here THEN only those can be resolved', () => {
+    detail({ status: 'SENT', lines: [createMockReturnLine({ quantity: 5, heldQuantity: 2, shippedQuantity: 3, openShippedQuantity: 0, closedReason: 'Ersatz' })] })
+    expect(screen.queryByRole('button', { name: texts.detail.closeLine })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: texts.detail.resolve })).toBeEnabled()
   })
 
   it('WHEN an open return is cancelled THEN it asks first', () => {

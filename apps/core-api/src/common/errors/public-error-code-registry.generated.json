@@ -6409,6 +6409,10 @@
       "public": true,
       "params": []
     },
+    "SUPPLIER_RETURN_NOT_STOCKABLE": {
+      "public": true,
+      "params": []
+    },
     "SUPPLIER_RETURN_PORTAL_REFERENCE_REQUIRED": {
       "public": true,
       "params": []

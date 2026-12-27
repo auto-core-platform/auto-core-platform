@@ -16,6 +16,7 @@ export function createMockReturnLine(overrides: Partial<Line> = {}): Line {
     openShippedQuantity: 0,
     restockedQuantity: 0,
     scrappedQuantity: 0,
+    restockable: true,
     unitCost: 400,
     deductionPercent: 5,
     expectedAmount: 380,
