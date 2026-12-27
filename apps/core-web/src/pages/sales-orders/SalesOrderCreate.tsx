@@ -89,10 +89,94 @@ export type SalesOrderLinePicks = {
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
+/** Marks a typed price or discount as the user's own. */
+type TypedOver = <T>(change: (value: T) => void) => (value: T) => void
+
+function DiscountCell({
+  form,
+  index,
+  typedOver,
+  error,
+}: {
+  form: UseFormReturn<SalesOrderForm>
+  index: number
+  typedOver: TypedOver
+  /** The message below the field, if the discount is not valid. */
+  error: ReactNode
+}) {
+  const { t } = useTranslation('sales')
+  const hasDiscount = String(form.watch(`items.${index}.line_discount_value`) ?? '').trim() !== ''
+  return (
+    <div role="cell" className={cn('group/discount order-1 col-span-3 min-w-0 line-table:pl-[7px] line-row:pl-0', LINE_DISCOUNT_BELOW)}>
+      <CardLabel htmlFor={`line-${index}-discount`} className={LINE_DISCOUNT_LABEL}>{t('orders.create.columns.discount')}</CardLabel>
+      <div className="flex gap-1 line-table:w-40 line-quiet:w-24 line-row:w-auto line-row:line-quiet:w-auto line-row:gap-0.5">
+        <FormField
+          control={form.control}
+          name={`items.${index}.line_discount_value`}
+          render={({ field }) => (
+            <div className="w-full min-w-0">
+              <LineDecimalInput
+                {...field}
+                kind="price"
+                optional
+                placeholder="–"
+                value={field.value}
+                onValueChange={typedOver(field.onChange)}
+                id={`line-${index}-discount`}
+                className={cn(LINE_FIELD, LINE_NUMBER, 'min-w-0')}
+                aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
+                aria-invalid={Boolean(error)}
+              />
+            </div>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name={`items.${index}.line_discount_type`}
+          render={({ field }) => (
+            <select
+              className={cn(
+                mobileNativeSelectClass,
+                LINE_FIELD,
+                'line-table:w-14 line-table:shrink-0 line-quiet:w-7 line-quiet:appearance-none line-quiet:px-0 line-quiet:text-center',
+                // Without a discount the cell reads "–"; the kind appears with the pointer or the focus.
+                !hasDiscount && 'line-quiet:opacity-0 line-quiet:group-hover/discount:opacity-100 line-quiet:group-focus-within/discount:opacity-100',
+              )}
+              value={field.value ?? 'PERCENTAGE'}
+              onChange={typedOver(field.onChange)}
+              aria-label={t('orders.create.discountTypeAria', { index: index + 1 })}
+            >
+              <option value="PERCENTAGE">{t('orders.create.discountType.PERCENTAGE')}</option>
+              <option value="FLAT_AMOUNT">{t('orders.create.discountType.FLAT_AMOUNT')}</option>
+            </select>
+          )}
+        />
+      </div>
+      {error}
+    </div>
+  )
+}
+
+function EditablePickedCell({ form, index, picks }: { form: UseFormReturn<SalesOrderForm>; index: number; picks: SalesOrderLinePicks }) {
+  const line = form.watch(`items.${index}`)
+  const item = picks.storedItems[line.order_item_id ?? '']
+  return (
+    <LinePickedCell
+      item={item}
+      quantity={Number(line.quantity) || 0}
+      hasPart={Boolean(line.catalog_item_id || item?.catalog_item)}
+      className={LINE_TEXT}
+      onReleaseLine={picks.onReleaseLine}
+      onPickLine={picks.onPickLine}
+    />
+  )
+}
+
 function LineRow({
   form,
   index,
   removal,
+  columns,
   picks,
   allowedRates,
   stock,
@@ -104,6 +188,8 @@ function LineRow({
   form: UseFormReturn<SalesOrderForm>
   index: number
   removal: SalesOrderLineRemoval & { lineKey: string }
+  /** Column tracks, the same as in the header row. */
+  columns: string
   picks?: SalesOrderLinePicks
   allowedRates: readonly number[]
   /** Stock of the picked part against all lines of it; unset for free-text lines. */
@@ -133,7 +219,6 @@ function LineRow({
   const fieldLabel = (column: 'description' | 'qty' | 'price') =>
     t('orders.create.fieldAria', { field: t(`orders.create.columns.${column}`), label })
   const lineTotal = lineNetAmount(form.watch(`items.${index}`))
-  const hasDiscount = String(form.watch(`items.${index}.line_discount_value`) ?? '').trim() !== ''
   /** A typed price or discount is the user's own: the server keeps it instead of pricing the line. */
   const typedOver =
     <T,>(change: (value: T) => void) =>
@@ -142,13 +227,11 @@ function LineRow({
       if (form.getValues(`items.${index}.price_source`)) form.setValue(`items.${index}.price_source`, 'MANUAL')
       change(value)
     }
-  const showPicked = Boolean(picks?.showPicked)
-  const storedId = form.watch(`items.${index}.order_item_id`)
   const unitLabel = useUnitLabel()
   const unit = part ? unitLabel(part.unit) : ''
 
   return (
-    <div role="row" className={cn(LINE_ROW, showPicked ? LINE_COLUMNS.editablePicked : LINE_COLUMNS.editable)}>
+    <div role="row" className={cn(LINE_ROW, columns)}>
       <span role="cell" className={cn('col-span-2 row-start-1 font-medium text-muted-foreground line-table:col-span-1 line-table:row-start-auto line-table:justify-center line-table:font-normal', LINE_TEXT)}>
         {index + 1}
       </span>
@@ -205,63 +288,8 @@ function LineRow({
           )}
         />
       </div>
-      <div role="cell" className={cn('group/discount order-1 col-span-3 min-w-0 line-table:pl-[7px] line-row:pl-0', LINE_DISCOUNT_BELOW)}>
-        <CardLabel htmlFor={`${id}-discount`} className={LINE_DISCOUNT_LABEL}>{t('orders.create.columns.discount')}</CardLabel>
-        <div className="flex gap-1 line-table:w-40 line-quiet:w-24 line-row:w-auto line-row:line-quiet:w-auto line-row:gap-0.5">
-          <FormField
-            control={form.control}
-            name={`items.${index}.line_discount_value`}
-            render={({ field }) => (
-              <div className="w-full min-w-0">
-                <LineDecimalInput
-                  {...field}
-                  kind="price"
-                  optional
-                  placeholder="–"
-                  value={field.value}
-                  onValueChange={typedOver(field.onChange)}
-                  id={`${id}-discount`}
-                  className={cn(LINE_FIELD, LINE_NUMBER, 'min-w-0')}
-                  aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
-                  aria-invalid={Boolean(errors.discount)}
-                />
-              </div>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`items.${index}.line_discount_type`}
-            render={({ field }) => (
-              <select
-                className={cn(
-                  mobileNativeSelectClass,
-                  LINE_FIELD,
-                  'line-table:w-14 line-table:shrink-0 line-quiet:w-7 line-quiet:appearance-none line-quiet:px-0 line-quiet:text-center',
-                  // Without a discount the cell reads "–"; the kind appears with the pointer or the focus.
-                  !hasDiscount && 'line-quiet:opacity-0 line-quiet:group-hover/discount:opacity-100 line-quiet:group-focus-within/discount:opacity-100',
-                )}
-                value={field.value ?? 'PERCENTAGE'}
-                onChange={typedOver(field.onChange)}
-                aria-label={t('orders.create.discountTypeAria', { index: index + 1 })}
-              >
-                <option value="PERCENTAGE">{t('orders.create.discountType.PERCENTAGE')}</option>
-                <option value="FLAT_AMOUNT">{t('orders.create.discountType.FLAT_AMOUNT')}</option>
-              </select>
-            )}
-          />
-        </div>
-        {fieldError('discount')}
-      </div>
-      {picks && showPicked && (
-        <LinePickedCell
-          item={picks.storedItems[storedId ?? '']}
-          quantity={Number(form.watch(`items.${index}.quantity`)) || 0}
-          hasPart={Boolean(form.watch(`items.${index}.catalog_item_id`) || picks.storedItems[storedId ?? '']?.catalog_item)}
-          className={LINE_TEXT}
-          onReleaseLine={picks.onReleaseLine}
-          onPickLine={picks.onPickLine}
-        />
-      )}
+      <DiscountCell form={form} index={index} typedOver={typedOver} error={fieldError('discount')} />
+      {picks?.showPicked && <EditablePickedCell form={form} index={index} picks={picks} />}
       <div role="cell" className="min-w-0">
         <FormField
           control={form.control}
@@ -347,6 +375,13 @@ function linePriceProps(
   return { priceNote, priceWarning: linePriceWarning(line, checkedLines, priceNote.belowCost) }
 }
 
+function tableLayout(picks: SalesOrderLinePicks | undefined) {
+  const showPicked = Boolean(picks?.showPicked)
+  // A stored order reads like the invoice; a new one keeps its frames, everything there is still to be filled in.
+  const quiet = picks ? '' : undefined
+  return { showPicked, quiet, columns: showPicked ? LINE_COLUMNS.editablePicked : LINE_COLUMNS.editable }
+}
+
 /** Line items of the new sales order: part search, editable rows and the running total. */
 export function SalesOrderLinesCard({
   form,
@@ -392,6 +427,7 @@ export function SalesOrderLinesCard({
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
 
   const prices = usePartLinePrices(form)
+  const { showPicked, quiet, columns } = tableLayout(picks)
 
   const { partSearch, addPart, openNext, parts, stocks } = useCounterEntry({
     form,
@@ -425,13 +461,8 @@ export function SalesOrderLinesCard({
         </div>
       </CardHeader>
       <CardContent className="@container p-0">
-        {/* A stored order reads like the invoice; a new one keeps its frames, everything there is still to be filled in. */}
-        <div role="table" aria-label={t('orders.create.tableAria')} data-quiet-lines={picks ? '' : undefined}>
-          <LineHeaderRow
-            columns={picks?.showPicked ? LINE_COLUMNS.editablePicked : LINE_COLUMNS.editable}
-            picked={Boolean(picks?.showPicked)}
-            editable
-          />
+        <div role="table" aria-label={t('orders.create.tableAria')} data-quiet-lines={quiet}>
+          <LineHeaderRow columns={columns} picked={showPicked} editable />
           {fields.length === 0 ? (
             <div role="row">
               <div role="cell" className="py-8 text-center text-muted-foreground">
@@ -445,6 +476,7 @@ export function SalesOrderLinesCard({
                 form={form}
                 index={index}
                 removal={{ ...removal, lineKey: item.id }}
+                columns={columns}
                 picks={picks}
                 allowedRates={allowedRates}
                 stock={stocks.get(item.catalog_item_id ?? '')}
