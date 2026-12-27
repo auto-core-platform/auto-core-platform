@@ -37833,6 +37833,8 @@ export interface components {
             bayName: string | null;
             slotStartAt: string;
             slotEndAt: string;
+            /** @description Work length of the reserved window in minutes, without the break it runs over. */
+            workMinutes: number;
             holdExpiresAt: string;
             /** @enum {string} */
             customerStatus: "MATCHED" | "CANDIDATES" | "NEW";

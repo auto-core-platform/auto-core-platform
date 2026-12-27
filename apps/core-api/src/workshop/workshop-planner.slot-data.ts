@@ -13,6 +13,7 @@ import { formatLocalDate } from './workshop-planner.time.js';
 import {
   breakWindow,
   workEnd,
+  workMinutes,
   type PlannerRange,
 } from './workshop-planner.window.js';
 import type { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -31,6 +32,28 @@ export function roundUpToSlotGrid(
   return Math.ceil(durationMinutes / slotMinutes) * slotMinutes;
 }
 
+type SiteCalendar = Pick<
+  FindWorkshopSlotsInput,
+  'timeZone' | 'holidays' | 'openingHours'
+>;
+
+function pauseOfDay(start: Date, calendar: SiteCalendar) {
+  const isoDate = formatLocalDate(start, calendar.timeZone);
+  return breakWindow(
+    calendar.timeZone,
+    isoDate,
+    effectiveHours(isoDate, calendar.holidays, calendar.openingHours),
+  );
+}
+
+/** Work length of a booked window by the site calendar: the break it runs over does not count (AUT-3440). */
+export function appointmentWorkMinutes(
+  window: { start: Date; end: Date },
+  calendar: SiteCalendar,
+): number {
+  return workMinutes(window, pauseOfDay(window.start, calendar));
+}
+
 /**
  * End of `durationMinutes` of work from `start` by the site calendar; later than start plus duration when the work
  * runs over the break (AUT-3440). Null when the start lies in the break.
@@ -38,18 +61,9 @@ export function roundUpToSlotGrid(
 export function appointmentEnd(
   start: Date,
   durationMinutes: number,
-  calendar: Pick<
-    FindWorkshopSlotsInput,
-    'timeZone' | 'holidays' | 'openingHours'
-  >,
+  calendar: SiteCalendar,
 ): Date | null {
-  const isoDate = formatLocalDate(start, calendar.timeZone);
-  const pause = breakWindow(
-    calendar.timeZone,
-    isoDate,
-    effectiveHours(isoDate, calendar.holidays, calendar.openingHours),
-  );
-  return workEnd(start, durationMinutes, pause);
+  return workEnd(start, durationMinutes, pauseOfDay(start, calendar));
 }
 
 /**

@@ -19,7 +19,7 @@ import {
 } from '../workshop/workshop-planner.time.js';
 import {
   breakWindow,
-  type TimeWindow,
+  workMinutes,
 } from '../workshop/workshop-planner.window.js';
 import {
   MAX_HOLDS_PER_PERSON,
@@ -178,19 +178,6 @@ function bookableMinutesOfDay(rules: OnlineDayRules, isoDate: string): number {
   return Math.max(0, perBay) * rules.activeBayCount;
 }
 
-/** Length of a booking without the break it runs over (AUT-3440). */
-function workMinutes(row: DayBooking, pause: TimeWindow | null): number {
-  const { scheduled_start_at: start, scheduled_end_at: end } = row;
-  if (!start || !end) {
-    return 0;
-  }
-  const paused = pause
-    ? Math.min(end.getTime(), pause.end.getTime()) -
-      Math.max(start.getTime(), pause.start.getTime())
-    : 0;
-  return (end.getTime() - start.getTime() - Math.max(0, paused)) / 60_000;
-}
-
 /**
  * ADR-0041 §6.2 and §6.5: does this local day take one more online booking of this duration? The single source for
  * the public slot list and the booking check (AUT-3432).
@@ -209,7 +196,14 @@ function dayHasOnlineRoom(
     effectiveHours(isoDate, rules.holidays, rules.openingHours),
   );
   const usedMinutes = sameDay.reduce(
-    (sum, row) => sum + workMinutes(row, pause),
+    (sum, row) =>
+      row.scheduled_start_at && row.scheduled_end_at
+        ? sum +
+          workMinutes(
+            { start: row.scheduled_start_at, end: row.scheduled_end_at },
+            pause,
+          )
+        : sum,
     0,
   );
   return (

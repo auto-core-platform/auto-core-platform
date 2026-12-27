@@ -163,6 +163,20 @@ export function workEnd(
     : new Date(end.getTime() + pause.end.getTime() - pause.start.getTime());
 }
 
+/** Minutes of `span` without the day's break (AUT-3440): the work length of a window that runs over it. */
+export function workMinutes(
+  span: TimeWindow,
+  pause: TimeWindow | null,
+): number {
+  const paused = pause
+    ? Math.min(span.end.getTime(), pause.end.getTime()) -
+      Math.max(span.start.getTime(), pause.start.getTime())
+    : 0;
+  return (
+    (span.end.getTime() - span.start.getTime() - Math.max(0, paused)) / 60_000
+  );
+}
+
 /** The parts of `span` inside the day's opening hours, without the break; none on a closed day. */
 export function openSegments(
   timeZone: string,

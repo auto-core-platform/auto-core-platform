@@ -8,8 +8,11 @@ export function withSlot(selection: AcceptBookingRequestPayload, slot: Reschedul
   return slot ? { ...selection, bayId: slot.bayId, scheduledStartAt: slot.startAt, scheduledEndAt: slot.endAt } : selection
 }
 
-/** The reserved length in hours as typed text ("1", "1,5"), the default duration of the slot search. */
-export function requestDurationHours(request: Pick<BookingRequestItem, 'slotStartAt' | 'slotEndAt'>): string {
-  const hours = (Date.parse(request.slotEndAt) - Date.parse(request.slotStartAt)) / 3_600_000
+/**
+ * The reserved work length in hours as typed text ("1", "1,5"), the default duration of the slot search. The server
+ * leaves out the break the window runs over; the search adds it again (AUT-3440).
+ */
+export function requestDurationHours(request: Pick<BookingRequestItem, 'workMinutes'>): string {
+  const hours = request.workMinutes / 60
   return String(Math.round(hours * 100) / 100).replace('.', ',')
 }
