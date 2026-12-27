@@ -25,6 +25,7 @@ export const CUSTOMER_MERGE_FIELD_GROUPS = {
     'payment_terms_text',
     'payment_mode',
     'credit_limit',
+    'parts_discount_percent',
   ],
   language: ['preferred_language'],
 } as const satisfies Record<string, readonly (keyof Customer)[]>;

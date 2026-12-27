@@ -1,4 +1,19 @@
 {
+  "TRADE_IN_ALLOWANCE_INVALID": {
+    "en": "The trade-in allowance must be greater than zero and not above the sale price.",
+    "de": "Die Anrechnung der Inzahlungnahme muss größer als 0 sein und darf den Verkaufspreis nicht übersteigen.",
+    "public": true
+  },
+  "TRADE_IN_FIRST_REGISTRATION_INVALID": {
+    "en": "The first registration of the trade-in cannot be in the future.",
+    "de": "Die Erstzulassung der Inzahlungnahme darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "TRADE_IN_VIN_IS_SOLD_VEHICLE": {
+    "en": "The trade-in cannot be the vehicle being sold.",
+    "de": "Das Fahrzeug der Inzahlungnahme darf nicht das verkaufte Fahrzeug sein.",
+    "public": true
+  },
   "GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED": {
     "en": "First registration date is required for shortening.",
     "de": "Für die Verkürzung ist das Datum der Erstzulassung erforderlich.",

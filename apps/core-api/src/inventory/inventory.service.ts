@@ -50,7 +50,7 @@ import {
   type CatalogItemWithStocksAndBrand,
 } from './inventory-item.transform.js';
 import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
-import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
+import { findStockAtOtherCompanySites } from './inventory-other-sites.js';
 import { findStockAtSite } from './inventory-site-stock.js';
 import { withSalesHolds } from './inventory-sales-holds.js';
 import {
@@ -828,14 +828,13 @@ export class InventoryService {
     }));
   }
 
-  /** Stock of one item at the user's other member sites (display only, tenant-scoped, no staging/transit). */
+  /** Stock of one item at the other sites of the same company (display only, tenant-scoped, sums only). */
   async findStockAtOtherSites(id: string) {
     const { tenantId, siteId } = await this.getInventoryContext();
     await this.requireCatalogItem(id, tenantId);
-    return findStockAtOtherMemberSites(this.prisma, this.atpService, {
+    return findStockAtOtherCompanySites(this.prisma, this.atpService, {
       tenantId,
       activeSiteId: siteId,
-      firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
       itemId: id,
     });
   }

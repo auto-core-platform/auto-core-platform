@@ -37,6 +37,7 @@ import {
   loadSaleDeposit,
 } from './vehicle-sale-deposit-settlement.js';
 import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
+import { loadSaleDocumentLanguage } from './vehicle-sale-invoice-texts.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 
 type Draft = Awaited<ReturnType<typeof findSaleForFinalize>>;
@@ -70,6 +71,7 @@ async function draftInvoice(
     invoiceDate,
     dueDate,
     figures,
+    language: await loadSaleDocumentLanguage(tx, tenantId, sale.customer),
     salePrice: sale.sale_price,
     groups: await loadDefaultRevenueGroups(tx, tenantId),
     lines: await findSaleLines(tx, tenantId, sale.id),

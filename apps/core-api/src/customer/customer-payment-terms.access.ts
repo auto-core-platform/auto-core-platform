@@ -6,6 +6,7 @@ type PaymentTerms = {
   payment_terms_text?: string | null;
   payment_mode?: string | null;
   credit_limit?: unknown;
+  parts_discount_percent?: unknown;
 };
 
 const daysOf = (terms: PaymentTerms) => terms.payment_terms_days ?? null;
@@ -19,6 +20,8 @@ const limitOf = (terms: PaymentTerms) =>
   terms.credit_limit === null || terms.credit_limit === undefined
     ? null
     : Number(terms.credit_limit);
+const discountOf = (terms: PaymentTerms) =>
+  Number(terms.parts_discount_percent ?? 0);
 const textOf = (terms: PaymentTerms) =>
   terms.payment_terms_text?.trim() || null;
 
@@ -39,6 +42,7 @@ export function withoutUnpermittedPaymentTerms<T extends PaymentTerms>(
   delete rest.payment_terms_text;
   delete rest.payment_mode;
   delete rest.credit_limit;
+  delete rest.parts_discount_percent;
   return rest;
 }
 
@@ -76,11 +80,22 @@ export function assertCanChangeCustomerPaymentTerms(
     write.payment_mode !== undefined && modeOf(write) !== modeOf(stored);
   const changesLimit =
     write.credit_limit !== undefined && limitOf(write) !== limitOf(stored);
-  if (!changesDays && !changesText && !changesMode && !changesLimit) return;
+  const changesDiscount =
+    write.parts_discount_percent !== undefined &&
+    discountOf(write) !== discountOf(stored);
+  const changes = [
+    changesDays,
+    changesText,
+    changesMode,
+    changesLimit,
+    changesDiscount,
+  ];
+  if (!changes.includes(true)) return;
   if (!canChangeCustomerPaymentTerms(role)) {
     throw new ForbiddenException({
       code: 'CUSTOMER_PAYMENT_TERMS_FORBIDDEN',
-      message: 'Only accounting or administrators can change payment terms.',
+      message:
+        'Only accounting or administrators can change payment terms and discounts.',
     });
   }
 }

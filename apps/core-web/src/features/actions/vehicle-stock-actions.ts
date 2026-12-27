@@ -83,6 +83,8 @@ export type VehicleSaleActionRecord = {
   internalOrderOpen?: boolean
   /** The draft has no contract date; it is required before invoicing (AUT-3582). */
   contractDateMissing?: boolean
+  /** The trade-in on the form is incomplete or invalid (AUT-3584). */
+  tradeInBlocked?: boolean
 }
 
 export type VehicleSaleActionContext = {
@@ -344,6 +346,7 @@ function hasInvoiceBlocker(record: VehicleSaleActionRecord): boolean {
     record.vehicleOnLoan,
     record.internalOrderOpen,
     record.contractDateMissing,
+    record.tradeInBlocked,
   ].some(Boolean)
 }
 

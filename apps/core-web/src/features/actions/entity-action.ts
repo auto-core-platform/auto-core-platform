@@ -697,6 +697,7 @@ export const ENTITY_ACTION_IDS = {
   salesOrderFinishCreate: 'salesOrder.finishCreate',
   salesOrderRemoveLine: 'salesOrder.removeLine',
   salesOrderRetrySave: 'salesOrder.retrySave',
+  salesOrderDiscountAll: 'salesOrder.discountAllLines',
   salesOrderSaveOwnChanges: 'salesOrder.saveOwnChanges',
   agentProposalApprove: 'agentProposal.approve',
   agentProposalReject: 'agentProposal.reject',

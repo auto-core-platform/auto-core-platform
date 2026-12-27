@@ -829,6 +829,48 @@
     "no": "No"
   },
   "auditFieldByEntity": {
+    "marginrule": {
+      "name": "Name",
+      "priority": "Priority",
+      "brand_id": "Brand",
+      "revenue_group_id": "Revenue group",
+      "cost_min": "Cost from",
+      "cost_max": "Cost to",
+      "markup_percent": "Markup (%)",
+      "use_supplier_rrp": "Supplier RRP",
+      "rounding": "Rounding",
+      "is_active": "Active"
+    },
+    "revenuegroup": {
+      "name": "Name",
+      "tax_rate": "Tax rate (%)",
+      "account_number": "Account",
+      "is_default": "Default",
+      "is_active": "Active"
+    },
+    "laborcategory": {
+      "name": "Name",
+      "description": "Description",
+      "sort_order": "Order",
+      "parent_id": "Parent",
+      "default_hourly_rate": "Hourly rate",
+      "default_internal_cost_rate": "Internal cost rate",
+      "is_active": "Active"
+    },
+    "legalentityaccountingprofile": {
+      "version": "Version",
+      "is_enabled": "Active",
+      "profile_code": "Profile",
+      "format_version": "Format version",
+      "chart": "Chart of accounts",
+      "account_length": "Account length",
+      "advisor_number": "Advisor number",
+      "client_number": "Client number",
+      "fiscal_year_start_month": "Fiscal year start",
+      "default_debtor_account": "Debtor control account",
+      "serializer_params": "Export parameters",
+      "mapping_rules": "Account mapping"
+    },
     "customer": {
       "type": "Customer type"
     },
@@ -924,6 +966,12 @@
     "DIRECTION": "Debit/credit"
   },
   "auditValueByField": {
+    "rounding": {
+      "NONE": "No rounding",
+      "ROUND_90": "To .90",
+      "ROUND_99": "To .99",
+      "WHOLE_EURO": "Whole euro"
+    },
     "moved_to_cost_bearer": {
       "GOODWILL": "Goodwill",
       "INTERNAL": "Internal"

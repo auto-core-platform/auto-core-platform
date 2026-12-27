@@ -20,7 +20,7 @@ export function isAboveWalkInLimit(items: SalesOrderForm['items'], limitGross: s
  */
 export function useWalkInSaleDraft(
   items: SalesOrderForm['items'],
-  choose: (customer: Customer | null) => void,
+  choose: (customer: Customer | null, onCancel?: () => void) => void,
 ) {
   const { t } = useTranslation('sales')
   const { mutateAsync, isPending } = useWalkInSale()
@@ -30,7 +30,7 @@ export function useWalkInSaleDraft(
     try {
       const next = await mutateAsync()
       setSale(next)
-      choose(next.customer)
+      choose(next.customer, () => setSale(null))
     } catch (error) {
       toast.error(getPermissionAwareErrorMessage(error, t('orders.walkIn.failed')))
     }

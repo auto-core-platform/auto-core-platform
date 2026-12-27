@@ -236,7 +236,7 @@ describe('Vehicle stock trading (e2e)', () => {
           total_gross: '12000.00',
           items: [
             {
-              description: `2018 Volkswagen Golf VIN ${vin(
+              description: `Volkswagen Golf, Baujahr 2018, FIN ${vin(
                 hasConfirmedProfile ? 'SALE02' : 'SALE01',
               )}`,
               quantity: '1',

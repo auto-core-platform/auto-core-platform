@@ -62,6 +62,7 @@ import { useSalesQuoteDraft } from './useSalesQuoteDraft'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { useSalesOrderRecipient } from './useSalesOrderRecipient'
 import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
+import { SalesOrderBulkDiscount } from './SalesOrderBulkDiscount'
 
 // Two table tiers: the discount takes a second row first, and joins the line from the wider one.
 const LINE_COLUMNS =
@@ -493,6 +494,7 @@ export function SalesOrderLinesCard({
             ))
           )}
         </div>
+        <SalesOrderBulkDiscount form={form} />
         <StickyTotals>
           <DiscountSummary items={items} />
           <OrderTotalsFooter summary={summary} />
@@ -521,9 +523,9 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
   }
 }
 
-/** After the customer comes the part search; a blocked customer is dealt with first. */
-function startPartSearch(customer: Customer, partSearch: PartSearchHandle | null): boolean {
-  if (customer.block_level === 'ALL') return false
+/** After the customer comes the part search; a blocked customer and the discount question (AUT-3381) come first. */
+function startPartSearch(customer: Customer, isAskingDiscounts: () => boolean, partSearch: PartSearchHandle | null): boolean {
+  if (customer.block_level === 'ALL' || isAskingDiscounts()) return false
   partSearch?.start()
   return true
 }
@@ -580,8 +582,8 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
-  const recipient = useSalesOrderRecipient(form, hold, preselectedCustomer, setSelectedCustomer)
-  const { chooseCustomer, walkIn } = recipient
+  const recipient = useSalesOrderRecipient(form, hold, selectedCustomer, setSelectedCustomer, preselectedCustomer)
+  const { chooseCustomer, discountDialog, isAskingDiscounts, walkIn } = recipient
   const doneReason = quote.doneReasonAfter(recipient.doneReason)
 
   const finishAction = useSalesOrderFinishAction(() => {
@@ -620,7 +622,7 @@ export default function SalesOrderCreate() {
                 block={block}
                 payerBlock={payer.block}
                 customerFieldRef={customerFieldRef}
-                onCustomerSelected={(customer) => startPartSearch(customer, partSearch.current)}
+                onCustomerSelected={(customer) => startPartSearch(customer, isAskingDiscounts, partSearch.current)}
               />
               <SalesQuoteValidityField form={form} quote={quote} />
               <div>
@@ -642,6 +644,7 @@ export default function SalesOrderCreate() {
           </Card>
 
           <SalesOrderLinesCard form={form} lines={lines} checkedLines={savedLines} searchRef={partSearch} />
+          {discountDialog}
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>

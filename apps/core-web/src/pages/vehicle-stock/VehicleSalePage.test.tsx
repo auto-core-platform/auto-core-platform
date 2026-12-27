@@ -815,7 +815,7 @@ describe('VehicleSalePage trade-in', () => {
     fireEvent.change(screen.getByLabelText(ti.model), { target: { value: 'Octavia' } })
     fireEvent.change(screen.getByLabelText(ti.year), { target: { value: '2016' } })
 
-    expect(screen.getByText('The allowance cannot exceed the sale price.')).toBeInTheDocument()
+    expect(screen.getByText(ti.validation.allowanceAbovePrice)).toBeInTheDocument()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(750)
     })
@@ -939,20 +939,32 @@ describe('VehicleSalePage trade-in', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
   })
 
-  it('stops the invoice with the reason when the trade-in on the form is incomplete', async () => {
+  it('AUT-3584: blocks issuing with the reason while the trade-in on the form is incomplete', () => {
     renderSalePage()
+    const issue = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
+    expect(issue).toBeEnabled()
 
     fireEvent.change(screen.getByLabelText(ti.allowanceLabel), { target: { value: '5000' } })
 
-    openFinalizeConfirm()
-    await act(async () => {
-      confirmFinalize()
-      await vi.advanceTimersByTimeAsync(0)
-    })
+    expect(issue).toBeDisabled()
+    expect(issue).toHaveAccessibleDescription(ti.finalizeBlocked)
+    fireEvent.change(screen.getByLabelText(ti.allowanceLabel), { target: { value: '' } })
+    expect(issue).toBeEnabled()
+    expect(screen.queryByText(ti.finalizeBlocked)).not.toBeInTheDocument()
+  })
 
-    expect(upsertTradeIn).not.toHaveBeenCalled()
-    expect(finalizeSale).not.toHaveBeenCalled()
-    expect(toast.error).toHaveBeenCalledWith(deVehicleStock.sale.finalizeFailed)
+  it('AUT-3584: blocks issuing when the form of a stored trade-in is emptied', () => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: { ...existingSale, trade_in_purchase: savedTradeIn, amount_due_preview: '7000.00' },
+    })
+    renderSalePage()
+
+    for (const label of [ti.allowanceLabel, ti.vin, ti.make, ti.model, ti.year, ti.mileage, ti.firstRegistration]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: '' } })
+    }
+
+    expect(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })).toBeDisabled()
+    expect(screen.getByText(ti.finalizeBlocked)).toBeInTheDocument()
   })
 
   it('waits for an in-flight trade-in removal before finalizing, instead of saving the removed form', async () => {
@@ -1026,7 +1038,7 @@ describe('VehicleSalePage trade-in', () => {
     fireEvent.change(within(section).getByLabelText(ti.allowanceLabel), { target: { value: '13000' } })
 
     expect(within(section).getByRole('status')).toBeInTheDocument()
-    expect(within(section).getByText('The allowance cannot exceed the sale price.')).toHaveAttribute(
+    expect(within(section).getByText(ti.validation.allowanceAbovePrice)).toHaveAttribute(
       'aria-live',
       'polite',
     )
@@ -1039,7 +1051,7 @@ describe('VehicleSalePage trade-in', () => {
 
     fireEvent.change(allowance, { target: { value: '13000' } })
 
-    expectFieldErrorLinked(allowance, 'The allowance cannot exceed the sale price.')
+    expectFieldErrorLinked(allowance, ti.validation.allowanceAbovePrice)
     expectFieldValid(within(section).getByLabelText(ti.vin))
   })
 })

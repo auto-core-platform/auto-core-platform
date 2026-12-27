@@ -6719,6 +6719,18 @@
       "public": false,
       "params": []
     },
+    "TRADE_IN_ALLOWANCE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRADE_IN_FIRST_REGISTRATION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRADE_IN_VIN_IS_SOLD_VEHICLE": {
+      "public": true,
+      "params": []
+    },
     "TRANSCRIPT_EMPTY": {
       "public": true,
       "params": []
