@@ -7,13 +7,18 @@ import { formatSignedCurrency } from './InventoryCountDifferenceSummary'
 
 type BlockingOrder = InventoryCountPostingPreview['blocked'][number]['orders'][number]
 
+/** Page and label per kind of order holding the stock. */
+const ORDER_KINDS = {
+  WORKSHOP: { path: APP_ROUTE_PATHS.workshopOrderDetail, label: 'inventoryCounts.post.orderWorkshop' },
+  SALES: { path: APP_ROUTE_PATHS.salesOrderDetail, label: 'inventoryCounts.post.orderSales' },
+} as const
+
 function OrderLink({ order }: { order: BlockingOrder }) {
   const { t } = useTranslation('inventory')
-  const path = order.kind === 'SALES' ? APP_ROUTE_PATHS.salesOrderDetail : APP_ROUTE_PATHS.workshopOrderDetail
-  const values = { number: order.orderNumber, quantity: formatNumber(order.quantity) }
+  const { path, label } = ORDER_KINDS[order.kind]
   return (
     <Link to={path.replace(':id', order.orderId)} className="inline-flex min-h-11 items-center underline">
-      {order.kind === 'SALES' ? t('inventoryCounts.post.orderSales', values) : t('inventoryCounts.post.orderWorkshop', values)}
+      {t(label, { number: order.orderNumber, quantity: formatNumber(order.quantity) })}
     </Link>
   )
 }

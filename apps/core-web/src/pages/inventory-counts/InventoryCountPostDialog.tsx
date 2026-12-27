@@ -360,26 +360,36 @@ function PostDialogFooter({
   )
 }
 
+/** Lines named instead of the summary: the server's refusal, else differing lines without a valuation basis. */
+function resolveNamedBlock(count: InventoryCount, reserved: InventoryCountPostingPreview['blocked'], serverBlocked: string[], serverCode: BlockedCode) {
+  // The preview's blocked list, with orders and a way out, replaces the server's bare names.
+  if (serverBlocked.length > 0 && (reserved.length === 0 || serverCode !== 'INVENTORY_COUNT_POSTING_BELOW_RESERVED')) {
+    return { shownBlocked: serverBlocked, shownCode: serverCode }
+  }
+  // Blocked lines are not booked, so a missing valuation on them does not matter.
+  const reservedIds = new Set(reserved.map((line) => line.lineId))
+  const unvalued = unvaluedDifferingLines(count.lines).filter((line) => !reservedIds.has(line.id)).map((line) => `${line.sku} @ ${line.locationCode}`)
+  return { shownBlocked: unvalued, shownCode: 'INVENTORY_COUNT_POSTING_NO_VALUATION' as const }
+}
+
+/** What keeps lines from being booked, from the preview and from a refused post. */
+function resolvePostBlocks(count: InventoryCount, data: InventoryCountPostingPreview | undefined, serverBlocked: string[], serverCode: BlockedCode) {
+  const alreadyBooked = data?.alreadyBooked ?? []
+  const reserved = data?.blocked ?? []
+  const named = resolveNamedBlock(count, reserved, serverBlocked, serverCode)
+  const hasBlock = named.shownBlocked.length > 0 || alreadyBooked.length > 0
+  // Nothing left to book: the only way forward is to count the blocked lines again.
+  const onlyReserved = !hasBlock && reserved.length > 0 && data?.positionCount === 0
+  return { ...named, alreadyBooked, reserved, hasBlock, onlyReserved }
+}
+
 /** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
 export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRefetchStatus, onRequestRecount }: PostDialogProps) {
   const { t } = useTranslation('inventory')
   const preview = useInventoryCountPostingPreview(count.id, open)
-  const reserved = preview.data?.blocked ?? []
-  // Blocked lines are not booked, so a missing valuation on them does not matter.
-  const reservedIds = new Set(reserved.map((line) => line.lineId))
-  const unvalued = unvaluedDifferingLines(count.lines).filter((line) => !reservedIds.has(line.id)).map((line) => `${line.sku} @ ${line.locationCode}`)
   const { blocked, blockedCode, postError, pending, post, close } = usePostCount(preview, { onPost, onRefetchStatus, onOpenChange })
-
-  const alreadyBooked = preview.data?.alreadyBooked ?? []
+  const { alreadyBooked, reserved, shownBlocked, shownCode, hasBlock, onlyReserved } = resolvePostBlocks(count, preview.data, blocked, blockedCode)
   const recount = useRecountLines(alreadyBooked.length > 0 ? alreadyBooked : reserved, onRequestRecount, () => close(false))
-
-  // The preview's blocked list, with orders and a way out, replaces the server's bare names.
-  const hasServerBlock = blocked.length > 0 && (reserved.length === 0 || blockedCode !== 'INVENTORY_COUNT_POSTING_BELOW_RESERVED')
-  const shownBlocked = hasServerBlock ? blocked : unvalued
-  const hasBlock = shownBlocked.length > 0 || alreadyBooked.length > 0
-  // Nothing left to book: the only way forward is to count the blocked lines again.
-  const onlyReserved = !hasBlock && reserved.length > 0 && preview.data?.positionCount === 0
-  const shownCode: BlockedCode = hasServerBlock ? blockedCode : 'INVENTORY_COUNT_POSTING_NO_VALUATION'
 
   return (
     <Dialog open={open} onOpenChange={close}>
