@@ -702,7 +702,9 @@
         "receivePartFailed": "Failed to issue parts",
         "getUploadPolicyFailed": "Failed to get upload policy",
         "saveMediaFailed": "Failed to save media metadata",
-        "uploadVoiceNoteFailed": "Failed to upload voice note"
+        "uploadVoiceNoteFailed": "Failed to upload voice note",
+        "loadMediaFailed": "Could not load photos",
+        "removeMediaFailed": "Could not remove photo"
       },
       "inspectorEvidence": {
         "loadFailed": "Failed to load inspector evidence",
@@ -838,6 +840,7 @@
     "expired": "expired"
   },
   "inputErrors": {
+    "unitPriceDecimals": "At most 4 decimal places",
     "amount": "Invalid amount, e.g. 1.200,50",
     "integer": "Enter a whole number."
   },

@@ -39,7 +39,7 @@ export class PurchaseOrderItemDto {
     type: 'number',
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   unitCost?: number;
 }

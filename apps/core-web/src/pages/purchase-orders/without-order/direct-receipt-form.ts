@@ -1,5 +1,5 @@
 import type { DirectReceiptOpenLine, DirectReceiptPayload } from '@/api/direct-receipt'
-import { readAmount } from '@/lib/amount-input'
+import { parseUnitPrice } from '@/lib/unit-price'
 import { checkQuantity } from '../quantity-input'
 
 export interface DraftLine {
@@ -28,8 +28,8 @@ export function lineQuantity(line: DraftLine) {
 
 /** The typed price: null when left empty (it follows with the bill), undefined when unreadable or negative. */
 export function linePrice(line: DraftLine): number | null | undefined {
-  const price = readAmount(line.priceText)
-  return typeof price === 'number' && price < 0 ? undefined : price
+  if (!line.priceText.trim()) return null
+  return parseUnitPrice(line.priceText) ?? undefined
 }
 
 export function blockReason(input: {

@@ -270,4 +270,21 @@ describe('useSubmitMechanicFinding', () => {
     expect(refetchTask).toHaveBeenCalledTimes(1)
     expect(result.current.sentFinding?.status).toBe('PENDING')
   })
+
+  it.each([
+    ['done', { disabled: true, hasNotes: true }],
+    ['uploading', { hasNotes: true, uploading: true }],
+    ['noText', { hasNotes: false }],
+    ['textForPhotos', { hasNotes: false, attachedIds: ['m1'] }],
+    ['unchanged', { hasNotes: true, notesValue: 'Alt', serverFinding: { text: 'Alt', sentAt: '2026-08-27T10:00:00Z', status: 'PENDING' } }],
+    ['additionForPhotos', { hasNotes: true, notesValue: 'Alt', attachedIds: ['m1'], serverFinding: { text: 'Alt', sentAt: '2026-08-27T10:00:00Z', status: 'PENDING' } }],
+    [null, { hasNotes: true, notesValue: 'Neu', attachedIds: ['m1'] }],
+  ] as const)('names why sending is blocked: %s (AUT-3208)', (reason, state) => {
+    const { result } = renderHook(() =>
+      useSubmitMechanicFinding({ taskId: 'task-1', disabled: false, flushAndSaveNotes, ...state, attachedIds: 'attachedIds' in state ? [...state.attachedIds] : [] }),
+    )
+
+    expect(result.current.blockedReason).toBe(reason)
+    expect(result.current.canSubmitFinding).toBe(reason === null)
+  })
 })

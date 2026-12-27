@@ -9418,11 +9418,29 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Photos and videos of the task with short-lived read URLs */
+        get: operations["MechanicController_listTaskMedia"];
         put?: never;
         /** Persist uploaded media metadata */
         post: operations["MechanicController_saveMediaMetadata"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mechanic/tasks/{taskId}/media/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a task photo that was not sent yet */
+        delete: operations["MechanicController_removeTaskMedia"];
         options?: never;
         head?: never;
         patch?: never;
@@ -17741,6 +17759,11 @@ export interface components {
             /** @example 1.5 */
             quantity: number;
             /**
+             * @description Net price of this delivery, if it differs from the order line. Earlier deliveries keep their price; a line without a price takes this one.
+             * @example 12.5
+             */
+            unitCost?: number;
+            /**
              * Format: uuid
              * @description Free-stock bin for unlinked or released items. Defaults to the general bin of the target warehouse.
              */
@@ -17842,7 +17865,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_RESENT" | "CHANGE_SENT" | "CANCELLATION_SENT" | "SUPPLIER_INFORMED_BY_PHONE" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_RESENT" | "CHANGE_SENT" | "CANCELLATION_SENT" | "SUPPLIER_INFORMED_BY_PHONE" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "DELIVERY_PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -29377,9 +29400,9 @@ export interface components {
             hasPickerlChecklist?: boolean;
             /** @description True for a §57a task (flag, not title); without a checklist the page offers to add it. */
             isPickerlTask?: boolean;
-            /** @description Ids of the media this mechanic uploaded for the task that no finding carries yet. */
+            /** @description Ids of the task media (of any uploader) that no finding carries yet. */
             mediaIds?: string[];
-            /** @description Ids of the mechanic media that an earlier finding of this task already carries. */
+            /** @description Ids of the task media that an earlier finding of this task already carries. */
             sentMediaIds?: string[];
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** @description Latest finding sent to the advisor for this task (any status), or null. */
@@ -29560,6 +29583,17 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        MechanicTaskMediaDto: {
+            id: string;
+            mimeType: string;
+            /** @description Short-lived signed read URL, or null when none could be created. */
+            url: string | null;
+            /** @description True when a finding of the task already carries it. */
+            sent: boolean;
+        };
+        MechanicTaskMediaListDto: {
+            data: components["schemas"]["MechanicTaskMediaDto"][];
         };
         VoiceNoteDraftResponseDto: {
             /**
@@ -55343,6 +55377,27 @@ export interface operations {
             };
         };
     };
+    MechanicController_listTaskMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskMediaListDto"];
+                };
+            };
+        };
+    };
     MechanicController_saveMediaMetadata: {
         parameters: {
             query?: never;
@@ -55365,6 +55420,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkshopMediaDto"];
                 };
+            };
+        };
+    };
+    MechanicController_removeTaskMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

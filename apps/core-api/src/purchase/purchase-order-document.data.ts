@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import { germanUnitLabel } from '../common/i18n/inventory-unit-i18n.js';
+import { lineNetAmount } from '../common/utils/unit-price.js';
 import type {
   SupplierChanges,
   SupplierLineMark,
@@ -227,6 +228,17 @@ function formatMoney(value: Prisma.Decimal): string {
   );
 }
 
+const unitMoney = new Intl.NumberFormat('de-AT', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 4,
+});
+
+/** A unit cost as ordered: up to 4 decimals (AUT-3264), never rounded to the cent. */
+function formatUnitCost(value: Prisma.Decimal): string {
+  return unitMoney.format(value.toNumber());
+}
+
 /** First vendor article number per catalog item (rows arrive oldest first). */
 export function firstVendorArticleNumbers(
   articles: { catalog_item_id: string; vendor_article_no: string }[],
@@ -328,7 +340,7 @@ function changedMark(
     unitCostFrom:
       unitCostFrom === undefined
         ? undefined
-        : formatMoney(new Prisma.Decimal(unitCostFrom)),
+        : formatUnitCost(new Prisma.Decimal(unitCostFrom)),
   };
 }
 
@@ -365,7 +377,8 @@ export function buildPurchaseOrderDocumentData(
       item.unit_cost === null
         ? null
         : new Prisma.Decimal(item.unit_cost as Prisma.Decimal.Value);
-    const lineTotal = unitCost === null ? null : quantity.mul(unitCost);
+    const lineTotal =
+      unitCost === null ? null : lineNetAmount(quantity, unitCost);
     if (lineTotal !== null) total = total.plus(lineTotal);
     return {
       position: index + 1,
@@ -374,7 +387,7 @@ export function buildPurchaseOrderDocumentData(
       name: item.catalog_item.name,
       quantity: quantityFormat.format(quantity.toNumber()),
       unit: germanUnitLabel(item.catalog_item.unit),
-      unitCost: unitCost === null ? '–' : formatMoney(unitCost),
+      unitCost: unitCost === null ? '–' : formatUnitCost(unitCost),
       lineTotal: lineTotal === null ? '–' : formatMoney(lineTotal),
       ...lineMark(item, quantity, notice),
     };

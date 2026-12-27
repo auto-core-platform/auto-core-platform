@@ -27,6 +27,8 @@ const EVENT_TITLE_KEYS = {
   QUANTITY_CHANGED: "purchaseOrders.detail.history.event.QUANTITY_CHANGED",
   PRICE_CHANGED: "purchaseOrders.detail.history.event.PRICE_CHANGED",
   GOODS_RECEIVED: "purchaseOrders.detail.history.event.GOODS_RECEIVED",
+  DELIVERY_PRICE_CHANGED:
+    "purchaseOrders.detail.history.event.DELIVERY_PRICE_CHANGED",
   GOODS_RECEIPT_REVERSED:
     "purchaseOrders.detail.history.event.GOODS_RECEIPT_REVERSED",
   RECEIPT_DELIVERY_NOTE_CORRECTED:
@@ -78,28 +80,23 @@ function ReversedDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
   );
 }
 
+/** Events that show an old and a new value, with how the value is written. */
+const CHANGE_FORMATS: Partial<
+  Record<PurchaseOrderHistoryEvent["type"], (value: string | null) => string>
+> = {
+  QUANTITY_CHANGED: formatQuantity,
+  PRICE_CHANGED: formatCurrency,
+  DELIVERY_PRICE_CHANGED: formatCurrency,
+};
+
 function EventDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
   const { t } = useTranslation("finance");
   const { type, from, to } = event;
+  const format = CHANGE_FORMATS[type];
+  if (format) {
+    return <>{t("purchaseOrders.detail.history.change", { from: format(from), to: format(to) })}</>;
+  }
   switch (type) {
-    case "QUANTITY_CHANGED":
-      return (
-        <>
-          {t("purchaseOrders.detail.history.change", {
-            from: formatQuantity(from),
-            to: formatQuantity(to),
-          })}
-        </>
-      );
-    case "PRICE_CHANGED":
-      return (
-        <>
-          {t("purchaseOrders.detail.history.change", {
-            from: formatCurrency(from),
-            to: formatCurrency(to),
-          })}
-        </>
-      );
     case "ITEM_ADDED":
     case "ITEM_REMOVED":
       return (

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import type { FindingBlockedReason } from '../hooks/useSubmitMechanicFinding'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { FINDING_NOTES_ID } from '../constants'
 import type { SaveState, VoiceNoteState } from '../types'
@@ -12,6 +14,7 @@ import { VoiceNoteControls } from './VoiceNoteControls'
 import { Textarea } from '@/components/ui/textarea'
 
 const FINDING_NOTES_TITLE_ID = 'finding-notes-title'
+const SEND_REASON_ID = 'finding-send-reason'
 
 /** The "Sicherheitsmangel" toggle of the finding to send (AUT-3197). */
 type SafetyMark = { marked: boolean; onChange: (marked: boolean) => void }
@@ -19,6 +22,8 @@ type SafetyMark = { marked: boolean; onChange: (marked: boolean) => void }
 /** Sending the notes to the advisor as a finding. */
 type FindingSend = {
   canSubmit: boolean
+  /** Shown under the disabled send button (AUT-3208). */
+  blockedReason?: FindingBlockedReason | null
   pending: boolean
   sent: FindingNoteValue | null
   onSubmit: () => void
@@ -61,13 +66,15 @@ function NotesSaveFailed({ state, onRetry }: { state: SaveState; onRetry: () => 
 function FindingSubmitRow({ finding }: { finding?: FindingSend }) {
   const { t } = useTranslation('workshop')
   if (!finding) return null
-  const { canSubmit, pending, sent, onSubmit, safety } = finding
+  const { canSubmit, blockedReason, pending, sent, onSubmit, safety } = finding
   let label = t('mechanic.taskDetail.diagnostics.sendFinding')
   if (pending) label = t('mechanic.taskDetail.diagnostics.sending')
   else if (sent) label = t('mechanic.taskDetail.diagnostics.sendAddition')
 
+  const reason = blockedReason ? t(`mechanic.taskDetail.finding.blocked.${blockedReason}`) : null
+
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+    <div className="mt-4 flex flex-wrap items-start justify-end gap-3">
       {sent && <SentFindingNote sentFinding={sent} />}
       {safety && (
         <Button
@@ -83,9 +90,18 @@ function FindingSubmitRow({ finding }: { finding?: FindingSend }) {
           {t('mechanic.taskDetail.diagnostics.safetyDefect')}
         </Button>
       )}
-      <Button type="button" className="min-h-11" disabled={!canSubmit || pending} onClick={onSubmit}>
-        {label}
-      </Button>
+      <div className="flex flex-col items-end gap-1">
+        <Button
+          type="button"
+          className="min-h-11"
+          disabled={!canSubmit || pending}
+          aria-describedby={disabledReasonDescribedBy(SEND_REASON_ID, reason)}
+          onClick={onSubmit}
+        >
+          {label}
+        </Button>
+        <DisabledReason id={SEND_REASON_ID} reason={reason} />
+      </div>
     </div>
   )
 }
