@@ -100,6 +100,16 @@ export function touchesSalesOrderContent(
   );
 }
 
+/** A new customer does not keep the old customer's vehicle unless the request names one. */
+export function vehicleAfterUpdate(
+  currentCustomerId: string,
+  dto: { customer_id?: string; vehicle_id?: string },
+): string | null | undefined {
+  const customerChanges =
+    !!dto.customer_id && dto.customer_id !== currentCustomerId;
+  return customerChanges ? (dto.vehicle_id ?? null) : dto.vehicle_id;
+}
+
 function cancelledLockedConflict(): ConflictException {
   return new ConflictException({
     code: SALES_ORDER_CANCELLED_CODE,

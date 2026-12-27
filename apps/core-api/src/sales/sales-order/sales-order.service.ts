@@ -56,6 +56,7 @@ import {
   sumSalesOrderItemTotals,
   assertSalesOrderContentEditable,
   touchesSalesOrderContent,
+  vehicleAfterUpdate,
   lockSalesOrderForUpdate,
   writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
@@ -477,7 +478,7 @@ export class SalesOrderService {
 
     const fieldData: Prisma.SalesOrderUncheckedUpdateManyInput = {
       customer_id: updateDto.customer_id,
-      vehicle_id: updateDto.vehicle_id,
+      vehicle_id: vehicleAfterUpdate(order.customer_id, updateDto),
       notes: updateDto.notes,
     };
     fieldData.show_parts_discount = await this.newRecipientSwitch(

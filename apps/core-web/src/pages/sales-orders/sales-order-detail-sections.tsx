@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { LaborLineMark } from './LaborLineMark'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
@@ -70,7 +70,13 @@ export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
   )
 }
 
-export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
+export function SalesOrderCustomerCard({
+  customer,
+  children,
+}: {
+  customer: SalesOrder['customer']
+  children?: ReactNode
+}) {
   const { t } = useTranslation('sales')
 
   return (
@@ -98,6 +104,7 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
         <Button variant="link" className="px-0 mt-2" asChild>
           <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
         </Button>
+        {children}
       </CardContent>
     </Card>
   )

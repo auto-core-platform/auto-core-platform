@@ -151,6 +151,53 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(errors).toEqual([])
   })
 
+  test('AUT-3376: WHEN the customer of a draft is changed THEN the vehicle is empty and the lines stay', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    const next = { id: 'cust-next', type: 'PRIVATE', first_name: 'Berta', last_name: 'Huber', vehicles: [{ id: 'veh-next', make: 'VW', model: 'Polo', plate: 'W-222BB' }] }
+    const patches: unknown[] = []
+    let order: Record<string, unknown> = {
+      ...createMockSalesOrder({ id: ORDER_ID }),
+      items: [line('line-1', 'Bremsscheibe', 1, 80)],
+    }
+    await mockOrder(page, { lines: [] })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON() as { customer_id?: string; vehicle_id?: string }
+        patches.push(body)
+        order = body.customer_id
+          ? { ...order, customer: next, vehicle: null }
+          : { ...order, vehicle: next.vehicles[0] }
+      }
+      await route.fulfill({ json: order })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => route.fulfill({ json: createMockListResponse([next]) }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${next.id}`), (route) => route.fulfill({ json: next }))
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    const change = page.getByRole('button', { name: deSales.orders.detail.changeCustomer })
+    await expect.poll(heightOf(change)).toBeGreaterThanOrEqual(44)
+    await change.click()
+    await page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.selectCustomer) }).click()
+    await page.getByRole('option', { name: /Berta Huber/ }).click()
+
+    const vehicle = page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })
+    await expect(vehicle).toHaveText(deSales.orders.create.vehicleNone)
+    await expect(page.getByText('Berta Huber').first()).toBeVisible()
+    await expect(page.locator('input[id$="-description"]')).toHaveValue('Bremsscheibe')
+    expect(patches).toEqual([{ customer_id: next.id }])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-customer-changed-de-375', {
+      body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+
+    await vehicle.click()
+    await page.getByRole('option', { name: /W-222BB/ }).click()
+    await expect(vehicle).toContainText('W-222BB')
+    expect(patches.at(-1)).toEqual({ vehicle_id: 'veh-next' })
+    expect(errors).toEqual([])
+  })
+
   test('AUT-3338: WHEN 1.500 € are asked on a draft order THEN the down payment invoice is listed as open', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
     const asked: unknown[] = []

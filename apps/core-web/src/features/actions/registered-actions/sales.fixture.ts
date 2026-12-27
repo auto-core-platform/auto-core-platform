@@ -20,6 +20,7 @@ import {
 import {
   createSalesOrderFinishAction,
   createSalesOrderRemoveLineAction,
+  createSalesOrderChangeCustomerAction,
   createSalesOrderRetrySaveAction,
   createSalesOrderSaveOwnChangesAction,
 } from '../page-control-actions'
@@ -45,6 +46,7 @@ export const registeredSalesActions = () => [
   createSalesOrderFinishAction(t),
   createSalesOrderLineReleasePicksAction(t),
   createSalesOrderRemoveLineAction(t),
+  createSalesOrderChangeCustomerAction(t),
   createSalesOrderRetrySaveAction(t),
   ...createSalesOrderRowActions(t),
   createSalesOrderSaveOwnChangesAction(t),
