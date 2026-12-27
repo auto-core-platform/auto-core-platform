@@ -41,6 +41,39 @@ describe('MechanicQueueCard resume (AUT-2319)', () => {
   })
 })
 
+describe('MechanicQueueCard finding answer (AUT-3196)', () => {
+  it('shows "Befund beantwortet" only once the advisor answered', () => {
+    const { rerender } = render(<MemoryRouter><MechanicQueueCard item={item('IN_PROGRESS')} /></MemoryRouter>)
+    expect(screen.queryByText('Befund beantwortet')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <MechanicQueueCard item={{ ...item('IN_PROGRESS'), findingAnswered: true }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Befund beantwortet')).toBeInTheDocument()
+  })
+})
+
+describe('MechanicQueueCard site (AUT-3193)', () => {
+  const renderCard = (siteName: string | null) =>
+    render(
+      <MemoryRouter>
+        <MechanicQueueCard item={{ ...item('NOT_STARTED'), siteName }} />
+      </MemoryRouter>,
+    )
+
+  it('names the site of the task', () => {
+    renderCard('Graz')
+    expect(screen.getByText('Standort: Graz')).toBeInTheDocument()
+  })
+
+  it('shows no site for a mechanic with one site', () => {
+    renderCard(null)
+    expect(screen.queryByText(/Standort/)).not.toBeInTheDocument()
+  })
+})
+
 describe('MechanicQueueCard priority and pickup promise (AUT-3195)', () => {
   const card = (extra: Partial<MechanicQueueItem>) =>
     render(<MemoryRouter><MechanicQueueCard item={{ ...item('NOT_STARTED'), ...extra }} /></MemoryRouter>)

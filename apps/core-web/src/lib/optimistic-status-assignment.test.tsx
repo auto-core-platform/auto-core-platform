@@ -139,6 +139,8 @@ function createQueue(taskStatus: MechanicQueueResponse['data'][number]['taskStat
         updatedAt: '2026-05-01T10:00:00.000Z',
       },
     ],
+    planned: [],
+    doneToday: [],
   }
 }
 

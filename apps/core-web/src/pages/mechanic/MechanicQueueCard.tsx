@@ -60,6 +60,16 @@ function WorkshopNoteMark({ item }: { item: MechanicQueueItem }) {
   )
 }
 
+function FindingAnswerBadge({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  if (!item.findingAnswered) return null
+  return (
+    <span className="rounded-full border border-primary px-2 py-0.5 text-xs font-semibold text-primary">
+      {t('mechanic.queue.findingAnswered')}
+    </span>
+  )
+}
+
 function PartsIndicator({ item }: { item: MechanicQueueItem }) {
   const { t } = useTranslation('workshop')
   const readiness = getMechanicQueuePartsReadiness(item)
@@ -180,9 +190,15 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
               <WorkshopNoteMark item={item} />
+              <FindingAnswerBadge item={item} />
             </div>
             <PauseReasonLine item={item} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {item.siteName ? (
+                <span className="break-words font-medium text-foreground">
+                  {t('mechanic.siteName', { name: item.siteName })}
+                </span>
+              ) : null}
               <span className="whitespace-nowrap">{item.orderNumber}</span>
               <span className="whitespace-nowrap">{item.vehicle.plate ?? t('mechanic.queue.noPlate')}</span>
               <span>{formatVehicle(item)}</span>

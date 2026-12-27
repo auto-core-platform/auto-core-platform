@@ -38,6 +38,15 @@ describe('DataImportVehicleStockTotals (AUT-4384)', () => {
     expect(panel).toHaveTextContent(/B-3.*WVW123.*100/)
   })
 
+  it('counts the payer roles the import ends (AUT-4697)', () => {
+    const group = { site_code: 'MAIN', inventory_role: 'USED', tax_basis: 'VAT_SHOWN', count: 1, purchase_price: '1.00', net_value: '1.00', without_price: 0 }
+    const { rerender } = render(<DataImportVehicleStockTotals job={job({ groups: [group], cars_without_price: [], ended_parties: 2 })} />)
+    expect(screen.getByTestId('vehicle-stock-totals')).toHaveTextContent(texts.endedParties_other.replace('{{count}}', '2'))
+
+    rerender(<DataImportVehicleStockTotals job={job({ groups: [group], cars_without_price: [] })} />)
+    expect(screen.getByTestId('vehicle-stock-totals')).not.toHaveTextContent(/Rolle/)
+  })
+
   it('renders nothing for another import type or an empty plan', () => {
     const { container, rerender } = render(<DataImportVehicleStockTotals job={job()} />)
     expect(container).toBeEmptyDOMElement()

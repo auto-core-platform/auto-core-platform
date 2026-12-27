@@ -1,4 +1,8 @@
-import { ImportEntityType, type Prisma } from '@prisma/client';
+import { ImportEntityType, ImportRowAction, type Prisma } from '@prisma/client';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
+import { HAND_OVER_PARTY_ROLES } from '../vehicle/vehicle-party-handover.js';
+import { dayToDate } from '../vehicle/vehicle-party-date.util.js';
+import { activeOnDay } from '../vehicle/vehicle-party.query.js';
 import {
   loadImportJobOptions,
   sliceDryRunRows,
@@ -52,6 +56,15 @@ abstract class VehicleStockImportHandler extends RowByRowImportHandler {
     cutoverDate: string,
   ): ImportJobTotals;
 
+  /** What writing the rows changes besides them, for the report. */
+  protected withWriteEffects(
+    _tenantId: string,
+    _rows: DryRunRowResult[],
+    totals: ImportJobTotals,
+  ): Promise<ImportJobTotals> {
+    return Promise.resolve(totals);
+  }
+
   /** Adds number and value by kind and tax scheme to the job totals. */
   async finishCreate(input: {
     tenantId: string;
@@ -70,7 +83,11 @@ abstract class VehicleStockImportHandler extends RowByRowImportHandler {
       mapping: {},
       options,
     });
-    const totals = this.totalsFor(input.totals, input.rows, cutoverDate);
+    const totals = await this.withWriteEffects(
+      input.tenantId,
+      input.rows,
+      this.totalsFor(input.totals, input.rows, cutoverDate),
+    );
     await storeDryRunTotals(this.prisma, input.tenantId, input.jobId, totals);
     return totals;
   }
@@ -99,6 +116,30 @@ export class VehicleStockOpeningImportHandler extends VehicleStockImportHandler 
   }
 
   protected totalsFor = addOpeningTotals;
+
+  /** AUT-4697: without a dialog, payer, leasing and driver end with the stock intake; the report counts them. */
+  protected override async withWriteEffects(
+    tenantId: string,
+    rows: DryRunRowResult[],
+    totals: ImportJobTotals,
+  ): Promise<ImportJobTotals> {
+    const vehicleIds = rows
+      .filter((row) => row.action === ImportRowAction.CREATE)
+      .map((row) => (row.normalized as { vehicle_id: string }).vehicle_id);
+    const today = dayToDate(viennaIsoDay(new Date())) as Date;
+    const endedParties = await this.prisma.vehicleParty.count({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: { in: vehicleIds },
+        role: { in: [...HAND_OVER_PARTY_ROLES] },
+        ...activeOnDay(today),
+      },
+    });
+    return {
+      ...totals,
+      vehicle_stock: { ...totals.vehicle_stock!, ended_parties: endedParties },
+    };
+  }
 
   protected writeRow(
     tx: Prisma.TransactionClient,

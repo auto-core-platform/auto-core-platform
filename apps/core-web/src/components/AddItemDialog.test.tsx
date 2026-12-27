@@ -96,3 +96,30 @@ describe('AddItemDialog similar part number (AUT-3130)', () => {
     expect(onCreate.mock.calls[0]?.[0]).not.toHaveProperty('confirm_similar_sku')
   })
 })
+
+describe('AddItemDialog stock levels (AUT-3142)', () => {
+  afterEach(() => {
+    cleanup()
+    vi.clearAllMocks()
+  })
+
+  it('creates the article with minimum stock and refill quantity', async () => {
+    vi.mocked(lookupInventorySku).mockResolvedValue({ itemId: null, similar: [] })
+    const onCreate = vi.fn()
+    await leaveSkuField('NEW-3', onCreate)
+    fireEvent.change(screen.getByLabelText('Mindestbestand'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('Auffüllen auf'), { target: { value: '6' } })
+    fillRestAndSubmit()
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ min_stock: 2, refill_to: 6 }))
+  })
+
+  it('creates nothing while the refill quantity has no minimum', async () => {
+    vi.mocked(lookupInventorySku).mockResolvedValue({ itemId: null, similar: [] })
+    const onCreate = vi.fn()
+    await leaveSkuField('NEW-4', onCreate)
+    fireEvent.change(screen.getByLabelText('Auffüllen auf'), { target: { value: '6' } })
+    fillRestAndSubmit()
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(screen.getByText('Mindestbestand fehlt')).toBeInTheDocument()
+  })
+})

@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsInt,
   IsObject,
   IsOptional,
@@ -76,6 +78,18 @@ export class UpdateVehicleDto extends VehicleMasterDataFieldsDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsOptional()
   owner_valid_from?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Payer, leasing and driver rows that stay when the car changes hands. All others end that day.',
+  })
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  @IsOptional()
+  keep_party_ids?: string[];
 
   @ApiPropertyOptional({ type: () => VehicleExpectedValuesDto })
   @ValidateNested()

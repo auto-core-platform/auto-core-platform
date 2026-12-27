@@ -48,6 +48,12 @@ import {
 import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { findStockAtSite } from './inventory-site-stock.js';
+import {
+  findBelowMinimumItemIds,
+  hasStockLevelInput,
+  writeStockLevel,
+  type StockLevelInput,
+} from './catalog-item-stock-level.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import {
@@ -104,6 +110,10 @@ function buildCatalogItemInclude(
         location: true,
       },
     },
+    stockLevels: {
+      where: { tenant_id: tenantId, site_id: siteId },
+      select: { min_quantity: true, refill_to: true },
+    },
     defaultLocations: {
       where: { tenant_id: tenantId, site_id: siteId },
       select: {
@@ -159,6 +169,10 @@ export interface InventoryQueryParams {
   notVendorId?: string;
   /** Also deactivated parts without stock (AUT-3143). */
   includeInactive?: boolean;
+  /** Only parts below their minimum stock at the active site. */
+  belowMin?: boolean;
+  /** Resolved from `belowMin` before the filter is built. */
+  belowMinIds?: string[];
   sortField?: string;
   sortDirection?: 'asc' | 'desc';
   cursor?: string;
@@ -265,9 +279,21 @@ function buildLegacyInventoryWhere(
       },
     };
   }
+  return narrowInventoryWhere(tenantId, where, params);
+}
+
+/** The switches of the list: below minimum (AUT-3142) and deactivated parts (AUT-3143). */
+function narrowInventoryWhere(
+  tenantId: string,
+  where: Prisma.CatalogItemWhereInput,
+  params: InventoryQueryParams,
+): Prisma.CatalogItemWhereInput {
+  const narrowed = params.belowMinIds
+    ? { ...where, id: { in: params.belowMinIds } }
+    : where;
   return params.includeInactive
-    ? where
-    : onlyVisibleCatalogItems(tenantId, where);
+    ? narrowed
+    : onlyVisibleCatalogItems(tenantId, narrowed);
 }
 
 /**
@@ -306,6 +332,7 @@ function inventoryListFilterContext(
     vendorId: params.vendorId ?? '',
     notVendorId: params.notVendorId ?? '',
     includeInactive: params.includeInactive ?? false,
+    belowMin: Boolean(params.belowMin),
   };
 }
 
@@ -473,7 +500,7 @@ export class InventoryService {
           tx,
           tenantId,
           siteId,
-          params,
+          await this.withBelowMinimum(tx, tenantId, siteId, params),
         );
         const page = await fetchKeysetListPage(
           {
@@ -533,7 +560,12 @@ export class InventoryService {
       async ({ tx, tenantId, siteId }) =>
         cappedCatalogItemListCount(
           tx,
-          await resolveInventoryWhere(tx, tenantId, siteId, params),
+          await resolveInventoryWhere(
+            tx,
+            tenantId,
+            siteId,
+            await this.withBelowMinimum(tx, tenantId, siteId, params),
+          ),
         ),
     );
   }
@@ -573,7 +605,7 @@ export class InventoryService {
       this.prisma,
       tenantId,
       siteId,
-      params,
+      await this.withBelowMinimum(this.prisma, tenantId, siteId, params),
     );
 
     return Promise.all([
@@ -592,6 +624,22 @@ export class InventoryService {
       }),
       this.prisma.catalogItem.count({ where }),
     ]);
+  }
+
+  private async withBelowMinimum(
+    db: Parameters<typeof findBelowMinimumItemIds>[0],
+    tenantId: string,
+    siteId: string,
+    params: InventoryQueryParams,
+  ): Promise<InventoryQueryParams> {
+    if (!params.belowMin) return params;
+    return {
+      ...params,
+      belowMinIds: await findBelowMinimumItemIds(db, this.atpService, {
+        tenantId,
+        siteId,
+      }),
+    };
   }
 
   private async getInventoryContext(): Promise<InventoryContext> {
@@ -761,12 +809,12 @@ export class InventoryService {
       is_exchange_part?: boolean;
       core_charge_net?: number | null;
       is_starter_battery?: boolean;
-    },
+    } & StockLevelInput,
     tx?: Prisma.TransactionClient,
   ): Promise<ReturnType<typeof toCatalogItemResponseDto>> {
     const numbers = normalizeItemNumbers(data);
     // The EAN and successor checks hold a lock until the row is written.
-    if (!tx && needsItemNumberChecks(numbers)) {
+    if (!tx && (needsItemNumberChecks(numbers) || hasStockLevelInput(data))) {
       return await this.prisma.$transaction((client) =>
         this.createItem(data, client),
       );
@@ -803,6 +851,7 @@ export class InventoryService {
           ...itemNumbersData(numbers),
         },
       });
+      await this.writeNewStockLevel(db, tenantId, catalogItem.id, data, unit);
       return toCatalogItemResponseDto(catalogItem);
     } catch (error: unknown) {
       // A concurrent create can slip past the pre-check; report it the same way.
@@ -814,6 +863,18 @@ export class InventoryService {
       }
       throw error;
     }
+  }
+
+  private async writeNewStockLevel(
+    db: Pick<Prisma.TransactionClient, 'catalogItemStockLevel'>,
+    tenantId: string,
+    itemId: string,
+    input: StockLevelInput,
+    unit: string,
+  ): Promise<void> {
+    if (!hasStockLevelInput(input)) return;
+    const siteId = await this.siteContext.getSiteId();
+    await writeStockLevel(db, { tenantId, siteId, itemId }, input, unit);
   }
 
   /** Brand and revenue group of a new item must belong to the tenant; the group must be active. */

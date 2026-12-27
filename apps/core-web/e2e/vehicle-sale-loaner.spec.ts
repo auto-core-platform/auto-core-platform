@@ -50,6 +50,7 @@ async function openSale(page: Page, loanerBookings: ReturnType<typeof loaner>[])
     ['/api/employees', createMockListResponse([])],
     [`/api/vehicle-stock/${VEHICLE_ID}`, { ...vehicle, loaner_bookings: loanerBookings }],
     [`/api/vehicles/${VEHICLE_ID}/notices`, { data: [], open_count: 0 }],
+    [`/api/vehicles/${VEHICLE_ID}/parties`, { data: [], suggested_bill_to: null }],
     [`/api/vehicle-sales/${SALE_ID}`, sale],
     ['/api/customers', createMockListResponse([customer])],
     [`/api/customers/${customer.id}`, customer],

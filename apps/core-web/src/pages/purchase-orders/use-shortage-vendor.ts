@@ -1,6 +1,6 @@
-import type { PartsShortage, Vendor } from '@/api/types'
+import type { Vendor } from '@/api/types'
 import { useVendors } from '@/api/vendors'
-import { articleBrandIds, lastUsedVendor, type VendorChoice } from './shortage-groups'
+import { articleBrandIds, lastUsedVendor, type ProposalLine, type VendorChoice } from './shortage-groups'
 
 const PAGE_SIZE = 20
 
@@ -27,7 +27,7 @@ export function useFittingVendors(brandIds: number[], search: string) {
  * else the one last used for the parts, else the only fitting one (AUT-2782).
  * Any vendor can be chosen; another brand is confirmed when ordering (AUT-4351).
  */
-export function useShortageVendor(selected: PartsShortage[], requested: VendorChoice | null, choose: (vendor: VendorChoice) => void) {
+export function useShortageVendor(selected: ProposalLine[], requested: VendorChoice | null, choose: (vendor: VendorChoice) => void) {
   const brandIds = articleBrandIds(selected)
   const fitting = useFittingVendors(brandIds, '')
   const all = useFittingVendors([], '')

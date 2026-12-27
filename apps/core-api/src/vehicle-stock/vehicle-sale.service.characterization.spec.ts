@@ -819,7 +819,7 @@ describe('VehicleSaleService characterization', () => {
       });
     });
 
-    it('ends the previous OWNER on finalize and leaves BILL_TO and LEASING active', async () => {
+    it('ends the previous OWNER, BILL_TO and LEASING on finalize (AUT-4697)', async () => {
       const sale = saleFixture();
       primeFinalize(sale);
       const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
@@ -851,11 +851,13 @@ describe('VehicleSaleService characterization', () => {
 
       await finalizer.finalize(saleId);
 
-      expect(prisma.vehicleParty.update).toHaveBeenCalledTimes(1);
-      expect(prisma.vehicleParty.update).toHaveBeenCalledWith({
-        where: { tenant_id_id: { tenant_id: tenantId, id: 'p-owner' } },
-        data: { valid_to: expect.any(Date) },
-      });
+      expect(prisma.vehicleParty.update).toHaveBeenCalledTimes(3);
+      for (const id of ['p-owner', 'p-bill', 'p-lease']) {
+        expect(prisma.vehicleParty.update).toHaveBeenCalledWith({
+          where: { tenant_id_id: { tenant_id: tenantId, id } },
+          data: { valid_to: expect.any(Date) },
+        });
+      }
       expect(prisma.vehicleParty.create).toHaveBeenCalledTimes(1);
       expect(prisma.vehicleParty.create).toHaveBeenCalledWith({
         data: expect.objectContaining({

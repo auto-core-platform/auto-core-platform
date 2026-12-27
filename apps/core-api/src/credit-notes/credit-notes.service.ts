@@ -118,6 +118,8 @@ import type {
 } from './dto/credit-note.dto.js';
 import { creditNoteStale } from '../common/errors/invoice-state-errors.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import { syncSaleNovaStatus } from '../vehicle-stock/lines/vehicle-sale-nova.credit.js';
+import { findAuditActorId } from '../vehicle-stock/vehicle-sale.audit.js';
 
 type CreditNoteWithItems = CreditNote & { items: CreditNoteItem[] };
 
@@ -1026,6 +1028,13 @@ export class CreditNotesService {
       });
 
       await eInvoice.persist(tx, id);
+      if (invoice.vehicle_sale_id) {
+        await syncSaleNovaStatus(tx, {
+          tenantId,
+          invoiceId: invoice.id,
+          actorId: () => findAuditActorId(tx, this.tenantContext, tenantId),
+        });
+      }
 
       const row = await tx.creditNote.findFirstOrThrow({
         where: { id, tenant_id: tenantId },

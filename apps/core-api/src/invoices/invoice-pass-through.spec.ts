@@ -40,4 +40,21 @@ describe('presentPassThrough (AUT-4550)', () => {
       }),
     ).toEqual({ tax_breakdown: [standard] });
   });
+
+  it('AUT-4555: totals NoVA apart from money paid for the buyer', () => {
+    expect(
+      presentPassThrough({
+        items: [
+          { net: '10000.00' },
+          { net: '180.00', non_revenue: 'PASS_THROUGH' },
+          { net: '900.00', non_revenue: 'NOVA' },
+        ],
+        tax_breakdown: [bucket('0.00', '1080.00', '0.00', '1080.00'), standard],
+      }),
+    ).toEqual({
+      tax_breakdown: [standard],
+      pass_through_total: '180.00',
+      nova_total: '900.00',
+    });
+  });
 });

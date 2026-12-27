@@ -623,6 +623,12 @@
       "serverConfirmedReason": "The server ends the running payer party and starts the new one under a lock on the vehicle."
     },
     {
+      "operationId": "vehicle.oldPayers.end",
+      "owningHook": "useEndOldPayers",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Ends the payers of several cars at once; the server picks the end day from the owner period and writes it."
+    },
+    {
       "operationId": "vehicle.party.end",
       "owningHook": "useEndVehicleParty",
       "classification": "server-confirmed",
@@ -779,6 +785,20 @@
       "owningHook": "useCreateVehicleSaleInternalOrder",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Creating the internal order reserves stock (contested resource), assigns the order number and blocks the car."
+    },
+    {
+      "operationId": "vehicle-stock.sale.nova-line",
+      "owningHook": "useSaveVehicleSaleNova",
+      "sourceFile": "api/vehicle-sale-nova.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server calculates the NoVA and checks the sale, the site and a paid NoVA status."
+    },
+    {
+      "operationId": "vehicle-stock.sale.nova-confirm",
+      "owningHook": "useConfirmVehicleSaleNova",
+      "sourceFile": "api/vehicle-sale-nova.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming the amount unblocks the invoice; the server compares it with the stored basis."
     },
     {
       "operationId": "tax-case.set",

@@ -358,6 +358,7 @@ describe('Vehicle stock trading (e2e)', () => {
     expect(check.body).toEqual({
       inStock: true,
       vehicleId: received.vehicle_id,
+      knownVehicleId: received.vehicle_id,
     });
   });
 

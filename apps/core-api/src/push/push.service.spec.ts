@@ -129,7 +129,11 @@ describe('PushService', () => {
         {
           tenant_id: 'tenant-1',
           user_id: 'user-1',
-          enabled_events: ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY'],
+          enabled_events: [
+            'CUSTOMER_ESTIMATE_DECIDED',
+            'WORKSHOP_PARTS_READY',
+            'WORKSHOP_FINDING_DECIDED',
+          ],
           customized: false,
         },
       ],
@@ -289,10 +293,25 @@ describe('PushService', () => {
         'WORKSHOP_PART_REQUESTED',
         'CUSTOMER_ESTIMATE_DECIDED',
         'WORKSHOP_PARTS_READY',
+        'WORKSHOP_FINDING_DECIDED',
       ],
     ],
-    ['MECHANIC', ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']],
-    ['ACCOUNTING', ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']],
+    [
+      'MECHANIC',
+      [
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_PARTS_READY',
+        'WORKSHOP_FINDING_DECIDED',
+      ],
+    ],
+    [
+      'ACCOUNTING',
+      [
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_PARTS_READY',
+        'WORKSHOP_FINDING_DECIDED',
+      ],
+    ],
   ])(
     'lists exactly the receivable events for an employee with role %s',
     async (role, events) => {

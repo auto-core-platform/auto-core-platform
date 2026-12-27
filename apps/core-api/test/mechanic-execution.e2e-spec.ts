@@ -250,6 +250,83 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(task.taskStatus).toBe('NOT_STARTED');
   });
 
+  it('GET /queue lists a SCHEDULED order as planned and a completed task under done today (AUT-3205)', async () => {
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+    });
+    const now = new Date();
+    const scheduled = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        order_number: `WO-PLAN-${Date.now()}`,
+        customer_id: order.customer_id,
+        vehicle_id: order.vehicle_id,
+        mechanic_id: mechanicId,
+        odometer: 80000,
+        fuel_level: 60,
+        status: 'SCHEDULED',
+        scheduled_start_at: now,
+      },
+    });
+    await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: scheduled.id,
+        title: 'Planned Service',
+      },
+    });
+    const done = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        title: 'Finished Check',
+        status: 'DONE',
+        sequence: 9,
+      },
+    });
+    await prisma.laborEntry.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: done.id,
+        employee_id: mechanicId,
+        started_at: new Date(now.getTime() - 30 * 60_000),
+        ended_at: now,
+      },
+    });
+
+    try {
+      const res = await request(app.getHttpServer())
+        .get('/api/mechanic/queue')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      expect(res.body.planned).toEqual([
+        expect.objectContaining({
+          orderId: scheduled.id,
+          isToday: true,
+          carArrived: false,
+          taskTitles: ['Planned Service'],
+        }),
+      ]);
+      expect(res.body.doneToday).toEqual([
+        expect.objectContaining({ taskId: done.id, bookedMinutes: 30 }),
+      ]);
+      expect(JSON.stringify(res.body)).not.toContain('MechCustomer');
+    } finally {
+      await prisma.laborEntry.deleteMany({
+        where: { tenant_id: tenantId, workshop_task_id: done.id },
+      });
+      await prisma.workshopTask.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          OR: [{ id: done.id }, { workshop_order_id: scheduled.id }],
+        },
+      });
+      await prisma.workshopOrder.delete({ where: { id: scheduled.id } });
+    }
+  });
+
   it('GET /tasks/:taskId projects the assigned task and rejects an unassigned task for the same technician', async () => {
     const res = await request(app.getHttpServer())
       .get(`/api/mechanic/tasks/${taskId}`)
@@ -632,6 +709,103 @@ describe('Mechanic Execution Engine (e2e)', () => {
       status: 'PENDING',
       text: 'Wheel bearing play',
     });
+  });
+
+  it('shows the advisor answer and the customer approval on the task and pushes the decision (AUT-3196)', async () => {
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    const asMechanic = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+    const decide = (id: string, action: string, body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/agent-proposals/${id}/${action}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body)
+        .expect(200);
+
+    const rejectedTaskId = await createFindingTask('Answer rejected', 'Belt');
+    const rejected = await postFinding(
+      rejectedTaskId,
+      '51500000-0000-4000-8000-000000003196',
+    );
+    await decide(rejected.body.proposalId, 'reject', {
+      reason: 'Only an oil change',
+    });
+
+    const afterReject = await asMechanic(
+      `/api/mechanic/tasks/${rejectedTaskId}`,
+    );
+    expect(afterReject.body.latestFinding).toMatchObject({
+      status: 'REJECTED',
+      reason: 'Only an oil change',
+      customerApproved: false,
+    });
+    const pushRows = await prisma.notificationOutbox.findMany({
+      where: {
+        tenant_id: tenantId,
+        event_type: 'WORKSHOP_FINDING_DECIDED',
+        source_entity_id: rejectedTaskId,
+      },
+    });
+    expect(pushRows).toEqual([
+      expect.objectContaining({
+        channel: 'PUSH',
+        recipient_user_id: mechanicUserId,
+        payload: { decision: 'DECLINED', taskId: rejectedTaskId },
+      }),
+    ]);
+
+    // The advisor never answers but adds the part by hand and records the approval of the estimate.
+    const handTaskId = await createFindingTask('Added by hand', 'Pads');
+    await postFinding(handTaskId, '51500000-0000-4000-8000-000000003197');
+    await runWithTenantContext(tenantId, async () => {
+      const line = await basePrisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: handTaskId,
+          type: 'PART',
+          item_no: 'PAD-1',
+          description: 'Brake pads',
+          quantity: 1,
+          unit_price: 10,
+        },
+      });
+      const estimate = await basePrisma.workshopEstimate.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: mainSiteId,
+          workshop_order_id: orderId,
+          estimate_number: 'KV-3196',
+          year: new Date().getFullYear(),
+        },
+      });
+      await basePrisma.workshopEstimateVersion.create({
+        data: {
+          tenant_id: tenantId,
+          estimate_id: estimate.id,
+          version: 1,
+          status: 'APPROVED',
+          snapshot: { lines: [{ source_line_id: line.id }] },
+        },
+      });
+    });
+
+    const afterApproval = await asMechanic(
+      `/api/mechanic/tasks/${handTaskId}`,
+    );
+    expect(afterApproval.body.latestFinding).toMatchObject({
+      status: 'PENDING',
+      reason: null,
+      customerApproved: true,
+    });
+
+    const queue = await asMechanic('/api/mechanic/queue');
+    const answered = (queue.body.data as Array<Record<string, unknown>>).filter(
+      (item) => item.findingAnswered,
+    );
+    expect(answered.map((item) => item.taskId)).toContain(rejectedTaskId);
   });
 
   it('POST /tasks/:taskId/findings rejects non-TECH token with 403 and writes nothing', async () => {
@@ -2010,6 +2184,131 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(422);
   });
 
+  // ─── AUT-3203: finished work is read-only ────────────────────────────────
+
+  describe('finished records stay as they are (AUT-3203)', () => {
+    const auth = () => ({ Authorization: `Bearer ${authToken}` });
+
+    async function seedChecklist(workshopOrderId: string, forTaskId: string) {
+      const inspection = await basePrisma.workshopInspection.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: workshopOrderId,
+          workshop_task_id: forTaskId,
+          title: 'Checklist',
+        },
+      });
+      return basePrisma.workshopInspectionItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_inspection_id: inspection.id,
+          label_snapshot: 'Brake fluid',
+        },
+      });
+    }
+
+    async function expectRecordRefused(
+      forTaskId: string,
+      itemId: string,
+      status: number,
+      code: string,
+    ) {
+      const url = `/api/mechanic/tasks/${forTaskId}`;
+      const checklist = await request(app.getHttpServer())
+        .patch(`${url}/checklist`)
+        .set(auth())
+        .send({ items: [{ id: itemId, passed: false, notes: 'later' }] })
+        .expect(status);
+      expect(checklist.body.code).toBe(code);
+      const notes = await request(app.getHttpServer())
+        .patch(`${url}/diagnostics`)
+        .set(auth())
+        .send({ mechanicNotes: 'later' })
+        .expect(status);
+      expect(notes.body.code).toBe(code);
+
+      const item = await prisma.workshopInspectionItem.findFirstOrThrow({
+        where: { id: itemId, tenant_id: tenantId },
+      });
+      expect(item).toMatchObject({ passed: null, notes: null });
+      const task = await prisma.workshopTask.findFirstOrThrow({
+        where: { id: forTaskId, tenant_id: tenantId },
+      });
+      expect(task.mechanic_notes).not.toBe('later');
+    }
+
+    it('WHEN the task is done THEN checklist and notes are refused with TASK_ALREADY_COMPLETED', async () => {
+      const item = await runWithTenantContext(tenantId, () =>
+        seedChecklist(orderId, taskId),
+      );
+
+      await expectRecordRefused(taskId, item.id, 422, 'TASK_ALREADY_COMPLETED');
+    });
+
+    it.each(['COMPLETED', 'INVOICED'] as const)(
+      'WHEN a %s order still has an open task THEN record, start and part request are refused',
+      async (orderStatus) => {
+        const { open, item } = await runWithTenantContext(
+          tenantId,
+          async () => {
+            const source = await basePrisma.workshopOrder.findFirstOrThrow({
+              where: { id: orderId, tenant_id: tenantId },
+              select: { customer_id: true, vehicle_id: true },
+            });
+            const order = await basePrisma.workshopOrder.create({
+              data: {
+                tenant_id: tenantId,
+                site_id: mainSiteId,
+                order_number: `WO-3203-${orderStatus}-${Date.now()}`,
+                customer_id: source.customer_id,
+                vehicle_id: source.vehicle_id,
+                mechanic_id: mechanicId,
+                odometer: 1000,
+                fuel_level: 50,
+                status: orderStatus,
+              },
+            });
+            const open = await basePrisma.workshopTask.create({
+              data: {
+                tenant_id: tenantId,
+                workshop_order_id: order.id,
+                title: 'Left open',
+                sequence: 1,
+                status: 'NOT_STARTED',
+              },
+            });
+            const item = await seedChecklist(order.id, open.id);
+            return { open, item };
+          },
+        );
+
+        await expectRecordRefused(
+          open.id,
+          item.id,
+          409,
+          'MECHANIC_ORDER_CLOSED',
+        );
+        for (const [path, body] of [
+          ['start', {}],
+          ['parts', { description: 'Too late', qty: 1 }],
+        ] as const) {
+          const res = await request(app.getHttpServer())
+            .post(`/api/mechanic/tasks/${open.id}/${path}`)
+            .set(auth())
+            .send(body)
+            .expect(409);
+          expect(res.body.code).toBe('MECHANIC_ORDER_CLOSED');
+        }
+
+        const scope = { tenant_id: tenantId, workshop_task_id: open.id };
+        expect(await prisma.laborEntry.count({ where: scope })).toBe(0);
+        expect(await prisma.workshopTaskLineItem.count({ where: scope })).toBe(
+          0,
+        );
+      },
+    );
+  });
+
   // ─── AUT-1492: attendance on start ───────────────────────────────────────
 
   describe('start while not clocked in (AUT-1492)', () => {
@@ -2501,6 +2800,70 @@ describe('Mechanic Execution Engine (e2e)', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
       expect(complete.body.taskStatus).toBe('DONE');
+    });
+
+    it('names the site and lists the active site first only with a second membership (AUT-3193)', async () => {
+      const mainTaskId = await runWithTenantContext(tenantId, async () => {
+        const source = await basePrisma.workshopTask.findFirstOrThrow({
+          where: { id: otherSiteTaskId, tenant_id: tenantId },
+          select: { workshop_order: true },
+        });
+        const order = await basePrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: mainSiteId,
+            order_number: `WO-SITE-A-${Date.now()}`,
+            customer_id: source.workshop_order.customer_id,
+            vehicle_id: source.workshop_order.vehicle_id,
+            mechanic_id: mechanicId,
+            odometer: 1000,
+            fuel_level: 50,
+            status: 'INTAKE',
+          },
+        });
+        const task = await basePrisma.workshopTask.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: order.id,
+            title: 'Active site task',
+            sequence: 1,
+            status: 'NOT_STARTED',
+          },
+        });
+        return task.id;
+      });
+      const readQueue = async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/mechanic/queue')
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        return res.body.data as { taskId: string; siteName: string | null }[];
+      };
+      const setOtherMembership = (isActive: boolean) =>
+        runWithTenantContext(tenantId, async () => {
+          await basePrisma.siteMembership.update({
+            where: { id: otherSiteMembershipId },
+            data: { is_active: isActive },
+          });
+        });
+
+      await setOtherMembership(true);
+      const both = await readQueue();
+      const ids = both.map((item) => item.taskId);
+      expect(ids.indexOf(mainTaskId)).toBeLessThan(
+        ids.indexOf(otherSiteTaskId),
+      );
+      expect(
+        both.find((item) => item.taskId === otherSiteTaskId)?.siteName,
+      ).toBe('Second site');
+      const detail = await get(otherSiteTaskId).expect(200);
+      expect(detail.body.siteName).toBe('Second site');
+
+      await setOtherMembership(false);
+      const single = await readQueue();
+      expect(single.every((item) => item.siteName === null)).toBe(true);
+      expect((await get(mainTaskId).expect(200)).body.siteName).toBeNull();
+      await setOtherMembership(true);
     });
 
     it('answers 404 for a task at a member site that is assigned to another technician', async () => {

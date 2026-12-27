@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AgentPolicyTier, AgentProposalStatus } from '@prisma/client';
+import { enqueueFindingDecisionPush } from '../mechanic/mechanic-finding-decision.notification.js';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { loadTenantUserContacts } from '../common/services/tenant-user-contact.util.js';
@@ -43,6 +45,7 @@ export class AgentProposalDecisionService {
   readonly pendingActionExecutors: PendingActionExecutorService;
   readonly policyEvaluator: AgentProposalPolicyEvaluator;
   readonly reads: AgentProposalReadService;
+  readonly pushNotifier: PushNotifierService;
 
   constructor(
     prisma: PrismaService,
@@ -52,6 +55,7 @@ export class AgentProposalDecisionService {
     pendingActionExecutors: PendingActionExecutorService,
     policyEvaluator: AgentProposalPolicyEvaluator,
     reads: AgentProposalReadService,
+    pushNotifier: PushNotifierService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -60,6 +64,7 @@ export class AgentProposalDecisionService {
     this.pendingActionExecutors = pendingActionExecutors;
     this.policyEvaluator = policyEvaluator;
     this.reads = reads;
+    this.pushNotifier = pushNotifier;
   }
 
   async rejectProposal(
@@ -81,6 +86,7 @@ export class AgentProposalDecisionService {
     assertRejectable(proposal);
 
     const now = new Date();
+    const pushRowIds: string[] = [];
     const rejectedProposal = await recordProposalRejection({
       prisma: this.prisma,
       agentActionLog: this.agentActionLog,
@@ -89,8 +95,19 @@ export class AgentProposalDecisionService {
       deciderId: currentUser.id,
       dto,
       now,
+      onDecided: async (tx) => {
+        pushRowIds.push(
+          ...(await enqueueFindingDecisionPush(
+            tx,
+            this.pushNotifier,
+            proposal,
+            'DECLINED',
+          )),
+        );
+      },
     });
     if (rejectedProposal) {
+      await this.pushNotifier.wakeUp(tenantId, pushRowIds);
       return this.reads.toResponseWithDecider(tenantId, rejectedProposal);
     }
     return resolveUnclaimedRejection(
@@ -180,7 +197,8 @@ export class AgentProposalDecisionService {
       tenantId,
       [currentUser.id],
     );
-    return claimAndExecuteProposal({
+    const pushRowIds: string[] = [];
+    const approved = await claimAndExecuteProposal({
       prisma: this.prisma,
       agentActionLog: this.agentActionLog,
       reads: this.reads,
@@ -189,6 +207,18 @@ export class AgentProposalDecisionService {
       approverId: currentUser.id,
       executor,
       deciderContacts,
+      onDecided: async (tx) => {
+        pushRowIds.push(
+          ...(await enqueueFindingDecisionPush(
+            tx,
+            this.pushNotifier,
+            proposal,
+            'APPROVED',
+          )),
+        );
+      },
     });
+    await this.pushNotifier.wakeUp(tenantId, pushRowIds);
+    return approved;
   }
 }

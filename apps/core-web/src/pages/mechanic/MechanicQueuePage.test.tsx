@@ -560,3 +560,98 @@ describe('MechanicQueuePage', () => {
     })
   })
 })
+
+describe('MechanicQueuePage planned and done today (AUT-3205)', () => {
+  const vehicle = { id: 'v2', make: 'VW', model: 'Golf', year: 2020, plate: 'W-PLAN-1' }
+  const planned = {
+    orderId: 'order-9',
+    orderNumber: 'WO-2026-0009',
+    vehicle,
+    bay: { id: 'bay-1', name: 'Bay 1' },
+    day: '2026-03-09',
+    isToday: false,
+    startAt: '2026-03-09T07:00:00.000Z',
+    carArrived: false,
+    taskTitles: ['Service', 'Brakes'],
+  }
+  const done = { taskId: 'done-1', taskTitle: 'Tyre change', orderNumber: 'WO-2026-0008', vehicle, bookedMinutes: 80 }
+
+  beforeEach(async () => {
+    await changeUiLanguage('en')
+    vi.clearAllMocks()
+  })
+
+  afterEach(cleanup)
+
+  function renderWith(data: MechanicQueueItem[], extra: { planned?: unknown[]; doneToday?: unknown[] }) {
+    setupDefaultMocks()
+    asMock(hrApi.useHrMeClock).mockReturnValue(createClockQueryMock({ timezone: 'UTC' } as HrClockResponse))
+    asMock(mechanicApi.useMechanicQueue).mockReturnValue(createQueryMock({ data, planned: [], doneToday: [], ...extra }))
+    return renderQueuePage()
+  }
+
+  const section = (name: RegExp) => screen.getByText(name).closest('details')!
+
+  it('keeps both sections collapsed below the current work', () => {
+    renderWith([makeQueueItem()], { planned: [planned], doneToday: [done] })
+
+    const plannedSection = section(/^Planned \(1\)$/)
+    expect(plannedSection).not.toHaveAttribute('open')
+    expect(section(/^Done today \(1\)$/)).not.toHaveAttribute('open')
+    const current = screen.getByRole('link', { name: /Oil Change/ })
+    expect(current.compareDocumentPosition(plannedSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows a planned order read-only with "car not here yet"', () => {
+    renderWith([], { planned: [planned] })
+
+    const plannedSection = section(/^Planned \(1\)$/)
+    expect(plannedSection).toHaveTextContent('Car not here yet')
+    expect(plannedSection).toHaveTextContent('W-PLAN-1')
+    expect(plannedSection).toHaveTextContent('Service, Brakes')
+    expect(plannedSection).toHaveTextContent('07:00')
+    expect(plannedSection.querySelector('button, a')).toBeNull()
+  })
+
+  it('shows task, plate and booked time under done today', () => {
+    renderWith([], { doneToday: [done] })
+
+    const doneSection = section(/^Done today \(1\)$/)
+    expect(doneSection).toHaveTextContent('Tyre change')
+    expect(doneSection).toHaveTextContent('W-PLAN-1')
+    expect(doneSection).toHaveTextContent('1:20 h')
+  })
+
+  it('points the empty queue to the planned orders', () => {
+    renderWith([], { planned: [planned] })
+
+    expect(screen.getByText('Planned orders are listed below.')).toBeInTheDocument()
+  })
+
+  it('says so when nothing is planned or done', () => {
+    renderWith([], {})
+
+    expect(section(/^Planned \(0\)$/)).toHaveTextContent('Nothing planned.')
+    expect(section(/^Done today \(0\)$/)).toHaveTextContent('Nothing done yet.')
+    expect(screen.getByText('Jobs you are assigned appear here.')).toBeInTheDocument()
+  })
+
+  it('hides both sections while the queue failed to load', () => {
+    setupDefaultMocks()
+    asMock(mechanicApi.useMechanicQueue).mockReturnValue(
+      createQueryMock(undefined, { error: new Error('boom') }),
+    )
+
+    renderQueuePage()
+
+    expect(screen.queryByText(/^Planned/)).not.toBeInTheDocument()
+  })
+
+  it('uses German texts', async () => {
+    await changeUiLanguage('de')
+    renderWith([], { planned: [planned], doneToday: [done] })
+
+    expect(section(/^Geplant \(1\)$/)).toHaveTextContent('Auto noch nicht da')
+    expect(section(/^Heute erledigt \(1\)$/)).toHaveTextContent('1:20 h')
+  })
+})

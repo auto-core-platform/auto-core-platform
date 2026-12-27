@@ -11,6 +11,7 @@ import {
   useCompleteTask,
   useSaveDiagnostics,
   useRequestPart,
+  useSubmitMechanicFinding,
   useUploadVoiceNote,
   mechanicQueueKeys,
 } from './mechanic'
@@ -558,17 +559,34 @@ describe('task writes without network (AUT-2999)', () => {
     vi.clearAllMocks()
   })
 
-  it('pause fails at once with the offline text and is not replayed on reconnect', async () => {
+  async function expectFailsAtOnce<V>(useHook: () => { mutate: (variables: V) => void; isError: boolean; error: unknown }, variables: V) {
     onlineManager.setOnline(false)
     vi.mocked(fetchWithAuth).mockRejectedValue(new TypeError('Failed to fetch'))
-    const { result } = renderHook(() => usePauseTask(), { wrapper: createWrapper(createQueryClient()) })
+    const { result } = renderHook(useHook, { wrapper: createWrapper(createQueryClient()) })
 
-    result.current.mutate({ taskId: TASK_ID, payload: { pauseReason: 'OTHER', pauseNote: 'x' } as never })
+    result.current.mutate(variables)
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(result.current.error).toMatchObject({ userMessage: 'Kein Netz. Nicht gespeichert, bitte erneut versuchen.' })
     onlineManager.setOnline(true)
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+  }
+
+  it.each([
+    ['start', () => useStartTask(), { taskId: TASK_ID }],
+    ['pause', () => usePauseTask(), { taskId: TASK_ID, payload: { pauseReason: 'WAITING_PARTS' } }],
+    ['switch', () => useSwitchTask(), { taskId: TASK_ID, payload: { previousPauseReason: 'WAITING_PARTS' } }],
+    ['finish', () => useCompleteTask(), { taskId: TASK_ID }],
+  ])('%s fails at once and is not booked on reconnect (AUT-3198)', async (_name, useHook, variables) => {
+    await expectFailsAtOnce<never>(useHook, variables as never)
+  })
+
+  it('sending the finding fails at once, so the finish dialog does not stay stuck (AUT-3198)', async () => {
+    await expectFailsAtOnce(() => useSubmitMechanicFinding(), { taskId: TASK_ID, payload: {} })
+  })
+
+  it('requesting a part fails at once, so its dialog does not stay stuck (AUT-3198)', async () => {
+    await expectFailsAtOnce(() => useRequestPart(), { taskId: TASK_ID, payload: { description: 'Filter', qty: 1 } })
   })
 })

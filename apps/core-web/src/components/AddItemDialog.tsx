@@ -36,6 +36,8 @@ import {
 } from "@/components/inventory/InitialStockFields"
 import { useAddItemNumbers } from "@/components/inventory/useAddItemNumbers"
 import { ItemNumbersFields } from "@/components/inventory/ItemNumbersFields"
+import { StockLevelFields } from "@/components/inventory/StockLevelFields"
+import { useAddStockLevel } from "@/components/inventory/useAddStockLevel"
 import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
 
 type Values = { sku: string; name: string; cost_price: string; retail_price: string }
@@ -67,6 +69,8 @@ export function AddItemDialog({
     const { check: checkSku } = skuCheck
     const numbers = useAddItemNumbers()
     const { restore: restoreNumbers } = numbers
+    const stockLevel = useAddStockLevel()
+    const { restore: restoreStockLevel } = stockLevel
 
     React.useEffect(() => {
         if (!draft) return
@@ -86,11 +90,12 @@ export function AddItemDialog({
                 : EMPTY_INITIAL_STOCK,
         )
         restoreNumbers(payload, draft.eanConflict ?? null)
+        restoreStockLevel(payload)
         setErrors(draft.errors)
         void checkSku(payload.sku)
         setOpen(true)
         onDraftConsumed?.()
-    }, [draft, onDraftConsumed, resetRevenueGroup, checkSku, restoreNumbers])
+    }, [draft, onDraftConsumed, resetRevenueGroup, checkSku, restoreNumbers, restoreStockLevel])
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next)
@@ -104,6 +109,7 @@ export function AddItemDialog({
             setInitialStock(EMPTY_INITIAL_STOCK)
             setStockErrors({})
             numbers.reset()
+            stockLevel.reset()
         }
     }
 
@@ -121,12 +127,13 @@ export function AddItemDialog({
         const stockErrors = stock && 'errors' in stock ? stock.errors : {}
         setStockErrors(stockErrors)
         const similarAllowed = skuCheck.allowSubmit()
-        if (!result.input || Object.keys(stockErrors).length > 0 || !similarAllowed) {
+        const levels = stockLevel.submit(unit)
+        if (!result.input || Object.keys(stockErrors).length > 0 || !similarAllowed || !levels) {
             setValues({ sku: read('sku'), name: read('name'), cost_price: read('cost_price'), retail_price: read('retail_price') })
             setErrors(result.errors)
             return
         }
-        onCreate({ ...result.input, ...skuCheck.confirmation, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}), ...numbers.payload() })
+        onCreate({ ...result.input, ...skuCheck.confirmation, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}), ...numbers.payload(), ...levels })
         handleOpenChange(false)
     }
 
@@ -191,6 +198,7 @@ export function AddItemDialog({
                         </div>
                         <InventoryUnitSelect id="unit" value={unit} onChange={(next) => setUnit(INVENTORY_UNITS.find((candidate) => candidate === next) ?? DEFAULT_INVENTORY_UNIT)} />
                         <RevenueGroupSelect id="revenue_group" value={revenueGroup.value} onChange={revenueGroup.setChosen} groups={revenueGroup.groups} />
+                        <StockLevelFields idPrefix="add" draft={stockLevel.draft} errors={stockLevel.errors} onChange={stockLevel.set} />
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>

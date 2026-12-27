@@ -209,6 +209,20 @@ describe('MechanicTaskDetailPage', () => {
     cleanup()
   })
 
+  // ─── AUT-3193: site of the task ──────────────────────────────────────────────
+
+  it('names the site of the task for a mechanic with several sites', () => {
+    setupDefaultMocks(makeTask({ siteName: 'Graz' }))
+    renderDetailPage()
+    expect(screen.getByText('Site: Graz')).toBeInTheDocument()
+  })
+
+  it('shows no site for a mechanic with one site', () => {
+    setupDefaultMocks(makeTask({ siteName: null }))
+    renderDetailPage()
+    expect(screen.queryByText(/^Site:/)).not.toBeInTheDocument()
+  })
+
   // ─── AUT-1499: next task on the same vehicle ─────────────────────────────────
 
   describe('handoff to the next task of the order', () => {
@@ -511,6 +525,15 @@ describe('MechanicTaskDetailPage', () => {
   // ─── Advisor finding submit (AUT-538) ───────────────────────────────────────
 
   describe('submit finding to advisor', () => {
+    // The findings below are sent on this day, so the note shows the time only.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-08T09:00:00.000Z'))
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
     it('calls submitFinding when notes exist and the task is in progress', async () => {
       const saveMock = vi.fn().mockResolvedValue({
         taskId: TASK_ID,
@@ -558,10 +581,14 @@ describe('MechanicTaskDetailPage', () => {
     })
 
     it.each([
-      ['PENDING', 'waiting for advisor'],
-      ['APPROVED', 'approved'],
-      ['REJECTED', 'rejected'],
-    ])('shows an existing %s finding after reload and disables resending', (status, label) => {
+      ['PENDING', {}, 'waiting for advisor'],
+      ['APPROVED', {}, 'Accepted by the advisor – wait for customer approval'],
+      ['EXECUTED', {}, 'Accepted by the advisor – wait for customer approval'],
+      ['EXECUTED', { customerApproved: true }, 'Approved – work can start'],
+      ['PENDING', { customerApproved: true }, 'Approved – work can start'],
+      ['REJECTED', {}, 'rejected'],
+      ['REJECTED', { reason: 'Customer only wants an oil change' }, 'Rejected: Customer only wants an oil change'],
+    ])('shows an existing %s finding %o after reload as "%s"', (status, answer, label) => {
       setupDefaultMocks(
         makeTask({
           taskStatus: 'IN_PROGRESS',
@@ -571,6 +598,7 @@ describe('MechanicTaskDetailPage', () => {
             status,
             createdAt: '2026-12-08T07:41:00.000Z',
             text: 'Brake discs worn',
+            ...answer,
           },
         } as Partial<MechanicTaskDetail>),
       )
@@ -583,6 +611,26 @@ describe('MechanicTaskDetailPage', () => {
 
       expect(screen.getByRole('status')).toHaveTextContent(`Finding sent at 08:41 – ${label}`)
       expect(screen.getByRole('button', { name: /send addition/i })).toBeDisabled()
+    })
+
+    it('shows date and time for a finding of an earlier day (AUT-3196)', () => {
+      setupDefaultMocks(
+        makeTask({
+          taskStatus: 'IN_PROGRESS',
+          mechanicNotes: 'Brake discs worn',
+          latestFinding: {
+            proposalId: 'proposal-1',
+            status: 'PENDING',
+            createdAt: '2026-12-06T07:41:00.000Z',
+            text: 'Brake discs worn',
+          },
+        } as Partial<MechanicTaskDetail>),
+      )
+
+      renderDetailPage()
+
+      expect(screen.getByRole('status')).toHaveTextContent(/Finding sent on 06\/12\/2026|Finding sent on 06\.12\.2026/)
+      expect(screen.getByRole('status')).toHaveTextContent('08:41 – waiting for advisor')
     })
 
     it('keeps submit disabled when diagnostic notes are empty', () => {

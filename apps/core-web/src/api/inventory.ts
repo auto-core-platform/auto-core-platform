@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventorySiteItemStock, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
+import type { components } from './generated/openapi'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
 import { isCursorListApiError, throwCursorListApiError } from './cursor-list-api-error'
@@ -31,9 +32,13 @@ export type InventoryItemDetail = InventoryItem & {
     unit_locked?: boolean
     ean?: string | null
     oem_numbers?: string[]
+    /** Absent without `vehicle_stock.cost.read`. */
+    cost_summary?: InventoryCostSummary
 }
 
-type InventoryCursorFilters = { search?: string; location?: string; brand?: string; includeInactive?: 'true' }
+export type InventoryCostSummary = components['schemas']['InventoryCostSummaryDto']
+
+type InventoryCursorFilters = { search?: string; location?: string; brand?: string; includeInactive?: 'true'; belowMin?: 'true' }
 type InventoryCursorParams = InventoryCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
 /** Sorts the API whitelists for cursor paging (ADR-0035); any other sort stays on offset paging. */
@@ -101,6 +106,8 @@ export function useInventory(
         location?: string
         /** Also deactivated parts without stock. */
         includeInactive?: 'true'
+        /** Only parts below their minimum stock (AUT-3142). */
+        belowMin?: 'true'
         sortField?: string
         sortDirection?: 'asc' | 'desc'
     } = {},
@@ -124,6 +131,7 @@ export function useInventory(
                 notVendorId: params.notVendorId,
                 location: params.location,
                 includeInactive: params.includeInactive,
+                belowMin: params.belowMin,
                 sortField: params.sortField,
                 sortDirection: params.sortDirection,
             }
@@ -148,13 +156,14 @@ function inventoryCursorEpisodeKey(params: InventoryCursorParams) {
         location: params.location ?? '',
         brand: params.brand ?? '',
         includeInactive: params.includeInactive ?? '',
+        belowMin: params.belowMin ?? '',
         sortField: params.sortField ?? '',
         sortDirection: params.sortDirection ?? '',
     })
 }
 
 export function useInventoryCursorList(params: InventoryCursorParams, enabled: boolean) {
-    const filters = { search: params.search, location: params.location, brand: params.brand, includeInactive: params.includeInactive }
+    const filters = { search: params.search, location: params.location, brand: params.brand, includeInactive: params.includeInactive, belowMin: params.belowMin }
     return useCursorList<InventoryItem>({
         enabled,
         path: '/api/inventory',
@@ -333,6 +342,7 @@ async function syncInventoryListRow(queryClient: QueryClient, itemId: string, { 
         const detail = await queryClient.fetchQuery({ ...inventoryItemDetailQueryOptions(itemId), staleTime: 0 })
         const row: Record<string, unknown> = { ...detail }
         delete row.cost_price
+        delete row.cost_summary
         for (const query of listQueries()) {
             if (!findRecordInCache(query.state.data, itemId)) continue
             queryClient.setQueryData(query.queryKey, patchRecordInCache(query.state.data, itemId, row))
@@ -495,6 +505,9 @@ export function useUpdateInventoryItem(itemId: string) {
             ean?: string | null
             oem_numbers?: string[]
             superseded_by_id?: string | null
+            /** AUT-3142: per active site; null clears the value. */
+            min_stock?: number | null
+            refill_to?: number | null
             /** AUT-644: null clears the core charge. */
             is_exchange_part?: boolean
             core_charge_net?: number | null
@@ -539,6 +552,9 @@ export type CreateInventoryItemInput = {
     ean?: string
     oem_numbers?: string[]
     superseded_by_id?: string
+    /** Minimum stock and refill quantity at the active site (AUT-3142). */
+    min_stock?: number
+    refill_to?: number
     /** Optional opening stock, booked with the create in one transaction (needs `stock.receive`). */
     initial_stock?: { locationId: string; quantity: number }
 }

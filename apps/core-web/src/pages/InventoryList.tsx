@@ -14,6 +14,7 @@ import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-retu
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
 import { InventoryBrandFilterChip } from './inventory-brand-filter'
+import { InventoryBelowMinFilter } from './inventory-below-min-filter'
 import { InventoryLocationFilter } from './inventory-location-filter'
 import { InventoryInactiveToggle, useShowInactiveParts } from './inventory-inactive-filter'
 import { useInventoryColumns } from './inventory-list-columns'
@@ -36,6 +37,7 @@ export default function InventoryList() {
     const locationFilter = queryParams.filters.find((f) => f.field === 'location')?.value
 
     const brandFilter = queryParams.filters.find((f) => f.field === 'brand')?.value
+    const belowMin = queryParams.filters.some((f) => f.field === 'belowMin')
     const showInactive = useShowInactiveParts()
     const list = useInventoryListState(queryParams, {
         search: queryParams.search ?? searchFromNameFilter,
@@ -62,7 +64,10 @@ export default function InventoryList() {
 
             {rowMove.dialog}
 
-            <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
+            <div className="flex flex-wrap items-start gap-x-2">
+                <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
+                <InventoryBelowMinFilter active={belowMin} setColumnFilters={setColumnFilters} />
+            </div>
             <InventoryBrandFilterChip
                 brand={brandFilter}
                 onRemove={() => setColumnFilters((previous) => previous.filter((filter) => filter.id !== 'brand'))}

@@ -46,6 +46,9 @@ export function TaskHeader({
           <p className="text-muted-foreground text-sm mt-0.5">
             {t('mechanic.taskDetail.header.order', { orderNumber: task.orderNumber })}
           </p>
+          {task.siteName ? (
+            <p className="text-sm font-medium">{t('mechanic.siteName', { name: task.siteName })}</p>
+          ) : null}
           <TaskLastPause task={task} />
           <div className="mt-2">
             <TaskLaborTime task={task} isDone={isDone} />

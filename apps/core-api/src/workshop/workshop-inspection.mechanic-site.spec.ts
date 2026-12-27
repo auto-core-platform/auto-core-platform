@@ -49,9 +49,20 @@ describe('WorkshopInspectionService mechanic checklist (AUT-2705)', () => {
   describe('write (AUT-3191)', () => {
     const updateMany = jest.fn();
     const orderFindFirst = jest.fn();
+    const taskFindFirst = jest.fn();
+    const taskRecord = (status: string, orderStatus: string) => ({
+      status,
+      workshop_order: { status: orderStatus },
+    });
+    beforeEach(() =>
+      taskFindFirst.mockResolvedValue(
+        taskRecord('IN_PROGRESS', 'IN_PROGRESS'),
+      ),
+    );
     const tx = {
       workshopOrder: { findFirst: orderFindFirst },
       workshopInspectionItem: { updateMany },
+      workshopTask: { findFirst: taskFindFirst },
     };
     const writer = new WorkshopInspectionService(
       {
@@ -91,6 +102,25 @@ describe('WorkshopInspectionService mechanic checklist (AUT-2705)', () => {
       });
       expect(updateMany).toHaveBeenCalledTimes(1);
     });
+
+    it.each([
+      ['DONE', 'COMPLETED', 'TASK_ALREADY_COMPLETED'],
+      ['DONE', 'INVOICED', 'TASK_ALREADY_COMPLETED'],
+      ['IN_PROGRESS', 'INVOICED', 'MECHANIC_ORDER_CLOSED'],
+    ])(
+      'writes nothing for a %s task on a %s order (AUT-3203)',
+      async (status, orderStatus, code) => {
+        orderFindFirst.mockResolvedValue({ id: 'order-1' });
+        taskFindFirst.mockResolvedValue(taskRecord(status, orderStatus));
+
+        await expect(save()).rejects.toMatchObject({ response: { code } });
+        expect(taskFindFirst.mock.calls[0][0].where).toEqual({
+          id: 'task-1',
+          tenant_id: 'tenant-1',
+        });
+        expect(updateMany).not.toHaveBeenCalled();
+      },
+    );
 
     it('writes nothing when the order is not at that site', async () => {
       orderFindFirst.mockResolvedValue(null);

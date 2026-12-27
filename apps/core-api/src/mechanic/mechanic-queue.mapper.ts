@@ -56,7 +56,8 @@ export function buildScheduledDateFilter(
 
 type AppointmentOrder = {
   scheduled_start_at?: Date | null;
-  site?: { timezone: string } | null;
+  /** `name` is only loaded for a mechanic with several sites (AUT-3193). */
+  site?: { timezone: string; name?: string } | null;
 };
 
 /**
@@ -178,6 +179,7 @@ export function mapToMechanicQueueItem(
     taskStatus: task.status,
     orderId: order.id,
     orderNumber: order.order_number,
+    siteName: order.site?.name ?? null,
     reportedComplaint: order.reported_issue ?? null,
     hasWorkshopNote: Boolean(order.workshop_note?.trim()),
     vehicle: {
@@ -275,6 +277,7 @@ export function mapToMechanicTaskDetail(
     mechanicNotes: task.mechanic_notes ?? null,
     orderId: order.id,
     orderNumber: order.order_number,
+    siteName: order.site?.name ?? null,
     reportedComplaint: order.reported_issue ?? null,
     workshopNote: order.workshop_note?.trim() || null,
     odometer: order.odometer,
@@ -415,4 +418,19 @@ export function sortMechanicQueueItems(
   });
 
   return [...running, ...sortedRest];
+}
+
+/**
+ * AUT-3193: tasks of the active site's orders come before the others; running tasks stay on top.
+ * Stable, so the order from `sortMechanicQueueItems` holds inside both groups.
+ */
+export function putActiveSiteFirst(
+  items: MechanicQueueItemDto[],
+  activeOrderIds: ReadonlySet<string>,
+): MechanicQueueItemDto[] {
+  const group = (item: MechanicQueueItemDto): number => {
+    if (item.hasOpenLaborEntry) return 0;
+    return activeOrderIds.has(item.orderId) ? 1 : 2;
+  };
+  return [...items].sort((a, b) => group(a) - group(b));
 }

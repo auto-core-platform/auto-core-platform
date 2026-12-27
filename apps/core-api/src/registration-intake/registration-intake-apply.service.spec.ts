@@ -102,6 +102,35 @@ describe('RegistrationIntakeApplyService ownership correction', () => {
     });
   });
 
+  it.each([
+    ['keeps', ['party-bill'], 1],
+    ['ends', undefined, 0],
+  ])('%s the payer with the correction (AUT-4697)', async (_, keep, copies) => {
+    const tx = buildTx();
+    const payerRow = { ...ownerRow, id: 'party-bill', role: 'BILL_TO' };
+    tx.vehicleParty.findMany.mockReset();
+    tx.vehicleParty.findMany
+      .mockResolvedValueOnce([ownerRow, payerRow])
+      .mockResolvedValue([{ ...ownerRow, valid_to: new Date() }]);
+
+    await updateExistingVehicle(tx, {
+      ...dto,
+      ownershipCorrection: {
+        ...dto.ownershipCorrection,
+        keepPartyIds: keep,
+      },
+    });
+
+    expect(tx.vehicleParty.update).toHaveBeenCalledWith({
+      where: { tenant_id_id: { tenant_id: TENANT_ID, id: 'party-bill' } },
+      data: { valid_to: expect.any(Date) },
+    });
+    const kept = tx.vehicleParty.create.mock.calls.filter(
+      ([args]) => args.data.role === 'BILL_TO',
+    );
+    expect(kept).toHaveLength(copies);
+  });
+
   it('writes no party when the holder changed under the guarded update', async () => {
     const tx = buildTx(0);
 

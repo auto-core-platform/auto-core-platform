@@ -39,17 +39,19 @@ export function buildVehicleUpdatePayload(
   existingVehicle: ExistingVehicleIdentity,
   updateVehicleDto: UpdateVehicleDto,
 ): Prisma.VehicleUncheckedUpdateManyInput {
-  // owner_valid_from steers the OWNER hand-over and expected_values the conflict guard; no columns.
+  // owner_valid_from and keep_party_ids steer the OWNER hand-over, expected_values the conflict guard; no columns.
   const {
     customer_id,
     vin,
     custom_fields,
     owner_valid_from,
     expected_values,
+    keep_party_ids,
     ...scalarData
   } = updateVehicleDto;
   void owner_valid_from;
   void expected_values;
+  void keep_party_ids;
   const identityChanged = hasVehicleIdentityChanged(
     existingVehicle,
     updateVehicleDto,

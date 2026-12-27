@@ -126,8 +126,8 @@
       "dateOnlyToday": "Only today ({{date}}) is possible.",
       "dateBeforeOwnerStartNoDate": "Must be after the current owner started.",
       "replacesToday": "The owner assigned today is replaced.",
-      "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
-      "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
+      "openOrders_one": "{{name}}: 1 open order stays with the previous holder, payer unchanged",
+      "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder, payer unchanged"
     },
     "untitled": "Vehicle",
     "vinLabel": "VIN: {{vin}}",
@@ -754,5 +754,34 @@
     "plan": "Schedule appointment",
     "call": "Call",
     "openCustomer": "Open customer"
+  },
+  "handOver": {
+    "title": "Ends with the change",
+    "keep": "keep",
+    "keepAria": "Keep {{name}}",
+    "openOrders_one": "1 open order keeps its payer",
+    "openOrders_other": "{{count}} open orders keep their payer"
+  },
+  "oldPayers": {
+    "title": "Old payers",
+    "infoAria": "About this list",
+    "info": "Payers that started before the present owner",
+    "payer": "Payer",
+    "owner": "Present owner",
+    "since": "since {{date}}",
+    "sinceUnknown": "no start date",
+    "selectAll": "Select all",
+    "select": "Select {{vehicle}}",
+    "selected": "{{count}} selected",
+    "end": "End payers",
+    "endReason": "Select payers",
+    "empty": "No old payers",
+    "loadError": "The list could not be loaded",
+    "retry": "Reload",
+    "ended_one": "1 payer ended",
+    "ended_other": "{{count}} payers ended",
+    "endFailed": "Payers could not be ended",
+    "confirmTitle": "End payers?",
+    "confirm": "They end on the day the present owner started. Open orders keep their payer."
   }
 }

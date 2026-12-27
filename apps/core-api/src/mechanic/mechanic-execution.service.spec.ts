@@ -53,6 +53,7 @@ async function conflictBody(
 }
 
 describe('MechanicExecutionService', () => {
+  let findSiteId: jest.Mock;
   const mockAtp = { reserveOnHand: jest.fn() };
   let service: MechanicExecutionService;
   let pushNotifier: { enqueueInTx: jest.Mock; wakeUp: jest.Mock };
@@ -89,6 +90,7 @@ describe('MechanicExecutionService', () => {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
       wakeUp: jest.fn().mockResolvedValue(undefined),
     };
+    findSiteId = jest.fn().mockResolvedValue('site-1');
     service = new MechanicExecutionService(
       mockPrisma,
       mockTenantContext,
@@ -97,6 +99,7 @@ describe('MechanicExecutionService', () => {
       mockVehicleLedger,
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),
+        findSiteId,
       } as unknown as SiteContextService,
       asFake<PushNotifierService>(pushNotifier),
       asFake<AtpService>(mockAtp),
@@ -118,6 +121,80 @@ describe('MechanicExecutionService', () => {
   });
 
   // ─── getMechanicQueue ────────────────────────────────────────────────────
+
+  describe('getMechanicQueue() with two member sites (AUT-3193)', () => {
+    const siteTask = (id: string, siteId: string, name: string) => ({
+      id,
+      title: id,
+      status: WorkshopTaskStatus.NOT_STARTED,
+      sequence: 1,
+      scheduled_date: null,
+      updatedAt: new Date(),
+      workshop_order_id: `order-${id}`,
+      workshop_order: {
+        id: `order-${id}`,
+        site_id: siteId,
+        site: { name },
+        order_number: `WO-${id}`,
+        vehicle: { id: 'v', make: 'VW', model: 'Golf', year: 2020 },
+      },
+      bay: null,
+      line_items: [],
+    });
+    const tasks = [
+      siteTask('graz', 'site-2', 'Graz'),
+      siteTask('wien', 'site-1', 'Wien'),
+    ];
+
+    beforeEach(() => {
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue(tasks);
+    });
+    const memberOf = (...siteIds: string[]) =>
+      jest.spyOn(mockSiteAccess, 'memberSiteIds').mockResolvedValue(siteIds);
+    afterEach(() => jest.restoreAllMocks());
+
+    it('names each site and puts the active site first', async () => {
+      memberOf('site-1', 'site-2');
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(result.map((item) => [item.taskId, item.siteName])).toEqual([
+        ['wien', 'Wien'],
+        ['graz', 'Graz'],
+      ]);
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.where.tenant_id).toBe(TENANT_ID);
+      expect(call.where.workshop_order.site_id).toEqual({
+        in: ['site-1', 'site-2'],
+      });
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true, name: true },
+      });
+    });
+
+    it('keeps the queue order when there is no active site', async () => {
+      memberOf('site-1', 'site-2');
+      findSiteId.mockResolvedValue(null);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(result.map((item) => item.taskId)).toEqual(['graz', 'wien']);
+    });
+
+    it('does not load site names or reorder with a single member site', async () => {
+      memberOf('site-1');
+
+      await service.getMechanicQueue(MECHANIC_ID);
+
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true },
+      });
+      expect(findSiteId).not.toHaveBeenCalled();
+    });
+  });
 
   describe('getMechanicQueue()', () => {
     const makeTask = (overrides: Record<string, unknown> = {}) => ({
@@ -187,6 +264,27 @@ describe('MechanicExecutionService', () => {
       const result = await service.getMechanicQueue(MECHANIC_ID);
 
       expect(result).toEqual([]);
+    });
+
+    it('marks a task whose newest finding was answered (AUT-3196)', async () => {
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
+        makeTask(),
+        makeTask({ id: 'task-2' }),
+      ]);
+      (mockPrisma.agentProposal.findMany as jest.Mock).mockResolvedValueOnce([
+        { status: 'REJECTED', payload_json: { workshop_task_id: TASK_ID } },
+        { status: 'PENDING', payload_json: { workshop_task_id: 'task-2' } },
+        { status: 'EXECUTED', payload_json: { workshop_task_id: 'task-2' } },
+      ]);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(
+        result.map((item) => [item.taskId, item.findingAnswered]),
+      ).toEqual([
+        [TASK_ID, true],
+        ['task-2', false],
+      ]);
     });
 
     it('scopes query to tenant_id and excludes DONE tasks', async () => {
@@ -1961,6 +2059,38 @@ describe('MechanicExecutionService', () => {
       ...overrides,
     });
 
+    const openRecord = {
+      status: WorkshopTaskStatus.IN_PROGRESS,
+      workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+    };
+
+    it.each([
+      [WorkshopTaskStatus.DONE, 'IN_PROGRESS', 'TASK_ALREADY_COMPLETED'],
+      [WorkshopTaskStatus.IN_PROGRESS, 'COMPLETED', 'MECHANIC_ORDER_CLOSED'],
+      [WorkshopTaskStatus.IN_PROGRESS, 'INVOICED', 'MECHANIC_ORDER_CLOSED'],
+    ])(
+      'writes nothing for a %s task on a %s order (%s)',
+      async (status, orderStatus, code) => {
+        (mockPrisma.workshopTask.findFirst as jest.Mock)
+          .mockResolvedValueOnce(makeTaskForDiagnostics())
+          .mockResolvedValueOnce({
+            status,
+            workshop_order: { status: orderStatus },
+          });
+
+        await expect(
+          service.saveDiagnostics(MECHANIC_ID, TASK_ID, {
+            mechanicNotes: 'changed afterwards',
+            voiceNoteDraftId: 'draft-1',
+          }),
+        ).rejects.toMatchObject({ response: { code } });
+        expect(mockPrisma.workshopTask.updateMany).not.toHaveBeenCalled();
+        expect(
+          mockPrisma.workshopVoiceNoteDraft.updateMany,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
     it('throws NotFoundException when task is not found', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(null);
 
@@ -1974,6 +2104,7 @@ describe('MechanicExecutionService', () => {
     it('saves mechanicNotes when provided', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce(openRecord)
         .mockResolvedValueOnce({ id: TASK_ID, mechanic_notes: 'Oil leak.' });
       (mockPrisma.workshopTask.updateMany as jest.Mock).mockResolvedValue({
         count: 1,
@@ -1995,6 +2126,7 @@ describe('MechanicExecutionService', () => {
     it('does not update mechanicNotes when field is absent from dto', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce(openRecord)
         .mockResolvedValueOnce({ id: TASK_ID, mechanic_notes: null });
 
       await service.saveDiagnostics(MECHANIC_ID, TASK_ID, {});
@@ -2021,6 +2153,7 @@ describe('MechanicExecutionService', () => {
     it('accepts a pending voice-note draft and applies translated text when mechanicNotes is omitted', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce(openRecord)
         .mockResolvedValueOnce({ mechanic_notes: 'Written meanwhile' })
         .mockResolvedValueOnce({
           id: TASK_ID,
@@ -2065,6 +2198,7 @@ describe('MechanicExecutionService', () => {
     it('prefers explicit mechanicNotes over accepted draft text', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce(openRecord)
         .mockResolvedValueOnce({
           id: TASK_ID,
           mechanic_notes: 'Explicit mechanic note',
@@ -2176,6 +2310,33 @@ describe('MechanicExecutionService', () => {
         }),
       ).rejects.toThrow(UnprocessableEntityException);
     });
+
+    it.each(['COMPLETED', 'INVOICED'])(
+      'creates no line on a %s order',
+      async (orderStatus) => {
+        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+          makeTaskForPart({
+            workshop_order: {
+              site_id: 'site-1',
+              mechanic_id: MECHANIC_ID,
+              bay_id: null,
+              status: orderStatus,
+            },
+          }),
+        );
+
+        await expect(
+          service.requestPart(MECHANIC_ID, TASK_ID, {
+            itemNo: '',
+            description: 'Part A',
+            qty: 1,
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'MECHANIC_ORDER_CLOSED' },
+        });
+        expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+      },
+    );
 
     it('creates a REQUESTED free-text line and notifies parts staff when no catalog article matches', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
