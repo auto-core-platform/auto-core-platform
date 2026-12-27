@@ -27,6 +27,7 @@ const MONEY_FIELDS = new Set([
   "unit_cost",
   "line_value",
   "purchase_price",
+  "net_value",
   "amount",
   "original_amount",
   "remaining_amount",
