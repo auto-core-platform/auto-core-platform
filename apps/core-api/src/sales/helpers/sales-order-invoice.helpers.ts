@@ -18,6 +18,7 @@ import {
   type RevenueGroupRef,
 } from '../../finance/default-revenue-groups.helpers.js';
 import { lockInvoiceSource } from '../../invoices/invoice-ownership.resolver.js';
+import { orderPayerOf } from '../../invoices/payer/order-payer.js';
 import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
 import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
@@ -221,7 +222,8 @@ export async function createDraftInvoiceFromOrder(
   return tx.invoice.create({
     data: {
       tenant_id: tenantId,
-      customer_id: order.customer_id,
+      // AUT-3337: the stored recipient pays; payment terms and block follow the invoice customer.
+      customer_id: orderPayerOf(order).customerId,
       vehicle_id: order.vehicle_id,
       sales_order_id: order.id,
       show_parts_discount: order.show_parts_discount,

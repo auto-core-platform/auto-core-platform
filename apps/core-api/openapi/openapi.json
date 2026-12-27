@@ -3748,9 +3748,13 @@
                 ],
                 "properties": {
                   "file": {
-                    "type": "string",
-                    "format": "binary",
-                    "description": "PDF, JPG or PNG, at most 10 MB"
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "One PDF, JPG, PNG or HEIC, or up to 10 photos in page order; 10 MB each. Several photos are stored as one PDF, HEIC as JPEG."
                   }
                 }
               }
@@ -54856,6 +54860,32 @@
           "number"
         ]
       },
+      "PurchaseOrderDeliverySiteDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "address_street",
+          "address_zip",
+          "address_city"
+        ]
+      },
       "PurchaseOrderResponseDto": {
         "type": "object",
         "properties": {
@@ -54928,6 +54958,21 @@
             "type": "string",
             "nullable": true,
             "description": "Reason given when the order was cancelled."
+          },
+          "supplier_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Remark to the supplier, printed on the PDF and e-mail."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Ordering site (delivery address). Detail only.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderDeliverySiteDto"
+              }
+            ]
           }
         },
         "required": [
@@ -55411,6 +55456,12 @@
           "confirmDeliveryDate": {
             "type": "boolean",
             "description": "Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD)."
+          },
+          "supplierNote": {
+            "type": "string",
+            "description": "Remark to the supplier (DRAFT only); null or blank clears it.",
+            "nullable": true,
+            "maxLength": 500
           }
         }
       },
@@ -61699,6 +61750,14 @@
           "id": {
             "type": "string"
           },
+          "vehicle_plates": {
+            "readOnly": true,
+            "description": "Only in the picker list (`picker=true`).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -62628,6 +62687,62 @@
           "name"
         ]
       },
+      "InvoiceOrderingCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerType"
+              }
+            ]
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "first_name",
+          "last_name"
+        ]
+      },
+      "InvoiceSalesOrderRefDto": {
+        "type": "object",
+        "properties": {
+          "order_number": {
+            "type": "string",
+            "example": "SO-2026-1001"
+          },
+          "invoice_only": {
+            "type": "boolean",
+            "description": "Sales orders only: hidden carrier of an invoice without an order."
+          },
+          "customer": {
+            "description": "Ordering customer of the sales order (detail only).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderingCustomerDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order_number"
+        ]
+      },
       "InvoiceOrderRefDto": {
         "type": "object",
         "properties": {
@@ -62969,7 +63084,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -63212,6 +63327,19 @@
             "type": "string",
             "format": "date-time",
             "description": "`updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE."
+          },
+          "globalDiscountType": {
+            "nullable": true,
+            "description": "Discount on the whole invoice; null means none. Omitted keeps the stored one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "globalDiscountValue": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -63466,7 +63594,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -64011,7 +64139,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+                "$ref": "#/components/schemas/InvoiceSalesOrderRefDto"
               }
             ]
           },
@@ -74111,6 +74239,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "billToCustomerId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
+          },
           "notes": {
             "type": "string"
           },
@@ -74292,6 +74426,20 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/VehicleResponseDto"
+              }
+            ]
+          },
+          "bill_to_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill_to_customer": {
+            "nullable": true,
+            "description": "Invoice recipient, when it is not the ordering customer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
           },
@@ -74510,6 +74658,12 @@
           "vehicle_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "billToCustomerId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
           },
           "notes": {
             "type": "string"
@@ -78423,6 +78577,14 @@
           },
           "id": {
             "type": "string"
+          },
+          "vehicle_plates": {
+            "readOnly": true,
+            "description": "Only in the picker list (`picker=true`).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "type": {
             "type": "string",

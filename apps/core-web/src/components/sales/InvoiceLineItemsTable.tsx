@@ -12,18 +12,19 @@ import {
 } from "@/lib/invoice-line-validation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { InvoiceDiscountField } from "@/components/sales/InvoiceDiscountField"
 import { LineDecimalInput } from "@/components/sales/LineDecimalInput"
 import { mobileNativeSelectClass } from "@/lib/mobile-field-text"
 import { cn, formatCurrency } from "@/lib/utils"
 
-/** Three columns on a narrow container (card per line), one row of seven at 42rem and up. */
+/** Three columns on a narrow container (card per line), one row of eight at 56rem and up. */
 const ROW_GRID =
-  'grid grid-cols-3 gap-x-3 @2xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_6rem_7rem_2.75rem]'
+  'grid grid-cols-3 gap-x-3 @4xl:gap-x-2 @4xl:grid-cols-[2rem_minmax(0,1fr)_4.5rem_6.5rem_6rem_9.5rem_6rem_2.75rem]'
 
 /** Visible above the field in the card layout; the column header names it in the table layout. */
 function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-muted-foreground @2xl:sr-only">
+    <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-muted-foreground @4xl:sr-only">
       {children}
     </label>
   )
@@ -57,7 +58,7 @@ function DescriptionCell({
   const { t } = useTranslation('sales')
   const hasError = invoiceLineErrors(item).description
   return (
-    <div role="cell" className="col-span-3 min-w-0 @2xl:col-span-1">
+    <div role="cell" className="col-span-3 min-w-0 @4xl:col-span-1">
       <FieldLabel htmlFor={`${id}-description`}>{t('invoiceEditor.lineItemsTable.description')}</FieldLabel>
       <div className="relative">
         <Input
@@ -149,6 +150,24 @@ function TaxCell({ item, index, id, onUpdateItem, allowedTaxRates }: LineCellPro
   )
 }
 
+function DiscountCell({ item, index, id, onUpdateItem }: LineCellProps) {
+  const { t } = useTranslation('sales')
+  return (
+    <div role="cell" className="col-span-3 min-w-0 @4xl:col-span-1">
+      <FieldLabel htmlFor={`${id}-discount`}>{t('invoiceEditor.lineItemsTable.discount')}</FieldLabel>
+      <InvoiceDiscountField
+        id={`${id}-discount`}
+        type={item.line_discount_type}
+        value={item.line_discount_value}
+        base={item.quantity * item.unit_price || 0}
+        typeLabel={t('invoiceEditor.lineItemsTable.discountTypeAria', { index: index + 1 })}
+        valueLabel={t('invoiceEditor.lineItemsTable.discountAria', { index: index + 1 })}
+        onChange={({ type, value }) => onUpdateItem(index, { line_discount_type: type, line_discount_value: value })}
+      />
+    </div>
+  )
+}
+
 function discountLabel(item: InvoiceEditorItem): string {
   return item.line_discount_type === 'PERCENTAGE'
     ? `${Number(item.line_discount_value)} %`
@@ -159,8 +178,8 @@ function TotalCell({ item, index }: { item: InvoiceEditorItem; index: number }) 
   const { t } = useTranslation('sales')
   const discount = invoiceEditorLineDiscount(item)
   return (
-    <div role="cell" className="col-span-3 text-right font-medium @2xl:col-span-1">
-      <span className="mr-2 text-sm font-normal text-muted-foreground @2xl:hidden">
+    <div role="cell" className="col-span-3 text-right font-medium @4xl:col-span-1">
+      <span className="mr-2 text-sm font-normal text-muted-foreground @4xl:hidden">
         {t('invoiceEditor.lineItemsTable.total')}
       </span>
       {formatCurrency((item.quantity * item.unit_price || 0) - discount)}
@@ -188,16 +207,17 @@ function InvoiceLineRow({ item, index, allowedTaxRates, isLastLine, onUpdateItem
   const { t } = useTranslation('sales')
   const cell = { item, index, id: `line-${index}`, onUpdateItem }
   return (
-    <div role="row" className={cn(ROW_GRID, 'items-start gap-y-3 border-b py-4 @2xl:items-center @2xl:gap-y-0 @2xl:py-2')}>
-      <span role="cell" className="col-span-2 row-start-1 text-sm font-medium text-muted-foreground @2xl:col-span-1 @2xl:row-start-auto @2xl:text-center @2xl:font-normal">
+    <div role="row" className={cn(ROW_GRID, 'items-start gap-y-3 border-b py-4 @4xl:items-center @4xl:gap-y-0 @4xl:py-2')}>
+      <span role="cell" className="col-span-2 row-start-1 text-sm font-medium text-muted-foreground @4xl:col-span-1 @4xl:row-start-auto @4xl:text-center @4xl:font-normal">
         {index + 1}
       </span>
       <DescriptionCell {...cell} onOpenPartSearch={onOpenPartSearch} readOnly={readOnly} />
       <QuantityCell {...cell} />
       <PriceCell {...cell} />
       <TaxCell {...cell} allowedTaxRates={allowedTaxRates} />
+      <DiscountCell {...cell} />
       <TotalCell item={item} index={index} />
-      <div role="cell" className="col-start-3 row-start-1 justify-self-end @2xl:col-start-auto @2xl:row-start-auto">
+      <div role="cell" className="col-start-3 row-start-1 justify-self-end @4xl:col-start-auto @4xl:row-start-auto">
         {!readOnly && <Button
           variant="ghost"
           size="icon"
@@ -239,12 +259,13 @@ export function InvoiceLineItemsTable({
   return (
     <div className="mb-12">
       <div role="table" aria-label={t('invoiceEditor.lineItemsTable.tableAria')}>
-        <div role="row" className={cn(ROW_GRID, 'hidden border-b py-2 text-sm font-medium text-muted-foreground @2xl:grid')}>
+        <div role="row" className={cn(ROW_GRID, 'hidden border-b py-2 text-sm font-medium text-muted-foreground @4xl:grid')}>
           <span role="columnheader" className="text-center">#</span>
           <span role="columnheader">{t('invoiceEditor.lineItemsTable.description')}</span>
           <span role="columnheader">{t('invoiceEditor.lineItemsTable.qty')}</span>
           <span role="columnheader">{t('invoiceEditor.lineItemsTable.price')}</span>
           <span role="columnheader">{t('invoiceEditor.lineItemsTable.tax')}</span>
+          <span role="columnheader">{t('invoiceEditor.lineItemsTable.discount')}</span>
           <span role="columnheader" className="text-right">{t('invoiceEditor.lineItemsTable.total')}</span>
           <span role="columnheader" aria-hidden="true" />
         </div>

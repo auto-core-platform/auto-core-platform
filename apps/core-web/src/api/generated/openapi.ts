@@ -17929,6 +17929,12 @@ export interface components {
             /** @description Internal ER number, or the vendor invoice number while the bill is a draft. */
             number: string;
         };
+        PurchaseOrderDeliverySiteDto: {
+            name: string;
+            address_street: string | null;
+            address_zip: string | null;
+            address_city: string | null;
+        };
         PurchaseOrderResponseDto: {
             id: string;
             /** @description Created by a goods receipt without a purchase order. */
@@ -17960,6 +17966,10 @@ export interface components {
             cancelled_at?: string | null;
             /** @description Reason given when the order was cancelled. */
             cancel_reason?: string | null;
+            /** @description Remark to the supplier, printed on the PDF and e-mail. */
+            supplier_note?: string | null;
+            /** @description Ordering site (delivery address). Detail only. */
+            site?: components["schemas"]["PurchaseOrderDeliverySiteDto"] | null;
         };
         ReceiveItemDto: {
             /**
@@ -18125,6 +18135,8 @@ export interface components {
             expectedDeliveryDate?: string | null;
             /** @description Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD). */
             confirmDeliveryDate?: boolean;
+            /** @description Remark to the supplier (DRAFT only); null or blank clears it. */
+            supplierNote?: string | null;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
@@ -20015,6 +20027,8 @@ export interface components {
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             id: string;
+            /** @description Only in the picker list (`picker=true`). */
+            readonly vehicle_plates?: string[];
             /** @enum {string} */
             type: "PRIVATE" | "COMPANY";
             company_name?: string | null;
@@ -20277,6 +20291,22 @@ export interface components {
             /** @example Graz */
             name: string;
         };
+        InvoiceOrderingCustomerDto: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["CustomerType"];
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+        };
+        InvoiceSalesOrderRefDto: {
+            /** @example SO-2026-1001 */
+            order_number: string;
+            /** @description Sales orders only: hidden carrier of an invoice without an order. */
+            invoice_only?: boolean;
+            /** @description Ordering customer of the sales order (detail only). */
+            customer?: components["schemas"]["InvoiceOrderingCustomerDto"];
+        };
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
@@ -20404,7 +20434,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -20515,6 +20545,9 @@ export interface components {
              * @description `updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE.
              */
             expectedUpdatedAt?: string;
+            /** @description Discount on the whole invoice; null means none. Omitted keeps the stored one. */
+            globalDiscountType?: components["schemas"]["DiscountType"] | null;
+            globalDiscountValue?: number | null;
         };
         FinalizeInvoiceDto: {
             overrideCustomerBlock?: boolean;
@@ -20607,7 +20640,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -20805,7 +20838,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -23754,6 +23787,11 @@ export interface components {
             customer_id: string;
             /** Format: uuid */
             vehicle_id?: string;
+            /**
+             * Format: uuid
+             * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
+             */
+            billToCustomerId?: Record<string, never> | null;
             notes?: string;
             items: components["schemas"]["CreateSalesOrderItemDto"][];
         };
@@ -23803,6 +23841,9 @@ export interface components {
             customer: components["schemas"]["CustomerResponseDto"];
             vehicle_id?: string | null;
             vehicle?: components["schemas"]["VehicleResponseDto"] | null;
+            bill_to_customer_id?: string | null;
+            /** @description Invoice recipient, when it is not the ordering customer. */
+            bill_to_customer?: components["schemas"]["CustomerResponseDto"] | null;
             /** @description A server price differs from the one the client sent. */
             price_changed?: boolean;
             id: string;
@@ -23876,6 +23917,11 @@ export interface components {
             customer_id?: string;
             /** Format: uuid */
             vehicle_id?: string;
+            /**
+             * Format: uuid
+             * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
+             */
+            billToCustomerId?: Record<string, never> | null;
             notes?: string;
             items?: components["schemas"]["UpdateSalesOrderItemDto"][];
             /** @description AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged. */
@@ -25082,6 +25128,8 @@ export interface components {
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             id: string;
+            /** @description Only in the picker list (`picker=true`). */
+            readonly vehicle_plates?: string[];
             /** @enum {string} */
             type: "PRIVATE" | "COMPANY";
             company_name?: string | null;
@@ -40942,11 +40990,8 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description PDF, JPG or PNG, at most 10 MB
-                     */
-                    file: string;
+                    /** @description One PDF, JPG, PNG or HEIC, or up to 10 photos in page order; 10 MB each. Several photos are stored as one PDF, HEIC as JPEG. */
+                    file: string[];
                 };
             };
         };

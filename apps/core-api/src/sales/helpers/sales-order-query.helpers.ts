@@ -31,6 +31,7 @@ export const SALES_ORDER_LINK_SELECT = {
 
 export const SALES_ORDER_LIST_INCLUDE = {
   customer: true,
+  bill_to_customer: true,
   vehicle: true,
   items: true,
   // List rows and Cmd+K offer "Open invoice" instead of "Create invoice" when one exists.

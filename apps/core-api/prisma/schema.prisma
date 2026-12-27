@@ -3720,6 +3720,8 @@ model PurchaseOrder {
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
   cancelled_at  DateTime?
   cancel_reason String?
+  /// AUT-3299: remark to the supplier, printed on the order PDF and e-mail.
+  supplier_note String?
   /// AUT-4579: name of an order type of the supplier setting (e.g. stock, urgent); the setting maps it to its code.
   order_type             String?
   back_order_allowed     Boolean             @default(true)
@@ -4208,6 +4210,7 @@ model Customer {
   workshop_orders            WorkshopOrder[]                   @relation("WorkshopOrderCustomer")
   approver_workshop_orders   WorkshopOrder[]                   @relation("WorkshopOrderApprover")
   bill_to_workshop_orders    WorkshopOrder[]                   @relation("WorkshopOrderBillTo")
+  bill_to_sales_orders       SalesOrder[]                      @relation("SalesOrderBillTo")
   cost_bearer_payers         CostBearerPayer[]
   vehicle_purchases          VehiclePurchase[]                 @relation("VehiclePurchaseSeller")
   vehicle_sales              VehicleSale[]
@@ -6336,8 +6339,13 @@ model SalesOrder {
   site_id      String?
   site         Site?    @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   order_number String // e.g., SO-2026-001
+  /// Generated: order_number without separators (AUT-3365); never written by the app.
+  order_number_search String? @default(dbgenerated())
   customer_id  String
   customer     Customer @relation(fields: [customer_id], references: [id])
+  /// AUT-3337: invoice recipient when it is not the ordering customer (leasing company, firm).
+  bill_to_customer_id String?
+  bill_to_customer    Customer? @relation("SalesOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
   vehicle_id   String?
   vehicle      Vehicle? @relation(fields: [vehicle_id], references: [id])
 
@@ -6372,9 +6380,11 @@ model SalesOrder {
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, bill_to_customer_id])
   @@index([tenant_id, site_id, createdAt, id])
   @@index([tenant_id, follow_up_of_id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
+  @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")
   @@map("sales_orders")
 }
 

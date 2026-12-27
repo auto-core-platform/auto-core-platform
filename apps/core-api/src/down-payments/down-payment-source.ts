@@ -71,7 +71,12 @@ async function salesOrder(
 ): Promise<DownPaymentOrder> {
   const order = await tx.salesOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
-    include: { items: true, customer: true, vehicle: true },
+    include: {
+      items: true,
+      customer: true,
+      bill_to_customer: true,
+      vehicle: true,
+    },
   });
   if (!order) throw new NotFoundException('Sales order not found');
   if (
@@ -83,7 +88,7 @@ async function salesOrder(
   return {
     source: { sales_order_id: order.id },
     reference: order.order_number,
-    customer: order.customer,
+    customer: orderPayerRecordOf(order),
     vehicle: order.vehicle,
     taxMode: InvoiceTaxMode.STANDARD,
     rates: grossByRate(

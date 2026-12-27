@@ -17,6 +17,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { SalesOrderBillToCard } from './SalesOrderBillToCard'
 import { SalesOrderCancelControl } from './SalesOrderCancelControl'
 import {
   SalesOrderCancelledCard,
@@ -81,7 +82,8 @@ export function SalesOrderHeaderActions({
   }
 
   // The invoice draft stays possible; issuing it is what the block refuses (AUT-3361).
-  const blocked = isCustomerBlocked(order.customer.block_level)
+  // AUT-3337: issuing checks who pays.
+  const blocked = isCustomerBlocked((order.bill_to_customer ?? order.customer).block_level)
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -290,6 +292,10 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCancelledCard order={order} />
           <SalesOrderCustomerCard customer={order.customer} />
+          <SalesOrderBillToCard
+            order={order}
+            editable={!order.invoice && order.status !== 'INVOICED' && order.status !== 'CANCELLED' && canUpdateSalesOrder(access)}
+          />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
           {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
           <SalesOrderLinkedOrdersCard order={order} />

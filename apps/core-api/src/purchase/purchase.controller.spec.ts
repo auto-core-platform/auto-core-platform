@@ -54,6 +54,7 @@ describe('PurchaseController', () => {
     supplier_informed_at: null,
     cancelled_at: null,
     cancel_reason: null,
+    supplier_note: null,
     order_type: null,
     back_order_allowed: true,
     without_order: false,

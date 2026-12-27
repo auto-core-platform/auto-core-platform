@@ -92,4 +92,30 @@ describe('InvoiceLineItemsTable', () => {
     renderTable([line({ tempId: 't1', unit_price: -1000 }), line({ tempId: 't2' })])
     expect(screen.getByText(labels.errors.totalNegative)).toBeInTheDocument()
   })
+
+  it('sets, changes and removes a line discount (AUT-3341)', () => {
+    const props = renderTable([line({ line_discount_type: 'PERCENTAGE', line_discount_value: '10.00' })])
+    const field = screen.getByLabelText(labels.discountAria.replace('{{index}}', '1'))
+    expect(field).toHaveValue('10,00')
+    fireEvent.change(field, { target: { value: '5' } })
+    expect(props.onUpdateItem).toHaveBeenLastCalledWith(0, { line_discount_type: 'PERCENTAGE', line_discount_value: 5 })
+    fireEvent.change(field, { target: { value: '' } })
+    expect(props.onUpdateItem).toHaveBeenLastCalledWith(0, { line_discount_type: 'PERCENTAGE', line_discount_value: '' })
+    fireEvent.change(screen.getByLabelText(labels.discountTypeAria.replace('{{index}}', '1')), { target: { value: 'FLAT_AMOUNT' } })
+    expect(props.onUpdateItem).toHaveBeenLastCalledWith(0, expect.objectContaining({ line_discount_type: 'FLAT_AMOUNT' }))
+  })
+
+  it('refuses a discount on a deduction line at the field (AUT-3341)', () => {
+    renderTable([line(), line({ tempId: 't2', unit_price: -5, line_discount_type: 'PERCENTAGE', line_discount_value: 10 })])
+    expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoiceEditor.discountErrors.deduction)
+  })
+
+  it.each([
+    ['PERCENTAGE', 101, deSales.invoiceEditor.discountErrors.percent],
+    ['FLAT_AMOUNT', 20.01, deSales.invoiceEditor.discountErrors.amount.replace('{{max}}', formatCurrency(20))],
+  ] as const)('refuses a %s discount of %d at the field', (type, value, message) => {
+    renderTable([line({ line_discount_type: type, line_discount_value: value })])
+    expect(screen.getByRole('alert')).toHaveTextContent(message.replace(/\u00a0/g, ' '))
+    expect(screen.getByLabelText(labels.discountAria.replace('{{index}}', '1'))).toHaveAttribute('aria-invalid', 'true')
+  })
 })
