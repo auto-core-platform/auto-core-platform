@@ -135,6 +135,13 @@ function notExportedAction<TEntry extends NotExportedEntry>(
   }
 }
 
+/** One action for the whole list on screen, not one per row. */
+function notExportedListAction<TEntry extends NotExportedEntry>(
+  base: Pick<NotExportedActionDefinition<TEntry>, 'id' | 'label' | 'icon' | 'isAllowed'>,
+): NotExportedActionDefinition<TEntry> {
+  return { ...base, kind: 'run', isEnabled: ({ entries }) => entries.length > 0, run: ({ entries }, { run }) => run(entries[0]) }
+}
+
 /** "Booked by hand" marks of the events that are not in the booking file, and their CSV (AUT-4527). */
 export function createNotExportedActions<TEntry extends NotExportedEntry>(t: TFunction<'finance'>) {
   return {
@@ -153,6 +160,12 @@ export function createNotExportedActions<TEntry extends NotExportedEntry>(t: TFu
     csv: notExportedAction<TEntry>({
       id: ids.accountingExportReadinessNotExportedCsv,
       label: t('accountingExportReadiness.notExported.csv'),
+      icon: FileSpreadsheet,
+      isAllowed: (access) => can(access, 'accounting_export.read'),
+    }),
+    allCsv: notExportedListAction<TEntry>({
+      id: ids.accountingExportReadinessNotExportedAllCsv,
+      label: t('accountingExportReadiness.notExported.allCsv'),
       icon: FileSpreadsheet,
       isAllowed: (access) => can(access, 'accounting_export.read'),
     }),

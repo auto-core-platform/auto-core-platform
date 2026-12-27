@@ -8473,6 +8473,8 @@ model TyreStorageSettings {
   storage_fee_cents            Int?
   /// AUT-2099: text of the FEE position put on the workshop order.
   storage_fee_description      String?
+  /// AUT-4694: weeks after a swap day before the next season's fee of a still stored set is open.
+  storage_fee_grace_weeks      Int      @default(6)
   createdAt                    DateTime @default(now())
   updatedAt                    DateTime @updatedAt
 

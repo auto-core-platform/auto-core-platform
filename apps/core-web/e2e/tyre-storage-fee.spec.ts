@@ -39,8 +39,8 @@ const baseSet = {
   binLabel: 'R3-F2-07',
   latestMeasurement: measurement,
 }
-const unbilledSet = { ...baseSet, id: 'set-open', number: 'TS-000101', label: 'Winter offen', vehiclePlate: 'W-OPEN-1', storageFeePeriod: null }
-const billedSet = { ...baseSet, id: 'set-billed', number: 'TS-000102', label: 'Winter berechnet', vehiclePlate: 'W-PAID-2', storageFeePeriod: '2026-W' }
+const unbilledSet = { ...baseSet, id: 'set-open', number: 'TS-000101', label: 'Winter offen', vehiclePlate: 'W-OPEN-1', storageFeePeriod: null, storageFeeOpen: true }
+const billedSet = { ...baseSet, id: 'set-billed', number: 'TS-000102', label: 'Winter berechnet', vehiclePlate: 'W-PAID-2', storageFeePeriod: '2026-W', storageFeeOpen: false }
 const returnedSet = { ...unbilledSet, id: 'set-back', number: 'TS-000103', label: 'Winter zurück', status: 'RETURNED', locationId: null, locationCode: null }
 
 const settingsWithFee = {
@@ -57,6 +57,7 @@ const settingsWithFee = {
   storageFeeCents: 4500,
   storageFeeDescription: 'Einlagerung Winterräder',
   storageFeeCurrentPeriod: '2026-W',
+  storageFeeGraceWeeks: 6,
 }
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -344,7 +345,7 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
 async function mockStoredSet(page: Page, result: 'billed' | 'order-closed' = 'billed') {
   const bills: Record<string, unknown>[] = []
   let billed = false
-  const current = () => ({ ...unbilledSet, storageFeePeriod: billed ? '2026-W' : null })
+  const current = () => ({ ...unbilledSet, storageFeePeriod: billed ? '2026-W' : null, storageFeeOpen: !billed })
   const order = createMockWorkshopOrder({ id: 'wo-4159', order_number: 'WO-2026-4159', status: 'INTAKE' })
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/set-open'), (route) => json(route, current()))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => json(route, createMockListResponse([order])))

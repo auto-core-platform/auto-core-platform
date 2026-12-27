@@ -117,7 +117,7 @@ const STATE_CHANGED = 'TYRE_SET_STATE_CHANGED'
 /** One request per save. A double tap on Re-Einlagern that hits 409 STATE_CHANGED refetches the stored result. */
 export function useEinlagernSave({ existing, draft, onClose, onFail }: SaveInput) {
   /** The fee is offered and ticked: the order gets the position with this save. */
-  const { billFee } = useStorageFeeChoice(true, draft.workshopOrderId, existing?.storageFeePeriod, draft.billStorageFee)
+  const { billFee } = useStorageFeeChoice(true, draft.workshopOrderId, existing?.storageFeeOpen, draft.billStorageFee)
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
   const queryClient = useQueryClient()

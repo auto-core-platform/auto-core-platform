@@ -329,6 +329,7 @@ export const ENTITY_ACTION_IDS = {
   accountingExportReadinessMarkByHand: 'accountingExportReadiness.markByHand',
   accountingExportReadinessUnmarkByHand: 'accountingExportReadiness.unmarkByHand',
   accountingExportReadinessNotExportedCsv: 'accountingExportReadiness.notExportedCsv',
+  accountingExportReadinessNotExportedAllCsv: 'accountingExportReadiness.notExportedAllCsv',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',

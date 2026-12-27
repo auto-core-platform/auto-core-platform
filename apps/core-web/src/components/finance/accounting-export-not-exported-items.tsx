@@ -5,6 +5,7 @@ import { useNotExportedItems, type NotExportedItem, type NotExportedTarget } fro
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateOnlyLocalized, formatQuantityLocalized } from '@/lib/format/display'
+import { itemReason } from './accounting-export-not-exported-csv'
 
 const PAGE_SIZE = 50
 
@@ -53,6 +54,7 @@ function ItemRow({ item }: { item: NotExportedItem }) {
   const details = [
     formatIsoDateOnlyLocalized(item.date, i18n.language),
     item.party,
+    itemReason(item, t),
     item.quantity === null
       ? null
       : t('accountingExportReadiness.notExported.quantity', {

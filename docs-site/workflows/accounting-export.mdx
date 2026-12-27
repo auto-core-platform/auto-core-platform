@@ -94,3 +94,9 @@ Wählen Sie im Exportprofil unter **Kundenzahlungen** bei **Bankzahlungen kommen
 Verrechnungen werden in beiden Fällen gegen das **Verrechnungskonto Guthaben** exportiert. Solange eine Angabe fehlt, ist der Export für Zeiträume mit solchen Vorgängen gesperrt.
 
 Wird eine Zahlung erfasst, nachdem ihr Monat schon exportiert war (zum Beispiel eine Reservierungsanzahlung, die erst beim Verkauf angerechnet wird), bucht der nächste Export sie am Tag der Erfassung. Ein Storno zu einer exportierten Zahlung wird immer geschrieben, auch wenn die Einstellung inzwischen geändert wurde. Eine Zahlung zu einer Rechnung, die kein Kundenkonto mehr bekommen kann, wird weggelassen und gemeldet; buchen Sie diese von Hand.
+
+## Zahlungseingänge, die nicht in der Buchungsdatei stehen
+
+Die Liste **Nicht in der Buchungsdatei** auf der Seite Exportbereitschaft enthält auch Geld, das laut Bank eingegangen ist: **Zahlung auf Altposten** (mit Kunde und alter Belegnummer), **Ignorierter Zahlungseingang** (mit Grund) und **Rest einer Überzahlung**.
+
+Die **Kontrollsumme Bank** zeigt je Bankkonto und Monat: Eingang laut Bank, exportiert, nicht exportiert und Differenz. Eine Differenz sind Eingänge, die noch in keiner Buchungsdatei und nicht in der Liste stehen, zum Beispiel offene Umsätze im Bankabgleich oder Zuordnungen vor dem nächsten Export. **Gesamte Liste (CSV)** enthält alle Posten des Zeitraums samt Kontrollsumme für die Steuerberatung.

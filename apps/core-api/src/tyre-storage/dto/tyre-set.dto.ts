@@ -509,6 +509,12 @@ export class TyreSetResponseDto {
   })
   storageFeePeriod?: string | null;
 
+  @ApiPropertyOptional({
+    description:
+      'A fee billed now is due: for the current stay of a stored set, else for a check-in today.',
+  })
+  storageFeeOpen?: boolean;
+
   @ApiPropertyOptional({ type: [TyreSetEventResponseDto] })
   events?: TyreSetEventResponseDto[];
 
@@ -657,6 +663,18 @@ export class UpdateTyreStorageSettingsDto {
   @IsString()
   @MaxLength(120)
   storageFeeDescription?: string | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 26,
+    description:
+      'Weeks after a swap day before the next fee of a still stored set is open. Omission keeps the saved value.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(26)
+  storageFeeGraceWeeks?: number;
 }
 
 export class TyreStorageSettingsResponseDto {
@@ -704,12 +722,15 @@ export class TyreStorageSettingsResponseDto {
   @ApiProperty({ nullable: true, type: String })
   storageFeeDescription!: string | null;
 
+  @ApiProperty({ minimum: 0, maximum: 26 })
+  storageFeeGraceWeeks!: number;
+
   @ApiProperty({
     nullable: true,
     type: String,
     example: '2026-W',
     description:
-      'Storage season a fee billed today belongs to; null while no fee is configured.',
+      'Storage season a check-in today is billed for; null while no fee is configured.',
   })
   storageFeeCurrentPeriod!: string | null;
 }
