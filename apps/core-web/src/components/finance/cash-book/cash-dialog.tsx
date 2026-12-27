@@ -105,14 +105,24 @@ export function TextField({
   )
 }
 
-export function AmountField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function AmountField({
+  label,
+  value,
+  onChange,
+  required = true,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  required?: boolean
+}) {
   const id = useId()
   return (
     <div className="space-y-1">
-      <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>
+      <Label htmlFor={id} className={required ? REQUIRED_LABEL_CLASS : undefined}>
         {label}
       </Label>
-      <MoneyInput id={id} className="min-h-11" aria-required value={value} onValueChange={onChange} />
+      <MoneyInput id={id} className="min-h-11" aria-required={required || undefined} value={value} onValueChange={onChange} />
     </div>
   )
 }

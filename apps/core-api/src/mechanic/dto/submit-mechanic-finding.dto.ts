@@ -3,6 +3,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsOptional,
   IsUUID,
   IsString,
@@ -49,6 +50,14 @@ export class SubmitMechanicFindingDto {
   @IsString()
   @MaxLength(120)
   summary?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-3197: the mechanic marks this finding as a safety defect. The order shows it until the office records that the customer was informed.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  safety_defect?: boolean;
 }
 
 export class SubmitMechanicFindingResponseDto {

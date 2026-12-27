@@ -14,6 +14,7 @@ import {
   Check,
   Save,
   RotateCcw,
+  CalendarCheck,
 } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
@@ -301,6 +302,16 @@ export function createLineRemoveAction(
       })),
     run: () => undefined,
   }
+}
+
+/** `purchaseBill.applyPaymentTerm`: the due date of the supplier's terms instead of the typed one. */
+export function createPurchaseBillApplyPaymentTermAction(t: TFunction<'finance'>) {
+  return createFormAction(
+    ENTITY_ACTION_IDS.purchaseBillApplyPaymentTerm,
+    t('purchaseBills.form.applyPaymentTermAction'),
+    CalendarCheck,
+    canEditPurchaseBill,
+  )
 }
 
 export function createPurchaseBillRemoveLineAction(t: TFunction<'finance'>) {

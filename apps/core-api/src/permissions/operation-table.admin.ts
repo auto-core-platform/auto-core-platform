@@ -231,6 +231,51 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'site',
   ),
+  'CashClosingController.report': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashClosingController.reportPdf': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashClosingController.startCount': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashClosingController.cancelCount': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashClosingController.close': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashClosingController.list': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashClosingController.closingPdf': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashClosingController.explainTerminal': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashClosingController.correctMethod': op(
+    'cash_register.payment.correct',
+    CASHIERS,
+    'site',
+  ),
   'RegisterPaymentController.options': op(
     'cash_register.payment.take',
     CASHIERS,
