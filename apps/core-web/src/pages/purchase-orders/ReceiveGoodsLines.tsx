@@ -199,10 +199,10 @@ export function ReceiveLines(props: ReceiveLinesProps) {
   const [showFull, setShowFull] = useState(false);
   const hasOpen = props.items.some((item) => openRemainder(item) > 0);
   const canToggle = hasOpen && props.items.some(isFullLine);
-  // With nothing open the full lines are all there is to show.
   const Lines = isPhone ? ReceiveLineCards : ReceiveLineTable;
   return (
     <div className="space-y-2">
+      {/* With nothing open the full lines are all there is to show. */}
       <Lines {...props} showFull={showFull || !hasOpen} />
       {canToggle && (
         <Button variant="outline" className="min-h-11" data-action-exempt="ui-state" aria-expanded={showFull} onClick={() => setShowFull(!showFull)}>
