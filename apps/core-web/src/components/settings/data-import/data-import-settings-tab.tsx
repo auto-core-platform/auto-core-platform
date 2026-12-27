@@ -148,8 +148,6 @@ export function DataImportSettingsTab() {
                 rowNumbers: model.apply.sameCustomerRowNumbers,
                 onChange: model.apply.setSameCustomerRow,
               }}
-              errorThreshold={model.wizard.errorThreshold}
-              onErrorThresholdChange={model.wizard.setErrorThreshold}
               rowFilter={model.wizard.rowFilter}
               onRowFilterChange={model.handleRowFilterChange}
               rows={{
@@ -164,6 +162,7 @@ export function DataImportSettingsTab() {
               onDownloadErrorRows={() => void model.downloads.downloadErrorRows()}
               onEditMapping={() => model.wizard.setStep(3)}
               applyEnabled={model.apply.applyEnabled}
+              isApplying={model.apply.isPending || model.apply.applyInFlight}
               onApply={() => model.apply.setConfirmApplyOpen(true)}
               onBackgroundCancelled={() => model.wizard.resetDryRun()}
               onReset={() => model.wizard.resetDryRun()}

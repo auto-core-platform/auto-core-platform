@@ -64,6 +64,12 @@ export class SalesOrderItemResponseDto {
   @ApiProperty()
   tax_rate!: number;
 
+  @ApiPropertyOptional({
+    description:
+      'The net value of the line is under the cost of the part. The cost itself needs stock.cost.read.',
+  })
+  below_cost?: boolean;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   replaces_item_no?: string | null;
 

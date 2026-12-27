@@ -42,6 +42,11 @@ async function mockQuote(page: Page) {
   )
   const route = (path: string) => AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}${path}`)
   await page.route(route(''), (r) => r.fulfill({ json: order }))
+  // The converted order offers to change its customer and car, which reads the customer.
+  const { customer } = quoteOrder()
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), (r) =>
+    r.fulfill({ json: { ...customer, vehicles: [] } }),
+  )
   await page.route(route('/quote/pdf'), (r) => {
     calls.push('pdf')
     return r.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7 quote' })

@@ -363,6 +363,28 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(await screen.findByText('OIL-1'))
   }
 
+  it('WHEN the saved part line is under the minimum THEN the new order says so (AUT-3378)', async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 20 }] },
+      isLoading: false,
+    })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({
+      mutateAsync: vi.fn().mockResolvedValue({
+        id: 'so-1',
+        items: [{ id: 'l1', quantity: '1', total: '20', below_cost: true }],
+      }),
+      isPending: false,
+    })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
+
+    expect(await screen.findByTestId('sales-order-price-warning', {}, { timeout: 3000 })).toHaveTextContent(
+      deSales.orders.priceWarning.belowMinimum,
+    )
+  })
+
   it('adds a free line from the search text and focuses the price', async () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     renderPage()

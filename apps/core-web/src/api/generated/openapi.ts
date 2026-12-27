@@ -19972,6 +19972,8 @@ export interface components {
             required_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             optional_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             mapping_readiness: components["schemas"]["AccountingProfileReadinessDto"];
+            /** @description Tax rates an invoice of this country could carry that the profile cannot book (e.g. "13.00"). Empty when every invoice line can be issued. */
+            issuance_unmapped_tax_rates: string[];
         };
         UpdateAccountingProfileDto: {
             /** @description Optimistic-lock version from the last GET response */
@@ -24468,6 +24470,8 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /** @description The net value of the line is under the cost of the part. The cost itself needs stock.cost.read. */
+            below_cost?: boolean;
             replaces_item_no?: string | null;
             replacement_list_price?: string | null;
             line_discount_type?: components["schemas"]["DiscountType"] | null;

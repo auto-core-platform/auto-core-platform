@@ -46,6 +46,10 @@ async function installMocks(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
     route.fulfill(json([FIRST, SECOND])),
   );
+  // The profile panel reads the other companies' profiles to offer their mappings (AUT-3399).
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${FIRST.id}/accounting-profile`), (route) =>
+    route.fulfill(json(createMockAccountingProfile({ legal_entity_id: FIRST.id }))),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${SECOND.id}/accounting-profile`), (route) =>
     route.fulfill(json(PROFILE)),
   );
