@@ -50,7 +50,7 @@ export function VehicleInfoCard({ task }: { task: MechanicTaskDetail }) {
             <p className="font-medium">{formatDateShort(scheduledDate)}</p>
           </div>
         )}
-        <VehicleFileSection taskId={task.taskId} />
+        <VehicleFileSection taskId={task.taskId} vehicleId={vehicle.id} />
       </CardContent>
     </Card>
   )

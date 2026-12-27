@@ -694,7 +694,9 @@
           "PHEV": "Plug-in-Hybrid",
           "HYDROGEN": "Wasserstoff",
           "LPG": "Autogas"
-        }
+        },
+        "notices": "Hinweise",
+        "noticesFailed": "Hinweise nicht geladen"
       }
     }
   },
