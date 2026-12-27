@@ -40,6 +40,18 @@ export class ReceiveItemDto {
   quantity!: number;
 
   @ApiPropertyOptional({
+    description:
+      'Net price of this delivery, if it differs from the order line. Earlier deliveries keep their price; a line without a price takes this one.',
+    example: 12.5,
+    minimum: 0,
+    type: 'number',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  unitCost?: number;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description:
       'Free-stock bin for unlinked or released items. Defaults to the general bin of the target warehouse.',

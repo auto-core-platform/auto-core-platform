@@ -52,7 +52,8 @@ function UnitCostValue({
 
   if (!editable) return <span className={labelClass}>{label}</span>;
 
-  if (item.quantity_received > 0) {
+  // A price booked with a receipt stays; a missing one can still be added (AUT-3291).
+  if (item.quantity_received > 0 && !costMissing) {
     return (
       <span className="inline-flex items-center justify-end gap-1" data-testid="po-cost-locked">
         {label}

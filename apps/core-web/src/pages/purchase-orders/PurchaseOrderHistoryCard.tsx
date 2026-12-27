@@ -22,6 +22,8 @@ const EVENT_TITLE_KEYS = {
   QUANTITY_CHANGED: "purchaseOrders.detail.history.event.QUANTITY_CHANGED",
   PRICE_CHANGED: "purchaseOrders.detail.history.event.PRICE_CHANGED",
   GOODS_RECEIVED: "purchaseOrders.detail.history.event.GOODS_RECEIVED",
+  DELIVERY_PRICE_CHANGED:
+    "purchaseOrders.detail.history.event.DELIVERY_PRICE_CHANGED",
   GOODS_RECEIPT_REVERSED:
     "purchaseOrders.detail.history.event.GOODS_RECEIPT_REVERSED",
   RECEIPT_DELIVERY_NOTE_CORRECTED:
@@ -87,6 +89,7 @@ function EventDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
         </>
       );
     case "PRICE_CHANGED":
+    case "DELIVERY_PRICE_CHANGED":
       return (
         <>
           {t("purchaseOrders.detail.history.change", {
