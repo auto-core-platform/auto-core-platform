@@ -17,6 +17,11 @@ export interface DocumentPageLayoutProps {
   asideLabel?: string
   /** Full-width content below both columns. */
   below?: ReactNode
+  /**
+   * For a main column that is a wide table: a narrower context column, side by side only from 68rem, smaller gaps, and
+   * two cards per row while it stacks below.
+   */
+  wideMain?: boolean
   className?: string
 }
 
@@ -33,24 +38,38 @@ export function DocumentPageLayout({
   aside,
   asideLabel,
   below,
+  wideMain = false,
   className,
 }: DocumentPageLayoutProps) {
   return (
-    <div className={cn('@container/doc flex min-w-0 flex-col gap-6', className)} data-testid="document-page">
+    <div className={cn('@container/doc flex min-w-0 flex-col', wideMain ? 'gap-4' : 'gap-6', className)} data-testid="document-page">
       {header}
       {facts}
       {notices}
       <div
         className={cn(
-          'grid grid-cols-1 items-start gap-6',
-          aside && '@min-[60rem]/doc:grid-cols-[minmax(0,1fr)_20rem]',
+          'grid grid-cols-1 items-start',
+          wideMain ? 'gap-4' : 'gap-6',
+          aside &&
+            (wideMain
+              ? '@min-[68rem]/doc:grid-cols-[minmax(0,1fr)_16.5rem]'
+              : '@min-[60rem]/doc:grid-cols-[minmax(0,1fr)_20rem]'),
         )}
       >
         <div className="min-w-0 space-y-6" data-testid="document-main">
           {children}
         </div>
         {aside ? (
-          <aside aria-label={asideLabel} className="min-w-0 space-y-6" data-testid="document-aside">
+          <aside
+            aria-label={asideLabel}
+            className={cn(
+              'min-w-0',
+              wideMain
+                ? 'grid grid-cols-1 items-start gap-4 @min-[40rem]/doc:grid-cols-2 @min-[68rem]/doc:grid-cols-1'
+                : 'space-y-6',
+            )}
+            data-testid="document-aside"
+          >
             {aside}
           </aside>
         ) : null}

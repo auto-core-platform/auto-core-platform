@@ -598,7 +598,7 @@ export default function SalesOrderCreate() {
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
     if (hold.release()) void handleDone().finally(hold.hold)
-  }, !doneReason)
+  }, !doneReason, quote.isQuote)
 
   return (
     <div className="space-y-4">
@@ -639,7 +639,7 @@ export default function SalesOrderCreate() {
                   control={form.control}
                   name="notes"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="flex flex-col">
                       <FormLabel>{t('orders.create.internalNotes')}</FormLabel>
                       <FormControl>
                         <Input {...field} placeholder={t('orders.detail.notesPlaceholder')} />

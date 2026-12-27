@@ -26,6 +26,12 @@ export function OrderTotalsFooter({ summary }: { summary: TaxSummary }) {
           {summary.complete ? formatCurrency(summary.gross) : '–'}
         </dd>
       </div>
+      {summary.complete ? null : (
+        <div className="basis-full text-right text-xs text-muted-foreground">
+          <dt className="sr-only">{t('orders.totals.gross')}</dt>
+          <dd data-testid="order-total-gross-reason">{t('orders.totals.grossPending')}</dd>
+        </div>
+      )}
     </dl>
   )
 }

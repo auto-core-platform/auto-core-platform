@@ -69,6 +69,12 @@ const baseOrder = {
   invoice: null,
 }
 
+/** Opens "⋯" of the page header and returns one of its entries. */
+function menuItem(name: string) {
+  fireEvent.keyDown(screen.getByRole('button', { name: deSales.orders.detail.moreActions }), { key: 'Enter' })
+  return screen.queryByRole('menuitem', { name })
+}
+
 describe('SalesOrderDetail create invoice', () => {
   afterEach(() => {
     cleanup()
@@ -128,7 +134,7 @@ describe('SalesOrderDetail create invoice', () => {
       </QueryClientProvider>,
     )
 
-    expect(Boolean(screen.queryByRole('button', { name: deSales.orders.detail.changeCustomer }))).toBe(!walkIn)
+    expect(Boolean(screen.queryByRole('button', { name: deSales.orders.detail.partiesChange }))).toBe(!walkIn)
     expect(Boolean(screen.queryByRole('button', { name: deSales.orders.walkIn.companyInvoice }))).toBe(walkIn)
   })
 
@@ -305,7 +311,7 @@ describe('SalesOrderDetail delete header', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.shared.delete }))
+    fireEvent.click(menuItem(deSales.shared.delete)!)
     const alert = await screen.findByRole('alertdialog')
     fireEvent.click(within(alert).getByRole('button', { name: deSales.shared.delete }))
 
@@ -461,7 +467,7 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
   it('resets the picking of the whole order after confirmation', async () => {
     renderWithConfirm()
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.releasePicks }))
+    fireEvent.click(menuItem(deSales.orders.detail.releasePicks)!)
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.detail.releasePicks }))
 
@@ -491,7 +497,7 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     })
     renderWithConfirm()
 
-    expect(screen.queryByRole('button', { name: deSales.orders.detail.releasePicks })).not.toBeInTheDocument()
+    expect(menuItem(deSales.orders.detail.releasePicks)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSales.orders.detail.releaseLinePicks })).not.toBeInTheDocument()
   })
 })

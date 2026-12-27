@@ -360,12 +360,9 @@
       "openInvoiceDraft": "Open invoice draft",
       "invoiceDraftCreated": "Invoice draft created",
       "invoiceCreateFailed": "Failed to create invoice",
-      "invoiced": "Invoiced",
       "customer": "Customer",
-      "viewProfile": "View Profile",
       "change": "Change",
       "changeCustomer": "Change customer",
-      "changeCancel": "Cancel",
       "selectCustomer": "New customer",
       "vehicle": "Vehicle",
       "vinLabel": "VIN: {{vin}}",
@@ -465,7 +462,12 @@
         "blocked": "Recipient is blocked"
       },
       "pickedOf": "{{picked}} of {{quantity}}",
-      "pickedComplete": "All ready"
+      "pickedComplete": "All ready",
+      "moreActions": "More actions",
+      "partiesAria": "Customer, vehicle and invoice recipient",
+      "partiesChange": "Change customer, vehicle and invoice recipient",
+      "partiesClose": "Close",
+      "asideAria": "Invoice, notes and scanner code"
     },
     "create": {
       "payerBlock": {
@@ -501,7 +503,7 @@
         "total": "Net total",
         "discount": "Discount"
       },
-      "done": "Done",
+      "done": "Create order",
       "descriptionPlaceholder": "Description",
       "total": "Total",
       "internalNotes": "Internal Notes",
@@ -545,12 +547,14 @@
       "discountTotal": "Total discount",
       "taxRateAria": "VAT rate line {{index}}",
       "removeLineAction": "Remove line item",
-      "lineOption": "Line {{index}}: {{label}}"
+      "lineOption": "Line {{index}}: {{label}}",
+      "doneQuote": "Create quote"
     },
     "totals": {
       "net": "Net",
       "tax": "VAT {{rate}} %",
-      "gross": "Gross"
+      "gross": "Gross",
+      "grossPending": "The gross total follows once the customer is chosen and the order is saved: only then is the VAT known."
     },
     "block": {
       "noNewOrder": "Full block: no new order",

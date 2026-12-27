@@ -36,6 +36,18 @@ describe('DocumentPageLayout', () => {
     expect(grid.className).not.toMatch(/(^|\s)(sm|md|lg|xl):/)
   })
 
+  it('gives a wide table more room: narrower context column, later side by side, cards in pairs while stacked', () => {
+    render(
+      <DocumentPageLayout header={<div />} aside={<p>context</p>} asideLabel="Kontext" wideMain>
+        <p>main</p>
+      </DocumentPageLayout>,
+    )
+    const grid = screen.getByTestId('document-main').parentElement!
+    expect(grid.className).toContain('@min-[68rem]/doc:grid-cols-[minmax(0,1fr)_16.5rem]')
+    expect(grid.className).not.toContain('@min-[60rem]/doc:grid-cols-')
+    expect(screen.getByTestId('document-aside').className).toContain('@min-[40rem]/doc:grid-cols-2')
+  })
+
   it('stays one column without an aside', () => {
     render(
       <DocumentPageLayout header={<div />}>

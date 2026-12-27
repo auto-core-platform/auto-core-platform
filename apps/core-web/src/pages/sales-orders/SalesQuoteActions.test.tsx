@@ -48,6 +48,13 @@ const renderActions = (order: SalesOrder) =>
   )
 
 const button = (name: string) => screen.queryByRole('button', { name })
+const moreButton = () => button(deSales.orders.detail.moreActions)
+/** PDF and conversion are buttons, mail and rejection stand in the opened "⋯" menu (AUT-4719). */
+const openMenu = () => {
+  const more = moreButton()
+  if (more && !screen.queryByRole('menu')) fireEvent.keyDown(more, { key: 'Enter' })
+}
+const entry = (name: string) => screen.queryByRole('menuitem', { name })
 const text = deSales.orders.quote
 
 describe('SalesQuoteActions (AUT-3370)', () => {
@@ -61,9 +68,9 @@ describe('SalesQuoteActions (AUT-3370)', () => {
 
   it('WHEN the quote is open THEN PDF, e-mail, convert and reject are offered', () => {
     renderActions(quote())
-    for (const name of [text.pdf, text.send, text.convert, text.reject]) {
-      expect(button(name)).toBeEnabled()
-    }
+    for (const name of [text.pdf, text.convert]) expect(button(name)).toBeEnabled()
+    openMenu()
+    for (const name of [text.send, text.reject]) expect(entry(name)).not.toHaveAttribute('aria-disabled')
   })
 
   it('WHEN the record is an order THEN no quote action is shown', () => {
@@ -75,7 +82,7 @@ describe('SalesQuoteActions (AUT-3370)', () => {
     renderActions(quote({ status: 'QUOTE_REJECTED' }))
     expect(button(text.pdf)).toBeEnabled()
     expect(button(text.convert)).not.toBeInTheDocument()
-    expect(button(text.send)).not.toBeInTheDocument()
+    expect(moreButton()).not.toBeInTheDocument()
   })
 
   it('WHEN the role only reads THEN only the PDF is offered', () => {
@@ -87,8 +94,10 @@ describe('SalesQuoteActions (AUT-3370)', () => {
 
   it('WHEN the customer has no e-mail THEN sending is disabled and says why', () => {
     renderActions(quote({}, null))
-    expect(button(text.send)).toBeDisabled()
+    // The reason is readable without opening the menu.
     expect(screen.getByText(text.sendNoEmail)).toBeInTheDocument()
+    openMenu()
+    expect(entry(text.send)).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('WHEN an expired quote is converted THEN it warns and accepts the expiry', async () => {
@@ -115,7 +124,8 @@ describe('SalesQuoteActions (AUT-3370)', () => {
 
   /** Clicks the action and, where it asks first, confirms it. */
   const run = (name: string) => {
-    fireEvent.click(button(name)!)
+    if (!button(name)) openMenu()
+    fireEvent.click(button(name) ?? entry(name)!)
     const confirm = screen.queryByRole('alertdialog')
     if (confirm) fireEvent.click(screen.getAllByRole('button', { name }).at(-1)!)
   }
@@ -163,8 +173,8 @@ describe('SalesQuoteActions (AUT-3370)', () => {
 
   it('WHEN the line editor is blocked THEN no quote action can be started', () => {
     render(<SalesQuoteActions order={quote()} editorBlocked />)
-    for (const name of [text.pdf, text.send, text.convert, text.reject]) {
-      expect(button(name)).toBeDisabled()
-    }
+    for (const name of [text.pdf, text.convert]) expect(button(name)).toBeDisabled()
+    openMenu()
+    for (const name of [text.send, text.reject]) expect(entry(name)).toHaveAttribute('aria-disabled', 'true')
   })
 })

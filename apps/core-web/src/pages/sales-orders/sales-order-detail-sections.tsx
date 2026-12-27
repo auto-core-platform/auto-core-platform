@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { cn, formatCurrency } from '@/lib/utils'
-import { vehicleOptionLabel } from './sales-order-form'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { summarizeTax } from './sales-order-tax'
 import {
@@ -32,8 +31,6 @@ import { LinePartFacts, LinePickedCell } from './sales-order-line-cells'
 import { formatQuantityLocalized } from '@/lib/format/display'
 import { formatLineDecimal } from '@/lib/line-decimal'
 import { useUnitLabel } from '@/lib/inventory-unit'
-import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
-import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
@@ -82,58 +79,6 @@ export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
   )
 }
 
-function CustomerContact({ customer }: { customer: SalesOrder['customer'] }) {
-  return (
-    <>
-      <div className="flex flex-wrap gap-x-3 break-all text-muted-foreground">
-        <span>{customer.email}</span>
-        <span>{customer.phone}</span>
-      </div>
-      <div>
-        {[customer.address_street, [customer.address_zip, customer.address_city].filter(Boolean).join(' '), customer.address_country]
-          .filter(Boolean)
-          .join(', ')}
-      </div>
-    </>
-  )
-}
-
-export function SalesOrderCustomerCard({
-  customer,
-  children,
-}: {
-  customer: SalesOrder['customer']
-  /** Customer actions of the page; the walk-in customer has nothing else to show. */
-  children?: ReactNode
-}) {
-  const { t } = useTranslation('sales')
-
-  return (
-    <Card data-slot="customer">
-      <CardHeader className="px-4 pb-1 pt-3">
-        <CardTitle className="text-sm font-semibold">{t('orders.detail.customer')}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-4 pb-3 text-sm">
-        <div className="flex flex-wrap items-center gap-x-3">
-          <span className="text-base font-medium">
-            {customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`}
-          </span>
-          {!customer.is_walk_in && (
-            <Button variant="link" className="h-auto px-0 max-sm:min-h-11" asChild>
-              <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
-            </Button>
-          )}
-        </div>
-        <OverdueInvoicesHint customerId={customer.id} />
-        <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
-        {/* AUT-3368: the walk-in customer has no contact data and no profile. */}
-        {!customer.is_walk_in && <CustomerContact customer={customer} />}
-        {children}
-      </CardContent>
-    </Card>
-  )
-}
-
 /** The Code 128 of the order's scanner number: the clerk scans it on the printed order (ADR-0044 section 10). */
 export function SalesOrderScannerCard({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
@@ -151,25 +96,6 @@ export function SalesOrderScannerCard({ order }: { order: SalesOrder }) {
           className="h-10 max-w-full"
         />
         <div className="font-mono text-xs">{order.scanner_number}</div>
-      </CardContent>
-    </Card>
-  )
-}
-
-export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesOrder['vehicle']> }) {
-  const { t } = useTranslation('sales')
-
-  return (
-    <Card data-slot="vehicle">
-      <CardHeader className="px-4 pb-1 pt-3">
-        <CardTitle className="text-sm font-semibold">{t('orders.detail.vehicle')}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-4 pb-3 text-sm">
-        <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal break-words px-0 text-left font-medium max-sm:min-h-11" asChild>
-          <Link to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</Link>
-        </Button>
-        <div className="text-muted-foreground">{vehicle.year}</div>
-        <div className="break-all">{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
       </CardContent>
     </Card>
   )
@@ -319,11 +245,14 @@ export function SalesOrderItemsCard({
   order,
   onReleaseLine,
   onPickLine,
+  titleHint,
   headerAction,
 }: {
   order: SalesOrder
   onReleaseLine?: LineCallback
   onPickLine?: LineCallback
+  /** Beside the title: why the lines are locked. */
+  titleHint?: ReactNode
   /** Right of the title, e.g. an action on all lines. */
   headerAction?: ReactNode
 }) {
@@ -334,7 +263,10 @@ export function SalesOrderItemsCard({
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-3">
-        <CardTitle className="text-base font-semibold">{t('orders.detail.orderItems')}</CardTitle>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <CardTitle className="text-base font-semibold">{t('orders.detail.orderItems')}</CardTitle>
+          {titleHint}
+        </div>
         {headerAction}
       </CardHeader>
       <CardContent className="@container p-0">

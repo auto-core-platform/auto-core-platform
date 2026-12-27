@@ -174,7 +174,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${next.id}`), (route) => route.fulfill({ json: next }))
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    const change = page.getByRole('button', { name: deSales.orders.detail.changeCustomer })
+    const change = page.getByRole('button', { name: deSales.orders.detail.partiesChange })
     await expect.poll(heightOf(change)).toBeGreaterThanOrEqual(44)
     await change.click()
     await page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.selectCustomer) }).click()

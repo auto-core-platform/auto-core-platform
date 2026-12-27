@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { fetchSalesQuotePdf, useSalesQuoteStep } from '@/api/sales-quotes'
 import type { SalesOrder } from '@/api/types'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { DisabledReason } from '@/components/ui/disabled-reason'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { canSendSalesQuote, createSalesQuoteActions, type SalesQuoteActionContext } from '@/features/actions/sales-quote-actions'
@@ -14,6 +14,7 @@ import { usePublishPageActions } from '@/features/actions/use-current-record-act
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { triggerBlobDownload } from '@/lib/download'
 import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
+import { menuEntry, SalesOrderMoreMenu } from './SalesOrderMoreMenu'
 import { isSalesQuoteExpired } from './sales-quote'
 import { flushOrderEdits } from './sales-order-edit-flush'
 
@@ -75,34 +76,38 @@ function SalesQuoteButtons({ order, blocked }: { order: SalesOrder; blocked: boo
   const blockKey = canUpdateSalesOrder(access) ? sendBlockReason(order) : null
   const reason = blockKey ? t(blockKey) : null
 
+  const disabled = context.pending || blocked
+  const definition = (id: string) => definitions.find((action) => action.id === id)!
+  const button = (id: string, variant: 'default' | 'outline') => (
+    <RegistryActionButton
+      action={definition(id)}
+      record={order}
+      runContext={context}
+      access={access}
+      variant={variant}
+      size="lg"
+      className="gap-2 max-sm:min-h-11"
+      disabled={disabled}
+    />
+  )
+
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {definitions.map((action) => (
-          <RegistryActionButton
-            key={action.id}
-            action={action}
-            record={order}
-            runContext={context}
-            access={access}
-            variant="outline"
-            size="lg"
-            className="gap-2 max-sm:min-h-11"
-            disabled={context.pending || blocked}
-            aria-describedby={
-              action.id === ENTITY_ACTION_IDS.salesQuoteSend
-                ? disabledReasonDescribedBy('sales-quote-send-reason', reason)
-                : undefined
-            }
-          />
-        ))}
+    <div className="flex flex-col gap-1 sm:items-end">
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+        {button(ENTITY_ACTION_IDS.salesQuotePdf, 'outline')}
+        <SalesOrderMoreMenu
+          entries={[ENTITY_ACTION_IDS.salesQuoteSend, ENTITY_ACTION_IDS.salesQuoteReject].flatMap((id) =>
+            menuEntry(definition(id), order, context, access, { disabled }),
+          )}
+        />
+        {button(ENTITY_ACTION_IDS.salesQuoteConvert, 'default')}
       </div>
       <DisabledReason id="sales-quote-send-reason" reason={reason} />
     </div>
   )
 }
 
-/** Header actions of a parts quote; nothing for an order. */
+/** Header of a parts quote: PDF, "⋯" with mail and rejection, and the conversion as the next step; nothing for an order. */
 export function SalesQuoteActions({
   order,
   editorBlocked = false,
