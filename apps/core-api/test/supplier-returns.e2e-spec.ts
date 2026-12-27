@@ -72,6 +72,7 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
     ({ app, prisma, tenant, token, siteId, vendorId } =
       await setupPartsVendorTenant({
         slug: 'aut3298',
+        warehouseCode: 'WH-3298',
         binCode: 'WH-3298-GEN',
         vendorName: 'Parts vendor',
         accountNumber: 'AUT3298',

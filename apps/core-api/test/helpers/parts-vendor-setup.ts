@@ -13,6 +13,7 @@ import { activateTestSite } from './role-session.js';
 /** An app with a fresh tenant, a warehouse with one bin and a parts supplier. */
 export async function setupPartsVendorTenant(options: {
   slug: string;
+  warehouseCode: string;
   binCode: string;
   vendorName: string;
   accountNumber: string;
@@ -28,7 +29,7 @@ export async function setupPartsVendorTenant(options: {
   const warehouse = await db.storageLocation.create({
     data: {
       ...location,
-      code: `WH-${options.slug.toUpperCase()}`,
+      code: options.warehouseCode,
       name: 'Warehouse',
       type: 'warehouse',
     },

@@ -31,6 +31,7 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
     ({ app, prisma, tenant, token, siteId, vendorId } =
       await setupPartsVendorTenant({
         slug: 'aut4593',
+        warehouseCode: 'WH-4593',
         binCode: 'BIN-4593',
         vendorName: 'Clutch vendor',
         accountNumber: 'AUT4593',
