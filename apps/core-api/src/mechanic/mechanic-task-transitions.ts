@@ -4,7 +4,10 @@ import {
   appendWorkshopOrderStatusChangedIfSited,
 } from '../workshop/workshop-domain-event.helpers.js';
 import { ConflictException } from '@nestjs/common';
-import { completeNoticesForOrder } from '../vehicle/vehicle-notice-order-completion.js';
+import {
+  completeNoticesForOrder,
+  plannedNoticeIds,
+} from '../vehicle/vehicle-notice-order-completion.js';
 import {
   LaborPauseReason,
   type Prisma,
@@ -139,13 +142,13 @@ export interface StartLaborAndTransitionParams {
 export async function startLaborAndTransitionTask(
   tx: Prisma.TransactionClient,
   params: StartLaborAndTransitionParams,
-): Promise<void> {
+): Promise<string> {
   const { tenantId, taskId, mechanicId, taskWasAlreadyInProgress } = params;
   const label = params.taskLabel ?? `Task ${taskId}`;
 
   // AUT-3189: the entry comes first, so a parallel start hits the one-open-entry index before the status guard
   // and gets the running-time answer. A rejected guard rolls the entry back.
-  await tx.laborEntry.create({
+  const entry = await tx.laborEntry.create({
     data: {
       tenant_id: tenantId,
       workshop_task_id: taskId,
@@ -172,6 +175,7 @@ export async function startLaborAndTransitionTask(
       );
     }
   }
+  return entry.id;
 }
 
 /**
@@ -330,7 +334,7 @@ export async function completeLaborAndTask(
   vehicleLedger: VehicleLedgerService,
   domainEventStore: DomainEventStoreService,
   params: CompleteLaborAndTaskParams,
-): Promise<void> {
+): Promise<{ completedOrder: boolean; plannedNoticeIds: string[] }> {
   const { tenantId, taskId, orderId, openEntryId } = params;
 
   // Completion shares the task-first lock order with reservation mutations.
@@ -384,6 +388,8 @@ export async function completeLaborAndTask(
     );
   }
 
+  let completedOrder = false;
+  let noticeIds: string[] = [];
   if (allOtherTasksDone) {
     const completed = await tx.workshopOrder.updateMany({
       where: {
@@ -416,7 +422,10 @@ export async function completeLaborAndTask(
         orderId,
         params.siteId,
       );
+      completedOrder = true;
+      noticeIds = await plannedNoticeIds(tx, tenantId, orderId);
       await completeNoticesForOrder(tx, tenantId, orderId);
     }
   }
+  return { completedOrder, plannedNoticeIds: noticeIds };
 }

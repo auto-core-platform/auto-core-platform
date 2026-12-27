@@ -45,6 +45,7 @@ import { DunningModule } from './dunning/dunning.module.js';
 import { BrandModule } from './brand/brand.module.js';
 import { SalesOrderModule } from './sales/sales-order/sales-order.module.js';
 import { CounterPartsModule } from './sales/counter-parts/counter-parts.module.js';
+import { PartSupplyModule } from './part-supply/part-supply.module.js';
 import { WorkshopModule } from './workshop/workshop.module.js';
 import { MechanicModule } from './mechanic/mechanic.module.js';
 import { NotificationSenderModule } from './notifications/notification-sender.module.js';
@@ -145,6 +146,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     BrandModule,
     SalesOrderModule,
     CounterPartsModule,
+    PartSupplyModule,
     WorkshopModule,
     LoanerVehiclesModule,
     LoanerFeesModule,

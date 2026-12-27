@@ -24,7 +24,10 @@ export function ReceiveComplaintFields({
   draft,
   delivered,
   onChange,
+  surplusOnly = false,
 }: {
+  /** A full line: nothing is ordered any more, so only a surplus can be sent back. */
+  surplusOnly?: boolean;
   item: PurchaseOrderItem;
   draft: ComplaintDraft | undefined;
   delivered: ReceiveQuantities;
@@ -42,7 +45,7 @@ export function ReceiveComplaintFields({
         className="min-h-11"
         data-action-exempt="ui-state"
         aria-label={t("supplierReturns.receive.complainNamed", { item: name })}
-        onClick={() => onChange(item.id, emptyComplaint())}
+        onClick={() => onChange(item.id, { ...emptyComplaint(), ...(surplusOnly && { reason: "SURPLUS" }) })}
       >
         {t("supplierReturns.receive.complain")}
       </Button>
@@ -68,7 +71,7 @@ export function ReceiveComplaintFields({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {COMPLAINT_REASONS.map((reason) => (
+          {(surplusOnly ? (["SURPLUS"] as const) : COMPLAINT_REASONS).map((reason) => (
             <SelectItem key={reason} value={reason}>
               {t(`supplierReturns.reasons.${reason}`)}
             </SelectItem>

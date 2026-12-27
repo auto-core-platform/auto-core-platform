@@ -449,6 +449,7 @@ describe('PurchaseService', () => {
             catalog_item_id: 'item1',
             quantity: 10,
             quantity_received: 0,
+            quantity_invoiced: new Prisma.Decimal(0),
             unit_cost: 50,
           },
         ],
@@ -1040,6 +1041,43 @@ describe('PurchaseService', () => {
   });
 
   describe('updatePurchaseOrderItem', () => {
+    it.each([
+      ['an ordered line', [], 1],
+      ['a replacement line', [{ id: 'link-1' }], 0],
+    ])(
+      'AUT-3294: a price added to %s of a sent order flags the order',
+      async (_name, replaces, flagged) => {
+        const item = {
+          id: 'item-1',
+          quantity: new Decimal(2),
+          quantity_received: new Decimal(0),
+          unit_cost: null,
+          parts_reservation: null,
+          replaces,
+        };
+        mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+          id: 'po-1',
+          status: PurchaseOrderStatus.SENT,
+          sent_at: new Date('2026-03-01T10:00:00Z'),
+          items: [item],
+        });
+        mockPrismaService.purchaseOrderItem.updateMany.mockResolvedValue({
+          count: 1,
+        });
+        mockPrismaService.purchaseOrder.updateMany.mockClear();
+
+        await service.updatePurchaseOrderItem('po-1', 'item-1', {
+          unitCost: 5,
+        });
+
+        const flags =
+          mockPrismaService.purchaseOrder.updateMany.mock.calls.filter(
+            ([args]) => 'supplier_change_pending' in args.data,
+          );
+        expect(flags).toHaveLength(flagged);
+      },
+    );
+
     it('AUT-2553: rejects a fractional quantity for a piece item', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
         id: 'po-1',
@@ -1379,7 +1417,17 @@ describe('PurchaseService', () => {
 
       await service.deleteItemFromPurchaseOrder('po-1', 'item-1');
 
-      expect(mockPrismaService.purchaseOrder.updateMany).not.toHaveBeenCalled();
+      // No status change; only the note that the supplier has an old version (AUT-3294).
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: 'po-1', tenant_id: 'tenant-1' },
+        data: {
+          supplier_change_pending: true,
+          supplier_change_since: new Date('2026-12-14T10:00:00.000Z'),
+        },
+      });
     });
   });
 
@@ -1437,6 +1485,8 @@ describe('PurchaseService', () => {
               status: PurchaseOrderStatus.CANCELLED,
               cancelled_at: expect.any(Date),
               cancel_reason: 'Lieferant liefert nicht mehr',
+              supplier_change_pending: true,
+              supplier_change_since: sentAt,
             },
           },
         );

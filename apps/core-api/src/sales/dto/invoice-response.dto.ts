@@ -175,6 +175,15 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty({
     type: String,
     required: false,
+    example: '10000.00',
+    description:
+      'Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.',
+  })
+  recipient_uid_threshold_gross?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
     nullable: true,
     description:
       'Site the invoice belongs to (AUT-2848). Payments are recorded at this site.',

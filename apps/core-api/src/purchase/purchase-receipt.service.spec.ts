@@ -225,6 +225,7 @@ describe('PurchaseReceiptService', () => {
       catalog_item_id: 'cat-1',
       quantity: new Decimal(4),
       quantity_received: new Decimal(0),
+      quantity_invoiced: new Decimal(0),
       unit_cost: new Decimal(10),
       parts_reservation: reservation,
     };
@@ -590,7 +591,7 @@ describe('PurchaseReceiptService', () => {
     it('throws 409 PURCHASE_ORDER_NOT_RECEIVABLE if PO status is not receivable', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
         id: 'order-1',
-        status: PurchaseOrderStatus.COMPLETED,
+        status: PurchaseOrderStatus.CANCELLED,
         items: [],
       });
 
@@ -952,6 +953,43 @@ describe('PurchaseReceiptService', () => {
         );
       });
 
+      it('AUT-3292: holds only the ordered units for the job when a surplus arrives and no tote is free', async () => {
+        mockReceiptOrder([buildPoItem(noToteReservation())]);
+        mockPrismaService.storageLocation.findMany
+          .mockReset()
+          .mockResolvedValueOnce([warehouse])
+          .mockResolvedValueOnce([
+            { id: 'tote-2', code: 'VIE-TOTE-02', name: 'Kiste 2' },
+          ]);
+        mockPrismaService.workshopOrder.findMany.mockResolvedValue([
+          { staging_location_id: 'tote-2', order_number: 'WO-0002' },
+        ]);
+
+        await service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 5, overDelivery: 'ACCEPT' },
+        ]);
+
+        expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+          [
+            expect.objectContaining({
+              locationId: 'bin-1',
+              quantity: new Decimal(4),
+              partsReservationId: 'slice-1',
+            }),
+            expect.objectContaining({
+              locationId: 'bin-1',
+              quantity: new Decimal(1),
+            }),
+          ],
+          mockPrismaService,
+        );
+        expect(mockAtpService.reserveOnHand).toHaveBeenCalledTimes(1);
+        expect(mockAtpService.reserveOnHand).toHaveBeenCalledWith(
+          { stockId: 'stock-1', quantity: new Decimal(4) },
+          mockPrismaService,
+        );
+      });
+
       it('receives into the general bin as a reserved ON_HAND slice of the order when no tote is free', async () => {
         mockReceiptOrder([buildPoItem(noToteReservation())]);
         mockPrismaService.storageLocation.findMany
@@ -1302,18 +1340,105 @@ describe('PurchaseReceiptService', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('refuses to ACCEPT an over-delivery on a line linked to a reservation', async () => {
+    it('AUT-3292: 5 of 4 for a job put 4 in the tote and 1 into free stock', async () => {
       mockReceiptOrder([buildPoItem(buildReservation())]);
+      mockLedgerService.recordTransactions.mockResolvedValueOnce([
+        'row-tote',
+        'row-free',
+      ]);
 
-      await expect(
-        service.receiveItems('order-1', [
-          { itemId: 'poi-1', quantity: 6, overDelivery: 'ACCEPT' },
-        ]),
-      ).rejects.toMatchObject({
-        response: { code: 'PURCHASE_RECEIPT_ACCEPT_RESERVED' },
-      });
+      await service.receiveItems(
+        'order-1',
+        [{ itemId: 'poi-1', quantity: 5, overDelivery: 'ACCEPT' }],
+        undefined,
+        { deliveryNoteNumber: 'LS-1', confirmDuplicateDeliveryNote: true },
+      );
+
+      expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            locationId: 'tote-1',
+            quantity: new Decimal(4),
+            partsReservationId: 'res-1',
+          }),
+          {
+            itemId: 'cat-1',
+            locationId: 'bin-1',
+            quantity: new Decimal(1),
+            type: TransactionType.PURCHASE_RECEIPT,
+            referenceId: 'PO-2026-0001',
+            costBasis: new Decimal(10),
+          },
+        ],
+        mockPrismaService,
+      );
       expect(
-        mockPrismaService.purchaseOrderItem.updateMany,
+        mockPrismaService.purchaseReceiptLine.createMany,
+      ).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            quantity: new Decimal(4),
+            ledger_transaction_id: 'row-tote',
+            quantity_over_accepted: undefined,
+          }),
+          expect.objectContaining({
+            quantity: new Decimal(1),
+            ledger_transaction_id: 'row-free',
+            quantity_over_accepted: new Decimal(1),
+          }),
+        ],
+      });
+    });
+
+    it('AUT-3292: a job line stays ORDERED when only surplus stock and part of the reservation arrived', async () => {
+      // 4 ordered for the job plus 2 surplus; the job's receipt was reversed, so only the surplus is received.
+      mockReceiptOrder([
+        {
+          ...buildPoItem(buildReservation()),
+          quantity: new Decimal(6),
+          quantity_received: new Decimal(2),
+        },
+      ]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 2 }]);
+
+      expect(
+        mockPrismaService.partsReservation.updateMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: PartsReservationStatus.ORDERED,
+          }),
+        }),
+      );
+    });
+
+    it('AUT-3292: ACCEPT books a surplus on a full line of a completed order as free stock', async () => {
+      mockReceiptOrder(
+        [
+          {
+            ...buildPoItem(
+              buildReservation({
+                status: PartsReservationStatus.STAGED,
+                quantity_received: new Decimal(4),
+              }),
+            ),
+            quantity_received: new Decimal(4),
+          },
+        ],
+        PurchaseOrderStatus.COMPLETED,
+      );
+
+      await service.receiveItems('order-1', [
+        { itemId: 'poi-1', quantity: 2, overDelivery: 'ACCEPT' },
+      ]);
+
+      expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+        [expect.objectContaining({ quantity: new Decimal(2) })],
+        mockPrismaService,
+      );
+      expect(
+        mockPrismaService.partsReservation.updateMany,
       ).not.toHaveBeenCalled();
     });
 

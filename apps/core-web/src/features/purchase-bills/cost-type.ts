@@ -7,6 +7,7 @@ export type PurchaseCostType = NonNullable<Vendor['default_cost_type']>
 export const PURCHASE_COST_TYPES = [
   'PARTS',
   'FREIGHT',
+  'PACKAGING',
   'RENT',
   'ENERGY',
   'EXTERNAL_SERVICE',
@@ -18,6 +19,7 @@ export function useCostTypeLabels(): Record<PurchaseCostType, string> {
   return {
     PARTS: t('purchaseBills.costType.PARTS'),
     FREIGHT: t('purchaseBills.costType.FREIGHT'),
+    PACKAGING: t('purchaseBills.costType.PACKAGING'),
     RENT: t('purchaseBills.costType.RENT'),
     ENERGY: t('purchaseBills.costType.ENERGY'),
     EXTERNAL_SERVICE: t('purchaseBills.costType.EXTERNAL_SERVICE'),

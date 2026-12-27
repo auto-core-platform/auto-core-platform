@@ -158,6 +158,16 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'purchase_invoice_lines',
     clean: (p) => p.purchaseInvoiceLine.deleteMany(),
   },
+  {
+    table: 'inventory_revaluations',
+    clean: async (p) => {
+      // Reversal rows point at the booking they undo.
+      await p.inventoryRevaluation.deleteMany({
+        where: { reverses_id: { not: null } },
+      });
+      return p.inventoryRevaluation.deleteMany();
+    },
+  },
   { table: 'purchase_invoices', clean: (p) => p.purchaseInvoice.deleteMany() },
   {
     table: 'purchase_receipt_lines',

@@ -671,6 +671,11 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.vehicleSale.deleteMany({});
   await tenantPrisma.vehiclePurchasePayment.deleteMany({});
   await tenantPrisma.vehiclePurchase.deleteMany({});
+  // Reversal rows point at the booking they undo.
+  await tenantPrisma.inventoryRevaluation.deleteMany({
+    where: { reverses_id: { not: null } },
+  });
+  await tenantPrisma.inventoryRevaluation.deleteMany({});
   await tenantPrisma.purchaseInvoicePayment.deleteMany({});
   await tenantPrisma.supplierReturnCredit.deleteMany({});
   await tenantPrisma.supplierReturnLine.deleteMany({});

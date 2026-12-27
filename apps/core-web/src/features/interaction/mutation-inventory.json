@@ -317,6 +317,13 @@
       "serverConfirmedReason": "Sending e-mails the order PDF to the vendor and then marks it sent. The mail cannot be undone and delivery can fail."
     },
     {
+      "operationId": "purchase-order.supplier-informed",
+      "owningHook": "useSupplierInformedByPhone",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The note goes into the order history and may be refused when no change is open. It stays server-confirmed."
+    },
+    {
       "operationId": "purchase-order.cancel",
       "owningHook": "useCancelPurchaseOrder",
       "sourceFile": "api/purchase-orders.ts",

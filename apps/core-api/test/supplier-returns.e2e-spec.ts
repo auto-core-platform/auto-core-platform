@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { TenantMemberRole } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
+import { siteDay } from '../src/common/i18n/vienna-date-time.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { setupPartsVendorTenant } from './helpers/parts-vendor-setup.js';
 import {
@@ -38,6 +39,13 @@ interface Return {
   returnDeadline: string | null;
   deadlineState: string;
   lines: ReturnLine[];
+}
+
+/** The calendar day this many days before today, as the site counts it. */
+function daysAgo(days: number): string {
+  const today = new Date(siteDay(new Date()));
+  today.setUTCDate(today.getUTCDate() - days);
+  return today.toISOString().slice(0, 10);
 }
 
 describe('Returns to the supplier (AUT-3298, e2e)', () => {
@@ -535,7 +543,7 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
     await call('post', `/purchase-orders/${po.poId}/receive`)
       .send({
         items: [{ itemId: po.itemId, quantity: 1 }],
-        receivedOn: '2025-01-10',
+        receivedOn: daysAgo(40),
       })
       .expect(201);
 
@@ -550,7 +558,7 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
     ).body as Return;
 
     expect(created).toMatchObject({
-      returnDeadline: '2025-02-09',
+      returnDeadline: daysAgo(10),
       deadlineState: 'OVERDUE',
     });
   });
@@ -672,7 +680,7 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
         return_number: `PAGE-${index}`,
         source: 'STOCK' as const,
         status: 'CLOSED' as const,
-        return_deadline: new Date('2025-01-01T00:00:00.000Z'),
+        return_deadline: new Date(daysAgo(30)),
       })),
     });
     const open = (await stockReturn(1)).created;

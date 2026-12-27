@@ -23,7 +23,10 @@
     "send": "Per E-Mail senden",
     "cancelOrder": "Bestellung stornieren",
     "cancelRest": "Rest stornieren",
-    "createExport": "Export erstellen"
+    "createExport": "Export erstellen",
+    "resend": "Erneut senden",
+    "sendChange": "Änderung senden",
+    "sendCancellation": "Storno senden"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -800,7 +803,8 @@
       "deleteFailed": "Bestellung konnte nicht gelöscht werden",
       "shortages": "Teilebedarf",
       "otherStatusHint_one": "{{count}} Treffer in anderen Status – Filter zurücksetzen",
-      "otherStatusHint_other": "{{count}} Treffer in anderen Status – Filter zurücksetzen"
+      "otherStatusHint_other": "{{count}} Treffer in anderen Status – Filter zurücksetzen",
+      "supplierNotInformed": "Lieferant nicht informiert"
     },
     "create": {
       "title": "Bestellung anlegen",
@@ -850,7 +854,11 @@
           "ORDER_CANCELLED": "Bestellung storniert",
           "RECEIPT_DELIVERY_NOTE_CORRECTED": "Lieferschein-Nr. geändert",
           "RECEIPT_DATE_CORRECTED": "Eingangsdatum geändert",
-          "RECEIPT_NOTE_CORRECTED": "Eingangsnotiz geändert"
+          "RECEIPT_NOTE_CORRECTED": "Eingangsnotiz geändert",
+          "ORDER_RESENT": "Erneut gesendet",
+          "CHANGE_SENT": "Änderung gesendet",
+          "CANCELLATION_SENT": "Storno gesendet",
+          "SUPPLIER_INFORMED_BY_PHONE": "Telefonisch mitgeteilt"
         },
         "afterSent": "Nach Versand geändert",
         "reason": "Grund: {{reason}}"
@@ -934,6 +942,8 @@
         "chooseWarehouse": "→ Lager wählen",
         "noTote": "→ Freie Auftragskiste, sonst Lager",
         "receiveAll": "Alles erhalten",
+        "showFull": "Volle Positionen anzeigen",
+        "hideFull": "Volle Positionen ausblenden",
         "quantityLabel": "Empfangsmenge {{item}}",
         "price": "EK netto",
         "priceLabel": "EK {{item}}",
@@ -945,7 +955,8 @@
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
-          "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung.",
+          "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung. Auf vollen Positionen ist nur Annehmen möglich. Bei Auftragsteilen geht die Mehrmenge ins freie Lager.",
+          "toStock": "Mehrmenge ins freie Lager",
           "accept": "Annehmen",
           "reject": "Zurücksenden",
           "pickDecision": "Bitte für Mehrmengen wählen",
@@ -973,7 +984,13 @@
         "markOnly": "Nur als gesendet markieren",
         "previewFailed": "PDF konnte nicht erstellt werden",
         "sent": "Bestellung an {{email}} gesendet",
-        "sendFailed": "Bestellung konnte nicht gesendet werden"
+        "sendFailed": "Bestellung konnte nicht gesendet werden",
+        "titleResend": "Bestellung {{orderNumber}} erneut senden",
+        "titleChange": "Änderung zu {{orderNumber}} senden",
+        "titleCancellation": "Storno zu {{orderNumber}} senden",
+        "resent": "An {{email}} gesendet",
+        "byPhone": "Telefonisch mitgeteilt",
+        "informed": "Als mitgeteilt vermerkt"
       },
       "forOrder": "für",
       "releasedFromOrder": "Nicht mehr für den Auftrag, kommt ins Lager",
@@ -1033,6 +1050,10 @@
         "back": "Zurück",
         "done": "Bestellung storniert",
         "failed": "Stornieren fehlgeschlagen"
+      },
+      "supplierOutdated": {
+        "changed": "Geändert, Lieferant nicht informiert",
+        "cancelled": "Storniert, Lieferant nicht informiert"
       }
     },
     "delivery": {
@@ -1178,7 +1199,9 @@
         "count_one": "{{count}} Rechnung",
         "count_other": "{{count}} Rechnungen",
         "loadFailed": "Summen konnten nicht geladen werden"
-      }
+      },
+      "hasDocument": "Beleg angehängt",
+      "withoutDocument": "Ohne Beleg"
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
@@ -1408,7 +1431,7 @@
     },
     "document": {
       "title": "Originalbeleg",
-      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar; fehlt er, einmal nachreichbar. Aufbewahrung wie bei Ausgangsrechnungen.",
       "hintLabel": "Hinweis zum Originalbeleg",
       "dropTitle": "Beleg hier ablegen",
       "choose": "Datei wählen",
@@ -1426,7 +1449,12 @@
         "uploadFailed": "Beleg konnte nicht hochgeladen werden",
         "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
-      }
+      },
+      "attachLate": "Beleg nachreichen",
+      "onceOnly": "Nachreichen nur einmal möglich",
+      "addedLate": "Nachgereicht am {{at}}",
+      "addedLateBy": "Nachgereicht am {{at}} von {{name}}",
+      "postWithout": "Kein Beleg angehängt"
     },
     "due": {
       "overdue_one": "Überfällig ({{count}} Tag)",
@@ -1483,6 +1511,7 @@
       "none": "Keine Kostenart",
       "PARTS": "Ersatzteile",
       "FREIGHT": "Fracht",
+      "PACKAGING": "Verpackung",
       "RENT": "Miete",
       "ENERGY": "Energie",
       "EXTERNAL_SERVICE": "Fremdleistung",

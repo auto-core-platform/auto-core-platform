@@ -29,6 +29,7 @@ describe('InventoryValuationService', () => {
       vendorArticle: {
         findFirst: jest.fn(),
       },
+      inventoryRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryValuation: {
         createMany: jest.fn(),
         findMany: jest.fn(),

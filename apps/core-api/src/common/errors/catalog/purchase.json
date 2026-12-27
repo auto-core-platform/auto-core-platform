@@ -482,11 +482,6 @@
     "de": "Das Buchungsdatum darf nicht vor dem Belegdatum liegen.",
     "public": true
   },
-  "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
-    "en": "The ordered quantity of a line with a reservation cannot be raised. Return the extra units instead.",
-    "de": "Die Bestellmenge einer Position mit Reservierung kann nicht erhöht werden. Bitte senden Sie die Mehrmenge zurück.",
-    "public": true
-  },
   "PURCHASE_RECEIPT_ALREADY_REVERSED": {
     "en": "This goods receipt was already reversed.",
     "de": "Dieser Wareneingang wurde bereits zurückgenommen.",
@@ -707,6 +702,16 @@
   "PURCHASE_RECEIPT_HAS_RETURN": {
     "en": "This receipt has a complaint and cannot be reversed.",
     "de": "Zu diesem Wareneingang gibt es eine Reklamation; er ist nicht stornierbar.",
+    "public": true
+  },
+  "PURCHASE_ORDER_NOTHING_TO_REPORT": {
+    "en": "The supplier has no open change.",
+    "de": "Für den Lieferanten ist keine Änderung offen.",
+    "public": true
+  },
+  "PURCHASE_ORDER_RESEND_NOT_ALLOWED": {
+    "en": "This order cannot be sent again.",
+    "de": "Diese Bestellung kann nicht erneut gesendet werden.",
     "public": true
   }
 }

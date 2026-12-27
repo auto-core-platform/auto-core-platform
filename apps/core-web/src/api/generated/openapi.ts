@@ -843,8 +843,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** E-mail the purchase order PDF to the vendor and mark it sent */
+        /** E-mail the order PDF to the vendor: first send, or again as change or cancellation */
         post: operations["PurchaseController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/supplier-informed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Note that the vendor was told about a change on the phone */
+        post: operations["PurchaseController_supplierInformed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1179,7 +1196,7 @@ export interface paths {
         /** Open or download the original supplier document */
         get: operations["PurchaseInvoiceController_downloadDocument"];
         put?: never;
-        /** Attach or replace the original supplier document (draft only) */
+        /** Attach the original supplier document (draft: replaceable; posted without one: once) */
         post: operations["PurchaseInvoiceController_uploadDocument"];
         delete?: never;
         options?: never;
@@ -5487,6 +5504,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/part-supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartSupplyController_workshopOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-orders/{id}/part-supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartSupplyController_salesOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/estimate-approvals/{token}": {
         parameters: {
             query?: never;
@@ -9426,6 +9475,23 @@ export interface paths {
         put?: never;
         /** Switch to a different task */
         post: operations["MechanicController_switchTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mechanic/tasks/{taskId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the last start or completion of a task */
+        post: operations["MechanicController_undoTaskAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17845,7 +17911,7 @@ export interface components {
             email?: string | null;
         };
         /** @enum {string} */
-        PurchaseCostType: "PARTS" | "FREIGHT" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
+        PurchaseCostType: "PARTS" | "FREIGHT" | "PACKAGING" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
         BrandResponseDto: {
             id: number;
             name: string;
@@ -17980,6 +18046,8 @@ export interface components {
             expected_delivery_date: string | null;
             /** Format: date-time */
             sent_at: string | null;
+            /** @description Changed or cancelled after sending and the vendor was not told yet. */
+            supplier_change_pending?: boolean;
             /** @description Purchase bills (not cancelled) billing lines of this order. Detail only. */
             invoices?: components["schemas"]["PurchaseOrderInvoiceRefDto"][];
             /**
@@ -18009,7 +18077,7 @@ export interface components {
              */
             locationId?: string;
             /**
-             * @description Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest.
+             * @description Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything, also on a fully received line; a job-reserved line gets its ordered units and the excess goes to free stock. REJECT books only the open rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest.
              * @enum {string}
              */
             overDelivery?: "ACCEPT" | "REJECT";
@@ -18117,6 +18185,8 @@ export interface components {
              * @enum {string}
              */
             language: "de" | "en";
+            /** @description Send a sent or cancelled order again. Without it only a draft can be sent. */
+            resend?: boolean;
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
@@ -18127,7 +18197,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "DELIVERY_PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_RESENT" | "CHANGE_SENT" | "CANCELLATION_SENT" | "SUPPLIER_INFORMED_BY_PHONE" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "DELIVERY_PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -18374,6 +18444,10 @@ export interface components {
             sizeBytes: number;
             /** @example 2026-12-09T10:00:00.000Z */
             uploadedAt: string;
+            /** @description Handed in after posting (AUT-3266). */
+            addedAfterPosting?: boolean;
+            /** @description Person who handed it in after posting. */
+            addedBy?: string | null;
         };
         PurchaseInvoiceRefDto: {
             id: string;
@@ -18452,6 +18526,8 @@ export interface components {
             cancel_reason?: string | null;
             /** @description Payment history (detail only). */
             payments?: components["schemas"]["PurchaseInvoicePaymentResponseDto"][];
+            /** @description Upload time of the original document; null means none (AUT-3266). */
+            document_uploaded_at?: string | null;
             /** @description Original supplier document (detail only). */
             document?: components["schemas"]["PurchaseInvoiceDocumentResponseDto"] | null;
             /** @description Original bill reversed by this counter-entry (AUT-2878). */
@@ -19356,6 +19432,7 @@ export interface components {
             payment_terms_days: number;
             payment_terms_text?: string | null;
             at_core_value_taxation: boolean;
+            freight_in_inventory_cost: boolean;
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -19371,6 +19448,7 @@ export interface components {
         PurchaseCostTypeAccountsDto: {
             PARTS?: string | null;
             FREIGHT?: string | null;
+            PACKAGING?: string | null;
             RENT?: string | null;
             ENERGY?: string | null;
             EXTERNAL_SERVICE?: string | null;
@@ -19584,6 +19662,8 @@ export interface components {
             loanerDriverRetentionMonths?: number | null;
             /** @description AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off. */
             atCoreValueTaxation?: boolean;
+            /** @description Freight and packaging billed with goods are part of their stock value. Default on. */
+            freightInInventoryCost?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;
@@ -20551,6 +20631,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
@@ -20745,6 +20830,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
@@ -20925,6 +21015,11 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /**
+             * @description Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.
+             * @example 10000.00
+             */
+            recipient_uid_threshold_gross?: string;
             /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
             site_id?: string | null;
             /** @description Name of the invoice site, set on list and detail. */
@@ -24295,6 +24390,35 @@ export interface components {
         DecideCounterCancellationDto: {
             /** @enum {string} */
             decision: "CANCEL_ORDER" | "KEEP_STOCK" | "RETURN_TO_VENDOR";
+        };
+        PartSupplyOrderDto: {
+            purchaseOrderId: string;
+            orderNumber: string;
+            vendorName: string;
+            /**
+             * Format: date
+             * @description Expected delivery day of the purchase order.
+             */
+            expectedDate: string | null;
+            /** @description The expected delivery day has passed. */
+            overdue: boolean;
+        };
+        PartSupplyTransferDto: {
+            transferId: string;
+            transferNumber: string;
+            fromSiteName: string;
+            /** Format: date */
+            neededBy: string | null;
+        };
+        PartSupplyLineDto: {
+            /** @description Work order line or sales order item. */
+            lineId: string;
+            orders: components["schemas"]["PartSupplyOrderDto"][];
+            transfers: components["schemas"]["PartSupplyTransferDto"][];
+        };
+        PartSupplyDto: {
+            /** @description Only lines with something on the way. */
+            lines: components["schemas"]["PartSupplyLineDto"][];
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -29837,6 +29961,13 @@ export interface components {
              * @enum {string}
              */
             previousPauseReason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "SWITCHED_TO_HIGHER_PRIORITY";
+        };
+        UndoTaskActionDto: {
+            /**
+             * @description The action to take back: START covers a switch, COMPLETE a completion.
+             * @enum {string}
+             */
+            action: "START" | "COMPLETE";
         };
         PauseTaskDto: {
             /**
@@ -40231,6 +40362,27 @@ export interface operations {
             };
         };
     };
+    PurchaseController_supplierInformed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseController_getPdf: {
         parameters: {
             query?: {
@@ -40611,6 +40763,7 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                document?: string;
                 due?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
@@ -40750,6 +40903,7 @@ export interface operations {
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                document?: string;
                 due?: string;
                 search?: string;
                 status?: components["schemas"]["PurchaseInvoiceStatus"];
@@ -48636,6 +48790,48 @@ export interface operations {
             };
         };
     };
+    PartSupplyController_workshopOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartSupplyDto"];
+                };
+            };
+        };
+    };
+    PartSupplyController_salesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartSupplyDto"];
+                };
+            };
+        };
+    };
     PublicEstimateApprovalController_read: {
         parameters: {
             query?: never;
@@ -55912,6 +56108,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SwitchTaskDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
+    MechanicController_undoTaskAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoTaskActionDto"];
             };
         };
         responses: {
