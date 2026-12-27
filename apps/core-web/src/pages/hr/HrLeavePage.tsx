@@ -240,7 +240,7 @@ export default function HrLeavePage() {
               access={access}
             />
           </div>
-          <LeaveLoadState area='team' queries={[teamLeaveQuery, employeesQuery]} loading={teamLeaveQuery.isLoading || employeesQuery.isLoading}>
+          <LeaveLoadState area='team' queries={[teamLeaveQuery, employeesQuery]} withLoader>
             <TeamLeaveMonthGrid
               month={month}
               employees={leaveEmployees}

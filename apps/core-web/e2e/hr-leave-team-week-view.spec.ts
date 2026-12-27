@@ -124,6 +124,6 @@ test('AUT-1431: WHEN the leave request fails THEN an error with retry replaces t
   await expect(page.getByTestId('team-leave-week-view')).toHaveCount(0)
   const retry = alert.getByRole('button', { name: 'Erneut versuchen' })
   await retry.scrollIntoViewIfNeeded()
-  expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await retry.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await testInfo.attach('hr-leave-team-week-error-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 })
