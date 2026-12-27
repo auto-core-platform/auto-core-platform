@@ -6,6 +6,7 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 import { formatLocalDateInZone } from '../src/lib/format/timezone'
 import { trackErrors } from './utils/track-errors'
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
+import { draftPurchase, fillPurchaseBase, mockPurchaseBase } from './utils/vehicle-purchase-mocks'
 
 /** AUT-1697: the stock detail shows price, days in stock, margin, location, plate, kind and the purchase origin. */
 const VEHICLE_ID = 'veh-key-1'
@@ -176,6 +177,43 @@ test.describe('Stock detail site change (AUT-3590)', () => {
     await expectNoPageScroll(page)
     await shot(page, testInfo, 'stock-move-site-dialog-de-375')
     expect(errors).toEqual([])
+  })
+})
+
+test.describe('Pickerl from purchase to sale (AUT-3604)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN a Pickerl month is entered at the purchase THEN the detail and the sale show it and warn when expired', async ({ page }, testInfo) => {
+    // What the server computes from the record the receipt writes: an expired sticker.
+    await mockApi(page, { listing: 'price', vehicle: { ...stockVehicle, pickerl_due: { due_month: '2025-02', status: 'OVERDUE' } } })
+    await mockPurchaseBase(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => json(route, { data: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) => json(route, []))
+    const problems = trackErrors(page)
+    const posts: Array<Record<string, unknown>> = []
+    const draft = () => draftPurchase('pur-pickerl', { vin: 'WVWZZZ1JZXW000001', ...posts.at(-1) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases'), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      posts.push(route.request().postDataJSON())
+      return json(route, draft(), 201)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/pur-pickerl'), (route) => json(route, draft()))
+    await page.goto('/vehicle-stock/purchases/new')
+    await fillPurchaseBase(page)
+    await page.getByLabel(deVehicleStock.purchase.pickerl.label).fill('02/2025')
+    await expect.poll(() => posts.at(-1)?.pickerl_valid_until).toBe('2025-02')
+    await expect(page.getByText(deVehicleStock.shared.saved, { exact: true })).toBeVisible()
+
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+    await expect(page.getByTestId('stock-figure-pickerl')).toContainText('02/2025 – abgelaufen')
+
+    await page.goto(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`)
+    const hint = page.getByTestId('sale-pickerl')
+    await expect(hint).toContainText('Pickerl abgelaufen (bis 02/2025)')
+    await hint.scrollIntoViewIfNeeded()
+    await expectNoPageScroll(page)
+    await shot(page, testInfo, 'aut3604-sale-pickerl-expired-de-375')
+    expect(problems).toEqual([])
   })
 })
 

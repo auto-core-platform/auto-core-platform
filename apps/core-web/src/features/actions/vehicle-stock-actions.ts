@@ -45,6 +45,8 @@ export type VehicleStockDetailRecord = Pick<
   openPrepOrderId?: string | null
   /** The user can work at another site, so the car can be moved there. */
   hasOtherSite?: boolean
+  /** A car with an open sale draft: "sell" opens that draft (AUT-3581). */
+  sales?: ReadonlyArray<{ id?: string; status: string }>
   /** Set on a sold car: stock actions no longer apply (AUT-3598). */
   sold_sale?: VehicleStockDetail['sold_sale']
 }
@@ -109,6 +111,11 @@ export function isVehicleStockSellable(
 /** A car that stands on a lot: received and not sold. */
 function isVehicleParked(vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>): boolean {
   return vehicle.stock_status !== null && ['IN_STOCK', 'RESERVED', 'IN_PREP'].includes(vehicle.stock_status)
+}
+
+/** The car's newest open sale draft; the API lists sales newest first. */
+function openSaleDraft({ sales }: Pick<VehicleStockDetailRecord, 'sales'>) {
+  return sales?.find((sale): sale is { id: string; status: string } => sale.status === 'DRAFT' && Boolean(sale.id))
 }
 
 export type VehicleCostActionRecord = {
@@ -282,11 +289,16 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     label: t('stockDetail.sell'),
     icon: BadgeEuro,
     isAllowed: canOpenVehicleStock,
-    isEnabled: isVehicleStockSellable,
+    isEnabled: (record) => Boolean(openSaleDraft(record)) || isVehicleStockSellable(record),
     whenUnavailable: 'disable',
     unavailableReason: () => t('stockDetail.unavailableReason'),
     run: (record, { navigate }) => {
-      navigate(`${APP_ROUTE_PATHS.vehicleStockSaleNew}?vehicleId=${record.id}`)
+      const draft = openSaleDraft(record)
+      navigate(
+        draft
+          ? APP_ROUTE_PATHS.vehicleStockSaleDetail.replace(':id', draft.id)
+          : `${APP_ROUTE_PATHS.vehicleStockSaleNew}?vehicleId=${record.id}`,
+      )
     },
   }
 

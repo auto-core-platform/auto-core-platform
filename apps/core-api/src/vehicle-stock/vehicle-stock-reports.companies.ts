@@ -55,6 +55,17 @@ export async function loadReportCompanies(
   };
 }
 
+/** The report sites of one company. Stock belongs to the company that holds its site today. */
+export function companySiteIds(
+  companies: ReportCompanies,
+  reportSiteIds: string[],
+  legalEntityId: string | undefined,
+): string[] {
+  return legalEntityId
+    ? reportSiteIds.filter((id) => companies.ofSite(id) === legalEntityId)
+    : reportSiteIds;
+}
+
 /** Name for a row's company column; absent when the report has one company only. */
 export function companyName(
   list: readonly ReportCompany[],

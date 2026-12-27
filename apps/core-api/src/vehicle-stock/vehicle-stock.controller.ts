@@ -61,6 +61,7 @@ import {
 } from './vehicle-cost-visibility.js';
 import { VehicleCostReport } from './vehicle-cost-response.interceptor.js';
 import { RESERVATION_EXPIRED_FILTER } from './vehicle-reservation.js';
+import { SALE_DRAFT_FILTER } from './vehicle-sale-open-drafts.js';
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 
 @ApiTags('vehicle-stock')
@@ -114,6 +115,7 @@ export class VehicleStockController {
         ...Object.values(VehicleStockStatus),
         PURCHASE_DRAFT_FILTER,
         RESERVATION_EXPIRED_FILTER,
+        SALE_DRAFT_FILTER,
       ],
     },
   })

@@ -1,0 +1,100 @@
+import { Prisma } from '@prisma/client';
+import { stockAgeAsOf } from './vehicle-stock-reports.as-of.js';
+import {
+  companySiteIds,
+  loadReportCompanies,
+} from './vehicle-stock-reports.companies.js';
+
+const at = (day: string) => new Date(`${day}T12:00:00Z`);
+
+function car(id: string, site_id: string, cost: number) {
+  return {
+    id,
+    make: 'VW',
+    model: 'Golf',
+    year: 2020,
+    vin: null,
+    plate: null,
+    site_id,
+    location_id: null,
+    inventory_role: 'USED',
+    stock_status: 'AVAILABLE',
+    purchases: [
+      {
+        id: `p-${id}`,
+        status: 'RECEIVED',
+        acquisition_kind: 'PURCHASE',
+        received_at: at('2025-11-01'),
+        payable_cancelled_at: null,
+        updatedAt: at('2025-11-01'),
+      },
+    ],
+    ledger_entries: [
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal(cost),
+        cost_category: null,
+        reversal_of_id: null,
+        vehicle_purchase_id: `p-${id}`,
+        createdAt: at('2025-11-01'),
+        posting_date: at('2025-11-01'),
+      },
+    ],
+  };
+}
+
+async function report(legalEntityId?: string) {
+  const prisma = {
+    legalEntity: {
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'a', name: 'Auto Wien GmbH', sites: [{ id: 'wien' }] },
+        { id: 'b', name: 'Auto Graz GmbH', sites: [{ id: 'graz' }] },
+      ]),
+    },
+    vehicle: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue([car('1', 'wien', 8000), car('2', 'graz', 5000)]),
+    },
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
+  };
+  const companies = await loadReportCompanies(prisma as never, 'tenant-a');
+  const reportSiteIds = ['wien', 'graz'];
+  return stockAgeAsOf(prisma as never, {
+    tenantId: 'tenant-a',
+    companies,
+    reportSiteIds,
+    legalEntityId,
+    siteIds: companySiteIds(companies, reportSiteIds, legalEntityId),
+    authorizedSiteIds: reportSiteIds,
+    asOf: '2025-12-31',
+    dealerRoles: ['USED'],
+    window: { page: 1, limit: 25, skip: 0 },
+  });
+}
+
+describe('vehicle stock at a past day: companies', () => {
+  it('totals each company apart and names it on the row', async () => {
+    const result = await report();
+    expect(
+      result.summary.by_company?.map((c) => [c.name, c.count, c.cost_basis]),
+    ).toEqual([
+      ['Auto Wien GmbH', 1, '8000.00'],
+      ['Auto Graz GmbH', 1, '5000.00'],
+    ]);
+    expect(result.data.map((row) => row.company_name).sort()).toEqual([
+      'Auto Graz GmbH',
+      'Auto Wien GmbH',
+    ]);
+  });
+
+  it('keeps only the chosen company', async () => {
+    const result = await report('b');
+    expect(result.data.map((row) => row.id)).toEqual(['2']);
+    expect(result.summary.totals.cost_basis).toBe('5000.00');
+    expect(result.summary.by_company?.map((c) => c.legal_entity_id)).toEqual([
+      'b',
+    ]);
+  });
+});

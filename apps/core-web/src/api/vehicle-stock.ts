@@ -1,6 +1,6 @@
 import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-timeout'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { throwHttpError } from '@/lib/error-utils'
+import { getErrorCode, throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import { refreshAfterOrderCancel, refreshReceivables } from '@/api/receivables-refresh'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
@@ -24,10 +24,12 @@ type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string
 /** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. SOLD is absent on purpose: finalizing a sale clears the status (sold vehicles live in the sales report, AUT-1696). */
 export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
 export const RESERVATION_EXPIRED_FILTER = 'RESERVATION_EXPIRED'
+export const SALE_DRAFT_FILTER = 'SALE_DRAFT'
 export const VEHICLE_STOCK_STATUS_OPTIONS = [
   'IN_STOCK',
   'RESERVED',
   RESERVATION_EXPIRED_FILTER,
+  SALE_DRAFT_FILTER,
   'IN_PREP',
   'ON_ORDER',
   'PURCHASE_DRAFT',
@@ -125,6 +127,8 @@ export type VehicleStockAgeBucket = Exclude<VehicleStockAgeReportRow['age_bucket
 export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string
+  /** Stichtag (`YYYY-MM-DD`); omitted = today. */
+  asOf?: string
   bucket?: VehicleStockAgeBucket
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
@@ -163,8 +167,9 @@ function reportQuery(filters: Record<string, string | number | undefined>): stri
   return params.toString()
 }
 
-export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters = {}, options: CardRequestOptions = {}) {
+export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters = {}, { enabled = true, ...options }: CardRequestOptions & { enabled?: boolean } = {}) {
   return useQuery<VehicleStockAgeReportResponse>({
+    enabled,
     queryKey: vehicleStockKeys.stockAgeReport(filters),
     queryFn: async ({ signal }) => {
       const query = reportQuery(filters)
@@ -261,6 +266,8 @@ export type VehicleStockRow = {
   /** Gross asking price of the newest listing. */
   listing_price_gross_eur?: string | null
   draft_purchase_id?: string | null
+  /** AUT-3581: the newest open sale draft of the car. */
+  open_sale?: { id: string; sale_number: string; customer_name: string | null }
   /** AUT-3586: the draft row is an invoiced trade-in that is not booked in yet. */
   trade_in_pending?: boolean
   /** Draft purchase rows only: VP number and creation time (null on vehicles). */
@@ -349,6 +356,13 @@ export type VehicleLoanerBooking = {
   customer: { id: string; first_name: string; last_name: string; company_name?: string | null }
 }
 
+export type VehicleStockSale = {
+  id: string
+  sale_number: string
+  status: string
+  customer?: { first_name: string; last_name: string; company_name?: string | null } | null
+}
+
 export type VehicleSoldSale = {
   id: string
   sale_number: string
@@ -369,6 +383,8 @@ export type VehicleStockDetail = VehicleStockRow & {
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date?: string | null
+  /** AUT-3604: §57a state computed from the vehicle's inspection records (stock detail only). */
+  pickerl_due?: { due_month: string | null; status: string }
   co2_wltp_g_km?: number | null
   co2_nedc_g_km?: number | null
   typenschein_no?: string | null
@@ -395,7 +411,7 @@ export type VehicleStockDetail = VehicleStockRow & {
     vendor?: { id: string; name: string } | null
     customer?: { id: string; first_name: string; last_name: string; company_name?: string | null } | null
   }>
-  sales: Array<{ id: string; sale_number: string; status: string }>
+  sales: VehicleStockSale[]
   /** AUT-3598: the invoiced sale of a car that left the stock; absent or null while it is stock. */
   sold_sale?: VehicleSoldSale | null
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
@@ -423,6 +439,7 @@ export type VehiclePurchase = {
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date: string | null
+  pickerl_valid_until?: string | null
   fuel_type: string | null
   power_kw: number | null
   /** Absent without `vehicle_stock.cost.read` once the purchase is no longer a draft. */
@@ -616,6 +633,7 @@ export type CreateVehiclePurchaseInput = {
   key_number?: string
   registration_certificate_no?: string
   first_registration_date?: string
+  pickerl_valid_until?: string | null
   fuel_type?: string
   power_kw?: number
   purchase_price: number
@@ -1062,6 +1080,12 @@ export function useCreateVehicleSale() {
       })
       if (!response.ok) await parseError(response, 'Failed to create vehicle sale')
       return response.json() as Promise<VehicleSale>
+    },
+    // AUT-3581: another draft appeared meanwhile; the refetched vehicle lets the page ask.
+    onError: (error) => {
+      if (getErrorCode(error) === 'VEHICLE_SALE_DRAFT_EXISTS') {
+        void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+      }
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })

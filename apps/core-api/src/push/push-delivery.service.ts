@@ -16,6 +16,7 @@ import {
   buildPushDigestMessage,
   buildPushMessage,
   type PushData,
+  type StockTransferRef,
 } from './push-message.js';
 import {
   PushMessagingGateway,
@@ -114,6 +115,7 @@ export class PushDeliveryService {
         siteId: order?.siteId ?? null,
         decision: readDecision(row.payload),
         taskId: readTaskId(row.payload),
+        transfer: readTransfer(row.payload),
       }),
     );
   }
@@ -172,7 +174,11 @@ export class PushDeliveryService {
     const open = [];
     for (const entry of unique.values()) {
       const access = await this.resolveAccess(
-        { ...row, workshopOrderId: entry.workshop_order_id },
+        {
+          ...row,
+          workshopOrderId: entry.workshop_order_id,
+          payload: entry.payload,
+        },
         userId,
       );
       if (
@@ -194,6 +200,7 @@ export class PushDeliveryService {
         siteId: access.order?.siteId ?? null,
         decision: readDecision(entry.payload),
         taskId: readTaskId(entry.payload),
+        transfer: readTransfer(entry.payload),
       });
     }
     return open;
@@ -380,7 +387,7 @@ export class PushDeliveryService {
       select: { id: true },
     });
     if (!member) return null;
-    if (!workshopOrderId) return { order: null };
+    if (!workshopOrderId) return this.accessWithoutOrder(row, recipientUserId);
 
     const memberships = await this.systemPrisma.siteMembership.findMany({
       where: {
@@ -412,6 +419,26 @@ export class PushDeliveryService {
         status: order.status ?? null,
       },
     };
+  }
+
+  /** A stock transfer push (AUT-3555) is only for someone who still works at the site it was written for. */
+  private async accessWithoutOrder(
+    row: PushOutboxRow,
+    userId: string,
+  ): Promise<{ order: null } | null> {
+    const transfer = readTransfer(row.payload);
+    if (!transfer) return { order: null };
+    const membership = await this.systemPrisma.siteMembership.findFirst({
+      where: {
+        tenant_id: row.tenantId,
+        user_id: userId,
+        site_id: transfer.siteId,
+        is_active: true,
+        site: { is_active: true },
+      },
+      select: { id: true },
+    });
+    return membership ? { order: null } : null;
   }
 
   private async recipientLocale(
@@ -527,6 +554,18 @@ function readDecision(
   }
   const decision = (payload as Record<string, unknown>).decision;
   return decision === 'APPROVED' || decision === 'DECLINED' ? decision : null;
+}
+
+function readTransfer(payload: unknown): StockTransferRef | null {
+  const { transferId, transferNumber, siteId } = (payload ?? {}) as Record<
+    string,
+    unknown
+  >;
+  return typeof transferId === 'string' &&
+    typeof transferNumber === 'string' &&
+    typeof siteId === 'string'
+    ? { id: transferId, number: transferNumber, siteId }
+    : null;
 }
 
 function readTaskId(payload: unknown): string | null {

@@ -49,7 +49,8 @@ for (const { name, width } of [{ name: '1280', width: 1280 }]) {
     const chunks: Buffer[] = [];
     for await (const chunk of stream) chunks.push(Buffer.from(chunk));
     const lines = Buffer.concat(chunks).toString('utf8').split('\r\n').filter((line) => line.length > 0);
-    expect(lines).toHaveLength(131);
+    // Header, 130 cars and the total row.
+    expect(lines).toHaveLength(132);
     await testInfo.attach(`vehicle-stock-reports-csv-all-pages-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
