@@ -104,6 +104,7 @@ describe('Sale without customer data (e2e, AUT-3368)', () => {
     for (const path of [
       '/api/customers',
       '/api/customers?search=Laufkundschaft',
+      '/api/workshop/search?q=Laufkundschaft',
     ]) {
       const response = await api()
         .get(path)
@@ -136,6 +137,19 @@ describe('Sale without customer data (e2e, AUT-3368)', () => {
     expect(stored.total_gross.toFixed(2)).toBe('400.00');
     expect(stored.invoice_number).toBeTruthy();
     expect(stored.snapshot).toMatchObject({ customer: { walk_in: true } });
+  });
+
+  it('WHEN a walk-in invoice is open THEN it is an open item and no customer is owing it', async () => {
+    const draft = await orderAndInvoice(10);
+    const issued = await finalize(draft.body.id).expect(200);
+    const receivables = (path: string) =>
+      api().get(path).set('Authorization', admin).expect(200);
+
+    const items = await receivables('/api/finance/receivables');
+    const customers = await receivables('/api/finance/receivables/customers');
+
+    expect(JSON.stringify(items.body)).toContain(issued.body.id);
+    expect(JSON.stringify(customers.body)).not.toContain(walkInId);
   });
 
   it('WHEN the total is 400,01 gross THEN no invoice draft is created', async () => {

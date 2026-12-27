@@ -31,6 +31,6 @@ export function assertWithinSmallAmountLimit(
   throw new UnprocessableEntityException({
     code: WALK_IN_LIMIT_EXCEEDED_CODE,
     message: `A sale without customer data is limited to ${limit.toFixed(2)} gross; choose a customer with name and address.`,
-    params: { limit: limit.toFixed(2) },
+    params: { limit: limit.toFixed(2), currency: 'EUR' },
   });
 }

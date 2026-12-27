@@ -6153,7 +6153,8 @@
     "SMALL_AMOUNT_LIMIT_TOO_HIGH": {
       "public": true,
       "params": [
-        "limit"
+        "limit",
+        "currency"
       ]
     },
     "SOURCE_CONFLICT": {
@@ -7824,7 +7825,8 @@
     "WALK_IN_LIMIT_EXCEEDED": {
       "public": true,
       "params": [
-        "limit"
+        "limit",
+        "currency"
       ]
     },
     "WARRANTY_ANSWER_FILE_INVALID": {

@@ -97,11 +97,12 @@
     "public": true
   },
   "SMALL_AMOUNT_LIMIT_TOO_HIGH": {
-    "en": "The limit can be at most {{limit}} €.",
-    "de": "Die Grenze darf höchstens {{limit}} € sein.",
+    "en": "The limit can be at most {{limit}}.",
+    "de": "Die Grenze darf höchstens {{limit}} sein.",
     "public": true,
     "params": [
-      "limit"
+      "limit",
+      "currency"
     ]
   }
 }

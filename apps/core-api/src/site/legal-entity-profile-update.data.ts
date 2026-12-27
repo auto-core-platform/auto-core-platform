@@ -118,7 +118,7 @@ function applySmallAmountLimit(
     throw new UnprocessableEntityException({
       code: 'SMALL_AMOUNT_LIMIT_TOO_HIGH',
       message: `The limit can be at most ${statutory}.`,
-      params: { limit: statutory },
+      params: { limit: statutory, currency: 'EUR' },
     });
   }
   data.small_amount_invoice_limit = limit;

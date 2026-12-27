@@ -15,6 +15,15 @@ describe('api-error decoder', () => {
     await changeUiLanguage('de')
   })
 
+  it.each([
+    ['WALK_IN_LIMIT_EXCEEDED', /^Über € 400,00 brutto Kunde mit Name und Adresse wählen\.$/],
+    ['SMALL_AMOUNT_LIMIT_TOO_HIGH', /^Die Grenze darf höchstens € 400,00 sein\.$/],
+  ])('AUT-3368: %s shows the limit as a German price', (code, text) => {
+    const error = { response: { status: 422, data: { code, params: { limit: '400.00', currency: 'EUR' } } } }
+
+    expect(translateApiError(error)?.replace(/\s/g, ' ')).toMatch(text)
+  })
+
   it('translates a known wire code using errors:codes without backend message text', () => {
     const error = {
       response: {
