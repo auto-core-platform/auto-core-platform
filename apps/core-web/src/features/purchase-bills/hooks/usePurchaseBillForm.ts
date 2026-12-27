@@ -987,11 +987,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
 
   const createMutation = useCreatePurchaseInvoice()
-  const { conflict, updateMutation, deleteLineMutation } = useBillVersion(
-    initialData,
-    useUpdatePurchaseInvoice(),
-    useDeletePurchaseInvoiceLine(),
-  )
+  const { conflict, updateMutation, deleteLineMutation } = useBillVersion(initialData)
   const postMutation = usePostPurchaseInvoice()
   const returnMutation = useReturnPurchaseInvoice()
 

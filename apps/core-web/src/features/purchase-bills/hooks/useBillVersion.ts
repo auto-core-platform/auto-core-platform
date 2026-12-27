@@ -4,8 +4,8 @@ import { toast } from 'sonner'
 import type { PurchaseInvoice } from '@/api/types'
 import {
   purchaseInvoiceKeys,
-  type useDeletePurchaseInvoiceLine,
-  type useUpdatePurchaseInvoice,
+  useDeletePurchaseInvoiceLine,
+  useUpdatePurchaseInvoice,
 } from '@/api/usePurchaseInvoices'
 import { billChangeText, billConflictOf, type BillConflict } from '../bill-conflict'
 
@@ -17,11 +17,9 @@ type DeleteLineMutation = ReturnType<typeof useDeletePurchaseInvoiceLine>
  * form run one after the other, each with the revision the previous one returned, so that a user's own quick
  * edits never conflict. A save aborted while it still waits is skipped; a sent one always completes.
  */
-export function useBillVersion(
-  initialData: PurchaseInvoice | undefined,
-  updateMutation: UpdateMutation,
-  deleteLineMutation: DeleteLineMutation,
-) {
+export function useBillVersion(initialData: PurchaseInvoice | undefined) {
+  const updateMutation = useUpdatePurchaseInvoice()
+  const deleteLineMutation = useDeletePurchaseInvoiceLine()
   const queryClient = useQueryClient()
   // Read once: a refetch of the bill must not move the revision past what the form shows.
   const revision = useRef(initialData?.draft_revision)
