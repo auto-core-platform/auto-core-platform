@@ -35,6 +35,7 @@ describe('VehicleSaleService', () => {
   let transitions: VehicleSaleTransitionService;
   let finalizer: VehicleSaleFinalizeService;
   let prisma: {
+    tenant: { findFirst: jest.Mock };
     vehicleSale: {
       findFirst: jest.Mock;
       updateMany: jest.Mock;
@@ -131,6 +132,7 @@ describe('VehicleSaleService', () => {
       vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleListingChannel: { update: jest.fn() },
       customer: { findFirst: jest.fn() },
+      tenant: { findFirst: jest.fn().mockResolvedValue(null) },
       loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
       employee: {
         findFirst: jest.fn().mockResolvedValue(null),

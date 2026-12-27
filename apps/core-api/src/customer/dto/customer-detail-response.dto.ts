@@ -193,6 +193,9 @@ export class CustomerDetailResponseDto {
   credit_limit?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  parts_discount_percent?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   default_bill_to_customer_id?: string | null;
 
   @ApiProperty({
