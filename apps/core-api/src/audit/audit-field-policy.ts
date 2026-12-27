@@ -47,6 +47,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
   ],
   /** AUT-2738: the retention purge audits the object keys it removed (tenant and request ids only); no signee data. */
   SignatureRequest: ['signed_pdf_key', 'evidence_key'],
+  /** AUT-3594: only the asking price of an advert; its texts stay out. */
+  VehicleListing: ['price_gross_eur'],
   /** AUT-2732: ids, text versions and the PDF hash; never the PDF bytes or the manifest texts. */
   PrivacyDeclarationTemplateVersion: [
     'template_id',

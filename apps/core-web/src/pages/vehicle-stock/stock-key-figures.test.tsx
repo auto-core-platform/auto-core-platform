@@ -6,7 +6,10 @@ import { deVehicleStock } from '@/test/de-vehicleStock'
 import { hasListingEligibility, listingPrice, originPurchase, StockKeyFigures, StockOriginPanel, stockDays, stockMargin } from './stock-key-figures'
 
 const listing = vi.hoisted(() => ({ value: { data: null as unknown, isLoading: false, isError: false } }))
-vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => listing.value }))
+vi.mock('@/api/vehicle-listing', () => ({
+  useVehicleListing: () => listing.value,
+  useVehicleListingPriceHistory: () => ({ data: [], isError: false }),
+}))
 
 const vehicle = {
   id: 'veh-1', make: 'Volvo', model: 'V60', year: 2021, vin: 'YV1', stock_status: 'IN_STOCK',

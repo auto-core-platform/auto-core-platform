@@ -147,6 +147,10 @@ test.describe('Vehicle listing editor', () => {
       return route.fallback();
     });
 
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+      route.fulfill({ json: { items: [] } }),
+    );
+
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`),
       async (route) => {
@@ -416,6 +420,10 @@ test.describe('Vehicle listing editor', () => {
       return route.fallback();
     });
 
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+      route.fulfill({ json: { items: [] } }),
+    );
+
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`),
       async (route) => {
@@ -558,6 +566,9 @@ async function mockEditorRoutes(page: Page, patches: string[][]) {
     }
     return route.fulfill({ json: mockListing({ photos: [{ media_id: 'ph-1', position: 0 }, { media_id: 'ph-2', position: 1 }] }) });
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`), (route) =>
     route.fulfill({ json: { channels: [] } }),
   );
@@ -631,3 +642,56 @@ for (const viewport of [
     });
   });
 }
+
+test.describe('Vehicle listing price', () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test('AUT-3594 WHEN the price is changed twice THEN the large cut asks first and the history lists both', async ({ page }, testInfo) => {
+    const changes: Array<Record<string, string | null>> = [];
+    let price = '15990.00';
+    let revision = 2;
+    await mockEditorRoutes(page, []);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => {
+      if (route.request().method() === 'PATCH') {
+        const next = (route.request().postDataJSON() as { price_gross_eur: number }).price_gross_eur.toFixed(2);
+        changes.unshift({
+          changed_at: new Date().toISOString(),
+          changed_by_name: 'Berta Beispiel',
+          old_price_gross_eur: price,
+          new_price_gross_eur: next,
+        });
+        price = next;
+        revision += 1;
+      }
+      return route.fulfill({ json: mockListing({ revision, price_display: { price_gross_eur: price } }) });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+      route.fulfill({ json: { items: changes } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-check`), (route) => {
+      const asked = Number(new URL(route.request().url()).searchParams.get('price_gross_eur'));
+      return route.fulfill({ json: { warnings: asked < 1000 ? ['LARGE_CHANGE', 'BELOW_FLOOR'] : [] } });
+    });
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}/listing`);
+
+    const field = page.locator('#listing-price');
+    await field.fill('14990');
+    await field.blur();
+    await expect(page.getByText(/Preis zuletzt geändert am .* von Berta Beispiel/)).toBeVisible();
+
+    await field.fill('500');
+    await field.blur();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('Preis unter der Untergrenze');
+    await expect.poll(async () => (await dialog.getByRole('button', { name: 'Preis speichern' }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await testInfo.attach('listing-price-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await dialog.getByRole('button', { name: 'Preis speichern' }).click();
+
+    await page.getByText('Preisverlauf').click();
+    const history = page.getByTestId('listing-price-history');
+    await expect(history.getByRole('listitem')).toHaveCount(2);
+    await expect(history).toContainText(/14\.990,00.*→.*500,00/);
+    await history.scrollIntoViewIfNeeded();
+    await testInfo.attach('listing-price-history-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});

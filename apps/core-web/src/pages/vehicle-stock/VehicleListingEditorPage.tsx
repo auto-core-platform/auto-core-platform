@@ -70,6 +70,7 @@ import { ListingFieldErrors } from '@/features/vehicle-stock/listing/ListingFiel
 import { mergeChannelValidationIssues } from '@/features/vehicle-stock/listing/listing-field-issues'
 import { ListingChannelTabs } from '@/features/vehicle-stock/listing/ListingChannelTabs'
 import { ListingPriceConfirmations } from '@/features/vehicle-stock/listing/ListingPriceConfirmations'
+import { ListingPriceField } from '@/features/vehicle-stock/listing/ListingPriceField'
 import { parseListingGrossPrice } from '@/features/vehicle-stock/listing/listing-price'
 import {
   getListingFieldIssuesFromError,
@@ -205,6 +206,7 @@ export default function VehicleListingEditorPage() {
   const [revisionConflict, setRevisionConflict] = React.useState(false)
   const [creatingListing, setCreatingListing] = React.useState(false)
   const [createFailed, setCreateFailed] = React.useState(false)
+  const [pricePending, setPricePending] = React.useState(false)
   const createAttemptedRef = React.useRef(false)
   const pendingCreateIdRef = React.useRef<string | null>(null)
   const stockPurchaseId = resolveReceivedPurchaseId(
@@ -288,7 +290,7 @@ export default function VehicleListingEditorPage() {
     [patchListing],
   )
 
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave } =
+  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, setUnsaveableInput } =
     useDebouncedAutoSave({
       enabled: Boolean(draft) && !revisionConflict && Boolean(listingQuery.data),
       save,
@@ -305,6 +307,11 @@ export default function VehicleListingEditorPage() {
         })
       },
     })
+
+  // A price still in the field is not saved: leaving the page says so. Every auto-save resets the flag.
+  React.useEffect(() => {
+    setUnsaveableInput(pricePending)
+  }, [draft, pricePending, setUnsaveableInput])
 
   const updateDraft = React.useCallback(
     (patch: Partial<ListingDraft> | ((current: ListingDraft) => Partial<ListingDraft>)) => {
@@ -592,7 +599,7 @@ export default function VehicleListingEditorPage() {
   const listing = listingQuery.data
   const visibleChannels = visibleListingChannels(listing.channels, capabilities)
   const hasUnsavedDraftEdits =
-    savedDraft !== null && draft !== null && !draftsEqual(draft, savedDraft)
+    pricePending || (savedDraft !== null && draft !== null && !draftsEqual(draft, savedDraft))
   const displaySaveStatus =
     hasUnsavedDraftEdits && saveStatus === 'saved' ? 'idle' : saveStatus
 
@@ -674,21 +681,14 @@ export default function VehicleListingEditorPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label htmlFor="listing-price">{t('listing.fields.priceGross')}</Label>
-                <Input
-                  id="listing-price"
-                  inputMode="decimal"
-                  className="mt-1"
-                  value={draft.price_gross_eur}
-                  onChange={(event) => updateDraft({ price_gross_eur: event.target.value })}
-                  aria-invalid={!parsedListingPrice.valid}
-                />
-                {!parsedListingPrice.valid ? (
-                  <p className="mt-1 text-xs text-destructive">{t('listing.errors.invalidPrice')}</p>
-                ) : null}
-                <ListingFieldErrors issues={mobileIssues} field="price_gross_eur" />
-              </div>
+              <ListingPriceField
+                vehicleId={vehicleId}
+                value={draft.price_gross_eur}
+                savedPrice={listingQuery.data.price_display?.price_gross_eur}
+                issues={mobileIssues}
+                onCommit={(price_gross_eur) => updateDraft({ price_gross_eur })}
+                onPendingChange={setPricePending}
+              />
             </div>
             <div>
               <Label htmlFor="listing-vat-display">{t('listing.fields.vatDisplay')}</Label>

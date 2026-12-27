@@ -820,6 +820,20 @@
     "supplierBillRow": "Supplier bill for {{invoice}}"
   },
   "listing": {
+    "price": {
+      "lastChanged": "Price last changed on {{date}} by {{name}}",
+      "history": "Price history",
+      "historyFailed": "Price history not loaded",
+      "unknownUser": "unknown",
+      "noPrice": "no price",
+      "confirmTitle": "Change price?",
+      "largeChange": "Change over 20%: {{from}} → {{to}}",
+      "belowCost": "Price below cost",
+      "belowFloor": "Price below the floor",
+      "confirm": "Save price",
+      "cancel": "Cancel",
+      "checkFailed": "Price not checked and not saved"
+    },
     "title": "Edit listing",
     "backToStock": "Back to vehicle stock",
     "loading": "Loading listing…",

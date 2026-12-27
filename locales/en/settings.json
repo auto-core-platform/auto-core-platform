@@ -1358,6 +1358,7 @@
       "VendorCreditNote": "Supplier credit note",
       "Vehicle": "Vehicle",
       "VehicleDeposit": "Vehicle deposit",
+      "VehicleListing": "Vehicle listing",
       "VehicleInspectionRecord": "Vehicle inspection",
       "VehicleLedgerEntry": "Vehicle ledger entry",
       "VehicleMakeAlias": "Make alias",
