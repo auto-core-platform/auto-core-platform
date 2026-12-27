@@ -23,6 +23,12 @@ function toNumberOrNull(value: string): number | null {
   return Number(trimmed)
 }
 
+/** Compares what the entries mean: "2.5" and "2,5" are the same terms. */
+export function paymentTermsChanged(draft: PaymentTermsDraft, stored: PaymentTermsDraft): boolean {
+  const values = (terms: PaymentTermsDraft) => [terms.netDays, terms.skontoDays, terms.skontoPercent].map((value) => String(toNumberOrNull(value))).join()
+  return values(draft) !== values(stored)
+}
+
 const isWholeDays = (value: number | null) => value === null || (Number.isInteger(value) && value >= 0)
 
 /** Parses the form draft; names the field and the reason when the draft cannot be saved. */

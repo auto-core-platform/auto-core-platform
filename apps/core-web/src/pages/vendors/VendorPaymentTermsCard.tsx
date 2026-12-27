@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { formatNumber } from '@/lib/format'
 import { Label } from '@/components/ui/label'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
-import { parsePaymentTerms, type PaymentTermsDraft, type PaymentTermsField, type PaymentTermsError } from './vendor-payment-terms'
+import { parsePaymentTerms, paymentTermsChanged, type PaymentTermsDraft, type PaymentTermsField, type PaymentTermsError } from './vendor-payment-terms'
 import { useVendorSaveEntry } from './vendor-save-bar-context'
 
 function toDraft(vendor: Vendor): PaymentTermsDraft {
@@ -54,7 +54,7 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
 
   const submit = useVendorSaveEntry('paymentTerms', {
     label: t('vendors.detail.paymentTerms.title'),
-    dirty: canEdit && JSON.stringify(draft) !== JSON.stringify(toDraft(vendor)),
+    dirty: canEdit && paymentTermsChanged(draft, toDraft(vendor)),
     save,
   })
 

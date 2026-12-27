@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parsePaymentTerms } from './vendor-payment-terms'
+import { paymentTermsChanged, parsePaymentTerms } from './vendor-payment-terms'
 
 const draft = (netDays: string, skontoDays: string, skontoPercent: string) => ({ netDays, skontoDays, skontoPercent })
 
@@ -29,5 +29,15 @@ describe('parsePaymentTerms (AUT-1537)', () => {
     ['Skonto days above the 30-day default', draft('', '45', '2'), 'skontoDays', 'skontoWindow'],
   ])('rejects %s on the right field', (_label, value, field, error) => {
     expect(parsePaymentTerms(value)).toEqual({ ok: false, field, error })
+  })
+})
+
+describe('paymentTermsChanged (AUT-3710)', () => {
+  const stored = { netDays: '30', skontoDays: '10', skontoPercent: '2,5' }
+
+  it('ignores another spelling of the same values and reports a real change or a non-number', () => {
+    expect(paymentTermsChanged({ ...stored, skontoPercent: '2.50' }, stored)).toBe(false)
+    expect(paymentTermsChanged({ ...stored, netDays: '14' }, stored)).toBe(true)
+    expect(paymentTermsChanged({ netDays: 'x', skontoDays: '', skontoPercent: '' }, { netDays: '', skontoDays: '', skontoPercent: '' })).toBe(true)
   })
 })
