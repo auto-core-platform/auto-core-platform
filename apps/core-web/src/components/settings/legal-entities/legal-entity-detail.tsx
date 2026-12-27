@@ -1,6 +1,7 @@
 import type { LegalEntityRecord } from '@/api/site-admin'
 import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
 import { CoreValueTaxationCard } from '../CoreValueTaxationCard'
+import { FreightInCostCard } from '../FreightInCostCard'
 import { ShopSuppliesCard } from '../ShopSuppliesCard'
 import { StandardFeesCard } from '../StandardFeesCard'
 import { LegalEntityAccountingSummary } from '../LegalEntityAccountingSummary'
@@ -25,6 +26,7 @@ export function LegalEntityDetail({
         <div className="space-y-4">
           <LegalEntitySellerForm entity={entity} onSaved={onSaved} />
           <CoreValueTaxationCard entity={entity} onSaved={onSaved} />
+          <FreightInCostCard entity={entity} onSaved={onSaved} />
         </div>
       </div>
       <div hidden={section !== 'shop-supplies'}>

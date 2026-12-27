@@ -794,6 +794,7 @@ type MockLegalEntity = {
   representatives: string | null;
   payment_terms_days: number | null;
   payment_terms_text: string | null;
+  freight_in_inventory_cost: boolean;
   shop_supplies_enabled: boolean;
   shop_supplies_percent: string | null;
   shop_supplies_base: 'LABOR' | 'PARTS' | 'BOTH';
@@ -938,6 +939,7 @@ export const createMockLegalEntity = (
   representatives: null,
   payment_terms_days: 14,
   payment_terms_text: null,
+  freight_in_inventory_cost: true,
   shop_supplies_enabled: false,
   shop_supplies_percent: null,
   shop_supplies_base: 'BOTH',

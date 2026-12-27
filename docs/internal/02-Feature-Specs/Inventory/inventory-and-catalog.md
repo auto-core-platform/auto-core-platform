@@ -52,12 +52,20 @@ Manual `ADJUSTMENT` rows from before AUT-1048 can have `cost_basis = null`. They
 - **Periods:** the new rows are dated at run time, never back-dated into an exported period.
 - **Execution:** QA only. Production needs Dejan's explicit OK first; see [the runbook](../../05-Runbooks/aut-1050-revalue-unvalued-adjustments-runbook.md).
 
+### Supplier bill revaluation (AUT-3275)
+
+- Posting a supplier bill books the difference between its price and the price the goods were received at. The share of the delivered units still valued (`min(billed, valued_quantity)`) changes the average; the rest is stored as `price_difference_amount` (expense). A complained price is left out. Issued stock and margins are not changed afterwards.
+- Freight lines (`cost_type = FREIGHT`, no order line) are split by goods value over the order lines when the legal entity has `freight_in_inventory_cost` (default on).
+- Cancelling the bill or a counter-entry adds reversal rows; what is no longer in stock goes to the price difference. The valuation backfill replays the rows at `after_booking_seq`.
+- The price difference is recorded in ACP only; the accounting export books supplier bills as expense and is unchanged.
+
 ### Deletion Policy Impact
 
 > Governed by `docs/deletion-policy.md`.
 - `InventoryTransaction`: **Forbidden**. Under no circumstances can a transaction be updated or deleted (enforced by DB trigger `inventory_transactions_immutable`; exceeds 7-year minimum in BAO § 132 / UGB § 212). Adjustments are reversed only by a counter-booking (`POST /api/inventory/transactions/:transactionId/reverse`).
 - `InventoryStock`: **No**. Derived operational cache; managed by ledger operations.
 - `InventoryValuation`: **No**. Derived per-legal-entity valuation state; managed atomically by ledger operations.
+- `InventoryRevaluation`: **No**. Value-only booking of a supplier bill; undone by a reversal row.
 - `CatalogItem`: **Conditional**. Deactivate (`POST /api/inventory/:id/deactivate`) is the normal path: without stock the part leaves search and pickers; with stock it stays sellable as "Auslaufteil" but cannot be ordered (direct goods receipt stays possible). Hard delete only for a part that was never booked, ordered or used on a document (AUT-3143).
 - `StorageLocation`: **Conditional (soft delete)**. Allow only when no child locations and no stock exists. Soft-delete via `deletedAt` timestamp.
 

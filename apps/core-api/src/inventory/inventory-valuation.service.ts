@@ -3,6 +3,7 @@ import { Prisma, TransactionType } from '@prisma/client';
 import { chunkArray, chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  applyRevaluation,
   applyValuationStep,
   isTransferTransactionType,
   type ValuationState,
@@ -129,6 +130,40 @@ async function resolveBookingKeys(
   return { sortedKeys, legalEntityByIndex };
 }
 
+/** Value-only bookings of supplier bills, replayed at the place in the journal where they were booked. */
+async function loadRevaluationReplay(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+) {
+  const rows = await tx.inventoryRevaluation.findMany({
+    where: { tenant_id: tenantId },
+    orderBy: [{ after_booking_seq: 'asc' }, { createdAt: 'asc' }],
+  });
+  const pending = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const key = valuationKey(row.legal_entity_id, row.catalog_item_id);
+    pending.set(key, [...(pending.get(key) ?? []), row]);
+  }
+  return {
+    /** Applies what was booked before the journal row `seq`; with `null` everything left. */
+    applyBefore(
+      key: string,
+      seq: bigint | null,
+      state: ValuationState,
+    ): ValuationState {
+      const queue = pending.get(key) ?? [];
+      let next = state;
+      while (
+        queue.length > 0 &&
+        (seq === null || (queue[0].after_booking_seq ?? 0n) < seq)
+      ) {
+        next = applyRevaluation(next, new Decimal(queue.shift()!.stock_amount));
+      }
+      return next;
+    },
+  };
+}
+
 const BACKFILL_TRANSACTION_OPTIONS = {
   maxWait: 10_000,
   timeout: 120_000,
@@ -253,6 +288,21 @@ async function lockAndLoadValuations(
     snapshots.push(...batch);
   }
   return snapshots;
+}
+
+/** Shared valuation lock plus row locks (missing rows created empty), in the order every booking takes them. */
+export async function lockValuationPools(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  keys: ReadonlyArray<ValuationKey>,
+): Promise<ValuationRowSnapshot[]> {
+  await acquireValuationSharedLock(tx, tenantId);
+  const sorted = [...keys].sort(
+    (a, b) =>
+      a.legalEntityId.localeCompare(b.legalEntityId) ||
+      a.catalogItemId.localeCompare(b.catalogItemId),
+  );
+  return lockAndLoadValuations(tx, tenantId, sorted);
 }
 
 function maxBookingSeq(
@@ -554,6 +604,7 @@ export class InventoryValuationService {
       const legalEntityBySite = new Map(
         sites.map((site) => [site.id, site.legal_entity_id]),
       );
+      const revaluations = await loadRevaluationReplay(tx, tenantId);
 
       const states = new Map<
         string,
@@ -581,6 +632,7 @@ export class InventoryValuationService {
           lastSeq: row.seq,
         };
 
+        current.state = revaluations.applyBefore(key, row.seq, current.state);
         const step = applyValuationStep(current.state, {
           type: row.type,
           quantity: row.quantity,
@@ -614,6 +666,9 @@ export class InventoryValuationService {
         }
       }
 
+      for (const [key, entry] of states) {
+        entry.state = revaluations.applyBefore(key, null, entry.state);
+      }
       const entries = [...states.values()];
       await chunkedPromiseAll(entries, (entry) =>
         tx.inventoryValuation.upsert({

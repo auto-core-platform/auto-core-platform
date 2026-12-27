@@ -18634,6 +18634,7 @@ export interface components {
             payment_terms_days: number;
             payment_terms_text?: string | null;
             at_core_value_taxation: boolean;
+            freight_in_inventory_cost: boolean;
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -18862,6 +18863,8 @@ export interface components {
             loanerDriverRetentionMonths?: number | null;
             /** @description AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off. */
             atCoreValueTaxation?: boolean;
+            /** @description Freight billed with goods is part of their stock value. Default on. */
+            freightInInventoryCost?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;

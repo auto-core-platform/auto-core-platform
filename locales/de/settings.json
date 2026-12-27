@@ -2580,6 +2580,13 @@
       "info": "Ermöglicht in Werkstattaufträgen die manuelle steuerpflichtige Zeile „Wert Altteil (Tausch)“. Der Wert wird immer selbst eingegeben. Ob diese Besteuerung für Ihren Betrieb richtig ist, klärt Ihre Steuerberatung.",
       "saved": "Einstellung gespeichert",
       "saveFailed": "Speichern fehlgeschlagen"
+    },
+    "freightInCost": {
+      "enabled": "Fracht in den Einstandspreis",
+      "infoLabel": "Info zur Fracht",
+      "info": "Fracht auf einer Eingangsrechnung mit Bestellpositionen wird nach Warenwert auf die Artikel verteilt und erhöht den Lagerwert. Fracht ohne Position bleibt Aufwand.",
+      "saved": "Gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
     }
   },
   "accountingExport": {
