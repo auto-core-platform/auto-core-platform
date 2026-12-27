@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react'
-import type { DragEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Download, ExternalLink, FileUp, Loader2 } from 'lucide-react'
+import { Download, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { useUploadPurchaseInvoiceDocument, usePurchaseInvoiceDocumentBlob } from '@/api/purchase-invoice-document'
 import type { PurchaseInvoice } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
-import { PURCHASE_DOCUMENT_ACCEPT, validatePurchaseDocumentFile } from '../document-file'
+import { useAccess } from '@/access/use-access'
+import { createPurchaseInvoiceDocumentActions } from '@/features/actions/purchase-invoice-document-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
+import { BillDocumentPicker } from './BillDocumentPicker'
 
 type Props = {
     invoice: Pick<PurchaseInvoice, 'id' | 'document'>
@@ -45,76 +49,57 @@ function DocumentPreview({ url, filename, contentType }: { url: string; filename
 
 function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; invoiceId: string }) {
     const { t } = useTranslation('finance')
+    const access = useAccess()
     const upload = useUploadPurchaseInvoiceDocument(invoiceId)
-    const [dragging, setDragging] = useState(false)
-    // The reason stays on the card; a toast alone disappears before it is read.
-    const [reason, setReason] = useState<string | null>(null)
+    const [pages, setPages] = useState<File[]>([])
+    const [failure, setFailure] = useState<string | null>(null)
+    const { uploadPages } = useMemo(() => createPurchaseInvoiceDocumentActions(t), [t])
 
-    const send = (file: File | undefined) => {
-        if (!file) return
-        const problem = validatePurchaseDocumentFile({ type: file.type, size: file.size, name: file.name })
-        if (problem) {
-            const text = problem === 'tooLarge' ? t('purchaseBills.document.toast.tooLarge') : t('purchaseBills.document.toast.invalidType')
-            setReason(text)
-            toast.error(text)
-            return
-        }
-        setReason(null)
-        upload.mutate(file, {
-            onSuccess: () => toast.success(t('purchaseBills.document.toast.uploaded')),
+    const send = (files: File[]) => {
+        setFailure(null)
+        upload.mutate(files, {
+            onSuccess: () => {
+                setPages([])
+                toast.success(t('purchaseBills.document.toast.uploaded'))
+            },
             onError: (error) => {
                 const generic = t('purchaseBills.document.toast.uploadFailed')
                 const text = getErrorCode(error)?.startsWith('PURCHASE_DOCUMENT_') ? getErrorMessage(error, generic) : generic
-                setReason(text)
+                setFailure(text)
                 toast.error(text)
             },
         })
     }
-    const onDrop = (event: DragEvent<HTMLDivElement>) => {
-        event.preventDefault()
-        setDragging(false)
-        send(event.dataTransfer.files[0])
-    }
+    const record = useMemo(
+        () => ({ id: invoiceId, pageCount: upload.isPending ? 0 : pages.length }),
+        [invoiceId, pages.length, upload.isPending],
+    )
+    const actions = useMemo(() => [uploadPages], [uploadPages])
+    const run = useStableRun(() => send(pages))
+    const runContext = useMemo(() => ({ run }), [run])
+    usePublishCurrentRecordActions('purchase_bill', record, actions, runContext, access, t('purchaseBills.document.title'))
 
     return (
-        <div
-            data-testid="purchase-bill-document-dropzone"
-            onDragOver={(event) => {
-                event.preventDefault()
-                setDragging(true)
+        <BillDocumentPicker
+            pages={pages}
+            onPagesChange={(next) => {
+                setFailure(null)
+                setPages(next)
             }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            className={`flex flex-col items-center gap-2 rounded-md border border-dashed p-4 text-center text-sm ${dragging ? 'border-primary bg-primary/5' : ''}`}
+            hasDocument={hasDocument}
+            busy={upload.isPending}
+            onSingleFile={(file) => send([file])}
+            error={failure}
         >
-            {!hasDocument && <p className="text-muted-foreground">{t('purchaseBills.document.dropTitle')}</p>}
-            <Button variant="outline" className="min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring" asChild>
-                <label aria-disabled={upload.isPending} className={upload.isPending ? 'pointer-events-none opacity-50' : 'cursor-pointer'}>
-                    {upload.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                    {upload.isPending
-                        ? t('purchaseBills.document.uploading')
-                        : hasDocument
-                          ? t('purchaseBills.document.replace')
-                          : t('purchaseBills.document.choose')}
-                    <input
-                        type="file"
-                        accept={PURCHASE_DOCUMENT_ACCEPT}
-                        className="sr-only"
-                        disabled={upload.isPending}
-                        data-testid="purchase-bill-document-input"
-                        onChange={(event) => {
-                            send(event.target.files?.[0])
-                            event.target.value = ''
-                        }}
-                    />
-                </label>
-            </Button>
-            {reason && (
-                <p role="alert" className="text-sm text-destructive">
-                    {reason}
-                </p>
-            )}
-        </div>
+            <RegistryActionButton
+                action={uploadPages}
+                record={record}
+                runContext={runContext}
+                access={access}
+                variant="default"
+                className="min-h-11"
+            />
+        </BillDocumentPicker>
     )
 }
 

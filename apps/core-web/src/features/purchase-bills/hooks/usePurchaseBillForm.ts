@@ -416,7 +416,7 @@ export async function executeCreatePurchaseBillDraft(params: {
   loadVendorTerms?: LoadVendorTerms
   createMutation: { mutateAsync: (payload: CreatePurchaseInvoiceDto) => Promise<PurchaseInvoice> }
   /** Original document staged on the new-bill form; uploaded right after the draft exists. */
-  documentFile?: File | null
+  documentFiles?: File[]
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsCreating: (val: boolean) => void
   onInvalid?: () => void
@@ -443,8 +443,8 @@ export async function executeCreatePurchaseBillDraft(params: {
       ),
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
-    if (params.documentFile) {
-      await uploadNewPurchaseInvoiceDocument(result.id, params.documentFile).catch((error: unknown) => {
+    if (params.documentFiles?.length) {
+      await uploadNewPurchaseInvoiceDocument(result.id, params.documentFiles).catch((error: unknown) => {
         const generic = i18n.t('purchaseBills.document.toast.uploadFailed', { ns: 'finance' })
         toast.error(getErrorCode(error)?.startsWith('PURCHASE_DOCUMENT_') ? getErrorMessage(error, generic) : generic)
       })
@@ -868,7 +868,7 @@ type SubmitParams = {
   lines: BillLine[]
   loadVendorTerms: LoadVendorTerms
   savedSkonto: SavedBillSkonto | undefined
-  documentFile: File | null
+  documentFiles: File[]
   acknowledgeTotalDifference: boolean
   mutations: {
     createMutation: ReturnType<typeof useCreatePurchaseInvoice>
@@ -899,7 +899,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
       createMutation,
-      documentFile: params.documentFile,
+      documentFiles: params.documentFiles,
       onSuccess: params.onSuccess,
       setIsCreating,
       confirmSimilar: similarBill.confirm,
@@ -968,7 +968,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
-  const [documentFile, setDocumentFile] = useState<File | null>(null)
+  const [documentFiles, setDocumentFiles] = useState<File[]>([])
 
   const quickEntry = usePurchaseBillQuickEntry()
   const vendorData = usePurchaseBillVendorData(
@@ -1059,7 +1059,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     lines: linesManager.lines,
     loadVendorTerms: vendorData.loadVendorTerms,
     savedSkonto: initial.savedSkonto,
-    documentFile,
+    documentFiles,
     acknowledgeTotalDifference: Boolean(totalDifference),
     mutations: { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation },
     flush,
@@ -1086,8 +1086,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     setDueDate,
     documentTotal,
     setDocumentTotal,
-    documentFile,
-    setDocumentFile,
+    documentFiles,
+    setDocumentFiles,
     invalidDates,
     totalDifference,
     receiptFilter,

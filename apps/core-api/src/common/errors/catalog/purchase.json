@@ -89,9 +89,19 @@
     "de": "Hier ist nichts mehr zu entscheiden. Bitte neu laden.",
     "public": true
   },
+  "PURCHASE_DOCUMENT_BILL_TYPE_UNSUPPORTED": {
+    "en": "Only PDF, JPG, PNG or HEIC.",
+    "de": "Nur PDF, JPG, PNG oder HEIC.",
+    "public": true
+  },
   "PURCHASE_DOCUMENT_LOCKED": {
     "en": "Document can only change on a draft; posted bills are locked.",
     "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_PDF_NOT_COMBINABLE": {
+    "en": "Attach a PDF on its own.",
+    "de": "Eine PDF bitte einzeln anhängen.",
     "public": true
   },
   "PURCHASE_DOCUMENT_REQUIRED": {
@@ -107,6 +117,16 @@
   "PURCHASE_DOCUMENT_TYPE_UNSUPPORTED": {
     "en": "Only PDF, JPG or PNG.",
     "de": "Nur PDF, JPG oder PNG.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_TOO_MANY_PAGES": {
+    "en": "At most 10 photos.",
+    "de": "Höchstens 10 Fotos.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_UNREADABLE": {
+    "en": "Photo unreadable or too large.",
+    "de": "Foto nicht lesbar oder zu groß.",
     "public": true
   },
   "PURCHASE_FIELD_TOO_LONG": {

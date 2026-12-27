@@ -4959,7 +4959,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DOCUMENT_BILL_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_PDF_NOT_COMBINABLE": {
       "public": true,
       "params": []
     },
@@ -4971,7 +4979,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DOCUMENT_TOO_MANY_PAGES": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_UNREADABLE": {
       "public": true,
       "params": []
     },

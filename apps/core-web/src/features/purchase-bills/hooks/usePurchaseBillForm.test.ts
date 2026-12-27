@@ -243,8 +243,8 @@ describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
     uploadMock.mockResolvedValue(undefined)
     const file = new File(['x'], 'beleg.pdf', { type: 'application/pdf' })
     const params = base()
-    await executeCreatePurchaseBillDraft({ ...params, documentFile: file })
-    expect(uploadMock).toHaveBeenCalledWith('bill-1', file)
+    await executeCreatePurchaseBillDraft({ ...params, documentFiles: [file] })
+    expect(uploadMock).toHaveBeenCalledWith('bill-1', [file])
     expect(params.onSuccess).toHaveBeenCalledWith({ id: 'bill-1' })
   })
 
@@ -263,7 +263,7 @@ describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
   it('still opens the draft when the upload fails', async () => {
     uploadMock.mockRejectedValue(new Error('boom'))
     const params = base()
-    await executeCreatePurchaseBillDraft({ ...params, documentFile: new File(['x'], 'beleg.pdf') })
+    await executeCreatePurchaseBillDraft({ ...params, documentFiles: [new File(['x'], 'beleg.pdf')] })
     expect(params.onSuccess).toHaveBeenCalledWith({ id: 'bill-1' })
   })
 

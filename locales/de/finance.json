@@ -1384,7 +1384,17 @@
     },
     "document": {
       "title": "Originalbeleg",
-      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "retention": "PDF, JPG, PNG oder HEIC bis 10 MB. Mehrere Fotos ergeben ein PDF. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "takePhoto": "Foto aufnehmen",
+      "upload": "Beleg hochladen",
+      "pages": {
+        "list": "Seiten des Belegs",
+        "page": "Seite {{number}}",
+        "up": "Seite {{number}} nach oben",
+        "down": "Seite {{number}} nach unten",
+        "remove": "Seite {{number}} entfernen",
+        "more": "Seite hinzufügen"
+      },
       "hintLabel": "Hinweis zum Originalbeleg",
       "dropTitle": "Beleg hier ablegen",
       "choose": "Datei wählen",
@@ -1400,6 +1410,9 @@
       "toast": {
         "uploaded": "Beleg angehängt",
         "uploadFailed": "Beleg konnte nicht hochgeladen werden",
+        "invalidTypeBill": "Nur PDF, JPG, PNG oder HEIC, höchstens 10 MB",
+        "pdfAlone": "Eine PDF bitte einzeln wählen",
+        "tooMany": "Höchstens 10 Fotos",
         "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
       }

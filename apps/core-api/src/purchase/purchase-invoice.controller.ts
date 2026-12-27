@@ -11,12 +11,12 @@ import {
   Headers,
   HttpCode,
   Res,
-  UploadedFile,
+  UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { VendorBankMaskInterceptor } from '../vendor/vendor-bank-mask.interceptor.js';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
 import {
@@ -41,6 +41,7 @@ import {
 } from './purchase-invoice-list-cursor.js';
 import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.service.js';
 import { PURCHASE_DOCUMENT_MAX_BYTES } from './purchase-invoice-document.helpers.js';
+import { PURCHASE_DOCUMENT_MAX_PAGES } from './purchase-invoice-document-pages.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
 import {
   AssignPurchaseInvoiceLegalEntityDto,
@@ -334,7 +335,7 @@ export class PurchaseInvoiceController {
   @HttpCode(200)
   @UseInterceptors(
     PurchaseInvoiceDocumentUploadInterceptor,
-    FileInterceptor('file', {
+    FilesInterceptor('file', PURCHASE_DOCUMENT_MAX_PAGES, {
       limits: { fileSize: PURCHASE_DOCUMENT_MAX_BYTES },
     }),
   )
@@ -345,9 +346,11 @@ export class PurchaseInvoiceController {
       required: ['file'],
       properties: {
         file: {
-          type: 'string',
-          format: 'binary',
-          description: 'PDF, JPG or PNG, at most 10 MB',
+          type: 'array',
+          maxItems: PURCHASE_DOCUMENT_MAX_PAGES,
+          items: { type: 'string', format: 'binary' },
+          description:
+            'One PDF, JPG, PNG or HEIC, or up to 10 photos in page order; 10 MB each. Several photos are stored as one PDF, HEIC as JPEG.',
         },
       },
     },
@@ -358,9 +361,9 @@ export class PurchaseInvoiceController {
   @ApiOkResponse({ type: PurchaseInvoiceDocumentResponseDto })
   uploadDocument(
     @Param('id') id: string,
-    @UploadedFile() file: Express.Multer.File | undefined,
+    @UploadedFiles() files: Express.Multer.File[] | undefined,
   ) {
-    return this.documents.upload(id, file);
+    return this.documents.upload(id, files ?? []);
   }
 
   @Get(':id/document')

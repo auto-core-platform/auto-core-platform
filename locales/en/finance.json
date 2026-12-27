@@ -1384,7 +1384,17 @@
     },
     "document": {
       "title": "Original document",
-      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
+      "retention": "PDF, JPG, PNG or HEIC up to 10 MB. Several photos become one PDF. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
+      "takePhoto": "Take photo",
+      "upload": "Upload document",
+      "pages": {
+        "list": "Document pages",
+        "page": "Page {{number}}",
+        "up": "Move page {{number}} up",
+        "down": "Move page {{number}} down",
+        "remove": "Remove page {{number}}",
+        "more": "Add page"
+      },
       "hintLabel": "Note on the original document",
       "dropTitle": "Drop document here",
       "choose": "Choose file",
@@ -1400,6 +1410,9 @@
       "toast": {
         "uploaded": "Document attached",
         "uploadFailed": "Document could not be uploaded",
+        "invalidTypeBill": "Only PDF, JPG, PNG or HEIC, up to 10 MB",
+        "pdfAlone": "Choose a PDF on its own",
+        "tooMany": "At most 10 photos",
         "invalidType": "PDF, JPG or PNG only, up to 10 MB",
         "tooLarge": "File is larger than 10 MB"
       }

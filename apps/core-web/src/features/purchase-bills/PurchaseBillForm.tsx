@@ -36,7 +36,7 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
           {form.initialData ? (
             <PurchaseBillDocumentPanel invoice={form.initialData} editable />
           ) : (
-            <PurchaseBillStagedDocument file={form.documentFile} onChange={form.setDocumentFile} />
+            <PurchaseBillStagedDocument pages={form.documentFiles} onChange={form.setDocumentFiles} />
           )}
         </aside>
       </div>

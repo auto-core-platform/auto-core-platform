@@ -16,6 +16,7 @@ import { createPurchaseBillQuickCostActions } from '../purchase-bill-actions'
 import { createPurchaseInvoiceCancelActions } from '../purchase-invoice-cancel-actions'
 import { createPurchaseInvoiceDeleteDraftAction } from '../purchase-invoice-delete-actions'
 import { createPurchaseInvoicePaymentActions } from '../purchase-invoice-payment-actions'
+import { createPurchaseInvoiceDocumentActions } from '../purchase-invoice-document-actions'
 import { createPurchaseInvoicePostActions } from '../purchase-invoice-post-actions'
 import {
   createPurchaseOrderDetailActions,
@@ -44,6 +45,7 @@ export const registeredPurchasingActions = () => [
   ...Object.values(createPurchaseInvoiceCancelActions(t)),
   createPurchaseInvoiceDeleteDraftAction(t),
   ...Object.values(createPurchaseInvoicePaymentActions(t)),
+  ...Object.values(createPurchaseInvoiceDocumentActions(t)),
   ...Object.values(createPurchaseInvoicePostActions(t)),
   // The detail page deletes with the same id as the list, so it counts only once.
   ...Object.values(createPurchaseOrderDetailActions(t)).filter((action) => action.id !== ENTITY_ACTION_IDS.purchaseOrderDelete),
