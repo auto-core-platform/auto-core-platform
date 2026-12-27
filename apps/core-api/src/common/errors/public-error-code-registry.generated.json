@@ -7677,6 +7677,10 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_ABORT_NO_TIME": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
       "public": true,
       "params": [
@@ -8011,6 +8015,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOT_ABORTABLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {
       "public": true,
       "params": []
@@ -8042,6 +8050,14 @@
       ]
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTS_ISSUED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_WORK_STARTED": {
       "public": true,
       "params": []
     },

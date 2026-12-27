@@ -46,6 +46,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   openDeductionDialog: (taskId: string) => void
   requestDeleteTask: (taskId: string) => void
   requestCancel: () => void
+  requestAbort: () => void
 }
 
 /**
@@ -62,6 +63,7 @@ export function useWorkOrderDetailActionBinding({
   openDeductionDialog,
   requestDeleteTask,
   requestCancel,
+  requestAbort,
 }: UseWorkOrderDetailActionBindingOptions) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -137,6 +139,7 @@ export function useWorkOrderDetailActionBinding({
         },
         reopenTask: handleReopenTask,
         requestCancel,
+        requestAbort,
         requestSupplementaryBilling,
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
@@ -160,6 +163,7 @@ export function useWorkOrderDetailActionBinding({
       openDeductionDialog,
       requestDeleteTask,
       requestCancel,
+      requestAbort,
       requestSupplementaryBilling,
       runAddNoticeTask,
       setIsCheckoutOpen,

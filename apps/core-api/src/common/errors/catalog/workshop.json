@@ -1036,5 +1036,25 @@
     "en": "VAT on the old part applies in Germany only.",
     "de": "Umsatzsteuer auf das Altteil gibt es nur in Deutschland.",
     "public": true
+  },
+  "WORKSHOP_ABORT_NO_TIME": {
+    "en": "No time was clocked. Choose “Bill nothing”.",
+    "de": "Keine Zeit erfasst. „Nichts berechnen“ wählen.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_NOT_ABORTABLE": {
+    "en": "Work on this order cannot be stopped.",
+    "de": "Die Arbeit an diesem Auftrag kann nicht abgebrochen werden.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_PARTS_ISSUED": {
+    "en": "Parts were issued. Undo the issue first, then stop the work.",
+    "de": "Teile sind ausgegeben. Zuerst die Ausgabe zurücknehmen, dann abbrechen.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_WORK_STARTED": {
+    "en": "Work has started. Use “Stop work” instead.",
+    "de": "Arbeit begonnen. Bitte „Arbeit abbrechen“ verwenden.",
+    "public": true
   }
 }

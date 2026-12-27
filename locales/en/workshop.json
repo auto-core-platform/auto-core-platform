@@ -4295,7 +4295,8 @@
     "reason": {
       "WORK_STARTED": "Work has started",
       "INVOICED": "Already invoiced",
-      "STOCK_PREP": "Stock preparation"
+      "STOCK_PREP": "Stock preparation",
+      "WORK_STARTED_ABORT": "Started: use “Stop work”"
     },
     "dialog": {
       "title": "Cancel order?",
@@ -4321,6 +4322,25 @@
       "cancelled": "Order cancelled",
       "cancelledNotified": "Order cancelled, email is being sent",
       "failed": "Cancelling failed"
+    },
+    "abort": {
+      "action": "Stop work",
+      "title": "Stop work?",
+      "body": "Running times end, open parts are cancelled.",
+      "reason": "Reason",
+      "charge": "Billing",
+      "nothing": "Bill nothing",
+      "time": "Bill clocked time only ({{hours}} h)",
+      "noTime": "No time clocked",
+      "rate": "Net hourly rate",
+      "timeLineLabel": "Labor time",
+      "confirm": "Confirm stop",
+      "needReason": "Enter a reason.",
+      "needCharge": "Choose what to bill.",
+      "needRate": "Enter the hourly rate.",
+      "done": "Work stopped",
+      "failed": "Could not stop the work",
+      "notice": "Work stopped"
     }
   },
   "handover": {

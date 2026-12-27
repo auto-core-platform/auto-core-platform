@@ -1,3 +1,4 @@
+import type { components } from '../generated/openapi'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { getErrorCode } from '@/lib/error-utils'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
@@ -255,7 +256,11 @@ export interface CancelWorkshopOrderPreviewItem {
 export interface CancelWorkshopOrderPreviewResponse {
   stagedParts: CancelWorkshopOrderPreviewItem[]
   customerNotice?: { email: string } | null
+  trackedMinutes?: number
+  suggestedHourlyRate?: number | null
 }
+
+export type AbortWorkshopOrderInput = components['schemas']['AbortWorkshopOrderDto'] & { id: string }
 
 export type CancelWorkshopOrderInput =
   | string
@@ -279,6 +284,14 @@ export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean)
     // Who gets the cancellation email depends on the clock and the order: never reuse an earlier answer.
     gcTime: 0,
   })
+
+/** Cancelling or stopping releases the planned campaign and recall notices of the order. */
+function applyClosedOrder(queryClient: QueryClient, order: WorkshopOrder) {
+  queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+  queryClient.setQueryData(workshopKeys.order(order.id), order)
+  dropGewaehrleistungDueLists(queryClient)
+}
 
 /** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
 export const useCancelWorkshopOrder = () => {
@@ -304,13 +317,25 @@ export const useCancelWorkshopOrder = () => {
       if (!response.ok) throw await parseErrorResponse(response, 'Failed to cancel workshop order')
       return normalizeOrder(await response.json())
     },
-    onSuccess: (order) => {
-      // Cancelling releases the planned campaign and recall notices of the order.
-      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
-      queryClient.setQueryData(workshopKeys.order(order.id), order)
-      dropGewaehrleistungDueLists(queryClient)
+    onSuccess: (order) => applyClosedOrder(queryClient, order),
+  })
+}
+
+/** AUT-3202: ends a started order with a reason, billing nothing or the clocked time. */
+export const useAbortWorkshopOrder = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'abort'],
+    mutationFn: async ({ id, ...body }: AbortWorkshopOrderInput) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/abort`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to stop workshop order')
+      return normalizeOrder(await response.json())
     },
+    onSuccess: (order) => applyClosedOrder(queryClient, order),
   })
 }
 

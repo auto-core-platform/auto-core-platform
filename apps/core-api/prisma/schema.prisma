@@ -6929,6 +6929,11 @@ model RegistrationIntakeBytePurge {
   @@map("registration_intake_byte_purges")
 }
 
+enum WorkshopAbortCharge {
+  NOTHING
+  TIME
+}
+
 enum WorkshopOrderStatus {
   SCHEDULED
   INTAKE
@@ -7495,6 +7500,10 @@ model WorkshopOrder {
   vehicle_handed_over_at          DateTime?
   /// AUT-2650: user id of the advisor who recorded the handover.
   vehicle_handed_over_by          String?
+  /// AUT-3202: set when started work was stopped ("Arbeit abbrechen"); NOTHING cancels, TIME completes the order.
+  aborted_at   DateTime?
+  abort_reason String?              @db.VarChar(500)
+  abort_charge WorkshopAbortCharge?
   /// AUT-4621: set while the customer has taken the car although the order stays open.
   car_with_customer_since         DateTime?
   /// AUT-4621: the order has at least one ended visit; the order page only then reads them.

@@ -211,10 +211,14 @@ async function assertOrderNotCancelled(
   // site-scope-exempt: status probe of the order whose task the caller already resolved in this transaction
   const latest = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId },
-    select: { status: true },
+    select: { status: true, aborted_at: true },
   });
   if (latest?.status === WorkshopOrderStatus.CANCELLED) {
     throw new ConflictException('Workshop order is cancelled.');
+  }
+  // AUT-3202: a stopped order that waits for its invoice takes no work either.
+  if (latest?.status === WorkshopOrderStatus.COMPLETED && latest.aborted_at) {
+    throw new ConflictException('Work on this order was stopped.');
   }
 }
 

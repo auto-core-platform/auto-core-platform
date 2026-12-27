@@ -284,7 +284,7 @@ export class MechanicExecutionService {
       mechanicId,
       await this.siteAccess.memberSiteIds(),
     );
-    assertOrderNotCancelled(task.workshop_order.status, taskId);
+    assertOrderNotCancelled(task.workshop_order, taskId);
 
     const openLaborEntry = await this.prisma.laborEntry.findFirst({
       where: {

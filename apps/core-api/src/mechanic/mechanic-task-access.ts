@@ -64,12 +64,14 @@ export function assertTaskAtMemberSite<
   DashboardRealtimeSiteStorage.enter(siteId);
 }
 
-/** A cancelled order's work is gone for the mechanic: an open task page must not keep offering "Start" (AUT-3186). */
+/** A cancelled or stopped order's work is gone for the mechanic: an open task page must not keep offering "Start" (AUT-3186, AUT-3202). */
 export function assertOrderNotCancelled(
-  status: WorkshopOrderStatus,
+  order: { status: WorkshopOrderStatus; aborted_at?: Date | null },
   taskId: string,
 ): void {
-  if (status === WorkshopOrderStatus.CANCELLED) {
+  const stopped =
+    order.status === WorkshopOrderStatus.COMPLETED && Boolean(order.aborted_at);
+  if (order.status === WorkshopOrderStatus.CANCELLED || stopped) {
     throw new NotFoundException(`Task ${taskId} not found.`);
   }
 }

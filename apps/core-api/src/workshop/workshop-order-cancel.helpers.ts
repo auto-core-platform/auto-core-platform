@@ -29,6 +29,7 @@ import {
 } from './workshop-intake-update.helpers.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 import { resolveStagedReturnPreview } from './workshop-parts-return-location.helpers.js';
+import { loadAbortTimeFacts } from './workshop-order-abort.time.js';
 import {
   findCancelNoticeRecipient,
   queueCancelNoticeInTx,
@@ -48,12 +49,20 @@ function notCancellable(message: string): ConflictException {
   });
 }
 
-/** Started work, an invoice or an open loaner booking keep the order alive; the caller resolves them first. */
-async function assertNothingStarted(
+/** AUT-3202: the refusal names the way out. */
+function workStarted(): ConflictException {
+  return new ConflictException({
+    code: 'WORKSHOP_ORDER_WORK_STARTED',
+    message: 'Work on this order has already started. Stop the work instead.',
+  });
+}
+
+/** A task past "not started" or any clocked time. */
+export async function hasStartedWork(
   tx: Prisma.TransactionClient,
   tenantId: string,
   orderId: string,
-): Promise<void> {
+): Promise<boolean> {
   const startedTask = await tx.workshopTask.findFirst({
     where: {
       tenant_id: tenantId,
@@ -69,9 +78,27 @@ async function assertNothingStarted(
     },
     select: { id: true },
   });
-  if (startedTask || laborEntry) {
-    throw notCancellable('Work on this order has already started.');
+  return Boolean(startedTask || laborEntry);
+}
+
+/** Started work, an invoice or an open loaner booking keep the order alive; the caller resolves them first. */
+async function assertNothingStarted(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<void> {
+  if (await hasStartedWork(tx, tenantId, orderId)) {
+    throw workStarted();
   }
+  await assertNoInvoiceOrOpenLoaner(tx, tenantId, orderId);
+}
+
+/** Cancelling and stopping work both need these resolved first. */
+export async function assertNoInvoiceOrOpenLoaner(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<void> {
   const invoice = await tx.invoice.findFirst({
     where: { tenant_id: tenantId, workshop_order_id: orderId },
     select: { id: true },
@@ -96,7 +123,7 @@ async function assertNothingStarted(
   }
 }
 
-async function loadActiveSiteOrderForCancel(
+export async function loadActiveSiteOrderForCancel(
   services: WorkshopIntakeServices,
   id: string,
 ): Promise<{
@@ -210,6 +237,7 @@ export async function executeGetCancelPreview(
   return {
     stagedParts,
     customerNotice: recipient ? { email: recipient.email } : null,
+    ...(await loadAbortTimeFacts(services.prisma, tenantId, id)),
   };
 }
 
@@ -226,6 +254,9 @@ export async function executeCancelWorkshopOrder(
 ): Promise<WorkshopOrderWithRelations> {
   const { tenantId, persistedSiteId, existing } =
     await loadActiveSiteOrderForCancel(services, id);
+  if (existing.status === WorkshopOrderStatus.IN_PROGRESS) {
+    throw workStarted();
+  }
   if (!CANCELLABLE_ORDER_STATUSES.includes(existing.status)) {
     throw notCancellable(
       'Only a scheduled or checked-in order can be cancelled.',

@@ -68,6 +68,14 @@ A vehicle may have more than one open order, for example an accident repair that
 - **Import.** Both orders are taken over as they are and never merged, see [open orders](../Platform/migration-csv-open-orders.md).
 - **Still blocked without a confirmation:** online booking acceptance without attaching, booking package, stock preparation, loaner damage follow-up and the estimate quote API.
 
+### Cancel and stop work (AUT-1159, AUT-3202, decided 2026-12-20)
+
+- **Cancel** (`POST /workshop/orders/:id/cancel`) is only for `SCHEDULED` and `INTAKE` orders without started work. Started work answers `409` `WORKSHOP_ORDER_WORK_STARTED`, which names "Stop work".
+- **Stop work** (`POST /workshop/orders/:id/abort`, UI "Arbeit abbrechen") ends a started order with a required reason. Running times are closed (all entries are kept for analysis and payroll), unfinished started tasks become `PAUSED`, open estimates are withdrawn, requested parts are cancelled and staged parts go back to stock.
+- **Bill nothing:** the order becomes `CANCELLED`.
+- **Bill clocked time only:** the order becomes `COMPLETED` and is invoiced as usual. Labor and fee lines are replaced by one line per task with its clocked hours at the entered net rate; loaner, tyre storage, warranty claim and vehicle sale lines stay. Tasks are not reported as done. Adding work later reopens the order.
+- **Refused:** issued (consumed) parts (`WORKSHOP_ORDER_PARTS_ISSUED`, undo the issue first), no clocked time when billing time (`WORKSHOP_ABORT_NO_TIME`), an invoice, an open loaner booking or a stock preparation order.
+
 ### Workshop Task Status (`WorkshopTaskStatus`)
 1. **`NOT_STARTED`**: Default state.
 2. **`IN_PROGRESS`**: Mechanic is actively working on it.
@@ -180,7 +188,6 @@ When a `WorkshopOrder` transitions from `COMPLETED` → `INVOICED`:
 ## Open Questions
 
 1. Should the workshop support partial invoicing (invoice some tasks while others remain in progress)?
-2. Is a formal "cancel workshop order" workflow needed, or is deletion at intake sufficient?
 
 ---
 

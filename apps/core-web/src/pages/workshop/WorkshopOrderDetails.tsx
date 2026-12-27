@@ -39,7 +39,9 @@ import { CheckoutFooter } from "./components/CheckoutFooter";
 import { OrderInvoices } from "./components/OrderInvoices";
 import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
+import { AbortOrderDialog } from "./components/AbortOrderDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
+import { OrderAbortNotice } from "./components/OrderAbortNotice";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard";
@@ -52,6 +54,7 @@ import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadiness
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
+import { useWorkshopOrderAbort } from "./hooks/useWorkshopOrderAbort";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
 import { useWorkshopPickerlPrompt } from "./hooks/useWorkshopPickerlPrompt";
 import { useWorkshopTaskActions } from "./hooks/useWorkshopTaskActions";
@@ -140,6 +143,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
   const cancel = useWorkshopOrderCancel(order.id, hasOrderStagedParts(order));
+  const abort = useWorkshopOrderAbort(order.id, hasOrderStagedParts(order));
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -169,6 +173,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     },
     requestDeleteTask: taskActions.requestDeleteTask,
     requestCancel: cancel.request,
+    requestAbort: abort.request,
   });
 
   return (
@@ -182,11 +187,13 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               oemConcernCode={fitment.oemConcernCode}
               checkInHref={checkInHref}
               onRequestCancel={cancel.request}
+              onRequestAbort={abort.request}
             />
           }
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <OrderAbortNotice order={order} />
               <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
@@ -253,6 +260,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
       </div>
 
       <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} />
+      <AbortOrderDialog abort={abort} />
     </div>
   );
 }
