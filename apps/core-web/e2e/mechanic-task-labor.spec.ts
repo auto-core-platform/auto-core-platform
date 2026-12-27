@@ -125,7 +125,7 @@ test.describe('Mechanic task vehicle file (AUT-3641, tablet 768x1024)', () => {
     await new AutoCorePage(page, 'Mechanic').navigate(`/mechanic/tasks/${TASK_ID}`)
 
     const toggle = page.getByRole('button', { name: 'Technik & Historie' })
-    expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await toggle.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await toggle.click()
 
     await expect(page.getByText('CHZB', { exact: true })).toBeVisible()

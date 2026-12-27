@@ -83,5 +83,6 @@ describe('VehicleFileSection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Erneut laden' }))
 
     expect(await screen.findByText('CHZB')).toBeTruthy()
+    expect(fetchWithAuth).toHaveBeenCalledTimes(2)
   })
 })
