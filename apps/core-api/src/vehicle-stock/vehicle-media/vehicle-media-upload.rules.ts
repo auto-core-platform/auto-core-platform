@@ -16,7 +16,10 @@ export function requireVehiclePhotoUpload(
   file: Express.Multer.File | undefined,
 ): Buffer {
   if (!file?.buffer?.length) {
-    throw new BadRequestException('A photo file upload is required.');
+    throw new BadRequestException({
+      code: 'VEHICLE_PHOTO_FILE_REQUIRED',
+      message: 'A photo file upload is required.',
+    });
   }
   if (
     file.size > VEHICLE_MEDIA_MAX_UPLOAD_BYTES ||

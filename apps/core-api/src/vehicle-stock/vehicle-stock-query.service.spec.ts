@@ -608,7 +608,15 @@ describe('VehicleStockQueryService', () => {
         tenant_id: tenantId,
         site_id: 'site-1',
         status: VehiclePurchaseStatus.DRAFT,
-        acquisition_kind: 'DIRECT',
+        // AUT-3586: invoiced trade-ins still to be booked in are searched too.
+        AND: [
+          {
+            OR: [
+              { acquisition_kind: 'DIRECT' },
+              expect.objectContaining({ acquisition_kind: 'TRADE_IN' }),
+            ],
+          },
+        ],
       });
       expect(page.where.OR.at(-1).AND[0].OR).toContainEqual({
         make: { in: ['Škoda'] },
@@ -692,6 +700,33 @@ describe('VehicleStockQueryService', () => {
         })),
       });
       expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
+    });
+
+    it('buildVehicleListWhere lists trade-in drafts only once their sale is invoiced or credited (AUT-3586)', () => {
+      const { draftWhere } = buildVehicleListWhere('tenant-1', 'site-1');
+      expect(draftWhere.AND).toEqual([
+        {
+          OR: [
+            { acquisition_kind: 'DIRECT' },
+            {
+              acquisition_kind: 'TRADE_IN',
+              trade_in_sales: {
+                some: {
+                  tenant_id: 'tenant-1',
+                  status: { in: ['INVOICED', 'REVERSED'] },
+                },
+              },
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('mapDraftVehiclePurchase flags an open trade-in and no other draft (AUT-3586)', () => {
+      const draft = (acquisition_kind: string) =>
+        mapDraftVehiclePurchase({ acquisition_kind } as any);
+      expect(draft('TRADE_IN')).toMatchObject({ trade_in_pending: true });
+      expect(draft('DIRECT')).not.toHaveProperty('trade_in_pending');
     });
 
     it('mapDraftVehiclePurchase maps all fields correctly', () => {
@@ -805,7 +840,32 @@ describe('VehicleStockQueryService', () => {
         prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
       });
 
+      const dayFromNow = (days: number) =>
+        new Date(Date.now() + days * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10);
+
+      it('refuses a validity before today and writes nothing (AUT-3596)', async () => {
+        prisma.vehicle.findFirst.mockResolvedValue({
+          id: 'v-1',
+          inventory_role: VehicleInventoryRole.USED,
+          stock_status: VehicleStockStatus.IN_STOCK,
+          reserved_for_customer_id: null,
+        });
+
+        await expect(
+          service.patch('v-1', {
+            reserved_for_customer_id: 'cust-1',
+            reserved_until: dayFromNow(-2),
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'RESERVATION_UNTIL_IN_PAST' },
+        });
+        expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+      });
+
       it('stores validity, note, deposit and creator and journals the reservation', async () => {
+        const until = dayFromNow(30);
         prisma.vehicle.findFirst
           .mockResolvedValueOnce({
             id: 'v-1',
@@ -823,7 +883,7 @@ describe('VehicleStockQueryService', () => {
 
         await service.patch('v-1', {
           reserved_for_customer_id: 'cust-1',
-          reserved_until: '2026-12-12',
+          reserved_until: until,
           reservation_note: ' Finanzierung in Prüfung ',
           reservation_deposit: 500,
           reservation_deposit_method: 'BANK_TRANSFER',
@@ -842,7 +902,7 @@ describe('VehicleStockQueryService', () => {
           expect.objectContaining({
             data: expect.objectContaining({
               reserved_for_customer_id: 'cust-1',
-              reserved_until: new Date('2026-12-12T00:00:00.000Z'),
+              reserved_until: new Date(`${until}T00:00:00.000Z`),
               reservation_note: 'Finanzierung in Prüfung',
               reservation_deposit: 500,
               reserved_by_user_id: 'user-1',
@@ -858,7 +918,7 @@ describe('VehicleStockQueryService', () => {
             diff: { event: 'RESERVED', note_changed: true },
             after: {
               customer_id: 'cust-1',
-              reserved_until: '2026-12-12',
+              reserved_until: until,
               note: '[OMITTED]',
               deposit: '500.00',
             },

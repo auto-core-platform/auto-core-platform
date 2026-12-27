@@ -1,6 +1,7 @@
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import VehicleSalePage from './VehicleSalePage'
@@ -312,6 +313,78 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     expect(updateSale.mock.invocationCallOrder[0]).toBeLessThan(
       finalizeSale.mock.invocationCallOrder[0],
     )
+  })
+
+  const tradeInPurchase = (status: 'DRAFT' | 'RECEIVED') => ({
+    id: 'purchase-9',
+    purchase_number: 'VP-9',
+    status,
+    vin: 'WVWZZZ6RZEU000001',
+    make: 'VW',
+    model: 'Polo',
+    year: 2014,
+    mileage: 90000,
+    first_registration_date: null,
+    plate: null,
+    color: null,
+    purchase_price: 7500,
+  })
+  const bookInLabel = deVehicleStock.sale.tradeIn.bookIn.replace('{{vehicle}}', 'VW Polo')
+  const renderSaleWithTradeIn = (saleStatus: string, purchaseStatus: 'DRAFT' | 'RECEIVED') => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: { ...existingSale, status: saleStatus, trade_in_purchase: tradeInPurchase(purchaseStatus) },
+    })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it.each(['INVOICED', 'REVERSED'])('links from the %s sale to booking in the trade-in (AUT-3586)', (status) => {
+    renderSaleWithTradeIn(status, 'DRAFT')
+
+    expect(screen.getByRole('link', { name: bookInLabel })).toHaveAttribute('href', '/vehicle-stock/purchases/purchase-9')
+  })
+
+  it('links to the purchase of a booked-in trade-in (AUT-3586)', () => {
+    renderSaleWithTradeIn('INVOICED', 'RECEIVED')
+
+    expect(screen.getByRole('link', { name: deVehicleStock.sale.tradeIn.openPurchase })).toHaveAttribute('href', '/vehicle-stock/purchases/purchase-9')
+    expect(screen.queryByRole('link', { name: bookInLabel })).not.toBeInTheDocument()
+  })
+
+  it('offers no booking in before the invoice (AUT-3586)', () => {
+    renderSaleWithTradeIn('DRAFT', 'DRAFT')
+
+    expect(screen.queryByRole('link', { name: bookInLabel })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['DRAFT', true],
+    ['RECEIVED', false],
+  ] as const)('after the invoice, a %s trade-in gets the book-in action on the message: %s (AUT-3586)', async (status, offered) => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, trade_in_purchase: tradeInPurchase(status) } })
+    finalizeSale.mockResolvedValueOnce({ invoice: { id: 'invoice-1' }, trade_in_purchase_id: 'purchase-9' })
+    upsertTradeIn.mockResolvedValue({ trade_in_purchase: tradeInPurchase(status) })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
+        <Routes>
+          <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
+          <Route path="/sales/invoices/:id" element={<h1>Invoice route</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    clickFinalizeAndConfirm()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(750)
+    })
+
+    expect(screen.getByRole('heading', { name: 'Invoice route' })).toBeInTheDocument()
+    const [, options] = asMock(toast.success).mock.calls.find(([message]) => message === deVehicleStock.sale.invoicedSuccess)!
+    expect(options?.action?.label).toBe(offered ? bookInLabel : undefined)
   })
 
   // Scenario 4 (sell): the fiscal posting waits for the server and only the finalize button shows it is pending.
@@ -1679,5 +1752,53 @@ describe('VehicleSalePage contract date before the invoice (AUT-3582)', () => {
     expect(button.hasAttribute('disabled')).toBe(blocked)
     expect(screen.queryByText(deVehicleStock.sale.contractDateMissing) !== null).toBe(blocked)
     expect(screen.getByRole('textbox', { name: deVehicleStock.sale.contractDate })).toBeRequired()
+  })
+})
+
+describe('leaving a new sale held back by an expired reservation (AUT-3596)', () => {
+  const reserved = {
+    ...stockVehicle,
+    stock_status: 'RESERVED',
+    reserved_for_customer_id: 'cust-susi',
+    reserved_for_customer: { id: 'cust-susi', first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+    reserved_until: '2020-01-01',
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: undefined })
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: reserved })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.usePatchVehicleStock).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+  })
+  afterEach(cleanup)
+
+  it('WHEN the question is cancelled and the filled sale is left THEN the leave dialog asks', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
+          <Link to="/elsewhere">Leave page</Link>
+          <Routes>
+            <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
+            <Route path="/elsewhere" element={<p>Left</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Pick other buyer' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deVehicleStock.reservation.cancel }))
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.salePriceGross), { target: { value: '15000' } })
+
+    fireEvent.click(screen.getByRole('link', { name: 'Leave page' }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(deVehicleStock.purchase.leave.title)
+    expect(dialog).toHaveTextContent('Reservierung für Susi Sorglos zuerst aufheben.')
+    expect(screen.queryByText('Left')).not.toBeInTheDocument()
+    expect(createSale).not.toHaveBeenCalled()
   })
 })

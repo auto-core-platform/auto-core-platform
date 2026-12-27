@@ -2,10 +2,21 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchVehicleHistoryPage } from '@/api/vehicles'
+import deCommon from '../../../../../locales/de/common.json'
 import { deVehicles } from '@/test/de-vehicles'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 import { VehicleOrderTabs } from './VehicleOrderTabs'
 
+vi.mock('@/api/legacy-documents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/legacy-documents')>()),
+  useLegacyDocuments: () => ({
+    data: { pages: [{ data: [{ id: 'd1', doc_no: 'OLD-HUBER', doc_type: 'INVOICE', doc_date: '2019-09-30', customer_id: 'huber', gross_total: '555.00' }] }] },
+    isPending: false,
+    isError: false,
+    hasNextPage: false,
+  }),
+}))
+vi.mock('@/features/legacy-history/LegacyDocumentDialog', () => ({ LegacyDocumentDialog: () => null }))
 vi.mock('@/api/vehicles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/vehicles')>()),
   fetchVehicleHistoryPage: vi.fn(),
@@ -114,5 +125,108 @@ describe('VehicleOrderTabs history (AUT-3635)', () => {
     expect(screen.getByText(deVehicles.detail.tables.noInvoices)).toBeInTheDocument()
     expect(screen.queryByTestId('vehicle-invoices-count')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deVehicles.detail.history.loadMore })).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleOrderTabs documents of other customers (AUT-3638)', () => {
+  const huber = { id: 'huber', name: 'Johanna Huber', previous_owner: true, current_party: false }
+  const leasing = { id: 'leasing', name: 'Leasing AG', previous_owner: false, current_party: true }
+  const order = (id: string, customerId: string) => ({
+    id,
+    order_number: id.toUpperCase(),
+    status: 'SCHEDULED',
+    createdAt: '2026-04-01T09:00:00.000Z',
+    customer_id: customerId,
+    tasks: [{ line_items: [{ quantity: 1, unit_price: 111 }] }],
+  })
+  const handedOver = {
+    id: 'vehicle-1',
+    customer: { id: 'kombi' },
+    other_customers: [huber, leasing],
+    workshop_orders: [order('wo-huber', 'huber'), order('wo-kombi', 'kombi')],
+    sales_orders: [{ id: 'so-1', order_number: 'SO-HUBER', status: 'DRAFT', total_amount: '222', createdAt: '2026-04-02T09:00:00.000Z', customer_id: 'huber' }],
+    invoices: [
+      { id: 'inv-h', invoice_number: 'RE-HUBER', status: 'PAID', date: '2026-04-01T00:00:00.000Z', total_gross: '333', customer_id: 'huber' },
+      { id: 'inv-l', invoice_number: 'RE-LEASING', status: 'PAID', date: '2026-04-01T00:00:00.000Z', total_gross: '444', customer_id: 'leasing' },
+    ],
+  } as unknown as VehicleDetailResponse
+
+  const renderTabs = (width: number, data = handedOver) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+    render(
+      <MemoryRouter>
+        <VehicleOrderTabs vehicle={data} />
+      </MemoryRouter>,
+    )
+  }
+  const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 })
+  const rowOf = (name: RegExp) => screen.getByRole('link', { name }).closest('tr, li') as HTMLElement
+  const reveal = () => fireEvent.click(screen.getByRole('button', { name: deVehicles.detail.documentCustomer.showAmounts }))
+
+  it.each([1280, 375])('names the previous owner on active orders and holds the amount until a click (%i px)', (width) => {
+    renderTabs(width)
+    for (const [number, amount] of [[/WO-HUBER/, '111,00'], [/SO-HUBER/, '222,00']] as const) {
+      expect(rowOf(number)).toHaveTextContent('Johanna Huber')
+      expect(rowOf(number)).toHaveTextContent(deVehicles.detail.documentCustomer.previousOwner)
+      expect(rowOf(number)).not.toHaveTextContent(amount)
+    }
+    expect(rowOf(/WO-KOMBI/)).toHaveTextContent('111,00')
+    expect(rowOf(/WO-KOMBI/)).not.toHaveTextContent(deVehicles.detail.documentCustomer.previousOwner)
+
+    reveal()
+
+    expect(rowOf(/WO-HUBER/)).toHaveTextContent('111,00')
+    expect(rowOf(/SO-HUBER/)).toHaveTextContent('222,00')
+  })
+
+  it.each([1280, 375])('marks invoices; a current payer keeps the amount (%i px)', (width) => {
+    renderTabs(width)
+    openTab(deVehicles.detail.tabs.invoiceHistory)
+
+    expect(rowOf(/RE-HUBER/)).toHaveTextContent('Johanna Huber')
+    expect(rowOf(/RE-HUBER/)).not.toHaveTextContent('333,00')
+    expect(rowOf(/RE-LEASING/)).toHaveTextContent('Leasing AG')
+    expect(rowOf(/RE-LEASING/)).toHaveTextContent(deVehicles.detail.documentCustomer.otherCustomer)
+    expect(rowOf(/RE-LEASING/)).toHaveTextContent('444,00')
+
+    reveal()
+
+    expect(rowOf(/RE-HUBER/)).toHaveTextContent('333,00')
+  })
+
+  it('marks service orders and keeps the whole history listed', () => {
+    renderTabs(1280)
+    openTab(deVehicles.detail.tabs.serviceOrders)
+
+    expect(rowOf(/WO-HUBER/)).toHaveTextContent(deVehicles.detail.documentCustomer.previousOwner)
+    expect(rowOf(/WO-HUBER/)).toHaveTextContent('01.04.2026')
+    expect(rowOf(/WO-KOMBI/)).toBeInTheDocument()
+  })
+
+  it('marks documents of the old system and holds the amount until a click', () => {
+    renderTabs(1280)
+    openTab(deCommon.legacyHistory.tab)
+    const row = screen.getByRole('button', { name: /OLD-HUBER/ })
+    expect(row).toHaveTextContent('Johanna Huber')
+    expect(row).not.toHaveTextContent('555,00')
+
+    reveal()
+
+    expect(row).toHaveTextContent('555,00')
+  })
+
+  it('treats an unlisted other customer as not the holder', () => {
+    renderTabs(1280, { ...handedOver, other_customers: undefined })
+
+    expect(rowOf(/WO-HUBER/)).toHaveTextContent(deVehicles.detail.documentCustomer.otherCustomer)
+    expect(rowOf(/WO-HUBER/)).not.toHaveTextContent('111,00')
+  })
+
+  it('shows no mark and no button when every document is the holder’s', () => {
+    renderTabs(1280, { ...handedOver, customer: { id: 'huber' }, other_customers: [], sales_orders: [], workshop_orders: [order('wo-huber', 'huber')] } as unknown as VehicleDetailResponse)
+
+    expect(screen.queryByTestId('vehicle-document-customer')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deVehicles.detail.documentCustomer.showAmounts })).not.toBeInTheDocument()
+    expect(rowOf(/WO-HUBER/)).toHaveTextContent('111,00')
   })
 })

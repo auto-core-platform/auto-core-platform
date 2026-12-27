@@ -129,6 +129,8 @@ export type VehicleStockAgeReportFilters = {
   missing_cost?: string
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
+  /** Only one company (legal entity). */
+  legalEntityId?: string
   sort?: string
   q?: string
   page?: number
@@ -138,6 +140,8 @@ export type VehicleStockMarginReportFilters = {
   from: string
   to: string
   siteId?: string
+  /** Only sales invoiced by this company (legal entity). */
+  legalEntityId?: string
   /** Only sales of this salesperson (employee id). */
   sellerEmployeeId?: string
   sort?: string
@@ -258,6 +262,8 @@ export type VehicleStockRow = {
   /** Gross asking price of the newest listing. */
   listing_price_gross_eur?: string | null
   draft_purchase_id?: string | null
+  /** AUT-3586: the draft row is an invoiced trade-in that is not booked in yet. */
+  trade_in_pending?: boolean
   /** Draft purchase rows only: VP number and creation time (null on vehicles). */
   purchase_number?: string | null
   created_at?: string | null
@@ -344,6 +350,19 @@ export type VehicleLoanerBooking = {
   customer: { id: string; first_name: string; last_name: string; company_name?: string | null }
 }
 
+export type VehicleSoldSale = {
+  id: string
+  sale_number: string
+  sold_on: string
+  buyer_name: string | null
+  sale_price: string
+  days_to_sell: number | null
+  /** Both absent without `vehicle_stock.cost.read`. */
+  cost_basis_snapshot?: string | null
+  gross_margin_eur?: string | null
+  invoice: { id: string; invoice_number: string | null }
+}
+
 export type VehicleStockDetail = VehicleStockRow & {
   loaner_bookings?: VehicleLoanerBooking[]
   /** Absent without `vehicle_stock.cost.read`. */
@@ -378,6 +397,8 @@ export type VehicleStockDetail = VehicleStockRow & {
     customer?: { id: string; first_name: string; last_name: string; company_name?: string | null } | null
   }>
   sales: Array<{ id: string; sale_number: string; status: string }>
+  /** AUT-3598: the invoiced sale of a car that left the stock; absent or null while it is stock. */
+  sold_sale?: VehicleSoldSale | null
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
 }
 
@@ -555,6 +576,7 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** AUT-4689: false on a draft whose deposit a down payment invoice took over. */
   reservation_deposit_held?: boolean
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  trade_in_purchase_id?: string | null
   /** AUT-4240: AT margin draft, the trade-in asks for its actual value. */
   trade_in_actual_value_applies?: boolean
   /** AUT-4601: how the trade-in value splits between bank and buyer; null without a loan. */

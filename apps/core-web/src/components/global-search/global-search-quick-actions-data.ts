@@ -113,6 +113,14 @@ export function getGlobalSearchQuickActionSections(
       isAllowed: canCreateSalesOrder,
     },
     {
+      href: '/sales-orders/new?quote=1',
+      icon: FileText,
+      label: i18n.t('nav:globalSearch.quickActions.createSalesQuote.label'),
+      description: i18n.t('nav:globalSearch.quickActions.createSalesQuote.description'),
+      keywords: createKeywords,
+      isAllowed: canCreateSalesOrder,
+    },
+    {
       href: '/purchase-orders/new',
       icon: Truck,
       label: i18n.t('nav:globalSearch.quickActions.createPurchaseOrder.label'),

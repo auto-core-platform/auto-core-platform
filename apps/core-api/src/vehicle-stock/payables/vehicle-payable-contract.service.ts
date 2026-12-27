@@ -71,7 +71,11 @@ export class VehiclePayableContractService {
         contract_content_type: true,
       },
     });
-    if (!purchase) throw new NotFoundException(`Vehicle ${owner} not found`);
+    if (!purchase)
+      throw new NotFoundException({
+        code: 'VEHICLE_PAYABLE_OWNER_NOT_FOUND',
+        message: `Vehicle ${owner} not found`,
+      });
     return { tenantId, purchase };
   }
 
@@ -137,7 +141,10 @@ export class VehiclePayableContractService {
   }> {
     const { purchase } = await this.find(id, owner);
     if (!purchase.contract_storage_key) {
-      throw new NotFoundException(`Vehicle ${owner} has no signed contract`);
+      throw new NotFoundException({
+        code: 'VEHICLE_PAYABLE_CONTRACT_MISSING',
+        message: `Vehicle ${owner} has no signed contract`,
+      });
     }
     const object = await this.storage.getPdfStream({
       bucket: purchase.contract_storage_bucket ?? undefined,

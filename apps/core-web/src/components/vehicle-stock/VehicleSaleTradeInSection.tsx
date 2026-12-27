@@ -111,6 +111,19 @@ function formatAmountDue(result: ReturnType<typeof buildTradeInInput>, salePrice
   return formatCurrency(salePrice - tradeInCredit(result.input.allowance, bankAmount))
 }
 
+/** Takes the trade-in off the sale; a booked-in car leaves stock with it (AUT-3586). */
+function RemoveTradeIn({ booked, onRemove }: { booked: boolean; onRemove: () => void }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <div className="space-y-1">
+      <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={onRemove}>
+        {t('sale.tradeIn.remove')}
+      </Button>
+      {booked ? <p className="text-xs text-muted-foreground">{t('sale.tradeIn.removeBooked')}</p> : null}
+    </div>
+  )
+}
+
 export function VehicleSaleTradeInSection({
   saleId,
   salePrice,
@@ -390,9 +403,7 @@ export function VehicleSaleTradeInSection({
         </p>
       ) : null}
       {canRemoveTradeIn ? (
-        <Button variant="outline" size="sm" onClick={() => void handleRemoveTradeIn()}>
-          {t('sale.tradeIn.remove')}
-        </Button>
+        <RemoveTradeIn booked={purchase.status === 'RECEIVED'} onRemove={() => void handleRemoveTradeIn()} />
       ) : null}
       <StockDataDiffDialog
         warning={takeover.warning}

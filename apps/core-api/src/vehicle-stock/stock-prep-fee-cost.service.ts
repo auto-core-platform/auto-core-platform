@@ -41,7 +41,10 @@ export class StockPrepFeeCostService {
       const open = new Set(missing.map((line) => line.id));
       for (const entry of dto.lines) {
         if (!open.has(entry.lineId)) {
-          throw new NotFoundException(`Fee line ${entry.lineId} not found`);
+          throw new NotFoundException({
+            code: 'VEHICLE_STOCK_PREP_FEE_LINE_NOT_FOUND',
+            message: `Fee line ${entry.lineId} not found`,
+          });
         }
         await tx.workshopTaskLineItem.updateMany({
           where: { id: entry.lineId, tenant_id: tenantId },
@@ -80,7 +83,10 @@ export class StockPrepFeeCostService {
       },
     });
     if (!order) {
-      throw new NotFoundException(`Workshop order ${orderId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_STOCK_PREP_ORDER_NOT_FOUND',
+        message: `Workshop order ${orderId} not found`,
+      });
     }
     assertOrderEditable(order);
     return feeLinesWithoutCost(order.tasks.flatMap((task) => task.line_items));

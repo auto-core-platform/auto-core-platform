@@ -1,5 +1,5 @@
-import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { transferChanged } from './stock-transfer-errors.js';
 
 export type TransferLineChange = {
   lineId: string;
@@ -34,7 +34,7 @@ export async function updateTransferLines(
       data: group[0].data,
     });
     if (result.count !== group.length) {
-      throw new ConflictException(staleMessage(group[0].lineId));
+      throw transferChanged(staleMessage(group[0].lineId));
     }
   }
 }

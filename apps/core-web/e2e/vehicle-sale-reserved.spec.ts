@@ -97,3 +97,62 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
     });
   });
 }
+
+test.describe('Sale of a vehicle with an expired reservation (AUT-3596)', () => {
+  test.use({ viewport: { width: 375, height: 844 } });
+
+  test('WHEN another customer buys THEN one question releases the reservation and the sale is created', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
+    // Relative to the browser's clock: the reservation is always 19 days past its last day.
+    const until = new Date(Date.now() - 19 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    let current: Record<string, unknown> = { ...reservedVehicle, reserved_until: until, reserved_at: null, reservation_deposit: '500.00' };
+    const patches: unknown[] = [];
+    const sales: unknown[] = [];
+    const createdSale = {
+      id: 'sale-1', sale_number: 'VS-1', status: 'DRAFT', vehicle_id: VEHICLE_ID, customer_id: 'cust-max', sale_price: 15000,
+      customer: { id: 'cust-max', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', email: null },
+      trade_in_purchase: null,
+    };
+    await mockReservedSale(page, current, async (route) => {
+      sales.push(route.request().postDataJSON());
+      await fulfillJson(route, createdSale, 201);
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-sales/sale-1'), (route) => fulfillJson(route, createdSale));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+      fulfillJson(route, { data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') {
+        patches.push(route.request().postDataJSON());
+        current = { ...reservedVehicle, stock_status: 'IN_STOCK', reserved_for_customer_id: null, reserved_for_customer: null };
+      }
+      return fulfillJson(route, current);
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      fulfillJson(route, {
+        data: [{ id: 'cust-max', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', email: null }],
+        meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 },
+      }),
+    );
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
+    await page.getByLabel(deVehicleStock.sale.salePriceGross).fill('15000');
+    await page.getByRole('combobox', { name: /Susi Sorglos/ }).click();
+    await page.getByRole('option', { name: /Max Mustermann/ }).click();
+
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('Susi Sorglos');
+    await expect(dialog).toContainText('500,00');
+    await dialog.getByRole('radio', { name: deVehicleStock.reservation.resolutions.CUSTOMER_CREDIT }).check();
+    await testInfo.attach('expired-reservation-question-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(sales).toHaveLength(0);
+    await dialog.getByRole('button', { name: deVehicleStock.reservation.expiredSale.action }).click();
+
+    await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1/);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.getByTestId('expired-reservation-notice')).toHaveCount(0);
+    expect(patches).toEqual([
+      expect.objectContaining({ reserved_for_customer_id: null, reservation_deposit_resolution: 'CUSTOMER_CREDIT' }),
+    ]);
+    expect(sales[0]).toMatchObject({ vehicle_id: VEHICLE_ID, customer_id: 'cust-max' });
+    await testInfo.attach('expired-reservation-released-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});

@@ -95,7 +95,10 @@ export class VehicleCostService {
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
     const sale = await findSaleForLateCost(tx, tenantId, siteId, vehicleId);
     if (!sale) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     return sale;
   }
@@ -196,7 +199,10 @@ export class VehicleCostService {
     const siteId = await this.siteContext.getSiteId();
     const vehicle = await this.findDealerStock(tx, tenantId, siteId, vehicleId);
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     this.assertBookableStatus(vehicle.stock_status);
   }

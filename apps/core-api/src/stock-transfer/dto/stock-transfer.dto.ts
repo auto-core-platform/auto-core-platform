@@ -84,6 +84,74 @@ export class CreateStockTransferDto {
   workshopOrderId?: string;
 }
 
+export class UpdateStockTransferLineDto {
+  @ApiProperty()
+  @IsUUID()
+  catalogItemId!: string;
+
+  @ApiProperty({ example: 5 })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(STOCK_TRANSFER_MAX_QTY)
+  requestedQty!: number;
+}
+
+export class UpdateStockTransferDto {
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  expectedVersion!: number;
+
+  @ApiProperty({
+    type: [UpdateStockTransferLineDto],
+    minItems: 1,
+    description:
+      'All positions of the request. A part that stays keeps its source bin.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ArrayUnique((line: UpdateStockTransferLineDto) => line.catalogItemId, {
+    message: 'lines must not contain the same catalogItemId more than once',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => UpdateStockTransferLineDto)
+  lines!: UpdateStockTransferLineDto[];
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 500,
+    description: 'Omitted keeps the note; null removes it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2030-01-15',
+    description:
+      'Omitted keeps the date; null removes it. A changed date must not be before today.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  neededBy?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted keeps the workshop order; null removes it.',
+  })
+  @IsOptional()
+  @IsUUID()
+  workshopOrderId?: string | null;
+}
+
 export class ApproveStockTransferLineDto {
   @ApiProperty()
   @IsUUID()
@@ -156,6 +224,11 @@ export class ShipStockTransferSourceDto {
   quantity!: number;
 }
 
+export enum ShipRemainder {
+  LATER = 'LATER',
+  DROP = 'DROP',
+}
+
 export class ShipStockTransferLineDto {
   @ApiProperty()
   @IsUUID()
@@ -178,6 +251,25 @@ export class ShipStockTransferLineDto {
   @ValidateNested({ each: true })
   @Type(() => ShipStockTransferSourceDto)
   sources?: ShipStockTransferSourceDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Quantity to ship now, 0 up to the approved quantity (default). 0 takes no source bin.',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(STOCK_TRANSFER_MAX_QTY)
+  quantity?: number;
+
+  @ApiPropertyOptional({
+    enum: ShipRemainder,
+    description:
+      'What happens with the quantity not shipped now: LATER (default) opens an approved follow-up transfer, DROP strikes it.',
+  })
+  @IsOptional()
+  @IsEnum(ShipRemainder)
+  remainder?: ShipRemainder;
 }
 
 export class ShipStockTransferDto {

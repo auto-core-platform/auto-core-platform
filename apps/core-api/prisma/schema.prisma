@@ -6363,12 +6363,14 @@ model VehicleValuationSnapshot {
 }
 
 enum SalesOrderStatus {
+  QUOTE
   DRAFT
   CONFIRMED
   IN_PROGRESS
   COMPLETED
   INVOICED
   CANCELLED
+  QUOTE_REJECTED
 }
 
 /// AUT-4512: what happens to a supplier line whose sales order line was cancelled.
@@ -6401,6 +6403,8 @@ model SalesOrder {
 
   cancel_reason String?
   cancelled_at  DateTime?
+  /// AUT-3370: last day a quote holds its prices.
+  quote_valid_until DateTime? @db.Date
 
   items   SalesOrderItem[]
   invoice Invoice?

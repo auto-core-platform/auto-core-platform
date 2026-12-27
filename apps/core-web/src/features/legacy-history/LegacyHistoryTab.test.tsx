@@ -194,3 +194,22 @@ describe('LegacyHistoryTab', () => {
     expect(screen.queryByText(deCommon.legacyHistory.creditedBy)).not.toBeInTheDocument()
   })
 })
+
+describe('LegacyHistoryTab owner description (AUT-3638)', () => {
+  it('shows the note and replaces the amount of a row', async () => {
+    fetchMock.mockResolvedValue({ data: [summary('d1', 'OLD-001')], next_cursor: null })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <LegacyHistoryTab scope={{ vehicleId: 'v1' }} describeOwner={(doc) => ({ note: <span>Owner {doc.customer_id}</span>, total: 'hidden' })} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const row = await screen.findByRole('button', { name: /OLD-001/ })
+    expect(row).toHaveTextContent('Owner c1')
+    expect(row).toHaveTextContent('hidden')
+    expect(row).not.toHaveTextContent('12,00')
+  })
+})

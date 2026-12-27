@@ -15,6 +15,7 @@ import { formatNeededBy, WorkshopOrderLink } from './stock-transfer-context-disp
 import { StockTransferLinesCard } from './StockTransferLinesCard'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { canSubmitShip } from './stock-transfer-permissions'
+import { hasInvalidShipQty, toShipTransfer } from './ship-quantities'
 import {
   useFulfilmentActions,
   useRequestActions,
@@ -144,6 +145,15 @@ function TransferRouteCard({ transfer }: { transfer: StockTransfer }) {
   )
 }
 
+function isShipReady(transfer: StockTransfer, inputs: ReturnType<typeof useTransferLineInputs>): boolean {
+  if (hasInvalidShipQty(transfer, inputs.shipQtyByLine)) return false
+  return canSubmitShip(
+    toShipTransfer(transfer, inputs.shipQtyByLine),
+    inputs.sourceLocationByLine,
+    inputs.splitByLine,
+  )
+}
+
 export default function StockTransferDetail() {
   const { t } = useTranslation(['inventory', 'common'])
   useEffect(() => {
@@ -181,7 +191,7 @@ export default function StockTransferDetail() {
       <StockTransferDetailHeader
         transfer={transfer}
         access={access}
-        shipReady={canSubmitShip(transfer, inputs.sourceLocationByLine, inputs.splitByLine)}
+        shipReady={isShipReady(transfer, inputs)}
         inputs={inputs}
         requestActions={requestActions}
         fulfilmentActions={fulfilmentActions}

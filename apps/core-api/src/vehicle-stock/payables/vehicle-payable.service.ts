@@ -333,7 +333,11 @@ export class VehiclePayableService {
     await this.prisma.$transaction(async (tx) => {
       const purchase = await this.lock(tx, scope, id, now);
       const payment = purchase.payments.find((entry) => entry.id === paymentId);
-      if (!payment) throw new NotFoundException('Payment not found');
+      if (!payment)
+        throw new NotFoundException({
+          code: 'VEHICLE_PAYABLE_PAYMENT_NOT_FOUND',
+          message: 'Payment not found',
+        });
       const claimed = await tx.vehiclePurchasePayment.updateMany({
         where: {
           id: paymentId,
@@ -381,7 +385,11 @@ export class VehiclePayableService {
     id: string,
   ): Promise<PayablePurchase> {
     const [purchase] = await loadPayablePurchases(db, { ...scope, id });
-    if (!purchase) throw new NotFoundException('Vehicle payable not found');
+    if (!purchase)
+      throw new NotFoundException({
+        code: 'VEHICLE_PAYABLE_NOT_FOUND',
+        message: 'Vehicle payable not found',
+      });
     return purchase;
   }
 
@@ -404,7 +412,11 @@ export class VehiclePayableService {
         legal_entity: { select: { id: true, country_iso: true } },
       },
     });
-    if (!site) throw new NotFoundException('Site not found');
+    if (!site)
+      throw new NotFoundException({
+        code: 'VEHICLE_STOCK_SITE_NOT_FOUND',
+        message: 'Site not found',
+      });
     return site.legal_entity;
   }
 

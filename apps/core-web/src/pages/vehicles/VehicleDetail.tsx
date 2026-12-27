@@ -100,7 +100,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         </div>
       </div>
 
-      <OpenBookingRequestsHint matcher={{ plate: vehicle.plate }} />
+      <OpenBookingRequestsHint matcher={{ plate: vehicle.plate }} holder={vehicle.customer ?? null} />
 
       <VehicleDialog
         vehicle={vehicle}

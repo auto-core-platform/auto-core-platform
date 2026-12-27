@@ -9,6 +9,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { invoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
+import { tradeInPurchasePath } from './trade-in-intake'
+import { useAccess } from '@/access/use-access'
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 const SALE_DRAFT_CHANGED_CODE = 'VEHICLE_SALE_DRAFT_CHANGED'
@@ -18,10 +20,14 @@ async function reloadedAsChanged(error: unknown, onSaleChanged: () => Promise<bo
   return normalizeApiError(error)?.code === SALE_DRAFT_CHANGED_CODE && onSaleChanged()
 }
 
+/** How long the invoice toast keeps the "book in" action of a trade-in. */
+const BOOK_IN_TOAST_MS = 20_000
+
 /** Invoices the sale once every edit still in flight is saved; `isFinalizing` locks the form meanwhile. */
 export function useVehicleSaleInvoicing() {
   const { t } = useTranslation(['vehicleStock', 'common'])
   const navigate = useNavigate()
+  const access = useAccess()
   const finalizeSale = useFinalizeVehicleSale()
   const [isFinalizing, setIsFinalizing] = useState(false)
   const finalizingRef = useRef(false)
@@ -39,6 +45,22 @@ export function useVehicleSaleInvoicing() {
     })
   }
 
+  /** A traded-in car still to be booked in gets the action on the success message (AUT-3586). */
+  const showInvoiced = (purchaseId: string | null | undefined, toBookIn: { make: string; model: string } | null) => {
+    const path = toBookIn && tradeInPurchasePath(access, purchaseId)
+    if (!path) {
+      toast.success(t('sale.invoicedSuccess'))
+      return
+    }
+    toast.success(t('sale.invoicedSuccess'), {
+      duration: BOOK_IN_TOAST_MS,
+      action: {
+        label: t('sale.tradeIn.bookIn', { vehicle: `${toBookIn.make} ${toBookIn.model}` }),
+        onClick: () => navigate(path),
+      },
+    })
+  }
+
   const finalize = async (
     draft: VehicleSaleDraft,
     tradeInRef: RefObject<VehicleSaleTradeInHandle | null>,
@@ -46,6 +68,8 @@ export function useVehicleSaleInvoicing() {
     /** Loads the current values after the server refused them as changed; false when that fails. */
     onSaleChanged: () => Promise<boolean>,
     keepPartyIds: string[] = [],
+    /** The traded-in car, unless it is booked in already. */
+    toBookIn: { make: string; model: string } | null = null,
   ) => {
     const { saleId } = draft
     if (!saleId || finalizingRef.current || holdsForInvalidDate()) return
@@ -57,7 +81,7 @@ export function useVehicleSaleInvoicing() {
       // A trade-in typed inside the autosave window must be saved first, or the invoice would bill the full price.
       await tradeInRef.current?.flush()
       const result = await finalizeSale.mutateAsync({ id: saleId, confirmed, ...(keepPartyIds.length > 0 && { keepPartyIds }) })
-      toast.success(t('sale.invoicedSuccess'))
+      showInvoiced(result.trade_in_purchase_id, toBookIn)
       navigate(result.invoice?.id ? `/sales/invoices/${result.invoice.id}` : '/vehicle-stock')
     } catch (error) {
       // The page remounts with the current values and says why, so no toast then.

@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { countParkedVehicles } from './site.helpers.js';
+import { SALES_ORDER_CLOSED_STATUSES } from '../sales/helpers/sales-order-cancel.helpers.js';
 
 type Client = PrismaService | Prisma.TransactionClient;
 
@@ -95,7 +96,11 @@ export class SiteDeactivationGuardService {
         where: { ...where, status: { notIn: ['INVOICED', 'CANCELLED'] } },
       }),
       client.salesOrder.count({
-        where: { ...where, status: { notIn: ['INVOICED', 'CANCELLED'] } },
+        // A rejected quote is closed: nothing can finish or remove it (AUT-3370).
+        where: {
+          ...where,
+          status: { notIn: [...SALES_ORDER_CLOSED_STATUSES] },
+        },
       }),
       client.purchaseOrder.count({
         where: { ...where, status: { notIn: ['COMPLETED', 'CANCELLED'] } },
