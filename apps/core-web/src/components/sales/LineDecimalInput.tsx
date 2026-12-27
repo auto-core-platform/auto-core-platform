@@ -38,7 +38,7 @@ function useDecimalText(kind: LineDecimalKind, value: LineDecimalValue) {
  * line validation refuses to save.
  */
 export const LineDecimalInput = React.forwardRef<HTMLInputElement, LineDecimalInputProps>(function LineDecimalInput(
-  { id, kind, value, onValueChange, optional = false, error, onBlur, ...props },
+  { id, kind, value, onValueChange, optional = false, error, onBlur, onFocus, ...props },
   ref,
 ) {
   const { t } = useTranslation('sales')
@@ -63,6 +63,7 @@ export const LineDecimalInput = React.forwardRef<HTMLInputElement, LineDecimalIn
         onFocus={(event) => {
           event.target.select()
           keepSelectionRef.current = true
+          onFocus?.(event)
         }}
         onMouseUp={(event) => {
           if (keepSelectionRef.current) event.preventDefault()

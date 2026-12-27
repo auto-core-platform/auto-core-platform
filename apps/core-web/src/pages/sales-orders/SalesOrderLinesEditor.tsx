@@ -39,6 +39,8 @@ export function SalesOrderLinesEditor({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
+  // Line prices are previewed for the order's customer, who can change while the editor is open.
+  useEffect(() => form.setValue('customer_id', order.customer.id), [form, order.customer.id])
   const draft = useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
   const { saveStatus, flush, conflict, saveOwnChanges, keepsLineId } = draft
   const leaveDialog = useSalesOrderLeaveGuard(form, { ...draft, held: Boolean(conflict) })

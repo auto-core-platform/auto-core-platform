@@ -309,6 +309,14 @@
       "newQuote": "New quote"
     },
     "detail": {
+      "partial": {
+        "action": "Invoice in-stock only",
+        "title": "Invoice in-stock only?",
+        "confirm": "The rest moves to a follow-up order.",
+        "linkedTitle": "Partial delivery",
+        "followUp": "Follow-up order {{number}}",
+        "followUpOf": "Rest of {{number}}"
+      },
       "lineRemoved": "Line removed",
       "undoRemove": "Undo",
       "removePickedTitle": "Remove picked line?",
@@ -350,6 +358,10 @@
       "invoiced": "Invoiced",
       "customer": "Customer",
       "viewProfile": "View Profile",
+      "change": "Change",
+      "changeCustomer": "Change customer",
+      "changeCancel": "Cancel",
+      "selectCustomer": "New customer",
       "vehicle": "Vehicle",
       "vinLabel": "VIN: {{vin}}",
       "notes": "Notes",
@@ -462,6 +474,7 @@
       "selectCustomer": "Select customer",
       "lineItems": "Line Items",
       "addLine": "Add line",
+      "quantityRaised": "Quantity raised: {{name}} × {{quantity}}",
       "searchParts": "Search parts...",
       "noParts": "No parts found.",
       "searchingParts": "Searching parts …",

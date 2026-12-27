@@ -18,6 +18,10 @@ import {
   zonedWallClockToUtc,
 } from '../workshop/workshop-planner.time.js';
 import {
+  breakWindow,
+  workMinutes,
+} from '../workshop/workshop-planner.window.js';
+import {
   MAX_HOLDS_PER_PERSON,
   ONLINE_BOOKING_CONTACT_WORKSHOP_CODE,
   ONLINE_BOOKING_DAY_FULL_CODE,
@@ -111,6 +115,7 @@ export type OnlineDayRules = {
   openingHours: WorkshopOpeningHour[];
   activeBayCount: number;
   durationMinutes: number;
+  timeZone: string;
 };
 
 function localMidnight(isoDate: string, timeZone: string): Date {
@@ -185,12 +190,19 @@ function dayHasOnlineRoom(
   if (sameDay.length + 1 > rules.site.dailyOnlineCap) {
     return false;
   }
+  const pause = breakWindow(
+    rules.timeZone,
+    isoDate,
+    effectiveHours(isoDate, rules.holidays, rules.openingHours),
+  );
   const usedMinutes = sameDay.reduce(
     (sum, row) =>
       row.scheduled_start_at && row.scheduled_end_at
         ? sum +
-          (row.scheduled_end_at.getTime() - row.scheduled_start_at.getTime()) /
-            60_000
+          workMinutes(
+            { start: row.scheduled_start_at, end: row.scheduled_end_at },
+            pause,
+          )
         : sum,
     0,
   );

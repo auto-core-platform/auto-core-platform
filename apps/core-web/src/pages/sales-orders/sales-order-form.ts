@@ -160,6 +160,9 @@ export function orderItemsToForm(
   }))
 }
 
+/** Select value for "no vehicle" (the select allows no empty string). */
+export const NO_VEHICLE = '_none'
+
 /** Plate first, then make and model; empty parts are left out. */
 type VehicleOption = { id: string; make?: string | null; model?: string | null; plate?: string | null }
 

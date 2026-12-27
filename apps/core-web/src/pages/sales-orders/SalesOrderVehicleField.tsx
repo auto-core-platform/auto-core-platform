@@ -5,9 +5,22 @@ import { FormField, FormItem, FormLabel } from '@/components/ui/form'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCustomer } from '@/api/customers'
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
-import { vehicleOptionLabel, type SalesOrderForm } from './sales-order-form'
+import { NO_VEHICLE, vehicleOptionLabel, type SalesOrderForm } from './sales-order-form'
 
-const NO_VEHICLE = '_none'
+/** "No vehicle" plus one entry per vehicle. */
+export function SalesOrderVehicleOptions({ vehicles }: { vehicles: Array<Parameters<typeof vehicleOptionLabel>[0]> }) {
+  const { t } = useTranslation('sales')
+  return (
+    <SelectContent>
+      <SelectItem value={NO_VEHICLE}>{t('orders.create.vehicleNone')}</SelectItem>
+      {vehicles.map((vehicle) => (
+        <SelectItem key={vehicle.id} value={vehicle.id}>
+          {vehicleOptionLabel(vehicle)}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  )
+}
 
 /** Optional vehicle of the chosen customer. A single vehicle is preselected once per customer. */
 export function SalesOrderVehicleField({ form }: { form: UseFormReturn<SalesOrderForm> }) {
@@ -40,14 +53,7 @@ export function SalesOrderVehicleField({ form }: { form: UseFormReturn<SalesOrde
               <SelectTrigger aria-label={t('orders.create.vehicleLabel')}>
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_VEHICLE}>{t('orders.create.vehicleNone')}</SelectItem>
-                {vehicles.map((vehicle) => (
-                  <SelectItem key={vehicle.id} value={vehicle.id}>
-                    {vehicleOptionLabel(vehicle)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
+              <SalesOrderVehicleOptions vehicles={vehicles} />
             </Select>
           </FormItem>
         )}

@@ -480,6 +480,34 @@ describe('Sales Order Workflow (e2e)', () => {
       expect(order.vehicle_id).toBe(vehicle.id);
     });
 
+    it('AUT-3376: a customer change clears the vehicle and keeps the lines; a customer of another tenant is refused', async () => {
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Polo',
+          year: 2021,
+        },
+      });
+      const next = await seedInvoiceReadyCustomer(prisma, tenant.tenantId);
+      const other = await createTestTenant(basePrisma);
+      const foreign = await seedInvoiceReadyCustomer(basePrisma, other.tenantId);
+      const orderId = await createOrder();
+
+      await patchOrder(orderId, { vehicle_id: vehicle.id }).expect(200);
+      await patchOrder(orderId, { customer_id: foreign.id }).expect(400);
+      expect((await storedTotals(orderId)).order).toMatchObject({
+        customer_id: customerId,
+        vehicle_id: vehicle.id,
+      });
+
+      await patchOrder(orderId, { customer_id: next.id }).expect(200);
+      const { order } = await storedTotals(orderId);
+      expect(order).toMatchObject({ customer_id: next.id, vehicle_id: null });
+      expect(order.items).toHaveLength(1);
+    });
+
     it('writes no total on a note or status change', async () => {
       const orderId = await createOrder();
       // A marker that no line sum produces: any write of the total would replace it.

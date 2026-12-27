@@ -19,6 +19,7 @@ import {
   assertIbanFreeForEntity,
   dropPromotedBankAccount,
 } from './legal-entity-bank-account.service.js';
+import { assertShopSuppliesRevenueGroup } from './shop-supplies-revenue-group.js';
 import { assertFiscalModeSavable } from './fiscal-mode.validation.js';
 import { assertTenantAdmin } from './site.authorization.js';
 import { isForeignKeyViolation } from './site.helpers.js';
@@ -165,6 +166,12 @@ export class LegalEntityService {
         });
       }
     }
+
+    await assertShopSuppliesRevenueGroup(
+      this.prisma,
+      tenantId,
+      dto.shopSuppliesRevenueGroup,
+    );
 
     const sellerUpdate = buildLegalEntitySellerUpdateData(existing, dto);
     const newIban = await this.assertChangedIbanFree(

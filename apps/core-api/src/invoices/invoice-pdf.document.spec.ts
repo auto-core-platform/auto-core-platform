@@ -15,7 +15,9 @@ import type { InvoiceSnapshotV2Seller } from './invoice-snapshot-v2.js';
 
 const TENANT = 'tenant-a';
 
-const seller = (country = LegalEntityCountry.DE): InvoiceSnapshotV2Seller => ({
+const seller = (
+  country: LegalEntityCountry = LegalEntityCountry.DE,
+): InvoiceSnapshotV2Seller => ({
   name: 'E2E GmbH',
   country_iso: country,
   address_street: 'Hauptstraße 1',
@@ -186,7 +188,8 @@ describe('buildInvoiceDocument', () => {
       'E2E GmbH',
       'Steuernummer: 27/123/45678',
       'IBAN: DE02120300000000202051',
-      'AG Berlin, HRB 1',
+      'Registergericht: AG Berlin',
+      'Handelsregisternummer: HRB 1',
       'Leistungszeitraum:',
       'Zahlbar innerhalb von 14 Tagen.',
       'Umsatzsteuer-Aufschlüsselung',
@@ -194,6 +197,29 @@ describe('buildInvoiceDocument', () => {
     ]) {
       expect(blocks).toContain(text);
     }
+  });
+
+  it('calls the register of an Austrian seller Firmenbuch (AUT-3417)', () => {
+    const blocks = blocksOf(
+      dach({
+        seller: {
+          ...seller(LegalEntityCountry.AT),
+          registration_number: 'FN 123456a',
+          registration_court: 'Handelsgericht Wien',
+        },
+      }),
+    );
+
+    expect(blocks).toContain('Firmenbuchgericht: Handelsgericht Wien');
+    expect(blocks).toContain('Firmenbuchnummer: FN 123456a');
+    expect(blocks).not.toContain('Handelsregisternummer');
+  });
+
+  it('writes the register of a German seller in the document language (AUT-3417)', () => {
+    const blocks = blocksOf(localized('en'));
+
+    expect(blocks).toContain('Register court: AG Berlin');
+    expect(blocks).toContain('Commercial register no.: HRB 1');
   });
 
   it('shows gross and the statutory note, never net or tax, under the margin scheme', () => {
