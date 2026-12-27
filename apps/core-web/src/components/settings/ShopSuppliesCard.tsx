@@ -25,9 +25,12 @@ const BASES: readonly ShopSuppliesBase[] = ['BOTH', 'LABOR', 'PARTS']
 export function ShopSuppliesCard({
   entity,
   onSaved,
+  active = true,
 }: {
   entity: LegalEntityRecord
   onSaved: (entity: LegalEntityRecord) => void
+  /** False while the card is mounted but its section is hidden. */
+  active?: boolean
 }) {
   const { t, i18n } = useTranslation('settings')
   const language = i18n.language
@@ -133,6 +136,7 @@ export function ShopSuppliesCard({
           ) : null}
         </div>
         <ShopSuppliesRevenueGroupField
+          active={active}
           value={form.revenueGroup}
           onChange={(value) => update('revenueGroup', value)}
         />

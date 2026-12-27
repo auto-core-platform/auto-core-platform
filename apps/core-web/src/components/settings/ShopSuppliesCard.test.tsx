@@ -67,6 +67,14 @@ describe('ShopSuppliesCard revenue group (AUT-3400)', () => {
     expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ shopSuppliesRevenueGroup: 'Kleinmaterial' }))
   })
 
+  it('loads the groups only while its section is shown', () => {
+    const view = render(<ShopSuppliesCard entity={entity(null)} onSaved={vi.fn()} active={false} />)
+    expect(financeApi.useRevenueGroups).toHaveBeenLastCalledWith({ enabled: false })
+
+    view.rerender(<ShopSuppliesCard entity={entity(null)} onSaved={vi.fn()} active />)
+    expect(financeApi.useRevenueGroups).toHaveBeenLastCalledWith({ enabled: true })
+  })
+
   it.each(['Kleinmatrial', 'Altgruppe'])('warns about the stored invalid group %s', (stored) => {
     open(stored)
     expect(screen.getByRole('alert')).toHaveTextContent(unknownWarning(stored))

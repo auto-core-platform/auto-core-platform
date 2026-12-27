@@ -11,12 +11,15 @@ const NONE = '__none__'
 export function ShopSuppliesRevenueGroupField({
   value,
   onChange,
+  active,
 }: {
   value: string
   onChange: (name: string) => void
+  active: boolean
 }) {
   const { t } = useTranslation('settings')
-  const groups = useRevenueGroups()
+  // The card stays mounted on every section; only its own section needs the list.
+  const groups = useRevenueGroups({ enabled: active })
   const names = (groups.data ?? []).filter((group) => group.is_active).map((group) => group.name)
   const unlisted = value !== '' && !names.includes(value)
   // Only a loaded list can tell that a stored name is wrong.
