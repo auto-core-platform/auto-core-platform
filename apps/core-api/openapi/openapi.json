@@ -3121,6 +3121,14 @@
             }
           },
           {
+            "name": "document",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "due",
             "required": false,
             "in": "query",
@@ -3442,6 +3450,14 @@
         "operationId": "PurchaseInvoiceController_cappedCount",
         "parameters": [
           {
+            "name": "document",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "due",
             "required": false,
             "in": "query",
@@ -3713,7 +3729,7 @@
             }
           }
         },
-        "summary": "Attach or replace the original supplier document (draft only)",
+        "summary": "Attach the original supplier document (draft: replaceable; posted without one: once)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -55616,6 +55632,15 @@
           "uploadedAt": {
             "type": "string",
             "example": "2026-12-09T10:00:00.000Z"
+          },
+          "addedAfterPosting": {
+            "type": "boolean",
+            "description": "Handed in after posting (AUT-3266)."
+          },
+          "addedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Person who handed it in after posting."
           }
         },
         "required": [
@@ -55823,6 +55848,11 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePaymentResponseDto"
             }
+          },
+          "document_uploaded_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Upload time of the original document; null means none (AUT-3266)."
           },
           "document": {
             "nullable": true,

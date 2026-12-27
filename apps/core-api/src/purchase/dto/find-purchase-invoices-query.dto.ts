@@ -4,6 +4,8 @@ import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { LIST_STATUS_INVALID_CONTEXT } from '../../common/validation/list-status-invalid.js';
 import { PURCHASE_INVOICE_DUE_FILTERS } from '../purchase-invoice-due.js';
 import type { PurchaseInvoiceDueFilter } from '../purchase-invoice-due.js';
+import { PURCHASE_INVOICE_DOCUMENT_FILTERS } from '../purchase-invoice-list-cursor.js';
+import type { PurchaseInvoiceDocumentFilter } from '../purchase-invoice-list-cursor.js';
 
 /** Filters shared by the incoming bill list, its capped count and the cursor mode. */
 export class PurchaseInvoiceCountQueryDto {
@@ -31,6 +33,11 @@ export class PurchaseInvoiceCountQueryDto {
   @IsOptional()
   @IsIn(PURCHASE_INVOICE_DUE_FILTERS)
   due?: PurchaseInvoiceDueFilter;
+
+  @ApiPropertyOptional({ enum: PURCHASE_INVOICE_DOCUMENT_FILTERS })
+  @IsOptional()
+  @IsIn(PURCHASE_INVOICE_DOCUMENT_FILTERS)
+  document?: PurchaseInvoiceDocumentFilter;
 }
 
 export class FindPurchaseInvoicesQueryDto extends PurchaseInvoiceCountQueryDto {

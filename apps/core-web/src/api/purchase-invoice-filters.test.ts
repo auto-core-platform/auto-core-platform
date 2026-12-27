@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { purchaseInvoiceDueFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
+import { purchaseInvoiceDocumentFilter, purchaseInvoiceDueFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
 
 const filters = (...pairs: [string, string][]) => ({ filters: pairs.map(([field, value]) => ({ field, value })) })
 
@@ -26,5 +26,13 @@ describe('purchaseInvoiceDueFilter (AUT-1531)', () => {
     expect(purchaseInvoiceDueFilter(filters(['due', 'due_soon']))).toBe('due_soon')
     expect(purchaseInvoiceDueFilter(filters(['due', 'later']))).toBeUndefined()
     expect(purchaseInvoiceDueFilter(filters())).toBeUndefined()
+  })
+})
+
+describe('purchaseInvoiceDocumentFilter (AUT-3266)', () => {
+  it('accepts only "missing"', () => {
+    const query = (value: string) => ({ filters: [{ field: 'document', value }] })
+    expect(purchaseInvoiceDocumentFilter(query('missing'))).toBe('missing')
+    expect(purchaseInvoiceDocumentFilter(query('all'))).toBeUndefined()
   })
 })

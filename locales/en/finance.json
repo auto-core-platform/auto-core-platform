@@ -1178,7 +1178,9 @@
         "count_one": "{{count}} bill",
         "count_other": "{{count}} bills",
         "loadFailed": "Totals could not be loaded"
-      }
+      },
+      "hasDocument": "Document attached",
+      "withoutDocument": "No document"
     },
     "detail": {
       "loading": "Loading bill details…",
@@ -1408,7 +1410,7 @@
     },
     "document": {
       "title": "Original document",
-      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
+      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
       "hintLabel": "Note on the original document",
       "dropTitle": "Drop document here",
       "choose": "Choose file",
@@ -1426,7 +1428,12 @@
         "uploadFailed": "Document could not be uploaded",
         "invalidType": "PDF, JPG or PNG only, up to 10 MB",
         "tooLarge": "File is larger than 10 MB"
-      }
+      },
+      "attachLate": "Add document",
+      "onceOnly": "Can be added once",
+      "addedLate": "Added {{at}}",
+      "addedLateBy": "Added {{at}} by {{name}}",
+      "postWithout": "No document attached"
     },
     "due": {
       "overdue_one": "Overdue ({{count}} day)",
