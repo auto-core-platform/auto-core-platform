@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './fixtures/test'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -45,6 +45,7 @@ const book = {
       isCorrection: false,
       corrected: false,
       correctable: true,
+      methodCorrectable: true,
       hasReceipt: true,
       hasVoucher: false,
     },
@@ -54,6 +55,42 @@ const book = {
   safeEntries: [
     { id: 'safe-1', kind: 'FROM_TILL', amount: '3000.00', note: null, userName: 'Erika Beispiel', createdAt: '2026-09-21T11:00:00.000Z' },
   ],
+}
+
+/** AUT-4491: what the count and the intermediate report are made against. */
+const report = {
+  periodStart: '2026-09-21T06:00:00.000Z',
+  openingCash: '170.00',
+  expectedCash: '420.00',
+  terminalExpected: '500.00',
+  totals: {
+    cash: '250.00',
+    card: '500.00',
+    businessCases: [{ businessCase: 'FORDERUNGSAUFLOESUNG', amount: '750.00' }],
+    users: [{ userId: 'user-1', name: 'Erika Beispiel', cash: '250.00', card: '500.00' }],
+    unsignedCount: 1,
+    movementCount: 3,
+    cancelledCount: 0,
+  },
+  openPayments: [{ id: 'mov-3', number: 3, own: true, userName: 'Erika Beispiel', waiting: false }],
+  countingBy: null,
+  openDayBefore: null,
+  differenceLimit: 20,
+}
+
+const closing = {
+  id: 'closing-1',
+  number: 12,
+  periodStart: '2026-09-20T06:00:00.000Z',
+  periodEnd: '2026-09-20T18:00:00.000Z',
+  expectedCash: '200.00',
+  countedCash: '170.00',
+  difference: '-30.00',
+  differenceNote: 'Wechselgeld',
+  userName: 'Erika Beispiel',
+  secondPerson: 'OPEN',
+  terminalDifference: '-20.00',
+  terminalOpen: true,
 }
 
 async function openCashBook(page: Page) {
@@ -79,6 +116,11 @@ async function openCashBook(page: Page) {
   await json('/api/me/sites', [])
   await json('/api/saved-views', [])
   await json('/api/sites/e2e-site-id/cash-book', book)
+  const register = '/api/sites/e2e-site-id/cash-book/registers/reg-1'
+  await json(`${register}/report`, report)
+  await json(`${register}/count`, report)
+  await json(`${register}/count/cancel`, {})
+  await json(`${register}/closings`, { data: [closing] })
   await json('/api/sites/e2e-site-id/cash-registers/reg-1/approvals', { data: [], nextCursor: null })
 
   await page.goto('/finance/cash-book')
@@ -109,4 +151,36 @@ test('WHEN the cash book is opened on a phone THEN balances, movements and every
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   }
+})
+
+async function showDialog(page: Page, testInfo: TestInfo, action: string, shows: string, name: string) {
+  await page.getByRole('button', { name: action }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText(shows).first()).toBeVisible()
+  await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).click()
+  await expect(dialog).toBeHidden()
+}
+
+test('WHEN a day is counted on a phone THEN the count fits and names the unfinished payment', async ({ page }, testInfo) => {
+  await openCashBook(page)
+  await showDialog(page, testInfo, 'Kasse abschließen', 'Offene Zahlungen', 'aut-4491-cash-count-de-375')
+})
+
+test('WHEN closings exist THEN the list and the terminal difference fit on a phone', async ({ page }, testInfo) => {
+  await openCashBook(page)
+  await expect(page.getByText('Abschluss Nr. 12')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await testInfo.attach('aut-4491-cash-closings-de-375', {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  })
+  await showDialog(page, testInfo, 'Differenz klären', 'Erklärung', 'aut-4491-cash-terminal-de-375')
+})
+
+test('WHEN the report or a payment kind is opened on a phone THEN each dialog fits', async ({ page }, testInfo) => {
+  await openCashBook(page)
+  await showDialog(page, testInfo, 'Zwischenbericht', 'Ohne TSE-Signatur', 'aut-4491-cash-report-de-375')
+  await showDialog(page, testInfo, 'Zahlart berichtigen', 'Richtige Zahlart', 'aut-4491-cash-payment-method-de-375')
 })

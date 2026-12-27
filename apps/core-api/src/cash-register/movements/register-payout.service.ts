@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CashBusinessCase, Prisma, type CashTenderKind } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CashActorService } from '../cash-actor.service.js';
+import { assertDayBeforeClosed } from '../cash-day.js';
 import { RegisterContextService } from '../payment/register-context.service.js';
 import { RegisterPaymentService } from '../payment/register-payment.service.js';
 import { RegisterBookingService } from './register-booking.service.js';
@@ -38,6 +39,7 @@ export class RegisterPayoutService {
       input.registerId,
     );
     await this.registers.assertTakesPayments(actor, register);
+    await assertDayBeforeClosed(this.prisma, register);
     // The line names the credit note the credit comes from, when there is one.
     const creditNote = await this.prisma.creditNote.findFirst({
       where: {

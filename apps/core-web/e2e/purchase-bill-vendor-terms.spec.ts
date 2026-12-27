@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { addDays, format, subDays } from 'date-fns'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockListResponse, createMockVendor } from './utils/mock-factories';
+import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories';
 import { trackFlowErrors } from './helpers/flow-errors'
 import { DE_FINANCE } from './helpers/de-finance'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
@@ -105,6 +105,57 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
       .poll(async () => (await form.getByRole('button').first().boundingBox())?.height ?? 0)
       .toBeGreaterThanOrEqual(44)
     await shot(page, testInfo, 'vendor-payment-terms-saved-de-375')
+    expect(errors.consoleErrors).toEqual([])
+    expect(errors.failedResponses).toEqual([])
+  })
+
+  test('375px DE: AUT-3260 WHEN the invoice date of a saved draft changes THEN the due date follows, a typed one is offered to replace', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackFlowErrors(page)
+    const vendor = createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter', payment_term_days: 14 })
+    await mockVendor(page, vendor)
+    const saved = subDays(new Date(), 7)
+    const bill = createMockPurchaseBill({
+      id: 'bill-3260',
+      vendor_id: VENDOR_ID,
+      vendor,
+      invoice_date: format(saved, ISO),
+      due_date: format(addDays(saved, 14), ISO),
+      lines: [],
+    })
+    const patches: Array<Record<string, unknown>> = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${bill.id}`), (route) => {
+      if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON() as Record<string, unknown>)
+      return route.fulfill(json(bill))
+    })
+    await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate(`/purchase-bills/${bill.id}`)
+    const invoiceDate = page.getByLabel(deFinance.purchaseBills.form.invoiceDate)
+    const dueDate = page.getByLabel(deFinance.purchaseBills.form.dueDate)
+    await expect(page.getByRole('combobox').first()).toContainText('Mahle Filter')
+    await expect(dueDate).toHaveValue(format(addDays(saved, 14), DE_DATE))
+
+    const earlier = subDays(saved, 30)
+    await invoiceDate.fill(format(earlier, ISO))
+    await invoiceDate.blur()
+    await expect(dueDate).toHaveValue(format(addDays(earlier, 14), DE_DATE))
+    await expect.poll(() => String(patches.at(-1)?.dueDate).slice(0, 10)).toBe(format(addDays(earlier, 14), ISO))
+
+    await dueDate.fill(format(addDays(earlier, 60), ISO))
+    await dueDate.blur()
+    const suggestion = format(addDays(earlier, 14), DE_DATE)
+    const apply = page.getByRole('button', {
+      name: deFinance.purchaseBills.form.applyPaymentTerm.replace('{{date}}', suggestion),
+    })
+    await expect(apply).toBeVisible()
+    await expect.poll(async () => Math.round((await apply.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await apply.scrollIntoViewIfNeeded()
+    await testInfo.attach('bill-draft-due-suggestion-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await apply.click()
+    await expect(dueDate).toHaveValue(suggestion)
+    await expect(apply).toBeHidden()
+    await expect.poll(() => String(patches.at(-1)?.dueDate).slice(0, 10)).toBe(format(addDays(earlier, 14), ISO))
     expect(errors.consoleErrors).toEqual([])
     expect(errors.failedResponses).toEqual([])
   })

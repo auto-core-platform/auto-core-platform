@@ -274,8 +274,11 @@ export class WorkshopKpiReportResponseDto {
   meta!: WorkshopKpiReportMetaDto;
   @ApiProperty({ type: WorkshopKpiReportRowDto })
   totals!: WorkshopKpiReportRowDto;
-  @ApiProperty({ type: WorkshopKpiPartsTurnoverDto })
-  parts_turnover!: WorkshopKpiPartsTurnoverDto;
+  @ApiPropertyOptional({
+    type: WorkshopKpiPartsTurnoverDto,
+    description: 'Omitted without stock.cost.read',
+  })
+  parts_turnover?: WorkshopKpiPartsTurnoverDto;
   @ApiProperty({ type: WorkshopKpiThroughputDto })
   throughput!: WorkshopKpiThroughputDto;
   @ApiProperty({

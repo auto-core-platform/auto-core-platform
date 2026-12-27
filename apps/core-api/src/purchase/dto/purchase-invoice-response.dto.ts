@@ -95,6 +95,12 @@ export class PurchaseInvoiceLineResponseDto {
   line_total!: string;
 
   @ApiProperty({
+    required: false,
+    description: 'Rounding to the total on the document; no VAT.',
+  })
+  is_rounding?: boolean;
+
+  @ApiProperty({
     type: String,
     required: false,
     example: '4',
@@ -209,6 +215,13 @@ export class PurchaseInvoiceRefDto {
 export class PurchaseInvoiceResponseDto {
   @ApiProperty()
   id!: string;
+
+  @ApiProperty({
+    type: 'integer',
+    required: false,
+    description: 'AUT-3259: send back as `expectedRevision` when saving.',
+  })
+  draft_revision?: number;
 
   @ApiProperty()
   vendor_id!: string;

@@ -780,9 +780,9 @@ describe('Inventory Valuation (e2e)', () => {
       kpiSite.id,
     );
 
-    expect(beforeReport.parts_turnover.issued_cost).toBe('0.00');
-    expect(beforeReport.parts_turnover.average_stock_value).toBe('200.00');
-    expect(beforeReport.parts_turnover.turnover).toBe('0.00');
+    expect(beforeReport.parts_turnover!.issued_cost).toBe('0.00');
+    expect(beforeReport.parts_turnover!.average_stock_value).toBe('200.00');
+    expect(beforeReport.parts_turnover!.turnover).toBe('0.00');
 
     // After: backfill + outbound stamping on consumption (cost_basis = 20.0000)
     await runInTenantContext(() => valuationService.backfillTenant(tenantId));
@@ -815,9 +815,9 @@ describe('Inventory Valuation (e2e)', () => {
     );
 
     // Explicit asserted delta: issued_cost 0.00 -> 80.00, avg stock value 200.00 -> 160.00 ((200 + 120) / 2), turnover 0.00 -> 0.50
-    expect(afterReport.parts_turnover.issued_cost).toBe('80.00');
-    expect(afterReport.parts_turnover.average_stock_value).toBe('160.00');
-    expect(afterReport.parts_turnover.turnover).toBe('0.50');
+    expect(afterReport.parts_turnover!.issued_cost).toBe('80.00');
+    expect(afterReport.parts_turnover!.average_stock_value).toBe('160.00');
+    expect(afterReport.parts_turnover!.turnover).toBe('0.50');
     expect(legacyReceipt.id).toBeTruthy();
   });
 
