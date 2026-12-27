@@ -673,6 +673,30 @@
           "sendAndFinish": "Senden und abschließen",
           "finishWithout": "Ohne Senden abschließen"
         }
+      },
+      "vehicleFile": {
+        "toggle": "Technik & Historie",
+        "engineCode": "Motorcode",
+        "firstRegistration": "Erstzulassung",
+        "fuel": "Kraftstoff",
+        "power": "Leistung",
+        "visits": "Letzte Besuche",
+        "noVisits": "Keine früheren Besuche",
+        "noWork": "Keine Arbeiten erfasst",
+        "loading": "Wird geladen …",
+        "loadFailed": "Laden fehlgeschlagen",
+        "retry": "Erneut laden",
+        "fuelTypes": {
+          "PETROL": "Benzin",
+          "DIESEL": "Diesel",
+          "ELECTRIC": "Elektro",
+          "HYBRID": "Hybrid",
+          "PHEV": "Plug-in-Hybrid",
+          "HYDROGEN": "Wasserstoff",
+          "LPG": "Autogas"
+        },
+        "notices": "Hinweise",
+        "noticesFailed": "Hinweise nicht geladen"
       }
     }
   },
