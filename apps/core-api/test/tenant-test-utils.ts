@@ -160,6 +160,33 @@ export async function createMemberBearer(
   })}`;
 }
 
+/** `createMemberBearer` for a member who works on `siteId` (membership and active site). */
+export async function createSiteMemberBearer(
+  prisma: PrismaService,
+  authService: TestTokenFactory,
+  tenant: TestTenantResult,
+  role: TenantMemberRole,
+  siteId: string,
+): Promise<string> {
+  const bearer = await createMemberBearer(prisma, authService, tenant, role);
+  const member = await prisma.user.update({
+    where: {
+      firebaseUid: `e2e-${role.toLowerCase()}-${tenant.tenantId}`,
+    },
+    data: { active_site_id: siteId },
+    select: { id: true },
+  });
+  await createTenantAwarePrisma(prisma, tenant.tenantId).siteMembership.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      user_id: member.id,
+      site_id: siteId,
+      is_active: true,
+    },
+  });
+  return bearer;
+}
+
 export async function seedTestEmployee(
   prisma: PrismaService,
   params: {
