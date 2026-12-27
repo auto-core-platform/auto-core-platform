@@ -3110,12 +3110,17 @@
         "fit_year_to": "Model year to",
         "fixed_price_net": "Fixed net price",
         "category_id": "Category",
-        "labor_price_group_code": "Labor price group"
+        "labor_price_group_code": "Labor price group",
+        "bill_to_external_id": "Bill-to",
+        "contact": "Contact"
       },
       "values": {
         "type": {
           "PRIVATE": "Private",
-          "COMPANY": "Company"
+          "COMPANY": "Company",
+          "LABOR": "Labor",
+          "PART": "Part",
+          "TEXT": "Text"
         },
         "payment_mode": {
           "IMMEDIATE": "Immediately",

@@ -274,6 +274,7 @@ export class ImportService {
       tenantId,
       {
         entity_type: job.entity_type,
+        source_system: job.source_system,
         options: job.options,
         showChanges: job.status === ImportJobStatus.DRY_RUN_DONE,
       },

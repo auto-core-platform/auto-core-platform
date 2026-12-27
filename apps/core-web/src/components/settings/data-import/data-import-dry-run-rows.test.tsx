@@ -11,6 +11,7 @@ import deSettings from '../../../../../../locales/de/settings.json'
 
 import type { SameCustomerChoice } from './data-import-email-match'
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
+import type { ImportEntityTypeUi } from './import-field-labels'
 
 const de = deSettings.dataImport.dryRun.emailMatch
 
@@ -360,5 +361,66 @@ describe('DataImportDryRunRows readable records (AUT-3482)', () => {
     expect(prices).toContain('EK € 10,00 → € 12,50')
     expect(prices).toContain('VK € 125.000,00')
     expect(screen.queryByTestId('dry-run-changes-1')).toBeNull()
+  })
+})
+
+describe('DataImportDryRunRows read values of other types (AUT-3482 review)', () => {
+  function readValues(entityType: ImportEntityTypeUi, normalized: Record<string, unknown>) {
+    render(
+      <DataImportDryRunRows
+        rows={[row(1, normalized)]}
+        isLoading={false}
+        entityType={entityType}
+        thresholdPercent={10}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Zeile 1|Row 1/ }))
+    return screen.getByTestId('dry-run-values-1').textContent!.replace(/\u00a0/g, ' ')
+  }
+
+  it.each([
+    ['PART', { sku: 'S1', brand_id: 17, revenue_group_id: 4 }, ['17', 'Erlösgruppe']],
+    ['LABOR_OPERATION', { code: 'A1', category_id: 'uuid-1', category_name: 'Bremsen' }, ['uuid-1']],
+  ] as const)('WHEN a %s row carries internal ids THEN they are not shown', (type, normalized, hidden) => {
+    const text = readValues(type, normalized)
+    for (const value of hidden) expect(text).not.toContain(value)
+  })
+
+  it.each([
+    ['VEHICLE_STOCK_OPENING', { purchase_price: '12500.00' }, '€ 12.500,00'],
+    ['LEGACY_OPEN_ITEM', { original_amount: '1200.50' }, '€ 1.200,50'],
+    ['CUSTOMER', { quantity: '4.000' }, 'Menge4'],
+    ['CUSTOMER', { name: '1987-43-2123' }, '1987-43-2123'],
+  ] as const)('WHEN a %s row sends %j THEN it reads %s', (type, normalized, expected) => {
+    expect(readValues(type, normalized)).toContain(expected)
+    expect(document.body.textContent).not.toContain('4.000')
+  })
+
+  it.each([
+    [
+      'de',
+      'TYRE_SET',
+      { season: 'WINTER', rim_type: 'ALLOY', status: 'IN_STORAGE' },
+      ['Winter', 'Alufelge', 'Eingelagert'],
+    ],
+    ['en', 'TYRE_SET', { season: 'WINTER', rim_type: 'ALLOY', status: 'IN_STORAGE' }, ['Winter', 'Alloy', 'In Storage']],
+    [
+      'de',
+      'VEHICLE_STOCK_OPENING',
+      { inventory_role: 'USED', tax_basis: 'DEALER_MARGIN' },
+      ['Gebrauchtwagen', 'Händler, Differenzbesteuerung'],
+    ],
+    ['en', 'VEHICLE_STOCK_OPENING', { inventory_role: 'USED' }, ['Used']],
+    ['de', 'VEHICLE_STOCK_OPENING_COST', { cost_category: 'PAINT' }, ['Lackierer']],
+    ['de', 'LEGACY_OPEN_ITEM', { doc_type: 'CREDIT_MEMO' }, ['Gutschrift']],
+  ] as const)('WHEN a %s row of %s carries codes THEN they read as words', async (language, type, normalized, words) => {
+    await changeUiLanguage(language)
+    const text = readValues(type, normalized)
+    for (const word of words) expect(text).toContain(word)
+    for (const code of Object.values(normalized)) expect(text).not.toContain(code)
+    await changeUiLanguage('de')
   })
 })

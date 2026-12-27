@@ -3110,12 +3110,17 @@
         "fit_year_to": "Baujahr bis",
         "fixed_price_net": "Festpreis netto",
         "category_id": "Kategorie",
-        "labor_price_group_code": "Stundensatzgruppe"
+        "labor_price_group_code": "Stundensatzgruppe",
+        "bill_to_external_id": "Rechnungsempfänger",
+        "contact": "Ansprechpartner"
       },
       "values": {
         "type": {
           "PRIVATE": "Privat",
-          "COMPANY": "Firma"
+          "COMPANY": "Firma",
+          "LABOR": "Arbeit",
+          "PART": "Teil",
+          "TEXT": "Text"
         },
         "payment_mode": {
           "IMMEDIATE": "Sofort",

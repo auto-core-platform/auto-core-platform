@@ -3,7 +3,12 @@ import type { TFunction } from "i18next";
 import type { ImportJobRow } from "@/api/imports";
 import { formatImportFieldLabel } from "@/lib/i18n/enum-labels";
 import { i18n } from "@/lib/i18n";
-import { formatCurrency, formatIsoDateOnly, formatNumber } from "@/lib/format";
+import {
+  formatCurrency,
+  formatIsoDateOnly,
+  formatNumber,
+  formatQuantity,
+} from "@/lib/format";
 
 import type { ImportEntityTypeUi } from "./import-field-labels";
 
@@ -23,7 +28,43 @@ const MONEY_FIELDS = new Set([
   "line_value",
   "purchase_price",
   "amount",
+  "original_amount",
+  "remaining_amount",
 ]);
+
+/** The planners send these as decimal strings ("4.000"). */
+const QUANTITY_FIELDS = new Set(["quantity", "existing_quantity", "delta"]);
+
+/** Internal ids: the names behind them show in the changes of an update row. */
+const ID_FIELDS = new Set(["brand_id", "revenue_group_id", "category_id"]);
+
+/** Where the label of a code value lives, per field; the first existing key wins. */
+const CODE_LABEL_KEYS: Record<string, string[]> = {
+  type: [
+    "settings:dataImport.dryRun.values.type",
+    "enums:vehicleNoticeType",
+  ],
+  salutation: ["settings:dataImport.dryRun.values.salutation"],
+  block_level: ["settings:dataImport.dryRun.values.block_level"],
+  payment_mode: ["settings:dataImport.dryRun.values.payment_mode"],
+  status: ["settings:dataImport.dryRun.values.status", "enums:status"],
+  season: ["enums:status"],
+  rim_type: ["inventory:tyreStorage.detail.rimType"],
+  inventory_role: ["settings:dataImport.dryRun.vehicleStock.roles"],
+  tax_basis: ["settings:dataImport.dryRun.vehicleStock.bases"],
+  cost_category: ["vehicleStock:stockDetail.cost.categories"],
+  doc_type: [
+    "finance:legacyOpenItems.docType",
+    "enums:legacyDocumentType",
+  ],
+};
+
+function codeLabel(field: string, value: string): string {
+  const key = (CODE_LABEL_KEYS[field] ?? [])
+    .map((prefix) => `${prefix}.${value}`)
+    .find((candidate) => i18n.exists(candidate));
+  return key ? (i18n.t as (key: string) => string)(key) : value;
+}
 
 /** Columns whose label differs from the wizard's field key. */
 const WIZARD_LABEL_KEYS: Record<string, string> = {
@@ -56,6 +97,7 @@ export function formatImportValue(
   t: TFunction<"settings">,
   field: string,
   value: RowValue,
+  currency?: unknown,
 ): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") {
@@ -63,15 +105,18 @@ export function formatImportValue(
       ? t("dataImport.dryRun.record.yes")
       : t("dataImport.dryRun.record.no");
   }
+  if (MONEY_FIELDS.has(field)) {
+    return formatCurrency(
+      value,
+      typeof currency === "string" && currency ? currency : undefined,
+    );
+  }
+  if (QUANTITY_FIELDS.has(field)) return formatQuantity(value);
   if (typeof value === "number") {
-    if (MONEY_FIELDS.has(field)) return formatCurrency(value);
     return field.includes("year") ? String(value) : formatNumber(value);
   }
-  if (/^\d{4}-\d{2}-\d{2}/.test(value)) return formatIsoDateOnly(value);
-  const code = `dataImport.dryRun.values.${field}.${value}`;
-  return i18n.exists(code, { ns: "settings" })
-    ? t(code as "dataImport.dryRun.values.type.PRIVATE")
-    : value;
+  if (/^\d{4}-\d{2}-\d{2}($|T)/.test(value)) return formatIsoDateOnly(value);
+  return codeLabel(field, value);
 }
 
 export type ImportReadValue = { field: string; label: string; text: string };
@@ -95,10 +140,16 @@ export function importReadValues(
     ),
   ];
   return entries.flatMap(([field, value]) => {
-    if (!isScalar(value) || value === "") return [];
+    if (!isScalar(value) || value === "" || ID_FIELDS.has(field)) return [];
     const label = importValueLabel(t, entityType, field);
     return label
-      ? [{ field, label, text: formatImportValue(t, field, value) }]
+      ? [
+          {
+            field,
+            label,
+            text: formatImportValue(t, field, value, normalized.currency),
+          },
+        ]
       : [];
   });
 }

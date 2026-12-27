@@ -24,6 +24,7 @@ function mockPrisma(records: Record<string, object[]>) {
     'brand',
     'revenueGroup',
     'laborCategory',
+    'externalIdMapping',
   ];
   return Object.fromEntries(
     models.map((model) => [
@@ -52,7 +53,12 @@ async function preview(
   const previews = await buildImportRowPreviews(
     prisma,
     TENANT,
-    { entity_type: entityType, options, showChanges },
+    {
+      entity_type: entityType,
+      source_system: 'legacy',
+      options,
+      showChanges,
+    },
     [planned],
   );
   return { prisma, ...previews.get(1)! };
@@ -251,9 +257,104 @@ describe('buildImportRowPreviews', () => {
   it('WHEN an opening stock row updates a bin THEN the old quantity is shown', async () => {
     const result = await preview(
       ImportEntityType.STOCK_OPENING_BALANCE,
-      row(ImportRowAction.UPDATE, { quantity: 5, existing_quantity: 2 }),
+      row(ImportRowAction.UPDATE, {
+        quantity: '10.000',
+        existing_quantity: '4.000',
+      }),
     );
 
-    expect(result.changes).toEqual([{ field: 'quantity', old: 2, new: 5 }]);
+    expect(result.changes).toEqual([
+      { field: 'quantity', old: '4.000', new: '10.000' },
+    ]);
+  });
+
+  it('WHEN only the deposit of a part differs THEN the deposit fields are listed', async () => {
+    const planned = row(ImportRowAction.UPDATE, {
+      name: 'Starter',
+      unit: 'Stk',
+      core_charge_net: 40,
+      is_core_part: true,
+    });
+    const records = {
+      catalogItem: [
+        { id: 'e1', name: 'Starter', unit: 'Stk', specs: { weight: 1 } },
+      ],
+    };
+
+    const written = await preview(ImportEntityType.PART, planned, records);
+    expect(written.changes).toEqual([
+      { field: 'core_charge_net', old: 0, new: 40 },
+      { field: 'is_core_part', old: false, new: true },
+    ]);
+
+    const kept = await preview(
+      ImportEntityType.PART,
+      planned,
+      {
+        catalogItem: [
+          {
+            id: 'e1',
+            name: 'Starter',
+            unit: 'Stk',
+            specs: { is_core_part: true, core_charge_net: 25 },
+          },
+        ],
+      },
+      { fill_empty_only: true },
+    );
+    expect(kept.changes).toEqual([]);
+  });
+
+  it('WHEN a customer update moves price group and bill-to THEN both are listed', async () => {
+    const result = await preview(
+      ImportEntityType.CUSTOMER,
+      row(ImportRowAction.UPDATE, {
+        labor_price_group_code: 'B',
+        bill_to_external_id: 'K9',
+      }),
+      {
+        customer: [
+          {
+            id: 'e1',
+            labor_price_group_id: 'g-a',
+            default_bill_to_customer_id: null,
+          },
+        ],
+        laborPriceGroup: [
+          { id: 'g-a', code: 'A' },
+          { id: 'g-b', code: 'B' },
+        ],
+      },
+    );
+
+    expect(result.changes).toEqual([
+      { field: 'labor_price_group_code', old: 'A', new: 'B' },
+      { field: 'bill_to_external_id', old: null, new: 'K9' },
+    ]);
+  });
+
+  it('WHEN a supplier update changes brands and contact THEN both are listed', async () => {
+    const result = await preview(
+      ImportEntityType.VENDOR,
+      row(ImportRowAction.UPDATE, {
+        brand_ids: [2],
+        contact: { name: 'Max', phone: '2' },
+      }),
+      {
+        vendor: [
+          {
+            id: 'e1',
+            supportedBrands: [{ id: 1, name: 'Alt' }],
+            contacts: [{ name: 'Max', phone: '1' }],
+          },
+        ],
+        brand: [{ id: 2, name: 'Neu' }],
+      },
+    );
+
+    expect(result.changes).toEqual([
+      { field: 'supported_brands', old: 'Alt', new: 'Neu' },
+      { field: 'contact', old: 'Max, 1', new: 'Max, 2' },
+    ]);
   });
 });

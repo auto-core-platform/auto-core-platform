@@ -6,8 +6,10 @@ import {
 } from './customer-import.apply.js';
 import { mergeCustomFieldValuesForUpdate } from './import-custom-fields.util.js';
 import { isSameImportUnit } from './import-german-values.js';
+import { relationChanges } from './import-row-preview-relations.js';
 import { assignImportUpdateFields } from './import-update-data.util.js';
 import type { ImportJobOptions } from './import.types.js';
+import { buildCoreSpecs } from './part-import.apply.js';
 import { buildVehicleUpdateData } from './vehicle-import-apply.row.js';
 
 export type ImportRowPreviewValue = string | number | boolean | null;
@@ -28,6 +30,12 @@ export type PreviewRow = {
   action: ImportRowAction;
   entity_id: string | null;
   normalized: Record<string, unknown> | null;
+};
+
+type PreviewJob = {
+  entity_type: ImportEntityType;
+  source_system: string;
+  options: ImportJobOptions;
 };
 
 type Stored = Record<string, unknown> & { id: string | number };
@@ -290,6 +298,29 @@ const PART_FIELDS = [
   'revenue_group_id',
 ];
 
+/** Deposit fields live in `specs`; apply's own builder decides whether they are written. */
+function coreChanges(
+  stored: Stored,
+  normalized: Record<string, unknown>,
+  options: ImportJobOptions,
+): ImportRowChange[] {
+  const specs = buildCoreSpecs(
+    stored.specs as Parameters<typeof buildCoreSpecs>[0],
+    normalized,
+    options.fill_empty_only === true,
+  ) as Record<string, unknown> | undefined;
+  if (!specs) return [];
+  const before = {
+    is_core_part: false,
+    core_charge_net: 0,
+    ...(stored.specs as Record<string, unknown> | null),
+  };
+  return diff(before, {
+    core_charge_net: specs.core_charge_net,
+    is_core_part: specs.is_core_part,
+  });
+}
+
 const planPart: Planner = (stored, normalized, options) => {
   const writes = plannedWrites(stored, normalized, PART_FIELDS, options);
   if (
@@ -298,7 +329,7 @@ const planPart: Planner = (stored, normalized, options) => {
   ) {
     delete writes.unit;
   }
-  return diff(stored, writes);
+  return [...diff(stored, writes), ...coreChanges(stored, normalized, options)];
 };
 
 const LABOR_FIELDS = [
@@ -395,7 +426,11 @@ const CHANGE_SOURCES: Partial<Record<ImportEntityType, ChangeSource>> = {
     plan: planVehicle,
   },
   [ImportEntityType.VENDOR]: {
-    load: (prisma, where) => prisma.vendor.findMany({ where }),
+    load: (prisma, where) =>
+      prisma.vendor.findMany({
+        where,
+        include: { supportedBrands: { select: { id: true, name: true } } },
+      }),
     plan: planVendor,
   },
   [ImportEntityType.PART]: {
@@ -460,12 +495,13 @@ function changesFromRow(
 async function updateChanges(
   prisma: PrismaService,
   tenantId: string,
-  entityType: ImportEntityType,
-  options: ImportJobOptions,
+  job: PreviewJob,
   rows: PreviewRow[],
 ): Promise<Map<number, ImportRowChange[]>> {
+  const { entity_type: entityType, options } = job;
   const updates = rows.filter(
-    (row) => row.action === ImportRowAction.UPDATE && row.normalized,
+    (row): row is PreviewRow & { normalized: Record<string, unknown> } =>
+      row.action === ImportRowAction.UPDATE && row.normalized !== null,
   );
   const source = CHANGE_SOURCES[entityType];
   const ids = updates.flatMap((row) => (row.entity_id ? [row.entity_id] : []));
@@ -475,14 +511,20 @@ async function updateChanges(
           await source.load(prisma, { tenant_id: tenantId, id: { in: ids } }),
         )
       : new Map<string, Stored>();
+  const relations = await relationChanges(
+    { prisma, tenantId, sourceSystem: job.source_system, options },
+    entityType,
+    updates,
+    stored,
+  );
   return new Map(
     updates.map((row) => {
-      const normalized = row.normalized!;
+      const normalized = row.normalized;
       const record = stored.get(row.entity_id ?? '');
       const changes =
         changesFromRow(entityType, normalized) ??
         (source && record ? source.plan(record, normalized, options) : []);
-      return [row.row_no, changes];
+      return [row.row_no, [...changes, ...(relations.get(row.row_no) ?? [])]];
     }),
   );
 }
@@ -534,17 +576,13 @@ async function nameLinkedIds(
 export async function buildImportRowPreviews(
   prisma: PrismaService,
   tenantId: string,
-  job: {
-    entity_type: ImportEntityType;
-    options: ImportJobOptions;
-    showChanges: boolean;
-  },
+  job: PreviewJob & { showChanges: boolean },
   rows: PreviewRow[],
 ): Promise<Map<number, ImportRowPreview>> {
   const [linked, changes] = await Promise.all([
     loadLinked(prisma, tenantId, rows),
     job.showChanges
-      ? updateChanges(prisma, tenantId, job.entity_type, job.options, rows)
+      ? updateChanges(prisma, tenantId, job, rows)
       : new Map<number, ImportRowChange[]>(),
   ]);
   await nameLinkedIds(prisma, tenantId, [...changes.values()].flat());
