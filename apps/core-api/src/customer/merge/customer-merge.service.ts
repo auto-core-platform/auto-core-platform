@@ -101,7 +101,7 @@ async function countRecords(
     // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
     prisma.workshopOrder.count({ where: billable }),
     // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
-    prisma.salesOrder.count({ where }),
+    prisma.salesOrder.count({ where: billable }),
     prisma.invoice.count({ where }),
     prisma.legacyDocument.count({ where: billable }),
     prisma.tyreSet.count({ where }),

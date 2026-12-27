@@ -174,6 +174,20 @@ export class PurchaseOrderInvoiceRefDto {
   number!: string;
 }
 
+export class PurchaseOrderDeliverySiteDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  address_street!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  address_zip!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  address_city!: string | null;
+}
+
 export class PurchaseOrderResponseDto {
   @ApiProperty()
   id!: string;
@@ -249,6 +263,20 @@ export class PurchaseOrderResponseDto {
     description: 'Reason given when the order was cancelled.',
   })
   cancel_reason?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Remark to the supplier, printed on the PDF and e-mail.',
+  })
+  supplier_note?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => PurchaseOrderDeliverySiteDto,
+    nullable: true,
+    description: 'Ordering site (delivery address). Detail only.',
+  })
+  site?: PurchaseOrderDeliverySiteDto | null;
 }
 
 export class PurchaseOrderPaginatedResponseDto {

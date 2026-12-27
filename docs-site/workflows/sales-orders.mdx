@@ -15,6 +15,10 @@ Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLO
 
 Hat der Kunde einen **Teilerabatt (%)**, steht er auf jeder neuen Lagerzeile und bleibt je Zeile änderbar. **Rabatt auf alle Zeilen (%)** mit **Übernehmen** setzt denselben Wert auf alle Zeilen. Wechseln Sie im neuen Auftrag den Kunden, fragt **Rabatte anpassen?** nach **Anpassen** oder **Behalten**. Gespeicherte Aufträge ändern sich nicht, wenn sich der Rabatt am Kunden ändert. Passt eine Regel der Teilepreisgruppe, gilt sie statt des Kundenrabatts.
 
+## Rechnung an jemand anderen
+
+Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn unter **Rechnung an**; **Empfänger ändern** (auch über Strg+K) geht, solange es keine Rechnung gibt. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
+
 ## Arbeit ohne Fahrzeug
 
 Ein Werkstattauftrag braucht immer ein Fahrzeug. Für Arbeit an einem losen Teil, etwa Rad, Motor oder Anhängerteil, nutzen Sie einen Kundenauftrag und lassen **Fahrzeug (optional)** leer.
@@ -30,7 +34,7 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
     **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist.
   </Step>
   <Step title="Entwurf bearbeiten">
-    Detail zeigt Kundenkarte und Positionen. Bei komplexen Belegen greift Auto-Speichern. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
+    Detail zeigt Kundenkarte und Positionen. Bei komplexen Belegen greift Auto-Speichern. Der Papierkorb entfernt eine Position sofort, **Rückgängig** in der Meldung holt sie für einige Sekunden zurück. Bei kommissionierten Teilen fragt die Seite vorher, weil sie ins Fach zurückgehen. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
   </Step>
   <Step title="Rechnungsentwurf anlegen">
     Oben rechts **Rechnung erstellen**, dann bestätigen. Aus **ENTWURF** wird der Kundenauftrag bestätigt und ein verknüpfter Entwurf erzeugt. Aus späteren Status entsteht der verknüpfte Entwurf ohne Ausstellung. Der Entwurfs-Editor öffnet unter `/sales/invoices/:id/edit`.
@@ -47,6 +51,16 @@ Ein gesetztes [Fiskalsperrdatum](/settings/finance) blockiert rückdatierte Rech
 Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 
 Die Spalte **Kommissioniert** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
+
+## Belege drucken
+
+Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
+
+- **Kommissionierschein**: Lagerplatz, Teil, Menge und Scanner-Code, sortiert nach Lagerplatz.
+- **Lieferschein**: ohne Preise.
+- **Auftragsbestätigung**: mit Preisen und Summen.
+
+Interne Notizen stehen auf keinem dieser Belege. Ein stornierter Auftrag lässt sich nicht drucken. Sobald es eine Rechnung gibt, auch als Entwurf, entfällt der Kommissionierschein. Das Drucken bucht nichts.
 
 ## Anzahlung verlangen
 

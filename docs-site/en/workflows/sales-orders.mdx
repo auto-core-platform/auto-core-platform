@@ -15,6 +15,10 @@ Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, 
 
 If the customer has a **Parts discount (%)**, every new stock line gets it and it stays editable per line. **Discount on all lines (%)** with **Apply** puts the same value on all lines. When you change the customer on a new order, **Adjust discounts?** asks you to **Adjust** or **Keep**. Stored orders do not change when the customer's discount changes. A matching rule of the parts price group applies instead of the customer discount.
 
+## Invoicing someone else
+
+If the car or the customer has a different bill-to stored (leasing company, firm), a new sales order takes it over like a workshop order does. The detail page shows it under **Bill to**; **Change recipient** (also via Ctrl+K) works until there is an invoice. Payment terms, blocks and the credit limit apply to the recipient. The invoice draft also shows **for** with the name of the ordering customer.
+
 ## Work without a vehicle
 
 A workshop order always needs a vehicle. For work on a loose part, such as a wheel, an engine or a trailer part, use a sales order and leave **Vehicle (optional)** empty.
@@ -30,7 +34,7 @@ A sales order has no mechanic planning and no time tracking. The import of open 
     **+ New order** opens `/sales-orders/new`. Search the customer. Add at least one line from inventory (description, qty, unit price, tax). Save fails with **Please add at least one item** if the grid is empty.
   </Step>
   <Step title="Work the draft">
-    Detail shows customer card and lines. Auto-save applies on complex documents. You cannot edit after **INVOICED**.
+    Detail shows customer card and lines. Auto-save applies on complex documents. The bin icon removes a line at once; **Undo** in the message brings it back for a few seconds. For picked parts the page asks first, because they go back to their bin. You cannot edit after **INVOICED**.
   </Step>
   <Step title="Create the invoice draft">
     Top-right **Create Invoice**, then confirm. From **DRAFT**, this confirms the sales order and creates a linked draft. From later statuses, it creates the linked draft without issuing it. The draft editor opens at `/sales/invoices/:id/edit`.
@@ -47,6 +51,16 @@ A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Sto
 Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
 The **Picked** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
+
+## Printing documents
+
+On the order, **Print** (also in Ctrl+K) offers three PDFs:
+
+- **Pick list**: bin, part, quantity and scanner code, sorted by bin.
+- **Delivery note**: without prices.
+- **Order confirmation**: with prices and totals.
+
+None of them shows the internal notes. A cancelled order cannot be printed. Once an invoice exists, a draft included, there is no pick list. Printing books nothing.
 
 ## Requesting a down payment
 

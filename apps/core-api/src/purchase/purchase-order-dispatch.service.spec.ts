@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { PurchaseOrderStatus } from '@prisma/client';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
+import { buildPurchaseOrderEmail } from './purchase-order-document.data.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 const orderRow = {
   id: 'po-1',
@@ -46,7 +48,15 @@ function build(overrides: { order?: unknown } = {}) {
   const updateMany = jest
     .fn<(args: unknown) => Promise<{ count: number }>>()
     .mockResolvedValue({ count: 1 });
+  const findUser = jest
+    .fn<(args: unknown) => Promise<unknown>>()
+    .mockResolvedValue({
+      email: 'eva@autohaus.example',
+      firstName: 'Eva',
+      lastName: 'Teile',
+    });
   const prisma = {
+    user: { findFirst: findUser },
     purchaseOrder: { findFirst, updateMany },
     vendorArticle: {
       findMany: jest
@@ -301,6 +311,65 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     purchase.markAsSent.mockRejectedValueOnce(new Error('db gone'));
     await expect(service.send('po-1', {})).rejects.toThrow('db gone');
     expect(prisma.purchaseOrder.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  const grazRow = {
+    ...orderRow,
+    supplier_note: 'bitte vor 10 Uhr',
+    site: {
+      ...orderRow.site,
+      name: 'Graz',
+      address_street: 'Annenstraße 2',
+      address_zip: '8020',
+      address_city: 'Graz',
+    },
+  };
+
+  const asUser = <T>(run: () => Promise<T>) =>
+    TenantContextStorage.run(() => {
+      TenantContextStorage.setUser({ userId: 'u1', tenantId: 't1' } as never);
+      return run();
+    });
+
+  it('e-mails the site as delivery address with the remark and the signed-in contact (AUT-3299)', async () => {
+    const { service, send, prisma, render } = build({ order: grazRow });
+    await asUser(() => service.send('po-1', {}));
+    const [[mail]] = send.mock.calls;
+    const { text } = mail as { text: string };
+    expect(text).toContain('Lieferadresse: Graz, Annenstraße 2, 8020 Graz');
+    expect(text).toContain('Bemerkung: bitte vor 10 Uhr');
+    expect(text).toContain('Ansprechpartner: Eva Teile, eva@autohaus.example');
+    expect(JSON.stringify(render.mock.calls)).toContain('Annenstraße 2');
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          firebaseUid: 'u1',
+          memberships: { some: { tenant_id: 't1' } },
+        },
+      }),
+    );
+  });
+
+  it('names delivery address and remark in a change mail, not in a cancellation (AUT-3299)', async () => {
+    const data = (await build({ order: grazRow }).service.renderPdf('po-1'))
+      .data;
+    expect(
+      buildPurchaseOrderEmail({ ...data, notice: 'change' }, 'de').text,
+    ).toContain('Lieferadresse: Graz, Annenstraße 2, 8020 Graz');
+    expect(
+      buildPurchaseOrderEmail({ ...data, notice: 'cancellation' }, 'de').text,
+    ).not.toContain('Lieferadresse');
+  });
+
+  it('never uses the company address as delivery address and omits empty remark and contact', async () => {
+    const { service, send } = build();
+    await service.send('po-1', { language: 'en' });
+    const [[mail]] = send.mock.calls;
+    const { text } = mail as { text: string };
+    expect(text).toContain('Delivery address: Site\n');
+    expect(text).not.toContain('1010 Wien');
+    expect(text).not.toContain('Remark:');
+    expect(text).not.toContain('Contact:');
   });
 
   it('AUT-3294: refuses to send a completed order with nothing to report', async () => {

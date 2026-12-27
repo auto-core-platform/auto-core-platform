@@ -98,7 +98,7 @@ function validateNewDiscount(
   return { type: discountType, value: decimalValue, changed: true };
 }
 
-function resolvePatchedDiscount(
+export function resolvePatchedDiscount(
   label: string,
   discountType: DiscountType | null | undefined,
   discountValue: Prisma.Decimal | number | string | null | undefined,

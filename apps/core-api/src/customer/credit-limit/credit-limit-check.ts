@@ -1,3 +1,7 @@
+import {
+  orderPayerOf,
+  orderPayerRecordOf,
+} from '../../invoices/payer/order-payer.js';
 import { ConflictException } from '@nestjs/common';
 import { AuditLogAction, Prisma, SalesOrderStatus } from '@prisma/client';
 import type { AuditService } from '../../audit/audit.service.js';
@@ -24,11 +28,15 @@ export async function loadSalesOrderCreditExcess(
     select: {
       items: true,
       customer_id: true,
+      bill_to_customer_id: true,
       customer: { select: { credit_limit: true } },
+      bill_to_customer: { select: { credit_limit: true } },
       loaner_fee_booking: { select: { fee_unit_price_cents: true } },
     },
   });
-  const limit = order.customer.credit_limit;
+  // AUT-3337: the limit of who pays.
+  const payerId = orderPayerOf(order).customerId;
+  const limit = orderPayerRecordOf(order).credit_limit;
   if (limit === null) return null;
 
   const document = salesOrderTotals(
@@ -37,13 +45,13 @@ export async function loadSalesOrderCreditExcess(
   ).totalGross;
   const used = await loadCreditUsedAmount(tx, {
     tenantId,
-    payerId: order.customer_id,
+    payerId,
     excludeSalesOrderId: salesOrderId,
   });
   if (used.plus(document).lte(limit)) return null;
 
   return {
-    payerId: order.customer_id,
+    payerId,
     amounts: {
       limit: limit.toFixed(2),
       used: used.toFixed(2),

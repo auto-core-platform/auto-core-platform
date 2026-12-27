@@ -562,6 +562,15 @@ export class CustomFieldsGdprService {
           },
         });
 
+        // AUT-3332: the delivery history stays, the address it went to does not.
+        await tx.invoiceDelivery.updateMany({
+          where: {
+            tenant_id: tenantId,
+            invoice: { tenant_id: tenantId, customer_id: customerId },
+          },
+          data: { recipient_email: null },
+        });
+
         await tx.customer.updateMany({
           where: { id: customerId, tenant_id: tenantId },
           data: withPhoneDigits({

@@ -1,22 +1,18 @@
 import { useActionAccess } from '@/features/actions/use-action-access'
-import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useUpdateWorkshopOrder } from '@/api/workshop'
-import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
-import { PayerBlockNotice } from '@/components/workshop/PayerBlockNotice'
-import { Button } from '@/components/ui/button'
-import { usePayerBlock } from '@/features/workshop/use-payer-block'
 import type { WorkshopOrder } from '@/api/types'
 import { createOrderBillToAction } from '@/features/actions/bill-to-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PayerMissingHint } from '@/components/workshop/OrderPayerChoice'
+import { PayerEditorForm } from '@/components/workshop/PayerEditorForm'
 import { payerMissingFields } from '@/features/workshop/order-payer'
 
 /** The order's payer when it differs from the customer: its id and display name, or null. */
@@ -51,32 +47,12 @@ function OrderBillToEditor({ order, value, onDone }: { order: WorkshopOrder; val
   const { t } = useTranslation('workshop')
   const updateOrder = useUpdateWorkshopOrder()
 
-  const payerBlock = usePayerBlock(order.id, order.customer_id ?? undefined)
-  const [refused, setRefused] = useState<Payer>(null)
-
-  const save = async (next: Payer, exception?: CustomerBlockOverridePayload) => {
-    try {
-      await updateOrder.mutateAsync({ id: order.id, billToCustomerId: next?.id ?? null, ...exception })
-      toast.success(t('orderParties.saved'))
-      onDone()
-    } catch (error: unknown) {
-      if (payerBlock.capture(error)) setRefused(next)
-      else toast.error(getErrorMessage(error, t('orderParties.saveFailed')))
-    }
-  }
-
-  const saveWithException = (event: FormEvent) => {
-    event.preventDefault()
-    void save(refused, payerBlock.override.payloadFor(true))
-  }
-
   return (
-    <form className='space-y-2' onSubmit={saveWithException}>
-    <BillToCustomerPicker
+    <PayerEditorForm
+      orderId={order.id}
+      customerId={order.customer_id ?? undefined}
       value={value}
-      excludeId={order.customer_id ?? undefined}
-      disabled={updateOrder.isPending}
-      onChange={(next) => void save(next)}
+      pending={updateOrder.isPending}
       labels={{
         none: t('orderParties.none'),
         search: t('orderParties.search'),
@@ -85,14 +61,14 @@ function OrderBillToEditor({ order, value, onDone }: { order: WorkshopOrder; val
         clear: t('orderParties.clear'),
         ariaLabel: t('orderParties.billTo'),
       }}
+      exceptionLabel={t('orderParties.saveException')}
+      onSave={async (next, exception) => {
+        await updateOrder.mutateAsync({ id: order.id, billToCustomerId: next?.id ?? null, ...exception })
+        toast.success(t('orderParties.saved'))
+        onDone()
+      }}
+      onError={(error) => toast.error(getErrorMessage(error, t('orderParties.saveFailed')))}
     />
-    <PayerBlockNotice block={payerBlock} offerPicker={false} />
-    {payerBlock.refusal && payerBlock.override.overrideEnabled && (
-      <Button type='submit' className='min-h-11' disabled={updateOrder.isPending}>
-        {t('orderParties.saveException')}
-      </Button>
-    )}
-    </form>
   )
 }
 

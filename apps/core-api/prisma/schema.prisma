@@ -347,6 +347,7 @@ model Tenant {
   eInvoiceStages EInvoiceStage[]
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
+  invoiceDeliveries  InvoiceDelivery[]
   eInvoiceArtifacts EInvoiceArtifact[]
   vehicleOrders                    VehicleOrder[]
   vehicleOrderOptions              VehicleOrderOption[]
@@ -385,6 +386,11 @@ model Tenant {
   customer_advances  CustomerAdvance[]
   bank_ignore_rules  BankIgnoreRule[]
   workshop_safety_defects WorkshopSafetyDefect[]
+  supplier_returns            SupplierReturn[]
+  supplier_return_lines       SupplierReturnLine[]
+  supplier_return_credits     SupplierReturnCredit[]
+  supplier_return_rules       SupplierReturnRule[]
+  supplier_return_sequences   SupplierReturnSequence[]
 
   @@map("tenants")
 }
@@ -2552,6 +2558,7 @@ model Brand {
   vehicleOrders            VehicleOrder[]
 
   parts_price_rules PartsPriceRule[]
+  return_rules SupplierReturnRule[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
@@ -3667,6 +3674,8 @@ model Vendor {
   claim_follow_up_days            Int?
   arrival_checks                  VehicleArrivalCheck[]        @relation("ArrivalCheckCarrier")
   transport_claims                VehicleTransportClaim[]
+  supplier_returns     SupplierReturn[]
+  return_rules         SupplierReturnRule[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -3720,6 +3729,8 @@ model PurchaseOrder {
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
   cancelled_at  DateTime?
   cancel_reason String?
+  /// AUT-3299: remark to the supplier, printed on the order PDF and e-mail.
+  supplier_note String?
   /// AUT-4579: name of an order type of the supplier setting (e.g. stock, urgent); the setting maps it to its code.
   order_type             String?
   back_order_allowed     Boolean             @default(true)
@@ -4208,6 +4219,7 @@ model Customer {
   workshop_orders            WorkshopOrder[]                   @relation("WorkshopOrderCustomer")
   approver_workshop_orders   WorkshopOrder[]                   @relation("WorkshopOrderApprover")
   bill_to_workshop_orders    WorkshopOrder[]                   @relation("WorkshopOrderBillTo")
+  bill_to_sales_orders       SalesOrder[]                      @relation("SalesOrderBillTo")
   cost_bearer_payers         CostBearerPayer[]
   vehicle_purchases          VehiclePurchase[]                 @relation("VehiclePurchaseSeller")
   vehicle_sales              VehicleSale[]
@@ -6342,6 +6354,9 @@ model SalesOrder {
   order_number_search String? @default(dbgenerated())
   customer_id  String
   customer     Customer @relation(fields: [customer_id], references: [id])
+  /// AUT-3337: invoice recipient when it is not the ordering customer (leasing company, firm).
+  bill_to_customer_id String?
+  bill_to_customer    Customer? @relation("SalesOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
   vehicle_id   String?
   vehicle      Vehicle? @relation(fields: [vehicle_id], references: [id])
 
@@ -6371,6 +6386,7 @@ model SalesOrder {
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, bill_to_customer_id])
   @@index([tenant_id, site_id, createdAt, id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
   @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")
@@ -6451,6 +6467,40 @@ model SalesOrderItemPick {
   @@index([sales_order_item_id])
   @@index([tenant_id, pick_location_id, catalog_item_id])
   @@map("sales_order_item_picks")
+}
+
+/// AUT-3332: how and when an issued invoice reached the customer (history and proof for dunning).
+model InvoiceDelivery {
+  id              String                 @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                 @relation(fields: [tenant_id], references: [id])
+  invoice_id      String
+  invoice         Invoice                @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id])
+  channel         InvoiceDeliveryChannel
+  state           InvoiceDeliveryState
+  /// E-mail only; cleared when the customer is erased.
+  recipient_email String?
+  /// The client's Idempotency-Key: a repeat of the same request never sends twice.
+  request_key     String
+  /// User who sent it or recorded the handover.
+  created_by      String?
+  createdAt       DateTime               @default(now())
+
+  /// At most one SENDING row per invoice: partial unique index `invoice_deliveries_one_sending_key` in migration SQL.
+  @@unique([tenant_id, invoice_id, request_key])
+  @@map("invoice_deliveries")
+}
+
+enum InvoiceDeliveryChannel {
+  EMAIL
+  HANDED_OVER
+}
+
+enum InvoiceDeliveryState {
+  SENDING
+  SENT
+  /// The provider did not answer: the e-mail may or may not have left.
+  UNCONFIRMED
 }
 
 enum InvoiceStatus {
@@ -6560,6 +6610,7 @@ model Invoice {
   eInvoiceDocument   EInvoiceDocument?
   dunningPositions DunningNoticePosition[]
   vehicle_deposits VehicleDeposit[]
+  deliveries       InvoiceDelivery[]
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
@@ -7047,6 +7098,8 @@ model VendorCreditNote {
   /// AUT-2925: the supplier paid this credit to the bank; nothing is left to offset. Cleared on undo.
   refunded_bank_transaction_id String?
   refunded_bank_transaction    BankTransaction? @relation(fields: [tenant_id, refunded_bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  return_credits SupplierReturnCredit[]
+
   @@index([tenant_id, refunded_bank_transaction_id])
 
   @@unique([tenant_id, id])
@@ -12265,4 +12318,159 @@ model BankIgnoreRule {
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, iban_fingerprint, is_credit])
   @@map("bank_ignore_rules")
+}
+
+/// AUT-3298: goods sent back to a supplier.
+enum SupplierReturnStatus {
+  OPEN
+  SENT
+  CLOSED
+  CANCELLED
+}
+
+enum SupplierReturnReason {
+  DAMAGED
+  WRONG_PART
+  SURPLUS
+  NOT_NEEDED
+  DEFECT
+}
+
+enum SupplierReturnSource {
+  GOODS_RECEIPT
+  STOCK
+  COUNTER_CANCELLATION
+  AFTER_INSTALLATION
+}
+
+model SupplierReturn {
+  id            String               @id @default(uuid())
+  tenant_id     String
+  tenant        Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id       String
+  return_number String
+  vendor_id     String
+  vendor        Vendor               @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id])
+  status        SupplierReturnStatus @default(OPEN)
+  source        SupplierReturnSource
+  /// Plain ids: the return stays when the order or job changes.
+  purchase_order_id   String?
+  purchase_receipt_id String?
+  workshop_order_id   String?
+  /// The supplier's approval number (Freigabenummer).
+  approval_number  String?
+  note             String?
+  sent_at          DateTime?
+  /// EMAIL, FILE, PORTAL or MANUAL.
+  sent_via         String?
+  portal_reference String?
+  /// Reservation of a running e-mail dispatch, so the supplier gets one e-mail only.
+  send_started_at  DateTime?
+  /// Last day to send it back, from the rule of supplier and brand.
+  return_deadline    DateTime? @db.Date
+  created_by_user_id String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  lines              SupplierReturnLine[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, return_number])
+  @@index([tenant_id, site_id, status, createdAt])
+  @@index([tenant_id, purchase_order_id])
+  @@map("supplier_returns")
+}
+
+model SupplierReturnLine {
+  id        String         @id @default(uuid())
+  tenant_id String
+  tenant    Tenant         @relation(fields: [tenant_id], references: [id])
+  return_id String
+  return    SupplierReturn @relation(fields: [tenant_id, return_id], references: [tenant_id, id], onDelete: Cascade)
+  /// Position in the return (0-based).
+  line_no   Int
+  catalog_item_id        String?
+  purchase_order_item_id String?
+  part_number            String?
+  description            String
+  reason                 SupplierReturnReason
+  quantity               Decimal  @db.Decimal(10, 3)
+  /// Set when the supplier approved; null while nothing is decided.
+  approved_quantity      Decimal? @db.Decimal(10, 3)
+  /// Net purchase price per unit; null when unknown.
+  unit_cost              Decimal? @db.Decimal(10, 2)
+  deduction_percent      Decimal  @default(0) @db.Decimal(5, 2)
+  /// The goods are held in the blocked location; false for goods that were never stocked.
+  stocked                Boolean  @default(false)
+  /// Bin the held goods came from; they go back there.
+  source_location_id     String?
+  /// Units kept open on the order line (redelivery); counted when the return is cancelled.
+  uncounted_quantity     Decimal  @default(0) @db.Decimal(10, 3)
+  /// Units that left with the shipment.
+  shipped_quantity       Decimal  @default(0) @db.Decimal(10, 3)
+  /// Units taken back into stock or scrapped, before or after the shipment.
+  restocked_quantity     Decimal  @default(0) @db.Decimal(10, 3)
+  scrapped_quantity      Decimal  @default(0) @db.Decimal(10, 3)
+  /// Of the two above, the units that had already been shipped.
+  refused_quantity       Decimal  @default(0) @db.Decimal(10, 3)
+  refusal_reason         String?
+  /// Settled without a credit note (e.g. replaced by the supplier).
+  closed_reason          String?
+  credits                SupplierReturnCredit[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, return_id])
+  @@index([tenant_id, catalog_item_id])
+  @@map("supplier_return_lines")
+}
+
+/// One line of a credit note, linked to one line of a return.
+model SupplierReturnCredit {
+  id                    String             @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant             @relation(fields: [tenant_id], references: [id])
+  return_line_id        String
+  return_line           SupplierReturnLine @relation(fields: [tenant_id, return_line_id], references: [tenant_id, id], onDelete: Cascade)
+  vendor_credit_note_id String
+  vendor_credit_note    VendorCreditNote   @relation(fields: [tenant_id, vendor_credit_note_id], references: [tenant_id, id], onDelete: Restrict)
+  quantity              Decimal            @db.Decimal(10, 3)
+  /// Net amounts.
+  expected_amount       Decimal            @db.Decimal(10, 2)
+  credited_amount       Decimal            @db.Decimal(10, 2)
+  difference_reason     String?
+  createdAt             DateTime           @default(now())
+
+  @@unique([tenant_id, return_line_id, vendor_credit_note_id])
+  @@index([tenant_id, vendor_credit_note_id])
+  @@map("supplier_return_credits")
+}
+
+/// Return days and usual deduction of a supplier and brand; `brand_id` null is the supplier's default.
+model SupplierReturnRule {
+  id                String   @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant   @relation(fields: [tenant_id], references: [id])
+  vendor_id         String
+  vendor            Vendor   @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: Cascade)
+  brand_id          Int?
+  brand             Brand?   @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Cascade)
+  return_days       Int?
+  deduction_percent Decimal  @default(0) @db.Decimal(5, 2)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, vendor_id, brand_id])
+  @@map("supplier_return_rules")
+}
+
+/// RS-YYYY-NNNN counter per tenant and year.
+model SupplierReturnSequence {
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  year      Int
+  current   Int    @default(0)
+
+  @@unique([tenant_id, year])
+  @@map("supplier_return_sequences")
 }

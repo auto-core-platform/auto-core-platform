@@ -1,4 +1,10 @@
-import { IsBoolean, IsOptional, IsString, ValidateIf } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -40,4 +46,17 @@ export class UpdatePurchaseOrderDto {
   @IsOptional()
   @IsBoolean()
   confirmDeliveryDate?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Remark to the supplier (DRAFT only); null or blank clears it.',
+    nullable: true,
+    type: String,
+    maxLength: 500,
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(500)
+  supplierNote?: string | null;
 }

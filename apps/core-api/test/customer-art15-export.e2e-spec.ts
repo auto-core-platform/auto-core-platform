@@ -383,6 +383,35 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     ]);
   });
 
+  it('WHEN an invoice was sent to a typed address THEN the export names the delivery and the address', async () => {
+    const invoice = await db.invoice.findFirstOrThrow({
+      where: { tenant_id: tenants[0].tenantId, customer_id: customerId },
+      select: { id: true, invoice_number: true },
+    });
+    await db.invoiceDelivery.create({
+      data: {
+        tenant_id: tenants[0].tenantId,
+        invoice_id: invoice.id,
+        channel: 'EMAIL',
+        state: 'SENT',
+        recipient_email: 'typed-once-4414@example.com',
+        request_key: crypto.randomUUID(),
+      },
+    });
+
+    const { body } = await art15(customerId).expect(200);
+
+    expect(body.invoice_deliveries).toEqual([
+      expect.objectContaining({
+        invoice: { invoice_number: invoice.invoice_number },
+        channel: 'EMAIL',
+        state: 'SENT',
+        recipient_email: 'typed-once-4414@example.com',
+        createdAt: expect.any(String),
+      }),
+    ]);
+  });
+
   it('WHEN the car sale has internal cost figures THEN the export leaves them out', async () => {
     const { text } = await art15(customerId).expect(200);
 
@@ -409,6 +438,7 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
       'vehicle_purchases',
       'vehicle_sales',
       'booking_requests',
+      'invoice_deliveries',
     ]) {
       expect(body[section]).toEqual([]);
     }

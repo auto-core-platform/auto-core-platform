@@ -4,6 +4,7 @@ import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
 import type { PurchaseOrder, PurchaseReceipt } from "./types";
+import type { components } from "./generated/openapi";
 import { fetchWithAuth } from "./client";
 import { counterPartKeys } from "./counter-part-keys";
 import { normalizePurchaseOrderDecimals } from "./purchase-order-decimals";
@@ -234,6 +235,26 @@ export function useUpdatePODeliveryDate() {
   });
 }
 
+/** AUT-3299: saves (or clears with `null`) the remark to the supplier on a draft order. */
+export function useUpdatePurchaseOrderNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "update-supplier-note"],
+    mutationFn: async ({ id, supplierNote }: { id: string; supplierNote: string | null }) => {
+      const res = await fetchWithAuth(`${PO_API}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ supplierNote }),
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.noteFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, { id }) => queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) }),
+  });
+}
+
 export function usePurchaseOrderReceipts(orderId: string | undefined) {
   return useQuery<PurchaseReceipt[]>({
     queryKey: purchaseOrderKeys.receipts(orderId ?? ""),
@@ -317,6 +338,8 @@ export function useReceiveGoods() {
       note,
       confirmDuplicateDeliveryNote,
       idempotencyKey,
+      complaints,
+      wrongParts,
     }: {
       orderId: string;
       /** One per opened receive dialog: the server books it once (AUT-3289). */
@@ -333,6 +356,8 @@ export function useReceiveGoods() {
       receivedOn?: string;
       note?: string;
       confirmDuplicateDeliveryNote?: boolean;
+      complaints?: components["schemas"]["ReceiptComplaintDto"][];
+      wrongParts?: components["schemas"]["WrongPartDto"][];
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
         method: "POST",
@@ -347,6 +372,8 @@ export function useReceiveGoods() {
           receivedOn,
           note,
           confirmDuplicateDeliveryNote,
+          complaints,
+          wrongParts,
         }),
       });
       if (!res.ok) {

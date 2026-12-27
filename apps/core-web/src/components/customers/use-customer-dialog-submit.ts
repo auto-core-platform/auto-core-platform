@@ -16,6 +16,7 @@ type Options = {
     customer?: Customer
     /** List create: "Anlegen und öffnen" is the Enter default next to "Anlegen". */
     withOpen?: boolean
+    onCreated?: (customer: Customer) => void
     fieldNames: readonly string[]
     setError: UseFormSetError<Partial<Customer>>
     /** Closes the dialog and clears the form. */
@@ -26,7 +27,7 @@ type Options = {
 export type CustomerSubmitMode = 'create' | 'open'
 
 /** Submit flow of the customer dialog: edit and both create buttons wait for the server; a refusal keeps the dialog and all input. */
-export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setError, finish }: Options) {
+export function useCustomerDialogSubmit({ customer, withOpen, onCreated, fieldNames, setError, finish }: Options) {
     const { t } = useTranslation('customers')
     const navigate = useNavigate()
     const createMutation = useCreateCustomer()
@@ -44,6 +45,11 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
             return
         }
         const created = await createMutation.mutateAsync(payload)
+        if (onCreated) {
+            toast.success(t('dialog.created'))
+            onCreated(created)
+            return
+        }
         if (openAfter) {
             toast.success(t('dialog.created'))
             return created.id
