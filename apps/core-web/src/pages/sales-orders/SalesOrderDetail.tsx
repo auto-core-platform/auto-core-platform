@@ -47,12 +47,13 @@ import {
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
 } from '@/features/actions/sales-order-row-actions'
-import { canUpdateSalesOrder, isSalesOrderIssued } from '@/features/actions/action-role-predicates'
+import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
+import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 import { useSalesOrderPickHandler } from './use-sales-order-pick-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
@@ -137,18 +138,6 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
       className="max-sm:min-h-11"
     />
   )
-}
-
-/** Line actions of the read-only lines: picking stays open with an invoice draft, until it is issued. */
-function useSalesOrderLinePickHandlers(order: SalesOrder) {
-  const access = useAccess()
-  const releasePicks = useSalesOrderReleasePicksHandler()
-  const pickLine = useSalesOrderPickHandler()
-  const canRelease = order.status !== 'INVOICED' && order.status !== 'CANCELLED' && canUpdateSalesOrder(access)
-  return {
-    onReleaseLine: canRelease ? (itemId: string) => releasePicks(order.id, itemId) : undefined,
-    onPickLine: canRelease && !isSalesOrderIssued(order) ? (itemId: string) => pickLine(order.id, itemId) : undefined,
-  }
 }
 
 function SalesOrderItemsWithPicking({
