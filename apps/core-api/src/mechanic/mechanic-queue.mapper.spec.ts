@@ -10,6 +10,7 @@ import {
   ACTIVE_OR_BLOCKED_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
+  putActiveSiteFirst,
   mapToMechanicTaskDetail,
   sortMechanicQueueItems,
 } from './mechanic-queue.mapper.js';
@@ -87,6 +88,7 @@ describe('mechanic-queue.mapper', () => {
       taskStatus: WorkshopTaskStatus.NOT_STARTED,
       orderId: 'order-1',
       orderNumber: 'WO-101',
+      siteName: null,
       reportedComplaint: 'Squeaking sound',
       vehicle: {
         id: 'v-1',
@@ -200,6 +202,7 @@ describe('mechanic-queue.mapper', () => {
       mechanicNotes: 'Done oil filter replacement',
       orderId: 'order-1',
       orderNumber: 'WO-102',
+      siteName: null,
       reportedComplaint: 'Routine maintenance',
       odometer: 45000,
       vehicle: {
@@ -445,5 +448,35 @@ describe('mechanic-queue.mapper', () => {
     ])('%s', (_name, input, expected) => {
       expect(ids(sortMechanicQueueItems(input))).toEqual(expected);
     });
+  });
+});
+
+describe('putActiveSiteFirst (AUT-3193)', () => {
+  const item = (taskId: string, orderId: string, running = false) =>
+    ({
+      taskId,
+      orderId,
+      hasOpenLaborEntry: running,
+    }) as Parameters<typeof putActiveSiteFirst>[0][number];
+
+  it('keeps running tasks on top, then the active site, each in the given order', () => {
+    const sorted = putActiveSiteFirst(
+      [
+        item('running-other', 'o1', true),
+        item('other-1', 'o2'),
+        item('active-1', 'o3'),
+        item('other-2', 'o2'),
+        item('active-2', 'o4'),
+      ],
+      new Set(['o3', 'o4']),
+    );
+
+    expect(sorted.map((i) => i.taskId)).toEqual([
+      'running-other',
+      'active-1',
+      'active-2',
+      'other-1',
+      'other-2',
+    ]);
   });
 });

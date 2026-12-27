@@ -89438,6 +89438,11 @@
           "orderNumber": {
             "type": "string"
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the order site; null when the mechanic has only one site."
+          },
           "reportedComplaint": {
             "type": "string",
             "nullable": true
@@ -89740,6 +89745,11 @@
           },
           "orderNumber": {
             "type": "string"
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the order site; null when the mechanic has only one site."
           },
           "reportedComplaint": {
             "type": "string",

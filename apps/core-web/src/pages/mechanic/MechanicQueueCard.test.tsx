@@ -40,3 +40,22 @@ describe('MechanicQueueCard resume (AUT-2319)', () => {
     expect(screen.queryByRole('button', { name: 'Fortsetzen' })).toBeNull()
   })
 })
+
+describe('MechanicQueueCard site (AUT-3193)', () => {
+  const renderCard = (siteName: string | null) =>
+    render(
+      <MemoryRouter>
+        <MechanicQueueCard item={{ ...item('NOT_STARTED'), siteName }} />
+      </MemoryRouter>,
+    )
+
+  it('names the site of the task', () => {
+    renderCard('Graz')
+    expect(screen.getByText('Standort: Graz')).toBeInTheDocument()
+  })
+
+  it('shows no site for a mechanic with one site', () => {
+    renderCard(null)
+    expect(screen.queryByText(/Standort/)).not.toBeInTheDocument()
+  })
+})
