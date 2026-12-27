@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { fetchWithAuth } from '@/api/client'
+import { usePaymentDelivery } from '@/api/payment-delivery'
 import { refreshReceivables } from '@/api/receivables-refresh'
 import { invoiceKeys } from '@/api/sales'
 import {
+  fetchSettlement,
   invoiceSettlementKeys,
   throwIfSettlementResponseNotOk,
   type SettlementResponse,
@@ -40,13 +42,19 @@ export function useRecordTransferPayment(invoiceId: string) {
   const keyRef = useRef(generateId())
   const refresh = useRefreshInvoice(invoiceId)
   const queryClient = useQueryClient()
-  return useMutation({
+  const delivery = usePaymentDelivery()
+  const mutation = useMutation({
+    networkMode: 'always',
     mutationKey: [...invoiceKeys.all, 'transfer', 'record'],
-    mutationFn: (input: RecordTransferInput) =>
-      postTransfer(`/api/invoices/${invoiceId}/transfer-payments`, {
-        idempotencyKey: keyRef.current,
-        ...input,
-      }),
+    mutationFn: (input: RecordTransferInput) => {
+      const idempotencyKey = keyRef.current
+      return delivery.deliver({
+        idempotencyKey,
+        readState: () => fetchSettlement(invoiceId),
+        send: () => postTransfer(`/api/invoices/${invoiceId}/transfer-payments`, { idempotencyKey, ...input }),
+      })
+    },
+    onError: refresh,
     onSuccess: (_data, input) => {
       keyRef.current = generateId()
       refresh()
@@ -54,6 +62,7 @@ export function useRecordTransferPayment(invoiceId: string) {
       if (input.fromFinancer) void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })
+  return { ...mutation, phase: delivery.phase, cancelQueued: delivery.cancel }
 }
 
 export function useReverseTransferPayment(invoiceId: string) {

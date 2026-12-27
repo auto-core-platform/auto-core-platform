@@ -707,13 +707,21 @@
       "recordFailed": "Die Abrechnung konnte nicht erfasst werden.",
       "reconcileFailed": "Der Abgleich ist fehlgeschlagen.",
       "cancellationFailed": "Die Stornierung konnte nicht eingereicht werden.",
-      "missingIdempotencyKey": "Bitte laden Sie die Seite neu, bevor Sie die Abrechnung abgleichen können."
+      "missingIdempotencyKey": "Bitte laden Sie die Seite neu, bevor Sie die Abrechnung abgleichen können.",
+      "notBooked": "Nicht gebucht, bitte erneut",
+      "stateUnknown": "Stand unklar – vor erneutem Kassieren Seite neu laden"
     },
     "toast": {
       "settlementOpen": "Abrechnungsversuch ist noch offen — ggf. abgleichen.",
       "reconcileFinished": "Abgleich abgeschlossen — Zahlungsstatus prüfen.",
       "cancellationSubmitted": "Storno eingereicht — ggf. abgleichen.",
       "recorded": "Abrechnung erfasst"
+    },
+    "delivery": {
+      "offline": "Keine Verbindung – die Zahlung wird gesendet, sobald das Netz zurück ist",
+      "checking": "Antwort fehlt – Zahlungsstand wird geprüft",
+      "cancelled": "Zahlung nicht gesendet.",
+      "confirmed": "Zahlung ist gebucht"
     },
     "externalReversal": {
       "title": "Zahlung stornieren",

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { PaymentCancelledError, PaymentDeliveryError } from '@/api/payment-delivery'
 import { useRecordTransferPayment, type RecordTransferInput } from '@/api/useTransferPayments'
 import { useSingleFlight } from '@/components/workshop/use-single-flight'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -15,16 +16,28 @@ export function useTransferBooking(invoiceId: string, onBooked: () => void) {
   const book = (input: RecordTransferInput) => {
     if (flight.isBusy()) return
     void flight.run(async () => {
+      let confirmed: boolean | undefined
       try {
-        await record.mutateAsync(input)
+        const result = await record.mutateAsync(input)
+        confirmed = result?.confirmedAfterLostReply
       } catch (error) {
-        if (!warnings.ask(error, input)) toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
+        // Withdrawn by the user; the notice already said so.
+        if (error instanceof PaymentCancelledError || warnings.ask(error, input)) return
+        toast.error(
+          error instanceof PaymentDeliveryError ? t(error.i18nKey) : getErrorMessage(error, t('settlement.transfer.failed')),
+        )
         return
       }
-      toast.success(t('settlement.transfer.recorded'))
+      toast.success(t(confirmed ? 'settlement.delivery.confirmed' : 'settlement.transfer.recorded'))
       onBooked()
     })
   }
 
-  return { book, isPending: record.isPending, warningDialog: warnings.dialog(book) }
+  return {
+    book,
+    isPending: record.isPending,
+    phase: record.phase,
+    cancelQueued: record.cancelQueued,
+    warningDialog: warnings.dialog(book),
+  }
 }
