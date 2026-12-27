@@ -13,11 +13,26 @@ import { readOrderField, type OrderFieldConflict } from '../order-field-conflict
 import { useOrderFieldConflicts } from './useOrderFieldConflicts'
 import { useTaskNotesSave } from './useTaskNotesSave'
 
-type OrderField = 'notes' | 'reportedIssue'
+type OrderField = 'notes' | 'workshopNote' | 'reportedIssue'
 
-const EXPECTED_KEYS = { notes: 'expectedNotes', reportedIssue: 'expectedReportedIssue' } as const
+const EXPECTED_KEYS = {
+  notes: 'expectedNotes',
+  workshopNote: 'expectedWorkshopNote',
+  reportedIssue: 'expectedReportedIssue',
+} as const
 
-/** Order-level saves (internal notes, reported issue) and the job card PDF. Saves are ignored once the order is invoiced. */
+const SAVED_TOAST_KEYS = {
+  workshopNote: 'orderDetail.toast.workshopNoteSaved',
+  reportedIssue: 'orderDetail.toast.reportedIssueSaved',
+} as const
+
+const FAILED_TOAST_KEYS = {
+  notes: 'orderDetail.toast.notesSaveFailed',
+  workshopNote: 'orderDetail.toast.workshopNoteSaveFailed',
+  reportedIssue: 'orderDetail.toast.reportedIssueSaveFailed',
+} as const
+
+/** Order-level saves (internal notes, workshop note, reported issue) and the job card PDF. Saves are ignored once the order is invoiced. */
 export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean) {
   const { t } = useTranslation('workshop')
   const updateOrder = useUpdateWorkshopOrderNotes()
@@ -45,7 +60,7 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     onSaved: (result, field) => {
       if (!result) return
       const { updated, previousNotes } = result as { updated: WorkshopOrder; previousNotes: string | null }
-      if (field !== 'notes') return void toast.success(t('orderDetail.toast.reportedIssueSaved'))
+      if (field !== 'notes') return void toast.success(t(SAVED_TOAST_KEYS[field]))
       if (!canUndoWorkshopOrderNotes(access) || !updated.updatedAt) {
         return void toast.success(t('orderDetail.toast.notesSaved'))
       }
@@ -54,8 +69,7 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
         void runNotesUndo(order.id)
       })
     },
-    failureMessage: (field) =>
-      field === 'notes' ? t('orderDetail.toast.notesSaveFailed') : t('orderDetail.toast.reportedIssueSaveFailed'),
+    failureMessage: (field) => t(FAILED_TOAST_KEYS[field]),
   })
 
   const saveText = async (field: OrderField, next: string, knownValue?: string) => {
@@ -68,6 +82,8 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
   }
 
   const saveNotes = (nextNotes: string, knownValue?: string) => saveText('notes', nextNotes, knownValue)
+
+  const saveWorkshopNote = (nextNote: string, knownValue?: string) => saveText('workshopNote', nextNote, knownValue)
 
   const saveReportedIssue = (nextIssue: string, knownValue?: string) => saveText('reportedIssue', nextIssue, knownValue)
 
@@ -115,5 +131,5 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     void saveField(conflict.field, value ?? '')
   }
 
-  return { saveTaskNotes: taskNotes.save, saveNotes, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss, conflicts, resolveConflict }
+  return { saveTaskNotes: taskNotes.save, saveNotes, saveWorkshopNote, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss, conflicts, resolveConflict }
 }

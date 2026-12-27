@@ -1,5 +1,6 @@
 import { loadLineTaxContext } from '../invoices/line-tax-rate.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { createPickerlInspection } from './workshop-pickerl.helpers.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
@@ -412,12 +413,17 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
       sequence:
         order.tasks.reduce((max, t) => Math.max(max, t.sequence), 0) + 1,
       scheduled_date: scheduledDate,
+      ...(dto.isPickerl ? { is_pickerl: true } : {}),
       ...(params.fromRecall ? await recallTaskFields(tx, tenantId) : {}),
     },
     include: {
       line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
     },
   });
+
+  if (dto.isPickerl) {
+    await createPickerlInspection(tx, { tenantId, orderId, taskId: task.id });
+  }
 
   const allTaskStatuses = [...order.tasks.map((t) => t.status), task.status];
   const nextOrderStatus = deriveOrderStatus(allTaskStatuses, order.status);
@@ -570,6 +576,17 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
         'Tasks with reservation or inventory activity cannot be hard-deleted.',
     });
   }
+
+  // AUT-3204: the checklist goes with its task. The key's SET NULL would also null tenant_id and fail, and an
+  // orphaned checklist would keep the order counting as an open §57a order.
+  await tx.workshopInspection.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      workshop_order_id: orderId,
+      workshop_order: { site_id: siteId },
+    },
+  });
 
   const deleteResult = await tx.workshopTask.deleteMany({
     where: {

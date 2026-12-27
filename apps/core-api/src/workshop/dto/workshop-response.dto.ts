@@ -196,6 +196,9 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   notes?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  workshop_note?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   pickup_promised_at?: string | Date | null;
 
   @ApiProperty({

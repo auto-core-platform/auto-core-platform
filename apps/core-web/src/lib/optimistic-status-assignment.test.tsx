@@ -128,6 +128,7 @@ function createQueue(taskStatus: MechanicQueueResponse['data'][number]['taskStat
         orderId: 'order-1',
         orderNumber: 'WO-1',
         reportedComplaint: null,
+        hasWorkshopNote: false,
         vehicle: { id: 'v1', make: 'Audi', model: 'A4', year: 2024, plate: 'W-1' },
         bay: null,
         sequence: 1,

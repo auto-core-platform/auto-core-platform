@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -235,5 +237,173 @@ describe('§57a task completion rule (e2e)', () => {
       order: 'COMPLETED',
       task: 'DONE',
     });
+  });
+
+  const mechanicTask = (taskId: string, path = '') =>
+    request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskId}${path}`)
+      .set('Authorization', techToken);
+
+  const addChecklist = (taskId: string, token = techToken) =>
+    request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskId}/checklist`)
+      .set('Authorization', token);
+
+  const officeOrder = (orderId: string) =>
+    request(app.getHttpServer())
+      .get(`/api/workshop/orders/${orderId}`)
+      .set('Authorization', adminToken)
+      .expect(200);
+
+  const seedTask = (title: string, isPickerl: boolean) =>
+    runWithTenantContext(tenantId, async () => {
+      const { orderId } = await seedPickerlOrder();
+      const task = await prisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title,
+          is_pickerl: isPickerl,
+        },
+      });
+      return { orderId, taskId: task.id };
+    });
+
+  it('adds a §57a task with its checklist to a running order (AUT-3204)', async () => {
+    const { orderId } = await seedPickerlOrder();
+
+    const added = await request(app.getHttpServer())
+      .post(`/api/workshop/orders/${orderId}/tasks`)
+      .set('Authorization', adminToken)
+      .send({ title: 'Jahresprüfung', isPickerl: true })
+      .expect(201);
+
+    expect(added.body.is_pickerl).toBe(true);
+    const detail = await mechanicTask(added.body.id).expect(200);
+    expect(detail.body).toMatchObject({
+      isPickerlTask: true,
+      hasPickerlChecklist: true,
+    });
+    const checklist = await mechanicTask(added.body.id, '/checklist').expect(
+      200,
+    );
+    expect(checklist.body.items).toHaveLength(3);
+    const order = await officeOrder(orderId);
+    expect(order.body.tasks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: added.body.id,
+          has_pickerl_checklist: true,
+        }),
+      ]),
+    );
+  });
+
+  it('adds the missing checklist once, for the mechanic only (AUT-3204)', async () => {
+    const { orderId, taskId } = await seedTask('§57a-Begutachtung', true);
+    const before = await officeOrder(orderId);
+    expect(before.body.tasks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: taskId, has_pickerl_checklist: false }),
+      ]),
+    );
+
+    await addChecklist(taskId, adminToken).expect(403);
+    const first = await addChecklist(taskId).expect(200);
+    const second = await addChecklist(taskId).expect(200);
+
+    expect(first.body.items).toHaveLength(3);
+    expect(second.body.id).toBe(first.body.id);
+  });
+
+  it('gives a task titled like a §57a task no checklist without the flag (AUT-3204)', async () => {
+    const { taskId } = await seedTask('§57a Begutachtung', false);
+
+    const detail = await mechanicTask(taskId).expect(200);
+    expect(detail.body).toMatchObject({
+      isPickerlTask: false,
+      hasPickerlChecklist: false,
+    });
+    await addChecklist(taskId).expect(400);
+  });
+
+  it('migrates both spellings and tasks with a checklist, and nothing else (AUT-3204)', async () => {
+    const spaced = await seedTask('§57a Begutachtung', false);
+    const hyphen = await seedTask('§57a-Begutachtung', false);
+    const other = await seedTask('Ölservice', false);
+    const renamed = await seedPickerlOrder();
+    await runWithTenantContext(tenantId, () =>
+      prisma.workshopTask.updateMany({
+        where: { id: renamed.taskId, tenant_id: tenantId },
+        data: { title: 'Jahresprüfung', is_pickerl: false },
+      }),
+    );
+
+    const migration = await readFile(
+      resolve(
+        process.cwd(),
+        'prisma/migrations/20270107120000_aut3204_task_is_pickerl/migration.sql',
+      ),
+      'utf8',
+    );
+    // The column already exists here; only the two backfill statements run again.
+    for (const statement of migration.split(';')) {
+      if (statement.includes('UPDATE "workshop_tasks"')) {
+        await base.$executeRawUnsafe(statement);
+      }
+    }
+
+    const flags = await runWithTenantContext(tenantId, () =>
+      prisma.workshopTask.findMany({
+        where: {
+          tenant_id: tenantId,
+          id: {
+            in: [spaced, hyphen, other, renamed].map((task) => task.taskId),
+          },
+        },
+        select: { id: true, is_pickerl: true },
+      }),
+    );
+    const flagOf = new Map(flags.map((task) => [task.id, task.is_pickerl]));
+    expect(
+      [spaced, hyphen, renamed, other].map((task) => flagOf.get(task.taskId)),
+    ).toEqual([true, true, true, false]);
+  });
+
+  it('keeps the checklist flag on the response of an order edit (AUT-3204)', async () => {
+    const { orderId, taskId } = await seedTask('§57a-Begutachtung', true);
+
+    const edited = await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set('Authorization', adminToken)
+      .send({ priority: 'HIGH' })
+      .expect(200);
+
+    expect(edited.body.tasks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: taskId, has_pickerl_checklist: false }),
+      ]),
+    );
+  });
+
+  it('deletes a §57a task together with its checklist (AUT-3204)', async () => {
+    const { orderId } = await seedPickerlOrder();
+    const added = await request(app.getHttpServer())
+      .post(`/api/workshop/orders/${orderId}/tasks`)
+      .set('Authorization', adminToken)
+      .send({ title: '§57a Begutachtung', isPickerl: true })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .delete(`/api/workshop/orders/${orderId}/tasks/${added.body.id}`)
+      .set('Authorization', adminToken)
+      .expect(200);
+
+    const left = await runWithTenantContext(tenantId, () =>
+      prisma.workshopInspection.count({
+        where: { tenant_id: tenantId, workshop_order_id: orderId },
+      }),
+    );
+    expect(left).toBe(1);
   });
 });
