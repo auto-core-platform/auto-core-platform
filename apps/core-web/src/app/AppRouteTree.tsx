@@ -48,6 +48,16 @@ function BankReconciliationGate({ fallback, children }: { fallback: React.ReactN
   return can(access, 'bank_reconciliation.read') ? <>{children}</> : <NoAccessState />
 }
 
+/** Flag off: the page does not exist. */
+function DunningGate({ children }: { children: React.ReactNode }) {
+  const sessionQuery = useAuthSession()
+  const access = useAccess()
+  if (access.failed) return <AccessLoadFailed />
+  if (sessionQuery.isPending || !access.ready) return <PageLoader />
+  if (sessionQuery.data?.dunningEnabled !== true) return <Lazy.NotFoundPage />
+  return can(access, 'finance.dunning.run') ? <>{children}</> : <NoAccessState />
+}
+
 function OnlineBookingRequestsGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
   const sessionQuery = useAuthSession()
   const access = useAccess()
@@ -208,6 +218,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.revenue} element={<RequirePermission anyOf={['finance.revenue_report.read']}><Lazy.RevenuePage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.grossProfit} element={<RequirePermission anyOf={['finance.gross_profit.read']}><Lazy.GrossProfitPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.receivables} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.ReceivablesPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.dunning} element={<DunningGate><Lazy.DunningPage /></DunningGate>} />
                 <Route path={APP_ROUTE_PATHS.recapitulativeStatement} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.RecapitulativeStatementPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.paymentJournal} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.PaymentJournalPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.payables} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PayablesPage /></RequirePermission>} />

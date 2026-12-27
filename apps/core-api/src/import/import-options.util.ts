@@ -66,6 +66,12 @@ function openOrderQuoteOptions(options: ImportJobOptions): ImportJobOptions {
 function priceListFlags(options: ImportJobOptions): ImportJobOptions {
   return {
     ...(options.use_as_part_price === true ? { use_as_part_price: true } : {}),
+    ...(Number.isInteger(options.brand_id)
+      ? { brand_id: options.brand_id }
+      : {}),
+    ...(options.confirm_unbranded_brand === true
+      ? { confirm_unbranded_brand: true }
+      : {}),
     ...(options.rrp_is_net === true ? { rrp_is_net: true } : {}),
     ...(options.accept_all_price_losses === true
       ? { accept_all_price_losses: true }

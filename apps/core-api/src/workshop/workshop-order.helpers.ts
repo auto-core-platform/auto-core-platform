@@ -358,7 +358,10 @@ function omitColumn<T extends object>(row: T, column: string): T {
 
 /** AUT-4066: the raw line relation stays in the answer, without what the line cost to buy. */
 function withoutPurchasePrice<L extends object>(line: L): L {
-  const answer = omitColumn(line, 'cost_price_est') as L & {
+  const answer = omitColumn(
+    omitColumn(line, 'cost_price_est'),
+    'stock_prep_cost',
+  ) as L & {
     catalog_item?: object | null;
   };
   if (!answer.catalog_item) return answer;

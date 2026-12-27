@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   LeaveRequestStatus,
+  LeaveType,
   type LeaveRequest,
   type WorkshopHoliday,
 } from '@prisma/client';
@@ -234,7 +235,7 @@ function absencesOn(
   leaves: readonly AbsenceRow[],
   scheduled: number | null,
 ): AttendanceDayAbsenceDto[] {
-  return leaves
+  const absences = leaves
     .filter(
       (leave) => isoDay(leave.start_on) <= day && day <= isoDay(leave.end_on),
     )
@@ -246,6 +247,32 @@ function absencesOn(
           ? leave.minutes_charged
           : scheduled,
     }));
+  return capToScheduledDay(absences, scheduled);
+}
+
+/**
+ * Two absences never carry more than the scheduled day (AUT-3088): vacation that stays charged carries the hours,
+ * sick leave recorded on the same day only what is left of it.
+ */
+function capToScheduledDay(
+  absences: AttendanceDayAbsenceDto[],
+  scheduled: number | null,
+): AttendanceDayAbsenceDto[] {
+  if (scheduled === null) return absences;
+  const vacationFirst = [...absences].sort(
+    (a, b) =>
+      Number(b.type === LeaveType.VACATION) -
+      Number(a.type === LeaveType.VACATION),
+  );
+  let left = scheduled;
+  for (const [index, absence] of vacationFirst.entries()) {
+    if (absence.minutes === null) continue;
+    if (index > 0) {
+      absence.minutes = Math.max(0, Math.min(absence.minutes, left));
+    }
+    left -= absence.minutes;
+  }
+  return absences;
 }
 
 function expectsWork(

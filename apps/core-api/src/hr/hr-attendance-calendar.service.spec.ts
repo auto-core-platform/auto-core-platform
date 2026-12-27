@@ -98,6 +98,18 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
     ]);
   });
 
+  it('gives a day with vacation and uncredited sick leave its hours once, on the vacation (AUT-3088)', async () => {
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      leave('2025-12-05', '2025-12-05', LeaveType.SICK, 480),
+      leave('2025-12-05', '2025-12-09', LeaveType.VACATION, 960),
+    ]);
+    const rows = await service.getCalendarDays(range);
+    expect(rows[0].absences).toEqual([
+      { type: 'SICK', minutes: 0 },
+      { type: 'VACATION', minutes: 480 },
+    ]);
+  });
+
   it('gives no minutes for a range without a work schedule', async () => {
     prisma.employeeWorkSchedule.findMany.mockResolvedValue([]);
     prisma.leaveRequest.findMany.mockResolvedValue([

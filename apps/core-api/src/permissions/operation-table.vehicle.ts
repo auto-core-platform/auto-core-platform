@@ -390,6 +390,19 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'site_membership'],
   ),
+  // AUT-4682: cost of the fee lines of a preparation order.
+  'StockPrepFeeCostController.list': op(
+    'vehicle_stock.cost.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'StockPrepFeeCostController.save': op(
+    'vehicle_stock.cost.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
   'VehicleStockController.reverseCost': op(
     'vehicle_stock.cost.reverse',
     BACK_OFFICE,

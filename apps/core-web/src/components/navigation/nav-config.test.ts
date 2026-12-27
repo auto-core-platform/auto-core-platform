@@ -197,7 +197,7 @@ describe('nav config: no route lost', () => {
     expect(ALL_ITEMS.map((item) => item.to)).toContain(route)
   })
 
-  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns and vehicle order and old payer entries and keeps one entry per route', () => {
+  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns, vehicle order, old payer and dunning entries and keeps one entry per route', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
@@ -214,8 +214,9 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(CAMPAIGNS)
     expect(routes).toContain(OLD_PAYERS)
     expect(routes).toContain(INVENTORY_COUNTS)
+    expect(routes).toContain('/finance/dunning')
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 21)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 22)
   })
 })
 
@@ -238,6 +239,17 @@ describe('nav config: finance settings links (AUT-2599)', () => {
 })
 
 describe('nav config: visibility per role (ticket table)', () => {
+  it.each([false, true])('lists Mahnwesen only while dunningEnabled (%s)', (enabled) => {
+    const context: NavAccessContext = {
+      access: accessForRole('OWNER'),
+      platformRole: null,
+      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      dunningEnabled: enabled,
+    }
+
+    expect(visibleRoutes(context).includes('/finance/dunning')).toBe(enabled)
+  })
+
   it.each([false, undefined])('hides /finance/bank-reconciliation when bankReconciliationEnabled is %s', (enabled) => {
     const context: NavAccessContext = {
       access: accessForRole('OWNER'),

@@ -21,6 +21,7 @@ import {
   RECEIVABLE_BUCKETS,
   type ReceivableBucket,
 } from './receivables-bucket.js';
+import { MAX_DUNNING_LEVEL } from '../dunning/dunning.constants.js';
 
 const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/;
 
@@ -103,6 +104,26 @@ export class ReceivablesFilterQueryDto {
   @IsString()
   @MaxLength(200)
   search?: string;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: MAX_DUNNING_LEVEL,
+    description: 'Dunning level; ignored while dunning is off.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_DUNNING_LEVEL)
+  dunningLevel?: number;
+
+  @ApiPropertyOptional({
+    description: 'Only blocked invoices; ignored while dunning is off.',
+  })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  dunningBlocked?: boolean;
 }
 
 class ReceivablesPagedQueryDto extends ReceivablesFilterQueryDto {
@@ -171,6 +192,16 @@ export class ReceivableRowDto {
       'Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item.',
   })
   customerCredit!: string;
+  @ApiPropertyOptional({
+    description:
+      'Level of the last sent notice (0 = none); only while dunning is on.',
+  })
+  dunningLevel?: number;
+  @ApiPropertyOptional({
+    description:
+      'Invoice or customer block is active; only while dunning is on.',
+  })
+  dunningBlocked?: boolean;
 }
 
 class ReceivablesListMetaDto extends ListCursorPageMetaDto {

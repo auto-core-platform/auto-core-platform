@@ -1004,7 +1004,16 @@
     "blocked": {
       "customer": "Choose a customer.",
       "method": "Choose how the deposit was paid.",
-      "resolution": "Choose what happens with the deposit."
+      "resolution": "Choose what happens with the deposit.",
+      "bankOnly": "Only bank transfer is possible.",
+      "receipt": "Register receipt number is missing.",
+      "payBackMethod": "Choose how it is paid back."
+    },
+    "bankOnly": "Register active: bank transfer only for now.",
+    "payBackMethod": "Paid back how?",
+    "payBackMethods": {
+      "BANK_TRANSFER": "Bank transfer",
+      "CASH": "Register"
     }
   },
   "vehiclePhotos": {

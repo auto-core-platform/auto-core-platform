@@ -1,4 +1,8 @@
-import type { CashRegister, RegisterReceipt } from '@prisma/client';
+import type {
+  CashRegister,
+  GermanTseUnit,
+  RegisterReceipt,
+} from '@prisma/client';
 import {
   annualReceiptState,
   missingMonthlyReceipts,
@@ -38,8 +42,23 @@ function duties(register: CashRegisterRow): RegisterDutiesDto | undefined {
   };
 }
 
+function tseStatus(
+  register: CashRegisterRow,
+  unit?: Pick<GermanTseUnit, 'serial_number'> | null,
+): CashRegisterDto['tse'] {
+  if (register.country !== 'DE' || !register.provider_unit_id) return undefined;
+  return {
+    serialNumber: unit?.serial_number ?? null,
+    endPending:
+      register.state === 'DECOMMISSIONED' && !register.tse_released_at,
+  };
+}
+
 /** `receipts` newest first: the newest start receipt carries the result of its check. */
-export function toCashRegisterDto(register: CashRegisterRow): CashRegisterDto {
+export function toCashRegisterDto(
+  register: CashRegisterRow,
+  unit?: Pick<GermanTseUnit, 'serial_number'> | null,
+): CashRegisterDto {
   const start = register.receipts?.find(
     (receipt) => receipt.receipt_type === 'INITIALIZATION',
   );
@@ -52,5 +71,6 @@ export function toCashRegisterDto(register: CashRegisterRow): CashRegisterDto {
     state: register.state,
     startCheck: start?.check_result ?? null,
     duties: duties(register),
+    tse: tseStatus(register, unit),
   };
 }

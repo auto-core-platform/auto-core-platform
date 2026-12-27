@@ -7,6 +7,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import InvoiceDetailPage from './invoice-detail-page-content'
 
 let invoice: Invoice
+vi.mock('@/components/finance/dunning/record-section', () => ({ InvoiceDunningSection: () => null }))
 vi.mock('@/api/sales', () => ({ useInvoice: () => ({ data: invoice, isPending: false, isLoading: false, isError: false }) }))
 vi.mock('@/api/useCreditNotes', () => ({ useInvoiceCreditContext: () => ({ data: undefined }) }))
 vi.mock('@/api/useInvoiceSettlement', () => ({ useInvoiceSettlement: () => ({ data: undefined }) }))

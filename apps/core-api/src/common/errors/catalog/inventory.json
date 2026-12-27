@@ -297,6 +297,12 @@
     "de": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
     "public": true
   },
+  "STOCK_LOCATION_PICKING_MANAGED": {
+    "en": "Totes and transit locations are booked through picking only.",
+    "de": "Kisten und Transitplätze bucht nur die Kommissionierung.",
+    "public": true,
+    "note": "AUT-3136: manual move, receipt and correction are refused for staging totes and transit locations."
+  },
   "STOCK_MOVE_CROSS_SITE": {
     "en": "Both bins must belong to the same site.",
     "de": "Beide Lagerplätze müssen zum selben Standort gehören.",

@@ -92,13 +92,17 @@ describe('DataImportDryRunStep open-item snapshot', () => {
 describe('DataImportDryRunStep supplier price list', () => {
   afterEach(cleanup)
 
-  function renderSupplierStep(planned: Record<string, unknown>, chosen: Record<string, unknown>) {
+  function renderSupplierStep(
+    planned: Record<string, unknown>,
+    chosen: Record<string, unknown>,
+    brandUnconfirmed?: number,
+  ) {
     const onOptionsChange = vi.fn()
     const supplierJob = {
       ...job(0),
       entity_type: 'SUPPLIER_PRICE_LIST',
       options: planned,
-      totals: { rows: 5, create: 0, update: 5, skip: 0, error: 0, supplier_offer_only: 3 },
+      totals: { rows: 5, create: 0, update: 5, skip: 0, error: 0, supplier_offer_only: 3, brand_unconfirmed: brandUnconfirmed },
     } as ImportJob
     const props = {
       job: supplierJob,
@@ -140,6 +144,56 @@ describe('DataImportDryRunStep supplier price list', () => {
     cleanup()
     renderSupplierStep({}, { use_as_part_price: true })
     expect(screen.getByText(di.rerunRequired)).toBeInTheDocument()
+  })
+})
+
+describe('DataImportDryRunStep parts without a brand (AUT-4668)', () => {
+  afterEach(cleanup)
+
+  function renderConfirm(brandUnconfirmed: number | undefined, chosen: Record<string, unknown> = {}) {
+    const onOptionsChange = vi.fn()
+    const value = {
+      ...job(0),
+      entity_type: 'SUPPLIER_PRICE_LIST',
+      totals: { rows: 2, create: 0, update: 0, skip: 2, error: 0, brand_unconfirmed: brandUnconfirmed },
+    } as ImportJob
+    const props = {
+      job: value,
+      entityType: 'SUPPLIER_PRICE_LIST',
+      options: { ...DEFAULT_IMPORT_OPTIONS, ...chosen },
+      onOptionsChange,
+      dryRunStale: false,
+      skippedColumns: [],
+      priceJumps: { acceptAll: false, acceptedRowNumbers: [], flaggedCount: 0 },
+      priceLosses: { acceptAll: false, acceptedRowNumbers: [] },
+      errorThreshold: 0,
+      rowFilter: 'ALL',
+      rows: { items: [], isLoading: false, meta: undefined, totalPages: 1, page: 1 },
+      thresholdPercent: 20,
+      applyEnabled: true,
+    } as unknown as DataImportDryRunStepProps
+    render(<DataImportDryRunStep {...props} />)
+    return onOptionsChange
+  }
+
+  it('WHEN parts have no brand THEN one checkbox confirms the brand for all of them', async () => {
+    await changeUiLanguage('de')
+    const onOptionsChange = renderConfirm(2)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: di.confirmBrandCount.replace('{{value}}', '2') }))
+
+    expect(onOptionsChange).toHaveBeenCalledWith({ confirm_unbranded_brand: true })
+    cleanup()
+    renderConfirm(0, { confirm_unbranded_brand: true })
+    expect(screen.getByRole('checkbox', { name: di.confirmBrand })).toBeChecked()
+    expect(screen.getByText(di.rerunRequired)).toBeInTheDocument()
+  })
+
+  it('WHEN every part has a brand THEN no confirmation is offered', async () => {
+    await changeUiLanguage('de')
+    renderConfirm(undefined)
+
+    expect(screen.queryByRole('checkbox', { name: di.confirmBrand })).toBeNull()
   })
 })
 

@@ -14,6 +14,8 @@ import {
 } from '@/api/hr'
 import { useMonthHolidays } from '@/components/hr/useMonthHolidays'
 import { LeaveBookingSheet, type LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
+import { LeaveReminderAlert } from '@/components/hr/LeaveReminderAlert'
+import { LeaveYearEndDialog } from '@/components/hr/LeaveYearEndDialog'
 import { LeavePendingSection } from '@/components/hr/LeavePendingRequests'
 import { TeamLeaveMonthGrid } from '@/components/hr/TeamLeaveMonthGrid'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -119,6 +121,8 @@ export default function HrLeavePage() {
     beginCreate(employeeId, startOn, endOn)
   }, [beginCreate, openBookingDetail])
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
+  const [yearEndOpen, setYearEndOpen] = useState(false)
+  const openYearEnd = useCallback(() => setYearEndOpen(true), [])
   const shiftYearBy = useCallback((offset: number) => {
     setLeaveYear((current) => (current ?? year) + offset)
     setPagination((current) => ({ ...current, pageIndex: 0 }))
@@ -128,6 +132,7 @@ export default function HrLeavePage() {
     isMissingEmployee,
     showsTeamLeave,
     openCreateSheet: handleBookLeave,
+    openYearEnd,
     shiftMonthBy,
     goToCurrentMonth,
     editMonthParams,
@@ -164,6 +169,13 @@ export default function HrLeavePage() {
         <div className='flex items-center gap-3 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
           <RemainingLeaveBadge year={year} hrMe={hrMeQuery} myLeave={myLeaveQuery} averageWorkdayMinutes={meAverageWorkdayMinutes} />
           <RegistryActionButton
+            action={leaveActions.yearEnd}
+            record={{}}
+            runContext={leaveRunContext}
+            access={access}
+            showIcon={false}
+          />
+          <RegistryActionButton
             action={leaveActions.book}
             record={{}}
             runContext={leaveRunContext}
@@ -173,6 +185,8 @@ export default function HrLeavePage() {
           />
         </div>
       </div>
+
+      <LeaveReminderAlert leave={myLeaveQuery.data} />
 
       <LeavePendingSection employees={leaveEmployees} timezone={timezone} employeesLoading={employeesQuery.isLoading} onShowPeriod={showPeriod} />
 
@@ -236,6 +250,8 @@ export default function HrLeavePage() {
           />
         </section>
       ) : null}
+
+      <LeaveYearEndDialog open={yearEndOpen} onClose={() => setYearEndOpen(false)} />
 
       {selectedEmployee ? (
         <LeaveBookingSheet

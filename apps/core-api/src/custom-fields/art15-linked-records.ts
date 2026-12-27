@@ -338,6 +338,7 @@ function fetchVehicleDeposits({ prisma, tenantId, customerId }: Scope) {
       method: true,
       received_on: true,
       receipt_number: true,
+      paid_back_method: true,
       status: true,
       resolved_at: true,
     },

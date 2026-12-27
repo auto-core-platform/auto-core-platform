@@ -170,6 +170,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
       // AUT-3574: Susi's deposit does not travel to Max.
       await expect(dialog.getByLabel(t.deposit)).toHaveValue('')
       await dialog.getByRole('radio', { name: t.resolutions.PAID_BACK }).check()
+      await dialog.getByRole('radio', { name: t.payBackMethods.BANK_TRANSFER }).check()
       await shot(page, testInfo, 'reservation-change-deposit-empty-de-375')
       await dialog.getByRole('button', { name: t.save }).click()
 
@@ -185,6 +186,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
         reservation_note: 'Finanzierung in Prüfung',
         reservation_deposit: null,
         reservation_deposit_resolution: 'PAID_BACK',
+        reservation_deposit_payback_method: 'BANK_TRANSFER',
         expected_reserved_for_customer_id: customer.id,
       })
       await summary.scrollIntoViewIfNeeded()
@@ -328,6 +330,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await expect(dialogA.getByLabel(t.deposit)).toHaveValue('')
     // AUT-4444: Max's money leaves the reservation, so the stale tab has to say what happens with it.
     await dialogA.getByRole('radio', { name: t.resolutions.PAID_BACK }).check()
+    await dialogA.getByRole('radio', { name: t.payBackMethods.BANK_TRANSFER }).check()
     await shot(tabA, testInfo, 'reservation-conflict-rereserve-de-375')
     await dialogA.getByRole('button', { name: t.save }).click()
 
@@ -341,6 +344,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
       expected_reserved_at: reservedAt,
       reservation_deposit: null,
       reservation_deposit_resolution: 'PAID_BACK',
+      reservation_deposit_payback_method: 'BANK_TRANSFER',
     })
     await history.scrollIntoViewIfNeeded()
     await shot(tabA, testInfo, 'reservation-history-deposits-de-375')

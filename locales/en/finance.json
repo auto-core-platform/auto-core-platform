@@ -2392,7 +2392,10 @@
       "region": "Filters",
       "customerActive": "Customer selected",
       "search": "Search open items",
-      "searchPlaceholder": "Number, customer or amount"
+      "searchPlaceholder": "Number, customer or amount",
+      "dunningLevel": "Dunning level",
+      "allLevels": "All dunning levels",
+      "dunningBlocked": "Dunning block"
     },
     "columns": {
       "invoiceNumber": "Invoice",
@@ -2404,7 +2407,8 @@
       "overdueTotal": "Overdue",
       "oldestDue": "Oldest due date",
       "invoiceCount": "Invoices",
-      "bucket": "Age"
+      "bucket": "Age",
+      "dunning": "Dunning"
     },
     "flags": {
       "underReview": "Payment under review",
@@ -2434,7 +2438,14 @@
         "CASH": "Cash",
         "CARD": "Card",
         "BANK_TRANSFER": "Bank transfer"
-      }
+      },
+      "outsideRegister": "Outside register",
+      "payBackMethod": "Paid back how?",
+      "payBackMethods": {
+        "BANK_TRANSFER": "Bank transfer",
+        "CASH": "Register"
+      },
+      "payBackBlocked": "Choose how it is paid back."
     },
     "advances": {
       "title": "Credit without invoice",
@@ -3119,5 +3130,116 @@
     "correctHint": "The whole receipt is booked back. The invoices are open again afterwards.",
     "reason": "Reason",
     "confirmCorrect": "Book correction"
+  },
+  "dunning": {
+    "title": "Dunning",
+    "legalEntity": "Legal entity",
+    "retry": "Try again",
+    "level": "Level {{level}}",
+    "history": "Dunning",
+    "tabs": {
+      "proposal": "Proposal",
+      "notices": "Notices"
+    },
+    "status": {
+      "APPROVED": "Approved",
+      "SENT": "Sent",
+      "CANCELLED": "Cancelled"
+    },
+    "proposal": {
+      "create": "Create dunning proposal",
+      "empty": "No invoices to dun.",
+      "loadFailed": "Could not load the proposal",
+      "selectCustomer": "Select all invoices of {{name}}",
+      "selectInvoice": "Select invoice {{number}}",
+      "sum": "Open {{open}} · Fees {{fee}}",
+      "hasCredit": "Customer has credit",
+      "position": "due {{due}} · {{days}} days overdue · level {{level}}",
+      "termMissing_one": "{{count}} invoice without a payment term is not in the proposal.",
+      "termMissing_other": "{{count}} invoices without a payment term are not in the proposal.",
+      "noLegalEntity": "No legal entity set up"
+    },
+    "approve": {
+      "action": "Approve notices",
+      "undo": "Undo approval",
+      "undoReason": "Approval undone",
+      "undone": "Approval undone",
+      "undoFailed": "Could not undo the approval",
+      "failed": "Approval failed",
+      "confirmTitle": "Approve notices?",
+      "confirmDescription_one": "{{count}} notice totalling {{total}} will be created.",
+      "confirmDescription_other": "{{count}} notices totalling {{total}} will be created.",
+      "done_one": "{{count}} notice approved",
+      "done_other": "{{count}} notices approved",
+      "dropped_one": "{{count}} invoice was not included (changed meanwhile).",
+      "dropped_other": "{{count}} invoices were not included (changed meanwhile).",
+      "noneSelected": "No invoice selected",
+      "tooMany": "At most 500 invoices per approval"
+    },
+    "notices": {
+      "empty": "No notices yet.",
+      "loadFailed": "Could not load the notices",
+      "sendFailed": "Could not save the dispatch",
+      "cancelFailed": "Cancellation failed",
+      "pdfFailed": "PDF not available",
+      "pdfPending": "The PDF is still being created. Try again shortly.",
+      "openPdf": "Open PDF",
+      "downloadPdf": "Download PDF",
+      "markSent": "Mark as sent",
+      "markSentTitle": "Notice {{number}} sent",
+      "channel": "Channel",
+      "sentToast": "Notice {{number}} marked as sent",
+      "sentVia": "Sent on {{date}} · {{channel}}",
+      "cancel": "Cancel notice",
+      "cancelTitle": "Cancel notice {{number}}?",
+      "cancelDescription": "The invoices return to the previous dunning level.",
+      "cancelReason": "Reason *",
+      "cancelledToast": "Notice {{number}} cancelled",
+      "reason": "Cancel reason: {{reason}}"
+    },
+    "block": {
+      "set": "Set dunning block",
+      "clear": "Remove dunning block",
+      "none": "No dunning block.",
+      "active": "Dunning block",
+      "reason": "Reason",
+      "until": "Blocked until (optional)",
+      "untilDate": "until {{date}}",
+      "saved": "Dunning block saved",
+      "cleared": "Dunning block removed",
+      "loadFailed": "Could not load the dunning block",
+      "saveFailed": "Could not save the dunning block",
+      "reasons": {
+        "COMPLAINT": "Complaint",
+        "INSTALMENT_AGREEMENT": "Instalment agreement",
+        "OTHER": "Other"
+      }
+    },
+    "settings": {
+      "title": "Dunning",
+      "info": "While dunning is off, the page, menu entry and columns are hidden.",
+      "enable": "Enable dunning",
+      "save": "Save dunning levels",
+      "saved": "Dunning settings saved",
+      "loadFailed": "Could not load the dunning settings",
+      "saveFailed": "Could not save the dunning settings",
+      "invalid": "Check the numbers and amounts",
+      "daysOrder": "Level {{level}}: needs more days than the level before",
+      "daysMax": "Level {{level}}: at most 365 days after the due date",
+      "deadlineRange": "Level {{level}}: payment deadline 1 to 90 days",
+      "reminder": "Payment reminder",
+      "reminderFree": "The payment reminder is always free of charge",
+      "daysAfterDue": "Days after due date",
+      "deadlineDays": "New payment deadline (days)",
+      "minAmount": "Minimum amount",
+      "postage": "Postage for private customers (optional)",
+      "privateFee": "Fee for private customers",
+      "agbNotice": "A consumer fee is only allowed if it is agreed in your terms and conditions (AGB).",
+      "agbConfirm": "Our terms include this agreement",
+      "textDe": "Letter text (German)",
+      "textEn": "Letter text (English)",
+      "companies": "Companies",
+      "b2bFlatFee": "€40 flat fee (§ 458 UGB), once per invoice"
+    }
   }
 }

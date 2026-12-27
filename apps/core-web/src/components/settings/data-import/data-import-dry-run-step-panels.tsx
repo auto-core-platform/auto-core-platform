@@ -125,6 +125,27 @@ function SupplierPriceScopeCounts({ job }: { job: ImportJob }) {
   )
 }
 
+/** Parts without a brand: one confirmation for all of them, then the preview is run again. */
+function ConfirmUnbrandedBrand({ job, options, onOptionsChange }: SupplierPanelsProps) {
+  const { t } = useTranslation('settings')
+  const waiting = job.totals.brand_unconfirmed ?? 0
+  if (waiting === 0 && !options.confirm_unbranded_brand) return null
+  return (
+    <Label className="flex max-sm:min-h-11 cursor-pointer items-center gap-2 font-normal">
+      <Checkbox
+        id="step4-opt-confirm-brand"
+        checked={Boolean(options.confirm_unbranded_brand)}
+        onCheckedChange={(checked) =>
+          onOptionsChange({ confirm_unbranded_brand: checked === true })
+        }
+      />
+      {waiting > 0
+        ? t('dataImport.dryRun.confirmBrandCount', { value: formatNumber(waiting) })
+        : t('dataImport.dryRun.confirmBrand')}
+    </Label>
+  )
+}
+
 export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
   const { t } = useTranslation(['settings', 'common'])
   if (props.entityType !== 'SUPPLIER_PRICE_LIST') {
@@ -159,6 +180,7 @@ export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
         <InfoHint label={t('dataImport.mapping.options.useAsPartPriceHintLabel')}>
           {t('dataImport.mapping.options.useAsPartPriceHint')}
         </InfoHint>
+        <ConfirmUnbrandedBrand {...props} />
         <RrpBasisSelect
           id="step4-opt-rrp-basis"
           isNet={Boolean(props.options.rrp_is_net)}

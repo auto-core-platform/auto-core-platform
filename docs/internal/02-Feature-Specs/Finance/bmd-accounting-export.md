@@ -26,6 +26,10 @@ Must-have: serializer registered in the existing export serializer registry; Ste
 
 Out of scope: validation against BMD NTCS (a human step, see "Open items"); enabling the profile for any tenant; UI changes; margin-scheme postings; exempt, reverse-charge and intra-community treatments; any change to RZL or DATEV behaviour; any change to issuance readiness or to the export readiness view (AUT-352 / AUT-369); purchases, payments and general-ledger balancing.
 
+## Delivered once (AUT-4672)
+
+As in [[datev-accounting-export]], “Delivered once and taken back”. The counter booking of a cancelled invoice is written like a credit note.
+
 ## Sources consulted
 
 Retrieval pass **2026-10-15** (AUT-520). Earlier notes from 2026-10-13 are updated where a source could be read.

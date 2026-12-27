@@ -276,6 +276,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'CashRegisterController.getTseTaxReport': op(
+    'cash_register.manage',
+    ADMINS,
+    'site',
+  ),
   'CashRegisterController.setUpCashRegister': op(
     'cash_register.manage',
     ADMINS,

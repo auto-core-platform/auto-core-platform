@@ -122,7 +122,10 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
       state.created = [...(state.created ?? []), body]
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...leaveBooking(kind, body.startOn), id: 'split-part', endOn: body.endOn }) })
     }
-    state.from = new URL(route.request().url()).searchParams.get('from') ?? state.from
+    const query = new URL(route.request().url()).searchParams
+    // AUT-3088: the booking dialog asks for one employee's leave in the entered range. It is not the calendar's month.
+    if (query.has('employeeId')) return route.fulfill(json([]))
+    state.from = query.get('from') ?? state.from
     const own = kind === 'own' && !state.empty ? [leaveBooking('own', ownStart, state.cancelled ? 'CANCELLED' : (state.status ?? 'BOOKED'), state.edited, state.cancelReason)] : []
     return route.fulfill(json(kind === 'team' && !state.cancelled ? [leaveBooking('team', state.from, 'BOOKED', undefined, undefined, state.leaveType)] : own))
   })

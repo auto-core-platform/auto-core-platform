@@ -11,7 +11,38 @@ export const DEFAULT_IMPORT_OPTIONS: ImportWizardOptions = {
   create_new_catalog_items: false,
   use_as_part_price: false,
   rrp_is_net: false,
+  confirm_unbranded_brand: false,
   include_returned_history: false,
+}
+
+/** Whether a price list needs the brand-of-the-file choice, and whether it is still missing. */
+export function fileBrandState(input: {
+  entityType: string
+  mapping: Record<string, string>
+  supplierBrands?: { id: number; name: string }[]
+  options: ImportWizardOptions
+}): { shown: boolean; missing: boolean; supplierBrands: { id: number; name: string }[] } {
+  const supplierBrands = input.supplierBrands ?? []
+  const shown = input.entityType === 'SUPPLIER_PRICE_LIST' && !input.mapping.brand
+  const missing = shown && supplierBrands.length > 1 && input.options.brand_id === undefined
+  return { shown, missing, supplierBrands }
+}
+
+/** Price list choices that change what the preview plans. */
+export function supplierOptionsDiffer(
+  planned: ImportWizardOptions,
+  chosen: ImportWizardOptions,
+): boolean {
+  const flags = [
+    'create_new_catalog_items',
+    'use_as_part_price',
+    'rrp_is_net',
+    'confirm_unbranded_brand',
+  ] as const
+  return (
+    flags.some((flag) => Boolean(planned[flag]) !== Boolean(chosen[flag])) ||
+    planned.brand_id !== chosen.brand_id
+  )
 }
 
 export function isDryRunStale(params: {
@@ -38,9 +69,7 @@ export function isDryRunStale(params: {
     Boolean(jobOptions.fill_empty_only) !== params.options.fill_empty_only ||
     Boolean(jobOptions.allow_missing_vin) !== params.options.allow_missing_vin ||
     Boolean(jobOptions.invalid_vat_as_error) !== params.options.invalid_vat_as_error ||
-    Boolean(jobOptions.create_new_catalog_items) !== Boolean(params.options.create_new_catalog_items) ||
-    Boolean(jobOptions.use_as_part_price) !== Boolean(params.options.use_as_part_price) ||
-    Boolean(jobOptions.rrp_is_net) !== Boolean(params.options.rrp_is_net) ||
+    supplierOptionsDiffer(jobOptions, params.options) ||
     Boolean(jobOptions.include_returned_history) !== Boolean(params.options.include_returned_history) ||
     (jobOptions.vendor_id ?? '') !== (params.options.vendor_id ?? '')
   )

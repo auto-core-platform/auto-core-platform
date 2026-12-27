@@ -57,6 +57,25 @@ describe('TeamLeaveMonthGrid', () => {
     expect(screen.queryByTestId('leave-bar-label-employee-2-2026-08-03')).toBeNull()
   })
 
+  it('AUT-3088: shows sick leave inside vacation on its days and ends the vacation bar there', () => {
+    const vacation = { ...bookedLeave, startOn: '2026-08-03', endOn: '2026-08-07' }
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-08'
+        today='2026-08-03'
+        employees={employees}
+        leaveRequests={[vacation, { ...bookedLeave, id: 'sick', leaveType: 'SICK' as const, startOn: '2026-08-05', endOn: '2026-08-06' }]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('leave-bar-label-employee-1-2026-08-03')).toHaveStyle({ width: '200%' })
+    expect(screen.getByTestId('leave-bar-label-employee-1-2026-08-05')).toHaveStyle({ width: '200%' })
+    expect(screen.getByTestId('leave-bar-label-employee-1-2026-08-05')).not.toHaveTextContent('Urlaub')
+  })
+
   it('renders booked cells with StatusBadge and opens empty manager cells', () => {
     const onEmptyCellClick = vi.fn()
 

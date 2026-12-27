@@ -165,7 +165,7 @@ test('shards cover every suite exactly once', async () => {
   }
 });
 
-test('batches hold three suites, heavy and isolated suites run alone, longest batch first', () => {
+test('batches hold two suites, heavy and isolated suites run alone, longest batch first', () => {
   const weights = { a: 24, b: 1, c: 25, d: 20, e: 9, f: 90 };
   const suites = Object.keys(weights).map(
     (name) => `/r/test/${name}.e2e-spec.ts`,
@@ -186,7 +186,7 @@ test('batches hold three suites, heavy and isolated suites run alone, longest ba
         file.slice('/r/test/'.length, -'.e2e-spec.ts'.length),
       ),
     ),
-    [['f'], ['a', 'd', 'e'], ['c'], ['stock-transfer'], ['b']],
+    [['f'], ['a', 'd'], ['c'], ['stock-transfer'], ['e', 'b']],
   );
 });
 
