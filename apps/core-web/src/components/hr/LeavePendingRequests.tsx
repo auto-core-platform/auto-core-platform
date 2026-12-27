@@ -16,6 +16,7 @@ import {
   useUpdateLeaveSettings,
 } from '@/api/hr'
 import type { LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
+import { LeaveLoadState } from '@/components/hr/LeaveLoadState'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeavePendingDetails } from '@/components/hr/LeavePendingDetails'
 import type { EmployeeRemainingLeave } from '@/components/hr/TeamLeaveRest'
@@ -329,6 +330,7 @@ export function LeavePendingRequests(props: LeavePendingRequestsProps) {
   return (
     <section className='space-y-4' aria-label={t('leave.pending.sectionLabel')} data-testid='leave-pending-section'>
       <LeaveApprovalToggle />
+      <LeaveLoadState area='pending' queries={[pendingQuery]} />
       <LeavePendingList
         {...props}
         pending={pending}

@@ -41,6 +41,7 @@
     "gcs:lifecycle": "tsx scripts/apply-gcs-lifecycle.ts",
     "purge:tenant-vehicle-media": "tsx scripts/purge-tenant-vehicle-media-objects.ts",
     "inventory:report-fractional-stock": "tsx scripts/report-fractional-whole-unit-stock.ts",
+    "customer:report-refilled-erased": "tsx scripts/report-refilled-erased-customers.ts",
     "purchase:report-mixed-company-bills": "tsx scripts/report-mixed-company-purchase-bills.ts",
     "vehicle-stock:report-wrong-prep-cost": "tsx scripts/report-stock-prep-wrong-cost.ts",
     "vehicle:report-refunds-after-sale": "tsx scripts/report-vehicle-refunds-after-sale.ts",

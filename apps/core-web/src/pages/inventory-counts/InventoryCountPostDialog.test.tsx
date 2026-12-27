@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import deErrors from '../../../../../locales/de/errors.json'
 import deInventory from '../../../../../locales/de/inventory.json'
@@ -8,6 +10,8 @@ import { InventoryCountPostDialog, resolvePostingErrorMessage } from './Inventor
 const { mockUsePreview } = vi.hoisted(() => ({
   mockUsePreview: vi.fn(),
 }))
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@/api/inventory-counts', () => ({
   useInventoryCountPostingPreview: (...args: unknown[]) => mockUsePreview(...args),
@@ -24,6 +28,8 @@ const previewData: InventoryCountPostingPreview = {
   effectiveDate: '2026-12-21',
   movementsSinceEffectiveDate: 0,
   alreadyBooked: [],
+  blocked: [],
+  blockedValue: '0',
 }
 
 const baseCount: InventoryCount = {
@@ -52,19 +58,23 @@ function renderDialog(overrides?: {
   onPost?: () => Promise<unknown>
   onOpenChange?: (open: boolean) => void
   onRefetchStatus?: () => Promise<InventoryCount['status'] | undefined>
+  onRequestRecount?: (lineIds: string[]) => Promise<unknown>
+  preview?: Partial<InventoryCountPostingPreview>
 }) {
-  mockUsePreview.mockReturnValue({ data: previewData, isError: false })
+  mockUsePreview.mockReturnValue({ data: { ...previewData, ...overrides?.preview }, isError: false })
   const onPost = overrides?.onPost ?? vi.fn().mockResolvedValue(undefined)
   const onOpenChange = overrides?.onOpenChange ?? vi.fn()
   render(
+    <MemoryRouter>
     <InventoryCountPostDialog
       count={baseCount}
       open
       onOpenChange={onOpenChange}
       onPost={onPost}
       onRefetchStatus={overrides?.onRefetchStatus ?? vi.fn().mockResolvedValue('COMPLETED')}
-      onRequestRecount={vi.fn().mockResolvedValue(undefined)}
-    />,
+      onRequestRecount={overrides?.onRequestRecount ?? vi.fn().mockResolvedValue(undefined)}
+    />
+    </MemoryRouter>,
   )
   return { onPost, onOpenChange }
 }
@@ -156,5 +166,64 @@ describe('InventoryCountPostDialog', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false)
     })
     expect(screen.queryByTestId('inventory-count-post-error')).not.toBeInTheDocument()
+  })
+
+  const blocked: InventoryCountPostingPreview['blocked'] = [
+    {
+      lineId: 'line-9',
+      sku: 'OF-1',
+      locationCode: 'A01',
+      reservedQuantity: '4',
+      quantityAfterPosting: '2',
+      orders: [
+        { kind: 'WORKSHOP', orderId: 'wo-1', orderNumber: 'WO-7', quantity: '3' },
+        { kind: 'SALES', orderId: 'so-1', orderNumber: 'SO-8', quantity: '1' },
+      ],
+    },
+  ]
+  const post = deInventory.inventoryCounts.post
+
+  it('AUT-3152: names the blocked line with its orders as links and explains the difference to the page', () => {
+    renderDialog({ preview: { blocked, blockedValue: '-92.00' } })
+
+    const panel = screen.getByTestId('inventory-count-reserved-blocked')
+    expect(panel).toHaveTextContent('OF-1 @ A01')
+    expect(panel).toHaveTextContent('Reserviert 4, nach Buchung 2')
+    expect(screen.getByRole('link', { name: 'Werkstattauftrag WO-7 (3)' })).toHaveAttribute('href', '/workshop/orders/wo-1')
+    expect(screen.getByRole('link', { name: 'Kundenauftrag SO-8 (1)' })).toHaveAttribute('href', '/sales-orders/so-1')
+    expect(screen.getByTestId('inventory-count-reserved-difference')).toHaveTextContent(/3 Differenzen, davon 1 gesperrt \(-\s?€\s?92,00/)
+    expect(screen.queryByRole('button', { name: deInventory.inventoryCounts.actions.post })).not.toBeInTheDocument()
+  })
+
+  it('AUT-3152: "Übrige buchen" sends the blocked lines to a recount and the toast opens it', async () => {
+    const onPost = vi.fn().mockResolvedValue({ recountCount: { id: 'count-2', countNumber: 'IV-2' } })
+    renderDialog({ onPost, preview: { blocked, blockedValue: '-92.00' } })
+
+    fireEvent.click(screen.getByRole('button', { name: post.postOthers }))
+
+    await waitFor(() => expect(onPost).toHaveBeenCalledWith(['line-9']))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        '2 Korrekturen gebucht. Nachzählung IV-2 angelegt.',
+        expect.objectContaining({ action: expect.objectContaining({ label: post.openRecount }) }),
+      ),
+    )
+  })
+
+  it('AUT-3152: with nothing left to book the primary action requests a recount of the blocked lines', async () => {
+    const onRequestRecount = vi.fn().mockResolvedValue(undefined)
+    renderDialog({ onRequestRecount, preview: { positionCount: 0, blocked, blockedValue: '-92.00' } })
+
+    expect(screen.queryByRole('button', { name: post.postOthers })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deInventory.inventoryCounts.detail.requestRecount }))
+
+    await waitFor(() => expect(onRequestRecount).toHaveBeenCalledWith(['line-9']))
+  })
+
+  it('AUT-3152: without blocked lines there is no blocked panel and the button stays "Buchen"', () => {
+    renderDialog()
+
+    expect(screen.queryByTestId('inventory-count-reserved-blocked')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deInventory.inventoryCounts.actions.post })).toBeEnabled()
   })
 })

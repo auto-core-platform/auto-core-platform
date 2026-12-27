@@ -5674,6 +5674,86 @@
         ]
       }
     },
+    "/api/customers/{id}/new-address-consent": {
+      "get": {
+        "operationId": "CustomerConsentController_getNewAddressConsent",
+        "parameters": [
+          {
+            "name": "field",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "email",
+                "phone"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewAddressConsentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      },
+      "post": {
+        "operationId": "CustomerConsentController_confirmNewAddressConsent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmNewAddressConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmNewAddressConsentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
     "/api/customers/{id}/communication-preferences": {
       "get": {
         "operationId": "CustomerConsentController_getPreferences",
@@ -12441,6 +12521,9 @@
                 "GOODS_RECEIPT",
                 "CUSTOMER_BANK_PAYMENT",
                 "CUSTOMER_CREDIT",
+                "LEGACY_OPEN_ITEM_PAYMENT",
+                "IGNORED_CREDIT",
+                "OVERPAYMENT_REST",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
                 "SALES_DOCUMENT_UNSUPPORTED",
@@ -12475,6 +12558,108 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/NotExportedItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/list": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_list",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedListItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/control-sums": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_controlSums",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedControlSumDto"
                   }
                 }
               }
@@ -12524,6 +12709,9 @@
                 "GOODS_RECEIPT",
                 "CUSTOMER_BANK_PAYMENT",
                 "CUSTOMER_CREDIT",
+                "LEGACY_OPEN_ITEM_PAYMENT",
+                "IGNORED_CREDIT",
+                "OVERPAYMENT_REST",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
                 "SALES_DOCUMENT_UNSUPPORTED",
@@ -38878,13 +39066,23 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostInventoryCountDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                  "$ref": "#/components/schemas/InventoryCountPostResponseDto"
                 }
               }
             }
@@ -43563,6 +43761,37 @@
         ]
       }
     },
+    "/api/invoices/{id}/credit-payout-options": {
+      "get": {
+        "operationId": "SettlementController_creditPayoutOptions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditPayoutOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "How the customer paid and which registers can pay out (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/credit-offset-candidates": {
       "get": {
         "operationId": "SettlementController_creditOffsetCandidates",
@@ -44863,6 +45092,45 @@
         ]
       }
     },
+    "/api/sites/{siteId}/register-payments/{movementId}": {
+      "get": {
+        "operationId": "RegisterPaymentController_one",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One register entry, for its receipt",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
     "/api/sites/{siteId}/register-payments/registers/{registerId}": {
       "post": {
         "operationId": "RegisterPaymentController_open",
@@ -45145,6 +45413,527 @@
         "summary": "Electronic receipt, not taken, printer broken",
         "tags": [
           "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book": {
+      "get": {
+        "operationId": "CashMovementController_overview",
+        "parameters": [
+          {
+            "name": "entriesCursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "safeCursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashBookDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Expected cash, safe and latest entries",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/transfers": {
+      "post": {
+        "operationId": "CashMovementController_transfer",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashMovementResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change money, bank, safe or another till (Geldtransit)",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/expenses": {
+      "post": {
+        "operationId": "CashMovementController_expense",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CashExpenseUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashMovementResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Small expense with its voucher as file",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/other-income": {
+      "post": {
+        "operationId": "CashMovementController_otherIncome",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashOtherIncomeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashMovementResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Other money in",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/private-movements": {
+      "post": {
+        "operationId": "CashMovementController_privateMovement",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashPrivateMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashMovementResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Private deposit or withdrawal",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/old-payments": {
+      "post": {
+        "operationId": "CashMovementController_oldPayment",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashMovementResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take the payment of an old-system invoice",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/old-payouts": {
+      "post": {
+        "operationId": "CashMovementController_oldPayout",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldPayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashMovementResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pay out for an old-system invoice",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/old-documents": {
+      "get": {
+        "operationId": "CashMovementController_checkOldDocument",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "payment",
+                "payout"
+              ]
+            }
+          },
+          {
+            "name": "number",
+            "required": true,
+            "in": "query",
+            "description": "Old invoice number, or credit note number for a payout.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OldDocumentCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Was this old number already paid?",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/safe/bank-deposits": {
+      "post": {
+        "operationId": "CashMovementController_safeToBank",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SafeBankDepositDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Safe to bank (cash book only, not signed)",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/safe/counts": {
+      "post": {
+        "operationId": "CashMovementController_countSafe",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SafeCountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Count the safe; a difference needs a note",
+        "tags": [
+          "cash-book"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-book/movements/{movementId}/voucher": {
+      "get": {
+        "operationId": "CashMovementController_voucher",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Voucher of an expense",
+        "tags": [
+          "cash-book"
         ]
       }
     },
@@ -57088,6 +57877,86 @@
           "refused"
         ]
       },
+      "NewAddressConsentPendingDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "company_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "company_name"
+        ]
+      },
+      "NewAddressConsentResponseDto": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "description": "Consents given for an earlier address that do not count for the present one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewAddressConsentPendingDto"
+            }
+          }
+        },
+        "required": [
+          "pending"
+        ]
+      },
+      "ConfirmNewAddressConsentDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "email",
+              "phone"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "description": "The address or number the customer agreed for."
+          }
+        },
+        "required": [
+          "field",
+          "address"
+        ]
+      },
+      "ConfirmNewAddressConsentResponseDto": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "recorded"
+        ]
+      },
       "ChannelPreferenceDto": {
         "type": "object",
         "properties": {
@@ -63223,6 +64092,10 @@
           "erased": {
             "type": "boolean"
           },
+          "dataReturned": {
+            "type": "boolean",
+            "description": "AUT-4698: erased before, but the record holds data again."
+          },
           "erasureRequestedAt": {
             "type": "string",
             "nullable": true
@@ -63249,6 +64122,7 @@
           "customerId",
           "state",
           "erased",
+          "dataReturned",
           "erasureRequestedAt",
           "erasureResponseDueAt",
           "erasureResponseCompletedAt",
@@ -66532,6 +67406,15 @@
           "PURCHASE_OFFSET"
         ]
       },
+      "PayoutWay": {
+        "type": "string",
+        "enum": [
+          "BANK_TRANSFER",
+          "CASH",
+          "CARD"
+        ],
+        "description": "AUT-4490: how a credit payout was paid; null = not recorded (older payouts)."
+      },
       "PaymentJournalRowDto": {
         "type": "object",
         "properties": {
@@ -66576,6 +67459,15 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "payoutWay": {
+            "nullable": true,
+            "description": "AUT-4490: how a credit payout was paid; null = not recorded (older payouts).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutWay"
               }
             ]
           },
@@ -68052,6 +68944,9 @@
               "GOODS_RECEIPT",
               "CUSTOMER_BANK_PAYMENT",
               "CUSTOMER_CREDIT",
+              "LEGACY_OPEN_ITEM_PAYMENT",
+              "IGNORED_CREDIT",
+              "OVERPAYMENT_REST",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
               "SALES_DOCUMENT_UNSUPPORTED",
@@ -68116,6 +69011,17 @@
             "type": "string",
             "nullable": true
           },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "SUPPLIER_BONUS"
+            ],
+            "nullable": true
+          },
           "href": {
             "type": "string"
           }
@@ -68129,6 +69035,114 @@
           "amount",
           "discount",
           "href"
+        ]
+      },
+      "NotExportedListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-01-15"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "party": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "discount": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "SUPPLIER_BONUS"
+            ],
+            "nullable": true
+          },
+          "href": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STOCK_CORRECTION_NO_COST",
+              "PARTS_ISSUE",
+              "GOODS_RECEIPT",
+              "CUSTOMER_BANK_PAYMENT",
+              "CUSTOMER_CREDIT",
+              "LEGACY_OPEN_ITEM_PAYMENT",
+              "IGNORED_CREDIT",
+              "OVERPAYMENT_REST",
+              "SUPPLIER_PAYMENT",
+              "INTERNAL_WORK",
+              "SALES_DOCUMENT_UNSUPPORTED",
+              "SUPPLIER_DOCUMENT_UNSUPPORTED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "reference",
+          "party",
+          "quantity",
+          "amount",
+          "discount",
+          "href",
+          "kind"
+        ]
+      },
+      "NotExportedControlSumDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-01"
+          },
+          "iban": {
+            "type": "string",
+            "description": "IBAN of the own bank account."
+          },
+          "received": {
+            "type": "string",
+            "description": "Money received according to the bank."
+          },
+          "exported": {
+            "type": "string"
+          },
+          "notExported": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string",
+            "description": "received - exported - notExported"
+          }
+        },
+        "required": [
+          "month",
+          "iban",
+          "received",
+          "exported",
+          "notExported",
+          "difference"
         ]
       },
       "NotExportedTargetDto": {
@@ -68149,6 +69163,9 @@
               "GOODS_RECEIPT",
               "CUSTOMER_BANK_PAYMENT",
               "CUSTOMER_CREDIT",
+              "LEGACY_OPEN_ITEM_PAYMENT",
+              "IGNORED_CREDIT",
+              "OVERPAYMENT_REST",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
               "SALES_DOCUMENT_UNSUPPORTED",
@@ -89575,7 +90592,22 @@
           "orderScheduledEndAt": {
             "type": "string",
             "nullable": true,
-            "description": "Order promised completion / pickup time (ISO instant)."
+            "description": "Order appointment end (ISO instant)."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true,
+            "description": "Order priority set by the office; null when not set."
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (ISO instant). No customer data."
           },
           "hasOpenLaborEntry": {
             "type": "boolean",
@@ -89849,6 +90881,16 @@
           "odometer": {
             "type": "number",
             "nullable": true
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true,
+            "description": "Order priority set by the office; null when not set."
           },
           "vehicle": {
             "$ref": "#/components/schemas/MechanicTaskVehicleDto"
@@ -103622,6 +104664,10 @@
           "itemName": {
             "type": "string"
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the catalog item (pcs, l, ...)."
+          },
           "ean": {
             "type": "string",
             "nullable": true
@@ -103722,6 +104768,7 @@
           "catalogItemId",
           "sku",
           "itemName",
+          "unit",
           "oemNormalized",
           "locationId",
           "locationCode",
@@ -104049,6 +105096,70 @@
           "bookedByCountNumber"
         ]
       },
+      "InventoryCountBlockingOrderDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WORKSHOP",
+              "SALES"
+            ]
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Quantity this order holds in the bin."
+          }
+        },
+        "required": [
+          "kind",
+          "orderId",
+          "orderNumber",
+          "quantity"
+        ]
+      },
+      "InventoryCountReservedBlockedLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "reservedQuantity": {
+            "type": "string",
+            "description": "Reserved plus staged quantity of the bin."
+          },
+          "quantityAfterPosting": {
+            "type": "string",
+            "description": "Stock the bin would have after posting."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountBlockingOrderDto"
+            }
+          }
+        },
+        "required": [
+          "lineId",
+          "sku",
+          "locationCode",
+          "reservedQuantity",
+          "quantityAfterPosting",
+          "orders"
+        ]
+      },
       "InventoryCountPostingDeviationDto": {
         "type": "object",
         "properties": {
@@ -104113,6 +105224,17 @@
               "$ref": "#/components/schemas/InventoryCountPostingBlockedLineDto"
             }
           },
+          "blocked": {
+            "description": "Lines whose shortage would fall below reserved; they are not part of the counts and values above.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountReservedBlockedLineDto"
+            }
+          },
+          "blockedValue": {
+            "type": "string",
+            "description": "Value of the differences of the blocked lines."
+          },
           "topDeviations": {
             "description": "Up to five lines with the largest absolute value.",
             "type": "array",
@@ -104131,7 +105253,184 @@
           "shortageCount",
           "shortageValue",
           "alreadyBooked",
+          "blocked",
+          "blockedValue",
           "topDeviations"
+        ]
+      },
+      "PostInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "recountLineIds": {
+            "description": "Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "InventoryCountRecountRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "countNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "countNumber"
+        ]
+      },
+      "InventoryCountPostResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "countNumber": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "rootLocationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectiveDate": {
+            "type": "string"
+          },
+          "blindCount": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "OPEN",
+              "COUNTING",
+              "COMPLETED",
+              "POSTED",
+              "CANCELLED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "finishedCounterIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lineCount": {
+            "type": "number"
+          },
+          "countedLineCount": {
+            "type": "number"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountLineResponseDto"
+            }
+          },
+          "recountCount": {
+            "nullable": true,
+            "description": "New count created for the lines posting left out.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryCountRecountRefDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "countNumber",
+          "siteId",
+          "scope",
+          "itemIds",
+          "effectiveDate",
+          "blindCount",
+          "status",
+          "version",
+          "finishedCounterIds",
+          "createdAt",
+          "lineCount",
+          "countedLineCount",
+          "lines"
         ]
       },
       "CancelInventoryCountDto": {
@@ -107471,11 +108770,16 @@
             "type": "string",
             "nullable": true
           },
+          "storageFeeGraceWeeks": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 26
+          },
           "storageFeeCurrentPeriod": {
             "type": "string",
             "nullable": true,
             "example": "2026-W",
-            "description": "Storage season a fee billed today belongs to; null while no fee is configured."
+            "description": "Storage season a check-in today is billed for; null while no fee is configured."
           }
         },
         "required": [
@@ -107491,6 +108795,7 @@
           "prepareLeadWorkingDays",
           "storageFeeCents",
           "storageFeeDescription",
+          "storageFeeGraceWeeks",
           "storageFeeCurrentPeriod"
         ]
       },
@@ -107567,6 +108872,12 @@
             "nullable": true,
             "maxLength": 120,
             "description": "Text of the fee position on the order."
+          },
+          "storageFeeGraceWeeks": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 26,
+            "description": "Weeks after a swap day before the next fee of a still stored set is open. Omission keeps the saved value."
           }
         },
         "required": [
@@ -108195,6 +109506,10 @@
             "nullable": true,
             "example": "2026-W",
             "description": "Storage season the fee was put on an order for."
+          },
+          "storageFeeOpen": {
+            "type": "boolean",
+            "description": "A fee billed now is due: for the current stay of a stored set, else for a check-in today."
           },
           "events": {
             "type": "array",
@@ -110433,6 +111748,20 @@
           "amount": {
             "type": "string"
           },
+          "payoutWay": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH",
+              "CARD"
+            ],
+            "description": "AUT-4490: credit payouts only; null = not recorded (older payouts)."
+          },
+          "viaRegister": {
+            "type": "boolean",
+            "description": "AUT-4490: a signed register movement; corrected in the cash book only."
+          },
           "currency": {
             "type": "string"
           },
@@ -110691,13 +112020,92 @@
           "fromFinancer": {
             "type": "boolean",
             "description": "Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part."
+          },
+          "payoutWay": {
+            "description": "AUT-4490: how the money was paid back.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutWay"
+              }
+            ]
+          },
+          "registerId": {
+            "type": "string",
+            "description": "CASH or CARD at an ACP register: the register that pays it out."
+          },
+          "receiptNumber": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "CASH or CARD without an ACP register: receipt number."
+          },
+          "receiptDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Needed when paid back another way than the customer paid."
           }
         },
         "required": [
           "idempotencyKey",
           "bookingDate",
           "amount",
-          "reference"
+          "reference",
+          "payoutWay"
+        ]
+      },
+      "CreditPayoutRegisterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CreditPayoutOptionsDto": {
+        "type": "object",
+        "properties": {
+          "register": {
+            "type": "string",
+            "enum": [
+              "ACP_REGISTER",
+              "OWN_REGISTER",
+              "NOT_AVAILABLE"
+            ],
+            "description": "What \"register\" means here: an ACP register, the site's own one, or not possible yet."
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditPayoutRegisterDto"
+            }
+          },
+          "paidBy": {
+            "type": "array",
+            "description": "How the customer paid this invoice.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BANK_TRANSFER",
+                "CASH",
+                "CARD"
+              ]
+            }
+          }
+        },
+        "required": [
+          "register",
+          "registers",
+          "paidBy"
         ]
       },
       "RecordCreditOffsetDto": {
@@ -111017,6 +112425,10 @@
           "countDifference": {
             "type": "number",
             "example": 10
+          },
+          "privateOwner": {
+            "type": "boolean",
+            "description": "AUT-4490: the legal form has a private owner; private movements are allowed."
           }
         },
         "required": [
@@ -111842,6 +113254,553 @@
         },
         "required": [
           "kind"
+        ]
+      },
+      "CashBookRegisterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "testEnvironment": {
+            "type": "boolean"
+          },
+          "expectedCash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "testEnvironment",
+          "expectedCash"
+        ]
+      },
+      "CashBookEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INVOICE_PAYMENT",
+              "OLD_PAYMENT",
+              "REFUND",
+              "OLD_PAYOUT",
+              "TRANSIT",
+              "EXPENSE",
+              "PRIVATE_DEPOSIT",
+              "PRIVATE_WITHDRAWAL",
+              "OTHER_INCOME"
+            ]
+          },
+          "counterparty": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BANK",
+              "SAFE",
+              "REGISTER"
+            ]
+          },
+          "cash": {
+            "type": "string",
+            "description": "Signed: negative is money out of the till."
+          },
+          "card": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "isCorrection": {
+            "type": "boolean"
+          },
+          "corrected": {
+            "type": "boolean"
+          },
+          "correctable": {
+            "type": "boolean"
+          },
+          "hasReceipt": {
+            "type": "boolean"
+          },
+          "hasVoucher": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "createdAt",
+          "state",
+          "kind",
+          "counterparty",
+          "cash",
+          "card",
+          "reference",
+          "reason",
+          "isCorrection",
+          "corrected",
+          "correctable",
+          "hasReceipt",
+          "hasVoucher"
+        ]
+      },
+      "CashSafeEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FROM_TILL",
+              "TO_TILL",
+              "TO_BANK",
+              "COUNT"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "userName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "note",
+          "userName",
+          "createdAt"
+        ]
+      },
+      "CashBookDto": {
+        "type": "object",
+        "properties": {
+          "usesRegister": {
+            "type": "boolean",
+            "description": "False: this site has no ACP register."
+          },
+          "country": {
+            "type": "string"
+          },
+          "privateAllowed": {
+            "type": "boolean"
+          },
+          "smallExpenseLimit": {
+            "type": "number"
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashBookRegisterDto"
+            }
+          },
+          "registerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "safeBalance": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashBookEntryDto"
+            }
+          },
+          "safeEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashSafeEntryDto"
+            }
+          },
+          "entriesNextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "safeEntriesNextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "usesRegister",
+          "country",
+          "privateAllowed",
+          "smallExpenseLimit",
+          "registers",
+          "registerId",
+          "safeBalance",
+          "entries",
+          "safeEntries",
+          "entriesNextCursor",
+          "safeEntriesNextCursor"
+        ]
+      },
+      "CashTransferDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUT",
+              "IN"
+            ],
+            "description": "Out of the till or into it."
+          },
+          "counterparty": {
+            "type": "string",
+            "enum": [
+              "BANK",
+              "SAFE",
+              "REGISTER"
+            ],
+            "description": "Destination or source. REGISTER moves to another till (OUT only)."
+          },
+          "targetRegisterId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "amount",
+          "direction",
+          "counterparty"
+        ]
+      },
+      "CashMovementResultDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "CashExpenseUploadDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "vatRate": {
+            "type": "string",
+            "example": "19",
+            "description": "VAT rate of the voucher, percent."
+          },
+          "approvalId": {
+            "type": "string",
+            "description": "Set when a second person confirmed."
+          },
+          "voucher": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "amount",
+          "purpose",
+          "vatRate",
+          "voucher"
+        ]
+      },
+      "CashOtherIncomeDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "approvalId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "amount",
+          "reason"
+        ]
+      },
+      "CashPrivateMovementDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DEPOSIT",
+              "WITHDRAWAL"
+            ]
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "amount",
+          "kind"
+        ]
+      },
+      "OldDocumentDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Number of the old-system invoice."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string",
+            "example": "250.00"
+          }
+        },
+        "required": [
+          "number",
+          "date",
+          "amount"
+        ]
+      },
+      "OldPaymentDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OldDocumentDto"
+            }
+          },
+          "tender": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD"
+            ]
+          },
+          "confirmAlreadyPaid": {
+            "type": "boolean",
+            "description": "An old number that was already paid is taken again."
+          },
+          "amlConfirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "customerName",
+          "documents",
+          "tender"
+        ]
+      },
+      "OldPayoutDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "creditNoteNumber": {
+            "type": "string",
+            "description": "Credit note issued by accounting."
+          },
+          "creditNoteDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "oldInvoiceNumber": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "example": "30.00"
+          },
+          "tender": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Needed when paid back another way than it was paid."
+          },
+          "confirmAlreadyPaid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "customerName",
+          "creditNoteNumber",
+          "creditNoteDate",
+          "oldInvoiceNumber",
+          "amount",
+          "tender"
+        ]
+      },
+      "EarlierOldDocumentDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "number"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "tender": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "registerName",
+          "createdAt",
+          "amount",
+          "tender"
+        ]
+      },
+      "OldDocumentCheckDto": {
+        "type": "object",
+        "properties": {
+          "earlier": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EarlierOldDocumentDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "earlier"
+        ]
+      },
+      "SafeBankDepositDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "100.00"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "amount"
+        ]
+      },
+      "SafeCountDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "counted": {
+            "type": "string",
+            "example": "200.00"
+          },
+          "note": {
+            "type": "string",
+            "description": "Required when there is a difference."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "counted"
         ]
       },
       "SearchResultDto": {

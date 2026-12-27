@@ -258,7 +258,7 @@ async function mockRzlProfileSettings(page: Page) {
     legal_entity_id: ROUNDING_ENTITY.id,
     is_enabled: true,
     profile_code: 'ACP-RZL-AT-EUR-1',
-    format_version: 'RZL-FIBU-IMPORT-ACP-DRAFT-1',
+    format_version: 'RZL-FIBU-IMPORT-EURO-1',
     serializer_params: { rzl: { firmNumber: 'FN-1', steuercodes: { vat20: '20', vat13: '13', vat10: '10' } } },
   });
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

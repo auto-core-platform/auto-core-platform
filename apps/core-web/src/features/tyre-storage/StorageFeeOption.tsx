@@ -4,18 +4,17 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/format'
 
-/** The fee is offered when an order is chosen, a fee is configured and this season is not billed for the set yet. */
-export function useStorageFeeOffer(orderId: string, billedPeriod: string | null | undefined) {
+/** The fee is offered when an order is chosen, a fee is configured and the set does not already have it (a new set never has). */
+export function useStorageFeeOffer(orderId: string, feeOpen: boolean | undefined) {
   const { data: settings } = useTyreStorageSettings()
   const cents = settings?.storageFeeCents ?? null
-  const offered =
-    Boolean(orderId) && cents !== null && (billedPeriod ?? null) !== (settings?.storageFeeCurrentPeriod ?? null)
+  const offered = Boolean(orderId) && cents !== null && (feeOpen ?? true)
   return { offered, cents }
 }
 
 /** Fee amount to show (null = not offered) and whether the save should bill it. */
-export function useStorageFeeChoice(active: boolean, orderId: string, billedPeriod: string | null | undefined, ticked: boolean) {
-  const offer = useStorageFeeOffer(orderId, billedPeriod)
+export function useStorageFeeChoice(active: boolean, orderId: string, feeOpen: boolean | undefined, ticked: boolean) {
+  const offer = useStorageFeeOffer(orderId, feeOpen)
   const feeCents = active && offer.offered ? offer.cents : null
   return { feeCents, billFee: feeCents !== null && ticked }
 }

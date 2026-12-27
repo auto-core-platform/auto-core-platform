@@ -228,6 +228,7 @@ VALUES
   ('workshop_orders'),
   ('cash_movement_tenders'),
   ('cash_receipt_events'),
+  ('cash_safe_entries'),
   ('external_inspection_results'),
   ('inspection_exchange_events'),
   ('inspection_measurement_identities'),
@@ -429,6 +430,9 @@ VALUES
   ('cash_registers', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_registers', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_registers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('cash_safe_entries', 'cash_movements', 'tenant_id,movement_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('cash_safe_entries', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('cash_safe_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('catalog_item_default_locations', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('catalog_item_default_locations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
@@ -1732,6 +1736,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."external_inspection_results"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."cash_safe_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cash_receipt_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

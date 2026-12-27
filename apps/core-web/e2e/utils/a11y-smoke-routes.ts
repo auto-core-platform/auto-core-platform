@@ -808,6 +808,29 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'cash book',
+    path: A11Y_SMOKE_PATHS_BY_NAME['cash book'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/sites/e2e-site-id/cash-book', {
+        usesRegister: true,
+        country: 'DE',
+        privateAllowed: true,
+        smallExpenseLimit: 100,
+        registers: [{ id: 'reg-a11y', name: 'Theke', testEnvironment: false, expectedCash: '100.00' }],
+        registerId: 'reg-a11y',
+        safeBalance: '0.00',
+        entries: [],
+        safeEntries: [],
+      });
+      await mockApi(page, '/api/sites/e2e-site-id/cash-registers/reg-a11y/approvals', { data: [], nextCursor: null });
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.cashBook.title)(page);
+      await expect(page.getByText(financeDe.cashBook.empty)).toBeVisible();
+    },
+  },
+  {
     name: 'payables',
     path: A11Y_SMOKE_PATHS_BY_NAME['payables'],
     mock: async (page) => {

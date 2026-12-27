@@ -15,11 +15,10 @@ import { useSearchParams } from 'react-router-dom'
 import { AccountingExportPreviewCard, truncateHash } from './accounting-export-preview-card'
 import { useAccountingExportDownload } from './use-accounting-export-download'
 import { AutoPreview } from './auto-preview'
-import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { generatedToastDescription } from './accounting-export-left-out'
 import { OverlapDialogChanges, changesColumn } from './accounting-export-changes'
 import { ExportRunDetail } from './accounting-export-run-detail'
-import { exportTargetLabel, RZL_PROFILE_CODE } from './accounting-export-target-label'
+import { exportTargetLabel } from './accounting-export-target-label'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
 import { readAccountingExportScope, withDefaultPeriod } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
@@ -84,19 +83,6 @@ import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatDateTime, formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { guardDateSave } from '@/components/ui/date-guard'
 
-
-/** Draft-format mark next to the export action; the preview names the profile for roles that cannot read it. */
-function ExportRzlDraftMark({
-  preview,
-  profile,
-}: {
-  preview: AccountingExportPreviewResponseDto | null
-  profile: { profile_code?: string | null } | undefined
-}) {
-  const profileCode = preview?.profileCode ?? profile?.profile_code
-  if (profileCode !== RZL_PROFILE_CODE) return null
-  return <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" />
-}
 
 function exportSystemLabel(
   profile: { profile_code?: string | null } | undefined,
@@ -536,7 +522,6 @@ export function AccountingExportSettingsPanel({
               )}
             </p>
           ) : null}
-          <ExportRzlDraftMark preview={preview} profile={accountingProfile} />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <AutoPreview allowed={canManageExports} periodReady={periodReady} start={handlePreview} />

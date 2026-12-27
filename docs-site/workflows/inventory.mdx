@@ -31,6 +31,10 @@ Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleis
 Der Katalogartikel wird nicht hart gelöscht. Die Historie hängt an dieser Identität. Nutzen Sie Nachfolger oder Inaktiv statt die SKU zu entfernen.
 </Warning>
 
+## Artikeletiketten
+
+**Etikett drucken** im Artikel oder in der Meldung nach dem Einbuchen druckt A6-Etiketten mit Teilenummer, Bezeichnung, Lagerplatz und Strichcode, ohne Preise. Nach dem Einbuchen ist die gebuchte Menge als Anzahl vorbelegt (höchstens 200). Ein Scan im Suchfeld der Teileliste öffnet den Artikel.
+
 ## Teileliste
 
 Die Spalte **Verfügbar** zeigt die freie Menge (**… Stk.**). Nach einer Lagerbuchung aktualisiert sich die Zeile. Der Filter **Lagerort** (**Alle Lagerorte**) listet die Lager; die Menge umfasst die Fächer darunter. Eine Korrektur über den vorhandenen Bestand meldet **Am Platz … liegen nur … Stk.** Ein neuer Artikel ersetzt die Platzhalterzeile, sobald die Anlage bestätigt ist (Toast **Lagerartikel angelegt**). Bis dahin zeigt die Zeile nur den Namen.
@@ -48,13 +52,14 @@ Status: **Entwurf**, **Offen**, **In Zählung**, **Abgeschlossen**, **Gebucht**,
 <Steps>
   <Step title="Öffnen und zählen">
     **Öffnen** startet die Zählung. Der Fortschritt je Zähler nennt Positionen und Einträge und **Fertig**. Spalten **Bestand beim Zählen**, **Soll**, **Gezählt**, **Differenz**, **Wert** (**Ø-EK**, **Letzter EK** oder **Manuell**). Filter **Nur Differenzen** und **Nur ungezählt**. **Zählliste drucken**.
+    Ein Scan im Mengenfeld wird nicht als Menge gespeichert: Er öffnet die gescannte Position, und **Menge für … fehlt noch** nennt die offene. Nach einer auffälligen Menge bleibt der Cursor im Feld, bis dieselbe Menge bestätigt oder eine plausible eingegeben ist. Entspricht eine getippte Menge einer Teilenummer oder EAN der Inventur, speichern Sie sie mit **Erfassen**.
     Ohne Verbindung steht über den Positionen **Keine Verbindung** mit der Zahl der wartenden Mengen. Sie bleiben auf dem Gerät und werden mit ihrem Zählzeitpunkt gesendet, sobald die Inventur mit Verbindung geöffnet ist. Lehnt der Server eine wartende Menge ab, steht sie als **Nicht gespeichert** da, bis Sie **Verwerfen** wählen.
   </Step>
   <Step title="Abschließen">
     **Abschließen** öffnet **Zählung abschließen?** Sind Positionen ungezählt, nennt der Dialog die Anzahl und dass **Als 0 zählen** den Bestand beim Buchen auf 0 setzt. **Nur ungezählt** filtert die Liste, **Zurück zum Zählen** bricht ab.
   </Step>
   <Step title="Buchen oder abbrechen">
-    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
+    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. Fiele der Bestand einer Position unter die reservierte Menge, nennt der Dialog sie vorab mit den reservierenden Aufträgen. **Übrige buchen** bucht alle anderen; die gesperrten kommen in eine neue Inventur zur Nachzählung. Ist keine Position buchbar, steht stattdessen **Nachzählen anfordern** da. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
   </Step>
 </Steps>
 

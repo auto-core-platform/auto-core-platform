@@ -2,11 +2,11 @@ import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { InventoryItem } from '@/api/types'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { OnOrderLinks } from '@/components/inventory/OnOrderLinks'
 import {
     InventoryDefaultLocationCell,
     InventoryDescriptionCell,
     InventoryLocationCell,
+    InventoryOnOrderCell,
     InventoryPartCell,
     InventoryPriceCell,
     InventoryQuantityCell,
@@ -39,19 +39,28 @@ export function useInventoryColumns(actions: { dismiss: (localId: string) => voi
             enableSorting: false,
             meta: { label: t('partsList.columns.onOrder'), mobile: 'additional' },
             header: t('partsList.columns.onOrder'),
-            cell: ({ row }) => <OnOrderLinks item={row.original} />,
+            cell: ({ row }) => <InventoryOnOrderCell item={row.original} />,
         },
         {
             accessorKey: 'sku',
             meta: { label: t('partsList.columns.part'), mobile: 'title' },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.part')} />,
-            cell: ({ row }) => <InventoryPartCell item={row.original} />,
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.part')} compact />,
+            cell: ({ row, table }) => (
+                <InventoryPartCell item={row.original} locationColumnShown={table.getColumn('warehouse_location')?.getIsVisible()} />
+            ),
         },
         {
             accessorKey: 'name',
             meta: { label: t('partsList.columns.description'), mobile: 'subtitle' },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.description')} />,
-            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={actions.dismiss} onEdit={actions.edit} />,
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.description')} compact />,
+            cell: ({ row, table }) => (
+                <InventoryDescriptionCell
+                    item={row.original}
+                    onDismiss={actions.dismiss}
+                    onEdit={actions.edit}
+                    statusColumnShown={table.getColumn('status')?.getIsVisible()}
+                />
+            ),
         },
         {
             accessorKey: 'warehouse_location',
@@ -69,8 +78,8 @@ export function useInventoryColumns(actions: { dismiss: (localId: string) => voi
         },
         {
             accessorKey: 'price',
-            meta: { label: t('partsList.columns.price'), mobile: 'trailing', numeric: true, hideOnTablet: true },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.price')} />,
+            meta: { label: t('partsList.columns.price'), mobile: 'trailing', numeric: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.price')} compact />,
             cell: ({ row }) => <InventoryPriceCell item={row.original} />,
         },
     ]

@@ -52,6 +52,13 @@ export function paymentJournalColumns(t: TFunction<'finance'>): Column[] {
         {row.kind === 'REVERSAL' ? <Badge variant='destructive'>{t('paymentJournal.flags.reversal')}</Badge> : null}
         {row.reversed ? <Badge variant='outline'>{t('paymentJournal.flags.reversed')}</Badge> : null}
         {row.countsAsMoney ? null : <Badge variant='outline'>{t('paymentJournal.flags.notMoney')}</Badge>}
+        {row.method === 'CREDIT_REFUND' ? (
+          <Badge variant='outline'>
+            {row.payoutWay
+              ? t(`settlement.credit.ways.${row.payoutWay as 'CASH'}`)
+              : t('settlement.credit.wayNotRecorded')}
+          </Badge>
+        ) : null}
       </div>
     )),
     column('amount', 'trailing', (row) => (

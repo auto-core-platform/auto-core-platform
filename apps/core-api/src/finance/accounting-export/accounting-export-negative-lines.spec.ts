@@ -7,8 +7,8 @@ import {
   DATEV_ALLOCATION_RULES,
 } from './accounting-export-allocation-rules.js';
 import { loadAccountingExportCandidates } from './accounting-export-candidates.js';
-import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
-import { RZL_BOOKING_COLUMNS } from './rzl-format.constants.js';
+import { buildRzlFibuImportLines } from './rzl-fibu-import.serializer.js';
+import { RZL_FIBU_EURO_PUBLIC_FIELD_NAMES } from './rzl-format.constants.js';
 
 // AUT-2942: a negative line (Altteilpfand, Nachlass) is booked on the opposite side.
 const DATE = new Date('2026-12-10T12:00:00Z');
@@ -166,6 +166,11 @@ const LINES = [
 
 const rzlRules = buildRzlAllocationRules({ vat20: '20' });
 
+const rzl = (
+  fields: string[],
+  name: (typeof RZL_FIBU_EURO_PUBLIC_FIELD_NAMES)[number],
+) => fields[RZL_FIBU_EURO_PUBLIC_FIELD_NAMES.indexOf(name)];
+
 describe('negative document lines in the accounting export (AUT-2942)', () => {
   it('books a negative invoice line with positive amounts on the opposite side (RZL)', async () => {
     const [candidate] = await loadAccountingExportCandidates(
@@ -182,10 +187,16 @@ describe('negative document lines in the accounting export (AUT-2942)', () => {
       ['S', '360.00'],
       ['H', '60.00'],
     ]);
-    const fields = candidate.rows.map((row) =>
-      buildRzlFibuImportBookingFields(row, { vat20: '20' }),
-    );
-    expect(fields.flat().join(';')).not.toMatch(/;-\d/);
+    const lines = buildRzlFibuImportLines(candidate.rows, { vat20: '20' });
+    // Only the tax of the reversed line carries a minus sign (handbook rule).
+    expect(lines.map((f) => rzl(f, 'Steuerbetrag'))).toEqual([
+      '0,00',
+      '60,00',
+      '-10,00',
+    ]);
+    expect(
+      lines.flatMap((f) => [rzl(f, 'Sollbetrag'), rzl(f, 'Habenbetrag')]),
+    ).not.toContainEqual(expect.stringMatching(/^-/));
   });
 
   it('books a negative invoice line on the opposite side for DATEV', async () => {
@@ -236,13 +247,13 @@ describe('negative document lines in the accounting export (AUT-2942)', () => {
       ['H', '360.00'],
       ['S', '60.00'],
     ]);
-    const fields = candidate.rows.map((row) =>
-      buildRzlFibuImportBookingFields(row, { vat20: '20' }),
-    );
-    expect(fields.flat().join(';')).not.toMatch(/;-\d/);
-    expect(
-      fields.map((f) => f[RZL_BOOKING_COLUMNS.indexOf('OP_BELEGNUMMER')]),
-    ).toEqual(['"RE-1"', '"RE-1"']);
+    const lines = buildRzlFibuImportLines(candidate.rows, { vat20: '20' });
+    expect(lines.map((f) => rzl(f, 'Steuerbetrag'))).toEqual([
+      '0,00',
+      '-60,00',
+      '10,00',
+    ]);
+    expect(lines.map((f) => rzl(f, 'OP-Nummer'))).toEqual(['1', '1', '1']);
     const signed = candidate.rows.reduce(
       (sum, r) => sum + (r.polarity === 'H' ? 1 : -1) * Number(r.gross),
       0,

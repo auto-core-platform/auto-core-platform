@@ -4,6 +4,8 @@ import { formatPartyCustomerName, formatVehiclePartyRole, type VehiclePartyRole 
 /** AUT-4697: these end when the car changes hands; the warranty provider stays with the car. */
 const HAND_OVER_ROLES: readonly VehiclePartyRole[] = ['BILL_TO', 'LEASING', 'DRIVER']
 
+const HOLDER_ROLES: readonly VehiclePartyRole[] = ['OWNER', 'PREVIOUS_OWNER']
+
 /** The parties that end with a handover on `day` (`YYYY-MM-DD`) unless the user keeps them. */
 export function partiesEndingOn(parties: VehiclePartyResponse[] | undefined, day: string, today: string): VehiclePartyResponse[] {
   return (parties ?? []).filter((party) => {
@@ -26,5 +28,5 @@ export function isFirstHolder(
   parties: VehiclePartyResponse[] | undefined,
 ): boolean {
   if (vehicle.customer || vehicle.inventory_role !== 'CUSTOMER') return false
-  return !(parties ?? []).some((party) => party.role === 'OWNER' || party.role === 'PREVIOUS_OWNER')
+  return !(parties ?? []).some((party) => HOLDER_ROLES.includes(party.role))
 }

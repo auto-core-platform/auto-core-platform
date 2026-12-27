@@ -528,6 +528,10 @@
       "recountBadge": "Recount requested",
       "implausibleBadge": "Conspicuous: please recount",
       "implausibleConfirm": "Entering the same quantity again confirms it.",
+      "scanQuantityMissing": "Quantity for {{sku}} is missing",
+      "scanUnconfirmed": "Confirm the quantity for {{sku}} first",
+      "scanWhileSaving": "Saving {{sku}}. Scan again.",
+      "confirmImplausible": "Conspicuous: confirm quantity for {{sku}}",
       "unvalued": "No value",
       "valueSource": {
         "AVG": "Avg net cost",
@@ -549,7 +553,8 @@
       "sorts": {
         "default": "Default",
         "value": "Difference value"
-      }
+      },
+      "recountSkippedBadge": "Not posted – recount"
     },
     "post": {
       "success_one": "{{count}} correction posted.",
@@ -572,7 +577,17 @@
       "shortage_other": "Shortage ({{count}} lines)",
       "topDeviations": "Largest deviations",
       "postingAction": "Posting…",
-      "postingProgress": "Posting differences…"
+      "postingProgress": "Posting differences…",
+      "reservedBlocked_one": "{{count}} line below reserved, goes to a recount.",
+      "reservedBlocked_other": "{{count}} lines below reserved, go to a recount.",
+      "reservedDifference_one": "{{total}} differences, {{count}} blocked ({{value}}, not in balance).",
+      "reservedDifference_other": "{{total}} differences, {{count}} blocked ({{value}}, not in balance).",
+      "reservedLine": "Reserved {{reserved}}, after posting {{after}}",
+      "orderWorkshop": "Workshop order {{number}} ({{quantity}})",
+      "orderSales": "Sales order {{number}} ({{quantity}})",
+      "postOthers": "Post others",
+      "recountCreated": "Recount {{number}} created.",
+      "openRecount": "Open"
     },
     "finish": {
       "title": "Report count as done?",
@@ -1496,5 +1511,15 @@
     "no": "No",
     "infoLabel": "About core and deposit",
     "info": "Work orders propose a core charge line for exchange parts, and in Germany a EUR 7.50 gross deposit for starter batteries."
+  },
+  "labels": {
+    "print": "Print label",
+    "title": "Print label",
+    "count": "Count",
+    "countReason": "Enter a count from 1 to {{max}}",
+    "submit": "Print",
+    "bin": "Storage bin",
+    "noBarcode": "No barcode (special characters)",
+    "paletteDescription": "Barcode label for this article"
   }
 }

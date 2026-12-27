@@ -7,6 +7,7 @@ import {
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
+  type TyreSetStatus,
   type TyreStorageSettings,
 } from '@prisma/client';
 import { OPEN_WORKSHOP_ORDER_STATUSES } from '../parts-requisition/parts-requisition-lifecycle.types.js';
@@ -14,14 +15,19 @@ import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
 import { assertNewLineNotBilled } from '../workshop/workshop-billed-lines.js';
 
 type FeePeriodSettings = TyreSwapSettingsSlice &
-  Pick<TyreStorageSettings, 'due_for_swap_days'>;
+  Pick<TyreStorageSettings, 'storage_fee_grace_weeks'>;
+
+/** A check-in this many days before a swap day already belongs to the coming season. */
+const CHECK_IN_LEAD_DAYS = 30;
 
 export const STORAGE_FEE_ITEM_NO = 'EINL';
 export const STORAGE_FEE_DEFAULT_DESCRIPTION = 'Reifeneinlagerung';
 
 export type StorageFeePlan = {
   orderId: string;
-  period: string;
+  /** The season is decided from the stored set, inside the transaction. */
+  settings: FeePeriodSettings;
+  asOf: Date;
   cents: number;
   description: string;
 };
@@ -55,45 +61,178 @@ export function billedStorageFeePeriod(set: StorageFeeState): string | null {
     : null;
 }
 
-/**
- * Storage season of `asOf`: "YYYY-S" from the summer swap day, "YYYY-W" from the winter swap day,
- * so a fee is billed once per swap period whatever the tyre season of the set is.
- * A period starts `due_for_swap_days` before its swap day, when sets become due, so a check-in in the
- * run-up to the swap already belongs to the season it is going into.
- */
-export function storageFeePeriod(
-  settings: FeePeriodSettings,
-  now: Date,
-): string {
-  const asOf = new Date(now);
-  asOf.setUTCDate(asOf.getUTCDate() + settings.due_for_swap_days);
-  const year = asOf.getUTCFullYear();
-  const today = (asOf.getUTCMonth() + 1) * 100 + asOf.getUTCDate();
-  const starts = [
+type Season = { year: number; index: 0 | 1 };
+
+/** The two swap days of a year in calendar order. */
+function swapDays(settings: TyreSwapSettingsSlice) {
+  const days = [
     {
       key: 'S',
-      md: settings.summer_swap_month * 100 + settings.summer_swap_day,
+      month: settings.summer_swap_month,
+      day: settings.summer_swap_day,
     },
     {
       key: 'W',
-      md: settings.winter_swap_month * 100 + settings.winter_swap_day,
+      month: settings.winter_swap_month,
+      day: settings.winter_swap_day,
     },
-  ].sort((a, b) => a.md - b.md);
-  const started = starts.filter((start) => start.md <= today);
-  if (started.length > 0) {
-    return `${year}-${started[started.length - 1].key}`;
-  }
-  return `${year - 1}-${starts[starts.length - 1].key}`;
+  ];
+  return days.sort((a, b) => a.month - b.month || a.day - b.day);
 }
 
-/** Period used by the "fee open" filter; null while no fee is configured. */
+function addDays(date: Date, days: number): Date {
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result;
+}
+
+/** The season whose swap day is the last one on or before `date`. */
+function seasonAt(settings: TyreSwapSettingsSlice, date: Date): Season {
+  const today = (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
+  const started = swapDays(settings).filter(
+    ({ month, day }) => month * 100 + day <= today,
+  ).length;
+  const year = date.getUTCFullYear();
+  return started === 0
+    ? { year: year - 1, index: 1 }
+    : { year, index: started === 1 ? 0 : 1 };
+}
+
+const ordinal = ({ year, index }: Season) => year * 2 + index;
+
+function seasonOfOrdinal(value: number): Season {
+  return { year: Math.floor(value / 2), index: value % 2 === 0 ? 0 : 1 };
+}
+
+/** "YYYY-S" (summer swap day) or "YYYY-W" (winter swap day). */
+function periodOf(settings: TyreSwapSettingsSlice, season: Season): string {
+  return `${season.year}-${swapDays(settings)[season.index].key}`;
+}
+
+function periodOrdinal(
+  settings: TyreSwapSettingsSlice,
+  period: string,
+): number {
+  const [year, key] = period.split('-');
+  const index = swapDays(settings).findIndex((day) => day.key === key);
+  return Number(year) * 2 + index;
+}
+
+function swapDate(settings: TyreSwapSettingsSlice, season: Season): Date {
+  const { month, day } = swapDays(settings)[season.index];
+  return new Date(Date.UTC(season.year, month - 1, day));
+}
+
+/** The season a check-in at `now` is billed for. */
+export function checkInFeePeriod(
+  settings: TyreSwapSettingsSlice,
+  now: Date,
+): string {
+  return periodOf(
+    settings,
+    seasonAt(settings, addDays(now, CHECK_IN_LEAD_DAYS)),
+  );
+}
+
+/** The last season that opened for sets which stayed past its swap day and the grace period. */
+function overdueSeason(settings: FeePeriodSettings, now: Date): Season {
+  return seasonAt(
+    settings,
+    addDays(now, -7 * settings.storage_fee_grace_weeks),
+  );
+}
+
+/**
+ * The season whose fee a set stored since `storedSince` has to have paid at `now`. A fee covers one
+ * stay up to the next swap: the season of the check-in, and a later one only once the set is still
+ * stored after that swap day plus the grace period.
+ */
+export function stayFeePeriod(
+  settings: FeePeriodSettings,
+  storedSince: Date | null,
+  now: Date,
+): string {
+  const overdue = overdueSeason(settings, now);
+  if (!storedSince) return periodOf(settings, overdue);
+  const checkIn = seasonAt(settings, addDays(storedSince, CHECK_IN_LEAD_DAYS));
+  return periodOf(
+    settings,
+    ordinal(checkIn) > ordinal(overdue) ? checkIn : overdue,
+  );
+}
+
+/** A billed season covers itself and everything before it. */
+function coversPeriod(
+  settings: TyreSwapSettingsSlice,
+  billed: string | null,
+  period: string,
+): boolean {
+  return (
+    billed !== null &&
+    periodOrdinal(settings, billed) >= periodOrdinal(settings, period)
+  );
+}
+
+type OpenFeeSet = {
+  status: TyreSetStatus;
+  storedSince: Date | null;
+  /** Season of the fee that still stands (see {@link billedStorageFeePeriod}). */
+  billedPeriod: string | null;
+};
+
+/** Whether a fee billed now is due: for a stored set its stay, for any other the check-in. */
+export function isStorageFeeOpen(
+  settings: FeePeriodSettings & FeeSettingsSlice,
+  set: OpenFeeSet,
+  now: Date,
+): boolean {
+  if (settings.storage_fee_cents === null) return false;
+  const due =
+    set.status === 'IN_STORAGE'
+      ? stayFeePeriod(settings, set.storedSince, now)
+      : checkInFeePeriod(settings, now);
+  return !coversPeriod(settings, set.billedPeriod, due);
+}
+
+/** Seasons from the overdue one on that a standing fee can name; older ones are always open. */
+const COVERING_SEASONS = 6;
+
+/**
+ * The "fee open" filter as alternatives on the stored period and check-in date (the line state is
+ * filtered by the caller); null while no fee is configured.
+ */
+export function feeOpenPeriodClauses(
+  settings: FeePeriodSettings & FeeSettingsSlice,
+  now: Date,
+): Prisma.TyreSetWhereInput[] | null {
+  if (settings.storage_fee_cents === null) return null;
+  const first = ordinal(overdueSeason(settings, now));
+  const covering = Array.from({ length: COVERING_SEASONS }, (_, step) => {
+    const next = swapDate(settings, seasonOfOrdinal(first + step + 1));
+    return {
+      period: periodOf(settings, seasonOfOrdinal(first + step)),
+      // A check-in from this day on belongs to the following season.
+      laterStayFrom: addDays(next, -CHECK_IN_LEAD_DAYS),
+    };
+  });
+  return [
+    { storage_fee_period: null },
+    { storage_fee_period: { notIn: covering.map((season) => season.period) } },
+    ...covering.map(({ period, laterStayFrom }) => ({
+      storage_fee_period: period,
+      stored_since: { gte: laterStayFrom },
+    })),
+  ];
+}
+
+/** Season a check-in today is billed for; null while no fee is configured. */
 export function feeOpenPeriod(
   settings: FeePeriodSettings & FeeSettingsSlice,
   asOf: Date,
 ): string | null {
   return settings.storage_fee_cents === null
     ? null
-    : storageFeePeriod(settings, asOf);
+    : checkInFeePeriod(settings, asOf);
 }
 
 /** Validates a "bill the fee" request against the settings; throws before anything is written. */
@@ -111,7 +250,8 @@ export function planStorageFee(params: {
   }
   return {
     orderId,
-    period: storageFeePeriod(settings, asOf),
+    settings,
+    asOf,
     cents: settings.storage_fee_cents,
     description:
       settings.storage_fee_description?.trim() ||
@@ -180,13 +320,13 @@ export async function findOrCreateStorageFeeTask(
 
 /**
  * Locks the set row, so parallel requests (double click) queue here, and refuses a second valid fee
- * for the season or a set that is not in storage.
+ * for the stay or a set that is not in storage. Returns the season to bill.
  */
 async function claimStorageFee(
   tx: Prisma.TransactionClient,
   scope: { tenantId: string; siteId: string; tyreSetId: string },
-  period: string,
-): Promise<void> {
+  { settings, asOf }: StorageFeePlan,
+): Promise<string> {
   const where = {
     id: scope.tyreSetId,
     tenant_id: scope.tenantId,
@@ -197,6 +337,7 @@ async function claimStorageFee(
     where,
     select: {
       status: true,
+      stored_since: true,
       storage_fee_period: true,
       storage_fee_line: STORAGE_FEE_LINE_SELECT,
     },
@@ -204,13 +345,15 @@ async function claimStorageFee(
   if (set?.status !== 'IN_STORAGE') {
     throw new UnprocessableEntityException({ code: 'TYRE_FEE_SET_NOT_STORED' });
   }
-  if (billedStorageFeePeriod(set) === period) {
+  const period = stayFeePeriod(settings, set.stored_since, asOf);
+  if (coversPeriod(settings, billedStorageFeePeriod(set), period)) {
     throw new ConflictException({
       code: 'TYRE_FEE_ALREADY_BILLED',
       message:
         'The storage fee of this tyre set is already billed for this season.',
     });
   }
+  return period;
 }
 
 /** Puts the fee on the order as a FEE line paid by the customer and remembers season and line on the set. No plan, no change. */
@@ -221,7 +364,7 @@ export async function applyStorageFee(
 ): Promise<void> {
   if (!plan) return;
   const { tenantId, siteId, tyreSetId } = scope;
-  await claimStorageFee(tx, scope, plan.period);
+  const period = await claimStorageFee(tx, scope, plan);
   const order = await tx.workshopOrder.findFirst({
     where: { id: plan.orderId, tenant_id: tenantId, site_id: siteId },
     select: { status: true },
@@ -264,7 +407,7 @@ export async function applyStorageFee(
   await tx.tyreSet.updateMany({
     where: { id: tyreSetId, tenant_id: tenantId },
     data: {
-      storage_fee_period: plan.period,
+      storage_fee_period: period,
       storage_fee_line_item_id: line.id,
     },
   });

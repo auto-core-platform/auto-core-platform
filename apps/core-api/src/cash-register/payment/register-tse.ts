@@ -25,16 +25,36 @@ export function tseRef(register: RegisterRow): TseRegisterRef {
   };
 }
 
-/** A payment has no VAT: the whole amount goes into the 0 % field (spec, business cases). */
+/** VAT key of the export to the VAT field of the TSE; everything else is 0 % (spec, business cases). */
+const VAT_FIELD: Record<number, TseAmounts['perVatRate'][number]['vatRate']> = {
+  1: 'NORMAL',
+  2: 'REDUCED_1',
+};
+
+/**
+ * A payment has no VAT: the whole amount goes into the 0 % field. Only an expense carries the rate
+ * of its voucher; without lines everything is 0 %.
+ */
 export function tseAmounts(
   tenders: { kind: 'CASH' | 'CARD'; amount: Prisma.Decimal }[],
+  lines: { vat_key: number; amount: Prisma.Decimal }[] = [],
 ): TseAmounts {
-  const total = tenders.reduce(
-    (sum, tender) => sum.plus(tender.amount),
-    new Prisma.Decimal(0),
-  );
+  const sum = (rows: { amount: Prisma.Decimal }[]) =>
+    rows.reduce((total, row) => total.plus(row.amount), new Prisma.Decimal(0));
+  const fields = lines.length
+    ? [...new Set(lines.map((line) => VAT_FIELD[line.vat_key] ?? 'NULL'))]
+    : (['NULL'] as const);
   return {
-    perVatRate: [{ vatRate: 'NULL', amount: total.toFixed(2) }],
+    perVatRate: fields.map((vatRate) => ({
+      vatRate,
+      amount: sum(
+        lines.length
+          ? lines.filter(
+              (line) => (VAT_FIELD[line.vat_key] ?? 'NULL') === vatRate,
+            )
+          : tenders,
+      ).toFixed(2),
+    })),
     perPaymentType: tenders.map((tender) => ({
       paymentType: tender.kind === 'CASH' ? 'CASH' : 'NON_CASH',
       amount: tender.amount.toFixed(2),
