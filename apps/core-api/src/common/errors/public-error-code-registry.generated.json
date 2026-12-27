@@ -4906,6 +4906,10 @@
       "public": true,
       "params": []
     },
+    "PICKERL_CONTACT_BLOCKED": {
+      "public": true,
+      "params": []
+    },
     "PICKERL_CONTACT_IN_FUTURE": {
       "public": true,
       "params": []

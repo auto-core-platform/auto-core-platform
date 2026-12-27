@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import type { GewaehrleistungDueWindow, GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { useMySites, type MeSite } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
+import { CustomerContactHintBadges } from '@/components/customers/CustomerContactHintBadges'
 import { FollowUpDialog } from '@/components/follow-up/FollowUpDialog'
 import type { DueRow } from './gewaehrleistung-due-rows'
 import {
@@ -85,6 +86,7 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
       subjectType="GEWAEHRLEISTUNG_SALE"
       subjectId={row.id}
       caseLabel={`${row.vehicle} · ${row.vehicleDetail}`}
+      notice={<CustomerContactHintBadges hint={row.customerHint} />}
       open
       onOpenChange={(open) => {
         if (!open) onClose()

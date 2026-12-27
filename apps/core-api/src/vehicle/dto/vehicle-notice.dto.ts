@@ -1,3 +1,4 @@
+import { CustomerContactHintDto } from '../../customer-consent/dto/customer-contact-hint.dto.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   VehicleInventoryRole,
@@ -386,6 +387,13 @@ export class OpenVehicleNoticeItemDto extends VehicleNoticeResponseDto {
     description: 'Customer of the vehicle; null for stock or unassigned ones.',
   })
   customer!: OpenVehicleNoticeCustomerDto | null;
+
+  @ApiProperty({
+    type: () => CustomerContactHintDto,
+    nullable: true,
+    description: 'Customer block; recalls never carry the contact ban.',
+  })
+  customer_hint!: CustomerContactHintDto | null;
 
   @ApiProperty({
     type: () => OpenVehicleNoticeOrderDto,

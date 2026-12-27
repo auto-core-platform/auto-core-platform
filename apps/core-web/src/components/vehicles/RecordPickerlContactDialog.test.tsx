@@ -65,6 +65,44 @@ describe('RecordPickerlContactDialog consent grant', () => {
   })
 })
 
+describe('RecordPickerlContactDialog customer block (AUT-3681)', () => {
+  afterEach(() => {
+    cleanup()
+    mutateAsync.mockReset()
+  })
+
+  const show = (doNotContact: boolean) =>
+    render(
+      <RecordPickerlContactDialog
+        vehicleId='v-1'
+        plate='W-1'
+        phoneConsentAllowed={false}
+        customerHint={{ block_level: 'ALL', block_reason: 'Zahlungsausfall', do_not_contact: doNotContact }}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
+
+  it('names a banned contact and blocks saving on every channel', () => {
+    show(true)
+    screen.getByText('Nicht kontaktieren')
+    screen.getByText('Zahlungsausfall')
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('Werbliche Kontakte sind für diesen Kunden gesperrt.')
+    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    expect(save.getAttribute('aria-describedby')).toBe('pickerl-contact-ban-reason')
+    expect(screen.queryByLabelText(GRANT_LABEL)).toBeNull()
+  })
+
+  it('shows the block but stays usable without a contact ban', () => {
+    show(false)
+    screen.getByText('Zahlungsausfall')
+    expect(screen.queryByText('Nicht kontaktieren')).toBeNull()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+    expect(screen.getByLabelText(GRANT_LABEL)).toBeTruthy()
+  })
+})
+
 describe('RecordPickerlContactDialog appointment result (AUT-3662)', () => {
   afterEach(() => {
     cleanup()

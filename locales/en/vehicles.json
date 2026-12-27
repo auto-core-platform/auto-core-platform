@@ -220,6 +220,7 @@
       "hidden": "Hidden"
     },
     "contactDialog": {
+      "contactBanned": "Advertising contacts are blocked for this customer.",
       "title": "Log contact",
       "channel": "Channel",
       "outcome": "Outcome",
@@ -756,7 +757,8 @@
     }
   },
   "customerContact": {
-    "noCall": "Do not call"
+    "noCall": "Do not call",
+    "doNotContact": "Do not contact"
   },
   "dueRowActions": {
     "plan": "Schedule appointment",

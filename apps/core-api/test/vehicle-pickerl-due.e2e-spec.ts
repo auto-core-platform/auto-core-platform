@@ -1304,13 +1304,51 @@ describe('Pickerl Due (e2e)', () => {
       expect(await listedPhoneConsent(grantVehicleId)).toBe(true);
     });
 
+    it('refuses a contact on every channel for a restricted customer and marks the list and CSV (AUT-3681)', async () => {
+      for (const channel of ['PHONE', 'EMAIL', 'SMS', 'IN_PERSON', 'POST']) {
+        const res = await request(app.getHttpServer())
+          .post(`/api/vehicles/${blockedVehicleId}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel, no_consent_reason: 'CUSTOMER_CALLED' })
+          .expect(400);
+        expect(res.body.code).toBe('PICKERL_CONTACT_BLOCKED');
+      }
+      expect(
+        await runWithTenantContext(tenantId, () =>
+          basePrisma.pickerlContactLog.count({
+            where: { tenant_id: tenantId, vehicle_id: blockedVehicleId },
+          }),
+        ),
+      ).toBe(0);
+
+      const list = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due?pageSize=50')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(
+        list.body.data.find((v: { id: string }) => v.id === blockedVehicleId)
+          .customer_hint,
+      ).toEqual({
+        block_level: 'NONE',
+        block_reason: null,
+        do_not_contact: true,
+      });
+
+      const csv = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due/export?search=W-BLOCKED-1')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(csv.text.split('\n')[1]).toMatch(/,DO_NOT_CONTACT$/);
+    });
+
     it('rejects the grant for a restricted customer and records no contact (AUT-1640)', async () => {
       const res = await request(app.getHttpServer())
         .post(`/api/vehicles/${blockedVehicleId}/pickerl-contacts`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
         .expect(400);
-      expect(res.body.code).toBe('PICKERL_CONSENT_BLOCKED');
+      // The contact ban answers first (AUT-3681); neither consent nor contact is written.
+      expect(res.body.code).toBe('PICKERL_CONTACT_BLOCKED');
 
       const [consents, logs] = await runWithTenantContext(tenantId, () =>
         Promise.all([

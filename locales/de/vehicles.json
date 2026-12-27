@@ -220,6 +220,7 @@
       "hidden": "Ausgeblendet"
     },
     "contactDialog": {
+      "contactBanned": "Werbliche Kontakte sind für diesen Kunden gesperrt.",
       "title": "Kontakt erfassen",
       "channel": "Kanal",
       "outcome": "Ergebnis",
@@ -756,7 +757,8 @@
     }
   },
   "customerContact": {
-    "noCall": "Nicht anrufen"
+    "noCall": "Nicht anrufen",
+    "doNotContact": "Nicht kontaktieren"
   },
   "dueRowActions": {
     "plan": "Termin planen",

@@ -64500,6 +64500,32 @@
           "hasMore"
         ]
       },
+      "CustomerContactHintDto": {
+        "type": "object",
+        "properties": {
+          "block_level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockLevel"
+              }
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only filled for callers with customer.read."
+          },
+          "do_not_contact": {
+            "type": "boolean",
+            "description": "Processing restricted, privacy objection or advertising block: no advertising contact on any channel."
+          }
+        },
+        "required": [
+          "block_level",
+          "block_reason",
+          "do_not_contact"
+        ]
+      },
       "PickerlHideReason": {
         "type": "string",
         "enum": [
@@ -64784,6 +64810,15 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -80307,6 +80342,15 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
+          },
           "pickerl_hidden": {
             "nullable": true,
             "description": "Set when the vehicle is hidden from the Pickerl due list.",
@@ -80637,6 +80681,15 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
+          },
           "pickerl_hidden": {
             "nullable": true,
             "description": "Set when the vehicle is hidden from the Pickerl due list.",
@@ -80933,6 +80986,15 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -93638,6 +93700,15 @@
           "phone_consent_allowed": {
             "type": "boolean",
             "description": "False when the customer has no active phone consent or is contact-blocked: do not call."
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           }
         },
         "required": [
@@ -93656,7 +93727,8 @@
           "follow_up",
           "stand",
           "work_order",
-          "phone_consent_allowed"
+          "phone_consent_allowed",
+          "customer_hint"
         ]
       },
       "GewaehrleistungDueListResponseDto": {
@@ -103559,6 +103631,16 @@
               }
             ]
           },
+          "customer_hint": {
+            "nullable": true,
+            "description": "Customer block; recalls never carry the contact ban.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
+          },
           "open_order": {
             "nullable": true,
             "description": "Newest open workshop order of the vehicle at the active site, if any",
@@ -103590,6 +103672,7 @@
           "updatedAt",
           "vehicle",
           "customer",
+          "customer_hint",
           "open_order"
         ]
       },

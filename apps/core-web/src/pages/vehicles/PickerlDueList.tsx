@@ -146,6 +146,7 @@ function PickerlDueDialogs({
           vehicleId={contactVehicle.id}
           plate={contactVehicle.plate}
           phoneConsentAllowed={contactVehicle.phoneConsentAllowed}
+          customerHint={contactVehicle.customerHint}
           open={!!contactVehicle}
           onOpenChange={(open, savedOutcome) => {
             if (!open) setContactVehicle(null)

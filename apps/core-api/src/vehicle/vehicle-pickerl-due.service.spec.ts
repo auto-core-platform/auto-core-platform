@@ -27,6 +27,7 @@ describe('VehiclePickerlDueService', () => {
   let auditService: {
     recordTenantMutation: jest.Mock;
   };
+  let contactHints: { loadHints: jest.Mock };
   let prisma: {
     vehicle: { findFirst: jest.Mock };
     tenantMember: { findFirst: jest.Mock };
@@ -101,12 +102,20 @@ describe('VehiclePickerlDueService', () => {
       },
       $transaction: jest.fn(),
     };
+    contactHints = {
+      loadHints: jest
+        .fn()
+        .mockImplementation(async (_tenant, rows) =>
+          (rows as unknown[]).map(() => null),
+        ),
+    };
     service = new VehiclePickerlDueService(
       persistence as unknown as VehiclePersistenceService,
       pickerlBarriers as never,
       prisma as never,
       customerConsent as never,
       auditService as never,
+      contactHints as never,
     );
   });
 
@@ -432,6 +441,34 @@ describe('VehiclePickerlDueService', () => {
         expect.anything(),
       );
     });
+  });
+
+  describe('contact ban (AUT-3681)', () => {
+    beforeEach(() => {
+      prisma.vehicle.findFirst.mockResolvedValue({
+        ...overdueVehicle,
+        customer_id: 'customer-1',
+      });
+      contactHints.loadHints.mockResolvedValue([
+        { block_level: 'NONE', block_reason: null, do_not_contact: true },
+      ]);
+    });
+
+    it.each(['PHONE', 'EMAIL', 'SMS', 'IN_PERSON', 'POST'] as const)(
+      'rejects a %s contact with PICKERL_CONTACT_BLOCKED and writes nothing',
+      async (channel) => {
+        await expect(
+          service.recordContact(
+            'vehicle-overdue',
+            { channel, no_consent_reason: 'CUSTOMER_CALLED' },
+            { tenantId, userId: null },
+          ),
+        ).rejects.toMatchObject({
+          response: { code: 'PICKERL_CONTACT_BLOCKED' },
+        });
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('listDueAll', () => {
