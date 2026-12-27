@@ -5281,6 +5281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bereitlegen (order or line) up to the ordered quantity */
+        post: operations["SalesOrderController_pick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/{id}/release-picks": {
         parameters: {
             query?: never;
@@ -9702,6 +9719,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/vehicle-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Technical data and last visits of the task vehicle (no prices or contacts) */
+        get: operations["MechanicController_getTaskVehicleFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/checklist": {
         parameters: {
             query?: never;
@@ -11075,6 +11109,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["VehicleController_update"];
+        trace?: never;
+    };
+    "/api/vehicles/{id}/mileage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current odometer reading and earlier readings */
+        get: operations["VehicleMileageController_read"];
+        put?: never;
+        /** Record an odometer reading on the vehicle */
+        post: operations["VehicleMileageController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/vehicles/{vehicleId}/inspection-records": {
@@ -12956,7 +13008,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Edit a requested transfer (requester only; 409 once approved or changed meanwhile) */
+        patch: operations["StockTransferController_update"];
         trace?: never;
     };
     "/api/stock-transfers/{id}/history": {
@@ -13053,7 +13106,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ship an approved transfer one-shot and full (from-site membership) */
+        /** Ship an approved transfer, in full or per line in part; the rest follows in a new approved transfer or is dropped (from-site membership) */
         post: operations["StockTransferController_ship"];
         delete?: never;
         options?: never;
@@ -20437,7 +20490,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY" | "WORKSHOP_FINDING_DECIDED";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY" | "WORKSHOP_FINDING_DECIDED" | "STOCK_TRANSFER_CANCELLED" | "STOCK_TRANSFER_DISCREPANCY" | "STOCK_TRANSFER_RECEIVED";
         PushPreferencesResponseDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -20792,6 +20845,17 @@ export interface components {
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };
+        VehicleMileageReadingDto: {
+            mileage: number;
+            /**
+             * Format: date-time
+             * @description Null for a value with no dated source (import, master data).
+             */
+            recordedAt: string | null;
+            /** @enum {string} */
+            source: "MANUAL" | "ORDER" | "LOANER" | "VEHICLE";
+            orderNumber: string | null;
+        };
         /** @enum {string} */
         PickerlDueStatus: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
         PickerlWarningDto: {
@@ -20842,6 +20906,15 @@ export interface components {
             last_inspected_on: string | null;
             /** @description Suggested plaque month for an inspection today (rule set, vehicle age, tolerance) */
             next_suggestion?: components["schemas"]["PickerlNextSuggestionDto"] | null;
+        };
+        VehicleOtherCustomerDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Held the vehicle before the current holder. */
+            previous_owner: boolean;
+            /** @description Is a party of the vehicle today, e.g. payer or leasing. */
+            current_party: boolean;
         };
         /** @enum {string} */
         VehiclePartyRole: "OWNER" | "DRIVER" | "USER" | "BILL_TO" | "LEASING" | "INSURANCE" | "WARRANTY_PROVIDER" | "SERVICE_CONTRACT" | "PREVIOUS_OWNER";
@@ -20950,6 +21023,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -20965,6 +21040,8 @@ export interface components {
              */
             inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
@@ -24723,6 +24800,13 @@ export interface components {
             /** @enum {string} */
             down_payment_resolution?: "PAY_BACK" | "KEEP_AS_CREDIT";
         };
+        PickSalesOrderDto: {
+            /**
+             * Format: uuid
+             * @description Line to pick; without it every article line is picked.
+             */
+            item_id?: string;
+        };
         ReleaseSalesOrderPicksDto: {
             /**
              * Format: uuid
@@ -25697,6 +25781,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25712,6 +25798,8 @@ export interface components {
              */
             inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
@@ -25791,6 +25879,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25806,6 +25896,8 @@ export interface components {
              */
             inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
@@ -25873,6 +25965,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25888,6 +25982,8 @@ export interface components {
              */
             inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
@@ -28722,6 +28818,8 @@ export interface components {
             registration_certificate_no?: string;
             /** Format: date */
             first_registration_date?: string;
+            /** @description AUT-3604: §57a sticker month as YYYY-MM. */
+            pickerl_valid_until?: string | null;
             fuel_type?: string;
             power_kw?: number;
             purchase_price: number;
@@ -28758,6 +28856,8 @@ export interface components {
             registration_certificate_no?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description AUT-3604: §57a sticker month as YYYY-MM. */
+            pickerl_valid_until?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             purchase_price?: number;
@@ -29277,6 +29377,8 @@ export interface components {
             oral_promises?: string | null;
             vehicle_id: string;
             customer_id: string;
+            /** @description Create the draft although the vehicle already has an open one. Without it the request is refused. */
+            allow_additional_draft?: boolean;
             /**
              * Format: uuid
              * @description Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson.
@@ -29724,6 +29826,8 @@ export interface components {
             calculated_profit: string | null;
             location: string | null;
             site_id: string | null;
+            /** @description Company of the row; only in a business with several. */
+            company_name?: string;
         };
         VehicleStockReportPaginationMetaDto: {
             total: number;
@@ -29741,6 +29845,14 @@ export interface components {
             over_90_cost_basis: string;
             over_90_share_percent: number | null;
         };
+        VehicleStockAgeCompanyTotalsDto: {
+            legal_entity_id: string;
+            name: string;
+            count: number;
+            cost_basis: string;
+            over_90_count: number;
+            over_90_cost_basis: string;
+        };
         VehicleStockAgeReportSummaryDto: {
             over_90_count: number;
             over_90_cost_basis: string;
@@ -29749,8 +29861,11 @@ export interface components {
                 [key: string]: number;
             };
             totals: components["schemas"]["VehicleStockAgeReportTotalsDto"];
+            by_company?: components["schemas"]["VehicleStockAgeCompanyTotalsDto"][];
         };
         VehicleStockAgeReportResponseDto: {
+            /** Format: date */
+            as_of: string;
             data: components["schemas"]["VehicleStockAgeReportRowDto"][];
             meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
             summary: components["schemas"]["VehicleStockAgeReportSummaryDto"];
@@ -29784,6 +29899,8 @@ export interface components {
             site_id: string | null;
             seller_employee_id: string | null;
             seller_name: string | null;
+            /** @description Company of the row; only in a business with several. */
+            company_name?: string;
         };
         VehicleStockMarginSellerTotalsDto: {
             seller_employee_id: string | null;
@@ -29796,6 +29913,21 @@ export interface components {
         VehicleStockMarginTaxSchemeTotalsDto: {
             MARGIN: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             STANDARD: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+        };
+        VehicleStockMarginCompanyTotalsDto: {
+            count: number;
+            gross_margin_known_count: number;
+            gross_margin_unknown_count: number;
+            gross_margin_total: string;
+            gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            sale_price_average: string | null;
+            cost_basis_total: string;
+            cost_basis_average: string | null;
+            days_to_sell_average: string | null;
+            legal_entity_id: string;
+            name: string;
         };
         VehicleStockMarginReportTotalsDto: {
             count: number;
@@ -29814,6 +29946,7 @@ export interface components {
             };
             by_seller: components["schemas"]["VehicleStockMarginSellerTotalsDto"][];
             by_tax_scheme: components["schemas"]["VehicleStockMarginTaxSchemeTotalsDto"];
+            by_company?: components["schemas"]["VehicleStockMarginCompanyTotalsDto"][];
         };
         VehicleStockMarginReportResponseDto: {
             data: components["schemas"]["VehicleStockMarginReportRowDto"][];
@@ -30624,6 +30757,26 @@ export interface components {
             lastPause?: components["schemas"]["MechanicLastPauseDto"] | null;
             /** Format: date-time */
             updatedAt: string;
+        };
+        MechanicVehicleVisitDto: {
+            orderId: string;
+            /**
+             * Format: date-time
+             * @description Planned start, else the day the order was made.
+             */
+            date: string;
+            odometer: number | null;
+            /** @description Titles of the finished tasks and their labor lines. */
+            work: string[];
+        };
+        MechanicVehicleFileDto: {
+            engineCode: string | null;
+            /** @example 2018-03-01 */
+            firstRegistrationDate: string | null;
+            fuelType: string | null;
+            powerKw: number | null;
+            /** @description The last five finished visits at the own sites, newest first. */
+            visits: components["schemas"]["MechanicVehicleVisitDto"][];
         };
         StartTaskDto: {
             /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
@@ -32387,6 +32540,16 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+        };
+        VehicleMileageResponseDto: {
+            current: components["schemas"]["VehicleMileageReadingDto"] | null;
+            /** @description Dated readings, newest first (at most 50). */
+            history: components["schemas"]["VehicleMileageReadingDto"][];
+        };
+        RecordVehicleMileageDto: {
+            mileage: number;
+            /** @description Confirms a reading below the one on the vehicle. */
+            confirmLower?: boolean;
         };
         /** @enum {string} */
         VehicleInspectionType: "PICKERL_57A";
@@ -34608,11 +34771,18 @@ export interface components {
              * @example A01
              */
             binCode: string | null;
+            /** @description CHANGED only: the quantity before the edit. */
+            previousQuantity?: string;
+        };
+        StockTransferHistoryRelatedDto: {
+            id: string;
+            /** @example TR-2030-0002 */
+            number: string;
         };
         StockTransferHistoryEventDto: {
             id: string;
             /** @enum {string} */
-            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURN_ANNOUNCED" | "RETURN_BLOCKED" | "RETURNED" | "LOST";
+            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURN_ANNOUNCED" | "RETURN_BLOCKED" | "RETURNED" | "LOST" | "CHANGED" | "REMAINDER_LATER" | "REMAINDER_DROPPED" | "FOLLOW_UP_OF";
             /**
              * Format: date-time
              * @description null for steps from before step times were recorded
@@ -34621,6 +34791,8 @@ export interface components {
             actorName: string | null;
             reason: string | null;
             lines: components["schemas"]["StockTransferHistoryLineDto"][];
+            changedFields?: ("note" | "neededBy" | "workshopOrder")[];
+            relatedTransfer?: components["schemas"]["StockTransferHistoryRelatedDto"];
         };
         CreateStockTransferLineDto: {
             catalogItemId: string;
@@ -34641,6 +34813,25 @@ export interface components {
             neededBy?: string;
             /** @description Workshop order of the same tenant the parts are for. */
             workshopOrderId?: string;
+        };
+        UpdateStockTransferLineDto: {
+            catalogItemId: string;
+            /** @example 5 */
+            requestedQty: number;
+        };
+        UpdateStockTransferDto: {
+            expectedVersion: number;
+            /** @description All positions of the request. A part that stays keeps its source bin. */
+            lines: components["schemas"]["UpdateStockTransferLineDto"][];
+            /** @description Omitted keeps the note; null removes it. */
+            note?: string | null;
+            /**
+             * @description Omitted keeps the date; null removes it. A changed date must not be before today.
+             * @example 2030-01-15
+             */
+            neededBy?: string | null;
+            /** @description Omitted keeps the workshop order; null removes it. */
+            workshopOrderId?: string | null;
         };
         ApproveStockTransferLineDto: {
             id: string;
@@ -34669,6 +34860,13 @@ export interface components {
             sourceLocationId?: string;
             /** @description Split over several source bins; the quantities add up to the approved quantity. Not together with sourceLocationId. */
             sources?: components["schemas"]["ShipStockTransferSourceDto"][];
+            /** @description Quantity to ship now, 0 up to the approved quantity (default). 0 takes no source bin. */
+            quantity?: number;
+            /**
+             * @description What happens with the quantity not shipped now: LATER (default) opens an approved follow-up transfer, DROP strikes it.
+             * @enum {string}
+             */
+            remainder?: "LATER" | "DROP";
         };
         ShipStockTransferDto: {
             expectedVersion: number;
@@ -49203,6 +49401,29 @@ export interface operations {
             };
         };
     };
+    SalesOrderController_pick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickSalesOrderDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     SalesOrderController_releasePicks: {
         parameters: {
             query?: never;
@@ -55709,7 +55930,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED";
+                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED" | "SALE_DRAFT";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -55731,8 +55952,12 @@ export interface operations {
     VehicleStockController_stockAgeReport: {
         parameters: {
             query?: {
+                /** @description Report day (Europe/Vienna), not in the future. Default: today. */
+                asOf?: string;
                 bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
                 inventory_role?: "USED" | "NEW" | "DEMO";
+                /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */
+                legalEntityId?: string;
                 limit?: number;
                 page?: number;
                 /** @description Search in plate, VIN, make and model */
@@ -55764,6 +55989,8 @@ export interface operations {
         parameters: {
             query: {
                 from: string;
+                /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */
+                legalEntityId?: string;
                 limit?: number;
                 page?: number;
                 /** @description Only sales of this salesperson (employee). */
@@ -57208,6 +57435,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
+    MechanicController_getTaskVehicleFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicVehicleFileDto"];
                 };
             };
         };
@@ -59869,6 +60117,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleMileageController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMileageResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleMileageController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVehicleMileageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMileageResponseDto"];
                 };
             };
         };
@@ -63226,6 +63520,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
+    StockTransferController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStockTransferDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

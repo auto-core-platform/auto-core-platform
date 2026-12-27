@@ -17,6 +17,8 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { TyreSetEinlagernFlow } from './TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from './TyreSetFormDialog'
+import { tyreOwnerNotice } from './tyre-owner'
+import { TyreOwnerWarning } from './TyreOwnerWarning'
 import { TyreOutboundAssignment } from './TyreOutboundAssignment'
 import { TyreSwapAction } from './TyreSwapAction'
 import type { SwapOrder } from './use-tyre-swap'
@@ -28,12 +30,16 @@ type Props = {
   as?: 'h2' | 'h3'
   /** Work order of the Räderwechsel; set only while the order is open. */
   swapOrder?: SwapOrder
+  /** AUT-3638: vehicle record only; names the customer of a set that is not the holder's. */
+  nameOtherOwner?: boolean
 }
 
-function TyreSetChip({ set, readOnly, setEditSet }: { set: TyreSet; readOnly: boolean; setEditSet: (set: TyreSet) => void }) {
+type ChipProps = { set: TyreSet; readOnly: boolean; setEditSet: (set: TyreSet) => void; nameOtherOwner: boolean }
+
+function TyreSetChip({ set, readOnly, setEditSet, nameOtherOwner }: ChipProps) {
   const { t } = useTranslation('inventory')
   return (
-    <div className="inline-flex max-w-full items-center gap-1">
+    <div className="inline-flex max-w-full flex-wrap items-center gap-1">
       <Link
         to={APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', set.id)}
         className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border px-3 py-1.5 text-sm hover:bg-accent sm:min-h-0"
@@ -62,6 +68,11 @@ function TyreSetChip({ set, readOnly, setEditSet }: { set: TyreSet; readOnly: bo
         >
           {t('tyreStorage.summary.edit')}
         </Button>
+      ) : null}
+      {nameOtherOwner ? (
+        <div className="basis-full">
+          <TyreOwnerWarning notice={tyreOwnerNotice(set)} />
+        </div>
       ) : null}
     </div>
   )
@@ -107,7 +118,7 @@ function usePermittedTyreSets(vehicleId: string | undefined, customerId: string 
   }
 }
 
-export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3', swapOrder }: Props) {
+export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3', swapOrder, nameOtherOwner = false }: Props) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
@@ -150,7 +161,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
           {[...sets]
             .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
             .map((set) => (
-              <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} />
+              <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
             ))}
         </div>
       ) : null}

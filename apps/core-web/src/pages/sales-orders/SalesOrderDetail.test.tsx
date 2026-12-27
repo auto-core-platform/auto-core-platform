@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderDetail from './SalesOrderDetail'
 import { deSales } from '@/test/de-sales'
 import * as salesOrdersApi from '@/api/sales-orders'
+import { toast } from 'sonner'
 import { accessForRole } from '@/access/test-access'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { takeQueuedInvoiceDraftCreate } from '@/pages/sales/useInvoicePendingCreate'
@@ -412,8 +413,49 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     renderWithConfirm()
 
     expect(screen.getByRole('columnheader', { name: deSales.orders.detail.columns.picked })).toBeInTheDocument()
-    expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('2')
-    expect(screen.getByTestId('sales-order-picked-line-2')).toHaveTextContent('0')
+    expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('2 von 3')
+    expect(screen.getByTestId('sales-order-picked-line-2')).toHaveTextContent('0 von 1')
+  })
+
+  it('shows a check mark and the quantity once a line is complete, and a dash for free text', () => {
+    const [brake, wiper] = pickedOrder.items
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: {
+        ...pickedOrder,
+        items: [{ ...brake, picked_quantity: '3' }, { ...wiper, catalog_item: null, description: 'Kleinmaterial' }],
+      },
+      isLoading: false,
+    })
+    renderWithConfirm()
+
+    const complete = screen.getByTestId('sales-order-picked-line-1')
+    expect(within(complete).getByRole('img', { name: deSales.orders.detail.pickedComplete })).toBeInTheDocument()
+    expect(complete.textContent).toBe('3')
+    expect(screen.queryByTestId('sales-order-picked-line-2')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the order is locked by an invoice THEN discount and unit show like in the open order (AUT-4718)', async () => {
+    const [brake, wiper] = pickedOrder.items
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: {
+        ...pickedOrder,
+        status: 'INVOICED',
+        invoice: { id: 'inv-1', invoice_number: 'RE-1', status: 'FINALIZED' },
+        items: [
+          { ...brake, catalog_item: { sku: 'BP-1', unit: 'l' }, line_discount_type: 'FLAT_AMOUNT', line_discount_value: '10' },
+          { ...wiper, catalog_item: null },
+        ],
+      },
+      isLoading: false,
+    })
+    renderWithConfirm()
+
+    expect(screen.getByTestId('sales-order-discount-line-1')).toHaveTextContent('−10,00 €')
+    expect(screen.getByTestId('sales-order-discount-line-2')).toHaveTextContent('–')
+    expect(await screen.findByText('l')).toBeInTheDocument()
+    expect(screen.queryByText('Stk.')).not.toBeInTheDocument()
+    // Nothing is left to set aside once the invoice is out.
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.picked })).not.toBeInTheDocument()
   })
 
   it('resets the picking of the whole order after confirmation', async () => {
@@ -451,6 +493,102 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
 
     expect(screen.queryByRole('button', { name: deSales.orders.detail.releasePicks })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSales.orders.detail.releaseLinePicks })).not.toBeInTheDocument()
+  })
+})
+
+describe('SalesOrderDetail "Bereitgelegt" without a scanner (AUT-3372)', () => {
+  const line = (id: string, picked: string) => ({
+    id,
+    catalog_item_id: `cat-${id}`,
+    description: id,
+    quantity: '3',
+    picked_quantity: picked,
+    unit_price: '10.00',
+    total: '30.00',
+    tax_rate: 20,
+    catalog_item: { sku: id },
+  })
+  const order = { ...baseOrder, status: 'CONFIRMED', items: [line('line-1', '1'), line('line-2', '3')] }
+  const pick = vi.fn()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    pick.mockResolvedValue('so-1')
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.usePickSalesOrder).mockReturnValue({ mutateAsync: pick, isPending: false })
+  })
+
+  afterEach(() => {
+    cleanup()
+    auth.role = 'ADMIN'
+  })
+
+  const show = (overrides: Record<string, unknown> = {}) => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...order, ...overrides }, isLoading: false })
+    renderDetail()
+  }
+  const draftInvoice = { invoice: { id: 'inv-1', status: 'DRAFT' } }
+  const lineButtons = () => screen.queryAllByRole('button', { name: deSales.orders.detail.pickLine })
+  const allButton = () => screen.queryByRole('button', { name: deSales.orders.detail.pickAll })
+
+  it.each([
+    ['in the line editor', {}],
+    ['with an invoice draft', draftInvoice],
+  ])('picks one line or all of them %s', async (_name, overrides) => {
+    show(overrides)
+
+    expect(lineButtons()).toHaveLength(1)
+    fireEvent.click(lineButtons()[0])
+    await waitFor(() => expect(pick).toHaveBeenCalledWith({ orderId: 'so-1', itemId: 'line-1' }))
+    fireEvent.click(allButton()!)
+    await waitFor(() => expect(pick).toHaveBeenCalledWith({ orderId: 'so-1', itemId: undefined }))
+    expect(toast.success).toHaveBeenCalledWith(deSales.orders.detail.picksSaved)
+  })
+
+  it('shows the refusal of the server', async () => {
+    const data = { code: 'SALES_PICK_INSUFFICIENT_AVAILABLE' }
+    pick.mockRejectedValue(Object.assign(new Error('refused'), { status: 422, data }))
+    show()
+
+    fireEvent.click(allButton()!)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nicht genug freier Bestand zum Kommissionieren.'))
+  })
+
+  it('offers nothing when every line is picked or has no article', () => {
+    show({ items: [line('line-2', '3'), { ...line('line-3', '0'), catalog_item_id: null }] })
+
+    expect(lineButtons()).toHaveLength(0)
+    expect(allButton()).not.toBeInTheDocument()
+  })
+
+  it('offers no picking on a quote (AUT-3370)', () => {
+    show({ status: 'QUOTE' })
+
+    expect(lineButtons()).toHaveLength(0)
+    expect(allButton()).not.toBeInTheDocument()
+  })
+
+  it('offers no picking to accounting', () => {
+    auth.role = 'ACCOUNTING'
+    show()
+
+    expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('1')
+    expect(lineButtons()).toHaveLength(0)
+    expect(allButton()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['an invoiced order', { status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' } }],
+    ['an issued invoice', { invoice: { id: 'inv-1', status: 'ISSUED' } }],
+    ['a quote', { status: 'QUOTE' }],
+    ['a cancelled order', { status: 'CANCELLED' }],
+  ])('drops the picked column instead of showing 0 on %s', (_name, overrides) => {
+    show({ ...overrides, items: [line('line-1', '0')] })
+
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.picked })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sales-order-picked-line-1')).not.toBeInTheDocument()
+    expect(allButton()).not.toBeInTheDocument()
   })
 })
 

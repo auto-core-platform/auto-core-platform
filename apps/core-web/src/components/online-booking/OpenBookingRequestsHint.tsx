@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { useBookingRequests } from '@/api/online-booking'
+import { useBookingRequests, type BookingRequestItem } from '@/api/online-booking'
 import { useAuthSession } from '@/api/auth-session'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -9,15 +9,28 @@ import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { bookingRequestActionId } from '@/features/actions/booking-request-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
-import { matchesBookingRequest, type BookingRequestMatcher } from '@/lib/booking-request-match'
+import { isRequestFromCustomer, matchesBookingRequest, type BookingRequestMatcher, type BookingRequestPerson } from '@/lib/booking-request-match'
 import { formatDateTime } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+
+/** AUT-3638: names the requester when it is not the holder of the record. */
+function OtherRequester({ request, holder }: { request: BookingRequestItem; holder: BookingRequestPerson | null | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (holder === undefined || isRequestFromCustomer(request, holder)) return null
+  return <span className="block">{t('bookingRequests.requestBy', { name: request.customerName })}</span>
+}
+
+type Props = {
+  matcher: BookingRequestMatcher
+  /** Vehicle record only; `null` when the vehicle has no holder. */
+  holder?: BookingRequestPerson | null
+}
 
 /**
  * Open online request of this customer or vehicle with a link and accept/reject.
  * Renders nothing without the right, with online booking off, or without a matching request.
  */
-export function OpenBookingRequestsHint({ matcher }: { matcher: BookingRequestMatcher }) {
+export function OpenBookingRequestsHint({ matcher, holder }: Props) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const enabled = Boolean(useAuthSession().data?.onlineBookingEnabled)
@@ -41,6 +54,7 @@ export function OpenBookingRequestsHint({ matcher }: { matcher: BookingRequestMa
             className="min-h-11 min-w-0 flex-1 break-words py-2 text-sm font-medium underline-offset-2 hover:underline"
           >
             {t('bookingRequests.openHint', { date: formatDateTime(request.slotStartAt) })}
+            <OtherRequester request={request} holder={holder} />
           </Link>
           {canDecide ? (
             <div className="flex flex-wrap gap-2">

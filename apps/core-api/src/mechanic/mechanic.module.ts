@@ -18,6 +18,7 @@ import { MechanicPartHandoverService } from './mechanic-part-handover.service.js
 import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicSchedulerService } from './mechanic-scheduler.service.js';
+import { MechanicVehicleFileService } from './mechanic-vehicle-file.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { MechanicController } from './mechanic.controller.js';
 import { PrismaRateLimitStore } from './rate-limit/prisma-rate-limit.store.js';
@@ -43,6 +44,7 @@ import { RateLimitStore } from './rate-limit/rate-limit.store.js';
     MechanicExecutionService,
     MechanicPartHandoverService,
     MechanicPartSuggestionService,
+    MechanicVehicleFileService,
     MechanicMediaService,
     MechanicVoiceNoteService,
     WorkshopInspectionService,

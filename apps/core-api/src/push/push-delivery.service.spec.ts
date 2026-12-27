@@ -129,6 +129,59 @@ describe('PushDeliveryService', () => {
     ).resolves.toMatchObject({ kind: 'failed', code: 'RECIPIENT_MISSING' });
   });
 
+  describe('a stock transfer push (AUT-3555)', () => {
+    const transferRow = row({
+      eventType: NotificationEventType.STOCK_TRANSFER_CANCELLED,
+      workshopOrderId: null,
+      payload: {
+        transferId: 't-1',
+        transferNumber: 'TR-2026-0001',
+        siteId: 'site-1',
+      },
+    });
+
+    function transferSetup(membership: { id: string } | null) {
+      const context = setup();
+      context.prisma.pushPreference.findFirst.mockResolvedValue({
+        enabled_events: [NotificationEventType.STOCK_TRANSFER_CANCELLED],
+        quiet_start_min: null,
+        quiet_end_min: null,
+      });
+      const findFirst = jest.fn().mockResolvedValue(membership);
+      Object.assign(context.systemPrisma.siteMembership, { findFirst });
+      return { ...context, findFirst };
+    }
+
+    it('reaches someone who still works at the source site', async () => {
+      const { service, gateway, findFirst } = transferSetup({ id: 'm-1' });
+
+      await expect(
+        service.deliver(transferRow, NOW, ENV_ON),
+      ).resolves.toMatchObject({ kind: 'accepted' });
+
+      expect(findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            user_id: 'user-1',
+            site_id: 'site-1',
+          }),
+        }),
+      );
+      expect(gateway.sent[0].message.body).toBe('Umlagerung TR-2026-0001');
+    });
+
+    it('is suppressed for someone who left the site', async () => {
+      const { service, gateway } = transferSetup(null);
+
+      await expect(service.deliver(transferRow, NOW, ENV_ON)).resolves.toEqual({
+        kind: 'suppressed',
+        reason: 'RECIPIENT_NOT_ELIGIBLE',
+      });
+      expect(gateway.sent).toHaveLength(0);
+    });
+  });
+
   it('suppresses when the recipient is no longer an active member, or no longer of the order site', async () => {
     const left = setup();
     left.systemPrisma.tenantMember.findFirst.mockResolvedValue(null);

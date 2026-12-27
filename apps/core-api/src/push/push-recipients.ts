@@ -12,10 +12,22 @@ export interface PushRecipientQuery {
   extraEmployeeIds?: string[];
 }
 
+/** Events whose recipients are not just the service advisors. */
+const ELIGIBLE_ROLES: Partial<Record<NotificationEventType, EmployeeRole[]>> = {
+  [NotificationEventType.WORKSHOP_PART_REQUESTED]: [
+    EmployeeRole.SERVICE_ADVISOR,
+    EmployeeRole.PARTS_CLERK,
+  ],
+  [NotificationEventType.STOCK_TRANSFER_CANCELLED]: [EmployeeRole.PARTS_CLERK],
+  [NotificationEventType.STOCK_TRANSFER_DISCREPANCY]: [
+    EmployeeRole.PARTS_CLERK,
+  ],
+};
+
 /**
  * The staff users who get a push for an order event (ADR-0033 §3), resolved when the event is written: the active
  * service advisors, plus any extra employees, who are active members of the tenant and of the order's site and who
- * switched this event on themselves or, when they never chose, whose role has it on by default (AUT-2214; for a part request also the parts clerks). The sender checks membership again at send time. Reads only, in the caller's transaction.
+ * switched this event on themselves or, when they never chose, whose role has it on by default (AUT-2214; for a part request also the parts clerks, for a stock transfer cancellation or difference only the parts clerks). The sender checks membership again at send time. Reads only, in the caller's transaction.
  */
 export async function resolvePushRecipients(
   tx: Prisma.TransactionClient,
@@ -38,10 +50,9 @@ export async function resolvePushRecipients(
     .map((entry) => entry.role);
   if (optedIn.length === 0 && defaultRoles.length === 0) return [];
 
-  const eligibleRoles =
-    eventType === NotificationEventType.WORKSHOP_PART_REQUESTED
-      ? [EmployeeRole.SERVICE_ADVISOR, EmployeeRole.PARTS_CLERK]
-      : [EmployeeRole.SERVICE_ADVISOR];
+  const eligibleRoles = ELIGIBLE_ROLES[eventType] ?? [
+    EmployeeRole.SERVICE_ADVISOR,
+  ];
   const extraEmployeeIds = query.extraEmployeeIds ?? [];
   // A stored row that is not a personal choice (the built-in mechanic seed) only counts where the tenant set no
   // default for the role; otherwise the role default alone decides (AUT-2214).
@@ -132,11 +143,14 @@ export function receivableEventsForRole(
       NotificationEventType.WORKSHOP_TASK_WAITING_CUSTOMER,
       NotificationEventType.WORKSHOP_PART_REQUESTED,
       NotificationEventType.WORKSHOP_PARTS_READY,
+      NotificationEventType.STOCK_TRANSFER_RECEIVED,
     ];
   }
   if (role === EmployeeRole.PARTS_CLERK) {
     return [
       NotificationEventType.WORKSHOP_PART_REQUESTED,
+      NotificationEventType.STOCK_TRANSFER_CANCELLED,
+      NotificationEventType.STOCK_TRANSFER_DISCREPANCY,
       ...ASSIGNED_EMPLOYEE_EVENTS,
     ];
   }

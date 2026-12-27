@@ -1,0 +1,47 @@
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import { describe, expect, it, jest } from '@jest/globals';
+import { PermissionGuard } from '../permissions/permission.guard.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { VehicleMileageController } from './vehicle-mileage.controller.js';
+
+const HANDLERS = {
+  read: { method: 'GET', path: '/api/vehicles/v1/mileage' },
+  record: { method: 'POST', path: '/api/vehicles/v1/mileage' },
+} as const;
+
+type HandlerName = keyof typeof HANDLERS;
+const HANDLER_NAMES = Object.keys(HANDLERS) as HandlerName[];
+
+function canActivate(role: string, handler: HandlerName): Promise<boolean> {
+  const resolver = new PermissionResolver({
+    tenantMember: {
+      findFirst: jest
+        .fn<(args: object) => Promise<object | null>>()
+        .mockResolvedValue({ role, demo_access_expires_at: null }),
+    },
+  } as never);
+  const request = {
+    user: { userId: 'uid-1', tenantId: 'tenant-1', role },
+    ...HANDLERS[handler],
+  };
+  const context = {
+    getClass: () => VehicleMileageController,
+    getHandler: () => VehicleMileageController.prototype[handler],
+    switchToHttp: () => ({ getRequest: () => request }),
+  } as unknown as ExecutionContext;
+  return new PermissionGuard(resolver).canActivate(context);
+}
+
+describe('VehicleMileageController permissions (AUT-3636)', () => {
+  it.each(['ACCOUNTING', 'MECHANIC'])('denies %s with 403', async (role) => {
+    for (const name of HANDLER_NAMES) {
+      await expect(canActivate(role, name)).rejects.toThrow(ForbiddenException);
+    }
+  });
+
+  it.each(['OWNER', 'ADMIN', 'SALES', 'DEMO'])('allows %s', async (role) => {
+    for (const name of HANDLER_NAMES) {
+      await expect(canActivate(role, name)).resolves.toBe(true);
+    }
+  });
+});

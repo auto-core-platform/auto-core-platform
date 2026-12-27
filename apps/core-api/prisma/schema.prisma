@@ -110,6 +110,7 @@ model Tenant {
   vehicleSaleFinancings VehicleSaleFinancing[]
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
+  vehicle_mileage_entries          VehicleMileageEntry[]
   pickerlContactLogs               PickerlContactLog[]
   followUpEntries                  FollowUpEntry[]
   pickerlHiddenVehicles            PickerlHiddenVehicle[]
@@ -4484,6 +4485,12 @@ model Vehicle {
   plate                           String?
   /// AUT-662: normalizePlate(plate), kept in sync by every plate write path; backs plate search.
   plate_normalized                String?
+  /// AUT-3640: folded make and model (accents and umlauts removed), kept by DB trigger; backs vehicle search.
+  search_key                      String?
+  /// AUT-3640: folded plate without separators ("GÜ-123AB" -> "gu123ab"), kept by DB trigger.
+  plate_search_key                String?
+  /// AUT-3640: upper-cased VIN without separators, kept by DB trigger.
+  vin_search_key                  String?
   /// AUT-2491: generated, plate without the district prefix and separators ("W-QA24B" -> "QA24B"); never written by the app; backs prefix search.
   plate_after_district            String?                         @default(dbgenerated())
   make_brand_id                   Int?                            @map("make_brand_id")
@@ -4572,6 +4579,7 @@ model Vehicle {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   deposits VehicleDeposit[]
+  mileage_entries                 VehicleMileageEntry[]
   arrivalChecks                   VehicleArrivalCheck[]
 
   @@unique([tenant_id, id])
@@ -4598,6 +4606,8 @@ model Vehicle {
   @@index([tenant_id, site_id, stock_status, id])
   @@index([tenant_id, pickerl_due_idx_legacy, id], map: "idx_vehicles_tenant_pickerl_due_legacy")
   @@index([tenant_id, pickerl_due_idx_kfg42, id], map: "idx_vehicles_tenant_pickerl_due_kfg42")
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_search_key_trgm_idx")
+  @@index([plate_search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_search_key_trgm_idx")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
   @@index([vin(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_vin_trgm_idx")
   @@map("vehicles")
@@ -5008,6 +5018,8 @@ model VehiclePurchase {
   key_number                  String?
   registration_certificate_no String?
   first_registration_date     DateTime?                      @map("first_registration_date") @db.Date
+  /// AUT-3604: §57a sticker month (YYYY-MM) read at the purchase; the receipt writes it to the vehicle's records.
+  pickerl_valid_until         String?                        @db.VarChar(7)
   fuel_type                   String?                        @map("fuel_type")
   power_kw                    Int?                           @map("power_kw")
   purchase_price              Decimal                        @db.Decimal(12, 2)
@@ -5572,6 +5584,8 @@ model VehicleInspectionRecord {
   notes                         String?
   /// AUT-1808: the §57a workshop task this record was captured for (no FK: deleting orders must not be blocked).
   workshop_task_id              String?                       @map("workshop_task_id")
+  /// AUT-3604: the purchase whose receipt wrote this record (no FK, like the task); its cancellation removes it.
+  vehicle_purchase_id           String?                       @map("vehicle_purchase_id")
   created_by_user_id            String?                       @map("created_by_user_id")
   createdAt                     DateTime                      @default(now())
   updatedAt                     DateTime                      @updatedAt
@@ -5579,6 +5593,7 @@ model VehicleInspectionRecord {
   @@unique([tenant_id, id])
   @@unique([tenant_id, external_inspection_result_id])
   @@index([tenant_id, workshop_task_id], map: "idx_vehicle_inspection_records_workshop_task")
+  @@index([tenant_id, vehicle_purchase_id], map: "idx_vehicle_inspection_records_purchase")
   @@index([tenant_id, vehicle_id, inspected_on], map: "idx_vehicle_inspection_records_vehicle_inspected")
   @@index([tenant_id, plaketten_valid_until_year, plaketten_valid_until_month], map: "idx_vehicle_inspection_records_tenant_valid_until")
   @@map("vehicle_inspection_records")
@@ -5603,6 +5618,21 @@ enum PickerlNoConsentReason {
   CUSTOMER_CALLED
   ACTIVE_ORDER
   MARKETING_CALL_WITHOUT_CONSENT
+}
+
+/// Retention class: OPERATIONAL. Belongs to the vehicle and is removed with it.
+/// AUT-3636: odometer readings typed in the vehicle file; order and loaner readings stay on their own rows.
+model VehicleMileageEntry {
+  id          String   @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant   @relation(fields: [tenant_id], references: [id])
+  vehicle_id  String
+  vehicle     Vehicle  @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  mileage     Int
+  recorded_at DateTime @default(now())
+
+  @@index([tenant_id, vehicle_id, recorded_at])
+  @@map("vehicle_mileage_entries")
 }
 
 /// Retention class: OPERATIONAL. Included in customer erasure cleanup.
@@ -7862,6 +7892,8 @@ model WorkshopOrder {
 
   /// AUT-1815: null = not captured yet (phone-booked §57a, online request); the real intake records it.
   odometer                        Int?
+  /// AUT-3636: when `odometer` was last read; set by a DB trigger on every write path, never by the app.
+  odometer_recorded_at            DateTime?
   fuel_level                      Int? // 0-100
   reported_issue                  String?
   /// AUT-1938: null = nobody set a priority (no badge).
@@ -8287,6 +8319,12 @@ enum NotificationEventType {
   VEHICLE_ARRIVAL_FINDING
   /// AUT-3196: the advisor accepted or rejected a mechanic finding; push to the mechanic who sent it.
   WORKSHOP_FINDING_DECIDED
+  /// AUT-3555: an approved stock transfer was cancelled; notice to the source site.
+  STOCK_TRANSFER_CANCELLED
+  /// AUT-3555: goods damaged, wrong or not arrived; notice to the source site.
+  STOCK_TRANSFER_DISCREPANCY
+  /// AUT-3555: goods for a workshop order were received; notice to the service advisors of the order.
+  STOCK_TRANSFER_RECEIVED
   /// AUT-3505: the one summary push of the messages a user's quiet hours held back.
   PUSH_QUIET_DIGEST
 }

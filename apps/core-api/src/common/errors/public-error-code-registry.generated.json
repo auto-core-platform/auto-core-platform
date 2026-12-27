@@ -6501,6 +6501,10 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_TRANSFER_CLARIFICATION_EXCEEDS_MISSING": {
       "public": true,
       "params": [
@@ -6572,6 +6576,10 @@
         "sku"
       ]
     },
+    "STOCK_TRANSFER_NOT_EDITABLE": {
+      "public": true,
+      "params": []
+    },
     "STOCK_TRANSFER_NO_TRANSIT_LOCATION": {
       "public": true,
       "params": []
@@ -6618,6 +6626,10 @@
         "sku"
       ]
     },
+    "STOCK_TRANSFER_SHIP_NOTHING_SELECTED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_TRANSFER_SHIP_NO_APPROVED_LINES": {
       "public": true,
       "params": []
@@ -6627,6 +6639,14 @@
       "params": [
         "lineId",
         "sku"
+      ]
+    },
+    "STOCK_TRANSFER_SHIP_QTY_INVALID": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "approved"
       ]
     },
     "STOCK_TRANSFER_SHIP_SOURCE_REQUIRED": {
@@ -7358,6 +7378,12 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MILEAGE_LOWER": {
+      "public": true,
+      "params": [
+        "previousMileage"
+      ]
+    },
     "VEHICLE_MODEL_REQUIRED": {
       "public": true,
       "params": []
@@ -7900,6 +7926,13 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DRAFT_EXISTS": {
+      "public": true,
+      "params": [
+        "saleNumber",
+        "customerName"
+      ]
+    },
     "VEHICLE_SALE_EDIT_NOT_DRAFT": {
       "public": true,
       "params": []
@@ -8123,6 +8156,14 @@
     },
     "VEHICLE_STOCK_ACCOUNT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_STOCK_AS_OF_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_AS_OF_IN_FUTURE": {
+      "public": true,
       "params": []
     },
     "VEHICLE_STOCK_LOCATION_NOT_FOUND": {

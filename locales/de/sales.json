@@ -377,11 +377,10 @@
       "notesSaveFailed": "Auftragsnotizen konnten nicht gespeichert werden",
       "orderItems": "Auftragspositionen",
       "columns": {
-        "description": "Beschreibung",
         "qty": "Menge",
-        "price": "Preis",
-        "picked": "Kommissioniert",
-        "total": "Netto",
+        "price": "Einzelpreis",
+        "picked": "Bereit",
+        "total": "Summe netto",
         "tax": "USt."
       },
       "advance": {
@@ -409,6 +408,9 @@
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
       "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",
       "releaseLinePicks": "Position zurücksetzen",
+      "pickAll": "Alles bereitgelegt",
+      "pickLine": "Bereitgelegt",
+      "picksSaved": "Als bereitgelegt gebucht",
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "tableAria": "Auftragspositionen",
@@ -416,7 +418,6 @@
       "lockedTitle": "Bereits verrechnet",
       "lockedAria": "Hinweis zu gesperrten Positionen",
       "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
-      "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
       "discountTotal": "Rabatt gesamt",
       "retrySave": "Erneut speichern",
@@ -462,7 +463,9 @@
         "saved": "Empfänger gespeichert",
         "saveException": "Mit Ausnahme speichern",
         "blocked": "Empfänger ist gesperrt"
-      }
+      },
+      "pickedOf": "{{picked}} von {{quantity}}",
+      "pickedComplete": "Vollständig bereit"
     },
     "create": {
       "payerBlock": {
@@ -493,9 +496,9 @@
       "columns": {
         "description": "Beschreibung",
         "qty": "Menge",
-        "price": "Preis",
+        "price": "Einzelpreis",
         "tax": "USt.",
-        "total": "Netto",
+        "total": "Summe netto",
         "discount": "Rabatt"
       },
       "done": "Fertig",
@@ -504,10 +507,10 @@
       "internalNotes": "Interne Notizen",
       "addItem": "Position hinzufügen",
       "stock": {
-        "available": "verfügbar {{count}}",
+        "available": "{{available}} verfügbar",
         "none": "nicht auf Lager",
-        "short_one": "verfügbar {{available}}, {{missing}} fehlt",
-        "short_other": "verfügbar {{available}}, {{missing}} fehlen",
+        "short_one": "{{available}} verfügbar, {{missing}} fehlt",
+        "short_other": "{{available}} verfügbar, {{missing}} fehlen",
         "reserved": "{{quantity}} reserviert für {{orders}}",
         "location": "Lagerplatz {{location}}"
       },

@@ -23,6 +23,7 @@ import { ChevronDown } from 'lucide-react'
 import { findDetailErrors, hasVehicleExtraDetails, type DetailErrors } from './vehicle-extra-details'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { NewHolderParties } from '@/pages/vehicles/NewHolderParties'
 import { normalizeVin, validateVin } from './vehicle-vin'
 import { VehicleVinCount } from './VehicleVinCount'
@@ -121,7 +122,7 @@ function VehicleCustomerField({ fixedCustomer, value, onChange }: {
                         : `${fixedCustomer.first_name} ${fixedCustomer.last_name}`}
                 </p>
             ) : (
-                <CustomerSearch value={value} onChange={onChange} labelledBy="vehicle-dialog-customer-label" />
+                <CustomerSearch value={value} onChange={onChange} labelledBy="vehicle-dialog-customer-label" quickCreate={QuickCreateCustomer} />
             )}
         </div>
     )

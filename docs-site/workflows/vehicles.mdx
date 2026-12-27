@@ -21,6 +21,10 @@ Die Karte **Offene Fälligkeiten** zeigt fällige Service- und Wartungstermine f
 
 Unter **Weitere Angaben** und auf der Detailkarte erfassen Sie **Fahrzeugart** (PKW, LKW bis 3,5 t, Motorrad, Anhänger), **Kraftstoff**, **Leistung (kW)**, **Farbe** und **Nationaler Code**. Elektro und Hybrid sind in Liste, Detailkarte und Werkstattauftrag markiert. Bei Anhängern entfallen die Motorfelder.
 
+### Kilometerstand
+
+Die Fahrzeugakte und die Vorschau zeigen den **Kilometerstand** mit Datum und Herkunft (Auftrag, Leihfahrt, in der Akte erfasst oder Fahrzeugdaten). **km-Stand erfassen** speichert einen neuen Wert, auch als **125.000**. Liegt er unter dem letzten Stand, bestätigen Sie mit **Trotzdem speichern**. **Frühere Stände** listet die bisherigen Werte mit Datum.
+
 ### Zulassung & Emissionen
 
 Bei **+ Fahrzeug**, **Fahrzeug bearbeiten** und auf der Fahrzeugdetailkarte können Sie österreichische Zulassungsdaten erfassen (alle optional):
@@ -32,6 +36,8 @@ Bei **+ Fahrzeug**, **Fahrzeug bearbeiten** und auf der Fahrzeugdetailkarte kön
 - Schadstoffklasse
 
 In der Fahrzeugdetailansicht berechnet das Panel **NoVA** eine Vorschau aus Zulassungsdaten, CO₂, Typenschein, Klasse und Nettopreis. **Berechnen** ruft den Server auf; nichts wird am Fahrzeug oder an einer Rechnung gespeichert. Ihr Steuerberater bestätigt den Betrag, bevor Sie sich für die Zulassung darauf verlassen.
+
+**Verkauftes Auto:** Die Bestandsseite zeigt nach dem Verkauf **Verkauft am … an …** mit Links zu Verkauf, Rechnung und Fahrzeugakte.
 
 **ZB I vs. Typenschein:** Das bestehende Feld **Zulassungsbescheinigung** bei Händler-Bestandsfahrzeugen ist die ZB I (Fahrzeugschein). Der **Typenschein** ist das separate Typgenehmigungsdokument — nutzen Sie das Typenschein-Feld für diese Nummer.
 
@@ -48,6 +54,10 @@ In der Fahrzeugdetailansicht berechnet das Panel **NoVA** eine Vorschau aus Zula
 Die Annahme-Suche findet FIN, Kennzeichen oder Kundenname. Kennzeichen und FIN werden dabei ohne Leerzeichen und unabhängig von der Großschreibung verglichen. Halten Sie sie eindeutig genug, dass der Berater das richtige Auto trifft.
 </Check>
 
+## Was wurde zuletzt gemacht?
+
+In der Fahrzeugakte zeigt der Reiter **Werkstattaufträge** je Auftrag die **Arbeiten**, das Kundenanliegen und den km-Stand. **Arbeiten suchen** filtert nach Arbeiten, Positionen, Anliegen oder Auftragsnummer. Gesucht wird nur in den geladenen Aufträgen; ältere holt **Mehr laden**. **Angelegt** und **Termin** stehen getrennt, auch unter **Aktive Aufträge**.
+
 ## Hinweise und Halter
 
 **Fahrzeughinweise** tragen die Art **Kampagne**, **Rückruf** oder **Bemerkung**. Am Auftrag zeigt das Banner **… offener Hinweis am Fahrzeug** bzw. **… offene Hinweise am Fahrzeug** und **Aktionsaufgabe hinzufügen**. In der Bestandsliste steht **Rückruf offen**; der Verkauf bestätigt **Warnung: offener Rückruf.**
@@ -56,6 +66,6 @@ Einen Rückruf oder eine Kampagne legen Sie in der Fahrzeugakte mit **Neue Aktio
 
 Eine Aufgabe aus einem Rückruf oder einer Kampagne hat mit **Geteilte Rechnungen** den Kostenträger **Garantie**; der Zahler der Marke kommt aus den Einstellungen und kann geändert werden. Ohne geteilte Rechnungen steht an der Aufgabe **Rückruf: normalerweise zahlt der Hersteller**, und vor der Kundenrechnung wird einmal pro Auftrag mit **Kunde zahlt** bestätigt.
 
-**Halter wechseln** behält den bisherigen Kunden unter **Verlauf**. Eine vorhandene FIN in der Schnellanlage öffnet **Fahrzeug existiert bereits** mit **Dieses Fahrzeug verwenden** oder **Halter wechseln** — der Halter wechselt nicht still.
+**Halter wechseln** behält den bisherigen Kunden unter **Verlauf**. Eine vorhandene FIN in der Schnellanlage öffnet **Fahrzeug existiert bereits** mit **Dieses Fahrzeug verwenden** oder **Halter wechseln** — der Halter wechselt nicht still. Kennt die Auswahl den Halter noch nicht, legt **Kunde „…“ anlegen** ihn direkt aus dem Dialog an (mit dem Recht, Kunden anzulegen).
 
 Beim Halterwechsel, beim Einbuchen in den Bestand und beim Verkauf enden **Rechnungsempfänger**, **Leasinggeber** und **Fahrer** am Übergabetag. Vor dem Speichern sind sie aufgelistet; mit **behalten** bleibt eine Rolle bestehen. Der Garantiegeber bleibt am Fahrzeug, offene Aufträge behalten ihren Zahler. **Alte Zahler** im Menü listet Fahrzeuge, deren Zahler vor dem jetzigen Halter begonnen hat; dort lassen sich mehrere auf einmal beenden.

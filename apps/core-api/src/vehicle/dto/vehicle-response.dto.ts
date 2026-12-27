@@ -16,6 +16,7 @@ import {
   VehicleOpenDueDateDto,
   VehiclePartyResponseDto,
 } from './vehicle-party.dto.js';
+import { VehicleMileageReadingDto } from './vehicle-mileage.dto.js';
 
 export class OpenPickerlOrderDto {
   @ApiProperty()
@@ -48,6 +49,22 @@ export class OpenPickerlOrderDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   pickerl_task_status?: string | null;
+}
+
+export class VehicleOtherCustomerDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ description: 'Held the vehicle before the current holder.' })
+  previous_owner!: boolean;
+
+  @ApiProperty({
+    description: 'Is a party of the vehicle today, e.g. payer or leasing.',
+  })
+  current_party!: boolean;
 }
 
 export class VehicleResponseDto extends DryRunMetaDto {
@@ -144,6 +161,13 @@ export class VehicleResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: Number, required: false, nullable: true })
   mileage?: number | null;
 
+  @ApiPropertyOptional({
+    type: () => VehicleMileageReadingDto,
+    nullable: true,
+    description: 'Detail only: the mileage with date and origin.',
+  })
+  mileage_reading?: VehicleMileageReadingDto | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   color?: string | null;
 
@@ -186,6 +210,14 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: () => PickerlDueDto, required: false })
   pickerl_due?: PickerlDueDto;
+
+  @ApiProperty({
+    type: () => [VehicleOtherCustomerDto],
+    required: false,
+    description:
+      'Detail only: customers other than the holder on documents of this vehicle.',
+  })
+  other_customers?: VehicleOtherCustomerDto[];
 
   @ApiProperty({
     type: () => [VehiclePartyResponseDto],

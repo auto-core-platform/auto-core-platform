@@ -145,6 +145,16 @@ function useVehicleListColumns(
         enableHiding: false,
       },
       {
+        accessorKey: 'plate',
+        meta: { mobile: 'trailing' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('list.columns.plate')} />
+        ),
+        cell: ({ row }) => (
+          <span className="md:whitespace-nowrap">{vehiclePlateLabel(row.original.plate, row.original.vin, t('list.noPlate'))}</span>
+        ),
+      },
+      {
         accessorKey: 'vehicle',
         meta: { rowLink: true, mobile: 'title' },
         header: ({ column }) => (
@@ -159,6 +169,7 @@ function useVehicleListColumns(
       },
       {
         accessorKey: 'year',
+        meta: { hideOnTablet: true, alwaysExport: true },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.year')} />
         ),
@@ -166,20 +177,11 @@ function useVehicleListColumns(
       },
       {
         accessorKey: 'vin',
+        meta: { hideOnTablet: true, alwaysExport: true },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.vin')} />
         ),
         cell: ({ row }) => (row.original.vin ? <span className="text-xs">{row.original.vin}</span> : <EmptyValue />),
-      },
-      {
-        accessorKey: 'plate',
-        meta: { mobile: 'trailing' },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('list.columns.plate')} />
-        ),
-        cell: ({ row }) => (
-          <span className="md:whitespace-nowrap">{vehiclePlateLabel(row.original.plate, row.original.vin, t('list.noPlate'))}</span>
-        ),
       },
       {
         accessorKey: 'customer',

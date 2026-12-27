@@ -152,7 +152,15 @@ function writeSavedLinesToCursorLists(queryClient: QueryClient, saved: SalesOrde
 export function withSavedLines(old: SalesOrder | undefined, saved: SalesOrder): SalesOrder | undefined {
     if (!old || !saved.items) return old
     const known = new Map(old.items.map((item) => [item.id, item]))
-    return { ...old, items: saved.items.map((item) => ({ ...known.get(item.id), ...item })) }
+    return {
+        ...old,
+        items: saved.items.map((item) => {
+            const before = known.get(item.id)
+            // The answer to a save knows only the cost price of the part; its number and unit stay.
+            const part = before?.catalog_item && item.catalog_item ? { catalog_item: { ...before.catalog_item, ...item.catalog_item } } : {}
+            return { ...before, ...item, ...part }
+        }),
+    }
 }
 
 export function useUpdateSalesOrder() {
@@ -317,6 +325,31 @@ export function useReleaseSalesOrderPicks() {
                 body: JSON.stringify(itemId ? { item_id: itemId } : {}),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to reset picking')
+            return orderId
+        },
+        onSuccess: (orderId) => {
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(orderId) })
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+            refreshCounterParts(queryClient)
+        },
+    })
+}
+
+export const PICK_SALES_ORDER_MUTATION_KEY = [...salesOrderKeys.all, 'pick']
+
+/** "Bereitgelegt": one line, or every article line without `itemId`. */
+export function usePickSalesOrder() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: PICK_SALES_ORDER_MUTATION_KEY,
+        mutationFn: async ({ orderId, itemId }: { orderId: string; itemId?: string }) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/picks`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(itemId ? { item_id: itemId } : {}),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to pick')
             return orderId
         },
         onSuccess: (orderId) => {

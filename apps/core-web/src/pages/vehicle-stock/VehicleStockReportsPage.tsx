@@ -1,5 +1,7 @@
-import type { Access } from '@/access/access'
+import { can, type Access } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useReportMarginAccess } from './use-report-margin-access'
+import { useVehicleLinkAccess } from './use-vehicle-link-access'
 import { useEffect, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +13,8 @@ import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type Vehic
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
 import { MarginSellerTotals } from './MarginSellerTotals'
+import { AgeCompanyTotals, MarginCompanyTotals } from './CompanyTotals'
+import { companyColumn } from './vehicle-stock-report-company-column'
 import { MarginTaxSchemeTotals } from './MarginTaxSchemeTotals'
 import { creditRowLabel, marginRowPath } from './margin-credit-row'
 import { exportVatCorrectionsCsv } from './vat-corrections-csv'
@@ -37,6 +41,8 @@ import {
 } from '@/features/actions/vehicle-stock-reports-actions'
 import { DateField } from '@/components/ui/date-field'
 import { useMarginRange, type MarginRangeError } from './use-margin-range'
+import { resolveStockAsOf, type StockAsOf } from './stock-as-of'
+import { StockAsOfField } from './StockAsOfField'
 
 type ReportTab = VehicleStockReportTab
 
@@ -63,7 +69,14 @@ function marginTaxLabel(marginTaxed: boolean, t: ReportsTranslate) {
   return marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
 }
 
-export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: ReportsTranslate): string {
+/** Cost of all exported rows in cents, so that no float drift reaches the file; empty when cost is hidden. */
+function costTotal(rows: VehicleStockAgeReportRow[]): string {
+  if (rows.some((row) => !row.cost_basis)) return ''
+  const cents = rows.reduce((sum, row) => sum + Math.round(Number(row.cost_basis) * 100), 0)
+  return csvAmount((cents / 100).toFixed(2))
+}
+
+export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, asOfDay: string): string {
   const header = [
     t('reports.csvAge.make'),
     t('reports.csvAge.model'),
@@ -79,12 +92,17 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
     t('reports.csvAge.calcProfitEur'),
     t('reports.csvAge.location'),
   ]
+  const company = companyColumn(rows, t('reports.csvCompany'))
   const body = rows.map((row) => [
     row.make, row.model, String(row.year), row.vin ?? '', row.plate ?? '', inventoryRoleLabel(row.inventory_role, t),
     stockStatusLabel(row.stock_status, t), row.stock_in_date ? formatDate(row.stock_in_date) : '', row.days_in_stock === null ? '' : String(row.days_in_stock),
-    csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '',
+    csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '', ...company.cell(row),
   ])
-  return serializeCsv([header, ...body])
+  const columns = [...header, ...company.header]
+  const total = columns.map(() => '')
+  total[0] = t('reports.csvAgeTotal', { date: formatDate(asOfDay) })
+  total[columns.indexOf(t('reports.csvAge.costBasisEur'))] = costTotal(rows)
+  return serializeCsv([columns, ...body, total])
 }
 
 export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: ReportsTranslate): string {
@@ -104,14 +122,15 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
     t('reports.csvMargin.marginTaxation'),
     t('reports.csvMargin.creditNote'),
   ]
+  const company = companyColumn(rows, t('reports.csvCompany'))
   const body = rows.map((row) => [
     formatDate(row.invoice_date), row.sale_number, row.make, row.model,
     String(row.year), row.seller_name ?? '', inventoryRoleLabel(row.inventory_role, t), csvAmount(row.sale_price),
     csvAmount(row.cost_basis_snapshot), csvAmount(row.gross_margin_eur),
     csvAmount(row.gross_margin_percent), row.days_to_sell === null ? '' : String(row.days_to_sell),
-    marginTaxLabel(row.margin_taxed, t), creditRowLabel(row, t) ?? '',
+    marginTaxLabel(row.margin_taxed, t), creditRowLabel(row, t) ?? '', ...company.cell(row),
   ])
-  return serializeCsv([header, ...body])
+  return serializeCsv([[...header, ...company.header], ...body])
 }
 
 type MarginExportFilters = Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>
@@ -121,13 +140,14 @@ async function exportReportCsv(
   tab: ReportTab,
   ageFilters: AgeExportFilters,
   marginFilters: MarginExportFilters,
+  asOfDay: string,
   t: ReportsTranslate,
 ) {
   try {
     const max = formatNumber(INFINITE_LIST_ROW_CAP)
     if (tab === 'age') {
       const { rows, capped } = await fetchAllVehicleStockAgeRows(ageFilters, INFINITE_LIST_ROW_CAP)
-      downloadCsv(serializeStockAgeCsv(rows, t), t('reports.csvAgeFilename'))
+      downloadCsv(serializeStockAgeCsv(rows, t, asOfDay), t('reports.csvAgeFilename', { date: asOfDay }))
       if (capped) toast.warning(t('reports.exportCapped', { max }))
     } else {
       const { rows, capped } = await fetchAllVehicleStockMarginRows(marginFilters, INFINITE_LIST_ROW_CAP)
@@ -219,9 +239,14 @@ function roleLabel(role: string | null, t: ReportsTranslate) {
   return t(`reports.roles.${role}` as 'reports.roles.USED', { defaultValue: role })
 }
 
-function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[], showCost: boolean): ReportCell[] {
+/** The vehicle detail needs `vehicle_stock.read`; without it the name is text instead of a dead end (AUT-3609). */
+function vehicleCell(vehicleId: string, label: string, linked: boolean): ReportCell {
+  return linked ? <ReportLink key="vehicle" to={`/vehicle-stock/${vehicleId}`}>{label}</ReportLink> : label
+}
+
+function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[], showCost: boolean, linked: boolean): ReportCell[] {
   return [
-    <ReportLink key="vehicle" to={`/vehicle-stock/${row.id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+    vehicleCell(row.id, `${row.make} ${row.model} (${row.year})`, linked),
     ...siteParts, row.vin ?? emDash, row.plate ?? emDash,
     roleLabel(row.inventory_role, t), stockStatusLabel(row.stock_status, t) || emDash,
     row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
@@ -242,13 +267,13 @@ function marginDocumentCell(row: VehicleStockMarginReportRow, t: ReportsTranslat
   return <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
 }
 
-function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCell[] {
+function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[], linked: boolean): ReportCell[] {
   return [
     formatDate(row.invoice_date), ...siteParts,
     <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
     row.buyer_name,
     row.seller_name ?? emDash,
-    <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+    vehicleCell(row.vehicle_id, `${row.make} ${row.model} (${row.year})`, linked),
     marginDocumentCell(row, t, emDash),
     roleLabel(row.inventory_role, t),
     formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
@@ -338,18 +363,20 @@ export default function VehicleStockReportsPage() {
   const { state: urlState, update } = useVehicleStockReportsUrlState()
   const { bucket, inventoryRole, stockStatus, page, from, to, seller } = urlState
   const { canViewMargin, tab } = useReportMarginAccess(urlState.tab)
+  const linkVehicles = useVehicleLinkAccess()
 
   const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, setSort, changeSearch } = useReportSortSearch(tab, urlState, update)
 
   const marginRange = useMarginRange(from, to, update)
-  const rangeInvalid = tab === 'margin' && marginRange.invalid
+  const stockAsOf = resolveStockAsOf(urlState.asOf)
+  const rangeInvalid = tab === 'margin' ? marginRange.invalid : Boolean(stockAsOf.error)
 
   const emDash = t('shared.emDash')
 
-  // Cost fields are absent (undefined) for members without the cost right.
+  // Cost fields are absent (undefined) for members without the right to see them.
   const formatMoney = (value: string | null | undefined) => (value == null ? emDash : formatCurrency(value))
 
-  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
+  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, stockAsOf, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
   const activeRows = (tab === 'age' ? ageReport : marginReport).data?.data ?? []
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
@@ -361,13 +388,13 @@ export default function VehicleStockReportsPage() {
   const actionRecord = { tab, page, pageCount: totalPages, rangeInvalid }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
-    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, t) },
+    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, stockAsOf.day, t) },
     exportVatCorrections: () => { void exportVatCorrectionsCsv(t) },
     changeTab,
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
     resetFilters: () => update(tab === 'age'
-      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
+      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', asOf: '', q: '', page: 1 }
       : { ...yearToDateInputRange(), seller: 'ALL', page: 1 }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
@@ -379,14 +406,15 @@ export default function VehicleStockReportsPage() {
 
   const emptyState = <ReportEmptyState tab={tab} searching={searching} action={<RegistryActionButton action={reportActions.resetFilters} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />} />
 
-  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access, showCost: canViewMargin }
+  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access, showCost: canViewMargin, linkVehicles }
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-4 max-sm:[&_a]:min-h-11 max-sm:[&_button]:min-h-11">
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
-          <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
+          <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} company={scope.selectedCompany} companyLabel={(name) => t('reports.scopeCompany', { name })} />
+          <StockAsOfHeading tab={tab} asOf={stockAsOf} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
@@ -395,7 +423,7 @@ export default function VehicleStockReportsPage() {
         </div>
       </div>
 
-      <ReportSiteSelect sites={scope.sites} value={scope.value} onChange={(value) => { scope.select(value); update({ page: 1 }) }} label={t('reports.site')} allLabel={t('reports.siteAll')} />
+      <ReportSiteSelect sites={scope.sites} value={scope.value} onChange={(value) => { scope.select(value); update({ page: 1 }) }} label={t('reports.site')} allLabel={t('reports.siteAll')} companies={scope.companies} companyOptionLabel={(name) => t('reports.siteCompany', { name })} />
 
       <div className="flex gap-2" role="tablist" aria-label={t('reports.tabsAria')}>
         <RegistryActionButton action={reportActions.showAge} record={actionRecord} runContext={actionContext} access={access} showIcon={false} ariaRole="tab" aria-selected={tab === 'age'} variant={tab === 'age' ? 'default' : 'outline'} />
@@ -403,7 +431,7 @@ export default function VehicleStockReportsPage() {
       </div>
 
       {tab === 'age'
-        ? <AgeSection base={section} ageReport={ageReport} filters={{ urlState, update, searchTerm, changeSearch, reportActions }} />
+        ? <AgeSection base={section} ageReport={ageReport} filters={{ urlState, update, searchTerm, changeSearch, reportActions, asOf: stockAsOf }} />
         : <MarginSection {...section} marginReport={marginReport} range={marginRange} seller={seller} update={update} />}
 
       <ReportFooter
@@ -460,15 +488,16 @@ type SectionBase = {
   actionRecord: VehicleStockReportsActionRecord
   actionContext: VehicleStockReportsActionContext
   access: Access
-  /** Cost and calculated profit columns and totals; only with `vehicle_stock.cost.read`. */
+  /** Cost and calculated profit columns and totals; only with `vehicle_stock.report.margin`. */
   showCost: boolean
+  linkVehicles: boolean
 }
 
 type ReportUpdate = ReturnType<typeof useVehicleStockReportsUrlState>['update']
 
-function ageTable(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteCell: (siteId: string | null) => string[], showCost: boolean) {
+function ageTable(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteCell: (siteId: string | null) => string[], showCost: boolean, linked: boolean) {
   return {
-    rows: rows.map((row) => ageRowCells(row, t, formatMoney, emDash, siteCell(row.site_id), showCost)),
+    rows: rows.map((row) => ageRowCells(row, t, formatMoney, emDash, siteCell(row.site_id), showCost, linked)),
     cards: rows.map((row) => ageCard(row, t, formatMoney, emDash, siteCell(row.site_id), showCost)),
   }
 }
@@ -479,6 +508,13 @@ type AgeFilterState = {
   searchTerm: string
   changeSearch: (next: string) => void
   reportActions: ReportActions
+  asOf: StockAsOf
+}
+
+function StockAsOfHeading({ tab, asOf }: { tab: ReportTab; asOf: StockAsOf }) {
+  const { t } = useTranslation('vehicleStock')
+  if (tab !== 'age' || asOf.error) return null
+  return <p className="text-sm font-medium">{t('reports.asOfHeading', { date: formatDate(asOf.day) })}</p>
 }
 
 function AgeFilterBar({ base, ageReport, filters }: {
@@ -504,13 +540,19 @@ function AgeSection({ base, ageReport, filters }: {
   ageReport: ReturnType<typeof useVehicleStockReportQueries>['ageReport']
   filters: AgeFilterState
 }) {
-  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, showCost } = base
+  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, showCost, linkVehicles } = base
+  const { asOf, update } = filters
   const ageRows = ageReport.data?.data ?? []
-  const table = ageTable(ageRows, t, formatMoney, emDash, siteCell, showCost)
+  const table = ageTable(ageRows, t, formatMoney, emDash, siteCell, showCost, linkVehicles)
+  const asOfField = <StockAsOfField asOf={asOf} onChange={(day) => update({ asOf: day, page: 1 })} />
+  // An invalid Stichtag has no report: nothing of another day is shown under it.
+  if (asOf.error) return asOfField
   return (
     <>
+      {asOfField}
       <AgeFilterBar base={base} ageReport={ageReport} filters={filters} />
       <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} showCost={showCost} />
+      <AgeCompanyTotals totals={ageReport.isError ? undefined : ageReport.data?.summary.by_company} showCost={showCost} />
       <GuardedReportTable
         query={ageReport}
         emptyState={emptyState}
@@ -521,9 +563,9 @@ function AgeSection({ base, ageReport, filters }: {
         onSetSort={onSetSort}
         rows={table.rows}
         cards={table.cards}
-        onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
+        onRowClick={linkVehicles ? (index) => navigate(`/vehicle-stock/${ageRows[index].id}`) : undefined}
       />
-      {showCost && <CalcProfitLine report={ageReport} t={t} formatMoney={formatMoney} />}
+      {showCost && !asOf.past && <CalcProfitLine report={ageReport} t={t} formatMoney={formatMoney} />}
     </>
   )
 }
@@ -536,6 +578,9 @@ function CalcProfitLine({ report, t, formatMoney }: { report: { isError: boolean
 function MarginSellerFilter({ seller, update }: { seller: string; update: ReportUpdate }) {
   const { t } = useTranslation('vehicleStock')
   const employees = useSellerEmployees()
+  const access = useAccess()
+  // Without `employee.read` there is nobody to pick from (AUT-3609); the totals still name the sellers.
+  if (!can(access, 'employee.read')) return null
   return (
     <label className="grid gap-1 text-sm">{t('seller.label')}
       <SellerSelect
@@ -580,7 +625,7 @@ function MarginSection({ t, range, seller, update, marginReport, ...results }: S
   )
 }
 
-function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport }: SectionBase & {
+function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport, linkVehicles }: SectionBase & {
   marginReport: ReturnType<typeof useVehicleStockReportQueries>['marginReport']
 }) {
   const marginRows = marginReport.data?.data ?? []
@@ -588,6 +633,7 @@ function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, 
   return (
     <>
       <MarginTotalsCard totals={totals} formatMoney={formatMoney} />
+      <MarginCompanyTotals totals={totals?.by_company} />
       <MarginSellerTotals sellers={totals?.by_seller} formatMoney={formatMoney} />
       <MarginTaxSchemeTotals schemes={totals?.by_tax_scheme} formatMoney={formatMoney} />
       <GuardedReportTable
@@ -598,7 +644,7 @@ function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, 
         sort={sort}
         onSort={onSort}
         onSetSort={onSetSort}
-        rows={marginRows.map((row) => marginRowCells(row, t, formatMoney, emDash, siteCell(row.site_id)))}
+        rows={marginRows.map((row) => marginRowCells(row, t, formatMoney, emDash, siteCell(row.site_id), linkVehicles))}
         cards={marginRows.map((row) => marginCard(row, t, formatMoney, emDash, siteCell(row.site_id)))}
         onRowClick={(index) => navigate(marginRowPath(marginRows[index]))}
       />

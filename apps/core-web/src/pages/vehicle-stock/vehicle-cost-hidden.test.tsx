@@ -10,7 +10,7 @@ import { VehicleSaleTaxPreview } from './VehicleSalePreviews'
 import { useReportMarginAccess } from './use-report-margin-access'
 import { renderHook } from '@testing-library/react'
 
-const role = vi.hoisted(() => ({ current: 'SALES' as 'SALES' | 'ADMIN' }))
+const role = vi.hoisted(() => ({ current: 'SALES' as 'SALES' | 'ADMIN' | 'ACCOUNTING' }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole: forRole } = await import('@/access/test-access')
   return { useAccess: () => forRole(role.current) }
@@ -83,6 +83,11 @@ describe('cost basis hidden without vehicle_stock.cost.read (AUT-1714)', () => {
     const vehicle = vehicleFromSale({ vehicle: base } as unknown as VehicleSale)
     expect(vehicle?.cost_basis).toBeUndefined()
     expect(vehicle?.ledger_entries).toBeUndefined()
+  })
+
+  it('WHEN ACCOUNTING opens ?tab=margin THEN the margin tab stays (vehicle_stock.report.margin, AUT-3609)', () => {
+    role.current = 'ACCOUNTING'
+    expect(renderHook(() => useReportMarginAccess('margin')).result.current).toEqual({ canViewMargin: true, tab: 'margin' })
   })
 
   it('WHEN SALES opens ?tab=margin THEN the reports fall back to the age tab; ADMIN keeps the margin tab', () => {

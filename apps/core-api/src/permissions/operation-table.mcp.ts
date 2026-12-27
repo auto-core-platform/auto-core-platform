@@ -33,7 +33,7 @@ export const MCP_TOOL_TABLE: McpToolTable = {
   get_stock_level: mcpTool('stock.read', BACK_OFFICE, 'site'),
   get_vehicle_stock_age_report: mcpTool(
     'vehicle_stock.report.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   get_vehicle_stock_margin_report: mcpTool(

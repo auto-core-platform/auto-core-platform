@@ -49,11 +49,13 @@ import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
+import { VehicleSalePickerlNotice } from './VehiclePickerlStatus'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import { VehicleSaleContractSection } from './VehicleSaleContractSection'
 import { VehicleSaleFinancingSection } from './VehicleSaleFinancingSection'
 import { privateParty } from './vehicle-sale-financing-form'
 import { VehicleSaleCancellation, useCancelDialog } from './VehicleSaleCancellation'
+import { SecondDraftDialog, useSecondDraftGate } from './open-sale-drafts'
 import {
   VehicleSaleDepositNotice,
   VehicleSaleNovaPreview,
@@ -74,7 +76,7 @@ function useVehicleSaleRecord() {
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const openNotices = selectOpenRecalls(notices?.data ?? [])
-  const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id)
+  const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id, existing?.status)
   const reloadSale = useCallback(async () => !(await refetch()).isError, [refetch])
   return { reloadSale, id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock }
 }
@@ -216,7 +218,7 @@ function useConfirmedFinalize({
       const reloaded = await reloadSale()
       if (reloaded) onReloaded(draft.saleId)
       return reloaded
-    }, handOver.keepIds)
+    }, handOver.keepIds, existing?.trade_in_purchase?.status === 'RECEIVED' ? null : currentTradeIn)
   }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded, handOver.keepIds])
   return { onFinalize, handOver }
 }
@@ -287,7 +289,8 @@ function VehicleSaleView({
     invoicing.isFinalizing,
     canUpdateSale,
   )
-  const { draft, reservationNotice } = useReservationGatedAutosave({ routeSaleId: id, existing, vehicle, form, locked })
+  const secondDraft = useSecondDraftGate(id, vehicle)
+  const { draft, reservationNotice } = useReservationGatedAutosave({ routeSaleId: id, existing, vehicle, form, locked, secondDraft })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const { onDownload } = kaufvertrag
   const loan = selectSaleLoan(vehicle)
@@ -377,11 +380,13 @@ function VehicleSaleView({
         onReload={onRefresh}
       />
 
+      <SecondDraftDialog gate={secondDraft} vehicleId={stockVehicleId} />
       <SaleChangedNotice show={saleChanged} />
       <VehicleSaleTaxControls sale={existing} locked={locked} block={taxBlock} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
       <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
       <VehicleSalePapersWarning sale={existing} />
+      <VehicleSalePickerlNotice due={vehicle?.pickerl_due} />
       <HandOverSection vehicleId={vehicleId} handOver={handOver} />
 
       <div className="grid gap-4 md:grid-cols-2">

@@ -147,7 +147,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.reload()
     await expect(page.locator('input[inputmode="decimal"]').first()).toHaveValue('3')
-    await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
+    await expect(page.locator('textarea[id$="-description"]')).toHaveCount(2)
     expect(errors).toEqual([])
   })
 
@@ -183,7 +183,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     const vehicle = page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })
     await expect(vehicle).toHaveText(deSales.orders.create.vehicleNone)
     await expect(page.getByText('Berta Huber').first()).toBeVisible()
-    await expect(page.locator('input[id$="-description"]')).toHaveValue('Bremsscheibe')
+    await expect(page.locator('textarea[id$="-description"]')).toHaveValue('Bremsscheibe')
     expect(patches).toEqual([{ customer_id: next.id }])
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-customer-changed-de-375', {
@@ -223,7 +223,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     ])
     await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
     await page.reload()
-    await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
+    await expect(page.locator('textarea[id$="-description"]')).toHaveCount(2)
     await expect(page.locator('#line-0-description')).toHaveValue('Bremsscheibe')
     await expect(page.locator('#line-0-quantity')).toHaveValue('3')
     await expect(page.locator('#line-0-price')).toHaveValue('80,00')
@@ -457,7 +457,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     const onOrder = page.waitForResponse((res) => res.url().includes('/api/part-cancellations/on-order'))
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await onOrder
-    await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
+    await expect(page.locator('textarea[id$="-description"]')).toHaveCount(2)
 
     await page.getByRole('button', { name: /Bremsbelag.*entfernen/ }).click()
     const dialog = page.getByRole('alertdialog')
@@ -486,7 +486,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
+    await expect(page.locator('textarea[id$="-description"]')).toHaveCount(2)
 
     const priced = page.waitForResponse(isPatch)
     await page.locator('input[inputmode="decimal"]').nth(1).fill('95')
@@ -505,9 +505,9 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.reload()
-    await expect(page.locator('input[id$="-description"]')).toHaveCount(1)
+    await expect(page.locator('textarea[id$="-description"]')).toHaveCount(1)
     await expect(page.locator('input[inputmode="decimal"]').nth(1)).toHaveValue('95,00')
-    await expect(page.locator('input[value="Bremsbelag"]')).toHaveCount(0)
+    await expect(page.locator('textarea[id$="-description"]', { hasText: 'Bremsbelag' })).toHaveCount(0)
     expect(errors).toEqual([])
   })
 
@@ -655,7 +655,7 @@ async function openOrderFromList(page: Page, options: { patches: Patch[]; failPa
   await mockCursorList(page, { path: '/api/sales-orders', rows: [listed] })
   await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
   await page.getByRole('button', { name: new RegExp(listed.order_number) }).click()
-  await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
+  await expect(page.locator('textarea[id$="-description"]')).toHaveCount(2)
 }
 
 const clickMenuCustomers = async (page: Page) => {

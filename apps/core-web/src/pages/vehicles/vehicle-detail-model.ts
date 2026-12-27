@@ -24,9 +24,11 @@ type VehicleWorkshopLine = {
   unit_price?: string | number
   qty?: string | number
   unitPrice?: string | number
+  description?: string
 }
 
 type VehicleWorkshopTask = {
+  title?: string
   line_items?: VehicleWorkshopLine[]
   lineItems?: VehicleWorkshopLine[]
 }
@@ -38,6 +40,8 @@ export type VehicleWorkshopOrderSummary = {
   createdAt: string
   customer_id?: string | null
   scheduled_start_at?: string | null
+  odometer?: number | null
+  reported_issue?: string | null
   tasks?: VehicleWorkshopTask[]
 }
 
@@ -47,6 +51,7 @@ export type VehicleInvoiceSummary = {
   status: InvoiceStatus
   date: string
   total_gross: string | number
+  customer_id?: string | null
 }
 
 export type VehicleDetailResponse = Vehicle & {
@@ -58,6 +63,7 @@ export type VehicleDetailResponse = Vehicle & {
   open_sales_orders?: VehicleSalesOrderSummary[]
   open_workshop_orders?: VehicleWorkshopOrderSummary[]
   invoices_meta?: components['schemas']['CustomerHistoryMetaDto']
+  other_customers?: components['schemas']['VehicleOtherCustomerDto'][]
   workshop_orders_meta?: components['schemas']['CustomerHistoryMetaDto']
   pickerl_due?: components['schemas']['PickerlDueDto']
   open_due_dates?: components['schemas']['VehicleOpenDueDateDto'][]
@@ -69,10 +75,11 @@ export type ActiveOrderRow = {
   type: 'Sales' | 'Service'
   number: string
   createdAt: string
-  /** Date shown in the tab: appointment for workshop orders, creation date otherwise. */
-  date: string
+  /** Appointment of a workshop order; sales orders have none. */
+  scheduledAt: string | null
   status: SalesOrderStatus | WorkshopOrderStatus
   total: number
+  customerId?: string | null
 }
 
 export function toNumber(value: string | number | null | undefined) {
@@ -125,9 +132,10 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
       type: 'Sales',
       number: order.order_number || `#${order.id.slice(0, 8)}`,
       createdAt: order.createdAt,
-      date: order.createdAt,
+      scheduledAt: null,
       status: order.status,
       total: toNumber(order.total_amount),
+      customerId: order.customer_id,
     }))
 
   const activeWorkshopOrders: ActiveOrderRow[] = orderSources(vehicle).workshop
@@ -137,9 +145,10 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
       type: 'Service',
       number: order.order_number ?? `#${order.id.slice(0, 8)}`,
       createdAt: order.createdAt,
-      date: order.scheduled_start_at ?? order.createdAt,
+      scheduledAt: order.scheduled_start_at ?? null,
       status: order.status,
       total: getWorkshopOrderTotal(order),
+      customerId: order.customer_id,
     }))
 
   return [...activeSalesOrders, ...activeWorkshopOrders].sort(

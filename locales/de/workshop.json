@@ -673,6 +673,30 @@
           "sendAndFinish": "Senden und abschließen",
           "finishWithout": "Ohne Senden abschließen"
         }
+      },
+      "vehicleFile": {
+        "toggle": "Technik & Historie",
+        "engineCode": "Motorcode",
+        "firstRegistration": "Erstzulassung",
+        "fuel": "Kraftstoff",
+        "power": "Leistung",
+        "visits": "Letzte Besuche",
+        "noVisits": "Keine früheren Besuche",
+        "noWork": "Keine Arbeiten erfasst",
+        "loading": "Wird geladen …",
+        "loadFailed": "Laden fehlgeschlagen",
+        "retry": "Erneut laden",
+        "fuelTypes": {
+          "PETROL": "Benzin",
+          "DIESEL": "Diesel",
+          "ELECTRIC": "Elektro",
+          "HYBRID": "Hybrid",
+          "PHEV": "Plug-in-Hybrid",
+          "HYDROGEN": "Wasserstoff",
+          "LPG": "Autogas"
+        },
+        "notices": "Hinweise",
+        "noticesFailed": "Hinweise nicht geladen"
       }
     }
   },
@@ -3283,6 +3307,7 @@
     "orderIntakeSection": "Auftragsannahme",
     "odometerPlaceholder": "Kilometerstand (km)",
     "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
+    "lastKnownManual": "Zuletzt: {{km}} km am {{date}}",
     "lastKnownNoDate": "Zuletzt: {{km}} km",
     "odometerInvalid": "Ungültiger Kilometerstand",
     "odometerNegative": "Kilometerstand darf nicht negativ sein",
@@ -4233,7 +4258,8 @@
     "holdLift": "Sperrvermerk aufheben",
     "holdSet": "Sperrvermerk gesetzt",
     "holdLifted": "Sperrvermerk aufgehoben",
-    "holdFailed": "Sperrvermerk nicht gespeichert"
+    "holdFailed": "Sperrvermerk nicht gespeichert",
+    "requestBy": "Anfrage von {{name}}, nicht Halter"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

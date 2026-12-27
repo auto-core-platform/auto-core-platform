@@ -78,6 +78,8 @@ async function mockOrder(page: Page, initial: { brake: string; wiper: string }) 
   return releases
 }
 
+const pickedOf = (language: 'de' | 'en', picked: number, quantity: number) => `${picked} ${language === 'de' ? 'von' : 'of'} ${quantity}`
+
 for (const { name, width, height } of SIZES) {
   for (const { language, sales } of LOCALES) {
     test(`WHEN the sales order is viewed at ${name} px (${language}) THEN the picked column fits`, async ({ page }, testInfo) => {
@@ -89,16 +91,18 @@ for (const { name, width, height } of SIZES) {
 
       // Column header in the table layout, label above the value in the card layout.
       await expect(page.getByText(sales.orders.detail.columns.picked, { exact: true }).locator('visible=true').first()).toBeVisible()
-      await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2')
-      await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('0')
+      await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText(pickedOf(language, 2, 3))
+      await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText(pickedOf(language, 0, 1))
       expect(await pageOverflow(page)).toBe(0)
       expect(await elementsPastTheScreen(page)).toEqual([])
 
       const lineReset = page.getByRole('button', { name: sales.orders.detail.releaseLinePicks })
       await expect(lineReset).toHaveCount(1)
       const box = await lineReset.boundingBox()
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
+      // Compact beside the numbers of the table with a mouse; the touch size there is checked in sales-order-line-columns.spec.ts.
+      const minSize = width < 640 ? 44 : 28
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(minSize)
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(minSize)
       const headerReset = page.getByRole('button', { name: sales.orders.detail.releasePicks })
       if (width < 640) expect((await headerReset.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
 
@@ -120,8 +124,8 @@ for (const { name, width, height } of SIZES) {
       await expect(dialog).toContainText(sales.orders.detail.releasePicksConfirm)
       await dialog.getByRole('button', { name: sales.orders.detail.releasePicks }).click()
 
-      await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0')
-      await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('0')
+      await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText(pickedOf(language, 0, 3))
+      await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText(pickedOf(language, 0, 1))
       expect(releases).toEqual([{}])
       await expect(page.getByRole('button', { name: sales.orders.detail.releasePicks })).toHaveCount(0)
       expect(await pageOverflow(page)).toBe(0)
@@ -147,7 +151,7 @@ test('WHEN one line is reset THEN only that line drops to 0 picked', { tag: ['@g
     .getByRole('button', { name: deSales.orders.detail.releasePicks })
     .click()
 
-  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0')
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0 von 3')
   await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('1')
   expect(releases).toEqual([{ item_id: 'line-brake' }])
   await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
@@ -168,7 +172,7 @@ test('WHEN Cmd+K opens on a picked sales order THEN "Kommissionierung zurückset
     .getByRole('button', { name: deSales.orders.detail.releasePicks })
     .click()
 
-  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0')
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0 von 3')
   expect(releases).toEqual([{}])
   await testInfo.attach('sales-order-reset-from-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
@@ -193,7 +197,7 @@ test('WHEN the member is in accounting THEN the loaded order offers no reset act
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
   // The order is rendered before the absence of the buttons means anything.
-  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2')
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2 von 3')
 
   await expect(page.getByRole('button', { name: deSales.orders.detail.releasePicks })).toHaveCount(0)
   await expect(page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks })).toHaveCount(0)
@@ -216,7 +220,7 @@ test('WHEN the quantity of a picked line is reduced THEN the picked value follow
   })
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
-  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2')
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2 von 3')
 
   const saved = page.waitForResponse((res) => res.request().method() === 'PATCH')
   await page.locator('input[inputmode="decimal"]').first().fill('1')
@@ -232,6 +236,44 @@ test('WHEN the quantity of a picked line is reduced THEN the picked value follow
     body: await card.screenshot(),
     contentType: 'image/png',
   })
+})
+
+test('WHEN one line and then "Alles bereitgelegt" are clicked without a scanner THEN every line shows its ordered quantity', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  let picked = { brake: '1', wiper: '0' }
+  const picks: unknown[] = []
+  const stored = () => {
+    const order = pickedOrder(picked)
+    return { ...order, items: order.items.map((item) => ({ ...item, catalog_item_id: `cat-${item.id}` })) }
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), (route) =>
+    route.fulfill({ json: stored() }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/picks`), async (route) => {
+    const body = route.request().postDataJSON() as { item_id?: string }
+    picks.push(body)
+    picked = body.item_id === 'line-brake' ? { ...picked, brake: '3' } : { brake: '3', wiper: '1' }
+    await route.fulfill({ status: 204 })
+  })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  const lineButtons = page.getByRole('button', { name: deSales.orders.detail.pickLine, exact: true })
+  await expect(lineButtons).toHaveCount(2)
+  for (const button of [lineButtons.first(), page.getByRole('button', { name: deSales.orders.detail.pickAll })]) {
+    await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  }
+  expect(await pageOverflow(page)).toBe(0)
+  expect(await elementsPastTheScreen(page)).toEqual([])
+
+  await lineButtons.first().click()
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('3')
+  await page.getByRole('button', { name: deSales.orders.detail.pickAll }).click()
+  await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('1')
+  await expect(lineButtons).toHaveCount(0)
+  expect(picks).toEqual([{ item_id: 'line-brake' }, {}])
+  await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
+  await testInfo.attach('sales-order-all-picked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN a picked line is removed THEN the page asks first that the parts go back to the bin', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
