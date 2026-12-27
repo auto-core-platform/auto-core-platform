@@ -77,10 +77,12 @@ import {
 import {
   applyStorageFee,
   feeOpenPeriod,
+  feeOpenPeriodClauses,
   planStorageFee,
   type StorageFeePlan,
   type StorageFeeState,
 } from './tyre-storage-fee.helpers.js';
+import { withStorageFeeOpen } from './tyre-set-fee-open.js';
 import { tyreSeasonLabel } from './tyre-season-labels.js';
 import { suggestFreeBinLabel } from './tyre-bin-occupancy.js';
 import {
@@ -210,6 +212,7 @@ export class TyreStorageService {
       tyre_storage_receipt_enabled: dto.tyreStorageReceiptEnabled,
       prepare_lead_working_days: dto.prepareLeadWorkingDays,
       storage_fee_cents: dto.storageFeeCents,
+      storage_fee_grace_weeks: dto.storageFeeGraceWeeks,
       storage_fee_description: normalizeFeeDescription(
         dto.storageFeeDescription,
       ),
@@ -238,7 +241,7 @@ export class TyreStorageService {
       query,
       (row) => toTyreSetListRowDto(row, canReadCustomer),
       canReadCustomer,
-      settings ? feeOpenPeriod(settings, this.clock.now()) : null,
+      settings ? feeOpenPeriodClauses(settings, this.clock.now()) : null,
     );
     const latest = await loadLatestTyreMeasurements(
       this.prisma,
@@ -247,8 +250,12 @@ export class TyreStorageService {
     );
     return {
       ...result,
-      data: result.data.map((row) =>
-        withLatestMeasurement(row, latest.get(row.id)),
+      data: await withStorageFeeOpen(
+        this.prisma,
+        this.feeScope(tenantId),
+        result.data.map((row) =>
+          withLatestMeasurement(row, latest.get(row.id)),
+        ),
       ),
     };
   }
@@ -342,8 +349,12 @@ export class TyreStorageService {
       rows.map((row) => row.id),
     );
     return {
-      data: rows.map((row) =>
-        this.toResponse(row, canReadCustomer, latest.get(row.id)),
+      data: await withStorageFeeOpen(
+        this.prisma,
+        this.feeScope(tenantId),
+        rows.map((row) =>
+          this.toResponse(row, canReadCustomer, latest.get(row.id)),
+        ),
       ),
     };
   }
@@ -430,8 +441,13 @@ export class TyreStorageService {
       [id],
     );
     const latestMeasurement = latest.get(id);
+    const [fee] = await withStorageFeeOpen(
+      this.prisma,
+      this.feeScope(tenantId),
+      [this.toResponse(row, canReadCustomer, latestMeasurement)],
+    );
     const response = {
-      ...this.toResponse(row, canReadCustomer, latestMeasurement),
+      ...fee,
       /** The page loads consent data only for sets that have it (AUT-4168). */
       hasDisposalRecord: Boolean(row._count?.disposals),
     };
@@ -1266,10 +1282,19 @@ export class TyreStorageService {
       prepareLeadWorkingDays: settings.prepare_lead_working_days,
       storageFeeCents: settings.storage_fee_cents,
       storageFeeDescription: settings.storage_fee_description,
+      storageFeeGraceWeeks: settings.storage_fee_grace_weeks,
       storageFeeCurrentPeriod: feeOpenPeriod(settings, this.clock.now()),
       recommendationOverrides: validateTyreThresholdOverrides(
         settings.recommendation_overrides ?? {},
       ),
+    };
+  }
+
+  private feeScope(tenantId: string) {
+    return {
+      tenantId,
+      now: this.clock.now(),
+      canSeeFee: canSeeTyreStorageFee(this.tenantContext),
     };
   }
 

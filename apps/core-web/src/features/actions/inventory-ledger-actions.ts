@@ -35,6 +35,15 @@ export function createInventoryLedgerActions(
       run: (_record, { run }) => run(),
     },
     {
+      id: ENTITY_ACTION_IDS.inventoryItemPrintLabel,
+      kind: 'dialog',
+      label: t('labels.print'),
+      // Printing changes nothing; everyone who can open the article may label it.
+      isAllowed: () => true,
+      isEnabled: () => true,
+      run: (_record, { run }) => run(),
+    },
+    {
       id: ENTITY_ACTION_IDS.inventoryTransactionReverse,
       kind: 'dialog',
       label: t('ledger.reverseAction'),

@@ -37,7 +37,7 @@ function rzlProfile(overrides: Partial<AccountingProfileRecord> = {}): Accountin
     version: 1,
     is_enabled: false,
     profile_code: 'ACP-RZL-AT-EUR-1',
-    format_version: 'RZL-FIBU-IMPORT-ACP-DRAFT-1',
+    format_version: 'RZL-FIBU-IMPORT-EURO-1',
     chart: 'UGB',
     account_length: 4,
     advisor_number: null,
@@ -70,19 +70,14 @@ afterEach(() => {
 })
 
 describe('LegalEntityAccountingProfileForm (RZL)', () => {
-  it('marks the file as a draft format in DE and lists the columns behind the info hint', async () => {
+  it('AUT-2906: shows no draft-format notice in the RZL profile, the file is the official layout', () => {
     render(<LegalEntityAccountingProfileForm entity={atEntity} />)
 
-    expect(screen.getByText(rzl.draft.text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: rzl.draft.columnsAria }))
-    expect(await screen.findByText(rzl.draft.columns.openItemMode)).toBeInTheDocument()
-  })
-
-  it('translates the draft notice and every column description into EN', () => {
-    const enRzl = enSettings.legalEntities.profile.rzl
-    expect(enRzl.draft.text).not.toBe(rzl.draft.text)
-    for (const key of Object.keys(rzl.draft.columns) as Array<keyof typeof rzl.draft.columns>) {
-      expect(enRzl.draft.columns[key]).toBeTruthy()
+    expect(screen.getByLabelText(rzl.firmNumber)).toBeInTheDocument()
+    expect(screen.queryByTestId('rzl-draft-format-notice')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Vorläufiges Format/)).not.toBeInTheDocument()
+    for (const settings of [deSettings, enSettings]) {
+      expect(settings.legalEntities.profile.rzl).not.toHaveProperty('draft')
     }
   })
 
@@ -118,7 +113,7 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     )
     expect(updateMutateAsync.mock.calls[0][0]).toMatchObject({
       legalEntityId: 'legal-entity-at',
-      formatVersion: 'RZL-FIBU-IMPORT-ACP-DRAFT-1',
+      formatVersion: 'RZL-FIBU-IMPORT-EURO-1',
       serializerParams: {
         rzl: {
           firmNumber: 'FN-1',
@@ -126,6 +121,17 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
         },
       },
     })
+  })
+
+  it('AUT-2906: saving a profile stored with the draft format moves it to the official format', async () => {
+    profileFixture = rzlProfile({ format_version: 'RZL-FIBU-IMPORT-ACP-DRAFT-1' })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    fireEvent.click(screen.getByRole('button', { name: rzl.useSuggested }))
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].formatVersion).toBe('RZL-FIBU-IMPORT-EURO-1')
   })
 
   it('AUT-2430: saves the expense account for incoming bills and keeps other stored serializer keys', async () => {

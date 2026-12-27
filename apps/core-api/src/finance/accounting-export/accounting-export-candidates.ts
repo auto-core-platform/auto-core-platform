@@ -1253,7 +1253,10 @@ export async function loadAccountingExportCandidates(
       ...vendorCreditCandidates,
     ].map((candidate) => withPurchaseNumberBlocker(candidate, rules)),
   ];
-  return markDelivered(all, delivered).sort((left, right) => {
+  const checked = rules.candidateCheck
+    ? all.map((candidate) => rules.candidateCheck!(candidate))
+    : all;
+  return markDelivered(checked, delivered).sort((left, right) => {
     if (left.date !== right.date) {
       return left.date < right.date ? -1 : 1;
     }

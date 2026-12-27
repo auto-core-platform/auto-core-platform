@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import type { MechanicTaskDetail } from '@/api/mechanic'
 import type { TaskHeaderActionHandlers, TaskHeaderActionState } from '../task-capabilities'
 import { TaskHeaderActions } from './TaskHeaderActions'
@@ -39,6 +40,7 @@ export function TaskHeader({
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-2xl font-semibold tracking-tight">{task.taskTitle}</h1>
             <StatusBadge status={task.taskStatus} />
+            <OrderPriorityBadge priority={task.priority} />
           </div>
           <p className="text-muted-foreground text-sm mt-0.5">
             {t('mechanic.taskDetail.header.order', { orderNumber: task.orderNumber })}

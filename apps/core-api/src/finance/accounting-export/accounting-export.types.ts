@@ -115,6 +115,8 @@ export type AccountingExportBookingRow = {
   taxRate: string;
   /** AUT-3330: set on rows of a tax-free or not taxable document; picks its Steuercode. */
   taxCase?: TaxFreeCase;
+  /** Buyer's VAT ID, set with `taxCase`; the RZL file carries it. */
+  customerVatId?: string;
   /** Purchase tax code (DOMESTIC, INTRA_COMMUNITY, ...); only set on purchase invoice rows. */
   taxCode?: string;
   gross: string;

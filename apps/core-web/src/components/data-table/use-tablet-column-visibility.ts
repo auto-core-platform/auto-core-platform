@@ -13,7 +13,7 @@ function subscribeTablet(onChange: () => void) {
   return () => mql.removeEventListener('change', onChange)
 }
 
-function useIsTablet() {
+export function useIsTablet() {
   return useSyncExternalStore(subscribeTablet, () => window.matchMedia(TABLET_QUERY).matches, () => false)
 }
 

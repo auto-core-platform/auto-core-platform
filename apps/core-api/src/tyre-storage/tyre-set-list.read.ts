@@ -5,7 +5,7 @@ import { STORAGE_FEE_LINE_SELECT } from './tyre-storage-fee.helpers.js';
 import { buildTyreSetListOrderBy } from './tyre-set-list.sort.js';
 import {
   buildTyreSetListWhere,
-  type TyreSetFeeOpenPeriod,
+  type TyreSetFeeOpenClauses,
   type TyreSetListQuery,
   tyreSetListSkipOffset,
 } from './tyre-set-list.query.js';
@@ -60,7 +60,7 @@ export async function queryTyreSetsForList<T>(
   query: TyreSetListQueryDto | TyreSetListQuery,
   toResponse: (row: TyreSetListRow) => T,
   canReadCustomer: boolean,
-  feeOpenPeriod?: TyreSetFeeOpenPeriod,
+  feeOpenClauses?: TyreSetFeeOpenClauses,
 ): Promise<{
   data: T[];
   meta: { total: number; page: number; pageSize: number; pageCount: number };
@@ -69,7 +69,7 @@ export async function queryTyreSetsForList<T>(
   const pageSize =
     query.pageSize && query.pageSize > 0 ? Math.min(query.pageSize, 100) : 25;
   const skip = tyreSetListSkipOffset(query, pageSize);
-  const where = buildTyreSetListWhere(tenantId, siteId, query, feeOpenPeriod);
+  const where = buildTyreSetListWhere(tenantId, siteId, query, feeOpenClauses);
 
   const [total, rows] = await prisma.$transaction([
     prisma.tyreSet.count({ where }),

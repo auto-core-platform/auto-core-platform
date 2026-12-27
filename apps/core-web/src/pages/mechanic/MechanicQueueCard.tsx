@@ -2,7 +2,7 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { useEffect } from 'react'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
-import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdueToday } from './mechanic-queue-schedule'
+import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdue } from './mechanic-queue-schedule'
 import {
   cancelIntentPrefetch,
   scheduleIntentPrefetch,
@@ -14,6 +14,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { Card } from '@/components/ui/card'
 import { useStartTask, type MechanicQueueItem } from '@/api/mechanic'
 import { getMechanicQueuePartsReadiness } from './mechanic-queue-view'
@@ -150,6 +151,7 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
               <h2 className="min-w-0 truncate font-semibold text-foreground md:max-[1024px]:line-clamp-2 md:max-[1024px]:whitespace-normal md:max-[1024px]:break-words">{item.taskTitle}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <OrderPriorityBadge priority={item.priority} />
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
             </div>
@@ -170,7 +172,7 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
             {item.bay ? <span>{t('mechanic.queue.bay', { name: item.bay.name })}</span> : null}
             {scheduleLabel ? <span className="font-medium text-foreground">{scheduleLabel}</span> : null}
             {readyByLabel ? (
-              <span className={isQueueReadyByOverdueToday(item) ? 'font-medium text-destructive' : undefined}>{readyByLabel}</span>
+              <span className={isQueueReadyByOverdue(item) ? 'font-medium text-destructive' : undefined}>{readyByLabel}</span>
             ) : null}
           </div>
         </div>

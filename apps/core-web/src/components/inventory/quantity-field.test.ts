@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseQuantityText, quantityIssue } from './quantity-field'
+import { localizedQuantityText, parseQuantityText, quantityIssue } from './quantity-field'
 
 describe('quantity-field', () => {
   it('reads comma and dot alike and refuses anything else', () => {
@@ -30,5 +30,17 @@ describe('quantity-field', () => {
     expect(quantityIssue('1,5', { unit: 'l', rule: 'positive' })).toBeNull()
     expect(quantityIssue('0', { unit: 'pcs', rule: 'nonNegative' })).toBeNull()
     expect(quantityIssue('-2', { unit: 'pcs', rule: 'nonZero' })).toBeNull()
+  })
+
+  it.each([
+    ['1.000', 'de-AT', '1000'],
+    ['19,5', 'de', '19.5'],
+    ['1.5', 'de', '1.5'],
+    ['2e2', 'de', '?'],
+    ['1.000', 'en', '?'],
+    ['1,000', 'en', '1000'],
+    ['  ', 'de', ''],
+  ])('reads %j typed in %s as %j (AUT-3159)', (text, language, plain) => {
+    expect(localizedQuantityText(text, language)).toBe(plain)
   })
 })

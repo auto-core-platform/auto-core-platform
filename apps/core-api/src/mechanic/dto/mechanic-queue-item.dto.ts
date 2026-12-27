@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  WorkshopOrderPriority,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
@@ -117,9 +118,26 @@ export class MechanicQueueItemDto {
     type: String,
     required: false,
     nullable: true,
-    description: 'Order promised completion / pickup time (ISO instant).',
+    description: 'Order appointment end (ISO instant).',
   })
   orderScheduledEndAt?: string | null;
+
+  @ApiProperty({
+    enum: WorkshopOrderPriority,
+    required: false,
+    nullable: true,
+    description: 'Order priority set by the office; null when not set.',
+  })
+  priority?: WorkshopOrderPriority | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Pickup time promised to the customer (ISO instant). No customer data.',
+  })
+  pickupPromisedAt?: string | null;
 
   @ApiProperty({
     description: 'True when the requesting mechanic has an open labor entry.',

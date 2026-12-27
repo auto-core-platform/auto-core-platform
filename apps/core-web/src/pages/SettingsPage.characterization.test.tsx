@@ -10,12 +10,15 @@ import {
 
 import type { FixtureRole } from '@/access/role-permissions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { filterPaletteContextActions } from '@/components/global-search/global-search-context-actions'
+import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import deCommon from '../../../../locales/de/common.json'
+import deInventory from '../../../../locales/de/inventory.json'
 import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
 
@@ -686,5 +689,42 @@ describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142
 
     fireEvent.click(screen.getByRole('button', { name: /Lagerort Hauptlager .* bearbeiten/ }))
     expect(screen.getByRole('dialog', { name: deSettings.storageLocations.edit.title })).toBeVisible()
+  })
+})
+
+describe('SettingsPage: bin labels (AUT-3144)', () => {
+  const bin = { id: 'bin-1', name: 'Regal A, Fach 1', code: 'R1-1', type: 'bin', children: [] as never[] }
+  const warehouse = { id: 'loc-1', name: 'Hauptlager', code: 'HL', type: 'warehouse', children: [bin] }
+
+  const openLocations = (canManage: boolean) => {
+    setRole('SALES')
+    if (!canManage) accessState.without = ['stock.location.manage']
+    Object.assign(locationTreeResult, { data: [warehouse] })
+    renderSettings('/locations')
+  }
+
+  const expectBinLabel = () => {
+    expect(screen.getByRole('dialog', { name: deInventory.labels.title })).toBeVisible()
+    const sheet = screen.getByTestId('stock-label-sheet')
+    expect(sheet.querySelectorAll('.stock-label')).toHaveLength(1)
+    expect(sheet).toHaveTextContent('R1-1')
+    expect(sheet).toHaveTextContent('Regal A, Fach 1')
+    expect(within(sheet).getByTestId('stock-label-barcode')).toHaveAttribute('data-code', 'R1-1')
+  }
+
+  it.each([true, false])('WHEN the print button of a bin is clicked (manage: %s) THEN its label opens', (canManage) => {
+    openLocations(canManage)
+    fireEvent.click(screen.getByRole('button', { name: 'Etikett für Regal A, Fach 1 (R1-1) drucken' }))
+    expectBinLabel()
+  })
+
+  it.each([true, false])('WHEN the bin is picked in Cmd+K (manage: %s) THEN its label opens', (canManage) => {
+    openLocations(canManage)
+    const [entry] = getSelectionPaletteSection()!.items
+    expect(entry.label).toBe(deSettings.storageLocations.printLabel)
+    expect(filterPaletteContextActions([entry], 'r1-1')).toHaveLength(1)
+    expect(entry.children!.map((child) => child.label)).toEqual(['R1-1 — Regal A, Fach 1'])
+    act(() => entry.children![0].onSelect())
+    expectBinLabel()
   })
 })

@@ -211,6 +211,7 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
             : Promise.all(ops as Promise<unknown>[]),
         ),
         tyreStorageSettings: {
+          findFirst: jest.fn().mockResolvedValue(null),
           upsert: jest.fn().mockResolvedValue({
             tenant_id: 't1',
             due_for_swap_days: 30,
@@ -457,6 +458,7 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
       } as never;
       const prisma = {
         tyreMeasurement: { groupBy: jest.fn().mockResolvedValue([]) },
+        tyreStorageSettings: { findFirst: jest.fn().mockResolvedValue(null) },
       } as never;
       return new TyreSetCursorListService(
         scopeContext,

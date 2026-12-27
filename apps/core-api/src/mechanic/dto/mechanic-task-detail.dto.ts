@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  WorkshopOrderPriority,
   AgentProposalStatus,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
@@ -168,6 +169,14 @@ export class MechanicTaskDetailDto {
 
   @ApiProperty({ type: Number, nullable: true })
   odometer!: number | null;
+
+  @ApiProperty({
+    enum: WorkshopOrderPriority,
+    required: false,
+    nullable: true,
+    description: 'Order priority set by the office; null when not set.',
+  })
+  priority?: WorkshopOrderPriority | null;
 
   @ApiProperty({ type: () => MechanicTaskVehicleDto })
   vehicle!: MechanicTaskVehicleDto;
