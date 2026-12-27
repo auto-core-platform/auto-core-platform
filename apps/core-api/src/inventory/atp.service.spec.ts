@@ -15,6 +15,7 @@ describe('AtpService', () => {
   let prisma: {
     inventoryStock: { findFirst: jest.Mock };
     partsReservation: { findMany: jest.Mock };
+    stockTransferReservation: { aggregate: jest.Mock };
     salesOrderItemPick: { aggregate: jest.Mock };
     salesOrderItemReservation: { aggregate: jest.Mock };
     $executeRaw: jest.Mock<
@@ -33,6 +34,9 @@ describe('AtpService', () => {
     prisma = {
       inventoryStock: { findFirst: jest.fn() },
       partsReservation: { findMany: jest.fn() },
+      stockTransferReservation: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: {} }),
+      },
       salesOrderItemPick: {
         aggregate: jest.fn().mockResolvedValue({
           _sum: {
@@ -50,6 +54,9 @@ describe('AtpService', () => {
     transactionClient = {
       inventoryStock: { findFirst: jest.fn() },
       partsReservation: { findMany: jest.fn() },
+      stockTransferReservation: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: {} }),
+      },
       salesOrderItemPick: {
         aggregate: jest.fn().mockResolvedValue({
           _sum: {
@@ -410,6 +417,34 @@ describe('AtpService', () => {
         },
       },
       select: { quantity: true, quantity_received: true },
+    });
+  });
+
+  it('counts open stock-transfer reservations as reserved (AUT-3548)', async () => {
+    prisma.inventoryStock.findFirst.mockResolvedValue({
+      id: STOCK_ID,
+      catalog_item_id: 'item-1',
+      location_id: LOCATION_ID,
+      quantity_on_hand: new Prisma.Decimal('10'),
+      quantity_reserved: new Prisma.Decimal('2'),
+      catalog_item: { unit: 'l' },
+    });
+    prisma.partsReservation.findMany.mockResolvedValue([]);
+    prisma.stockTransferReservation.aggregate.mockResolvedValue({
+      _sum: { quantity: new Prisma.Decimal('2') },
+    });
+
+    await expect(service.reconcileStock(STOCK_ID)).resolves.toBeUndefined();
+
+    expect(prisma.stockTransferReservation.aggregate).toHaveBeenCalledWith({
+      where: {
+        tenant_id: TENANT_ID,
+        site_id: SITE_ID,
+        location_id: LOCATION_ID,
+        catalog_item_id: 'item-1',
+        released_at: null,
+      },
+      _sum: { quantity: true },
     });
   });
 

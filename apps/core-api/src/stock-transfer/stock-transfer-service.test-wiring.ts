@@ -1,4 +1,5 @@
 import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import type { AtpService } from '../inventory/atp.service.js';
 import { InventoryCountCostService } from '../inventory-count/inventory-count-cost.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
@@ -23,6 +24,7 @@ export function wireStockTransferServiceForUnitTest(
   realtimeService: DashboardRealtimeService,
   notificationOutbox: NotificationOutboxService,
   pushNotifier: PushNotifierService,
+  atpService: AtpService,
   costService: InventoryCountCostService = new InventoryCountCostService(),
 ): {
   queryService: StockTransferQueryService;
@@ -56,6 +58,7 @@ export function wireStockTransferServiceForUnitTest(
     ledgerPostingService,
     commandService,
     commitService,
+    atpService,
   );
   const acceptReturnService = new StockTransferAcceptReturnService(
     accessService,

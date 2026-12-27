@@ -40,6 +40,10 @@ import {
   assertUniqueLineIds,
 } from './stock-transfer-line-validation.helpers.js';
 import {
+  releaseReservations,
+  reserveForTransfer,
+} from './stock-transfer-reservation.js';
+import {
   assertLineQuantityWhole,
   lineSku,
   loadLocationCodes,
@@ -57,6 +61,7 @@ import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 import { updateTransferLines } from './stock-transfer-line-updates.js';
 import { unreceivedQty } from './stock-transfer-outstanding.js';
 
+import type { AtpService } from '../inventory/atp.service.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import Decimal = Prisma.Decimal;
 
@@ -69,6 +74,7 @@ export class StockTransferMutationService {
     private readonly ledgerPostingService: StockTransferLedgerPostingService,
     private readonly commandService: StockTransferCommandService,
     private readonly commitService: StockTransferCommitService,
+    private readonly atpService: AtpService,
   ) {}
 
   async create(dto: CreateStockTransferDto): Promise<SerializedStockTransfer> {
@@ -295,6 +301,28 @@ export class StockTransferMutationService {
           'Transfer changed during approval. Refresh and retry.',
         );
 
+        await reserveForTransfer(
+          tx,
+          this.atpService,
+          {
+            tenantId: access.tenantId,
+            siteId: transfer.from_site_id,
+            transferId: id,
+          },
+          updates.map((update) => {
+            const line = linesById.get(update.id)!;
+            return {
+              catalogItemId: line.catalog_item_id,
+              sku: lineSku(line),
+              quantity: new Decimal(
+                update.approvedQty ?? line.requested_qty.toNumber(),
+              ),
+              presetLocationId:
+                line.source_location_id ?? update.sourceLocationId ?? null,
+            };
+          }),
+        );
+
         return this.loadTransferForResponse(tx, access, id);
       },
       () => ({ kind: 'APPROVED' }),
@@ -408,6 +436,11 @@ export class StockTransferMutationService {
           'Transfer changed during cancellation. Refresh and retry.',
         );
 
+        await releaseReservations(tx, this.atpService, {
+          tenant_id: access.tenantId,
+          transfer_id: id,
+        });
+
         wasApproved = transfer.status === StockTransferStatus.APPROVED;
         return this.loadTransferForResponse(tx, access, id);
       },
@@ -468,20 +501,8 @@ export class StockTransferMutationService {
           sourceLocationIds,
         );
 
-        await assertShipAvailability(
-          tx,
-          access.tenantId,
-          transfer.from_site_id,
-          movements.map((movement) => {
-            const line = linesById.get(movement.lineId)!;
-            return {
-              ...movement,
-              sku: lineSku(line),
-              itemId: line.catalog_item_id,
-            };
-          }),
-        );
-
+        // Transfer row first: cancel locks transfer, reservations and stock in this order too, so
+        // the two cannot deadlock. A failed check below rolls the status back.
         const guarded = await tx.stockTransfer.updateMany({
           where: {
             id,
@@ -498,6 +519,26 @@ export class StockTransferMutationService {
         this.assertSingleUpdate(
           guarded,
           'Transfer changed during shipping. Refresh and retry.',
+        );
+
+        // The transfer ships its own reserved stock; a failed check rolls the release back.
+        await releaseReservations(tx, this.atpService, {
+          tenant_id: access.tenantId,
+          transfer_id: id,
+        });
+
+        await assertShipAvailability(
+          tx,
+          access.tenantId,
+          transfer.from_site_id,
+          movements.map((movement) => {
+            const line = linesById.get(movement.lineId)!;
+            return {
+              ...movement,
+              sku: lineSku(line),
+              itemId: line.catalog_item_id,
+            };
+          }),
         );
 
         await updateTransferLines(

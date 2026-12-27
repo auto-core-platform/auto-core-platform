@@ -12,7 +12,10 @@ const AVAILABILITY_STATUSES: StockTransferStatus[] = [
   StockTransferStatus.APPROVED,
 ];
 
-type AvailabilityClient = Pick<Prisma.TransactionClient, 'inventoryStock'>;
+type AvailabilityClient = Pick<
+  Prisma.TransactionClient,
+  'inventoryStock' | 'stockTransferReservation'
+>;
 
 /**
  * AUT-1671: shows the approver what the source site can actually hand out
@@ -41,6 +44,7 @@ export async function attachLineAvailability(
     tenantId,
     transfer.fromSiteId,
     itemIds,
+    transfer.id,
   );
 
   for (const line of transfer.lines) {
@@ -52,13 +56,31 @@ export async function attachLineAvailability(
   }
 }
 
-/** Available quantity (on hand minus reserved) per item in the active bins of one site. */
+/**
+ * Available quantity (on hand minus reserved) per item in the active bins of one
+ * site. What `ownTransferId` holds itself stays available to it (AUT-3548).
+ */
 export async function loadBinAvailability(
   client: AvailabilityClient,
   tenantId: string,
   siteId: string,
   itemIds: string[],
+  ownTransferId: string,
 ): Promise<Map<string, NonNullable<SerializedTransferLine['availableByBin']>>> {
+  const own = await client.stockTransferReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      transfer_id: ownTransferId,
+      released_at: null,
+    },
+    select: { catalog_item_id: true, location_id: true, quantity: true },
+  });
+  const ownByBin = new Map(
+    own.map((row) => [
+      `${row.catalog_item_id}:${row.location_id}`,
+      row.quantity,
+    ]),
+  );
   const stocks = await client.inventoryStock.findMany({
     where: {
       tenant_id: tenantId,
@@ -83,7 +105,9 @@ export async function loadBinAvailability(
   >();
   for (const stock of stocks) {
     const available = new Decimal(stock.quantity_on_hand).minus(
-      stock.quantity_reserved,
+      new Decimal(stock.quantity_reserved).minus(
+        ownByBin.get(`${stock.catalog_item_id}:${stock.location_id}`) ?? 0,
+      ),
     );
     if (available.lte(0)) {
       continue;

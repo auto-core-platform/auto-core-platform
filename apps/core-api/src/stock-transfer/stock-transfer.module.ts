@@ -9,6 +9,7 @@ import { StockTransferController } from './stock-transfer.controller.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import { StockTransferDocumentService } from './stock-transfer-document.service.js';
 import { StockTransferHistoryService } from './stock-transfer-history.service.js';
+import { StockTransferReservationExpiryService } from './stock-transfer-reservation-expiry.service.js';
 import { StockTransferService } from './stock-transfer.service.js';
 
 @Module({
@@ -26,6 +27,7 @@ import { StockTransferService } from './stock-transfer.service.js';
     StockTransferAccessService,
     StockTransferHistoryService,
     StockTransferDocumentService,
+    StockTransferReservationExpiryService,
   ],
   exports: [StockTransferService],
 })

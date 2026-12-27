@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -38,6 +39,7 @@ export class StockTransferService {
     realtimeService: DashboardRealtimeService,
     notificationOutbox: NotificationOutboxService,
     pushNotifier: PushNotifierService,
+    @Inject(AtpService) atpService: AtpService,
   ) {
     const wired = wireStockTransferServiceForUnitTest(
       prisma,
@@ -46,6 +48,7 @@ export class StockTransferService {
       realtimeService,
       notificationOutbox,
       pushNotifier,
+      atpService,
     );
     this.queryService = wired.queryService;
     this.mutationService = wired.mutationService;
