@@ -1,8 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PayoutWay } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
+  IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -72,7 +74,50 @@ export class ReverseRecordedTransferDto extends ReverseTransferPaymentDto {
 }
 
 /** AUT-2945: payout of customer credit (the amount defaults client-side to the credit of the invoice). */
-export class RecordCreditPayoutDto extends RecordTransferPaymentDto {}
+export class RecordCreditPayoutDto extends RecordTransferPaymentDto {
+  @ApiProperty({
+    enum: PayoutWay,
+    enumName: 'PayoutWay',
+    description: 'AUT-4490: how the money was paid back.',
+  })
+  @IsEnum(PayoutWay)
+  payoutWay!: PayoutWay;
+
+  @ApiPropertyOptional({
+    description:
+      'CASH or CARD at an ACP register: the register that pays it out.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  registerId?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 60,
+    description: 'CASH or CARD without an ACP register: receipt number.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(60)
+  receiptNumber?: string;
+
+  @ApiPropertyOptional({ format: 'date' })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  receiptDate?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description: 'Needed when paid back another way than the customer paid.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  reason?: string;
+}
 
 /** AUT-2945: offset of the credit of this invoice against an open invoice of the same customer. */
 export class RecordCreditOffsetDto {

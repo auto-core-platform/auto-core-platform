@@ -283,6 +283,8 @@ describe('Credit note reversal (e2e)', () => {
         bookingDate: viennaToday(),
         amount: gross,
         reference: 'Rueckzahlung',
+        payoutWay: 'BANK_TRANSFER',
+        reason: 'Wunsch des Kunden',
       })
       .expect(201);
     expect((await state(credit.id)).paidOutAmount).toBe(gross);

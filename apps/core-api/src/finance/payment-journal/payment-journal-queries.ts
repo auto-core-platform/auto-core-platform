@@ -95,6 +95,7 @@ function detailSelect(tenantId: string) {
     site_id: true,
     transfer_reference: true,
     external_receipt_number: true,
+    payout_way: true,
     bank_transaction: { select: { reference_text: true } },
     fiscal_receipts: {
       where: {

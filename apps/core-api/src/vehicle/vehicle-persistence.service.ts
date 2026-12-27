@@ -452,7 +452,17 @@ export class VehiclePersistenceService {
   }
 
   /** Customers with a phone consent ledger entry for the Pickerl/service purposes. */
-  async findPhoneConsentCandidateIds(tenantId: string): Promise<string[]> {
+  async findPhoneConsentCandidateVehicles(tenantId: string) {
+    const customerIds = await this.findPhoneConsentCandidateIds(tenantId);
+    return this.prisma.vehicle.findMany({
+      where: { tenant_id: tenantId, customer_id: { in: customerIds } },
+      select: { id: true, customer_id: true, site_id: true },
+    });
+  }
+
+  private async findPhoneConsentCandidateIds(
+    tenantId: string,
+  ): Promise<string[]> {
     const rows = await this.prisma.customerConsent.findMany({
       where: {
         tenant_id: tenantId,

@@ -1,0 +1,77 @@
+import { jest } from '@jest/globals';
+import { Prisma } from '@prisma/client';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import { loadBlockingOrders } from './inventory-count-blocking-orders.js';
+
+import Decimal = Prisma.Decimal;
+
+describe('loadBlockingOrders (AUT-3152)', () => {
+  const access = { tenantId: 'tenant-1', siteId: 'site-1' };
+
+  function db(picks: unknown[] = []) {
+    const findReservations = jest.fn((_args: unknown) => Promise.resolve([]));
+    const findPicks = jest.fn((_args: unknown) => Promise.resolve(picks));
+    const prisma = {
+      partsReservation: { findMany: findReservations },
+      salesOrderItemPick: { findMany: findPicks },
+    } as unknown as PrismaService;
+    return { prisma, findReservations, findPicks };
+  }
+
+  const pick = (released: number) => ({
+    catalog_item_id: 'item-1',
+    pick_location_id: 'bin-1',
+    quantity: new Decimal(3),
+    released_quantity: new Decimal(released),
+    consumed_quantity: new Decimal(0),
+    sales_order_item: {
+      sales_order: { id: 'so-1', order_number: 'SO-1' },
+    },
+  });
+
+  it('asks only for orders of the caller tenant and site', async () => {
+    const { prisma, findReservations, findPicks } = db();
+
+    await loadBlockingOrders(prisma, access, [
+      { itemId: 'item-1', locationId: 'bin-1' },
+    ]);
+
+    expect(findReservations.mock.calls[0][0]).toMatchObject({
+      where: {
+        tenant_id: 'tenant-1',
+        workshop_task_line_item: {
+          workshop_task: {
+            workshop_order: { tenant_id: 'tenant-1', site_id: 'site-1' },
+          },
+        },
+      },
+    });
+    expect(findPicks.mock.calls[0][0]).toMatchObject({
+      where: { tenant_id: 'tenant-1', site_id: 'site-1' },
+    });
+  });
+
+  it('sums the open sales pick quantity per order and skips released picks', async () => {
+    const { prisma } = db([pick(1), pick(0), pick(3)]);
+    const line = { itemId: 'item-1', locationId: 'bin-1' };
+
+    const ordersOf = await loadBlockingOrders(prisma, access, [line]);
+
+    expect(
+      ordersOf(line).map((order) => [
+        order.kind,
+        order.orderNumber,
+        order.quantity.toString(),
+      ]),
+    ).toEqual([['SALES', 'SO-1', '5']]);
+  });
+
+  it('reads nothing when no line is blocked', async () => {
+    const { prisma, findReservations, findPicks } = db();
+
+    await loadBlockingOrders(prisma, access, []);
+
+    expect(findReservations).not.toHaveBeenCalled();
+    expect(findPicks).not.toHaveBeenCalled();
+  });
+});

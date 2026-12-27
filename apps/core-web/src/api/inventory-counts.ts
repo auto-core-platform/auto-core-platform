@@ -22,6 +22,7 @@ export type InventoryCountLine = components['schemas']['InventoryCountLineRespon
 export type InventoryCountEntry = components['schemas']['InventoryCountEntryResponseDto']
 export type CreateInventoryCountPayload = components['schemas']['CreateInventoryCountDto']
 export type InventoryCountPostingPreview = components['schemas']['InventoryCountPostingPreviewDto']
+export type InventoryCountPostResult = components['schemas']['InventoryCountPostResponseDto']
 export type InventoryCountStatus = InventoryCount['status']
 export type InventoryCountScope = InventoryCount['scope']
 
@@ -126,7 +127,14 @@ export function useReadInventoryCountStatus(countId: string) {
 export type InventoryCountAction = 'open' | 'finish' | 'complete' | 'post' | 'cancel'
 
 /** An action, or completing with the user's decision to record uncounted lines as 0. */
-export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true } | { action: 'cancel'; reason: string }
+export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true } | { action: 'cancel'; reason: string } | { action: 'post'; recountLineIds: string[] }
+
+function actionPayload(input: InventoryCountActionInput) {
+  if (typeof input === 'string') return null
+  if ('reason' in input) return { reason: input.reason }
+  if ('recountLineIds' in input) return { recountLineIds: input.recountLineIds }
+  return { uncountedAsZero: input.uncountedAsZero }
+}
 
 export function useInventoryCountAction(countId: string) {
   const queryClient = useQueryClient()
@@ -134,7 +142,7 @@ export function useInventoryCountAction(countId: string) {
     mutationKey: [...inventoryCountKeys.all, 'action'],
     mutationFn: async (input: InventoryCountActionInput) => {
       const action = typeof input === 'string' ? input : input.action
-      const payload = typeof input === 'string' ? null : 'reason' in input ? { reason: input.reason } : { uncountedAsZero: input.uncountedAsZero }
+      const payload = actionPayload(input)
       return readCount(
         await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/${action}`, {
           method: 'POST',

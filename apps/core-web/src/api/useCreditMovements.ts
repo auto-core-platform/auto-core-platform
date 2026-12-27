@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { fetchWithAuth } from '@/api/client'
+import type { components } from '@/api/generated/openapi'
 import { invoiceKeys } from '@/api/sales'
 import { invoiceSettlementKeys } from '@/api/useInvoiceSettlement'
 import { postTransfer, useRefreshInvoice } from '@/api/useTransferPayments'
@@ -29,13 +30,42 @@ export function useCreditOffsetCandidates(invoiceId: string, enabled: boolean) {
   })
 }
 
+export type PayoutWay = 'BANK_TRANSFER' | 'CASH' | 'CARD'
+export type CreditPayoutOptions = components['schemas']['CreditPayoutOptionsDto']
+
+/** What "register" means at this site and how the customer paid (AUT-4490). */
+export function useCreditPayoutOptions(invoiceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: invoiceSettlementKeys.creditPayoutOptions(invoiceId),
+    enabled,
+    queryFn: async (): Promise<CreditPayoutOptions> => {
+      const response = await fetchWithAuth(`/api/invoices/${invoiceId}/credit-payout-options`, {
+        credentials: 'include',
+      })
+      if (!response.ok) throw new Error('Failed to load credit payout options')
+      return (await response.json()) as CreditPayoutOptions
+    },
+  })
+}
+
+export type PayoutCreditInput = {
+  bookingDate: string
+  amount: string
+  reference: string
+  payoutWay: PayoutWay
+  registerId?: string
+  receiptNumber?: string
+  receiptDate?: string
+  reason?: string
+}
+
 /** Payout of customer credit; one idempotency key per attempt, renewed after success (AUT-2945). */
 export function usePayoutCredit(invoiceId: string) {
   const keyRef = useRef(generateId())
   const refresh = useRefreshInvoice(invoiceId)
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'credit', 'payout'],
-    mutationFn: (input: { bookingDate: string; amount: string; reference: string }) =>
+    mutationFn: (input: PayoutCreditInput) =>
       postTransfer(`/api/invoices/${invoiceId}/credit-payouts`, { idempotencyKey: keyRef.current, ...input }),
     onSuccess: () => {
       keyRef.current = generateId()

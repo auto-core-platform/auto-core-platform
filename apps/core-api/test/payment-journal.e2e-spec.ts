@@ -268,7 +268,7 @@ describe('Payment journal API (e2e)', () => {
     expect(
       line.startsWith(`${date}.${month}.${year};${date}.${month}.${year};`),
     ).toBe(true);
-    expect(line).toContain(';Auszahlung Guthaben;Zahlung;-1234,50;EUR;ja;');
+    expect(line).toContain(';Auszahlung Guthaben (nicht erfasst);Zahlung;-1234,50;EUR;ja;');
   });
 
   it.each(['', '/summary', '/export.csv'])(

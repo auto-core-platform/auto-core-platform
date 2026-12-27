@@ -153,6 +153,7 @@ export class MechanicExecutionService {
             vehicle: true,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
+            site: { select: { timezone: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -183,11 +184,7 @@ export class MechanicExecutionService {
           take: 1,
         },
       },
-      orderBy: [
-        { sequence: 'asc' },
-        { scheduled_date: 'asc' },
-        { createdAt: 'asc' },
-      ],
+      orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
     });
 
     return sortMechanicQueueItems(tasks.map(mapToMechanicQueueItem));
@@ -262,6 +259,7 @@ export class MechanicExecutionService {
             vehicle: true,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
+            site: { select: { timezone: true } },
           },
         },
         bay: { select: { id: true, name: true } },

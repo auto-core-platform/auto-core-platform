@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PaymentMethod } from '@prisma/client';
+import { PaymentMethod, PayoutWay } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -110,6 +110,15 @@ export class PaymentJournalRowDto {
 
   @ApiProperty({ enum: METHODS, enumName: 'PaymentMethod' })
   method!: PaymentMethod;
+
+  @ApiPropertyOptional({
+    enum: PayoutWay,
+    enumName: 'PayoutWay',
+    nullable: true,
+    description:
+      'AUT-4490: how a credit payout was paid; null = not recorded (older payouts).',
+  })
+  payoutWay?: PayoutWay | null;
 
   @ApiProperty({ description: 'Signed decimal, e.g. "-20.00".' })
   amount!: string;

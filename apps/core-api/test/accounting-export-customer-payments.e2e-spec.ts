@@ -300,6 +300,8 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
       ...credit,
       idempotencyKey: randomUUID(),
       reference: 'Refund',
+      payoutWay: 'BANK_TRANSFER',
+      reason: 'Customer request',
     });
     await post(`/api/invoices/${source.id}/credit-offsets`, {
       ...credit,

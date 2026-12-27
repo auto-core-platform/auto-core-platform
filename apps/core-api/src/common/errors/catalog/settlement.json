@@ -19,14 +19,54 @@
     "de": "Das wurde bereits bestätigt.",
     "public": true
   },
+  "CASH_APPROVAL_REQUIRED": {
+    "en": "A second person has to confirm this amount first.",
+    "de": "Diesen Betrag muss zuerst eine zweite Person bestätigen.",
+    "public": true
+  },
   "CASH_APPROVAL_SAME_PERSON": {
     "en": "Another person has to confirm your own action.",
     "de": "Die eigene Aktion muss eine andere Person bestätigen.",
     "public": true
   },
+  "CASH_BELOW_ZERO": {
+    "en": "There is not enough cash in the till.",
+    "de": "In der Kasse ist nicht genug Bargeld.",
+    "public": true
+  },
   "CASH_CORRECTION_NOT_ALLOWED": {
     "en": "You can only correct your own payment on the same day, before the closing.",
     "de": "Sie können nur die eigene Zahlung am selben Tag vor dem Abschluss korrigieren.",
+    "public": true
+  },
+  "CASH_OLD_NUMBER_ALREADY_PAID": {
+    "en": "This number was already paid. Confirm to take it again.",
+    "de": "Diese Nummer wurde schon bezahlt. Zum erneuten Buchen bestätigen.",
+    "public": true
+  },
+  "CASH_PAYOUT_RECEIPT_REQUIRED": {
+    "en": "Enter the receipt number and date of the register.",
+    "de": "Belegnummer und Datum der Kasse eingeben.",
+    "public": true
+  },
+  "CASH_PAYOUT_REGISTER_NOT_AVAILABLE": {
+    "en": "The register cannot pay out here yet. Use bank transfer.",
+    "de": "Die Kasse kann hier noch nicht auszahlen. Bitte überweisen.",
+    "public": true
+  },
+  "CASH_PAYOUT_REGISTER_REQUIRED": {
+    "en": "Choose the register.",
+    "de": "Bitte die Kasse wählen.",
+    "public": true
+  },
+  "CASH_PRIVATE_NOT_ALLOWED": {
+    "en": "This company has no private owner.",
+    "de": "Diese Firma hat keine Privatperson als Inhaber.",
+    "public": true
+  },
+  "CASH_REFUND_REASON_REQUIRED": {
+    "en": "Paid back another way than it was paid: give a reason.",
+    "de": "Rückzahlung auf anderem Weg als die Zahlung: bitte begründen.",
     "public": true
   },
   "CASH_REGISTER_NAME_TAKEN": {
@@ -87,6 +127,26 @@
   "CASH_REGISTER_USER_NOT_LISTED": {
     "en": "You are not a user of this register.",
     "de": "Sie sind für diese Kasse nicht freigeschaltet.",
+    "public": true
+  },
+  "CASH_SAFE_BELOW_ZERO": {
+    "en": "There is not enough cash in the safe.",
+    "de": "Im Tresor ist nicht genug Bargeld.",
+    "public": true
+  },
+  "CASH_SAFE_NOTE_REQUIRED": {
+    "en": "A difference needs a note.",
+    "de": "Eine Differenz braucht eine Notiz.",
+    "public": true
+  },
+  "CASH_TRANSFER_TARGET_INVALID": {
+    "en": "Choose another register as the destination.",
+    "de": "Bitte eine andere Kasse als Ziel wählen.",
+    "public": true
+  },
+  "CASH_VAT_RATE_INVALID": {
+    "en": "Choose a VAT rate of the country.",
+    "de": "Bitte einen USt-Satz des Landes wählen.",
     "public": true
   },
   "CREDIT_AMOUNT_EXCEEDS_CREDIT": {
