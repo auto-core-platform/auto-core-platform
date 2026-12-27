@@ -1694,6 +1694,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/supplier-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_list"];
+        put?: never;
+        post: operations["SupplierReturnController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_listRules"];
+        put: operations["SupplierReturnController_saveRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["SupplierReturnController_removeRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_channel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_credit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/lines/{lineId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_closeLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -17978,8 +18186,32 @@ export interface components {
              */
             overDelivery?: "ACCEPT" | "REJECT";
         };
+        ReceiptComplaintDto: {
+            /**
+             * Format: uuid
+             * @description purchase_order_item.id
+             */
+            itemId: string;
+            /** @example 1 */
+            quantity: number;
+            /** @enum {string} */
+            reason: "DAMAGED" | "WRONG_PART" | "SURPLUS" | "NOT_NEEDED" | "DEFECT";
+            /** @description The units stay open on the order for a redelivery. */
+            keepOpen?: boolean;
+            /** @description Net price of this delivery, if it differs from the order line. */
+            unitCost?: number;
+        };
+        WrongPartDto: {
+            partNumber?: string;
+            description: string;
+            /** @example 1 */
+            quantity: number;
+        };
         ReceivePurchaseOrderDto: {
+            /** @description May be empty when complaints or wrong parts are sent. */
             items: components["schemas"]["ReceiveItemDto"][];
+            complaints?: components["schemas"]["ReceiptComplaintDto"][];
+            wrongParts?: components["schemas"]["WrongPartDto"][];
             /**
              * Format: uuid
              * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
@@ -18900,6 +19132,150 @@ export interface components {
             decision: "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGN" | "ACKNOWLEDGE";
             /** @description The waiting job (REASSIGN). */
             workshopTaskLineItemId?: string;
+        };
+        SupplierReturnCreditRowDto: {
+            creditNumber: string;
+            quantity: number;
+            expectedAmount: number;
+            creditedAmount: number;
+            differenceReason: string | null;
+        };
+        SupplierReturnLineDto: {
+            id: string;
+            partNumber: string | null;
+            description: string;
+            /** @enum {string} */
+            reason: "DAMAGED" | "WRONG_PART" | "SURPLUS" | "NOT_NEEDED" | "DEFECT";
+            quantity: number;
+            approvedQuantity: number | null;
+            shippedQuantity: number;
+            heldQuantity: number;
+            openShippedQuantity: number;
+            restockedQuantity: number;
+            scrappedQuantity: number;
+            /** @description A catalog part: taking it back can book it into stock. */
+            restockable: boolean;
+            unitCost: number | null;
+            deductionPercent: number;
+            expectedAmount: number | null;
+            settled: boolean;
+            refusalReason: string | null;
+            closedReason: string | null;
+            credits: components["schemas"]["SupplierReturnCreditRowDto"][];
+        };
+        SupplierReturnDto: {
+            id: string;
+            returnNumber: string;
+            /** @enum {string} */
+            status: "OPEN" | "SENT" | "CLOSED" | "CANCELLED";
+            /** @enum {string} */
+            source: "GOODS_RECEIPT" | "STOCK" | "COUNTER_CANCELLATION" | "AFTER_INSTALLATION";
+            vendorId: string;
+            vendorName: string;
+            vendorEmail: string | null;
+            purchaseOrderId: string | null;
+            approvalNumber: string | null;
+            note: string | null;
+            sentAt: string | null;
+            sentVia: string | null;
+            portalReference: string | null;
+            returnDeadline: string | null;
+            /** @enum {string} */
+            deadlineState: "NONE" | "OK" | "SOON" | "OVERDUE";
+            createdAt: string;
+            /** @description Net credit expected; null while a price is unknown. */
+            expectedAmount: number | null;
+            creditedAmount: number;
+            lines: components["schemas"]["SupplierReturnLineDto"][];
+        };
+        SupplierReturnPageMetaDto: {
+            page: number;
+            hasMore: boolean;
+        };
+        SupplierReturnListDto: {
+            data: components["schemas"]["SupplierReturnDto"][];
+            meta: components["schemas"]["SupplierReturnPageMetaDto"];
+        };
+        SupplierReturnRuleDto: {
+            id: string;
+            brandId: number | null;
+            brandName: string | null;
+            returnDays: number | null;
+            deductionPercent: number;
+        };
+        SaveSupplierReturnRuleDto: {
+            vendorId: string;
+            /** @description Empty: the default of the supplier. */
+            brandId?: number | null;
+            returnDays?: number | null;
+            deductionPercent: number;
+        };
+        SupplierReturnLineInputDto: {
+            catalogItemId?: string;
+            partNumber?: string;
+            description?: string;
+            /** @enum {string} */
+            reason?: "DAMAGED" | "WRONG_PART" | "SURPLUS" | "NOT_NEEDED" | "DEFECT";
+            quantity: number;
+        };
+        CreateSupplierReturnDto: {
+            vendorId: string;
+            /** @enum {string} */
+            source: "STOCK" | "AFTER_INSTALLATION";
+            workshopOrderNumber?: string;
+            note?: string;
+            lines: components["schemas"]["SupplierReturnLineInputDto"][];
+        };
+        SupplierReturnChannelDto: {
+            /**
+             * @description The way this brand is ordered; the return goes the same way.
+             * @enum {string}
+             */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            portalUrl: string | null;
+        };
+        ApprovedLineDto: {
+            lineId: string;
+            approvedQuantity: number;
+        };
+        ApproveSupplierReturnDto: {
+            approvalNumber?: string;
+            lines: components["schemas"]["ApprovedLineDto"][];
+        };
+        SendSupplierReturnDto: {
+            /** @enum {string} */
+            via: "EMAIL" | "FILE" | "PORTAL" | "MANUAL";
+            recipient?: string;
+            portalReference?: string;
+            /** @enum {string} */
+            language?: "de" | "en";
+        };
+        ResolveSupplierReturnDto: {
+            lineId: string;
+            quantity: number;
+            /**
+             * @description HELD: still here. SHIPPED: refused by the supplier and back.
+             * @enum {string}
+             */
+            pool: "HELD" | "SHIPPED";
+            /** @enum {string} */
+            disposition: "RESTOCK" | "SCRAP";
+            reason: string;
+        };
+        CreditedLineDto: {
+            lineId: string;
+            /** @description Net amount on the credit note for this line. */
+            amount: number;
+            /** @description Default: all units still waiting. */
+            quantity?: number;
+            differenceReason?: string;
+        };
+        CreditSupplierReturnDto: {
+            creditNoteId: string;
+            lines: components["schemas"]["CreditedLineDto"][];
+        };
+        CloseSupplierReturnLineDto: {
+            reason: string;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -41765,6 +42141,347 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    SupplierReturnController_list: {
+        parameters: {
+            query?: {
+                openOnly?: boolean;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnListDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_listRules: {
+        parameters: {
+            query: {
+                vendorId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnRuleDto"][];
+                };
+            };
+        };
+    };
+    SupplierReturnController_saveRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierReturnRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnRuleDto"][];
+                };
+            };
+        };
+    };
+    SupplierReturnController_removeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupplierReturnController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnChannelDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_pdf: {
+        parameters: {
+            query?: {
+                language?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    SupplierReturnController_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    SupplierReturnController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_credit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_closeLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseSupplierReturnLineDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
             };
         };
     };

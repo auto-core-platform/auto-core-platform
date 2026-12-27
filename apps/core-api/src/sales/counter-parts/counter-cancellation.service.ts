@@ -17,6 +17,7 @@ import {
   executeRemovePurchaseOrder,
 } from '../../purchase/purchase-order-mutation.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { SupplierReturnReceiptService } from '../../purchase/supplier-return/supplier-return-receipt.service.js';
 import { isAbandonedSupplierLine } from './counter-parts.helpers.js';
 
 /** The clerk's answer for a supplier line whose sales order line was cancelled (AUT-4512). */
@@ -28,6 +29,7 @@ export class CounterCancellationService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    private readonly returns: SupplierReturnReceiptService,
   ) {}
 
   async decide(
@@ -49,6 +51,7 @@ export class CounterCancellationService {
           id: true,
           quantity_received: true,
           catalog_item_id: true,
+          purchase_order_id: true,
           sales_order_item: { select: { catalog_item_id: true } },
           sales_order: { select: { status: true } },
           purchase_order: {
@@ -56,6 +59,7 @@ export class CounterCancellationService {
               id: true,
               status: true,
               sent_at: true,
+              vendor_id: true,
               _count: { select: { items: true } },
             },
           },
@@ -70,6 +74,7 @@ export class CounterCancellationService {
       await this.record(tx, tenantId, item.id, decision);
       if (decision !== SalesPartCancelDecision.CANCEL_ORDER) {
         await this.closeCancellation(tx, tenantId, item.id, decision);
+        await this.returnArrived(tx, { tenantId, siteId }, decision, item);
         return;
       }
       if (item.quantity_received.gt(0)) {
@@ -100,6 +105,35 @@ export class CounterCancellationService {
       }
       await executeRemovePurchaseOrder(tx, order.id, tenantId, siteId);
     });
+  }
+
+  /** Already here: hold the goods and list them in a return (AUT-3298); later ones follow at receipt. */
+  private async returnArrived(
+    tx: Prisma.TransactionClient,
+    scope: { tenantId: string; siteId: string },
+    decision: SalesPartCancelDecision,
+    item: {
+      id: string;
+      quantity_received: Prisma.Decimal;
+      purchase_order_id: string;
+      purchase_order: { vendor_id: string };
+    },
+  ): Promise<void> {
+    if (
+      decision !== SalesPartCancelDecision.RETURN_TO_VENDOR ||
+      !item.quantity_received.gt(0)
+    ) {
+      return;
+    }
+    await this.returns.sendBack(
+      tx,
+      {
+        ...scope,
+        vendorId: item.purchase_order.vendor_id,
+        orderId: item.purchase_order_id,
+      },
+      { itemId: item.id, quantity: item.quantity_received },
+    );
   }
 
   /** The parts list must not ask again, or cancel with the supplier what the clerk keeps (AUT-4593). */

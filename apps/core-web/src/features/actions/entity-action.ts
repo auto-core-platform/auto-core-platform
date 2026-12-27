@@ -692,6 +692,18 @@ export const ENTITY_ACTION_IDS = {
   dashboardAddCurrentList: 'dashboard.addCurrentList',
   dashboardWidgetRemove: 'dashboardWidget.remove',
   savedViewSaveCurrent: 'savedView.saveCurrent',
+  supplierReturnCreate: 'supplierReturn.create',
+  supplierReturnApprove: 'supplierReturn.approve',
+  supplierReturnSend: 'supplierReturn.send',
+  supplierReturnCredit: 'supplierReturn.credit',
+  supplierReturnPdf: 'supplierReturn.viewPdf',
+  supplierReturnOrderFile: 'supplierReturn.orderFile',
+  supplierReturnCancel: 'supplierReturn.cancel',
+  supplierReturnResolve: 'supplierReturn.resolve',
+  supplierReturnCloseLine: 'supplierReturn.closeLine',
+  vendorReturnRuleAdd: 'vendor.returnRuleAdd',
+  vendorReturnRuleEdit: 'vendor.returnRuleEdit',
+  vendorReturnRuleRemove: 'vendor.returnRuleRemove',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)
