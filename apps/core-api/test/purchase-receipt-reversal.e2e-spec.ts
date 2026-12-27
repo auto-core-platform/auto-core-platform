@@ -12,6 +12,7 @@ import {
 } from './helpers/scanner-accepting-fixtures.js';
 import {
   cleanupTestTenantGraph,
+  createSiteMemberBearer,
   createTestAuthToken,
   createTestTenant,
   type TestTenantResult,
@@ -478,6 +479,24 @@ describe('goods receipt reversal and correction (e2e, AUT-3287)', () => {
         .send({ items: [{ itemId: lineId, quantity: 1, unitCost }] })
         .expect(400);
     }
+    expect(Number((await lineOf(lineId)).quantity_received)).toBe(4);
+  });
+
+  it('AUT-3291: refuses a delivery price from a role that cannot receive goods', async () => {
+    const { order, lineId } = await received(4, 10);
+    const tech = await createSiteMemberBearer(
+      prisma,
+      app.get(AuthService),
+      world.tenant,
+      'TECH',
+      world.siteId,
+    );
+
+    await api()
+      .post(`/api/purchase-orders/${order.id}/receive`)
+      .set({ Authorization: tech })
+      .send({ items: [{ itemId: lineId, quantity: 1, unitCost: 12 }] })
+      .expect(403);
     expect(Number((await lineOf(lineId)).quantity_received)).toBe(4);
   });
 });
