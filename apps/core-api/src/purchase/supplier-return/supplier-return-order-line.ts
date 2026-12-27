@@ -1,11 +1,14 @@
 import { Prisma, PurchaseOrderStatus } from '@prisma/client';
+import type { AtpService } from '../../inventory/atp.service.js';
 import { determinePostReceiptStatus } from '../purchase-receipt.helpers.js';
+
+import { holdForJob } from './supplier-return-job-slice.js';
 
 import Decimal = Prisma.Decimal;
 
 /**
  * Units kept open for a redelivery are accepted after all: they count on the order line, and the order
- * gets the status that follows from its lines.
+ * gets the status that follows from its lines. A job that waits for them gets them held in their bin.
  */
 export async function acceptKeptOpenUnits(
   tx: Prisma.TransactionClient,
@@ -16,6 +19,7 @@ export async function acceptKeptOpenUnits(
     uncounted_quantity: Prisma.Decimal;
   },
   quantity: Prisma.Decimal,
+  into: { atp: AtpService; catalogItemId: string; locationId: string },
 ): Promise<void> {
   const { tenantId } = scope;
   const accepted = Decimal.min(line.uncounted_quantity, quantity);
@@ -35,10 +39,19 @@ export async function acceptKeptOpenUnits(
   });
   // A redelivery may have filled the line in the meantime.
   const open = Decimal.max(item.quantity.sub(item.quantity_received), 0);
+  const counted = Decimal.min(accepted, open);
   await tx.purchaseOrderItem.updateMany({
     where: { id: line.purchase_order_item_id, tenant_id: tenantId },
-    data: { quantity_received: { increment: Decimal.min(accepted, open) } },
+    data: { quantity_received: { increment: counted } },
   });
+  if (counted.gt(0)) {
+    await holdForJob(tx, into.atp, scope, {
+      orderLineId: line.purchase_order_item_id,
+      catalogItemId: into.catalogItemId,
+      locationId: into.locationId,
+      quantity: counted,
+    });
+  }
   await refreshOrderStatus(tx, scope, item.purchase_order_id);
 }
 

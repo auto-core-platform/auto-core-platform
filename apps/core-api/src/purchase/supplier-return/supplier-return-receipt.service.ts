@@ -5,6 +5,7 @@ import {
   SupplierReturnSource,
 } from '@prisma/client';
 import { deliveryUnitCost } from '../purchase-receipt-cost.helpers.js';
+import { dropFromJobSlice } from './supplier-return-job-slice.js';
 import { lastReceivedDay } from './supplier-return-received-day.js';
 import { returnInvalid } from './supplier-return.errors.js';
 import {
@@ -209,6 +210,7 @@ export class SupplierReturnReceiptService {
         where: { id: item.id, tenant_id: context.tenantId },
         data: { quantity_received: { increment: quantity } },
       });
+      await dropFromJobSlice(tx, context.tenantId, item.id, quantity);
     }
     await this.stock.receiveBlocked(
       tx,

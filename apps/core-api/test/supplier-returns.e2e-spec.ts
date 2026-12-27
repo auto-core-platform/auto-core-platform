@@ -10,6 +10,7 @@ import {
   createRoleBearer,
   teardownTestSuite,
 } from './helpers/role-session.js';
+import { seedReservedLine } from './helpers/scanner-accepting-fixtures.js';
 import {
   createTenantAwarePrisma,
   createTestAuthToken,
@@ -179,6 +180,45 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
   };
   const poItem = (itemId: string) =>
     db().purchaseOrderItem.findFirstOrThrow({ where: { id: itemId } });
+  /** 4 ordered for a job: 3 go into its tote, 1 arrives damaged. */
+  const receiveDamagedForJob = async (keepOpen: boolean) => {
+    const po = await order(4);
+    const { reservation } = await seedReservedLine(
+      { tp: db, tenant, siteId },
+      {
+        partId: po.catalogItemId,
+        sku: po.sku,
+        orderItemId: po.itemId,
+        quantity: 4,
+      },
+    );
+    await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({
+        items: [{ itemId: po.itemId, quantity: 3 }],
+        complaints: [
+          { itemId: po.itemId, quantity: 1, reason: 'DAMAGED', keepOpen },
+        ],
+      })
+      .expect(201);
+    return { po, lineId: reservation.workshop_task_line_item_id };
+  };
+  const jobSlices = async (workshopTaskLineId: string) => {
+    const rows = await db().partsReservation.findMany({
+      where: { workshop_task_line_item_id: workshopTaskLineId },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((row) => ({
+      kind: row.kind,
+      status: row.status,
+      quantity: Number(row.quantity),
+    }));
+  };
+  const reservedInBins = async (catalogItemId: string) => {
+    const rows = await db().inventoryStock.findMany({
+      where: { catalog_item_id: catalogItemId, location: { type: 'bin' } },
+    });
+    return rows.reduce((sum, row) => sum + Number(row.quantity_reserved), 0);
+  };
   const creditNote = async (total: number) => {
     sequence += 1;
     return db().vendorCreditNote.create({
@@ -454,6 +494,43 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
     expect(await orderStatus(po.poId)).toBe('COMPLETED');
     expect(await stockByType(po.catalogItemId)).toEqual({ bin: 4, blocked: 0 });
   });
+
+  it('WHEN a damaged unit of a job line is not redelivered THEN the job no longer waits for it', async () => {
+    const { po, lineId } = await receiveDamagedForJob(false);
+
+    expect(await jobSlices(lineId)).toEqual([
+      { kind: 'REQUISITION', status: 'STAGED', quantity: 3 },
+    ]);
+    expect(await orderStatus(po.poId)).toBe('COMPLETED');
+  });
+
+  it.each(['cancelled', 'restocked'])(
+    'WHEN a unit kept open for a job is %s THEN it is held for the job',
+    async (how) => {
+      const { po, lineId } = await receiveDamagedForJob(true);
+      const created = await returnFor(po.poId);
+
+      if (how === 'cancelled') {
+        await call('post', `/supplier-returns/${created.id}/cancel`).expect(
+          200,
+        );
+      } else {
+        await resolve(created.id, {
+          lineId: created.lines[0].id,
+          quantity: 1,
+          pool: 'HELD',
+          disposition: 'RESTOCK',
+        }).expect(200);
+      }
+
+      expect(await jobSlices(lineId)).toEqual([
+        { kind: 'REQUISITION', status: 'STAGED', quantity: 3 },
+        { kind: 'ON_HAND', status: 'OPEN', quantity: 1 },
+      ]);
+      expect(await reservedInBins(po.catalogItemId)).toBe(1);
+      expect(await orderStatus(po.poId)).toBe('COMPLETED');
+    },
+  );
 
   it('WHEN 3 of 5 are sent and settled without credit note THEN the 2 held units can still be scrapped', async () => {
     const { po, created, lineId } = await stockReturn(5);

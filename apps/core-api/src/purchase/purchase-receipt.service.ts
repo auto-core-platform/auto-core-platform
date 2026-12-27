@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import {
   LocationType,
-  PartsReservationKind,
   PartsReservationStatus,
   PurchaseOrderStatus,
   SalesPartCancelDecision,
@@ -69,6 +68,7 @@ import {
   IncomingReceiptItem,
   ValidatedAggregatedReceiptItem,
 } from './purchase-receipt.helpers.js';
+import { splitJobSliceToStock } from './purchase-job-slice.js';
 import { isLineQuantityCovered } from '../parts-requisition/parts-requisition.helpers.js';
 import {
   lockPurchaseOrderHeader,
@@ -838,7 +838,7 @@ export class PurchaseReceiptService {
     };
     if (!toteId) {
       // No free tote: the goods go to the general bin as an ON_HAND reservation of the order (AUT-2759).
-      const slice = await this.splitReservationToStock(tx, {
+      const slice = await splitJobSliceToStock(tx, {
         tenantId: params.tenantId,
         reservation,
         quantity,
@@ -945,57 +945,6 @@ export class PurchaseReceiptService {
    * Splits the received quantity off the order reservation into an open ON_HAND reservation at the bin, so the
    * order can pick it like any reserved stock. The original slice shrinks by it; an emptied slice is detached.
    */
-  private async splitReservationToStock(
-    tx: Prisma.TransactionClient,
-    params: {
-      tenantId: string;
-      reservation: ReceiptReservation;
-      quantity: Decimal;
-      locationId: string;
-    },
-  ): Promise<{ id: string }> {
-    const { reservation } = params;
-    const remaining = new Decimal(reservation.quantity).sub(params.quantity);
-    const received = new Decimal(reservation.quantity_received);
-    const shrunk = await tx.partsReservation.updateMany({
-      where: {
-        tenant_id: params.tenantId,
-        id: reservation.id,
-        status: {
-          in: [PartsReservationStatus.OPEN, PartsReservationStatus.ORDERED],
-        },
-        detached_at: null,
-        quantity_received: received,
-      },
-      data: remaining.lte(0)
-        ? {
-            quantity: new Decimal(0),
-            status: PartsReservationStatus.CANCELLED,
-            detached_at: new Date(),
-          }
-        : {
-            quantity: remaining,
-            status: determineReceivedReservationStatus(remaining, received),
-          },
-    });
-    if (shrunk.count !== 1) {
-      throw new ConflictException(
-        `Parts reservation ${reservation.id} changed during receipt. Please refresh and try again.`,
-      );
-    }
-    return tx.partsReservation.create({
-      data: {
-        tenant_id: params.tenantId,
-        workshop_task_line_item_id: reservation.workshop_task_line_item.id,
-        quantity: params.quantity,
-        kind: PartsReservationKind.ON_HAND,
-        status: PartsReservationStatus.OPEN,
-        location_id: params.locationId,
-      },
-      select: { id: true },
-    });
-  }
-
   /** AUT-4512: goods bought for a customer are set aside for that sales order before anyone else can take them. */
   private async reserveForCounterOrders(
     tx: Prisma.TransactionClient,

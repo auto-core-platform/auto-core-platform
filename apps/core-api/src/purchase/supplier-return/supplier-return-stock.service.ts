@@ -100,10 +100,11 @@ export class SupplierReturnStockService {
     scope: StockScope,
     piece: HeldPiece,
     toLocationId: string | null,
-  ): Promise<void> {
+  ): Promise<string> {
     const blocked = await this.blocked(tx, scope);
     const target = await this.binFor(tx, scope, toLocationId);
     await this.move(tx, piece, blocked, target);
+    return target;
   }
 
   /** The goods leave the house: stock goes down at the price they came in with. */
@@ -144,7 +145,7 @@ export class SupplierReturnStockService {
     piece: HeldPiece,
     toLocationId: string | null,
     reference: string,
-  ): Promise<void> {
+  ): Promise<string> {
     const target = await this.binFor(tx, scope, toLocationId);
     await this.record(tx, [
       {
@@ -156,6 +157,7 @@ export class SupplierReturnStockService {
         costBasis: piece.unitCost,
       },
     ]);
+    return target;
   }
 
   async scrap(

@@ -6,6 +6,7 @@ import {
   SupplierReturnStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { AtpService } from '../../inventory/atp.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { resolveCurrentUser } from '../../site/site.authorization.js';
@@ -58,6 +59,7 @@ export class SupplierReturnService {
     private readonly siteContext: SiteContextService,
     private readonly stock: SupplierReturnStockService,
     private readonly writer: SupplierReturnWriterService,
+    private readonly atp: AtpService,
   ) {}
 
   async list(openOnly: boolean, page = 1): Promise<SupplierReturnListDto> {
@@ -198,14 +200,14 @@ export class SupplierReturnService {
           refusal_reason: reason,
         },
       });
-      await this.bookResolution(tx, scope, row, line, {
+      const binId = await this.bookResolution(tx, scope, row, line, {
         quantity,
         restock,
         shipped,
         reason,
       });
       if (restock) {
-        await acceptKeptOpenUnits(tx, scope, line, quantity);
+        await this.accept(tx, scope, line, quantity, binId);
       }
     });
   }
@@ -320,8 +322,9 @@ export class SupplierReturnService {
     scope: StockScope,
     line: ReturnLine,
   ): Promise<void> {
+    let binId: string | null = null;
     if (line.stocked && line.catalog_item_id) {
-      await this.stock.release(
+      binId = await this.stock.release(
         tx,
         scope,
         {
@@ -332,7 +335,23 @@ export class SupplierReturnService {
         line.source_location_id,
       );
     }
-    await acceptKeptOpenUnits(tx, scope, line, line.quantity);
+    await this.accept(tx, scope, line, line.quantity, binId);
+  }
+
+  /** Units back in a bin count as received after all, if they were kept open. */
+  private async accept(
+    tx: Tx,
+    scope: StockScope,
+    line: ReturnLine,
+    quantity: Decimal,
+    binId: string | null,
+  ): Promise<void> {
+    if (!line.catalog_item_id || !binId) return;
+    await acceptKeptOpenUnits(tx, scope, line, quantity, {
+      atp: this.atp,
+      catalogItemId: line.catalog_item_id,
+      locationId: binId,
+    });
   }
 
   private async bookResolution(
@@ -346,8 +365,8 @@ export class SupplierReturnService {
       shipped: boolean;
       reason: string;
     },
-  ): Promise<void> {
-    if (!line.catalog_item_id) return;
+  ): Promise<string | null> {
+    if (!line.catalog_item_id) return null;
     const piece = {
       itemId: line.catalog_item_id,
       quantity: how.quantity,
@@ -356,20 +375,20 @@ export class SupplierReturnService {
     // Never booked (fitted or wrong part): only taking it into stock moves anything.
     if (how.shipped || !line.stocked) {
       // A scrapped shipment already left the stock.
-      if (how.restock) {
-        await this.stock.takeBack(
-          tx,
-          scope,
-          piece,
-          line.source_location_id,
-          row.return_number,
-        );
-      }
-    } else if (how.restock) {
-      await this.stock.release(tx, scope, piece, line.source_location_id);
-    } else {
-      await this.stock.scrap(tx, scope, piece, row.return_number, how.reason);
+      if (!how.restock) return null;
+      return this.stock.takeBack(
+        tx,
+        scope,
+        piece,
+        line.source_location_id,
+        row.return_number,
+      );
     }
+    if (how.restock) {
+      return this.stock.release(tx, scope, piece, line.source_location_id);
+    }
+    await this.stock.scrap(tx, scope, piece, row.return_number, how.reason);
+    return null;
   }
 
   /** Stock lines take free stock into the blocked location, one return line per source bin. */
