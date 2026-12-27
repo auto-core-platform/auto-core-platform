@@ -106,6 +106,7 @@ describe('New customer from the vehicle dialogs (AUT-3643)', () => {
 
   it.each([
     ['vehicle', <VehicleDialog key="v" open />],
+    ['change holder', <ChangeCustomerDialog key="h" open onOpenChange={vi.fn()} selected={null} onSelect={vi.fn()} onSave={vi.fn()} validFrom="" onValidFromChange={vi.fn()} dateError={null} minDate={null} maxDate="2030-01-01" currentOwner={null} pending={false} unchanged={false} />],
     ['add party', <AddVehiclePartyDialog key="a" vehicleId="veh-1" open onOpenChange={vi.fn()} />],
   ])('WHEN the role may not create customers THEN the %s dialog offers no create entry', (_name, ui) => {
     role.current = 'TECH'
