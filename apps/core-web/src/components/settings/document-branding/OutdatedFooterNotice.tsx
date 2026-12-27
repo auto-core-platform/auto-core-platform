@@ -30,6 +30,7 @@ export function OutdatedFooterNotice(props: NoticeProps) {
   const sellerVersion = JSON.stringify([
     entity.name,
     entity.address_street,
+    entity.address_line2,
     entity.address_zip,
     entity.address_city,
     entity.vat_id,

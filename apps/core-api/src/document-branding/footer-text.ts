@@ -92,19 +92,24 @@ function sellerParts(seller: FooterSeller): string[] {
   return [
     clean(seller.name),
     clean(seller.address_street),
+    clean(seller.address_line2),
     zipCity(seller),
     clean(seller.vat_id),
   ];
 }
 
-/**
- * Lower-cased former value → today's value of the same field. `changes` are the
- * `before` rows of the entity's update log, newest first; each one rewinds the state.
- */
+export type SellerHistory = {
+  /** The values the entity carries today. */
+  current: string[];
+  /** Lower-cased former value → today's value of the same field. */
+  former: Map<string, string>;
+};
+
+/** `changes` are the `before` rows of the entity's update log, newest first; each one rewinds the state. */
 export function formerSellerValues(
   current: FooterSeller,
   changes: readonly unknown[],
-): Map<string, string> {
+): SellerHistory {
   const now = sellerParts(current);
   const stillCurrent = new Set(now.map((value) => value.toLowerCase()));
   const former = new Map<string, string>();
@@ -118,7 +123,7 @@ export function formerSellerValues(
       }
     });
   }
-  return former;
+  return { current: now.filter(Boolean), former };
 }
 
 function rewind(state: FooterSeller, before: unknown): FooterSeller {
@@ -135,15 +140,91 @@ function rewind(state: FooterSeller, before: unknown): FooterSeller {
   return previous;
 }
 
-/** Replaces whole segments that hold a former value; free text is never touched. */
+function segmentKey(segment: string): string {
+  return segment.replace(UID_PREFIX, '').trim().toLowerCase();
+}
+
+function segmentsOf(text: string): string[] {
+  return text
+    .split(SEPARATOR)
+    .filter((_part, index) => index % 2 === 0)
+    .map(segmentKey);
+}
+
+/** A seller value as the segments it occupies in a footer; `next` is null for a current value. */
+type KnownValue = { keys: string[]; next: string | null };
+type Claim = { length: number; next: string | null };
+
+/**
+ * A value such as "Landstraße 12, Top 4" spans several segments. Longer values claim their
+ * segments first and current ones win a tie, so a former value never matches inside them.
+ */
+function knownValues({ current, former }: SellerHistory): KnownValue[] {
+  return [
+    ...current.map((value) => ({ keys: segmentsOf(value), next: null })),
+    ...[...former].map(([value, next]) => ({ keys: segmentsOf(value), next })),
+  ]
+    .filter(({ keys }) => keys.some(Boolean))
+    .sort((a, b) => b.keys.length - a.keys.length);
+}
+
+/** Claimed runs of the footer's segments, by the index they start at. */
+function claimRuns(keys: string[], values: KnownValue[]): Map<number, Claim> {
+  const claims = new Map<number, Claim>();
+  const taken = new Set<number>();
+  for (const value of values) {
+    const { length } = value.keys;
+    for (let start = 0; start + length <= keys.length; start += 1) {
+      const fits = value.keys.every(
+        (key, offset) =>
+          key === keys[start + offset] && !taken.has(start + offset),
+      );
+      if (!fits) continue;
+      claims.set(start, { length, next: value.next });
+      for (let offset = 0; offset < length; offset += 1) {
+        taken.add(start + offset);
+      }
+    }
+  }
+  return claims;
+}
+
+function replaceOnce(footerText: string, values: KnownValue[]): string {
+  const parts = footerText.split(SEPARATOR);
+  const segments = parts.filter((_part, index) => index % 2 === 0);
+  const claims = claimRuns(segments.map(segmentKey), values);
+  let result: string | null = null;
+  for (let index = 0; index < segments.length;) {
+    const claim = claims.get(index);
+    const length = claim?.length ?? 1;
+    let piece = parts.slice(index * 2, (index + length) * 2 - 1).join('');
+    if (typeof claim?.next === 'string') {
+      const prefix = UID_PREFIX.exec(segments[index])?.[1] ?? '';
+      piece = claim.next && `${prefix}${claim.next}`;
+    }
+    if (piece || !claim) {
+      result =
+        result === null ? piece : `${result}${parts[index * 2 - 1]}${piece}`;
+    }
+    index += length;
+  }
+  return result ?? '';
+}
+
+/**
+ * Replaces former values with current ones; free text is never touched. Repeats until the
+ * text is stable, so that a replaced footer is never reported again.
+ */
 export function replaceFormerSellerValues(
   footerText: string,
-  former: ReadonlyMap<string, string>,
+  history: SellerHistory,
 ): string {
-  return mapSegments(footerText, (segment) => {
-    const prefix = UID_PREFIX.exec(segment)?.[1] ?? '';
-    const next = former.get(segment.slice(prefix.length).trim().toLowerCase());
-    if (next === undefined) return segment;
-    return next ? `${prefix}${next}` : null;
-  });
+  const values = knownValues(history);
+  let text = footerText;
+  for (let pass = segmentsOf(footerText).length; pass > 0; pass -= 1) {
+    const next = replaceOnce(text, values);
+    if (next === text) break;
+    text = next;
+  }
+  return text;
 }

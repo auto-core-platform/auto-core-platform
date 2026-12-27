@@ -11,6 +11,7 @@ import {
   FOOTER_SELLER_SELECT,
   formerSellerValues,
   replaceFormerSellerValues,
+  type SellerHistory,
 } from './footer-text.js';
 import { validateDocumentBrandTheme } from './theme-v1.js';
 
@@ -34,7 +35,7 @@ export class DocumentBrandingFooterService {
   async status(legalEntityId: string) {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const former = await this.loadFormerValues(
+    const history = await this.loadFormerValues(
       this.prisma,
       tenantId,
       legalEntityId,
@@ -45,7 +46,7 @@ export class DocumentBrandingFooterService {
     });
     return {
       outdated: [profile?.active_theme, profile?.draft_theme].some(
-        (theme) => rewrittenTheme(theme, former) !== null,
+        (theme) => rewrittenTheme(theme, history) !== null,
       ),
     };
   }
@@ -55,8 +56,12 @@ export class DocumentBrandingFooterService {
     return this.profiles.withLockedProfile(
       legalEntityId,
       async (tx, profile, tenantId) => {
-        const former = await this.loadFormerValues(tx, tenantId, legalEntityId);
-        const data = footerUpdate(profile, former);
+        const history = await this.loadFormerValues(
+          tx,
+          tenantId,
+          legalEntityId,
+        );
+        const data = footerUpdate(profile, history);
         if (data) {
           const result = await tx.documentBrandProfile.updateMany({
             where: {
@@ -103,19 +108,16 @@ export class DocumentBrandingFooterService {
 }
 
 /** The theme with its footer brought up to date, or `null` when it holds no former value. */
-function rewrittenTheme(stored: unknown, former: ReadonlyMap<string, string>) {
+function rewrittenTheme(stored: unknown, history: SellerHistory) {
   if (!stored) return null;
   const theme = validateDocumentBrandTheme(stored);
-  const footerText = replaceFormerSellerValues(theme.footerText, former);
+  const footerText = replaceFormerSellerValues(theme.footerText, history);
   return footerText === theme.footerText ? null : { ...theme, footerText };
 }
 
-function footerUpdate(
-  profile: DocumentBrandProfile,
-  former: ReadonlyMap<string, string>,
-) {
-  const active = rewrittenTheme(profile.active_theme, former);
-  const draft = rewrittenTheme(profile.draft_theme, former);
+function footerUpdate(profile: DocumentBrandProfile, history: SellerHistory) {
+  const active = rewrittenTheme(profile.active_theme, history);
+  const draft = rewrittenTheme(profile.draft_theme, history);
   if (!active && !draft) return null;
   const revision = profile.revision + 1;
   return {
