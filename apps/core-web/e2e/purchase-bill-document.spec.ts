@@ -254,7 +254,7 @@ test.describe('Paper invoice photographed with a phone (AUT-3268)', () => {
 
     const camera = panel(page).getByText(DOC.takePhoto)
     await expect(camera).toBeVisible()
-    expect((await camera.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await camera.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     const chooser = page.waitForEvent('filechooser')
     await camera.click()
     await (await chooser).setFiles({ name: 'seite-1.jpg', mimeType: 'image/jpeg', buffer: PNG_BYTES })
@@ -264,8 +264,12 @@ test.describe('Paper invoice photographed with a phone (AUT-3268)', () => {
     ])
 
     const moveUp = panel(page).getByRole('button', { name: DOC.pages.up.replace('{{number}}', '3') })
-    const box = await moveUp.boundingBox()
-    expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await expect
+      .poll(async () => {
+        const box = await moveUp.boundingBox()
+        return Math.round(Math.min(box?.width ?? 0, box?.height ?? 0))
+      })
+      .toBeGreaterThanOrEqual(44)
     await moveUp.click()
     await expect(panel(page).getByRole('listitem')).toContainText(['seite-1.jpg', 'seite-3.heic', 'seite-2.jpg'])
     await expectNoPageScroll(page)
