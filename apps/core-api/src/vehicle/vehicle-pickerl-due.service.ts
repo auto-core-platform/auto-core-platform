@@ -313,19 +313,16 @@ export class VehiclePickerlDueService {
       dto.due_month !== undefined ? dto.due_month : currentDueMonth;
 
     assertFollowUpDay(dto.follow_up_on, now);
+    const siteId = vehicle.site_id ?? scope.activeSiteId ?? null;
     await this.assertContactNotBanned(
       scope.tenantId,
       vehicle.customer_id,
-      vehicle.site_id ?? scope.activeSiteId ?? null,
+      siteId,
     );
 
     const [actorMember, hasPhoneConsent] = await Promise.all([
       this.resolveActorMember(scope.tenantId, scope.userId),
-      this.resolveHasPhoneConsent(
-        scope.tenantId,
-        vehicle.customer_id,
-        vehicle.site_id ?? scope.activeSiteId ?? null,
-      ),
+      this.resolveHasPhoneConsent(scope.tenantId, vehicle.customer_id, siteId),
     ]);
 
     assertContactAllowed({
