@@ -260,6 +260,13 @@ function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+/**
+ * Cards above the lines, side by side from tablet width. Customer and vehicle get twice the share so they stay low,
+ * the invoice recipient takes a whole row while it has input fields, and the invoice card widens for credit notes.
+ */
+const INFO_ROW =
+  'flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start md:[&>*]:min-w-0 md:[&>*]:flex-[1_1_8.5rem] md:[&>[data-slot=customer]]:flex-[2_1_14rem] md:[&>[data-slot=vehicle]]:flex-[2_1_13rem] md:[&>[data-testid=sales-order-bill-to]]:basis-[10.5rem] md:[&>[data-testid=sales-order-bill-to]:has(input)]:basis-full md:[&>[data-testid=sales-order-recipient-controls]]:basis-[10.5rem] md:[&>[data-testid=sales-order-recipient-controls]:has([data-slot=customer-search])]:basis-full md:[&>[data-testid=sales-order-invoice-card]]:basis-[10.5rem] md:[&>[data-testid=sales-order-invoice-card]:has([data-slot=credit-notes])]:basis-[20rem]'
+
 function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
@@ -269,9 +276,9 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const invoicePending = handingOffInvoice || editorBlocked
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
-        className="mb-0"
+        className="mb-4"
         leading={
           <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" asChild>
             <Link to="/sales-orders" aria-label={t('orders.detail.backAria')}>
@@ -312,43 +319,38 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       />
       <SalesOrderCounterParts orderId={order.id} />
 
-      <RecordTasksCard type="sales_order" id={order.id} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div className="space-y-6 lg:col-span-1">
-          <SalesOrderCancelledCard order={order} />
-          <SalesOrderCustomerCard customer={order.customer}>
-            {/* A walk-in order moves to a named customer with its own button (AUT-3368). */}
-            {order.customer.is_walk_in ? <WalkInCompanyInvoice order={order} /> : <SalesOrderRecipientControls order={order} />}
-          </SalesOrderCustomerCard>
-          <SalesOrderBillToCard
-            order={order}
-            editable={
-              !order.invoice && order.status !== 'INVOICED' && order.status !== 'CANCELLED' && canUpdateSalesOrder(access)
-            }
-          />
-          {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
-          {order.invoice && <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} />}
-          <SalesOrderLinkedOrdersCard order={order} />
-          <DownPaymentsCard
-            source={{ salesOrderId: order.id }}
-            canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
-          />
-          <SalesOrderScannerCard order={order} />
-          <SalesOrderNotesCard
-            notes={order.notes}
-            readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
-            onSave={(next) => saveNotes(order, next)}
-          />
-        </div>
-
-        <div className="lg:col-span-2">
-          <PartSupplyProvider kind="sales" orderId={order.id}>
-            <PartSupplyLoadError />
-            <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
-          </PartSupplyProvider>
-        </div>
+      <div className={INFO_ROW}>
+        <SalesOrderCancelledCard order={order} />
+        {/* A walk-in order moves to a named customer with its own button (AUT-3368). */}
+        <SalesOrderCustomerCard customer={order.customer}>
+          {order.customer.is_walk_in ? <WalkInCompanyInvoice order={order} /> : null}
+        </SalesOrderCustomerCard>
+        <SalesOrderRecipientControls order={order} />
+        <SalesOrderBillToCard
+          order={order}
+          editable={!order.invoice && order.status !== 'INVOICED' && order.status !== 'CANCELLED' && canUpdateSalesOrder(access)}
+        />
+        {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
+        {order.invoice && <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} />}
+        <SalesOrderLinkedOrdersCard order={order} />
+        <SalesOrderScannerCard order={order} />
+        <SalesOrderNotesCard
+          notes={order.notes}
+          readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
+          onSave={(next) => saveNotes(order, next)}
+        />
       </div>
+
+      <PartSupplyProvider kind="sales" orderId={order.id}>
+        <PartSupplyLoadError />
+        <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
+      </PartSupplyProvider>
+
+      <DownPaymentsCard
+        source={{ salesOrderId: order.id }}
+        canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
+      />
+      <RecordTasksCard type="sales_order" id={order.id} />
     </div>
   )
 }

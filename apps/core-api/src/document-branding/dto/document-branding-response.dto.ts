@@ -167,6 +167,11 @@ export class DocumentBrandAssetResponseDto {
   expiresAt!: Date | null;
 }
 
+export class DocumentBrandFooterStatusDto {
+  @ApiProperty()
+  outdated!: boolean;
+}
+
 export class DocumentBrandProfileResponseDto {
   @ApiProperty({ minimum: 0 })
   revision!: number;

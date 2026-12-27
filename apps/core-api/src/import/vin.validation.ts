@@ -51,6 +51,11 @@ export function isValidVinFormat(vin: string): boolean {
   return VIN_CHARSET.test(vin);
 }
 
+/** The check digit is mandatory only for North American VINs (first digit 1-5). */
+export function requiresVinCheckDigit(vin: string): boolean {
+  return /^[1-5]/.test(vin);
+}
+
 export function isValidVinCheckDigit(vin: string): boolean {
   if (!isValidVinFormat(vin)) {
     return false;

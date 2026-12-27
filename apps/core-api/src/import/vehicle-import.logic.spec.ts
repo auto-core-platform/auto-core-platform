@@ -15,6 +15,14 @@ const mapping = {
   owner_customer_external_id: 'Kunden-Nr',
 };
 
+const plainMapping = {
+  external_id: 'id',
+  vin: 'vin',
+  make: 'make',
+  model: 'model',
+  year: 'year',
+};
+
 describe('vehicle-import.logic', () => {
   it('rejects duplicate VIN within the same file', () => {
     const row = normalizeVehicleRow(
@@ -242,5 +250,38 @@ describe('vehicle-import.logic', () => {
     ])('accepts "%s"', (value, expected) => {
       expect(withMileage(value).row?.mileage).toBe(expected);
     });
+  });
+
+  it.each([
+    ['03/2018', 2018],
+    ['3/2018', 2018],
+  ])('reads the model year from %s', (raw, year) => {
+    const result = normalizeVehicleRow(
+      { id: 'v-1', vin: '', make: 'Make', model: 'Model', year: raw },
+      plainMapping,
+      { allow_missing_vin: true },
+    );
+    expect(result.row?.year).toBe(year);
+  });
+
+  it('rejects month 13 as a model year', () => {
+    const result = normalizeVehicleRow(
+      { id: 'v-1', vin: '', make: 'Make', model: 'Model', year: '13/2018' },
+      plainMapping,
+      { allow_missing_vin: true },
+    );
+    expect(result.issues.map((i) => i.code)).toEqual(['IMPORT_YEAR_INVALID']);
+  });
+
+  it.each([
+    ['1M8GDM9A0KP042788', ['IMPORT_VIN_CHECK_DIGIT']],
+    ['WVWZZZ1KZAW000001', []],
+  ])('checks the check digit of %s by region', (vin, codes) => {
+    const result = normalizeVehicleRow(
+      { id: 'v-1', vin, make: 'Make', model: 'Model', year: '2018' },
+      plainMapping,
+      {},
+    );
+    expect(result.warnings.map((w) => w.code)).toEqual(codes);
   });
 });

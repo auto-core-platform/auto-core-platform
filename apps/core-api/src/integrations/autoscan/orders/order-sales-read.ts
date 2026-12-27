@@ -5,7 +5,11 @@ import { openPickQuantity } from '../../../sales/sales-order/sales-pick.helpers.
 import { customerName } from '../articles/scanner-article-read.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { storagesByItem } from './order-bins.js';
-import type { OrderLineView, OrderView } from './order-view.js';
+import type {
+  OrderLineView,
+  OrderStorageView,
+  OrderView,
+} from './order-view.js';
 
 /** Statuses the scanner offers: a confirmed or started order whose invoice is not issued yet. */
 export const SALES_ELIGIBLE = ['CONFIRMED', 'IN_PROGRESS'] as const;
@@ -37,6 +41,13 @@ const salesSelect = {
           ean: true,
           external_article_id: true,
           oem_numbers: true,
+        },
+      },
+      reservations: {
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          quantity: true,
+          location: { select: { code: true, name: true } },
         },
       },
       picks: {
@@ -90,6 +101,31 @@ export async function loadSalesViews(
   return rows.map((row) => toSalesView(row, bins));
 }
 
+/**
+ * AUT-3363: the bins holding the line's own reservation come first, with what is held plus what is free there;
+ * the other free bins follow. Without this a fully reserved part would name no bin at all.
+ */
+export function lineStorages(
+  reservations: SalesRow['items'][number]['reservations'],
+  free: OrderStorageView[],
+): OrderStorageView[] {
+  const own = new Map<string, OrderStorageView>();
+  for (const { quantity, location } of reservations) {
+    const held = own.get(location.code)?.quantity ?? ZERO;
+    own.set(location.code, { ...location, quantity: held.add(quantity) });
+  }
+  const others: OrderStorageView[] = [];
+  for (const bin of free) {
+    const held = own.get(bin.code);
+    if (held) {
+      own.set(bin.code, { ...held, quantity: held.quantity.add(bin.quantity) });
+    } else {
+      others.push(bin);
+    }
+  }
+  return [...own.values(), ...others];
+}
+
 function toSalesView(
   row: SalesRow,
   bins: Awaited<ReturnType<typeof storagesByItem>>,
@@ -117,7 +153,7 @@ function toSalesView(
         actual,
         issuable: item.quantity.sub(actual),
         awaiting: ZERO,
-        storages: bins.get(article.id) ?? [],
+        storages: lineStorages(item.reservations, bins.get(article.id) ?? []),
         actualStorageCodes: actual.gt(0) ? [PICK_LOCATION_CODE] : [],
       },
     ];

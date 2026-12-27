@@ -15,7 +15,7 @@ Only **OWNER** and **ADMIN** members see this section.
     Make sure your import source (e.g. "legacy-dms") is configured under **Import sources**. One source can be marked as the default — it will be preselected in the wizard.
   </Step>
   <Step title="Pick entity type">
-    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY` or an ISO day).
+    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY`, `DD.MM.YY` or an ISO day; `MM/YYYY` becomes the first of the month). The **model year** also accepts `MM/YYYY`. A known make or its alias (e.g. “VW”) is stored under the brand name. The VIN check digit is only checked for North American VINs (first digit 1 to 5).
   </Step>
   <Step title="Upload and dry run">
     Upload your CSV. Run a **dry run** first. The import leaves out rows with errors; the **error rows CSV** lists them so you can fix them.
@@ -39,7 +39,7 @@ For vehicles, the dry run warns when a license plate already belongs to another 
     Each import source is a normalized key (lower-case alphanumeric, hyphens, underscores; max 64 characters per segment) with a display label. Canonical migration keys keep their manifest form `source_name:source_company_code` (one colon, each segment max 64 characters). The wizard only shows configured sources — typos no longer create duplicate mappings. One source can be marked as the default; it will be preselected in the wizard.
   </Accordion>
   <Accordion title="Labor operations import">
-    The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments. Mapping includes **Fitment make**, so a code can be scoped to a make. Category names are matched on import. Individual operations are not maintained in [Labor](/en/settings/labor) afterward — that screen keeps categories, price groups and packages. The optional column **Fixed net price** takes over fixed prices (`0` = free of charge); the preview warns when one differs from time × hourly rate by more than 25 %.
+    The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments. Mapping includes **Fitment make**, so a code can be scoped to a make. Category names are matched on import. A **year from** after the **year to** makes the row an error; a time or hourly rate of `0` without a fixed price raises a warning. Individual operations are not maintained in [Labor](/en/settings/labor) afterward — that screen keeps categories, price groups and packages. The optional column **Fixed net price** takes over fixed prices (`0` = free of charge); the preview warns when one differs from time × hourly rate by more than 25 %.
   </Accordion>
   <Accordion title="Parts, vendors and tyre sets">
     **Parts** creates catalog items, **Vendor** creates vendor master data, **Tyre sets** creates stored sets. The wizard does not offer price groups, standard times, opening stock, legacy documents or vehicle notices.

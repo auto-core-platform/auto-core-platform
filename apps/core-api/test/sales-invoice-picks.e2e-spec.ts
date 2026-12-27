@@ -326,7 +326,8 @@ describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => 
     const draft = await createDraft(order.orderId);
 
     await expectStockRefusal(draft.body.id, '7');
-    expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
+    // AUT-3363: the draft invoice confirmed the order, which holds all 5.
+    expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 5 });
   });
 
   it('counts the picks of the order as available in the refusal (AUT-3359)', async () => {

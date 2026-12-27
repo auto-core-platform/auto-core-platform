@@ -61,6 +61,11 @@ describe('counter part helpers (AUT-4512)', () => {
     expect(short([line('a', 2), line('b', 2)], 3)).toEqual([['b', 1]]);
   });
 
+  it('WHEN the order already reserves the part THEN it is not bought again (AUT-3363)', () => {
+    const held = line('a', 2, { reservations: [{ quantity: amount(2) }] });
+    expect(short([held], 0)).toEqual([]);
+  });
+
   it('WHEN a part is already on order or set aside THEN it is not bought again', () => {
     const onOrder = line('a', 2, { purchase_order_items: [supplier(2, 0)] });
     const picked = line('b', 1, { picks: [pick(1)] });

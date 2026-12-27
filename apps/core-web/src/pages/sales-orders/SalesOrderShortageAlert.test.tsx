@@ -23,7 +23,8 @@ const order = (status: string) =>
   ({ id: 'so-1', status, site_id: 'site-1', items: [line('a', '60'), line('b', '40')] }) as unknown as SalesOrder
 
 const stockHook = () => vi.mocked(inventoryApi.useInventoryStockAtSite)
-const answer = (data: Array<{ catalog_item_id: string; quantity_available: number }>) =>
+type StockRow = { catalog_item_id: string; quantity_available: number; sales_holds?: Array<{ order_id: string; order_number: string; quantity: number }> }
+const answer = (data: StockRow[]) =>
   stockHook().mockReturnValue({ data } as ReturnType<typeof inventoryApi.useInventoryStockAtSite>)
 
 describe('SalesOrderShortageAlert', () => {
@@ -39,6 +40,31 @@ describe('SalesOrderShortageAlert', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
     expect(screen.getByRole('listitem')).toHaveTextContent('OF-1025-VAL · Ölfilter: 100 benötigt, 22 verfügbar')
     expect(stockHook()).toHaveBeenCalledWith('site-1', ['part-1', 'part-1'], true)
+  })
+
+  it('names the other order that holds the last part, not the order itself', () => {
+    answer([
+      {
+        catalog_item_id: 'part-1',
+        quantity_available: 0,
+        sales_holds: [
+          { order_id: 'so-2', order_number: 'SO-2026-1002', quantity: 1 },
+          { order_id: 'so-1', order_number: 'SO-2026-1001', quantity: 4 },
+        ],
+      },
+    ])
+    render(<SalesOrderShortageAlert order={order('CONFIRMED')} />)
+    const item = screen.getByRole('listitem')
+    expect(item).toHaveTextContent('0 verfügbar, 1 reserviert für SO-2026-1002')
+    expect(item).not.toHaveTextContent('SO-2026-1001')
+  })
+
+  it('counts what this order has reserved as available to it', () => {
+    answer([{ catalog_item_id: 'part-1', quantity_available: 0 }])
+    const reserved = order('CONFIRMED')
+    reserved.items = reserved.items.map((item) => ({ ...item, reserved_quantity: item.quantity }))
+    render(<SalesOrderShortageAlert order={reserved} />)
+    expect(screen.queryByTestId('sales-order-shortage')).not.toBeInTheDocument()
   })
 
   it('shows nothing when the stock covers the order', () => {

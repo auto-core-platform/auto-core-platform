@@ -156,16 +156,60 @@ function parseStandardHours(cell: string, fixedPrice: number | null) {
   );
 }
 
+/** With a fixed price neither the time nor the rate decides what is charged. */
+function timeWarnings(
+  fixedPrice: number | null,
+  hours: number,
+): ImportRowIssue[] {
+  if (hours > 0) return unlikelyHoursWarnings(hours);
+  if (fixedPrice !== null) return [];
+  return [
+    {
+      code: 'LABOR_TIME_ZERO',
+      message: 'standard_aw is 0, so no labor time is charged',
+      field: 'standard_aw',
+    },
+  ];
+}
+
+function zeroRateWarnings(
+  fixedPrice: number | null,
+  hourlyRate: number,
+): ImportRowIssue[] {
+  if (fixedPrice !== null || hourlyRate > 0) return [];
+  return [
+    {
+      code: 'LABOR_HOURLY_RATE_ZERO',
+      message: 'hourly_rate is 0, so the labor time costs nothing',
+      field: 'hourly_rate',
+    },
+  ];
+}
+
 function timeAndPriceWarnings(
   fixedPrice: number | null,
   hours: number,
   hourlyRate: number,
 ): ImportRowIssue[] {
-  const unlikely =
-    fixedPrice === null || hours > 0 ? unlikelyHoursWarnings(hours) : [];
   return [
-    ...unlikely,
+    ...timeWarnings(fixedPrice, hours),
+    ...zeroRateWarnings(fixedPrice, hourlyRate),
     ...fixedPriceDeviationWarnings(fixedPrice, hours, hourlyRate),
+  ];
+}
+
+/** A fitment with swapped years would never match a vehicle. */
+function yearOrderIssues(
+  yearFrom: number | null | undefined,
+  yearTo: number | null | undefined,
+): ImportRowIssue[] {
+  if (!yearFrom || !yearTo || yearFrom <= yearTo) return [];
+  return [
+    {
+      code: 'LABOR_FITMENT_YEAR_ORDER',
+      message: 'fitment_year_from must not be after fitment_year_to',
+      field: 'fitment_year_to',
+    },
   ];
 }
 
@@ -216,6 +260,11 @@ function normalizeFitment(
   const warnings: ImportRowIssue[] = [];
   const yearFrom = parseFitmentYear(yearFromRaw, 'fitment_year_from', warnings);
   const yearTo = parseFitmentYear(yearToRaw, 'fitment_year_to', warnings);
+
+  const orderIssues = yearOrderIssues(yearFrom, yearTo);
+  if (orderIssues.length > 0) {
+    return { fitment: null, warnings, issues: orderIssues };
+  }
 
   const fitment: NormalizedLaborFitmentRow = {
     make,

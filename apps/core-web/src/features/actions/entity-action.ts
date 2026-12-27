@@ -306,6 +306,7 @@ export const ENTITY_ACTION_IDS = {
   autosignPrivacyEditManifest: 'autosign.privacyEditManifest',
   autosignPrivacyPublish: 'autosign.privacyPublish',
   autosignPrivacyRetire: 'autosign.privacyRetire',
+  documentBrandingReplaceFooter: 'documentBranding.replaceFooter',
   autosignFailedRequestRetry: 'autosign.failedRequestRetry',
   customerPrivacyTablet: 'customerPrivacy.tablet',
   customerPrivacyLinkEmail: 'customerPrivacy.linkEmail',

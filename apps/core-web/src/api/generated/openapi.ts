@@ -3062,6 +3062,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the footer text still holds former seller values */
+        get: operations["DocumentBrandingController_getFooterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace former seller values in the footer text with current ones */
+        post: operations["DocumentBrandingController_updateFooter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legal-entities/{legalEntityId}/document-branding": {
         parameters: {
             query?: never;
@@ -17524,10 +17558,17 @@ export interface components {
             inactive: boolean;
             similar: components["schemas"]["SimilarSkuItemDto"][];
         };
+        InventorySiteItemSalesHoldDto: {
+            order_id: string;
+            order_number: string;
+            quantity: number;
+        };
         InventorySiteItemStockDto: {
             catalog_item_id: string;
             /** @description Available quantity at the requested site (staging/transit excluded); 0 when none */
             quantity_available: number;
+            /** @description Sales orders holding the part at the requested site */
+            sales_holds: components["schemas"]["InventorySiteItemSalesHoldDto"][];
         };
         CappedListCountResponseDto: {
             count: number;
@@ -21585,6 +21626,9 @@ export interface components {
             /** @description E-mail only; text of the message. */
             message?: string;
         };
+        DocumentBrandFooterStatusDto: {
+            outdated: boolean;
+        };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
             schemaVersion: 1;
@@ -24429,6 +24473,8 @@ export interface components {
              * @example 0.000
              */
             picked_quantity?: string;
+            /** @description AUT-3363: held on a bin for this line, not yet set aside */
+            reserved_quantity?: string;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -44816,6 +44862,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDeliveryDto"];
+                };
+            };
+        };
+    };
+    DocumentBrandingController_getFooterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legalEntityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBrandFooterStatusDto"];
+                };
+            };
+        };
+    };
+    DocumentBrandingController_updateFooter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legalEntityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBrandProfileResponseDto"];
                 };
             };
         };

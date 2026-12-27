@@ -10,7 +10,7 @@ export function CustomerIconCell({ customer }: { customer: Customer }) {
 }
 
 /** Name cell: the name (company: contact below) with block and restriction badges. */
-export function CustomerNameCell({ customer }: { customer: Customer }) {
+export function CustomerNameCell({ customer, searchHit }: { customer: Customer; searchHit?: string }) {
   const isCompany = customer.type === 'COMPANY'
   const isRestricted = customer.legacy_restricted_at != null
   return (
@@ -26,6 +26,7 @@ export function CustomerNameCell({ customer }: { customer: Customer }) {
           {customer.first_name} {customer.last_name}
         </div>
       )}
+      {searchHit ? <div className="line-clamp-2 break-words text-xs text-muted-foreground">{searchHit}</div> : null}
     </div>
   )
 }

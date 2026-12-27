@@ -45,7 +45,7 @@ export function WalkInCompanyInvoice({ order }: { order: SalesOrder }) {
       />
     </div>
   ) : (
-    <Button type="button" variant="outline" className="min-h-11" onClick={() => setOpen(true)} data-action-exempt="ui-state">
+    <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={() => setOpen(true)} data-action-exempt="ui-state">
       {t('orders.walkIn.companyInvoice')}
     </Button>
   )

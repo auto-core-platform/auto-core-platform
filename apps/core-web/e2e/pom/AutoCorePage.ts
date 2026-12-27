@@ -94,6 +94,16 @@ export class AutoCorePage {
             })
           : route.fallback(),
     );
+    // AUT-3401: legal entity settings ask whether the footer text is outdated; specs not about it see a current one.
+    await this.page.context().route(
+      /\/api\/legal-entities\/[^/]+\/document-branding\/footer-status(\?.*)?$/,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: '{"outdated":false}',
+        }),
+    );
     // AUT-3027: the time clock asks for home sites; specs not about them see a company without sites.
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher("/api/hr/attendance/home-sites"),

@@ -7,6 +7,7 @@ import { useUpdateSalesOrder } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Select, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
@@ -61,7 +62,7 @@ function CustomerChange({ order, change, pending }: { order: SalesOrder } & Chan
         runContext={context}
         access={access}
         variant="outline"
-        className="min-h-11"
+        className="h-auto min-h-11 max-w-full whitespace-normal md:pointer-fine:min-h-9"
         loading={pending}
         aria-label={t('orders.detail.changeCustomer')}
       />
@@ -69,7 +70,7 @@ function CustomerChange({ order, change, pending }: { order: SalesOrder } & Chan
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-slot="customer-search">
       <Label id={labelId}>{t('orders.detail.selectCustomer')}</Label>
       <CustomerSearch
         labelledBy={labelId}
@@ -111,7 +112,7 @@ function VehicleChange({ order, change, pending }: { order: SalesOrder } & Chang
         disabled={pending}
         onValueChange={(next) => void change({ vehicle_id: next === NO_VEHICLE ? null : next })}
       >
-        <SelectTrigger aria-labelledby={labelId} className="min-h-11 w-full">
+        <SelectTrigger aria-labelledby={labelId} className="min-h-11 w-full md:pointer-fine:min-h-9">
           <SelectValue />
         </SelectTrigger>
         <SalesOrderVehicleOptions vehicles={vehicles} />
@@ -123,16 +124,19 @@ function VehicleChange({ order, change, pending }: { order: SalesOrder } & Chang
 function RecipientFields({ order }: { order: SalesOrder }) {
   const recipient = useRecipientChange(order.id)
   return (
-    <div className="mt-4 space-y-4 border-t pt-4">
-      <CustomerChange order={order} {...recipient} />
-      <VehicleChange order={order} {...recipient} />
-    </div>
+    <Card data-testid="sales-order-recipient-controls">
+      <CardContent className="space-y-1 px-4 py-3">
+        <CustomerChange order={order} {...recipient} />
+        <VehicleChange order={order} {...recipient} />
+      </CardContent>
+    </Card>
   )
 }
 
 /** Customer and vehicle of a stored order stay changeable until it has an invoice. */
 export function SalesOrderRecipientControls({ order }: { order: SalesOrder }) {
   const access = useAccess()
-  if (!canUpdateSalesOrder(access) || !isSalesOrderEditable(order)) return null
+  // A walk-in order moves to a named customer with its own button (AUT-3368).
+  if (!canUpdateSalesOrder(access) || !isSalesOrderEditable(order) || order.customer.is_walk_in) return null
   return <RecipientFields key={order.id} order={order} />
 }

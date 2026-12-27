@@ -158,7 +158,10 @@ describe('PurchaseService', () => {
         { provide: AtpService, useValue: { reserveOnHand: jest.fn() } },
         {
           provide: SalesPickService,
-          useValue: { reserveReceivedInTx: jest.fn() },
+          useValue: {
+            reserveReceivedInTx: jest.fn(),
+            lockForReceipt: jest.fn(),
+          },
         },
         {
           provide: PushNotifierService,

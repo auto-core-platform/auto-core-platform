@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { formatQuantityLocalized } from '@/lib/format/display'
+import { salesHoldText } from './sales-order-hold-text'
 import { missingQuantity, useOpenSalesOrderStock } from './sales-order-stock'
 
 /** Names every part the order cannot cover, next to "confirm" and "create invoice". Gone once the order is invoiced or cancelled. */
@@ -32,11 +33,16 @@ export function SalesOrderShortageAlert({
         <ul>
           {short.map(([catalogItemId, stock]) => (
             <li key={catalogItemId} className="break-words">
-              {t('orders.detail.shortage.line', {
-                part: partName(catalogItemId),
-                required: formatQuantityLocalized(stock.required, i18n.language),
-                available: formatQuantityLocalized(stock.available, i18n.language),
-              })}
+              {[
+                t('orders.detail.shortage.line', {
+                  part: partName(catalogItemId),
+                  required: formatQuantityLocalized(stock.required, i18n.language),
+                  available: formatQuantityLocalized(stock.available, i18n.language),
+                }),
+                salesHoldText(stock.heldBy, t, i18n.language),
+              ]
+                .filter(Boolean)
+                .join(', ')}
             </li>
           ))}
         </ul>
