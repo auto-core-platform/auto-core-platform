@@ -30,6 +30,7 @@ import {
 } from '../workshop/workshop-core-lines.js';
 import { replaceCoreLines } from './purchase-replacement.core-lines.js';
 import {
+  lockOrderForStock,
   releaseOrderReservations,
   syncOrderReservations,
 } from '../sales/helpers/sales-order-reservation.helpers.js';
@@ -686,6 +687,12 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
   const { source, moved } = movable;
   const order = source.sales_order;
   // AUT-3363: the old article is freed before its line changes.
+  await lockOrderForStock(
+    params.tx,
+    params.tenantId,
+    order.id,
+    params.parts.map((part) => part.article.id),
+  );
   await releaseOrderReservations(params.tx, params.tenantId, order.id);
   const quantities = params.parts.map((part) =>
     shareOfQuantity(part.quantity, moved, line.units),

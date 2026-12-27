@@ -21,6 +21,7 @@ type Tx = Prisma.TransactionClient;
 
 import Decimal = Prisma.Decimal;
 import {
+  lockOrdersForStock,
   releaseOrderReservations,
   syncOrderReservations,
 } from '../sales/helpers/sales-order-reservation.helpers.js';
@@ -340,6 +341,15 @@ async function restoreJobAndCounterLines(
       data: before as Prisma.WorkshopTaskLineItemUncheckedUpdateManyInput,
     });
   }
+  // All orders and their stock at once, also the articles the lines get back.
+  await lockOrdersForStock(
+    tx,
+    tenantId,
+    snapshot.salesOrderIds,
+    snapshot.salesLines.flatMap(({ before }) =>
+      typeof before.catalog_item_id === 'string' ? before.catalog_item_id : [],
+    ),
+  );
   for (const id of snapshot.salesOrderIds) {
     await releaseOrderReservations(tx, tenantId, id);
   }

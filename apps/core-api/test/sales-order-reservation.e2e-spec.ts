@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import { TransactionType } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { AtpService } from '../src/inventory/atp.service.js';
@@ -61,6 +63,16 @@ describe('Confirmed sales orders reserve their stock (AUT-3363, e2e)', () => {
 
   const setStatus = (orderId: string, status: string) =>
     http('patch', `/sales-orders/${orderId}`).send({ status });
+
+  const stockedPart = () =>
+    createStockedPart({
+      tenantPrisma: tenantPrisma(),
+      tenantId: tenant.tenantId,
+      ledger,
+      inSession,
+      binId: bin,
+      skuPrefix: 'AUT3363',
+    });
 
   /** An order for all 5 units on the shelf ("the last ones"). */
   async function confirmedOrder(quantity = 5) {
@@ -126,14 +138,7 @@ describe('Confirmed sales orders reserve their stock (AUT-3363, e2e)', () => {
   });
 
   beforeEach(async () => {
-    itemId = await createStockedPart({
-      tenantPrisma: tenantPrisma(),
-      tenantId: tenant.tenantId,
-      ledger,
-      inSession,
-      binId: bin,
-      skuPrefix: 'AUT3363',
-    });
+    itemId = await stockedPart();
   });
 
   it('reserves nothing for a draft and everything from "confirmed" on', async () => {
@@ -294,6 +299,93 @@ describe('Confirmed sales orders reserve their stock (AUT-3363, e2e)', () => {
 
     // Two picked onto KOM, the other two still held on the shelf.
     expect(await stockAt(bin)).toEqual({ onHand: 3, reserved: 2 });
+    await reconcile();
+  });
+
+  it('receives the part for one line while another line of the order is picked', async () => {
+    const bought = await stockedPart();
+    const vendor = await tenantPrisma().vendor.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Counter Vendor',
+        email: 'counter@vendor.test',
+        account_number: `V-${bought.slice(0, 8)}`,
+      },
+    });
+    const created = await http('post', '/sales-orders')
+      .send({
+        customer_id: customerId,
+        items: [
+          { ...line('', 2), id: undefined },
+          { ...line('', 7), id: undefined, catalog_item_id: bought },
+        ],
+      })
+      .expect(201);
+    const orderId = created.body.id as string;
+    const [shelfLine, boughtLine] = (
+      created.body.items as { id: string }[]
+    ).map((item) => item.id);
+    await setStatus(orderId, 'CONFIRMED').expect(200);
+    const ordered = await http('post', '/counter-parts/supplier-orders')
+      .send({
+        vendorId: vendor.id,
+        lines: [{ salesOrderItemId: boughtLine, unitCost: 4 }],
+      })
+      .expect(201);
+    const poId = ordered.body.purchaseOrderId as string;
+    await http('post', `/purchase-orders/${poId}/mark-as-sent`).expect(200);
+    const po = await http('get', `/purchase-orders/${poId}`).expect(200);
+
+    await Promise.all([
+      http('post', `/purchase-orders/${poId}/receive`)
+        .send({ items: [{ itemId: po.body.items[0].id, quantity: 2 }] })
+        .expect(201),
+      inSession(() =>
+        picks.pick({ orderId, itemId: shelfLine, quantity: 1 }),
+      ),
+    ]);
+
+    // 5 were held on the shelf and 2 arrived for the order: every unit of the line is now held or set aside.
+    expect(await held(boughtLine)).toBe(5);
+    expect(await held(shelfLine)).toBe(1);
+    await reconcile();
+  });
+
+  it('lets a pick run alongside another order confirming an article that lies in two bins', async () => {
+    const second = await createPickBin(
+      tenantPrisma(),
+      tenant.tenantId,
+      siteId,
+      `R-${itemId.slice(0, 6)}`,
+    );
+    await inSession(() =>
+      ledger.recordTransactions([
+        {
+          itemId,
+          locationId: second,
+          quantity: 5,
+          type: TransactionType.PURCHASE_RECEIPT,
+          referenceId: `AUT3363-${randomUUID()}`,
+          costBasis: 4.5,
+        },
+      ]),
+    );
+    const order = await confirmedOrder(3);
+    const other = await createOrder(4);
+
+    await Promise.all([
+      inSession(() =>
+        picks.pick({
+          orderId: order.orderId,
+          itemId: order.lineId,
+          quantity: 1,
+        }),
+      ),
+      setStatus(other.orderId, 'CONFIRMED').expect(200),
+    ]);
+
+    expect(await held(order.lineId)).toBe(2);
+    expect(await held(other.itemIds[0])).toBe(4);
     await reconcile();
   });
 

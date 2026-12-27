@@ -543,6 +543,13 @@ export class PurchaseReceiptService {
       poItemById,
     );
 
+    // AUT-3363: customer orders served by this receipt are locked before anything is booked.
+    await this.salesPicks.lockForReceipt(
+      tx,
+      { tenantId, siteId },
+      validatedItems.flatMap((item) => poItemById.get(item.poItem.id) ?? []),
+    );
+
     const { generalBin } = await this.resolveWarehouseAndGeneralBin(
       tx,
       tenantId,

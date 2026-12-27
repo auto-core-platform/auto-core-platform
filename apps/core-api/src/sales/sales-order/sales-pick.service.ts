@@ -10,6 +10,7 @@ import { TenantContextService } from '../../common/services/tenant-context.servi
 import { AtpService } from '../../inventory/atp.service.js';
 import { CatalogItemDefaultLocationService } from '../../inventory/catalog-item-default-location.service.js';
 import { upsertLocationByCode } from '../../inventory/location-upsert.helpers.js';
+import { InventoryValuationService } from '../../inventory/inventory-valuation.service.js';
 import { LedgerService } from '../../inventory/ledger.service.js';
 import { StockMoveService } from '../../inventory/stock-move.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -17,6 +18,7 @@ import { SiteContextService } from '../../site/site-context.service.js';
 import type { SalesOrderLineReduction } from '../helpers/sales-order-update.helpers.js';
 import {
   lockOrderForStock,
+  lockOrdersForReceipt,
   releaseOrderReservations,
   syncOrderReservations,
 } from '../helpers/sales-order-reservation.helpers.js';
@@ -73,6 +75,8 @@ export class SalesPickService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    @Inject(InventoryValuationService)
+    private readonly valuation: InventoryValuationService,
   ) {}
 
   async pick(
@@ -192,6 +196,28 @@ export class SalesPickService {
       }
       await syncOrderReservations(tx, { ...scope, orderId });
     });
+  }
+
+  /** AUT-3363: the locks a goods receipt takes for the customer orders among its lines, before it books. */
+  async lockForReceipt(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    received: ReadonlyArray<{
+      catalog_item_id: string;
+      sales_order_item_id: string | null;
+    }>,
+  ): Promise<void> {
+    await lockOrdersForReceipt(
+      tx,
+      {
+        ...scope,
+        salesOrderItemIds: received.flatMap(
+          (line) => line.sales_order_item_id ?? [],
+        ),
+        receivedItemIds: received.map((line) => line.catalog_item_id),
+      },
+      this.valuation,
+    );
   }
 
   /**

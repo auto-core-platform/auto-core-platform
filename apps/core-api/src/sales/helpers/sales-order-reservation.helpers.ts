@@ -20,16 +20,113 @@ export const RESERVING_SALES_ORDER_STATUSES: ReadonlySet<SalesOrderStatus> =
     SalesOrderStatus.COMPLETED,
   ]);
 
+/** Order rows in id order: the first lock of every change to an order's stock. It leaves `updatedAt` as is. */
+async function lockOrderRows(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderIds: readonly string[],
+): Promise<void> {
+  for (const id of [...new Set(orderIds)].sort()) {
+    await lockSingleTenantTableRow(tx, 'sales_orders', tenantId, id);
+  }
+}
+
 /**
- * The one lock every change of an order's stock takes first: the order row, before its lines and before any
- * stock row. It leaves `updatedAt`, the order version, as is.
+ * Every stock row the change can touch, in one sorted statement: all bins of the orders' articles at their site,
+ * the held ones, the sellable ones and `KOM`. Locking them bit by bit would cross another order's locks.
+ */
+async function lockOrderStockRows(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderIds: readonly string[],
+  extraItemIds: readonly string[],
+): Promise<void> {
+  const lines = await tx.salesOrderItem.findMany({
+    where: { tenant_id: tenantId, sales_order_id: { in: [...orderIds] } },
+    select: {
+      catalog_item_id: true,
+      sales_order: { select: { site_id: true } },
+    },
+  });
+  const itemIds = [
+    ...new Set([
+      ...lines.flatMap((line) => line.catalog_item_id ?? []),
+      ...extraItemIds,
+    ]),
+  ];
+  // Every order has a line, a free invoice's hidden one aside, which holds no stock.
+  const siteIds = [
+    ...new Set(lines.flatMap((line) => line.sales_order?.site_id ?? [])),
+  ];
+  if (siteIds.length === 0 || itemIds.length === 0) return;
+  const stocks = await tx.inventoryStock.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: { in: siteIds },
+      catalog_item_id: { in: itemIds },
+    },
+    select: { id: true },
+  });
+  await lockSaleStockRows(
+    tx,
+    tenantId,
+    stocks.map((stock) => ({ stockId: stock.id })),
+  );
+}
+
+/**
+ * The locks every change of an order's stock takes before it reads or writes anything: the order row, then the
+ * stock rows. `extraItemIds` names articles the change brings in that the order does not list yet.
  */
 export async function lockOrderForStock(
   tx: Prisma.TransactionClient,
   tenantId: string,
   orderId: string,
+  extraItemIds: readonly string[] = [],
 ): Promise<void> {
-  await lockSingleTenantTableRow(tx, 'sales_orders', tenantId, orderId);
+  await lockOrdersForStock(tx, tenantId, [orderId], extraItemIds);
+}
+
+/** `lockOrderForStock` for a change that touches several orders. */
+export async function lockOrdersForStock(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderIds: readonly string[],
+  extraItemIds: readonly string[] = [],
+): Promise<void> {
+  if (orderIds.length === 0) return;
+  await lockOrderRows(tx, tenantId, orderIds);
+  await lockOrderStockRows(tx, tenantId, orderIds, extraItemIds);
+}
+
+/**
+ * A receipt that sets goods aside for customer orders locks like every other change of them, before it books:
+ * order rows, then valuation (the booking takes it before stock), then stock.
+ */
+export async function lockOrdersForReceipt(
+  tx: Prisma.TransactionClient,
+  receipt: {
+    tenantId: string;
+    siteId: string;
+    salesOrderItemIds: readonly string[];
+    receivedItemIds: readonly string[];
+  },
+  valuation: Pick<InventoryValuationService, 'lockForCostDecision'>,
+): Promise<void> {
+  const { tenantId, siteId, receivedItemIds } = receipt;
+  if (receipt.salesOrderItemIds.length === 0) return;
+  const lines = await tx.salesOrderItem.findMany({
+    where: { tenant_id: tenantId, id: { in: [...receipt.salesOrderItemIds] } },
+    select: { sales_order_id: true },
+  });
+  const orderIds = lines.map((line) => line.sales_order_id);
+  await lockOrderRows(tx, tenantId, orderIds);
+  await valuation.lockForCostDecision(
+    tx,
+    tenantId,
+    receivedItemIds.map((itemId) => ({ siteId, itemId })),
+  );
+  await lockOrderStockRows(tx, tenantId, orderIds, receivedItemIds);
 }
 
 /**
@@ -66,11 +163,6 @@ export async function releaseOrderReservations(
       location_id: true,
     },
   });
-  await lockSaleStockRows(
-    tx,
-    tenantId,
-    stocks.map((stock) => ({ stockId: stock.id })),
-  );
   for (const row of rows) {
     const stock = stocks.find(
       (entry) =>
@@ -113,6 +205,7 @@ export async function releaseReservationsForSale(
     tenantId,
     [...itemIds].map((itemId) => ({ siteId, itemId })),
   );
+  if (orderId) await lockOrderForStock(tx, tenantId, orderId, [...itemIds]);
   await releaseOrderReservations(tx, tenantId, orderId);
 }
 
@@ -161,23 +254,13 @@ async function loadReservableLines(
   }));
 }
 
-/** Sellable stock rows of the lines' parts at the site, locked, with their free quantity. */
-async function lockFreeStock(
+/** Sellable stock rows of the lines' parts at the site with their free quantity; the release locked them. */
+async function readFreeStock(
   tx: Prisma.TransactionClient,
   scope: { tenantId: string; siteId: string; itemIds: string[] },
 ) {
-  const where = { ...sellableSiteStockWhere(scope), site_id: scope.siteId };
-  const found = await tx.inventoryStock.findMany({
-    where,
-    select: { id: true },
-  });
-  await lockSaleStockRows(
-    tx,
-    scope.tenantId,
-    found.map((stock) => ({ stockId: stock.id })),
-  );
-  const locked = await tx.inventoryStock.findMany({
-    where,
+  const rows = await tx.inventoryStock.findMany({
+    where: { ...sellableSiteStockWhere(scope), site_id: scope.siteId },
     select: {
       id: true,
       catalog_item_id: true,
@@ -187,7 +270,7 @@ async function lockFreeStock(
       location: { select: { code: true } },
     },
   });
-  return locked.map((stock) => ({
+  return rows.map((stock) => ({
     stockId: stock.id,
     itemId: stock.catalog_item_id,
     locationId: stock.location_id,
@@ -209,7 +292,7 @@ export async function syncOrderReservations(
   const lines = await loadReservableLines(tx, target);
   const open = lines.filter((line) => line.needed.gt(0));
   if (open.length === 0) return;
-  const stocks = await lockFreeStock(tx, {
+  const stocks = await readFreeStock(tx, {
     tenantId,
     siteId,
     itemIds: [...new Set(open.map((line) => line.catalog_item_id))],

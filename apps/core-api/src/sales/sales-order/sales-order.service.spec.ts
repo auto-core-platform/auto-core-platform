@@ -161,6 +161,7 @@ describe('SalesOrderService', () => {
       update: jest.fn(),
     },
     salesOrder: {
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       updateMany: jest.fn(),
       findFirst: jest.fn(),
@@ -194,6 +195,7 @@ describe('SalesOrderService', () => {
     $queryRaw: jest.fn(async () => [{ id: 'site-1', is_active: true }]),
     financeSettings: mockPrisma.financeSettings,
     salesOrderItemReservation: mockPrisma.salesOrderItemReservation,
+    salesOrderItem: transactionContext.salesOrderItem,
     revenueGroup: mockPrisma.revenueGroup,
     catalogItem: mockPrisma.catalogItem,
   };
@@ -555,6 +557,10 @@ describe('SalesOrderService', () => {
       site_id: 'site-1',
       items: [],
     });
+    // AUT-3363: the stock locks of the edit and of its release read the lines first.
+    transactionContext.salesOrderItem.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
     transactionContext.salesOrderItem.findMany.mockResolvedValueOnce([
       {
         id: 'item-1',
@@ -715,6 +721,7 @@ describe('SalesOrderService', () => {
       },
       ...revenueGroupDb,
       salesOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockImplementation(readLockedOrder),
         findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -786,6 +793,7 @@ describe('SalesOrderService', () => {
       },
       ...revenueGroupDb,
       salesOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockImplementation(readLockedOrder),
         findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -852,6 +860,7 @@ describe('SalesOrderService', () => {
       },
       ...revenueGroupDb,
       salesOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockImplementation(readLockedOrder),
         findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -949,6 +958,7 @@ describe('SalesOrderService', () => {
       },
       ...revenueGroupDb,
       salesOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockImplementation(readLockedOrder),
         findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -1019,6 +1029,7 @@ describe('SalesOrderService', () => {
       },
       ...revenueGroupDb,
       salesOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockImplementation(readLockedOrder),
         findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -1109,6 +1120,7 @@ describe('SalesOrderService', () => {
       },
       ...revenueGroupDb,
       salesOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockImplementation(readLockedOrder),
         findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -1194,6 +1206,7 @@ describe('SalesOrderService', () => {
         },
         ...revenueGroupDb,
         salesOrder: {
+          findMany: jest.fn().mockResolvedValue([]),
           findFirst: jest.fn().mockImplementation(readLockedOrder),
           findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),

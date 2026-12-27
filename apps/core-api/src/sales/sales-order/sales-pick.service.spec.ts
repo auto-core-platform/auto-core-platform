@@ -13,6 +13,7 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       salesOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest
           .fn()
           .mockResolvedValueOnce(openOrder)
@@ -24,6 +25,7 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
           catalog_item_id: 'cat-1',
           quantity: 3,
         }),
+        findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
@@ -41,6 +43,7 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
       {} as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      {} as never,
     );
 
     const attempt = service.pick({
@@ -69,6 +72,7 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       salesOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue({
           id: 'order-1',
           status: SalesOrderStatus.IN_PROGRESS,
@@ -97,6 +101,7 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
       {} as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      {} as never,
     );
     return { service, tx, stockMove };
   };
@@ -162,6 +167,7 @@ describe('SalesPickService.findScope (AUT-3356)', () => {
       {} as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { resolveSiteId: jest.fn().mockResolvedValue(siteId) } as never,
+      {} as never,
     );
 
   it('returns the tenant and the active site', async () => {

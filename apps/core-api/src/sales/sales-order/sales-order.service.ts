@@ -68,6 +68,7 @@ import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
 import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
 import {
+  lockOrderForStock,
   releaseOrderReservations,
   reservedQuantitiesByItem,
   syncOrderReservations,
@@ -542,6 +543,15 @@ export class SalesOrderService {
       assertSalesOrderContentEditable(current, updateDto);
       // AUT-3363: freed before the lines change (a removed line must hold nothing), taken again below.
       const resyncStock = statusChanging || replacement !== undefined;
+      if (resyncStock || isRetargeting) {
+        // All stock rows at once, with those of the articles the edit brings in.
+        await lockOrderForStock(
+          tx,
+          tenantId,
+          id,
+          replacement?.items.flatMap((item) => item.catalog_item_id ?? []),
+        );
+      }
       if (resyncStock) {
         await releaseOrderReservations(tx, tenantId, id);
       }

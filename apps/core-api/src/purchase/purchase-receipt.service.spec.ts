@@ -112,6 +112,7 @@ describe('PurchaseReceiptService', () => {
 
   const mockSalesPickService = {
     reserveReceivedInTx: jest.fn(),
+    lockForReceipt: jest.fn(),
   };
 
   const mockSiteContextService = {

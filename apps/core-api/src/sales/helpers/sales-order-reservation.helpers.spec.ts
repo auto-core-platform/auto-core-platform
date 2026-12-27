@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { jest } from '@jest/globals';
 import {
+  lockOrdersForReceipt,
   releaseOrderReservations,
   releaseReservationsForSale,
 } from './sales-order-reservation.helpers.js';
@@ -14,6 +15,20 @@ function recordingTx(calls: string[]) {
     });
   return {
     $queryRaw: record('lock', []),
+    salesOrderItem: {
+      // The receipt asks for the orders of its lines, the stock lock for the articles of the orders.
+      findMany: jest.fn(async ({ where }: { where: { id?: unknown } }) => {
+        if (where.id) {
+          calls.push('read lines of the receipt');
+          return [{ sales_order_id: 'order-2' }, { sales_order_id: 'order-1' }];
+        }
+        calls.push('read order lines');
+        return [
+          { catalog_item_id: 'part', sales_order: { site_id: 'site-1' } },
+        ];
+      }),
+    },
+    inventoryStock: { findMany: record('read stock', [{ id: 'stock-1' }]) },
     salesOrderItemReservation: {
       findMany: record('read reservations', []),
     },
@@ -21,12 +36,18 @@ function recordingTx(calls: string[]) {
 }
 
 describe('releasing a sales order reservation (AUT-3363)', () => {
-  it('locks the order before it reads the rows, also when there are none', async () => {
+  it('locks order and stock before it reads the rows, also when there are none', async () => {
     const calls: string[] = [];
 
     await releaseOrderReservations(recordingTx(calls), 'tenant-1', 'order-1');
 
-    expect(calls).toEqual(['lock', 'read reservations']);
+    expect(calls).toEqual([
+      'lock',
+      'read order lines',
+      'read stock',
+      'lock',
+      'read reservations',
+    ]);
   });
 
   it('locks the valuation of the sold articles before the release for an invoice', async () => {
@@ -50,11 +71,57 @@ describe('releasing a sales order reservation (AUT-3363)', () => {
       { lockForCostDecision },
     );
 
-    expect(calls).toEqual(['valuation', 'lock', 'read reservations']);
+    expect(calls[0]).toBe('valuation');
+    expect(calls.at(-1)).toBe('read reservations');
     expect(lockForCostDecision).toHaveBeenCalledWith(
       expect.anything(),
       'tenant-1',
       [{ siteId: 'site-1', itemId: 'part' }],
     );
+  });
+
+  it('takes order rows, then valuation, then stock for a receipt that serves customer orders', async () => {
+    const calls: string[] = [];
+    const lockForCostDecision = jest.fn(async () => {
+      calls.push('valuation');
+    });
+
+    await lockOrdersForReceipt(
+      recordingTx(calls),
+      {
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        salesOrderItemIds: ['line-2', 'line-1'],
+        receivedItemIds: ['part'],
+      },
+      { lockForCostDecision },
+    );
+
+    expect(calls).toEqual([
+      'read lines of the receipt',
+      'lock',
+      'lock',
+      'valuation',
+      'read order lines',
+      'read stock',
+      'lock',
+    ]);
+  });
+
+  it('locks nothing for a receipt without customer orders', async () => {
+    const calls: string[] = [];
+
+    await lockOrdersForReceipt(
+      recordingTx(calls),
+      {
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        salesOrderItemIds: [],
+        receivedItemIds: ['part'],
+      },
+      { lockForCostDecision: jest.fn(async () => undefined) },
+    );
+
+    expect(calls).toEqual([]);
   });
 });
