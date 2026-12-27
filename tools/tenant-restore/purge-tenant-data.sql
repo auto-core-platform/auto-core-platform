@@ -165,6 +165,7 @@ VALUES
   ('inventory_valuations'),
   ('labor_fitments'),
   ('labor_package_versions'),
+  ('labor_rate_changes'),
   ('leave_notices'),
   ('parts_price_list_items'),
   ('parts_requisition_lines'),
@@ -779,6 +780,9 @@ VALUES
   ('labor_price_group_rates', 'labor_price_groups', 'tenant_id,labor_price_group_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('labor_price_group_rates', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('labor_price_groups', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('labor_rate_changes', 'labor_categories', 'tenant_id,labor_category_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('labor_rate_changes', 'labor_operations', 'tenant_id,labor_operation_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('labor_rate_changes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('landing_demo_sign_in_grants', 'landing_demo_access_requests', 'access_request_id', 'id', 'RESTRICT', 'CASCADE'),
   ('landing_demo_sign_in_grants', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('leave_notices', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -1930,6 +1934,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."parts_price_list_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."leave_notices"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."labor_rate_changes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_package_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
