@@ -3611,6 +3611,7 @@
       "label": "Bezeichnung",
       "labelPlaceholder": "z. B. Flottennummer",
       "key": "Schlüssel",
+      "interfaces": "Für Schnittstellen",
       "keyPlaceholder": "z. B. flottennummer",
       "type": "Feldtyp",
       "options": "Auswahloptionen (eine pro Zeile)",

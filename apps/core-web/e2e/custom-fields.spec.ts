@@ -377,4 +377,49 @@ test.describe("Custom fields (AUT-1043)", () => {
     await expect(page.getByText("Anna Huber").first()).toBeVisible();
     expect(problems).toEqual([]);
   });
+
+  test("a field named Reifen (Winter) is saved without touching the collapsed key (AUT-3529, 375px)", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem("acp:ui-language", "de");
+      window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+    });
+    const problems = collectFlowProblems(page, (url) => url.includes("/api/custom-fields/"));
+    const definitions: Record<string, unknown>[] = [];
+    let posted: Record<string, unknown> | null = null;
+    await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), async (route) => {
+      if (route.request().method() !== "POST") {
+        await route.fulfill({ json: definitions });
+        return;
+      }
+      posted = route.request().postDataJSON();
+      const created = { ...posted, id: "def-new", key: "reifen_winter", archived: false, sort_order: 0, options: null };
+      definitions.push(created);
+      await route.fulfill({ status: 201, json: created });
+    });
+
+    await page.goto("/settings/custom-fields");
+    await page.getByRole("button", { name: "Eigenes Feld" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Bezeichnung").fill("Reifen (Winter)");
+    await dialog.getByLabel("Zweckbindung (Pflichtfeld)").fill("Reifenlager");
+    await expect(dialog.getByLabel("Schlüssel")).toBeHidden();
+    const summary = dialog.getByText("Für Schnittstellen");
+    await expect.poll(async () => Math.round((await summary.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Reifen (Winter)")).toBeVisible();
+    expect(posted).not.toHaveProperty("key");
+    await testInfo.attach("custom-field-special-name-saved-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    await page.getByRole("button", { name: "Eigenes Feld" }).click();
+    await dialog.getByText("Für Schnittstellen").click();
+    await expect(dialog.getByLabel("Schlüssel")).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
 });
