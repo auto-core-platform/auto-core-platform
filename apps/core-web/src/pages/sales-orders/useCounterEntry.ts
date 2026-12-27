@@ -9,6 +9,9 @@ import { EMPTY_LINE_DISCOUNT, type SalesOrderForm } from './sales-order-form'
 import { useSalesOrderLineStocks } from './sales-order-stock'
 import type { PartSearchHandle } from './use-part-search-opening'
 
+/** Part number and unit of the parts in the lines, by catalog item id. */
+export type LineParts = Record<string, { sku?: string; unit?: string | null }>
+
 /**
  * Parts going into the order lines at the counter (AUT-3383): what a pick does, the part number and stock shown
  * under its line, and the search that follows.
@@ -16,7 +19,7 @@ import type { PartSearchHandle } from './use-part-search-opening'
 export function useCounterEntry({
   form,
   append,
-  initialSkus,
+  initialParts,
   siteId,
   storedItems,
   orderId,
@@ -24,8 +27,8 @@ export function useCounterEntry({
 }: {
   form: UseFormReturn<SalesOrderForm>
   append: UseFieldArrayAppend<SalesOrderForm, 'items'>
-  /** Part numbers of stored lines, by catalog item id. */
-  initialSkus?: Record<string, string>
+  /** Parts of stored lines, by catalog item id. */
+  initialParts?: LineParts
   siteId?: string | null
   storedItems?: Record<string, SalesOrderItem>
   /** Set for a stored order: its own hold does not count as taken. */
@@ -36,15 +39,15 @@ export function useCounterEntry({
   const { t } = useTranslation('sales')
   const ownSearchRef = useRef<PartSearchHandle>(null)
   const partSearch = searchRef ?? ownSearchRef
-  const [addedSkus, setSkus] = useState<Record<string, string>>({})
-  // Stored part numbers follow the order: another person's new line brings its own.
-  const skus = { ...initialSkus, ...addedSkus }
+  const [addedParts, setParts] = useState<LineParts>({})
+  // Stored parts follow the order: another person's new line brings its own.
+  const parts = { ...initialParts, ...addedParts }
   const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, form.watch('items'), storedItems, orderId)
 
   /** Adds the part, or raises the line that already has it; returns that line. */
   const addPart = (item: InventoryItem) => {
     rememberPart(item)
-    setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
+    setParts((prev) => ({ ...prev, [item.id]: { sku: item.sku, unit: item.unit } }))
     const lines = form.getValues('items')
     const same = mergeTargetIndex(lines, item)
     if (same >= 0) {
@@ -70,5 +73,5 @@ export function useCounterEntry({
 
   const openNext = (scanned?: string) => partSearch.current?.open(scanned)
 
-  return { partSearch, addPart, openNext, skus, stocks }
+  return { partSearch, addPart, openNext, parts, stocks }
 }

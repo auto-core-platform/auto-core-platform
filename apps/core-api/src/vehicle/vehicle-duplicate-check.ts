@@ -1,7 +1,7 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { findVehicleMatchRows } from '../registration-intake/registration-intake-match.service.js';
 import { normalizeVin } from '../import/vin.validation.js';
-import { normalizePlate } from './vehicle-plate.util.js';
+import { plateSearchKey } from './vehicle-plate.util.js';
 
 export const VEHICLE_MATCH_REASONS = {
   vin: 'vin',
@@ -44,7 +44,7 @@ const CANDIDATE_LIMIT = 25;
 /**
  * Finds tenant vehicles that match the proposed vehicle by:
  * 1. Exact VIN (blocks create/update with DUPLICATE_VEHICLE) — reuses registration-intake matcher.
- * 2. Exact normalized plate (warning + candidate; plates get reassigned).
+ * 2. Same plate after folding, as in the vehicle search (warning + candidate; plates get reassigned).
  * 3. Same make + model + first_registration_date for the same owner (warning + candidate).
  */
 export async function findVehicleDuplicateCandidates(
@@ -54,14 +54,12 @@ export async function findVehicleDuplicateCandidates(
   excludeVehicleId?: string,
 ): Promise<VehicleDuplicateCandidate[]> {
   const vin = normalizeVin(probe.vin);
-  const plateNormalized = normalizePlate(probe.plate);
+  const plateKey = plateSearchKey(probe.plate);
   const [vinRows, plateRows, ownerRows] = await Promise.all([
     vin
       ? findVehicleMatchRows(prisma, tenantId, vin, null)
       : Promise.resolve([]),
-    plateNormalized
-      ? findByNormalizedPlate(prisma, tenantId, plateNormalized)
-      : Promise.resolve([]),
+    plateKey ? findByPlateKey(prisma, tenantId, plateKey) : Promise.resolve([]),
     findByOwnerMakeModelFirstReg(prisma, tenantId, probe),
   ]);
 
@@ -109,18 +107,15 @@ function toDuplicateCandidate(
   };
 }
 
-async function findByNormalizedPlate(
+async function findByPlateKey(
   prisma: PrismaService,
   tenantId: string,
-  plateNormalized: string,
+  plateKey: string,
 ): Promise<CandidateRow[]> {
   return prisma.vehicle.findMany({
     where: {
       tenant_id: tenantId,
-      OR: [
-        { plate_normalized: plateNormalized },
-        { plate: { equals: plateNormalized, mode: 'insensitive' } },
-      ],
+      plate_search_key: plateKey,
     },
     take: CANDIDATE_LIMIT,
     select: {

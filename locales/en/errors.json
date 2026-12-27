@@ -1696,6 +1696,7 @@
     "VEHICLE_LOCATION_CHANGED": "The vehicle's location or status changed. Reload and try again.",
     "VEHICLE_MAKE_REQUIRED": "Make is required.",
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": "Lowering the mileage needs a reason.",
+    "VEHICLE_MILEAGE_LOWER": "The mileage is below the last reading ({{previousMileage}} km). Please confirm.",
     "VEHICLE_MODEL_REQUIRED": "Model is required.",
     "VEHICLE_MOVE_DRAFT_HAS_TRADE_IN": "Sale {{saleNumber}} has a trade-in. Remove it first.",
     "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": "Vehicles can only be moved between sites of the same company.",

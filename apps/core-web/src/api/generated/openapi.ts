@@ -11127,6 +11127,24 @@ export interface paths {
         patch: operations["VehicleController_update"];
         trace?: never;
     };
+    "/api/vehicles/{id}/mileage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current odometer reading and earlier readings */
+        get: operations["VehicleMileageController_read"];
+        put?: never;
+        /** Record an odometer reading on the vehicle */
+        post: operations["VehicleMileageController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles/{vehicleId}/inspection-records": {
         parameters: {
             query?: never;
@@ -20843,6 +20861,17 @@ export interface components {
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };
+        VehicleMileageReadingDto: {
+            mileage: number;
+            /**
+             * Format: date-time
+             * @description Null for a value with no dated source (import, master data).
+             */
+            recordedAt: string | null;
+            /** @enum {string} */
+            source: "MANUAL" | "ORDER" | "LOANER" | "VEHICLE";
+            orderNumber: string | null;
+        };
         /** @enum {string} */
         PickerlDueStatus: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
         PickerlWarningDto: {
@@ -21008,6 +21037,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25762,6 +25793,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25856,6 +25889,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25938,6 +25973,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -32498,6 +32535,16 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+        };
+        VehicleMileageResponseDto: {
+            current: components["schemas"]["VehicleMileageReadingDto"] | null;
+            /** @description Dated readings, newest first (at most 50). */
+            history: components["schemas"]["VehicleMileageReadingDto"][];
+        };
+        RecordVehicleMileageDto: {
+            mileage: number;
+            /** @description Confirms a reading below the one on the vehicle. */
+            confirmLower?: boolean;
         };
         /** @enum {string} */
         VehicleInspectionType: "PICKERL_57A";
@@ -60086,6 +60133,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleMileageController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMileageResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleMileageController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVehicleMileageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMileageResponseDto"];
                 };
             };
         };

@@ -111,7 +111,7 @@ describe('two people in one sales order (AUT-3355)', () => {
       items: [{ id: 'l1' }, { id: 'n1', description: 'BMW Filter', unit_price: 12 }],
     })
     expect(screen.queryByTestId('sales-order-conflict')).not.toBeInTheDocument()
-    expect(document.querySelectorAll('input[id$="-description"]')).toHaveLength(2)
+    expect(document.querySelectorAll('textarea[id$="-description"]')).toHaveLength(2)
   })
 
   it('WHEN the other lines are merged in THEN no save starts and the rejection is reported once (AUT-3353)', async () => {

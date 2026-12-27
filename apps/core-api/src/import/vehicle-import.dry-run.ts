@@ -1,4 +1,7 @@
-import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import {
+  normalizePlate,
+  plateSearchKey,
+} from '../vehicle/vehicle-plate.util.js';
 import {
   CustomFieldEntity,
   ImportEntityType,
@@ -67,7 +70,13 @@ async function loadVehicleMatchContext(
     const plate = normalizePlate(vehicle.plate);
     if (plate) {
       vehicleByPlate.set(plate, vehicle.id);
-      plateHolders.set(plate, [...(plateHolders.get(plate) ?? []), vehicle.id]);
+    }
+    const plateKey = plateSearchKey(vehicle.plate);
+    if (plateKey) {
+      plateHolders.set(plateKey, [
+        ...(plateHolders.get(plateKey) ?? []),
+        vehicle.id,
+      ]);
     }
   }
 
