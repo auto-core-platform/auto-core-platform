@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -115,10 +115,41 @@ describe('PurchaseBillForm date plausibility (AUT-3267)', () => {
     expect(screen.getByText(texts.invoiceDateOutOfRange)).toHaveAttribute('role', 'alert')
     expect(screen.getByLabelText(texts.invoiceDate)).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText(deCommon.documentSave.invalid)).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { name: deFinance.actions.postBill })[0])
+    // The header button only opens the confirmation; posting starts from the button inside it.
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.postBill }))
+    const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: deFinance.actions.postBill })
+    await waitFor(() => expect(confirm).toBeEnabled())
+    fireEvent.click(confirm)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(texts.invoiceDateOutOfRange))
     await new Promise((resolve) => setTimeout(resolve, 1000))
     expect(update).not.toHaveBeenCalled()
     expect(post).not.toHaveBeenCalled()
+  })
+
+  it('WHEN a new bill has an impossible date THEN creating the draft is refused', async () => {
+    const create = vi.fn()
+    asMock(purchaseApi.useCreatePurchaseInvoice).mockReturnValue({ mutateAsync: create })
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <PurchaseBillForm initialVendorId="vendor-1" onSuccess={vi.fn()} onCancel={vi.fn()} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.change(document.getElementById('vendorInvoiceNumber')!, { target: { value: 'RE-3267' } })
+    const search = screen.getByPlaceholderText(texts.searchPartsPlaceholder)
+    fireEvent.change(search, { target: { value: 'Fracht' } })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    fireEvent.keyDown(search, { key: 'Enter' })
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), {
+      target: { value: '10' },
+    })
+    typeBillDate(new Date(1926, 11, 1))
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(texts.invoiceDateOutOfRange))
+    expect(create).not.toHaveBeenCalled()
   })
 
   it('WHEN the due date is more than 2 years after the bill date THEN a hint shows', () => {

@@ -15,7 +15,7 @@ const COPY = { de: { common: deCommon, finance: deFinance }, en: { common: enCom
 
 async function openDraft(page: Page, locale: 'de' | 'en') {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
-  // Fixed past invoice date and far due date: neither is compared with today.
+  // Fixed dates. The bill date has to stay within 5 years of today (AUT-3267), so move it before 2031.
   const bill = createMockPurchaseBill({
     id: BILL_ID,
     vendor_invoice_number: 'RE-3256',
@@ -129,7 +129,8 @@ test.describe('Purchase bill date entry (AUT-3256)', () => {
     await expect.poll(() => patches.at(-1)?.invoiceDate).toBe(format(ahead, 'yyyy-MM-dd'))
     expect(patches.map((patch) => patch.invoiceDate)).not.toContain('1926-12-01')
     expect(problems).toEqual([])
-    await dateInput.scrollIntoViewIfNeeded()
+    // Centred, so the bottom navigation does not cover the hint.
+    await page.getByText(texts.invoiceDateInFuture).evaluate((hint) => hint.scrollIntoView({ block: 'center' }))
     await shot(page, testInfo, 'aut3267-bill-date-future-hint-de-375')
   })
 })
