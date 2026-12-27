@@ -1301,7 +1301,9 @@
         }
       },
       "receiptDeliveryNotes": "Lieferschein {{numbers}}",
-      "receiptPriceEstimated": "Preis geschätzt – laut Rechnung eingeben"
+      "receiptPriceEstimated": "Preis geschätzt – laut Rechnung eingeben",
+      "createAndPost": "Anlegen und buchen",
+      "postAndNext": "Buchen und nächste"
     },
     "payment": {
       "title": "Zahlung erfassen",

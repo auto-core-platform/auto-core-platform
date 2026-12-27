@@ -199,6 +199,12 @@ export function createPurchaseBillFormActions(t: TFunction<'finance'>) {
       FilePlus,
       (access) => can(access, 'purchase.invoice.create'),
     ),
+    createAndPost: createFormAction(
+      ENTITY_ACTION_IDS.purchaseBillCreateAndPost,
+      t('purchaseBills.form.createAndPost'),
+      FilePlus,
+      (access) => can(access, 'purchase.invoice.create') && can(access, 'purchase.invoice.post'),
+    ),
     addLine: createFormAction(
       ENTITY_ACTION_IDS.purchaseBillAddLine,
       t('purchaseOrders.detail.addButton'),

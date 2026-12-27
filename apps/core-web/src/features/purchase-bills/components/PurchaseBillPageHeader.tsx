@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ArrowLeft, CircleDollarSign, Package, ReceiptText } from 'lucide-react'
@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { usePurchaseBillCreateDraftAction, usePurchaseBillPostAction } from '../hooks/usePurchaseBillFormActions'
+import { useBillSubmitShortcut, usePostDialogState } from '../hooks/useBillKeyboardFlow'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatCurrency } from '@/lib/utils'
 import { PurchaseBillDraftMenu } from './PurchaseBillDraftMenu'
@@ -34,10 +35,11 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
   const postBlockedReason = blocked.post
 
   const postReasonRef = disabledReasonDescribedBy('post-bill-disabled-reason', postBlockedReason)
-  const [postOpen, setPostOpen] = useState(false)
   const canPost = !isPostLocked && !postBlockedReason
+  const [postOpen, setPostOpen] = usePostDialogState(isEdit && canPost)
   const createDraft = usePurchaseBillCreateDraftAction(form)
   const post = usePurchaseBillPostAction(form, () => setPostOpen(true), canPost)
+  useBillSubmitShortcut({ isEdit, canPost, createDraft, post })
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">

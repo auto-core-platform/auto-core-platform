@@ -5,6 +5,7 @@ import { hasMinusSign } from '../bill-line-signs'
 import type { BillLine } from '../types'
 import { PurchaseBillAmountError } from './PurchaseBillAmountError'
 import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
+import { returnToSearchOnEnter, unitCostInputId } from '../hooks/useBillKeyboardFlow'
 
 /** Unit cost of a bill line, typed like on the paper bill ("2.500" is 2500). */
 export function PurchaseBillUnitCostInput({
@@ -22,6 +23,8 @@ export function PurchaseBillUnitCostInput({
   return (
     <>
       <Input
+        id={unitCostInputId(line.tempId)}
+        onKeyDown={returnToSearchOnEnter}
         type="text"
         inputMode="decimal"
         value={unitCostInputValue(line)}

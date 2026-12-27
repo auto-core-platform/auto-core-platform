@@ -1301,7 +1301,9 @@
         }
       },
       "receiptDeliveryNotes": "Delivery note {{numbers}}",
-      "receiptPriceEstimated": "Estimated price – enter the billed one"
+      "receiptPriceEstimated": "Estimated price – enter the billed one",
+      "createAndPost": "Create and post",
+      "postAndNext": "Post and next"
     },
     "payment": {
       "title": "Record payment",

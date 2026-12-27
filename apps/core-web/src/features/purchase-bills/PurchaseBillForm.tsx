@@ -9,11 +9,13 @@ import { PurchaseBillLineItemEditor } from './components/PurchaseBillLineItemEdi
 import { PurchaseBillPageHeader } from './components/PurchaseBillPageHeader'
 import { PurchaseBillReceiptPicker } from './components/PurchaseBillReceiptPicker'
 import { PurchaseBillSimilarDialog } from './components/PurchaseBillSimilar'
+import { useInitialBillFocus } from './hooks/useBillKeyboardFlow'
 import { usePurchaseBillForm } from './hooks/usePurchaseBillForm'
 import type { PurchaseBillFormProps } from './hooks/usePurchaseBillForm'
 
 export function PurchaseBillForm(props: PurchaseBillFormProps) {
   const form = usePurchaseBillForm(props)
+  useInitialBillFocus(form.isEdit, form.vendorId)
   useEffect(() => () => setLegalEntityChoice(''), [])
 
   return (

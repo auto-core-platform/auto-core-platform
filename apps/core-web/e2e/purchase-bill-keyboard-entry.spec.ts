@@ -89,3 +89,108 @@ test.describe('Purchase bill keyboard quick entry (AUT-2344)', () => {
     await expect(page.locator('input[value="Fracht"]')).toBeVisible()
   })
 })
+
+/** AUT-3261: a stack of bills without the mouse. Every bill is a draft once created and posted once booked. */
+async function mockBillStack(page: Page) {
+  const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
+  const bills = new Map<string, ReturnType<typeof createMockPurchaseBill>>()
+  const posted: string[] = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
+    route.fulfill(json(createMockListResponse([vendor]))),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill(json(vendor)))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), (route) =>
+    route.fulfill(json([])),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+    route.fulfill(json(createMockListResponse([]))),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/duplicate-check'), (route) =>
+    route.fulfill(json({ duplicate: null, similar: null })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) => {
+    const sent = route.request().postDataJSON() as { vendorInvoiceNumber: string; invoiceDate: string }
+    const id = `bill-stack-${bills.size + 1}`
+    const bill = createMockPurchaseBill({
+      id,
+      vendor,
+      vendor_invoice_number: sent.vendorInvoiceNumber,
+      invoice_date: sent.invoiceDate,
+      status: 'DRAFT',
+      total_amount: '120.00',
+      lines: [{ id: `${id}-line`, purchase_invoice_id: id, purchase_order_item_id: null, description: 'Fracht', quantity: '1', unit_price: '100', tax_rate: '20', line_total: '100' }],
+    })
+    bills.set(id, bill)
+    for (const path of ['', '/post']) {
+      void page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${id}${path}`), (request) => {
+        if (path === '/post') {
+          posted.push(sent.vendorInvoiceNumber)
+          bills.set(id, { ...bill, status: 'POSTED' })
+        }
+        return request.fulfill(json(bills.get(id)))
+      })
+    }
+    return route.fulfill(json(bill))
+  })
+  return { posted }
+}
+
+test.describe('Purchase bill stack by keyboard (AUT-3261)', () => {
+  test('DE: WHEN two bills are booked without the mouse THEN each needs at most 20 keys besides content', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
+    const { posted } = await mockBillStack(page)
+    await new AutoCorePage(page, deFinance.purchaseBills.form.logNewTitle).navigate('/purchase-bills/new')
+
+    let keys = 0
+    const press = async (key: string) => {
+      keys += 1
+      await page.keyboard.press(key)
+    }
+    const type = (text: string) => page.keyboard.type(text)
+    const vendorField = page.locator('#vendor-combobox')
+    const search = page.locator('#bill-item-search')
+
+    for (const [index, number] of ['RE-3261-1', 'RE-3261-2'].entries()) {
+      keys = 0
+      await expect(vendorField).toBeFocused()
+      await press('Enter')
+      await expect(page.getByRole('option', { name: 'Teile Beispiel GmbH' })).toBeVisible()
+      await type('Teile')
+      await press('Enter')
+      await expect(vendorField).toBeFocused()
+      await press('Tab')
+      await type(number)
+      // Invoice date, due date (each with its calendar button), then the document total.
+      for (let step = 0; step < 5; step += 1) await press('Tab')
+      await expect(page.locator('#documentTotal')).toBeFocused()
+      await type('120')
+      for (let step = 0; step < 6 && !(await search.evaluate((el) => el === document.activeElement)); step += 1) {
+        await press('Tab')
+      }
+      await expect(search).toBeFocused()
+      await type('Fracht')
+      await expect(page.getByRole('option')).toBeVisible()
+      await press('Enter')
+      const unitCost = page.getByRole('textbox', { name: deFinance.columns.unitCost })
+      await expect(unitCost).toBeFocused()
+      await type('100')
+      await press('Enter')
+      await expect(search).toBeFocused()
+      await press('Control+Enter')
+      const next = page.getByRole('button', { name: deFinance.purchaseBills.form.postAndNext })
+      await expect(next).toBeEnabled()
+      if (index === 0) await shot(page, testInfo, 'bill-stack-post-and-next-de-1280')
+      await press('Tab')
+      await press('Tab')
+      await expect(next).toBeFocused()
+      await press('Enter')
+      expect(keys).toBeLessThanOrEqual(20)
+      await expect(page).toHaveURL(/\/purchase-bills\/new$/)
+    }
+
+    await expect(vendorField).toBeFocused()
+    expect(posted).toEqual(['RE-3261-1', 'RE-3261-2'])
+    expect(errors.failedResponses).toEqual([])
+    expect(errors.consoleErrors).toEqual([])
+  })
+})
