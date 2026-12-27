@@ -11,6 +11,7 @@ import {
   CalendarRange,
   Car,
   CarFront,
+  Calculator,
   ChartBar,
   ChartColumn,
   CircleDot,
@@ -370,6 +371,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: Package,
         isVisible: (context) => hasPermission(context, 'stock.read'),
         isActive: prefixMatch('/inventory'),
+      },
+      {
+        id: 'inventory-value',
+        labelKey: 'modules.inventoryValue',
+        to: APP_ROUTE_PATHS.inventoryValue,
+        icon: Calculator,
+        isVisible: (context) => hasPermission(context, 'stock.valuation.read'),
+        isActive: prefixMatch('/inventory-value'),
       },
       {
         id: 'inventory-counts',

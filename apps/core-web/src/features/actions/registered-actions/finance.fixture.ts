@@ -21,6 +21,7 @@ import {
 } from '../credit-note-row-actions'
 import { createInvoiceSettlementActions, createRegisterPaymentActions } from '../invoice-settlement-actions'
 import { createCashBookActions, createCashBookRowActions } from '../cash-book-actions'
+import { createClosingActions } from '../cash-closing-actions'
 import {
   createLegacyOpenItemsCloseAction,
   createLegacyOpenItemsExportAction,
@@ -53,6 +54,7 @@ export const registeredFinanceActions = () => [
   ...Object.values(createRegisterPaymentActions(t)),
   ...Object.values(createCashBookActions(t)),
   ...Object.values(createCashBookRowActions(t)),
+  ...Object.values(createClosingActions(t)),
   createLegacyOpenItemsCloseAction(t),
   createLegacyOpenItemsExportAction(t),
   createPaymentJournalExportAction(t),

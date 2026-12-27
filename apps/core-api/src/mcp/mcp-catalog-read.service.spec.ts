@@ -678,6 +678,7 @@ function buildTables() {
 
 function createService(
   overrides: {
+    role?: string;
     siteId?: string | null;
     tables?: ReturnType<typeof buildTables>;
   } = {},
@@ -700,6 +701,7 @@ function createService(
   };
   const tenantContext = {
     getTenantId: jest.fn(async () => TENANT_A),
+    getAuthenticatedUser: jest.fn(() => ({ role: overrides.role ?? 'OWNER' })),
   } as unknown as TenantContextService;
   const siteContext = {
     findSiteId: jest.fn(async () =>
@@ -1020,6 +1022,20 @@ describe('McpCatalogReadService', () => {
   });
 
   describe('get_catalog_item', () => {
+    it('blanks every purchase price for a sales member (AUT-3137)', async () => {
+      const { service } = createService({ role: 'SALES' });
+
+      const detail = await service.getCatalogItem({ id: ids.brake1 });
+
+      expect(detail.price_net).toBe('12.50');
+      expect(detail.cost_price).toBeNull();
+      expect(detail.default_vendor?.last_cost).toBeNull();
+      expect(detail.price_history).toHaveLength(5);
+      for (const row of detail.price_history) {
+        expect([row.old_cost, row.new_cost]).toEqual([null, null]);
+      }
+    });
+
     it('returns details with the tax class, brand, supplier numbers, and EUR cost and price', async () => {
       const { service } = createService();
 

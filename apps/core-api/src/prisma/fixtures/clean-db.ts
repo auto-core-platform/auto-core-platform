@@ -981,6 +981,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inspectionTemplate.deleteMany(),
   },
   {
+    table: 'workshop_safety_defects',
+    clean: (p) => p.workshopSafetyDefect.deleteMany(),
+  },
+  {
     table: 'workshop_voice_note_drafts',
     clean: (p) => p.workshopVoiceNoteDraft.deleteMany(),
   },

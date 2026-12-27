@@ -103,6 +103,7 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
   afterAll(async () => {
     await deleteAuditLogsForTest(prisma);
     await prisma.invoice.deleteMany();
+    await prisma.workshopSafetyDefect.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
     await prisma.vehicle.deleteMany();
@@ -434,5 +435,93 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     } finally {
       await cleanupTestTenantGraph(basePrisma, other.tenantId);
     }
+  });
+
+  async function addSafetyDefect(orderId: string) {
+    const task = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        title: 'Fahrwerk prüfen',
+      },
+    });
+    await prisma.workshopSafetyDefect.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        workshop_task_id: task.id,
+        proposal_id: randomUUID(),
+        finding_text: 'Traggelenk links ausgeschlagen',
+        reported_by_employee_id: randomUUID(),
+      },
+    });
+    return task.id;
+  }
+
+  async function openDefects(orderId: string) {
+    const detail = await api()
+      .get(`/api/workshop/orders/${orderId}`)
+      .set(auth())
+      .expect(200);
+    return detail.body.openSafetyDefects as { customer_informed: unknown }[];
+  }
+
+  it('asks "customer informed?" before handing over an order with a safety defect (AUT-3197)', async () => {
+    const orderId = await createOrder('COMPLETED');
+    await addSafetyDefect(orderId);
+    const handover = (body?: object) =>
+      api()
+        .post(`/api/workshop/orders/${orderId}/handover`)
+        .set(auth())
+        .send(body);
+    expect(await openDefects(orderId)).toHaveLength(1);
+    const list = await api()
+      .get('/api/workshop/orders?pageSize=100')
+      .set(auth())
+      .expect(200);
+    expect(
+      list.body.data.find((row: { id: string }) => row.id === orderId)
+        .openSafetyDefects,
+    ).toHaveLength(1);
+
+    const refused = await handover().expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED');
+    await handover({
+      safetyDefectAnswer: { customerInformed: true },
+    }).expect(422);
+    await handover({
+      safetyDefectAnswer: {
+        customerInformed: true,
+        informedName: 'Max Muster',
+      },
+    }).expect(200);
+
+    expect(await openDefects(orderId)).toHaveLength(0);
+    const stored = await prisma.workshopSafetyDefect.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_order_id: orderId },
+    });
+    expect(stored.informed_name).toBe('Max Muster');
+    expect(stored.answered_at).toBeInstanceOf(Date);
+    expect(stored.answered_by_user_id).toBeTruthy();
+  });
+
+  it('asks before the last task completes the order and keeps a "no" open (AUT-3197)', async () => {
+    const orderId = await createOrder('IN_PROGRESS');
+    const taskId = await addSafetyDefect(orderId);
+    const finish = (body: object) =>
+      api()
+        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+        .set(auth())
+        .send({ status: 'DONE', ...body });
+
+    const refused = await finish({}).expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED');
+    await finish({
+      safetyDefectAnswer: { customerInformed: false },
+    }).expect(200);
+
+    expect(await openDefects(orderId)).toEqual([
+      expect.objectContaining({ customer_informed: false }),
+    ]);
   });
 });

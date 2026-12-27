@@ -5,9 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, type CashApproval } from '@prisma/client';
-import { resolveCountryPack } from '../common/country-pack/country-pack.registry.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CashActorService } from './cash-actor.service.js';
+import { businessDay } from './cash-day.js';
 import { loadCashLimits } from './cash-register-limits.js';
 import { CASH_REGISTER_ERROR_CODES } from './cash-register.errors.js';
 import type {
@@ -28,16 +28,6 @@ function toDto(approval: CashApproval): CashApprovalDto {
     confirmedByName: approval.confirmed_by_name,
     confirmedAt: approval.confirmed_at?.toISOString() ?? null,
   };
-}
-
-/** The calendar day of an instant where the register stands. */
-function businessDay(instant: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(instant);
 }
 
 /**
@@ -102,12 +92,12 @@ export class CashAuthorizationService {
     if (!movement) {
       throw new NotFoundException('Cash movement not found');
     }
-    const { timeZone } = resolveCountryPack(actor.register.country);
+    const { country } = actor.register;
     const ownToday =
       movement.user_id === actor.userId &&
       movement.closing_id === null &&
-      businessDay(movement.started_at, timeZone) ===
-        businessDay(new Date(), timeZone);
+      businessDay(movement.started_at, country) ===
+        businessDay(new Date(), country);
     if (!actor.unlimited && !ownToday) {
       throw new ForbiddenException({
         code: CASH_REGISTER_ERROR_CODES.CORRECTION_NOT_ALLOWED,

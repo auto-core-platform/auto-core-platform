@@ -112,6 +112,7 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
 /** Stock only: the turnover figures (header + one row), a blank line, then one row per slow mover. */
 export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: ReportsTranslate): string {
   const turnover = report.parts_turnover
+  if (!turnover) return ''
   const turnoverBlock = [
     [
       t('workshopKpi.csv.headers.issuedCostEur'),
@@ -216,7 +217,7 @@ function useKpiCsvExport(report: WorkshopKpiReport | undefined, metric: KpiMatri
   return { exportWork, exportStock }
 }
 
-function KpiExportMenu({ disabled, onExportWork, onExportStock }: { disabled: boolean; onExportWork: () => void; onExportStock: () => void }) {
+function KpiExportMenu({ disabled, showStock, onExportWork, onExportStock }: { disabled: boolean; showStock: boolean; onExportWork: () => void; onExportStock: () => void }) {
   const { t } = useTranslation('reports')
   const actions = createWorkshopKpiExportActions(t)
   return (
@@ -231,9 +232,11 @@ function KpiExportMenu({ disabled, onExportWork, onExportStock }: { disabled: bo
         <DropdownMenuItem className="min-h-11" data-action-id={actions.exportWork.id} onSelect={onExportWork}>
           {t('workshopKpi.exportWork')}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11" data-action-id={actions.exportStock.id} onSelect={onExportStock}>
-          {t('workshopKpi.exportStock')}
-        </DropdownMenuItem>
+        {showStock ? (
+          <DropdownMenuItem className="min-h-11" data-action-id={actions.exportStock.id} onSelect={onExportStock}>
+            {t('workshopKpi.exportStock')}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -253,6 +256,7 @@ export default function WorkshopKpiReportsPage() {
   const missingValue = t('common:placeholders.missing')
   const siteCode = sites.find((site) => site.id === selectedSiteId)?.code ?? ''
   const { exportWork, exportStock } = useKpiCsvExport(report.data, matrixMetric, siteCode)
+  const showStockValues = can(useAccess(), 'stock.cost.read')
 
   return (
     <KpiTargetsProvider siteId={selectedSiteId}>
@@ -261,7 +265,7 @@ export default function WorkshopKpiReportsPage() {
         className="mb-0"
         title={t('workshopKpi.pageTitle')}
         actions={
-          <KpiExportMenu disabled={!report.data} onExportWork={exportWork} onExportStock={exportStock} />
+          <KpiExportMenu disabled={!report.data} showStock={showStockValues} onExportWork={exportWork} onExportStock={exportStock} />
         }
       />
       <KpiFilters
@@ -306,7 +310,7 @@ export default function WorkshopKpiReportsPage() {
       />
       <ThroughputCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
       <UnbilledWorkCard report={report.data} missing={missingValue} showLink={state.isActiveSite} />
-      <PartsTurnoverCard report={report.data} missing={missingValue} />
+      {showStockValues && <PartsTurnoverCard report={report.data} missing={missingValue} />}
     </div>
     </KpiTargetsProvider>
   )
