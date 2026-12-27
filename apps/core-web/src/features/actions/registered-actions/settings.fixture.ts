@@ -10,6 +10,7 @@ import {
   createAutosignPrivacyPageActions,
   createAutosignPrivacyVersionActions,
 } from '../autosign-privacy-actions'
+import { createReplaceFooterAction } from '../document-branding-actions'
 import { createEInvoiceActivationAction, createEInvoiceDocumentActions } from '../e-invoice-actions'
 import { createFinancePeriodUnlockAction } from '../finance-period-unlock-actions'
 import { createImportJobRowActions } from '../import-job-row-actions'
@@ -31,6 +32,7 @@ export const registeredSettingsActions = () => [
   ...Object.values(createEInvoiceDocumentActions(((key: string) => key) as TFunction<'common'>, 'credit-notes')),
   createFinancePeriodUnlockAction(tSettings),
   createAccountingExportWithdrawAction(tSettings),
+  createReplaceFooterAction(tSettings),
   ...createImportJobRowActions(tSettings),
   ...Object.values(createPlatformTenantMemberActions(tPlatform)),
   ...createWorkshopHolidayRowActions(tSettings),

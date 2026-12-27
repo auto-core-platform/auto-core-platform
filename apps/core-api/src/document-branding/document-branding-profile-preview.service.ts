@@ -16,6 +16,7 @@ import {
   createDocumentBrandPreview,
   type DocumentBrandSample,
 } from './document-branding-preview.js';
+import { printedFooterText } from './printed-footer-text.js';
 import { validateDocumentBrandTheme } from './theme-v1.js';
 
 const MAX_PREVIEW_REQUEST_BYTES = 16 * 1024;
@@ -60,6 +61,12 @@ export class DocumentBrandingProfilePreviewService {
       sample,
       tenantId,
       logoPng,
+      await printedFooterText(
+        this.prisma,
+        tenantId,
+        legalEntityId,
+        validatedTheme.footerText,
+      ),
     );
     const pdfBase64 = (
       await this.renderer.render({ tenantId, ...document })

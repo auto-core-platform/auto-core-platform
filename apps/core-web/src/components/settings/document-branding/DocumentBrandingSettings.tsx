@@ -13,10 +13,7 @@ import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/error-utils";
 import { BrandingActionBar } from "./BrandingActionBar";
 import { BrandingPreview } from "./BrandingPreview";
-import {
-  outdatedFooterValues,
-  useReplacedSellerValues,
-} from "./footer-staleness";
+import { OutdatedFooterNotice } from "./OutdatedFooterNotice";
 import { uploadMaxMiB, uploadTypeLabels } from "./letterhead-source-messages";
 import { LetterheadImport } from "./LetterheadImport";
 import { LetterheadSourceAsset } from "./LetterheadSourceAsset";
@@ -25,6 +22,7 @@ import { ThemeFields } from "./ThemeFields";
 import { useBrandingActions } from "./use-branding-actions";
 import { useBrandingDraft } from "./use-branding-draft";
 import { useBrandingPreview } from "./use-branding-preview";
+import { useReloadAfterFooterUpdate } from "./use-reload-after-footer-update";
 import { useLogoUpload } from "./use-logo-upload";
 
 /** The draft's letterhead source once it is validated: only then can suggestions be extracted from it. */
@@ -40,28 +38,6 @@ function useExtractionSourceId(
   return profile?.draftSourceAsset?.state === "READY"
     ? profile.draftSourceAssetId
     : null;
-}
-
-function StaleFooterNotice() {
-  const { t } = useTranslation("settings");
-  return (
-    <div
-      role="status"
-      data-testid="brand-footer-stale-hint"
-      className="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning"
-    >
-      <span>{t("documentBranding.footerStale.message")}</span>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="min-h-11"
-        onClick={() => document.getElementById("brand-footer-text")?.focus()}
-      >
-        {t("documentBranding.footerStale.action")}
-      </Button>
-    </div>
-  );
 }
 
 function RevisionConflictNotice({
@@ -144,7 +120,7 @@ export function DocumentBrandingSettings({
   const logoUpload = useLogoUpload(entity.id, uploads, updateTheme);
   const actions = useBrandingActions(entity.id, draft, preview.resetPreview);
   const extractionSourceId = useExtractionSourceId(entity.id, profile);
-  const replacedSellerValues = useReplacedSellerValues(entity);
+  useReloadAfterFooterUpdate(entity.id, recovery.reloadLatestBranding);
 
   if (isLoading)
     return (
@@ -169,8 +145,6 @@ export function DocumentBrandingSettings({
   const themeEditingDisabled = !entity.is_active || recovery.reapplyingConflict;
   const extractionAvailable = Boolean(profile?.capabilities.extractionAvailable);
   const hasStoredDraft = Boolean(profile?.draftTheme);
-  const footerIsStale =
-    outdatedFooterValues(theme.footerText, replacedSellerValues, entity).length > 0;
   const canConfirm =
     entity.is_active &&
     !themeState.isStoringDraft &&
@@ -247,7 +221,13 @@ export function DocumentBrandingSettings({
           decorativeTextMaxCodePoints={draft.decorativeTextMaxCodePoints}
           disabled={themeEditingDisabled}
           onChange={updateTheme}
-          footerNotice={footerIsStale ? <StaleFooterNotice /> : null}
+          footerNotice={
+            <OutdatedFooterNotice
+              entity={entity}
+              disabled={saveStatus === "saving"}
+              onAdjust={() => document.getElementById("brand-footer-text")?.focus()}
+            />
+          }
         />
       </div>
 

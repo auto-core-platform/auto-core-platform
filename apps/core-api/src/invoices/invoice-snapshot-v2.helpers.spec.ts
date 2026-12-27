@@ -1,3 +1,4 @@
+import { DEFAULT_DOCUMENT_BRAND_THEME } from '../document-branding/theme-v1.js';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   collectCustomerMissingFields,
@@ -338,6 +339,50 @@ describe('invoice-snapshot-v2.helpers', () => {
           active_logo_asset_id: true,
         },
       });
+    });
+
+    it('fills footer placeholders from the legal entity and freezes the result', async () => {
+      const entity = {
+        name: 'Example GmbH',
+        address_street: 'Neue Straße 5',
+        address_line2: null,
+        address_zip: '4020',
+        address_city: 'Linz',
+        vat_id: 'ATU12345678',
+      };
+      const tx = {
+        documentBrandProfile: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'profile-1',
+            active_revision: 1,
+            active_logo_asset_id: null,
+            active_theme: {
+              ...DEFAULT_DOCUMENT_BRAND_THEME,
+              footerText: '{firma} · {anschrift} · UID {uid}',
+            },
+          }),
+        },
+        legalEntity: {
+          findFirstOrThrow: jest.fn().mockImplementation(() => ({ ...entity })),
+        },
+      };
+
+      const issued = await resolveBrandingSnapshot(
+        tx as never,
+        'tenant-1',
+        'le-1',
+        new Date(),
+      );
+      entity.address_street = 'Spätere Gasse 1';
+
+      expect(issued.tokens.footer_text).toBe(
+        'Example GmbH · Neue Straße 5, 4020 Linz · UID ATU12345678',
+      );
+      expect(tx.legalEntity.findFirstOrThrow).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'le-1', tenant_id: 'tenant-1' },
+        }),
+      );
     });
 
     it('resolves custom branding with ready logo asset', async () => {

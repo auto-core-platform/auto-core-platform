@@ -87,6 +87,10 @@ export const documentBrandingKeys = {
   all: ["document-branding"] as const,
   profile: (legalEntityId: string) =>
     [...documentBrandingKeys.all, "profile", legalEntityId] as const,
+  footerStatuses: (legalEntityId: string) =>
+    [...documentBrandingKeys.all, "footer-status", legalEntityId] as const,
+  footerUpdate: (legalEntityId: string) =>
+    [...documentBrandingKeys.all, "footer-update", legalEntityId] as const,
   asset: (legalEntityId: string, assetId: string) =>
     [...documentBrandingKeys.all, "asset", legalEntityId, assetId] as const,
   extraction: (legalEntityId: string, extractionId: string) =>
@@ -107,6 +111,51 @@ export function useDocumentBrandProfile(legalEntityId: string | null) {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * Whether the printed or drafted footer still holds seller values the legal entity has replaced.
+ * `sellerVersion` changes with the entity's footer values, so an address change asks again.
+ */
+export function useDocumentBrandFooterStatus(
+  legalEntityId: string,
+  sellerVersion: string,
+) {
+  return useQuery<{ outdated: boolean }>({
+    queryKey: [...documentBrandingKeys.footerStatuses(legalEntityId), sellerVersion],
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/legal-entities/${legalEntityId}/document-branding/footer-status`,
+      );
+      if (!response.ok) {
+        await throwHttpError(response, "Failed to check the footer text");
+      }
+      return response.json() as Promise<{ outdated: boolean }>;
+    },
+  });
+}
+
+export function useUpdateDocumentBrandFooter(legalEntityId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: documentBrandingKeys.footerUpdate(legalEntityId),
+    mutationFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/legal-entities/${legalEntityId}/document-branding/footer-update`,
+        { method: "POST" },
+      );
+      if (!response.ok) {
+        await throwHttpError(response, "Failed to update the footer text");
+      }
+      return response.json() as Promise<DocumentBrandProfile>;
+    },
+    onSuccess: async (profile) => {
+      queryClient.setQueryData(documentBrandingKeys.profile(legalEntityId), profile);
+      await queryClient.invalidateQueries({
+        queryKey: documentBrandingKeys.footerStatuses(legalEntityId),
+      });
+    },
   });
 }
 
@@ -140,6 +189,9 @@ export function useSaveDocumentBrandDraft() {
         documentBrandingKeys.profile(payload.legalEntityId),
         profile,
       );
+      void queryClient.invalidateQueries({
+        queryKey: documentBrandingKeys.footerStatuses(payload.legalEntityId),
+      });
     },
   });
 }
@@ -173,6 +225,9 @@ export function useConfirmDocumentBranding(action: "confirm" | "reset") {
         documentBrandingKeys.profile(payload.legalEntityId),
         profile,
       );
+      void queryClient.invalidateQueries({
+        queryKey: documentBrandingKeys.footerStatuses(payload.legalEntityId),
+      });
     },
   });
 }
@@ -205,6 +260,9 @@ function useDeleteDocumentBrandDraftResource(
         documentBrandingKeys.profile(payload.legalEntityId),
         profile,
       );
+      void queryClient.invalidateQueries({
+        queryKey: documentBrandingKeys.footerStatuses(payload.legalEntityId),
+      });
     },
   });
 }
@@ -335,6 +393,9 @@ export function useAttachDocumentBrandDraftSource() {
         documentBrandingKeys.profile(payload.legalEntityId),
         profile,
       );
+      void queryClient.invalidateQueries({
+        queryKey: documentBrandingKeys.footerStatuses(payload.legalEntityId),
+      });
     },
   });
 }

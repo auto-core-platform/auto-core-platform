@@ -8693,6 +8693,70 @@
         ]
       }
     },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+      "get": {
+        "operationId": "DocumentBrandingController_getFooterStatus",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandFooterStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the footer text still holds former seller values",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+      "post": {
+        "operationId": "DocumentBrandingController_updateFooter",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace former seller values in the footer text with current ones",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
     "/api/legal-entities/{legalEntityId}/document-branding": {
       "get": {
         "operationId": "DocumentBrandingController_getProfile",
@@ -65721,6 +65785,17 @@
             "description": "AUT-4588: owner and admin issue without the payer numbers, with this reason."
           }
         }
+      },
+      "DocumentBrandFooterStatusDto": {
+        "type": "object",
+        "properties": {
+          "outdated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outdated"
+        ]
       },
       "DocumentBrandThemeResponseDto": {
         "type": "object",

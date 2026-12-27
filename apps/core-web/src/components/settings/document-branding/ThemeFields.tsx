@@ -207,11 +207,18 @@ export function ThemeFields({
             value={theme.footerText}
             disabled={disabled}
             aria-invalid={Boolean(errors.footerText)}
-            aria-describedby="brand-footer-text-counter brand-footer-text-error"
+            aria-describedby="brand-footer-text-counter brand-footer-text-error brand-footer-text-placeholders"
             onChange={(event) => onChange("footerText", event.target.value)}
           />
         }
-        notice={footerNotice}
+        notice={
+          <>
+            <p id="brand-footer-text-placeholders" className="text-xs text-muted-foreground">
+              {t("documentBranding.footerStale.placeholders")}
+            </p>
+            {footerNotice}
+          </>
+        }
       />
     </>
   );
