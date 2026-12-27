@@ -9,28 +9,28 @@ import { canMoveStock, canOpenBackOfficeDetail } from '@/features/actions/action
 import type { Access } from '@/access/access'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
+import { useInventoryRowLifecycle } from './useInventoryRowLifecycle'
 
 type Deps = {
   openLedger: (item: InventoryItem) => void
   queryClient: QueryClient
   access: Access
-  /** Further row menu entries after "Umlagern". */
-  extraActions?: (row: InventoryItem) => DataTableRowContextAction<InventoryItem>[]
 }
 
-/** Row behaviour of the parts list (open, prefetch) plus per-row "Umlagern" in the row menu, and the move dialog. */
-export function useInventoryRowMove({ openLedger, queryClient, access, extraActions }: Deps) {
+/** Row behaviour of the parts list (open, prefetch), its row menu ("Umlagern", deactivate, delete) and their dialogs. */
+export function useInventoryRowMove({ openLedger, queryClient, access }: Deps) {
   const { t } = useTranslation('inventory')
   const [item, setItem] = React.useState<InventoryItem | null>(null)
   const canMove = canMoveStock(access)
+  const lifecycle = useInventoryRowLifecycle(access)
 
   const getRowAccessibleName = (row: InventoryItem) => `${row.sku} ${row.name}`
   const getRowContextActions = (row: InventoryItem): DataTableRowContextAction<InventoryItem>[] => [
     ...(canMove ? [{ id: ENTITY_ACTION_IDS.inventoryItemMove, label: t('moveStock.action'), onClick: () => setItem(row) }] : []),
-    ...(extraActions?.(row) ?? []),
+    ...lifecycle.rowActions(row),
   ]
 
-  const dialog = item ? (
+  const moveDialog = item ? (
     <MoveInventoryStockDialog
       key={item.id}
       item={item}
@@ -41,6 +41,12 @@ export function useInventoryRowMove({ openLedger, queryClient, access, extraActi
       onDone={() => setItem(null)}
     />
   ) : null
+  const dialog = (
+    <>
+      {moveDialog}
+      {lifecycle.dialog}
+    </>
+  )
 
   const rowBehaviour = {
     onRowClick: openLedger,

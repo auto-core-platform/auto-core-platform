@@ -1,16 +1,13 @@
-import * as React from 'react'
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useInventoryListState } from '@/api/inventory-list'
-import type { InventoryItem } from '@/api/types'
 import { AddItemDialog } from '@/components/AddItemDialog'
 import { DataTable } from '@/components/data-table/DataTable'
-import { BulkPriceDialog, InventoryBulkActions } from '@/components/inventory/InventoryBulkActions'
+import { InventoryBulkActions } from '@/components/inventory/InventoryBulkActions'
 import { useInventoryRowMove } from '@/components/inventory/useInventoryRowMove'
-import { useInventoryRowLifecycle } from '@/components/inventory/useInventoryRowLifecycle'
-import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryPriceOperationsPanel'
+import { InventoryPriceRepreview } from '@/components/inventory/InventoryPriceRepreview'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-return'
@@ -49,12 +46,8 @@ export default function InventoryList() {
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
     const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList, list.episodeKey)
-    const lifecycle = useInventoryRowLifecycle(access)
-    const rowMove = useInventoryRowMove({ openLedger, queryClient, access, extraActions: lifecycle.rowActions })
+    const rowMove = useInventoryRowMove({ openLedger, queryClient, access })
     const columns = useInventoryColumns({ dismiss: pending.dismiss, edit: pending.edit })
-
-    const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
-    const [rePreviewOpenings, setRePreviewOpenings] = React.useState(0)
 
     return (
         <>
@@ -65,29 +58,9 @@ export default function InventoryList() {
                 <AddItemDialog onCreate={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
             </div>
 
-            <InventoryPriceOperationsPanel
-                enabled={canEditInventoryItems(access)}
-                onNewPreview={(target) => {
-                    setRePreviewItem(target)
-                    setRePreviewOpenings((count) => count + 1)
-                }}
-            />
-
-            {rePreviewItem ? (
-                <BulkPriceDialog
-                    key={`repreview-${rePreviewOpenings}`}
-                    items={[rePreviewItem]}
-                    open={Boolean(rePreviewItem)}
-                    onOpenChange={(open) => {
-                        if (!open) setRePreviewItem(null)
-                    }}
-                    onDone={() => setRePreviewItem(null)}
-                    onPartial={() => undefined}
-                />
-            ) : null}
+            <InventoryPriceRepreview enabled={canEditInventoryItems(access)} />
 
             {rowMove.dialog}
-            {lifecycle.dialog}
 
             <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
             <InventoryBrandFilterChip
