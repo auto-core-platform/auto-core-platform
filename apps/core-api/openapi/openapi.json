@@ -53826,6 +53826,7 @@
         "enum": [
           "PARTS",
           "FREIGHT",
+          "PACKAGING",
           "RENT",
           "ENERGY",
           "EXTERNAL_SERVICE",
@@ -58135,6 +58136,10 @@
             "nullable": true
           },
           "FREIGHT": {
+            "type": "string",
+            "nullable": true
+          },
+          "PACKAGING": {
             "type": "string",
             "nullable": true
           },

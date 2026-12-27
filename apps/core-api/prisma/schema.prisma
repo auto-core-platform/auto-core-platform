@@ -6975,6 +6975,7 @@ model VendorCreditNote {
 enum PurchaseCostType {
   PARTS
   FREIGHT
+  PACKAGING
   RENT
   ENERGY
   EXTERNAL_SERVICE

@@ -140,6 +140,20 @@ describe('PurchaseBillForm minus lines (AUT-3263)', () => {
     )
   })
 
+  it.each([
+    ['freight', 'FREIGHT'],
+    ['packaging', 'PACKAGING'],
+  ] as const)('WHEN the quick cost %s is added and priced THEN the line is saved with its cost type', async (key, costType) => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: form.quickCost[key] }))
+    const prices = screen.getAllByRole('textbox', { name: deFinance.columns.unitCost })
+    fireEvent.change(prices[1]!, { target: { value: '24' } })
+    await waitFor(
+      () => expect(lastItems()?.[1]).toMatchObject({ description: form.quickCost[key], unitPrice: 24, costType }),
+      { timeout: 2000 },
+    )
+  })
+
   const openDiscount = () => {
     fireEvent.click(screen.getByRole('button', { name: form.quickCost.discount }))
     return screen.getByRole('dialog')

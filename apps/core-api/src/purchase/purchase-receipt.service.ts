@@ -45,6 +45,10 @@ import {
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
 import {
+  revalueStockForReceipt,
+  type ReceivedGoods,
+} from './purchase-invoice-revaluation.js';
+import {
   aggregateAndValidateReceiptItems,
   determinePostReceiptStatus,
   determineReceivedReservationStatus,
@@ -243,6 +247,25 @@ function receiptDocumentLines(
     overAccepted: item.overDelivery === 'ACCEPT' ? item.excess : undefined,
     rejected: item.overDelivery === 'REJECT' ? item.excess : undefined,
   }));
+}
+
+/** Received lines a bill has billed beyond what had arrived. */
+function billedAhead(
+  validatedItems: ValidatedAggregatedReceiptItem[],
+  poItemById: ReadonlyMap<string, ReceiptPoItem>,
+): ReceivedGoods[] {
+  return validatedItems.flatMap(({ poItem, quantity, quantityReceived }) => {
+    const item = poItemById.get(poItem.id)!;
+    if (!item.quantity_invoiced.gt(quantityReceived)) return [];
+    return [
+      {
+        purchaseOrderItemId: item.id,
+        quantity,
+        receivedBefore: quantityReceived,
+        unitCost: item.unit_cost,
+      },
+    ];
+  });
 }
 
 @Injectable()
@@ -541,6 +564,11 @@ export class PurchaseReceiptService {
     const ledgerRowIds = await this.ledgerService.recordTransactions(
       pending.map((p) => p.entry),
       tx,
+    );
+    await revalueStockForReceipt(
+      tx,
+      tenantId,
+      billedAhead(validatedItems, poItemById),
     );
     await this.markLinesStaged(tx, tenantId, stagedLineIds);
     await this.reserveReceivedStock(tx, tenantId, siteId, pending);

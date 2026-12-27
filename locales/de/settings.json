@@ -2441,6 +2441,7 @@
         "fields": {
           "PARTS": "Ersatzteile",
           "FREIGHT": "Fracht",
+          "PACKAGING": "Verpackung",
           "RENT": "Miete",
           "ENERGY": "Energie",
           "EXTERNAL_SERVICE": "Fremdleistung",
@@ -2582,9 +2583,9 @@
       "saveFailed": "Speichern fehlgeschlagen"
     },
     "freightInCost": {
-      "enabled": "Fracht in den Einstandspreis",
-      "infoLabel": "Info zur Fracht",
-      "info": "Fracht auf einer Eingangsrechnung mit Bestellpositionen wird nach Warenwert auf die Artikel verteilt und erhöht den Lagerwert. Fracht ohne Position bleibt Aufwand.",
+      "enabled": "Fracht und Verpackung in den Einstandspreis",
+      "infoLabel": "Info zu Fracht und Verpackung",
+      "info": "Fracht und Verpackung auf einer Eingangsrechnung mit Bestellpositionen werden nach Warenwert auf die Artikel verteilt und erhöhen den Lagerwert. Ohne Position bleiben sie Aufwand.",
       "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen"
     }

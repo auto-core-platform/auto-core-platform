@@ -444,6 +444,7 @@ describe('PurchaseService', () => {
             catalog_item_id: 'item1',
             quantity: 10,
             quantity_received: 0,
+            quantity_invoiced: new Prisma.Decimal(0),
             unit_cost: 50,
           },
         ],

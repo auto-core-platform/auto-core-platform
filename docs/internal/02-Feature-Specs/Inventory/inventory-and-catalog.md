@@ -55,7 +55,8 @@ Manual `ADJUSTMENT` rows from before AUT-1048 can have `cost_basis = null`. They
 ### Supplier bill revaluation (AUT-3275)
 
 - Posting a supplier bill books the difference between its price and the price the goods were received at. The share of the delivered units still valued (`min(billed, valued_quantity)`) changes the average; the rest is stored as `price_difference_amount` (expense). A complained price is left out. Issued stock and margins are not changed afterwards.
-- Freight lines (`cost_type = FREIGHT`, no order line) are split by goods value over the order lines when the legal entity has `freight_in_inventory_cost` (default on).
+- Goods that arrive after the bill: at posting their difference is a price difference; each receipt then adds a row that moves it into stock (`stock_amount = +x`, `price_difference_amount = -x`). The freight switch as set at that moment applies.
+- Freight and packaging lines (`cost_type = FREIGHT` or `PACKAGING`, no order line) are split by goods value over the order lines when the legal entity has `freight_in_inventory_cost` (default on).
 - Cancelling the bill or a counter-entry adds reversal rows; what is no longer in stock goes to the price difference. The valuation backfill replays the rows at `after_booking_seq`.
 - The price difference is recorded in ACP only; the accounting export books supplier bills as expense and is unchanged.
 

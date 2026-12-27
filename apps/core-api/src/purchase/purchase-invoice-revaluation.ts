@@ -1,6 +1,8 @@
 import { Prisma, PurchaseCostType, PurchasePriceChoice } from '@prisma/client';
 import type { RevaluationRequest } from '../inventory/inventory-revaluation.js';
 import { bookBillRevaluation } from '../inventory/inventory-revaluation.js';
+import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { BILLED_LINES_SELECT } from './purchase-billed-goods.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -10,6 +12,8 @@ export type BilledLine = {
   purchase_order_item_id: string | null;
   quantity: Decimal;
   shortage_quantity: Decimal;
+  complaint_quantity: Decimal;
+  released_quantity: Decimal;
   unit_price: Decimal;
   price_choice: PurchasePriceChoice | null;
   cost_type: PurchaseCostType | null;
@@ -25,6 +29,12 @@ export type BilledGoods = {
 
 const net = (line: BilledLine) => line.quantity.mul(line.unit_price);
 
+/** Cost lines that belong to the cost price of the goods. */
+const GOODS_COST_TYPES: ReadonlySet<PurchaseCostType | null> = new Set([
+  PurchaseCostType.FREIGHT,
+  PurchaseCostType.PACKAGING,
+]);
+
 /** Price per unit above (or below) the booked one. A complained price is not the cost of the goods. */
 function priceDifference(line: BilledLine, cost: Decimal | null): Decimal {
   if (cost === null) return ZERO;
@@ -34,60 +44,170 @@ function priceDifference(line: BilledLine, cost: Decimal | null): Decimal {
   return complained ? ZERO : difference;
 }
 
+type GoodsLine<T extends BilledLine> = {
+  line: T;
+  info: BilledGoods;
+  /** Freight and packaging of the whole line. */
+  share: Decimal;
+};
+
+/** The bill lines of goods, each with its share of freight and packaging by goods value. */
+function goodsLines<T extends BilledLine>(
+  lines: readonly T[],
+  goods: ReadonlyMap<string, BilledGoods>,
+): GoodsLine<T>[] {
+  const found = lines.flatMap((line) => {
+    const info = goods.get(line.purchase_order_item_id ?? '');
+    return info && line.quantity.gt(0) ? [{ line, info }] : [];
+  });
+  const goodsValue = found.reduce((sum, { line }) => sum.plus(net(line)), ZERO);
+  const extra = lines
+    .filter(
+      (line) =>
+        !line.purchase_order_item_id && GOODS_COST_TYPES.has(line.cost_type),
+    )
+    .reduce((sum, line) => sum.plus(net(line)), ZERO);
+  return found.map(({ line, info }) => ({
+    line,
+    info,
+    share:
+      info.freightInCost && goodsValue.gt(0)
+        ? extra.mul(net(line)).div(goodsValue)
+        : ZERO,
+  }));
+}
+
+function sumByPool(
+  parts: ReadonlyArray<
+    Pick<BilledGoods, 'legalEntityId' | 'catalogItemId'> &
+      Pick<RevaluationRequest, 'units' | 'stockableTotal' | 'total'>
+  >,
+): RevaluationRequest[] {
+  const requests = new Map<string, RevaluationRequest>();
+  for (const part of parts) {
+    const key = `${part.legalEntityId}:${part.catalogItemId}`;
+    const sum = requests.get(key);
+    requests.set(key, {
+      legalEntityId: part.legalEntityId,
+      catalogItemId: part.catalogItemId,
+      units: part.units.plus(sum?.units ?? ZERO),
+      stockableTotal: part.stockableTotal.plus(sum?.stockableTotal ?? ZERO),
+      total: part.total.plus(sum?.total ?? ZERO),
+    });
+  }
+  return [...requests.values()];
+}
+
 /**
- * Per legal entity and article what the bill changes: the price difference of the delivered units plus, where the
- * legal entity says so, its share of the freight by goods value. Freight of a bill without goods stays expense.
+ * Per legal entity and article what the bill changes: the price difference of the billed units plus, where the
+ * legal entity says so, its share of freight and packaging. Only delivered units can take it into stock; the rest
+ * is a price difference until the goods arrive. Freight of a bill without goods stays expense.
  */
 export function collectRevaluations(
   lines: readonly BilledLine[],
   goods: ReadonlyMap<string, BilledGoods>,
 ): RevaluationRequest[] {
-  const goodsLines = lines.flatMap((line) => {
-    const info = goods.get(line.purchase_order_item_id ?? '');
-    return info && line.quantity.gt(0) ? [{ line, info }] : [];
-  });
-  const goodsValue = goodsLines.reduce(
-    (sum, { line }) => sum.plus(net(line)),
-    ZERO,
-  );
-  const freight = lines
-    .filter(
-      (line) =>
-        !line.purchase_order_item_id &&
-        line.cost_type === PurchaseCostType.FREIGHT,
-    )
-    .reduce((sum, line) => sum.plus(net(line)), ZERO);
-
-  const requests = new Map<string, RevaluationRequest>();
-  for (const { line, info } of goodsLines) {
+  const parts = goodsLines(lines, goods).map(({ line, info, share }) => {
     const delivered = Decimal.max(
       line.quantity.minus(line.shortage_quantity),
       0,
     );
-    const share =
-      info.freightInCost && goodsValue.gt(0)
-        ? freight.mul(net(line)).div(goodsValue)
-        : ZERO;
-    const price = priceDifference(line, info.receiptCost).mul(delivered);
-    const key = `${info.legalEntityId}:${info.catalogItemId}`;
-    const request = requests.get(key) ?? {
+    const price = priceDifference(line, info.receiptCost);
+    return {
       legalEntityId: info.legalEntityId,
       catalogItemId: info.catalogItemId,
-      units: ZERO,
-      stockableTotal: ZERO,
-      total: ZERO,
-    };
-    requests.set(key, {
-      ...request,
-      units: request.units.plus(delivered),
-      stockableTotal: request.stockableTotal
-        .plus(price)
+      units: delivered,
+      stockableTotal: price
+        .mul(delivered)
         .plus(share.mul(delivered).div(line.quantity)),
-      total: request.total.plus(price).plus(share),
-    });
-  }
-  return [...requests.values()].filter(
+      // Complained missing pieces are to be credited.
+      total: price
+        .mul(line.quantity.minus(line.complaint_quantity))
+        .plus(share),
+    };
+  });
+  return sumByPool(parts).filter(
     (request) => !request.total.toDecimalPlaces(2).isZero(),
+  );
+}
+
+export type ReceivedGoods = {
+  purchaseOrderItemId: string;
+  quantity: Decimal;
+  receivedBefore: Decimal;
+  /** Net price this receipt booked the goods at; null = without a value. */
+  unitCost: Decimal | null;
+};
+
+type TakenUnits = { quantity: Decimal; complained: Decimal };
+
+/**
+ * Which billed and until now missing units the receipt delivers, per bill line in posting order. Complained units
+ * are the last ones of a line.
+ */
+export function allocateReceivedUnits(
+  lines: readonly (BilledLine & { id: string })[],
+  received: Pick<ReceivedGoods, 'quantity' | 'receivedBefore'>,
+): Map<string, TakenUnits> {
+  const open = lines.map((line) =>
+    Decimal.max(line.shortage_quantity.minus(line.released_quantity), 0),
+  );
+  const billed = lines.reduce(
+    (sum, line) => sum.plus(line.quantity).minus(line.released_quantity),
+    ZERO,
+  );
+  const missing = Decimal.max(billed.minus(received.receivedBefore), 0);
+  let skip = Decimal.max(
+    open.reduce((sum, value) => sum.plus(value), ZERO).minus(missing),
+    0,
+  );
+  let left = Decimal.min(received.quantity, missing);
+  const taken = new Map<string, TakenUnits>();
+  lines.forEach((line, index) => {
+    const skipped = Decimal.min(skip, open[index]);
+    skip = skip.minus(skipped);
+    const quantity = Decimal.min(left, open[index].minus(skipped));
+    if (quantity.lte(0)) return;
+    left = left.minus(quantity);
+    const accepted = Decimal.max(
+      open[index].minus(line.complaint_quantity).minus(skipped),
+      0,
+    );
+    taken.set(line.id, {
+      quantity,
+      complained: Decimal.max(quantity.minus(accepted), 0),
+    });
+  });
+  return taken;
+}
+
+/**
+ * What a receipt moves from the price difference into stock for one posted bill. Complained units were never
+ * booked as price difference, so they add to the total.
+ */
+export function collectReceiptRevaluations(
+  lines: readonly (BilledLine & { id: string })[],
+  goods: ReadonlyMap<string, BilledGoods>,
+  taken: ReadonlyMap<string, TakenUnits>,
+): RevaluationRequest[] {
+  const parts = goodsLines(lines, goods).flatMap(({ line, info, share }) => {
+    const units = taken.get(line.id);
+    if (!units) return [];
+    const price = priceDifference(line, info.receiptCost);
+    return [
+      {
+        legalEntityId: info.legalEntityId,
+        catalogItemId: info.catalogItemId,
+        units: units.quantity,
+        stockableTotal: price
+          .mul(units.quantity)
+          .plus(share.mul(units.quantity).div(line.quantity)),
+        total: price.mul(units.complained),
+      },
+    ];
+  });
+  return sumByPool(parts).filter(
+    (request) => !request.stockableTotal.toDecimalPlaces(2).isZero(),
   );
 }
 
@@ -217,5 +337,75 @@ export async function revalueStockForBill(
     tenantId,
     invoiceId,
     collectRevaluations(lines, goods),
+  );
+}
+
+/**
+ * AUT-3275: goods arriving for a posted bill take its price into the stock value. Call after the receipt's ledger
+ * rows are booked.
+ */
+export async function revalueStockForReceipt(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  received: readonly ReceivedGoods[],
+): Promise<void> {
+  if (received.length === 0) return;
+  const billed = await tx.purchaseInvoiceLine.findMany({
+    where: {
+      tenant_id: tenantId,
+      purchase_order_item_id: {
+        in: received.map((item) => item.purchaseOrderItemId),
+      },
+      purchase_invoice: BILLED_LINES_SELECT.where.purchase_invoice,
+    },
+    orderBy: [
+      { purchase_invoice: { posting_date: 'asc' } },
+      { createdAt: 'asc' },
+      { id: 'asc' },
+    ],
+    include: { purchase_invoice: { select: { legal_entity_id: true } } },
+  });
+  const taken = new Map(
+    received.flatMap((item) => [
+      ...allocateReceivedUnits(
+        billed.filter(
+          (line) => line.purchase_order_item_id === item.purchaseOrderItemId,
+        ),
+        item,
+      ),
+    ]),
+  );
+  const bills = new Map(
+    billed
+      .filter((line) => taken.has(line.id))
+      .map((line) => [line.purchase_invoice_id, line.purchase_invoice]),
+  );
+  const unitCosts = new Map(
+    received.map((item) => [item.purchaseOrderItemId, item.unitCost]),
+  );
+  // One bill after the other: their bookings build on each other.
+  await chunkedPromiseAll(
+    [...bills],
+    async ([invoiceId, bill]) => {
+      const lines = await tx.purchaseInvoiceLine.findMany({
+        where: { tenant_id: tenantId, purchase_invoice_id: invoiceId },
+      });
+      const goods = await loadBilledGoods(
+        tx,
+        tenantId,
+        lines.flatMap((line) => line.purchase_order_item_id ?? []),
+        bill.legal_entity_id,
+      );
+      goods.forEach((info, itemId) => {
+        info.receiptCost = unitCosts.get(itemId) ?? null;
+      });
+      await bookBillRevaluation(
+        tx,
+        tenantId,
+        invoiceId,
+        collectReceiptRevaluations(lines, goods, taken),
+      );
+    },
+    1,
   );
 }

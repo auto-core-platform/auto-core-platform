@@ -1464,6 +1464,7 @@
       "none": "No cost type",
       "PARTS": "Spare parts",
       "FREIGHT": "Freight",
+      "PACKAGING": "Packaging",
       "RENT": "Rent",
       "ENERGY": "Energy",
       "EXTERNAL_SERVICE": "External service",

@@ -2441,6 +2441,7 @@
         "fields": {
           "PARTS": "Spare parts",
           "FREIGHT": "Freight",
+          "PACKAGING": "Packaging",
           "RENT": "Rent",
           "ENERGY": "Energy",
           "EXTERNAL_SERVICE": "External service",
@@ -2582,9 +2583,9 @@
       "saveFailed": "Could not save"
     },
     "freightInCost": {
-      "enabled": "Freight in inventory cost",
-      "infoLabel": "About freight",
-      "info": "Freight on a supplier bill with order lines is split over the articles by goods value and raises the stock value. Freight without a line stays an expense.",
+      "enabled": "Freight and packaging in inventory cost",
+      "infoLabel": "About freight and packaging",
+      "info": "Freight and packaging on a supplier bill with order lines are split over the articles by goods value and raise the stock value. Without a line they stay an expense.",
       "saved": "Saved",
       "saveFailed": "Could not save"
     }

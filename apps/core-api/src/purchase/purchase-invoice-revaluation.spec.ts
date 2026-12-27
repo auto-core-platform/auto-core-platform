@@ -1,5 +1,7 @@
 import { Prisma, PurchaseCostType, PurchasePriceChoice } from '@prisma/client';
 import {
+  allocateReceivedUnits,
+  collectReceiptRevaluations,
   collectRevaluations,
   type BilledGoods,
   type BilledLine,
@@ -12,6 +14,8 @@ const line = (over: Partial<BilledLine> = {}): BilledLine => ({
   purchase_order_item_id: 'poi-1',
   quantity: d(12),
   shortage_quantity: d(0),
+  complaint_quantity: d(0),
+  released_quantity: d(0),
   unit_price: d(9),
   price_choice: null,
   cost_type: null,
@@ -79,11 +83,11 @@ describe('collectRevaluations (AUT-3275)', () => {
     expect(run([freight(20)], {})).toEqual([]);
   });
 
-  it('counts only delivered pieces and leaves a complained price out', () => {
+  it('takes only delivered pieces into stock and leaves a complained price out', () => {
     expect(
       run([line({ shortage_quantity: d(2) })], { 'poi-1': goods() }),
     ).toEqual([
-      { item: 'item-1', units: 10, stockable: '40.00', total: '40.00' },
+      { item: 'item-1', units: 10, stockable: '40.00', total: '48.00' },
     ]);
     expect(
       run([line({ price_choice: PurchasePriceChoice.COMPLAINT })], {
@@ -96,5 +100,75 @@ describe('collectRevaluations (AUT-3275)', () => {
     expect(run([line()], { 'poi-1': goods({ receiptCost: null }) })).toEqual(
       [],
     );
+  });
+});
+
+describe('cost lines and bills before the goods (AUT-3275)', () => {
+  const packaging = line({
+    purchase_order_item_id: null,
+    quantity: d(1),
+    unit_price: d(12),
+    cost_type: PurchaseCostType.PACKAGING,
+  });
+  const missing = (id: string, over: Partial<BilledLine> = {}) => ({
+    ...line({ shortage_quantity: d(12), ...over }),
+    id,
+  });
+  const taken = (
+    lines: Array<BilledLine & { id: string }>,
+    quantity: number,
+    receivedBefore = 0,
+  ) =>
+    [
+      ...allocateReceivedUnits(lines, {
+        quantity: d(quantity),
+        receivedBefore: d(receivedBefore),
+      }),
+    ].map(([id, units]) => [
+      id,
+      units.quantity.toNumber(),
+      units.complained.toNumber(),
+    ]);
+
+  it('takes packaging into the cost price like freight', () => {
+    expect(
+      run([line({ unit_price: d(5) }), packaging], { 'poi-1': goods() }),
+    ).toEqual([
+      { item: 'item-1', units: 12, stockable: '12.00', total: '12.00' },
+    ]);
+  });
+
+  it('books the price of goods not delivered yet as price difference', () => {
+    expect(run([missing('a')], { 'poi-1': goods() })).toEqual([
+      { item: 'item-1', units: 0, stockable: '0.00', total: '48.00' },
+    ]);
+  });
+
+  it('gives a later receipt the missing units of the oldest bill first', () => {
+    const half = { quantity: d(6), shortage_quantity: d(6) };
+    const lines = [missing('a', half), missing('b', half)];
+    expect(taken(lines, 8)).toEqual([
+      ['a', 6, 0],
+      ['b', 2, 0],
+    ]);
+    expect(taken(lines, 4, 8)).toEqual([['b', 4, 0]]);
+    expect(taken(lines, 3, 12)).toEqual([]);
+  });
+
+  it('counts complained units as the last ones of a line', () => {
+    const lines = [missing('a', { complaint_quantity: d(2) })];
+    expect(taken(lines, 10)).toEqual([['a', 10, 0]]);
+    expect(taken(lines, 2, 10)).toEqual([['a', 2, 2]]);
+  });
+
+  it('moves price and packaging of the received units into stock', () => {
+    const lines = [missing('a'), { ...packaging, id: 'p' }];
+    const [request] = collectReceiptRevaluations(
+      lines,
+      new Map([['poi-1', goods()]]),
+      new Map([['a', { quantity: d(6), complained: d(0) }]]),
+    );
+    expect(request.stockableTotal.toFixed(2)).toBe('30.00');
+    expect(request.total.toFixed(2)).toBe('0.00');
   });
 });

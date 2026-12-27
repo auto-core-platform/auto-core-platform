@@ -221,6 +221,7 @@ describe('PurchaseReceiptService', () => {
       catalog_item_id: 'cat-1',
       quantity: new Decimal(4),
       quantity_received: new Decimal(0),
+      quantity_invoiced: new Decimal(0),
       unit_cost: new Decimal(10),
       parts_reservation: reservation,
     };

@@ -17568,7 +17568,7 @@ export interface components {
             email?: string | null;
         };
         /** @enum {string} */
-        PurchaseCostType: "PARTS" | "FREIGHT" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
+        PurchaseCostType: "PARTS" | "FREIGHT" | "PACKAGING" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
         BrandResponseDto: {
             id: number;
             name: string;
@@ -18917,6 +18917,7 @@ export interface components {
         PurchaseCostTypeAccountsDto: {
             PARTS?: string | null;
             FREIGHT?: string | null;
+            PACKAGING?: string | null;
             RENT?: string | null;
             ENERGY?: string | null;
             EXTERNAL_SERVICE?: string | null;

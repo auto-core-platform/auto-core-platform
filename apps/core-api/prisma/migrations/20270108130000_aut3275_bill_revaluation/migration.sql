@@ -44,3 +44,6 @@ ALTER TABLE "inventory_revaluations" ADD CONSTRAINT "inventory_revaluations_tena
 
 -- AddForeignKey
 ALTER TABLE "inventory_revaluations" ADD CONSTRAINT "inventory_revaluations_tenant_id_reverses_id_fkey" FOREIGN KEY ("tenant_id", "reverses_id") REFERENCES "inventory_revaluations"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Packaging goes into the cost price like freight.
+ALTER TYPE "PurchaseCostType" ADD VALUE 'PACKAGING' AFTER 'FREIGHT';

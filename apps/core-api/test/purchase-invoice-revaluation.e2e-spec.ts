@@ -1,70 +1,39 @@
-import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { AuthService } from '../src/auth/auth.service.js';
-import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { TenantContextStorage } from '../src/common/services/tenant-context.storage.js';
 import { InventoryValuationService } from '../src/inventory/inventory-valuation.service.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
 import {
-  cleanupTestTenantGraph,
-  createTenantAwarePrisma,
-  createTestAuthToken,
-  createTestTenant,
-} from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
+  createPurchaseBillE2e,
+  type PurchaseBillE2e,
+} from './helpers/purchase-bill-e2e.js';
 
 /** AUT-3275: a supplier bill that differs from the order price changes the stock value. */
 describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
-  let app: INestApplication;
-  let basePrisma: PrismaService;
-  let prisma: PrismaService;
+  let e2e: PurchaseBillE2e;
+  let prisma: PurchaseBillE2e['prisma'];
   let tenantId: string;
-  let token: string;
   let vendorId: string;
+  let api: PurchaseBillE2e['api'];
+  let auth: PurchaseBillE2e['auth'];
+  let receive: PurchaseBillE2e['receive'];
   let legalEntityId: string;
   let sequence = 0;
   const today = () => new Date().toISOString().slice(0, 10);
 
   beforeAll(async () => {
-    process.env.INVOICE_PDF_BUCKET ||= 'test-invoice-pdf';
-    app = await createE2eApp((builder) =>
-      builder.overrideProvider(PdfStorage).useValue({
-        publishImmutableObject: () => Promise.resolve(),
-      }),
-    );
-    basePrisma = app.get<PrismaService>(PrismaService);
-    const testTenant = await createTestTenant(basePrisma);
-    tenantId = testTenant.tenantId;
-    prisma = createTenantAwarePrisma(basePrisma, tenantId);
-    token = createTestAuthToken(app.get(AuthService), testTenant);
+    e2e = await createPurchaseBillE2e('K-3275');
+    ({ prisma, tenantId, vendorId, api, auth, receive } = e2e);
     const site = await prisma.site.findFirstOrThrow({
       where: { tenant_id: tenantId },
       select: { legal_entity_id: true },
     });
     legalEntityId = site.legal_entity_id;
-    const vendor = await prisma.vendor.create({
-      data: {
-        tenant_id: tenantId,
-        name: 'Teile Beispiel GmbH',
-        email: 'teile@example.com',
-        account_number: 'K-3275',
-      },
-    });
-    vendorId = vendor.id;
   });
 
   afterAll(async () => {
-    if (tenantId) await cleanupTestTenantGraph(basePrisma, tenantId);
-    await teardownTestApp(app, basePrisma);
+    await e2e?.close();
   });
 
-  const api = () => request(app.getHttpServer());
-  const auth = (req: request.Test) =>
-    req.set('Authorization', `Bearer ${token}`);
-
-  /** Orders and receives 12 pieces of each article at 5.00. */
-  async function receiveTwelve(articles = 1) {
+  /** Orders 12 pieces of each article at 5.00. */
+  async function orderTwelve(articles = 1) {
     const items = await Promise.all(
       Array.from({ length: articles }, () => {
         sequence += 1;
@@ -96,13 +65,24 @@ describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
       id: string;
       catalog_item_id: string;
     }>;
-    await auth(api().post(`/api/purchase-orders/${order.body.id}/receive`))
-      .send({ items: rows.map(({ id }) => ({ itemId: id, quantity: 12 })) })
-      .expect(201);
-    return items.map(({ id }) => ({
+    const lines = items.map(({ id }) => ({
       catalogItemId: id,
       orderItemId: rows.find((row) => row.catalog_item_id === id)!.id,
     }));
+    return { orderId: order.body.id as string, lines };
+  }
+
+  async function receiveTwelve(articles = 1) {
+    const { orderId, lines } = await orderTwelve(articles);
+    await auth(api().post(`/api/purchase-orders/${orderId}/receive`))
+      .send({
+        items: lines.map((line) => ({
+          itemId: line.orderItemId,
+          quantity: 12,
+        })),
+      })
+      .expect(201);
+    return lines;
   }
 
   /** Takes pieces out of stock, like a consumption. */
@@ -122,7 +102,8 @@ describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
   async function postBill(
     orderItemIds: string[],
     unitPrice: number,
-    freight?: number,
+    extra?: { costType: 'FREIGHT' | 'PACKAGING'; amount: number },
+    missing = false,
   ) {
     sequence += 1;
     const draft = await auth(api().post('/api/purchase-invoices'))
@@ -139,14 +120,14 @@ describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
             unitPrice,
             taxRate: 20,
           })),
-          ...(freight
+          ...(extra
             ? [
                 {
-                  description: 'Fracht',
+                  description: extra.costType,
                   quantity: 1,
-                  unitPrice: freight,
+                  unitPrice: extra.amount,
                   taxRate: 20,
-                  costType: 'FREIGHT',
+                  costType: extra.costType,
                 },
               ]
             : []),
@@ -157,10 +138,11 @@ describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
     await auth(api().patch(`/api/purchase-invoices/${billId}/post`))
       .send({
         differences:
-          unitPrice > 5
+          unitPrice > 5 || missing
             ? orderItemIds.map((purchaseOrderItemId) => ({
                 purchaseOrderItemId,
-                priceChoice: 'ACCEPTED',
+                ...(unitPrice > 5 && { priceChoice: 'ACCEPTED' }),
+                ...(missing && { shortageChoice: 'GOODS_FOLLOW' }),
               }))
             : [],
       })
@@ -237,7 +219,7 @@ describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
         email: 'e2e-revaluation@example.com',
         role: 'ADMIN',
       });
-      return app.get(InventoryValuationService).backfillTenant(tenantId);
+      return e2e.app.get(InventoryValuationService).backfillTenant(tenantId);
     });
     expect((await pool(part.catalogItemId)).average).toBe('9.0000');
 
@@ -257,11 +239,46 @@ describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
     expect((await pool(part.catalogItemId)).average).toBe('5.0000');
   });
 
+  it('WHEN the bill comes before the goods THEN each receipt takes its price into stock and cancelling restores it', async () => {
+    const { orderId, lines } = await orderTwelve();
+    const [part] = lines;
+
+    const billId = await postBill([part.orderItemId], 9, undefined, true);
+    expect(await bookings(billId)).toEqual([['0.00', '48.00']]);
+
+    await receive(orderId, part.orderItemId, 5);
+    await receive(orderId, part.orderItemId, 7);
+
+    expect(await pool(part.catalogItemId)).toEqual({
+      average: '9.0000',
+      quantity: 12,
+    });
+    expect(await bookings(billId)).toEqual([
+      ['0.00', '48.00'],
+      ['20.00', '-20.00'],
+      ['28.00', '-28.00'],
+    ]);
+
+    await cancel(billId);
+    expect((await pool(part.catalogItemId)).average).toBe('5.0000');
+  });
+
+  it('WHEN a bill has packaging THEN it raises the stock value', async () => {
+    const [part] = await receiveTwelve();
+
+    await postBill([part.orderItemId], 5, {
+      costType: 'PACKAGING',
+      amount: 12,
+    });
+
+    expect((await pool(part.catalogItemId)).average).toBe('6.0000');
+  });
+
   it('WHEN a bill has freight THEN it is split by goods value unless the legal entity switched that off', async () => {
     const [first, second] = await receiveTwelve(2);
     const lines = [first.orderItemId, second.orderItemId];
 
-    await postBill(lines, 5, 24);
+    await postBill(lines, 5, { costType: 'FREIGHT', amount: 24 });
     // 12.00 of 24.00 per article, 1.00 per piece.
     expect((await pool(first.catalogItemId)).average).toBe('6.0000');
     expect((await pool(second.catalogItemId)).average).toBe('6.0000');
@@ -274,7 +291,10 @@ describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
       .expect(200);
     expect(updated.body.freight_in_inventory_cost).toBe(false);
 
-    const billId = await postBill([other.orderItemId], 5, 24);
+    const billId = await postBill([other.orderItemId], 5, {
+      costType: 'PACKAGING',
+      amount: 24,
+    });
     expect((await pool(other.catalogItemId)).average).toBe('5.0000');
     expect(await bookings(billId)).toEqual([]);
   });
