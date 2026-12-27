@@ -1,0 +1,200 @@
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { useDeliveryVendors, useOpenDelivery, useReceiveDelivery } from "@/api/purchase-deliveries";
+import type { DeliveryVendor, OpenDelivery, ReceiveDeliveryRequest } from "@/api/types";
+import { BookedDeliveryNoteWarning } from "@/components/inventory/BookedDeliveryNoteWarning";
+import { SubmitButtonPending } from "@/components/data-table/data-table-states";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { guardDateSave } from "@/components/ui/date-guard";
+import { DisabledReason, disabledReasonDescribedBy } from "@/components/ui/disabled-reason";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { Label } from "@/components/ui/label";
+import { REQUIRED_LABEL_CLASS } from "@/components/ui/required-label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getErrorMessage } from "@/lib/error-utils";
+import { ensureNamespaceLoaded } from "@/lib/i18n";
+import { PHONE_TOUCH_CONTROLS } from "@/lib/touch-targets";
+import { cn } from "@/lib/utils";
+import { MissingCostNotice } from "./MissingCostNotice";
+import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
+import { ReceiveLines } from "./ReceiveGoodsLines";
+import { OverDeliveryHint, hasUndecidedExcess, overDeliveryExcess } from "./ReceiveOverDelivery";
+import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
+import { ReceiveScanField } from "./ReceiveScanField";
+import { ReceiveWarehouseSelect } from "./ReceiveWarehouseSelect";
+import { allRemaining, hasInvalidQuantity, hasReceiveQuantity, quantityTexts } from "./receive-quantities";
+import { receiptLines, receiveBlockedReason } from "./receive-request";
+import { useReceiveWarehouse } from "./receive-warehouse";
+import { useReceiveEntry } from "./useReceiveEntry";
+import { useReceiptSubmit } from "./useReceiveSubmit";
+
+function VendorSelect({ vendors, value, onChange }: { vendors: DeliveryVendor[]; value: string; onChange: (id: string) => void }) {
+  const { t } = useTranslation("finance");
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="delivery-vendor" className={REQUIRED_LABEL_CLASS}>
+        {t("purchaseOrders.incoming.vendor")}
+      </Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id="delivery-vendor" aria-required="true" className="min-h-11 w-full justify-between text-left">
+          <SelectValue placeholder={t("purchaseOrders.incoming.vendorPlaceholder")} />
+        </SelectTrigger>
+        <SelectContent>
+          {vendors.map((vendor) => (
+            <SelectItem key={vendor.id} value={vendor.id} className="min-h-11">
+              {t("purchaseOrders.incoming.vendorOption", { name: vendor.name, count: vendor.openOrders })}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** Lines of every open order of one supplier, booked together with one delivery note. */
+function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: OpenDelivery }) {
+  const { t } = useTranslation("finance");
+  const items = delivery.orders.flatMap((order) => order.items);
+  const orderNumbers = new Map(
+    delivery.orders.flatMap((order) => order.items.map((item) => [item.id, order.order_number] as const)),
+  );
+  const entry = useReceiveEntry(items);
+  const { locations, warehouses, needsWarehouse, warehouseId, setWarehouseId } = useReceiveWarehouse(true);
+  const receiveDocument = useReceiveDocument();
+  const targetWarehouse =
+    warehouses.find((warehouse) => warehouse.id === warehouseId) ??
+    (warehouses.length === 1 ? warehouses[0] : undefined);
+  const undecided = hasUndecidedExcess(items, entry.quantities, entry.decisions);
+  const receipt = useReceiptSubmit<ReceiveDeliveryRequest>(useReceiveDelivery(), {
+    open: true,
+    input: JSON.stringify([vendorId, entry.texts, entry.decisions, warehouseId, receiveDocument.payload]),
+    invalidReason: receiveBlockedReason(t, {
+      needsWarehouse,
+      warehouseId,
+      invalid: hasInvalidQuantity(entry.quantities),
+      hasQuantity: hasReceiveQuantity(entry.quantities),
+      undecided,
+    }),
+    offlineHint: t("purchaseOrders.detail.receiveDialog.offlineQueued"),
+    deliveryNoteNumber: receiveDocument.values.deliveryNoteNumber,
+    submitLabel: t("actions.confirmReceipt"),
+  });
+  const hasExcess = items.some((item) => overDeliveryExcess(item, entry.quantities[item.id] ?? 0) > 0);
+
+  const handleSubmit = () => {
+    const orders = delivery.orders
+      .map((order) => ({
+        orderId: order.id,
+        items: receiptLines(order.items, entry.quantities, entry.decisions, delivery.targets, warehouseId),
+      }))
+      .filter((order) => order.items.length > 0);
+    receipt.submit(
+      {
+        vendorId,
+        orders,
+        ...receiveDocument.payload,
+        ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
+      },
+      {
+        onSuccess: () => {
+          toast.success(t("purchaseOrders.incoming.booked"));
+          entry.reset();
+          receiveDocument.reset();
+        },
+        onError: (error) => {
+          toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.receiveFailed")));
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <ReceiveScanField entry={entry} />
+      <ReceiveWarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} />
+      <div className="flex justify-end">
+        <ReceiveQuantityButton
+          variant="secondary"
+          data-action-exempt="ui-state"
+          onClick={() => entry.setTexts(quantityTexts(allRemaining(items)))}
+        >
+          {t("purchaseOrders.detail.receiveDialog.receiveAll")}
+        </ReceiveQuantityButton>
+      </div>
+      <ReceiveLines
+        items={entry.visibleItems}
+        texts={entry.texts}
+        quantities={entry.quantities}
+        decisions={entry.decisions}
+        warehouseName={targetWarehouse?.name ?? null}
+        needsWarehouse={needsWarehouse}
+        targets={delivery.targets}
+        warehouseId={warehouseId}
+        orderNumberOf={(itemId) => orderNumbers.get(itemId)}
+        scanned={entry.scanned}
+        onQuantity={entry.setQuantity}
+        onDecision={entry.setDecision}
+      />
+      {hasExcess && !receipt.isRetry && <OverDeliveryHint undecided={undecided} />}
+      <MissingCostNotice items={items} context="receive" />
+      <ReceiveDocumentFields values={receiveDocument.values} onChange={receiveDocument.setValues} />
+      <BookedDeliveryNoteWarning booked={receipt.booked} />
+      <div className="grid gap-1">
+        <SubmitButtonPending
+          pending={receipt.isPending}
+          label={receipt.submitLabel}
+          onClick={guardDateSave(handleSubmit)}
+          disabled={locations.isLoading || receipt.blockedReason !== null}
+          describedBy={disabledReasonDescribedBy("delivery-confirm-reason", receipt.reasonLine)}
+          className="min-h-11 sm:justify-self-start"
+        />
+        <DisabledReason id="delivery-confirm-reason" reason={receipt.reasonLine} />
+      </div>
+    </div>
+  );
+}
+
+function Notice({ text }: { text: string }) {
+  return (
+    <Empty>
+      <EmptyDescription>{text}</EmptyDescription>
+    </Empty>
+  );
+}
+
+/** AUT-3300 "Lieferung einbuchen": supplier, scan, one delivery note, one booking. */
+export default function DeliveryReceiptPage() {
+  const { t } = useTranslation("finance");
+  useEffect(() => {
+    void ensureNamespaceLoaded("finance");
+  }, []);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const vendorId = searchParams.get("vendorId") ?? "";
+  const vendors = useDeliveryVendors();
+  const delivery = useOpenDelivery(vendorId);
+  const failed = vendors.isError || delivery.isError;
+  const loading = vendors.isLoading || delivery.isLoading;
+  const nothingOpen = vendors.data?.length === 0 || delivery.data?.orders.length === 0;
+
+  return (
+    <div className={cn("mx-auto w-full max-w-3xl space-y-6", PHONE_TOUCH_CONTROLS)}>
+      <PageHeader title={t("purchaseOrders.incoming.title")} />
+      {vendors.data && vendors.data.length > 0 ? (
+        <VendorSelect
+          vendors={vendors.data}
+          value={vendorId}
+          onChange={(id) => setSearchParams({ vendorId: id }, { replace: true })}
+        />
+      ) : null}
+      {loading ? <Skeleton className="h-11 w-full" /> : null}
+      {failed ? <Notice text={t("purchaseOrders.incoming.loadError")} /> : null}
+      {nothingOpen ? <Notice text={t("purchaseOrders.incoming.empty")} /> : null}
+      {delivery.data && delivery.data.orders.length > 0 ? (
+        <DeliveryForm key={vendorId} vendorId={vendorId} delivery={delivery.data} />
+      ) : null}
+    </div>
+  );
+}

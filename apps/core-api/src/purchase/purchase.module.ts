@@ -33,6 +33,8 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
 import { PurchaseReplacementController } from './purchase-replacement.controller.js';
 import { PurchaseReplacementService } from './purchase-replacement.service.js';
 
+import { PurchaseDeliveryController } from './delivery/purchase-delivery.controller.js';
+import { PurchaseDeliveryService } from './delivery/purchase-delivery.service.js';
 import { DirectReceiptController } from './direct-receipt/direct-receipt.controller.js';
 import { DirectReceiptService } from './direct-receipt/direct-receipt.service.js';
 import { OrderFileController } from './order-file/order-file.controller.js';
@@ -70,6 +72,7 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
     OrderFileController,
     OrderSetupController,
     PartCancellationController,
+    PurchaseDeliveryController,
   ],
   providers: [
     PurchaseService,
@@ -77,6 +80,7 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
     PurchaseOrderDispatchService,
     PurchaseReceiptService,
     DirectReceiptService,
+    PurchaseDeliveryService,
     ReplenishmentService,
     PurchaseReplacementService,
     PurchaseReceiptReversalService,

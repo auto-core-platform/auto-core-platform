@@ -85,6 +85,12 @@ tags:
 - Delivery note number, receipt date (not in the future) and note can be corrected afterwards (`PATCH .../receipts/:receiptId`); the order history logs old and new value.
 - Both need the permission to receive goods (`purchase.order.receive`).
 
+## Receiving with scanner and across orders (AUT-3300)
+
+- The receive dialog has a scan/search field: Enter on an exact SKU or EAN counts the line up by 1; typing filters the lines and keeps entered quantities.
+- Every plain-stock line shows its target bin: the article's default bin in the chosen warehouse, else the general bin `<code>-GEN`. The receipt books free stock to the shown default bin (`locationId`).
+- `/purchase-orders/delivery` books one delivery across several orders of one supplier: `POST /api/purchase-deliveries`, one transaction, one delivery note, one receipt per order, `Idempotency-Key` supported. Needs `purchase.order.receive`; all reads are scoped to tenant and active site.
+
 ## UX Compliance
 
 ### Layout & Actions

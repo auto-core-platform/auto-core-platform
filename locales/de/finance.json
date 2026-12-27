@@ -951,7 +951,13 @@
         "deliveryNoteNumber": "Lieferschein-Nr.",
         "receivedOn": "Lieferdatum",
         "note": "Notiz",
-        "notePlaceholder": "z. B. Karton beschädigt"
+        "notePlaceholder": "z. B. Karton beschädigt",
+        "scanLabel": "Teil scannen oder suchen",
+        "scanAdded": "{{item}}: {{quantity}}",
+        "scanUnknown": "Nicht gefunden: {{code}}",
+        "scanComplete": "{{item}}: schon vollständig",
+        "noMatch": "Keine Position passt",
+        "toBin": "→ Fach {{code}} · {{warehouse}}"
       },
       "overDelivery": {
         "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
@@ -1131,6 +1137,17 @@
         "priceInvalid": "Preis prüfen",
         "salesPriceRequired": "VK- oder Listenpreis fehlt"
       }
+    },
+    "incoming": {
+      "title": "Lieferung einbuchen",
+      "vendor": "Lieferant",
+      "vendorPlaceholder": "Lieferant wählen",
+      "vendorOption_one": "{{name}} ({{count}} Bestellung)",
+      "vendorOption_other": "{{name}} ({{count}} Bestellungen)",
+      "order": "Bestellung {{number}}",
+      "empty": "Keine offenen Bestellungen",
+      "loadError": "Laden fehlgeschlagen",
+      "booked": "Lieferung eingebucht"
     }
   },
   "postingDate": {

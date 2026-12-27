@@ -67,11 +67,14 @@ export function ReceiveTarget({
   item,
   warehouseName,
   needsWarehouse,
+  binCode,
 }: {
   item: PurchaseOrderItem
   /** Chosen target warehouse; null while none is chosen. */
   warehouseName: string | null
   needsWarehouse: boolean
+  /** Target bin of plain stock; absent while the warehouse or the bins are unknown. */
+  binCode?: string
 }) {
   const { t } = useTranslation('finance')
   const target = receiveTargetOf(item)
@@ -79,7 +82,9 @@ export function ReceiveTarget({
   const stock =
     target.kind !== 'stock'
       ? null
-      : warehouseName
+      : binCode && warehouseName
+        ? t('purchaseOrders.detail.receiveDialog.toBin', { code: binCode, warehouse: warehouseName })
+        : warehouseName
         ? t('purchaseOrders.detail.receiveDialog.toWarehouse', { warehouse: warehouseName })
         : needsWarehouse
           ? t('purchaseOrders.detail.receiveDialog.chooseWarehouse')

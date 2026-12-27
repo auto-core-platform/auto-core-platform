@@ -38,8 +38,6 @@ import {
   hasInvalidQuantity,
   hasReceiveQuantity,
   quantityTexts,
-  readReceiveQuantities,
-  type ReceiveTexts,
 } from "./receive-quantities";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
@@ -57,7 +55,6 @@ import {
   OverDeliveryHint,
   hasUndecidedExcess,
   overDeliveryExcess,
-  type OverDeliveryDecision,
 } from "./ReceiveOverDelivery";
 import { ReceiveWarehouseSelect } from "./ReceiveWarehouseSelect";
 import { useReceiveWarehouse } from "./receive-warehouse";
@@ -69,6 +66,10 @@ import {
 import { PickupLabels } from "@/features/counter-parts/PickupLabels";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { ReceiveLines } from "./ReceiveGoodsLines";
+import { ReceiveScanField } from "./ReceiveScanField";
+import { useReceiveEntry } from "./useReceiveEntry";
+import { receiptLines, receiveBlockedReason } from "./receive-request";
+import { useDeliveryTargets } from "@/api/purchase-deliveries";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import {
   useMergeFeedback,
@@ -88,27 +89,6 @@ import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
 import { PartCancellationsCard } from "@/features/part-cancellations/PartCancellationsCard";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { guardDateSave } from "@/components/ui/date-guard";
-
-function receiveBlockedReason(
-  t: TFunction<"finance">,
-  state: {
-    needsWarehouse: boolean;
-    warehouseId: string;
-    invalid: boolean;
-    hasQuantity: boolean;
-    undecided: boolean;
-  },
-) {
-  if (state.needsWarehouse && !state.warehouseId)
-    return t("purchaseOrders.detail.receiveDialog.warehouseRequired");
-  if (state.invalid)
-    return t("purchaseOrders.detail.receiveDialog.quantityCheck");
-  if (!state.hasQuantity)
-    return t("purchaseOrders.detail.receiveDialog.quantityRequired");
-  return state.undecided
-    ? t("purchaseOrders.detail.receiveDialog.overDelivery.pickDecision")
-    : null;
-}
 
 /** Palette handoff: opens a dialog once `ready`; a not-yet-ready action keeps its `?action=` param. */
 function openWhen(ready: boolean, open: (open: boolean) => void) {
@@ -416,33 +396,25 @@ function ReceiveGoodsDialog({
   po: PurchaseOrder;
 }) {
   const { t } = useTranslation("finance");
-  const [receiveTexts, setReceiveTexts] = useState<ReceiveTexts>({});
-  const [decisions, setDecisions] = useState<
-    Record<string, OverDeliveryDecision>
-  >({});
+  const entry = useReceiveEntry(po.items);
   const navigate = useNavigate();
   const { locations, warehouses, needsWarehouse, warehouseId, setWarehouseId } =
     useReceiveWarehouse(open);
+  const { data: targets } = useDeliveryTargets(po.id, open);
   const receiveDocument = useReceiveDocument();
   const targetWarehouse =
     warehouses.find((warehouse) => warehouse.id === warehouseId) ??
     (warehouses.length === 1 ? warehouses[0] : undefined);
 
-  const handleQuantityChange = (itemId: string, text: string) => {
-    setReceiveTexts((prev) => ({ ...prev, [itemId]: text }));
-  };
-
-  const receiveQuantities = readReceiveQuantities(po.items, receiveTexts);
-
-  const hasQuantity = hasReceiveQuantity(receiveQuantities);
-  const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
+  const hasQuantity = hasReceiveQuantity(entry.quantities);
+  const undecided = hasUndecidedExcess(po.items, entry.quantities, entry.decisions);
   const receipt = useReceiveSubmit({
     open,
-    input: JSON.stringify([receiveTexts, decisions, warehouseId, receiveDocument.payload]),
+    input: JSON.stringify([entry.texts, entry.decisions, warehouseId, receiveDocument.payload]),
     invalidReason: receiveBlockedReason(t, {
       needsWarehouse,
       warehouseId,
-      invalid: hasInvalidQuantity(receiveQuantities),
+      invalid: hasInvalidQuantity(entry.quantities),
       hasQuantity,
       undecided,
     }),
@@ -451,29 +423,14 @@ function ReceiveGoodsDialog({
     submitLabel: t("actions.confirmReceipt"),
   });
   const hasExcess = po.items.some(
-    (item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0,
+    (item) => overDeliveryExcess(item, entry.quantities[item.id] ?? 0) > 0,
   );
 
   const handleSubmit = () => {
-    const itemsToReceive = Object.entries(receiveQuantities)
-      .filter(([, qty]) => qty > 0)
-      .map(([itemId, quantity]) => {
-        const item = po.items.find((i) => i.id === itemId);
-        const decision =
-          item && overDeliveryExcess(item, quantity) > 0
-            ? decisions[itemId]
-            : undefined;
-        return {
-          itemId,
-          quantity,
-          ...(decision ? { overDelivery: decision } : {}),
-        };
-      });
-
     receipt.submit(
       {
         orderId: po.id,
-        items: itemsToReceive,
+        items: receiptLines(po.items, entry.quantities, entry.decisions, targets, warehouseId),
         ...receiveDocument.payload,
         ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
       },
@@ -489,9 +446,8 @@ function ReceiveGoodsDialog({
             },
           });
           onOpenChange(false);
-          setReceiveTexts({});
+          entry.reset();
           receiveDocument.reset();
-          setDecisions({});
         },
         onError: (error) => {
           toast.error(
@@ -516,6 +472,8 @@ function ReceiveGoodsDialog({
           </DialogTitle>
         </DialogHeader>
 
+        <ReceiveScanField entry={entry} />
+
         <ReceiveWarehouseSelect
           warehouses={warehouses}
           value={warehouseId}
@@ -525,7 +483,7 @@ function ReceiveGoodsDialog({
         <div className="flex justify-end pt-4">
           <ReceiveQuantityButton
             variant="secondary"
-            onClick={() => setReceiveTexts(quantityTexts(allRemaining(po.items)))}
+            onClick={() => entry.setTexts(quantityTexts(allRemaining(po.items)))}
           >
             {t("purchaseOrders.detail.receiveDialog.receiveAll")}
           </ReceiveQuantityButton>
@@ -533,16 +491,17 @@ function ReceiveGoodsDialog({
 
         <div className="py-4">
           <ReceiveLines
-            items={po.items}
-            texts={receiveTexts}
-            quantities={receiveQuantities}
-            decisions={decisions}
+            items={entry.visibleItems}
+            texts={entry.texts}
+            quantities={entry.quantities}
+            decisions={entry.decisions}
             warehouseName={targetWarehouse?.name ?? null}
             needsWarehouse={needsWarehouse}
-            onQuantity={handleQuantityChange}
-            onDecision={(itemId, decision) =>
-              setDecisions((prev) => ({ ...prev, [itemId]: decision }))
-            }
+            targets={targets}
+            warehouseId={warehouseId}
+            scanned={entry.scanned}
+            onQuantity={entry.setQuantity}
+            onDecision={entry.setDecision}
           />
         </div>
 

@@ -360,6 +360,10 @@
         "label": "Lager auffüllen",
         "description": "Teile unter Mindestbestand bestellen",
         "keywords": "Mindestbestand Nachbestellen Lager"
+      },
+      "receiveDelivery": {
+        "label": "Lieferung einbuchen",
+        "description": "Ware mehrerer Bestellungen buchen"
       }
     }
   },
@@ -395,7 +399,8 @@
     "workshopLoanerWhoHad": "Wer hatte den Wagen?",
     "purchaseOrderWithoutOrder": "Ware ohne Bestellung",
     "vehicleOrderNew": "Neue Fahrzeugbestellung",
-    "vehicleOrderDetail": "Fahrzeugbestellung"
+    "vehicleOrderDetail": "Fahrzeugbestellung",
+    "purchaseOrderDelivery": "Lieferung einbuchen"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

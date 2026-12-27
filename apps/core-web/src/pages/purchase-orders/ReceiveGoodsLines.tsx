@@ -1,7 +1,7 @@
-import { Fragment } from "react";
+import { Fragment, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ListChecksIcon } from "lucide-react";
-import type { PurchaseOrderItem } from "@/api/types";
+import type { DeliveryTargets, PurchaseOrderItem } from "@/api/types";
 import {
   Table,
   TableBody,
@@ -22,6 +22,8 @@ import {
   type ReceiveTexts,
 } from "./receive-quantities";
 import { formatQuantity, formatQuantityInput } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { targetBinOf } from "./receive-scan";
 
 /** Same breakpoint as the dialog's full-screen mode (`sm`). */
 const PHONE_BREAKPOINT = 640;
@@ -34,18 +36,37 @@ export interface ReceiveLinesProps {
   /** Name of the chosen target warehouse; null while none is chosen. */
   warehouseName: string | null;
   needsWarehouse: boolean;
+  /** Target bins of the lines; absent while unknown. */
+  targets?: DeliveryTargets;
+  warehouseId?: string;
+  /** Order number of a line, for a delivery across several orders. */
+  orderNumberOf?: (itemId: string) => string | undefined;
+  /** Line of the last scan: scrolled into view and highlighted. */
+  scanned?: { id: string; count: number } | null;
   onQuantity: (itemId: string, text: string) => void;
   onDecision: (itemId: string, decision: OverDeliveryDecision) => void;
 }
 
 /** SKU (never broken mid-token), name, job link and receive target of one line. No link to the part here. */
-function ReceiveLineInfo({ item, warehouseName, needsWarehouse }: Pick<ReceiveLinesProps, "warehouseName" | "needsWarehouse"> & { item: PurchaseOrderItem }) {
+function ReceiveLineInfo({ item, ...props }: ReceiveLinesProps & { item: PurchaseOrderItem }) {
+  const { t } = useTranslation("finance");
+  const orderNumber = props.orderNumberOf?.(item.id);
   return (
     <>
       <div className="whitespace-nowrap font-medium">{item.catalog_item?.sku}</div>
       <div className="text-sm text-muted-foreground">{item.catalog_item?.name}</div>
+      {orderNumber ? (
+        <div className="text-xs text-muted-foreground">
+          {t("purchaseOrders.incoming.order", { number: orderNumber })}
+        </div>
+      ) : null}
       <LineJobTarget item={item} />
-      <ReceiveTarget item={item} warehouseName={warehouseName} needsWarehouse={needsWarehouse} />
+      <ReceiveTarget
+        item={item}
+        warehouseName={props.warehouseName}
+        needsWarehouse={props.needsWarehouse}
+        binCode={targetBinOf(item, props.targets, props.warehouseId ?? "")?.code}
+      />
     </>
   );
 }
@@ -105,9 +126,9 @@ function ReceiveLineTable(props: ReceiveLinesProps) {
       <TableBody>
         {openLines(props).map(({ item, remaining, excess }) => (
           <Fragment key={item.id}>
-            <TableRow>
+            <TableRow id={lineRowId(item.id)} className={cn(props.scanned?.id === item.id && "bg-accent")}>
               <TableCell>
-                <ReceiveLineInfo item={item} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
+                <ReceiveLineInfo {...props} item={item} />
               </TableCell>
               <TableCell className="text-right">{formatQuantity(remaining)}</TableCell>
               <TableCell>
@@ -138,8 +159,12 @@ function ReceiveLineCards(props: ReceiveLinesProps) {
   return (
     <ul data-testid="receive-line-cards" className="divide-y rounded-md border">
       {openLines(props).map(({ item, remaining, excess }) => (
-        <li key={item.id} className="space-y-2 p-3">
-          <ReceiveLineInfo item={item} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
+        <li
+          key={item.id}
+          id={lineRowId(item.id)}
+          className={cn("space-y-2 p-3", props.scanned?.id === item.id && "bg-accent")}
+        >
+          <ReceiveLineInfo {...props} item={item} />
           <div className="text-sm text-muted-foreground">
             {t("columns.remaining")}: <span className="font-medium text-foreground">{formatQuantity(remaining)}</span>
           </div>
@@ -156,7 +181,14 @@ function ReceiveLineCards(props: ReceiveLinesProps) {
   );
 }
 
+const lineRowId = (itemId: string) => `receive-line-${itemId}`;
+
 export function ReceiveLines(props: ReceiveLinesProps) {
   const isPhone = useIsBelowWidth(PHONE_BREAKPOINT);
+  const scannedId = props.scanned?.id;
+  const scanCount = props.scanned?.count;
+  useEffect(() => {
+    if (scannedId) document.getElementById(lineRowId(scannedId))?.scrollIntoView?.({ block: "center" });
+  }, [scannedId, scanCount]);
   return isPhone ? <ReceiveLineCards {...props} /> : <ReceiveLineTable {...props} />;
 }

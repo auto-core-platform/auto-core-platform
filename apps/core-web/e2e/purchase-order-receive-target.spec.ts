@@ -151,3 +151,68 @@ test.describe("AUT-4512: Etikett für bestellte Kundenteile (de-375)", () => {
     await testInfo.attach("counter-pickup-label-print-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
 });
+
+const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+
+const targets = {
+  warehouses: [{ warehouseId: "wh-1", generalBinCode: "WH-1-GEN" }],
+  bins: [{ catalogItemId: "cat-i25", warehouseId: "wh-1", locationId: "bin-a", code: "A-01-03" }],
+};
+
+test.describe("AUT-3300: Wareneingang mit Scanner (de-375)", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("WHEN a part far down the order is scanned twice THEN its line is in view with 2 and the cursor stays in the scan field", async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-deliveries/targets"), (route) => route.fulfill(json(targets)));
+    const items = Array.from({ length: 30 }, (_, i) => line(`i${i + 1}`, `SKU-${i + 1}`));
+    await openOrder(page, ONE_WAREHOUSE, false, items);
+    await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+    const dialog = page.getByRole("dialog");
+    const field = dialog.getByRole("textbox", { name: DE_FINANCE.purchaseOrders.detail.receiveDialog.scanLabel });
+    await expect(field).toBeFocused();
+
+    // A hand scanner types the code and sends Enter.
+    for (let i = 0; i < 2; i += 1) {
+      await page.keyboard.type("SKU-25");
+      await page.keyboard.press("Enter");
+    }
+
+    const row = dialog.locator("#receive-line-i25");
+    await expect(row).toBeInViewport();
+    await expect(row.getByRole("textbox")).toHaveValue("2");
+    await expect(row.getByTestId("receive-target")).toContainText("A-01-03");
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByTestId("receive-scan-message")).toBeInViewport({ ratio: 1 });
+    await expectNoPageScroll(page);
+    await testInfo.attach("po-receive-scan-row-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  });
+});
+
+test.describe("AUT-3300: Lieferung einbuchen (de-375)", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("WHEN a supplier is chosen from the order list THEN the lines of all orders are ready to scan", async ({ page }, testInfo) => {
+    const order = (id: string, number: string, sku: string) => ({
+      ...createMockPurchaseOrder({ id, order_number: number, status: "SENT", vendor_id: VENDOR_ID, items: [line(`${id}-l`, sku)] }),
+    });
+    await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-orders"), (route) => route.fulfill(json(createMockListResponse([]))));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/inventory/locations"), (route) => route.fulfill(json(ONE_WAREHOUSE)));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-deliveries/vendors"), (route) =>
+      route.fulfill(json([{ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH", openOrders: 2 }])),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-deliveries/open"), (route) =>
+      route.fulfill(json({ orders: [order("po-a", "PO-2026-0016", "SKU-1"), order("po-b", "PO-2026-0017", LONG_SKU)], targets })),
+    );
+
+    await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate("/purchase-orders");
+    await page.getByRole("link", { name: DE_FINANCE.purchaseOrders.incoming.title }).click();
+    await page.getByRole("combobox").click();
+    await page.getByRole("option", { name: /Nordstern/ }).click();
+
+    await expect(page.getByRole("textbox", { name: DE_FINANCE.purchaseOrders.detail.receiveDialog.scanLabel })).toBeFocused();
+    await expect(page.getByTestId("receive-line-cards").getByRole("listitem")).toHaveCount(2);
+    await expectNoPageScroll(page);
+    await testInfo.attach("po-delivery-page-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  });
+});

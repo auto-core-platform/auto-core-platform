@@ -102,6 +102,28 @@ export async function executeGetPurchaseOrderItem(
   return embedCatalogItemForHttp(item);
 }
 
+/** Lines of an order with everything the order page and the receive screens show. */
+export const PURCHASE_ORDER_DETAIL_ITEMS = {
+  ...PURCHASE_ORDER_ITEMS_ORDERED,
+  include: {
+    catalog_item: true,
+    parts_reservation: { select: JOB_RESERVATION_SELECT },
+    sales_order: { select: SALES_LINK_SELECT },
+    sales_order_item: { select: { catalog_item_id: true } },
+    ...REPLACEMENT_LINKS_INCLUDE,
+  },
+} satisfies Prisma.PurchaseOrder$itemsArgs;
+
+export function toPurchaseOrderDetail(
+  order: Prisma.PurchaseOrderGetPayload<{
+    include: { items: typeof PURCHASE_ORDER_DETAIL_ITEMS };
+  }>,
+) {
+  return withReplacementLinks(
+    withSalesLinks(withJobReservations(mapNestedCatalogItemsForHttp(order))),
+  );
+}
+
 export async function executeFindOnePurchaseOrder(
   prisma: PrismaService,
   tenantId: string,
@@ -112,24 +134,13 @@ export async function executeFindOnePurchaseOrder(
     where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
     include: {
       vendor: { include: { supportedBrands: true } },
-      items: {
-        ...PURCHASE_ORDER_ITEMS_ORDERED,
-        include: {
-          catalog_item: true,
-          parts_reservation: { select: JOB_RESERVATION_SELECT },
-          sales_order: { select: SALES_LINK_SELECT },
-          sales_order_item: { select: { catalog_item_id: true } },
-          ...REPLACEMENT_LINKS_INCLUDE,
-        },
-      },
+      items: PURCHASE_ORDER_DETAIL_ITEMS,
     },
   });
   if (!order) {
     throw purchaseOrderNotFound();
   }
-  return withReplacementLinks(
-    withSalesLinks(withJobReservations(mapNestedCatalogItemsForHttp(order))),
-  );
+  return toPurchaseOrderDetail(order);
 }
 
 export async function executeFindAllPurchaseOrders(

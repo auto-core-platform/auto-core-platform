@@ -5046,6 +5046,134 @@
         ]
       }
     },
+    "/api/purchase-deliveries/vendors": {
+      "get": {
+        "operationId": "PurchaseDeliveryController_listVendors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryVendorDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suppliers with open purchase orders",
+        "tags": [
+          "PurchaseDelivery"
+        ]
+      }
+    },
+    "/api/purchase-deliveries/open": {
+      "get": {
+        "operationId": "PurchaseDeliveryController_openDelivery",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenDeliveryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open orders of one supplier with target bins",
+        "tags": [
+          "PurchaseDelivery"
+        ]
+      }
+    },
+    "/api/purchase-deliveries/targets": {
+      "get": {
+        "operationId": "PurchaseDeliveryController_orderTargets",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTargetsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Target bins of the lines of one purchase order",
+        "tags": [
+          "PurchaseDelivery"
+        ]
+      }
+    },
+    "/api/purchase-deliveries": {
+      "post": {
+        "operationId": "PurchaseDeliveryController_receive",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedDeliveryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Receive one delivery across several orders of one supplier",
+        "tags": [
+          "PurchaseDelivery"
+        ]
+      }
+    },
     "/api/parts-reservations": {
       "post": {
         "operationId": "PartsRequisitionController_createReservation",
@@ -51687,6 +51815,10 @@
           "unit": {
             "type": "string"
           },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
           "brand_id": {
             "type": "number",
             "nullable": true
@@ -52739,6 +52871,10 @@
           },
           "unit": {
             "type": "string"
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true
           },
           "brand_id": {
             "type": "number",
@@ -57367,6 +57503,190 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "DeliveryVendorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "openOrders": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "openOrders"
+        ]
+      },
+      "DeliveryWarehouseDto": {
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "string"
+          },
+          "generalBinCode": {
+            "type": "string",
+            "description": "Bin that takes articles without a default bin."
+          }
+        },
+        "required": [
+          "warehouseId",
+          "generalBinCode"
+        ]
+      },
+      "DeliveryBinDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "warehouseId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "warehouseId",
+          "locationId",
+          "code"
+        ]
+      },
+      "DeliveryTargetsDto": {
+        "type": "object",
+        "properties": {
+          "warehouses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryWarehouseDto"
+            }
+          },
+          "bins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryBinDto"
+            }
+          }
+        },
+        "required": [
+          "warehouses",
+          "bins"
+        ]
+      },
+      "OpenDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+            }
+          },
+          "targets": {
+            "$ref": "#/components/schemas/DeliveryTargetsDto"
+          }
+        },
+        "required": [
+          "orders",
+          "targets"
+        ]
+      },
+      "DeliveryOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiveItemDto"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "items"
+        ]
+      },
+      "ReceiveDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Supplier of every order."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryOrderDto"
+            }
+          },
+          "warehouseRootId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryNoteNumber": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "confirmDuplicateDeliveryNote": {
+            "type": "boolean"
+          },
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-12-09"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "vendorId",
+          "orders"
+        ]
+      },
+      "ReceivedDeliveryOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_number"
+        ]
+      },
+      "ReceivedDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivedDeliveryOrderDto"
+            }
+          }
+        },
+        "required": [
+          "orders"
         ]
       },
       "CreatePartsReservationDto": {

@@ -8,7 +8,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { PackagePlus, PackageSearch, Plus } from 'lucide-react'
+import { PackageCheck, PackagePlus, PackageSearch, Plus } from 'lucide-react'
 import { canAny } from '@/access/access'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { countMissingCost } from './MissingCostNotice'
@@ -22,7 +22,7 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import type { PurchaseOrder } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useAccess } from '@/access/use-access'
-import { canCreatePurchaseOrder, canReceiveWithoutOrder } from '@/features/actions/action-role-predicates'
+import { canCreatePurchaseOrder, canReceivePurchaseOrder, canReceiveWithoutOrder } from '@/features/actions/action-role-predicates'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { WithoutOrderBadge } from './WithoutOrderBadge'
 import { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
@@ -176,6 +176,13 @@ export default function PurchaseOrderList() {
                         </Link>
                     </Button>
                 ) : null}
+                {canReceivePurchaseOrder(access) && (
+                    <Button asChild variant="outline" className="max-sm:min-h-11">
+                        <Link to={APP_ROUTE_PATHS.purchaseOrderDelivery} data-action-id={ENTITY_ACTION_IDS.purchaseOrderReceiveDelivery}>
+                            <PackageCheck className="mr-2 h-4 w-4" /> {t('purchaseOrders.incoming.title')}
+                        </Link>
+                    </Button>
+                )}
                 {canReceiveWithoutOrder(access) && (
                     <Button asChild variant="outline" className="max-sm:min-h-11">
                         <Link to={APP_ROUTE_PATHS.purchaseOrderWithoutOrder} data-action-id={ENTITY_ACTION_IDS.purchaseOrderReceiveWithoutOrder}>

@@ -10,6 +10,9 @@ import {
   createMockStorageLocation,
   createMockListResponse,
 } from "./utils/mock-factories";
+import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
+
+test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
 const PO_ID = "po-over-delivery";
 const VENDOR_ID = "vendor-over-delivery";
