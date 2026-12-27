@@ -2038,6 +2038,38 @@ describe('MechanicExecutionService', () => {
       ...overrides,
     });
 
+    const openRecord = {
+      status: WorkshopTaskStatus.IN_PROGRESS,
+      workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+    };
+
+    it.each([
+      [WorkshopTaskStatus.DONE, 'IN_PROGRESS', 'TASK_ALREADY_COMPLETED'],
+      [WorkshopTaskStatus.IN_PROGRESS, 'COMPLETED', 'MECHANIC_ORDER_CLOSED'],
+      [WorkshopTaskStatus.IN_PROGRESS, 'INVOICED', 'MECHANIC_ORDER_CLOSED'],
+    ])(
+      'writes nothing for a %s task on a %s order (%s)',
+      async (status, orderStatus, code) => {
+        (mockPrisma.workshopTask.findFirst as jest.Mock)
+          .mockResolvedValueOnce(makeTaskForDiagnostics())
+          .mockResolvedValueOnce({
+            status,
+            workshop_order: { status: orderStatus },
+          });
+
+        await expect(
+          service.saveDiagnostics(MECHANIC_ID, TASK_ID, {
+            mechanicNotes: 'changed afterwards',
+            voiceNoteDraftId: 'draft-1',
+          }),
+        ).rejects.toMatchObject({ response: { code } });
+        expect(mockPrisma.workshopTask.updateMany).not.toHaveBeenCalled();
+        expect(
+          mockPrisma.workshopVoiceNoteDraft.updateMany,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
     it('throws NotFoundException when task is not found', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(null);
 
@@ -2051,6 +2083,7 @@ describe('MechanicExecutionService', () => {
     it('saves mechanicNotes when provided', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce(openRecord)
         .mockResolvedValueOnce({ id: TASK_ID, mechanic_notes: 'Oil leak.' });
       (mockPrisma.workshopTask.updateMany as jest.Mock).mockResolvedValue({
         count: 1,
@@ -2072,6 +2105,7 @@ describe('MechanicExecutionService', () => {
     it('does not update mechanicNotes when field is absent from dto', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce(openRecord)
         .mockResolvedValueOnce({ id: TASK_ID, mechanic_notes: null });
 
       await service.saveDiagnostics(MECHANIC_ID, TASK_ID, {});
@@ -2098,6 +2132,7 @@ describe('MechanicExecutionService', () => {
     it('accepts a pending voice-note draft and applies translated text when mechanicNotes is omitted', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce(openRecord)
         .mockResolvedValueOnce({ mechanic_notes: 'Written meanwhile' })
         .mockResolvedValueOnce({
           id: TASK_ID,
@@ -2142,6 +2177,7 @@ describe('MechanicExecutionService', () => {
     it('prefers explicit mechanicNotes over accepted draft text', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce(openRecord)
         .mockResolvedValueOnce({
           id: TASK_ID,
           mechanic_notes: 'Explicit mechanic note',
@@ -2253,6 +2289,33 @@ describe('MechanicExecutionService', () => {
         }),
       ).rejects.toThrow(UnprocessableEntityException);
     });
+
+    it.each(['COMPLETED', 'INVOICED'])(
+      'creates no line on a %s order',
+      async (orderStatus) => {
+        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+          makeTaskForPart({
+            workshop_order: {
+              site_id: 'site-1',
+              mechanic_id: MECHANIC_ID,
+              bay_id: null,
+              status: orderStatus,
+            },
+          }),
+        );
+
+        await expect(
+          service.requestPart(MECHANIC_ID, TASK_ID, {
+            itemNo: '',
+            description: 'Part A',
+            qty: 1,
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'MECHANIC_ORDER_CLOSED' },
+        });
+        expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+      },
+    );
 
     it('creates a REQUESTED free-text line and notifies parts staff when no catalog article matches', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(

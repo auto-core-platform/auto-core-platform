@@ -2034,6 +2034,131 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(422);
   });
 
+  // ─── AUT-3203: finished work is read-only ────────────────────────────────
+
+  describe('finished records stay as they are (AUT-3203)', () => {
+    const auth = () => ({ Authorization: `Bearer ${authToken}` });
+
+    async function seedChecklist(workshopOrderId: string, forTaskId: string) {
+      const inspection = await basePrisma.workshopInspection.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: workshopOrderId,
+          workshop_task_id: forTaskId,
+          title: 'Checklist',
+        },
+      });
+      return basePrisma.workshopInspectionItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_inspection_id: inspection.id,
+          label_snapshot: 'Brake fluid',
+        },
+      });
+    }
+
+    async function expectRecordRefused(
+      forTaskId: string,
+      itemId: string,
+      status: number,
+      code: string,
+    ) {
+      const url = `/api/mechanic/tasks/${forTaskId}`;
+      const checklist = await request(app.getHttpServer())
+        .patch(`${url}/checklist`)
+        .set(auth())
+        .send({ items: [{ id: itemId, passed: false, notes: 'later' }] })
+        .expect(status);
+      expect(checklist.body.code).toBe(code);
+      const notes = await request(app.getHttpServer())
+        .patch(`${url}/diagnostics`)
+        .set(auth())
+        .send({ mechanicNotes: 'later' })
+        .expect(status);
+      expect(notes.body.code).toBe(code);
+
+      const item = await prisma.workshopInspectionItem.findFirstOrThrow({
+        where: { id: itemId, tenant_id: tenantId },
+      });
+      expect(item).toMatchObject({ passed: null, notes: null });
+      const task = await prisma.workshopTask.findFirstOrThrow({
+        where: { id: forTaskId, tenant_id: tenantId },
+      });
+      expect(task.mechanic_notes).not.toBe('later');
+    }
+
+    it('WHEN the task is done THEN checklist and notes are refused with TASK_ALREADY_COMPLETED', async () => {
+      const item = await runWithTenantContext(tenantId, () =>
+        seedChecklist(orderId, taskId),
+      );
+
+      await expectRecordRefused(taskId, item.id, 422, 'TASK_ALREADY_COMPLETED');
+    });
+
+    it.each(['COMPLETED', 'INVOICED'] as const)(
+      'WHEN a %s order still has an open task THEN record, start and part request are refused',
+      async (orderStatus) => {
+        const { open, item } = await runWithTenantContext(
+          tenantId,
+          async () => {
+            const source = await basePrisma.workshopOrder.findFirstOrThrow({
+              where: { id: orderId, tenant_id: tenantId },
+              select: { customer_id: true, vehicle_id: true },
+            });
+            const order = await basePrisma.workshopOrder.create({
+              data: {
+                tenant_id: tenantId,
+                site_id: mainSiteId,
+                order_number: `WO-3203-${orderStatus}-${Date.now()}`,
+                customer_id: source.customer_id,
+                vehicle_id: source.vehicle_id,
+                mechanic_id: mechanicId,
+                odometer: 1000,
+                fuel_level: 50,
+                status: orderStatus,
+              },
+            });
+            const open = await basePrisma.workshopTask.create({
+              data: {
+                tenant_id: tenantId,
+                workshop_order_id: order.id,
+                title: 'Left open',
+                sequence: 1,
+                status: 'NOT_STARTED',
+              },
+            });
+            const item = await seedChecklist(order.id, open.id);
+            return { open, item };
+          },
+        );
+
+        await expectRecordRefused(
+          open.id,
+          item.id,
+          409,
+          'MECHANIC_ORDER_CLOSED',
+        );
+        for (const [path, body] of [
+          ['start', {}],
+          ['parts', { description: 'Too late', qty: 1 }],
+        ] as const) {
+          const res = await request(app.getHttpServer())
+            .post(`/api/mechanic/tasks/${open.id}/${path}`)
+            .set(auth())
+            .send(body)
+            .expect(409);
+          expect(res.body.code).toBe('MECHANIC_ORDER_CLOSED');
+        }
+
+        const scope = { tenant_id: tenantId, workshop_task_id: open.id };
+        expect(await prisma.laborEntry.count({ where: scope })).toBe(0);
+        expect(await prisma.workshopTaskLineItem.count({ where: scope })).toBe(
+          0,
+        );
+      },
+    );
+  });
+
   // ─── AUT-1492: attendance on start ───────────────────────────────────────
 
   describe('start while not clocked in (AUT-1492)', () => {

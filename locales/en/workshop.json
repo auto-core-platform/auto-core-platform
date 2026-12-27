@@ -1806,6 +1806,7 @@
       "hint": "Editable starter checklist, not a legal checklist.",
       "ok": "OK",
       "defect": "Defect",
+      "unset": "Not checked",
       "okAria": "OK: {{label}}",
       "defectAria": "Defect: {{label}}",
       "noteAria": "Note: {{label}}",

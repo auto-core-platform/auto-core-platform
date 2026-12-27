@@ -4300,6 +4300,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_TASK_PARTS_OPEN": {
       "public": true,
       "params": [

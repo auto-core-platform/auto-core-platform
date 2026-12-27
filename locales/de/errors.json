@@ -996,6 +996,7 @@
     "MCP_SESSION_LIMIT_REACHED": "Zu viele offene MCP-Sitzungen. Bitte eine Sitzung schließen.",
     "MEASUREMENT_CONFLICT": "Messkonflikt.",
     "MECHANIC_ATTENDANCE_REQUIRED": "Nicht eingestempelt. Zuerst „Kommen“ buchen.",
+    "MECHANIC_ORDER_CLOSED": "Der Auftrag ist abgeschlossen. Bitte ans Büro wenden.",
     "MECHANIC_TASK_PARTS_OPEN": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",
     "MESSAGE_INCOMPLETE": "Der Nachricht fehlen Absendername, Betreff oder Text.",
     "MESSAGE_INVALID": "Die Nachricht enthält ungültige Zeichen und kann nicht versendet werden.",

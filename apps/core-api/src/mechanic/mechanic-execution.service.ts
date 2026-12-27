@@ -50,6 +50,7 @@ import {
   assertOrderNotCancelled,
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
+  assertTaskRecordOpen,
   mechanicSiteWhere,
 } from './mechanic-task-access.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
@@ -948,6 +949,10 @@ export class MechanicExecutionService {
     );
 
     await this.prisma.$transaction(async (tx) => {
+      // Same task lock as completing and invoicing, so a save cannot slip past them.
+      await lockRequisitionTask(tx, tenantId, taskId);
+      await assertTaskRecordOpen(tx, tenantId, taskId);
+
       let acceptedDraftText: string | null = null;
       if (dto.voiceNoteDraftId) {
         acceptedDraftText = await processVoiceNoteDraft(
@@ -1119,6 +1124,7 @@ export class MechanicExecutionService {
     const lineItem = await this.prisma.$transaction(async (tx) => {
       // Same task lock as issuing an invoice, so a request cannot slip past it.
       await lockRequisitionTask(tx, tenantId, taskId);
+      await assertTaskRecordOpen(tx, tenantId, taskId);
       await assertNewLineNotBilled(tx, tenantId, taskId);
       // An editor still holding the old version must get the conflict, not drop the requested part.
       await tx.workshopTask.updateMany({

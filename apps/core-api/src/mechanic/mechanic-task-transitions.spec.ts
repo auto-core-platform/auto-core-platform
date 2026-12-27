@@ -14,6 +14,7 @@ import {
   ensureOrderInProgress,
   pauseReasonToTaskStatus,
   startLaborAndTransitionTask,
+  lockOrderForWorkStart,
 } from './mechanic-task-transitions.js';
 
 describe('mechanic-task-transitions', () => {
@@ -182,6 +183,31 @@ describe('mechanic-task-transitions', () => {
       expect(mockTx.workshopTask.updateMany).not.toHaveBeenCalled();
       expect(mockTx.laborEntry.create).toHaveBeenCalled();
     });
+  });
+
+  describe('lockOrderForWorkStart on a closed order (AUT-3203)', () => {
+    it.each([WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED])(
+      'refuses start and switch on a %s order',
+      async (status) => {
+        const tx = {
+          $queryRaw: jest.fn().mockResolvedValue([]),
+          workshopOrder: {
+            findFirst: jest.fn().mockResolvedValue({ status }),
+          },
+        } as unknown as Prisma.TransactionClient;
+
+        await expect(
+          lockOrderForWorkStart(tx, {
+            tenantId,
+            siteId: 'site-1',
+            orderId: 'order-1',
+            taskIds: [taskId],
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'MECHANIC_ORDER_CLOSED' },
+        });
+      },
+    );
   });
 
   describe('ensureOrderInProgress', () => {
