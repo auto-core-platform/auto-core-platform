@@ -11,6 +11,7 @@ import type {
   NormalizedSupplierPriceListRow,
   SupplierPriceListPreviewRow,
 } from './import.types.js';
+import { roundUnitPriceNumber } from '../common/utils/unit-price.js';
 
 /**
  * A part has one main supplier: the supplier of its make (`Vendor.supportedBrands`). Only that
@@ -26,7 +27,7 @@ export type SupplierOffer = {
   last_rrp: number | null;
 };
 
-const PRICE_EPSILON = 0.005;
+const PRICE_EPSILON = 0.00005;
 
 export function isSupplierOnly(payload: Record<string, unknown>): boolean {
   return payload.price_scope === SUPPLIER_ONLY_SCOPE;
@@ -141,7 +142,7 @@ export function planSupplierOfferRow(
 ): DryRunRowResult {
   const { row, item } = match;
   const articleNo = row.supplier_article_no.trim();
-  const cost = Math.round(row.cost_price * 100) / 100;
+  const cost = roundUnitPriceNumber(row.cost_price);
   const offers = context.offerByVendorArticleNo;
   const rrp = rrpPrices(row.rrp, item.revenue_group_id, context, options);
   const unchanged = offerUnchanged(offers?.get(offerKey(articleNo, item.id)), {

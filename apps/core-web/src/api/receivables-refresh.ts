@@ -1,5 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { RECEIVABLES_ROOT } from '@/features/realtime/realtime-query-roots'
+import {
+  CREDIT_NOTES_ROOT,
+  DOWN_PAYMENTS_ROOT,
+  INVOICES_ROOT,
+  RECEIVABLES_ROOT,
+} from '@/features/realtime/realtime-query-roots'
 import { refreshInfiniteLists } from '@/lib/infinite-list-query'
 
 /**
@@ -11,4 +16,12 @@ export function refreshReceivables(client: QueryClient): void {
   client.removeQueries({ queryKey: RECEIVABLES_ROOT, type: 'inactive' })
   void client.invalidateQueries({ queryKey: RECEIVABLES_ROOT })
   void refreshInfiniteLists(client, RECEIVABLES_ROOT)
+}
+
+/** Call after a sale or sales order is cancelled: the server credits its down payment invoices with it (AUT-4689). */
+export function refreshAfterOrderCancel(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: DOWN_PAYMENTS_ROOT })
+  void client.invalidateQueries({ queryKey: CREDIT_NOTES_ROOT })
+  void client.invalidateQueries({ queryKey: INVOICES_ROOT })
+  refreshReceivables(client)
 }

@@ -32,6 +32,7 @@ const row: ReceivableRowDto = {
   paymentUnderReview: false,
   overpayment: true,
   customerCredit: '82.00',
+  payoutOpen: false,
 };
 
 describe('receivables CSV', () => {

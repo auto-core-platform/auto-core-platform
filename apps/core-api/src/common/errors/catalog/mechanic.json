@@ -3,9 +3,7 @@
     "en": "You are already working on a task.",
     "de": "Sie arbeiten bereits an einer Aufgabe.",
     "public": true,
-    "params": [
-      "runningTaskId"
-    ],
+    "params": ["runningTaskId"],
     "note": "The task the mechanic is already clocked in on, so the client can offer to switch."
   },
   "LABOR_ENTRY_NOT_FOUND": {
@@ -28,10 +26,13 @@
     "en": "Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.",
     "de": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",
     "public": true,
-    "params": [
-      "parts"
-    ],
+    "params": ["parts"],
     "note": "The mechanic task detail names the open part lines; the complete button is disabled with the same gate. Comma-joined open part lines (description and quantity) that block completing a mechanic task."
+  },
+  "MECHANIC_MEDIA_NOT_REMOVABLE": {
+    "en": "This photo was already sent and cannot be removed.",
+    "de": "Foto bereits gesendet, nicht mehr entfernbar.",
+    "public": true
   },
   "MECHANIC_UNDO_EXPIRED": {
     "en": "Too late to undo. Ask the office.",
@@ -69,18 +70,14 @@
     "en": "Quantity too large (max. {{max}}).",
     "de": "Menge zu groß (max. {{max}}).",
     "public": true,
-    "params": [
-      "max"
-    ],
+    "params": ["max"],
     "note": "AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field."
   },
   "PART_REQUEST_VALIDATION_FAILED": {
     "en": "Some fields are invalid.",
     "de": "Einige Felder sind ungültig.",
     "public": true,
-    "structuredParams": [
-      "field_issues"
-    ],
+    "structuredParams": ["field_issues"],
     "note": "AUT-2318: blank or over-long part request description (field_issues of PART_REQUEST_VALIDATION_FAILED)."
   },
   "TASK_ALREADY_COMPLETED": {

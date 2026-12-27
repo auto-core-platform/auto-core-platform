@@ -5,9 +5,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import errors from '../../../../../locales/de/errors.json'
 import de from '../../../../../locales/de/sales.json'
+import { useCancelSalesOrder } from '@/api/sales-orders'
+import { useCancelVehicleSale, useVehicleSale } from '@/api/vehicle-stock'
 import { DownPaymentsCard } from './DownPaymentsCard'
 
 registerGermanUiForTests()
+
+function useCancelOrder() {
+  const { mutate } = useCancelSalesOrder()
+  return () => mutate({ orderId: 'order-1', reason: 'Abgesagt' })
+}
+
+function useCancelSale() {
+  const { mutate } = useCancelVehicleSale()
+  return () => mutate({ id: 'sale-1', reason: 'Abgesagt' })
+}
 
 const fetchWithAuth = vi.hoisted(() => vi.fn())
 const granted = vi.hoisted(() => ({ value: true }))
@@ -123,6 +135,66 @@ describe('DownPaymentsCard (AUT-3338)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(errors.codes.DOWN_PAYMENT_EXCEEDS_TOTAL)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('reads the sale again after the deposit was taken over, so cancelling does not ask twice (AUT-4689)', async () => {
+    let held = true
+    fetchWithAuth.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        held = false
+        return Promise.resolve(respond(payment(), 201))
+      }
+      if (url.startsWith('/api/vehicle-sales/')) return Promise.resolve(respond({ reservation_deposit_held: held }))
+      return Promise.resolve(respond({ items: [] }))
+    })
+    const Sale = () => <p>deposit held: {String(useVehicleSale('sale-1').data?.reservation_deposit_held)}</p>
+    // The app's default: without an invalidation the mounted page would keep the sale for minutes.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <DownPaymentsCard source={{ vehicleSaleId: 'sale-1' }} canRequest heldDeposit="1000.00" />
+          <Sale />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('deposit held: true')).toBeInTheDocument()
+    await openDialog()
+
+    fireEvent.click(screen.getByRole('button', { name: copy.takeDeposit }))
+
+    expect(await screen.findByText('deposit held: false')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['sales order', useCancelOrder, { salesOrderId: 'order-1' }],
+    ['vehicle sale', useCancelSale, { vehicleSaleId: 'sale-1' }],
+  ])('shows the down payment as cancelled after the %s was cancelled (AUT-4689)', async (_name, useCancel, source) => {
+    let status = 'PAID'
+    fetchWithAuth.mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return Promise.resolve(respond({ items: [payment({ status })] }))
+      status = 'CANCELLED'
+      return Promise.resolve(respond({ id: 'sale-1' }))
+    })
+    const Cancel = () => {
+      const cancel = useCancel()
+      return <button onClick={cancel}>cancel-order</button>
+    }
+    // The app's default: without an invalidation the mounted card would keep its rows for minutes.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <DownPaymentsCard source={source} canRequest={false} />
+          <Cancel />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(copy.status.PAID)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'cancel-order' }))
+
+    expect(await screen.findByText(copy.status.CANCELLED)).toBeInTheDocument()
   })
 
   it('says so when the list cannot be loaded', async () => {

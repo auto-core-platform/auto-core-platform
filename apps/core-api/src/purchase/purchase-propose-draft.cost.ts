@@ -1,5 +1,6 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { formatUnitPrice } from '../common/utils/unit-price.js';
 
 export const PURCHASE_PRICE_UNVERIFIED = 'PURCHASE_PRICE_UNVERIFIED';
 export const PURCHASE_COST_STALE = 'PURCHASE_COST_STALE';
@@ -44,7 +45,7 @@ export function indexVendorArticlesByCatalogItem(
 }
 
 export function formatUnitCostNet(value: Prisma.Decimal): string {
-  return value.toFixed(2);
+  return formatUnitPrice(value);
 }
 
 export function resolvePurchaseLineCost(

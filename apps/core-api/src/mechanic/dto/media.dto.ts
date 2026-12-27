@@ -201,3 +201,30 @@ export class WorkshopMediaDto {
   @ApiProperty()
   updatedAt!: Date;
 }
+
+/** One photo or video of a task, as the assigned mechanic sees it (AUT-3208). */
+export class MechanicTaskMediaDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  mimeType!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Short-lived signed read URL, or null when none could be created.',
+  })
+  url!: string | null;
+
+  @ApiProperty({
+    description: 'True when a finding of the task already carries it.',
+  })
+  sent!: boolean;
+}
+
+export class MechanicTaskMediaListDto {
+  @ApiProperty({ type: [MechanicTaskMediaDto] })
+  data!: MechanicTaskMediaDto[];
+}

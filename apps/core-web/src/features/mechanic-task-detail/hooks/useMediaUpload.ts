@@ -3,140 +3,146 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   useCreateMediaUploadPolicy,
+  useMechanicTaskMedia,
+  useRemoveTaskMedia,
   useSaveMediaMetadata,
 } from '@/api/mechanic'
-import type { RequestMediaUploadPayload } from '@/api/mechanic'
-import { isUnsentError } from '@/api/offline-write-error'
 import { getErrorMessage } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { ALLOWED_MEDIA_TYPES, MEDIA_UPLOAD_DONE_RESET_MS } from '../constants'
-import type { MediaAttachment, UploadState } from '../types'
-import { useWaitingFiles } from './useWaitingFiles'
+import { buildMediaTiles } from '../media-tiles'
+import type { MediaAttachment, QueuedUpload, UploadState } from '../types'
+import { StorageUploadError, uploadMediaFile } from '../upload-media-file'
+import { useUploadQueue } from './useUploadQueue'
 
 const MAX_FINDING_MEDIA = 20
+
+function toUploadState(queue: QueuedUpload[], justDone: boolean): UploadState {
+  if (queue.some((item) => item.status === 'waiting' || item.status === 'uploading')) return 'uploading'
+  if (queue.some((item) => item.status === 'failed')) return 'error'
+  return justDone ? 'done' : 'idle'
+}
+
+/**
+ * Omitted media_ids make the server attach all task media: right while nothing was sent yet and the list is empty
+ * or too long for the API limit. After a send an empty list means "no media", so sent photos do not come back.
+ */
+function toFindingMediaIds(attachedIds: string[], anySent: boolean): string[] | undefined {
+  if (!anySent && (attachedIds.length === 0 || attachedIds.length > MAX_FINDING_MEDIA)) return undefined
+  return attachedIds.slice(-MAX_FINDING_MEDIA)
+}
+
+function toastUploadFailed(error: unknown) {
+  const key = error instanceof StorageUploadError ? 'storageFailed' : 'uploadFailed'
+  const fallback = i18n.t(`workshop:mechanic.taskDetail.mediaToast.${key}`)
+  toast.error(error instanceof StorageUploadError ? fallback : getErrorMessage(error, fallback))
+}
+
+/** "Uploaded" next to the buttons for a short moment after each stored file. */
+function useUploadDoneFlash() {
+  const [justDone, setJustDone] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clear = () => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current)
+  }
+  useEffect(() => clear, [])
+  const flash = () => {
+    setJustDone(true)
+    clear()
+    timerRef.current = setTimeout(() => setJustDone(false), MEDIA_UPLOAD_DONE_RESET_MS)
+  }
+  return { justDone, flash }
+}
 
 export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], sentMediaIds: string[] = []) {
   const { t } = useTranslation('workshop')
   const createUploadPolicy = useCreateMediaUploadPolicy()
   const saveMediaMeta = useSaveMediaMetadata()
-  const [uploadState, setUploadState] = useState<UploadState>('idle')
+  const removeTaskMedia = useRemoveTaskMedia()
+  const taskMedia = useMechanicTaskMedia(taskId, [...existingMediaIds, ...sentMediaIds])
+  const { justDone, flash } = useUploadDoneFlash()
   const [attachments, setAttachments] = useState<MediaAttachment[]>([])
-  const [sentIds, setSentIds] = useState<string[]>(sentMediaIds)
-  const previewUrlsRef = useRef<string[]>([])
+  const [locallySent, setLocallySent] = useState<string[]>([])
+  const [removedIds, setRemovedIds] = useState<string[]>([])
+  const [removing, setRemoving] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
-  const uploadDoneTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  useEffect(() => {
-    const previewUrls = previewUrlsRef.current
-    return () => {
-      for (const url of previewUrls) URL.revokeObjectURL(url)
-      clearTimeout(uploadDoneTimerRef.current)
-    }
-  }, [])
-
-  const sendFile = async (file: File): Promise<'sent' | 'offline' | 'failed'> => {
-    setUploadState('uploading')
-    try {
-      const mimeType = file.type as RequestMediaUploadPayload['mimeType']
-      const policy = await createUploadPolicy.mutateAsync({
-        taskId,
-        payload: { mimeType, sizeBytes: file.size, filename: file.name },
-      })
-
-      const formData = new FormData()
-      for (const [key, value] of Object.entries(policy.formFields)) {
-        formData.append(key, value)
-      }
-      formData.append('file', file)
-      const uploadRes = await fetch(policy.uploadUrl, { method: 'POST', body: formData })
-      if (!uploadRes.ok) {
-        console.error(
-          '[MechanicTaskDetail] Storage upload failed:',
-          uploadRes.status,
-          uploadRes.statusText,
-        )
-        setUploadState('error')
-        toast.error(t('mechanic.taskDetail.mediaToast.storageFailed'))
-        return 'failed'
-      }
-
-      const saved = await saveMediaMeta.mutateAsync({
-        taskId,
-        payload: {
-          storageKey: policy.storageKey,
-          storageBucket: policy.storageBucket,
-          mimeType,
-          sizeBytes: file.size,
-        },
-      })
-      const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : null
-      if (previewUrl) previewUrlsRef.current.push(previewUrl)
+  const { queue, heldCount, enqueue, retry, drop, revoke } = useUploadQueue({
+    upload: (file) =>
+      uploadMediaFile(taskId, file, {
+        createPolicy: createUploadPolicy.mutateAsync,
+        saveMetadata: saveMediaMeta.mutateAsync,
+      }),
+    onUploaded: (item, saved) => {
+      const attachment = { id: saved.id, name: item.file.name, mimeType: item.file.type, previewUrl: item.previewUrl }
       setAttachments((previous) =>
-        previous.some((item) => item.id === saved.id)
-          ? previous
-          : [...previous, { id: saved.id, name: file.name, previewUrl }],
+        previous.some((existing) => existing.id === saved.id) ? previous : [...previous, attachment],
       )
-
-      setUploadState('done')
+      flash()
       toast.success(t('mechanic.taskDetail.mediaToast.uploaded'))
-      clearTimeout(uploadDoneTimerRef.current)
-      uploadDoneTimerRef.current = setTimeout(() => setUploadState('idle'), MEDIA_UPLOAD_DONE_RESET_MS)
-      return 'sent'
-    } catch (error: unknown) {
-      if (isUnsentError(error)) {
-        setUploadState('idle')
-        return 'offline'
-      }
-      setUploadState('error')
-      toast.error(getErrorMessage(error, t('mechanic.taskDetail.mediaToast.uploadFailed')))
-      return 'failed'
-    }
+    },
+    onFailed: toastUploadFailed,
+  })
+
+  const handleFilesSelected = async (files: File[]) => {
+    const allowed = files.filter((file) => ALLOWED_MEDIA_TYPES.has(file.type))
+    if (allowed.length < files.length) toast.error(t('mechanic.taskDetail.mediaToast.unsupportedType'))
+    await enqueue(allowed)
   }
 
-  const waiting = useWaitingFiles(sendFile, uploadState === 'uploading')
-
-  const handleFileSelected = async (file: File) => {
-    if (!ALLOWED_MEDIA_TYPES.has(file.type)) {
-      toast.error(t('mechanic.taskDetail.mediaToast.unsupportedType'))
+  /** Removes a picked file that is still queued, or a stored photo no finding carries yet. */
+  const removeMedia = async (key: string) => {
+    if (queue.some((item) => item.key === key)) {
+      drop(key)
       return
     }
-    await waiting.sendOrHold(file)
+    setRemoving(true)
+    try {
+      await removeTaskMedia.mutateAsync({ taskId, mediaId: key })
+      revoke(attachments.find((item) => item.id === key)?.previewUrl ?? null)
+      setAttachments((previous) => previous.filter((item) => item.id !== key))
+      setRemovedIds((previous) => [...previous, key])
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, i18n.t('common:apiErrors.workshop.mechanic.removeMediaFailed')))
+    } finally {
+      setRemoving(false)
+    }
   }
 
+  const sentIds = new Set([...sentMediaIds, ...locallySent])
+  const removed = new Set(removedIds)
   const attachedMediaIds = [...new Set([...existingMediaIds, ...attachments.map((item) => item.id)])].filter(
-    (id) => !sentIds.includes(id),
+    (id) => !sentIds.has(id) && !removed.has(id),
   )
 
-  // Omitted media_ids make the server attach all task media: right while nothing was sent yet and the list is empty
-  // or too long for the API limit. After a send an empty list means "no media", so sent photos do not come back.
-  const findingMediaIds =
-    sentIds.length === 0 && (attachedMediaIds.length === 0 || attachedMediaIds.length > MAX_FINDING_MEDIA)
-      ? undefined
-      : attachedMediaIds.slice(-MAX_FINDING_MEDIA)
-
-  /** After a finding went out: only the photos that were sent leave the block; later uploads stay attached. */
-  const markSent = (sent: string[]) => {
-    setSentIds((previous) => [...previous, ...sent])
-    setAttachments((previous) => {
-      for (const item of previous) {
-        if (sent.includes(item.id) && item.previewUrl) URL.revokeObjectURL(item.previewUrl)
-      }
-      return previous.filter((item) => !sent.includes(item.id))
-    })
-  }
+  /** After a finding went out: those photos stay visible, marked as sent; later uploads stay attached. */
+  const markSent = (sent: string[]) => setLocallySent((previous) => [...previous, ...sent])
 
   return {
-    uploadState,
-    setUploadState,
+    uploadState: toUploadState(queue, justDone),
+    /** A file is not on the server yet or is being removed: a finding must wait. */
+    unfinished: removing || queue.some((item) => item.status !== 'failed'),
+    /** Files that are sent once the connection is back. */
+    waitingCount: heldCount,
+    removing,
     fileInputRef,
     photoInputRef,
-    handleFileSelected,
-    waitingCount: waiting.count,
-    unfinished: waiting.unfinished,
-    attachments,
+    handleFilesSelected,
+    retryUpload: retry,
+    removeMedia,
+    tiles: buildMediaTiles({
+      serverMedia: taskMedia.data ?? [],
+      attachments,
+      queue,
+      sentIds,
+      removedIds: removed,
+    }),
+    loadFailed: taskMedia.isError,
+    reloadMedia: () => void taskMedia.refetch(),
     attachedMediaIds,
-    sentCount: sentIds.length,
-    findingMediaIds,
+    sentCount: sentIds.size,
+    findingMediaIds: toFindingMediaIds(attachedMediaIds, sentIds.size > 0),
     markSent,
   }
 }

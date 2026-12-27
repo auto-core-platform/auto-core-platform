@@ -5,21 +5,16 @@ const schemaPath = join(process.cwd(), 'prisma', 'schema.prisma');
 const schema = readFileSync(schemaPath, 'utf8');
 
 const TRGM_INDEX_COLUMNS: Record<string, readonly string[]> = {
-  Customer: [
-    'first_name',
-    'last_name',
-    'company_name',
-    'email',
-    'phone',
-  ],
+  Customer: ['first_name', 'last_name', 'company_name', 'email', 'phone'],
   Vehicle: ['plate', 'vin'],
   WorkshopOrder: ['order_number'],
   WorkshopEstimate: ['estimate_number'],
   Invoice: ['invoice_number'],
   CreditNote: ['credit_number'],
   VehicleSale: ['sale_number'],
-  PurchaseInvoice: ['invoice_number', 'vendor_invoice_number'],
-  PurchaseOrder: ['order_number'],
+  PurchaseInvoice: ['invoice_number', 'vendor_invoice_number', 'number_search'],
+  PurchaseInvoiceLine: ['description'],
+  PurchaseOrder: ['order_number', 'order_number_search'],
   SalesOrder: ['order_number'],
   CatalogItem: ['name', 'sku', 'sku_search', 'search_key'],
   Vendor: ['name'],
@@ -37,6 +32,7 @@ const MODEL_TO_TABLE: Record<string, string> = {
   CreditNote: 'credit_notes',
   VehicleSale: 'vehicle_sales',
   PurchaseInvoice: 'purchase_invoices',
+  PurchaseInvoiceLine: 'purchase_invoice_lines',
   PurchaseOrder: 'purchase_orders',
   SalesOrder: 'sales_orders',
   CatalogItem: 'catalog_items',
@@ -47,7 +43,11 @@ const MODEL_TO_TABLE: Record<string, string> = {
 };
 
 function modelBlock(modelName: string): string {
-  return schema.match(new RegExp(`model ${modelName} \\{[\\s\\S]*?\\n\\}`, 'm'))?.[0] ?? '';
+  return (
+    schema.match(
+      new RegExp(`model ${modelName} \\{[\\s\\S]*?\\n\\}`, 'm'),
+    )?.[0] ?? ''
+  );
 }
 
 function aut661MigrationSql(): string {

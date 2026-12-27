@@ -5,6 +5,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { usePurchaseInvoice } from '@/api/usePurchaseInvoices'
 import { PurchaseBillForm } from '@/components/purchase-bills/PurchaseBillForm'
+import { useOpenNextBill } from '@/features/purchase-bills/hooks/useBillKeyboardFlow'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -20,6 +21,7 @@ export default function PurchaseBillDetailPage() {
 
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
+    const openNextBill = useOpenNextBill()
     const canUpdate = can(useAccess(), 'purchase.invoice.update')
     const { data: invoice, isLoading, error, refetch } = usePurchaseInvoice(id || '')
     // AUT-3259: a new generation mounts the form again, from the bill just fetched.
@@ -46,7 +48,7 @@ export default function PurchaseBillDetailPage() {
                 key={`${invoice.id}-${generation}`}
                 initialData={invoice} 
                 onReload={() => void refetch().then(() => setGeneration((current) => current + 1))}
-                onSuccess={() => {}} 
+                onSuccess={(posted, after) => after === 'next' && openNextBill(posted)} 
                 onCancel={() => navigate('/purchase-bills')} 
             />
         )

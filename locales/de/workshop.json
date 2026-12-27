@@ -499,7 +499,16 @@
         "attached_other": "{{count}} Dateien werden mit dem Befund gesendet",
         "alreadySent_one": "{{count}} Datei bereits gesendet",
         "alreadySent_other": "{{count}} Dateien bereits gesendet",
-        "attachedList": "Angehängte Dateien"
+        "attachedList": "Fotos der Aufgabe",
+        "photoNumber": "Foto {{number}}",
+        "videoNumber": "Video {{number}}",
+        "queued": "Wartet",
+        "sent": "Gesendet",
+        "failedShort": "Fehlgeschlagen",
+        "remove": "Entfernen",
+        "retry": "Erneut senden",
+        "loadFailed": "Fotos nicht geladen",
+        "reload": "Neu laden"
       },
       "requestPart": {
         "title": "Teil anfordern",
@@ -608,14 +617,22 @@
         "sentAt": "Befund gesendet um {{time}}",
         "sentOn": "Befund gesendet am {{dateTime}}",
         "status": {
-            "PENDING": "wartet auf Berater",
-            "ACCEPTED": "Vom Berater übernommen – auf Kundenfreigabe warten",
-            "CUSTOMER_APPROVED": "Freigegeben – Arbeit kann beginnen",
-            "REJECTED": "abgelehnt",
-            "REJECTED_REASON": "Abgelehnt: {{reason}}",
-            "EXPIRED": "abgelaufen",
-            "FAILED": "fehlgeschlagen"
-          }
+          "PENDING": "wartet auf Berater",
+          "ACCEPTED": "Vom Berater übernommen – auf Kundenfreigabe warten",
+          "CUSTOMER_APPROVED": "Freigegeben – Arbeit kann beginnen",
+          "REJECTED": "abgelehnt",
+          "REJECTED_REASON": "Abgelehnt: {{reason}}",
+          "EXPIRED": "abgelaufen",
+          "FAILED": "fehlgeschlagen"
+        },
+        "blocked": {
+          "noText": "Zuerst einen Befund eintragen",
+          "textForPhotos": "Kurz beschreiben, was die Fotos zeigen",
+          "unchanged": "Für eine Ergänzung den Text ändern",
+          "additionForPhotos": "Text ergänzen, um neue Fotos zu senden",
+          "uploading": "Bitte warten, Fotos werden verarbeitet",
+          "done": "Aufgabe ist abgeschlossen"
+        }
       },
       "mediaToast": {
         "unsupportedType": "Dateityp nicht unterstützt. JPEG, PNG, WebP, MP4 oder MOV verwenden.",

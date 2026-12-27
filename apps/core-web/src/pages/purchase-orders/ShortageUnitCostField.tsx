@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { parseUnitCost } from './shortage-groups'
+import { hasTooManyPriceDecimals } from '@/lib/unit-price'
 
 /** Unit cost of one shortage line; a line selected for ordering shows at the field why its value blocks the order (AUT-2785). */
 export function ShortageUnitCostField({
@@ -18,9 +19,11 @@ export function ShortageUnitCostField({
   value: string
   onChange: (value: string) => void
 }) {
+  const { t: tCommon } = useTranslation('common')
   const { t } = useTranslation('finance')
   const id = `cost-${shortage.workshopTaskLineItemId}`
-  const error = required && parseUnitCost(value) === null ? t('shortages.unitCostError') : null
+  const missing = required && parseUnitCost(value) === null ? t('shortages.unitCostError') : null
+  const error = hasTooManyPriceDecimals(value) ? tCommon('inputErrors.unitPriceDecimals') : missing
   return (
     <div className="grid justify-items-end gap-1">
       <div className="flex items-center gap-2">

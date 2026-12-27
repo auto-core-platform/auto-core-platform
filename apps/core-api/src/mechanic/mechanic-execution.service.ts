@@ -391,13 +391,13 @@ export class MechanicExecutionService {
       task.workshop_order_id,
     );
 
-    // Same authorization as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.
+    // Same scope as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.
+    // Every task photo counts, also a predecessor's after a handover (AUT-3208).
     const media = await this.prisma.workshopMedia.findMany({
       where: {
         tenant_id: tenantId,
         workshop_task_id: taskId,
         workshop_order_id: task.workshop_order_id,
-        uploaded_by_employee_id: mechanicId,
         purpose: mechanicFindingMediaPurposeFilter(),
       },
       select: { id: true },

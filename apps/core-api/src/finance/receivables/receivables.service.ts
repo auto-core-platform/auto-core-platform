@@ -93,6 +93,7 @@ function toRowDto(item: OpenItem): ReceivableRowDto {
     paymentUnderReview: item.pending.gt(0),
     overpayment: item.signedBalance.lt(0),
     customerCredit: money(Prisma.Decimal.max(0, item.signedBalance.negated())),
+    payoutOpen: item.payoutOpen,
     ...(item.dunning
       ? {
           dunningLevel: item.dunning.level,
