@@ -71,6 +71,11 @@ vi.mock('@/components/sales/CustomerSearch', () => ({
   ),
 }))
 
+vi.mock('./InvoicePreviewDialog', () => ({
+  InvoicePreviewDialog: ({ invoiceId, open }: { invoiceId: string; open: boolean }) =>
+    open ? <div role="dialog" data-testid="draft-preview">{invoiceId}</div> : null,
+}))
+
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as ReturnType<typeof vi.fn>
 
@@ -199,6 +204,74 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     expect(updateMutation).toHaveBeenCalledTimes(2)
     expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
+  const clickPreview = () =>
+    fireEvent.click(screen.getByRole('button', { name: deSales.invoices.detail.preview }))
+  const changeDescription = (value: string) =>
+    fireEvent.change(screen.getByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder), {
+      target: { value },
+    })
+
+  it('WHEN a line was just changed and "Vorschau" is clicked THEN it opens only after that change is saved (AUT-3336)', async () => {
+    let finishSave = () => {}
+    const updateMutation = vi.fn(
+      () => new Promise((resolve) => { finishSave = () => resolve(mockInvoice) }),
+    )
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+    changeDescription('Brake pads premium')
+
+    clickPreview()
+
+    // Sent at once, not after the autosave delay, and the preview waits for the answer.
+    expect(updateMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          items: [expect.objectContaining({ description: 'Brake pads premium' })],
+        }),
+      }),
+    )
+    expect(screen.queryByTestId('draft-preview')).not.toBeInTheDocument()
+    finishSave()
+    expect(await screen.findByTestId('draft-preview')).toHaveTextContent('inv-1')
+  })
+
+  it('WHEN the save before "Vorschau" fails THEN no preview opens and the user is told (AUT-3336)', async () => {
+    const updateMutation = vi.fn().mockRejectedValue(new Error('offline'))
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+    changeDescription('Brake pads premium')
+
+    clickPreview()
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSales.invoices.draft.previewUnsaved))
+    expect(screen.queryByTestId('draft-preview')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a line is incomplete THEN "Vorschau" sends nothing and does not open (AUT-3336)', async () => {
+    const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+    changeDescription('')
+
+    clickPreview()
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSales.invoices.draft.previewUnsaved))
+    expect(updateMutation).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('draft-preview')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a read-only role clicks "Vorschau" THEN it opens without a save request (AUT-3336)', async () => {
+    accessRef.role = 'ACCOUNTING'
+    const updateMutation = vi.fn()
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+
+    clickPreview()
+
+    expect(await screen.findByTestId('draft-preview')).toBeInTheDocument()
+    expect(updateMutation).not.toHaveBeenCalled()
   })
 
   it('auto-saves draft updates for a sales-order-sourced invoice', async () => {

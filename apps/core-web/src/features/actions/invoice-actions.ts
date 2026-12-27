@@ -132,6 +132,21 @@ export function invoiceOpenWorkshopOrderAction(
   }
 }
 
+/** The customer document of an invoice; the detail page and the draft page offer the same action. */
+export function invoicePreviewAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<Pick<Invoice, 'id'>, { onOpenPreview: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoicePreview,
+    kind: 'dialog',
+    label: t('invoices.detail.preview'),
+    icon: Eye,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_invoice, { onOpenPreview }) => onOpenPreview(),
+  }
+}
+
 export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | null) {
   const downloadPdf = createInvoiceDownloadAction<InvoiceDetailRunContext>(t)
   const createCreditNote: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
@@ -153,15 +168,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
     isEnabled: canCreateInvoiceCreditNote,
     run: (_invoice, { onRequestCreditNote }) => onRequestCreditNote(),
   }
-  const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
-    id: ENTITY_ACTION_IDS.invoicePreview,
-    kind: 'dialog',
-    label: t('invoices.detail.preview'),
-    icon: Eye,
-    isAllowed: canOpenBackOfficeDetail,
-    isEnabled: () => true,
-    run: (_invoice, { onOpenPreview }) => onOpenPreview(),
-  }
+  const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = invoicePreviewAction(t)
   // Payments are recorded at the invoice's site: the page offers the switch instead of a dead-end form.
   const switchSite: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
     id: ENTITY_ACTION_IDS.invoiceSwitchSite,

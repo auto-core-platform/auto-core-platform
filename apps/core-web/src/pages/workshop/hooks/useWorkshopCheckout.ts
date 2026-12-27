@@ -24,6 +24,7 @@ import { getCheckoutBlockReason, getCheckoutCapabilities, hasCreditedInvoice } f
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 import { useCheckoutBilling } from './useCheckoutBilling'
 import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
+import { useInvoiceDraftPreview } from '@/pages/sales/useInvoiceDraftPreview'
 
 export interface UseWorkshopCheckoutOptions {
   order: WorkshopOrder | undefined
@@ -92,6 +93,7 @@ export function useWorkshopCheckout({
     rows: checkoutLineRowByRowKey,
     groups: groupedCheckoutTasks,
   })
+  const draftPreview = useInvoiceDraftPreview(discountSave.save)
   const createDraftInvoice = useCreateDraftInvoice(discountSave.saveToNewDrafts)
   const invoiceStatus = fetchedInvoice?.status ?? null
 
@@ -213,6 +215,9 @@ export function useWorkshopCheckout({
     ...draftMaintenance,
     handleRegenerateDraft: () => discountSave.saveAround(draftMaintenance.handleRegenerateDraft),
     discountLeaveDialogProps: discountSave.leaveDialogProps,
+    handlePreviewDraft: draftPreview.openPreview,
+    draftPreviewPending: draftPreview.saving,
+    draftPreviewDialogProps: { invoiceId: activeInvoiceId ?? '', open: draftPreview.open, onClose: draftPreview.close },
     issueDialogProps: buildIssueDialogProps({
       isOpen: issueConfirm.isOpen,
       isConfirming: issueConfirm.isConfirming,

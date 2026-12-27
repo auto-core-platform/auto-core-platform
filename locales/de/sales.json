@@ -200,6 +200,7 @@
         "reload": "Neu laden"
       },
       "noteConflict": "Konflikt: {{note}}",
+      "previewUnsaved": "Nicht gespeichert. Bitte zuerst den Entwurf korrigieren.",
       "incompleteDraft": "Der Rechnungsentwurf ist unvollständig. Bitte ergänzen Sie Kunde und Positionen, bevor Sie die Rechnung ausstellen.",
       "finalizedSuccess": "Rechnung ausgestellt, Rechnungsnummer vergeben.",
       "finalizeFailed": "Rechnung konnte nicht ausgestellt werden",

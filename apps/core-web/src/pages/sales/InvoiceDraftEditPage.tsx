@@ -2,6 +2,7 @@ import * as React from "react"
 import { isLegacyOwner } from '@/access/legacy-roles'
 import { useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 import { useAccess } from "@/access/use-access"
 
 import { useInvoice, useUpdateInvoice } from "@/api/sales"
@@ -25,6 +26,8 @@ import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
 import { InvoiceEInvoiceCard } from "@/components/e-invoice/InvoiceEInvoiceCard"
 import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
+import { InvoicePreviewDialog } from "./InvoicePreviewDialog"
+import { useInvoiceDraftPreview } from "./useInvoiceDraftPreview"
 import { InvoiceInternalNote, invoiceCustomerNote, invoiceInternalNote } from "./InvoiceInternalNote"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
@@ -181,6 +184,8 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
     buildPayload,
     updateInvoiceMutation,
   })
+  const refusePreview = React.useCallback(() => toast.error(t("invoices.draft.previewUnsaved")), [t])
+  const preview = useInvoiceDraftPreview(autosave.saveNow, refusePreview)
   const partSearch = useInvoicePartSearch(
     editor.updateItem,
     editor.items,
@@ -218,6 +223,8 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         blockReason={invoiceFinalizeBlockReason({ ...editor, hasInvalidDate: autosave.invalidDates.hasInvalid }, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
+        onPreview={() => void preview.openPreview()}
+        isPreviewBusy={preview.saving}
         onBeforeDiscard={autosave.clearPendingSave}
       />
 
@@ -263,6 +270,8 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
 
         <InvoiceDraftTotals invoice={draft.invoice} totals={editor.totals} />
       </DraftEditorFrame>
+
+      <InvoicePreviewDialog invoiceId={draft.invoice.id} open={preview.open} onClose={preview.close} />
 
       <InvoiceFinalizeDialog
         open={finalize.open}

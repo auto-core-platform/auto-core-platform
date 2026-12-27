@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { trackInvoiceDraftVersion, useInvoiceDraftConflict } from "@/api/invoice-draft-version"
+import { trackInvoiceDraftVersion, useInvoiceDraftConflict, waitForInvoiceDraftSaves } from "@/api/invoice-draft-version"
 import type { CreateInvoicePayload, useUpdateInvoice } from "@/api/sales"
 import type { Invoice } from "@/api/types"
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
@@ -163,7 +163,7 @@ export function useInvoiceDraftAutosave({
   // AUT-3323: after a version conflict nothing more is sent, also not when "reload" unmounts the editor.
   const conflict = useInvoiceDraftConflict(invoiceId ?? "")
   const enabled = Boolean(!conflict && !readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
-  const { saveStatus, triggerAutoSave, holdSave, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, holdSave, flush, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
     shouldSave,
@@ -206,5 +206,17 @@ export function useInvoiceDraftAutosave({
     triggerAutoSave(payload)
   }, [buildPayload, triggerAutoSave, holdSave, markInvalid, markIdle, isValid, paused, blocked, editor.dueDate])
 
-  return { saveStatus, clearPendingSave, abortInFlightSave, coverUnsaved, invalidDates, isValid: isValid && !blocked }
+  /** Stores what the editor shows now; `false` when the server does not have it (bad input, failed save). */
+  const saveNow = React.useCallback(async () => {
+    if (!enabled) return true
+    if (!isValid || blocked) return false
+    // Built now: a waiting snapshot can be older than a note that was saved meanwhile.
+    const payload = buildPayload()
+    if (payload) holdSave(payload)
+    const saved = await flush()
+    await waitForInvoiceDraftSaves(invoiceId ?? "")
+    return saved
+  }, [enabled, isValid, blocked, buildPayload, holdSave, flush, invoiceId])
+
+  return { saveStatus, saveNow, clearPendingSave, abortInFlightSave, coverUnsaved, invalidDates, isValid: isValid && !blocked }
 }
