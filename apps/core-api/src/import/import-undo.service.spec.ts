@@ -856,12 +856,17 @@ describe('ImportUndoService', () => {
       ImportEntityType.VENDOR,
       ImportEntityType.TYRE_SET,
     ])('refuses to undo a %s import without claiming it', async (type) => {
-      const harness = createHarness({ entityType: type });
+      // An applied row, so only the type guard can refuse the job.
+      const harness = createHarness({
+        entityType: type,
+        rows: [makeRow(1, ImportRowAction.CREATE, 'entity-1')],
+      });
 
       await expect(harness.service.undoJobHttp(JOB_ID)).rejects.toMatchObject({
         response: { code: 'IMPORT_JOB_NOT_UNDOABLE' },
       });
       expect(harness.db.job.status).toBe(ImportJobStatus.APPLIED);
+      expect(harness.db.job.options_json).toEqual({});
       expect(harness.db.txCount).toBe(0);
     });
 
