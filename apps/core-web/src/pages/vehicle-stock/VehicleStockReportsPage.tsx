@@ -354,7 +354,7 @@ export default function VehicleStockReportsPage() {
 
   const emDash = t('shared.emDash')
 
-  // Cost fields are absent (undefined) for members without the cost right.
+  // Cost fields are absent (undefined) for members without the right to see them.
   const formatMoney = (value: string | null | undefined) => (value == null ? emDash : formatCurrency(value))
 
   const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
@@ -468,7 +468,7 @@ type SectionBase = {
   actionRecord: VehicleStockReportsActionRecord
   actionContext: VehicleStockReportsActionContext
   access: Access
-  /** Cost and calculated profit columns and totals; only with `vehicle_stock.cost.read`. */
+  /** Cost and calculated profit columns and totals; only with `vehicle_stock.report.margin`. */
   showCost: boolean
   linkVehicles: boolean
 }

@@ -138,6 +138,7 @@ describe('dashboard KPI row aged stock card (AUT-1776)', () => {
 
     renderRow()
 
+    expect(await screen.findByText(deVehicles.dashboardWidgets.agedStockTitle)).toBeInTheDocument()
     await waitFor(() => expect(stockAgeRequests()).not.toHaveLength(0))
   })
 

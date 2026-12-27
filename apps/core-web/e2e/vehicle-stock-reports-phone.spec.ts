@@ -96,7 +96,7 @@ test('ACCOUNTING reads both tabs and exports, the vehicle leads nowhere (375)', 
   const cards = page.locator('[data-report-cards]');
   await expect(cards).toContainText('23.500');
   await expect(cards.getByRole('button')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Fahrzeugbestand' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Bestand', exact: true })).toHaveCount(0);
   const exportButton = page.getByRole('button', { name: 'CSV exportieren' });
   const [ageCsv] = await Promise.all([page.waitForEvent('download'), exportButton.tap()]);
   expect(ageCsv.suggestedFilename()).toMatch(/\.csv$/);
