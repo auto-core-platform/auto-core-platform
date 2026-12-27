@@ -35,6 +35,7 @@ const HISTORY_FIELDS = [
   'payment_terms_text',
   'payment_mode',
   'credit_limit',
+  'parts_discount_percent',
   'show_parts_discount',
   'is_warranty_payer',
   'requires_order_number',
@@ -58,11 +59,13 @@ const asRecord = (value: unknown): Values =>
     ? (value as Values)
     : {};
 
+const NUMERIC_FIELDS = new Set(['credit_limit', 'parts_discount_percent']);
+
 /** The value as the page knows it: blank is empty, a Decimal is a number, an unset payment mode is "on account". */
 function plain(field: string, value: unknown): unknown {
   if (field === 'payment_mode' && (value ?? null) === null) return 'ON_ACCOUNT';
   if (value === undefined || value === null || value === '') return null;
-  return field === 'credit_limit' ? Number(value) : value;
+  return NUMERIC_FIELDS.has(field) ? Number(value) : value;
 }
 
 const same = (field: string, left: unknown, right: unknown) =>

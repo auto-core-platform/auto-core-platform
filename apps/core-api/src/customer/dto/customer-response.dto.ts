@@ -110,6 +110,9 @@ export class CustomerResponseDto extends DryRunMetaDto {
   @ApiCreditLimit()
   credit_limit?: string | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  parts_discount_percent?: string | null;
+
   @ApiProperty({
     enum: CustomerSalutation,
     enumName: 'CustomerSalutation',

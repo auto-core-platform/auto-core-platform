@@ -725,6 +725,7 @@ export class CustomerService {
         payment_terms_text: write.payment_terms_text,
         payment_mode: write.payment_mode,
         credit_limit: write.credit_limit,
+        parts_discount_percent: write.parts_discount_percent,
       }),
     });
     return this.maskCustomerCustomFields(updated);

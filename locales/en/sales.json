@@ -474,6 +474,14 @@
       "reasonRequired": "Please enter a reason.",
       "back": "Back",
       "submit": "Continue anyway"
+    },
+    "discounts": {
+      "allLabel": "Discount on all lines (%)",
+      "apply": "Apply",
+      "changeTitle": "Adjust discounts?",
+      "changeText": "New customer: {{percent}} % parts discount.",
+      "keep": "Keep",
+      "adjust": "Adjust"
     }
   },
   "invoiceEditor": {

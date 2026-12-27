@@ -474,6 +474,14 @@
       "reasonRequired": "Bitte eine Begründung eingeben.",
       "back": "Zurück",
       "submit": "Trotzdem fortfahren"
+    },
+    "discounts": {
+      "allLabel": "Rabatt auf alle Zeilen (%)",
+      "apply": "Übernehmen",
+      "changeTitle": "Rabatte anpassen?",
+      "changeText": "Neuer Kunde: {{percent}} % Teilerabatt.",
+      "keep": "Behalten",
+      "adjust": "Anpassen"
     }
   },
   "invoiceEditor": {

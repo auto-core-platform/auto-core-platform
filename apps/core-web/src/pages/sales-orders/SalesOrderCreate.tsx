@@ -29,6 +29,9 @@ import {
   type SalesOrderForm,
 } from './sales-order-form'
 import { SalesOrderVehicleField } from './SalesOrderVehicleField'
+import { SalesOrderBulkDiscount } from './SalesOrderBulkDiscount'
+import { withPercentDiscount } from './sales-order-discounts'
+import { useCustomerChangeDiscounts } from './useCustomerChangeDiscounts'
 import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -440,6 +443,17 @@ export function SalesOrderLinesCard({
             ))
           )}
         </div>
+        {fields.length > 0 && (
+          <SalesOrderBulkDiscount
+            onApply={(percent) =>
+              form.setValue(
+                'items',
+                form.getValues('items').map((item) => withPercentDiscount(item, percent)),
+                { shouldDirty: true },
+              )
+            }
+          />
+        )}
         <DiscountSummary items={items} />
         <OrderTotalsFooter summary={summary} />
       </CardContent>
@@ -503,6 +517,14 @@ export default function SalesOrderCreate() {
     if (block.release()) void handleDone().finally(block.hold)
   }, !block.reason)
 
+  const customerChange = useCustomerChangeDiscounts(form, selectedCustomer, (customer) => {
+    setSelectedCustomer(customer)
+    block.reset()
+    form.setValue('customer_id', customer?.id ?? '', { shouldDirty: true })
+    form.setValue('vehicle_id', '', { shouldDirty: true })
+    form.clearErrors('customer_id')
+  })
+
   useEffect(() => {
     if (preselectedCustomer) {
       setSelectedCustomer(preselectedCustomer)
@@ -536,7 +558,7 @@ export default function SalesOrderCreate() {
               <FormField
                 control={form.control}
                 name="customer_id"
-                render={({ field }) => (
+                render={() => (
                   <FormItem className="flex flex-col">
                     <FormLabel id="order-create-customer-label">
                       {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
@@ -546,13 +568,7 @@ export default function SalesOrderCreate() {
                         <CustomerSearch
                           labelledBy="order-create-customer-label"
                           value={selectedCustomer}
-                          onChange={(customer) => {
-                            setSelectedCustomer(customer)
-                            block.reset()
-                            field.onChange(customer?.id ?? '')
-                            form.setValue('vehicle_id', '', { shouldDirty: true })
-                            form.clearErrors('customer_id')
-                          }}
+                          onChange={customerChange.change}
                         />
                       </FormControl>
                     </div>
@@ -581,6 +597,7 @@ export default function SalesOrderCreate() {
           </Card>
 
           <SalesOrderLinesCard form={form} lines={lines} />
+          {customerChange.dialog}
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>

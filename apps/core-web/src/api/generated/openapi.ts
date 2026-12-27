@@ -19909,7 +19909,7 @@ export interface components {
          * @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.
          * @enum {string}
          */
-        PriceSource: "MANUAL" | "PACKAGE" | "GROUP_RULE" | "COMMON_PRICE";
+        PriceSource: "MANUAL" | "PACKAGE" | "GROUP_RULE" | "COMMON_PRICE" | "CUSTOMER_DISCOUNT";
         /**
          * @description Line discount as shown to the user; null means none. Omitted keeps the stored one.
          * @enum {string}
@@ -20026,6 +20026,7 @@ export interface components {
             payment_terms_text?: string | null;
             payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
             credit_limit?: string | null;
+            parts_discount_percent?: string | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
             title?: string | null;
             title_suffix?: string | null;
@@ -21151,6 +21152,8 @@ export interface components {
              * @description Parts price group; null clears it. A new customer without the field gets the default group.
              */
             parts_price_group_id?: string | null;
+            /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
+            parts_discount_percent?: number | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
             /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
@@ -21314,6 +21317,7 @@ export interface components {
             payment_terms_text?: string | null;
             payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
             credit_limit?: string | null;
+            parts_discount_percent?: string | null;
             default_bill_to_customer_id?: string | null;
             default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
@@ -21368,6 +21372,8 @@ export interface components {
              * @description Parts price group; null clears it. A new customer without the field gets the default group.
              */
             parts_price_group_id?: string | null;
+            /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
+            parts_discount_percent?: number | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
             /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
@@ -21395,6 +21401,8 @@ export interface components {
             payment_mode?: components["schemas"]["CustomerPaymentMode"];
             /** @description Credit limit, gross; null removes it. */
             credit_limit?: number | null;
+            /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
+            parts_discount_percent?: number | null;
             /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
             expected_values?: {
                 [key: string]: unknown;
@@ -21474,6 +21482,7 @@ export interface components {
             payment_terms_text: string | null;
             payment_mode: components["schemas"]["CustomerPaymentMode"] | null;
             credit_limit: string | null;
+            parts_discount_percent: string | null;
             preferred_language: components["schemas"]["DisplayLanguage"] | null;
         };
         CustomerMergeRecordCountsDto: {
@@ -25085,6 +25094,7 @@ export interface components {
             payment_terms_text?: string | null;
             payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
             credit_limit?: string | null;
+            parts_discount_percent?: string | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
             title?: string | null;
             title_suffix?: string | null;

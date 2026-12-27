@@ -77,6 +77,7 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     is_warranty_payer: false,
     payment_mode: null,
     credit_limit: '',
+    parts_discount_percent: '',
 }
 
 /** Edit starts from the customer; create from the defaults (company country), overlaid with `initialValues`. */

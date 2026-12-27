@@ -18,6 +18,7 @@ import {
   createCounterPartReturnAction,
 } from '../counter-part-actions'
 import {
+  createSalesOrderDiscountAllAction,
   createSalesOrderFinishAction,
   createSalesOrderRemoveLineAction,
   createSalesOrderRetrySaveAction,
@@ -46,6 +47,7 @@ export const registeredSalesActions = () => [
   createSalesOrderLineReleasePicksAction(t),
   createSalesOrderRemoveLineAction(t),
   createSalesOrderRetrySaveAction(t),
+  createSalesOrderDiscountAllAction(t),
   ...createSalesOrderRowActions(t),
   createSalesOrderSaveOwnChangesAction(t),
   ...Object.values(invoiceDetailActions(t)),

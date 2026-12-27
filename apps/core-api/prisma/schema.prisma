@@ -4246,6 +4246,8 @@ model Customer {
   parts_price_group_id String?          @db.Uuid
   parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
   show_parts_discount  Boolean          @default(true)
+  /// AUT-3381: fixed parts discount in percent for new stock lines; NULL = none.
+  parts_discount_percent Decimal?       @db.Decimal(5, 2)
   /// AUT-4587: offered first when a warranty or goodwill payer is chosen.
   is_warranty_payer    Boolean          @default(false)
   warranty_payer_tasks WorkshopTask[]   @relation("WorkshopTaskPayer")
@@ -11466,6 +11468,8 @@ enum PriceSource {
   PACKAGE
   GROUP_RULE
   COMMON_PRICE
+  /// AUT-3381: the common price less the customer's fixed parts discount.
+  CUSTOMER_DISCOUNT
 }
 
 enum PartsPriceBasis {

@@ -136,6 +136,7 @@ function toMasterData(customer: Customer): CustomerMergeMasterDataDto {
     payment_terms_text: customer.payment_terms_text,
     payment_mode: customer.payment_mode,
     credit_limit: customer.credit_limit?.toFixed(2) ?? null,
+    parts_discount_percent: customer.parts_discount_percent?.toString() ?? null,
     preferred_language: customer.preferred_language,
   };
 }

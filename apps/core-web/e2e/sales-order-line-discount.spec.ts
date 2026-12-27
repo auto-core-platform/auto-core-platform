@@ -193,4 +193,71 @@ test.describe('Sales order line discount (AUT-3353)', () => {
     })
     expect(errors).toEqual([])
   })
+
+  test('customer with 15 %: three parts are prefilled, one input sets all, a customer change asks (AUT-3381)', async ({
+    page,
+  }, testInfo) => {
+    const errors = collectErrors(page)
+    const api = await mockSalesOrders(page, [])
+    const customers = [
+      { id: 'cust-discount', first_name: 'Ada', last_name: 'Lovelace', parts_discount_percent: '15' },
+      { id: 'cust-other', first_name: 'Bob', last_name: 'Byron', parts_discount_percent: '10' },
+    ]
+    const parts = ['Oil Filter', 'Air Filter', 'Brake Pad'].map((name, index) =>
+      createMockInventoryItem({ id: `part-${index + 1}`, sku: `SKU-${index + 1}`, name, price: 20 }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse(customers.map((customer) => createMockCustomer(customer))) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse(parts) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-prices/resolve'), (route) => {
+      const body = route.request().postDataJSON() as { customer_id: string; part_ids: string[] }
+      const discount = customers.find((customer) => customer.id === body.customer_id)?.parts_discount_percent ?? '0'
+      return route.fulfill({
+        json: {
+          items: body.part_ids.map((id) => ({
+            catalog_item_id: id,
+            unit_price: '20.00',
+            discount_percent: discount,
+            price_source: 'CUSTOMER_DISCOUNT',
+          })),
+        },
+      })
+    })
+    const pickCustomer = async (name: RegExp) => {
+      await page.getByRole('combobox').first().click()
+      await page.getByRole('option', { name }).click()
+    }
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await pickCustomer(/Ada Lovelace/)
+    for (const [index, part] of parts.entries()) {
+      await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+      await page.getByRole('option', { name: new RegExp(part.sku) }).click()
+      await expect(valueInput(page, index + 1)).toHaveValue('15,00')
+    }
+    await expect(page.getByTestId('sales-order-discount-total')).toContainText('9,00')
+
+    await page.getByLabel(deSales.orders.discounts.allLabel).fill('20')
+    await page.getByRole('button', { name: deSales.orders.discounts.apply }).click()
+    await expect(valueInput(page, 3)).toHaveValue('20,00')
+    await expect.poll(() => api.last()?.map((line) => Number(line.line_discount_value))).toEqual([20, 20, 20])
+
+    await pickCustomer(/Bob Byron/)
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText(deSales.orders.discounts.changeTitle)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-customer-change-discount-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: deSales.orders.discounts.adjust }).click()
+    await expect(valueInput(page, 1)).toHaveValue('10,00')
+    await expect.poll(() => api.last()?.map((line) => Number(line.line_discount_value))).toEqual([10, 10, 10])
+    await expectNoInvalidDiscount(page)
+    expect(errors).toEqual([])
+  })
 })
+

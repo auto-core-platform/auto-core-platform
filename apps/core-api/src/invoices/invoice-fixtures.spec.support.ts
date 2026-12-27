@@ -28,6 +28,7 @@ export function customerRow(overrides: Partial<Customer> = {}): Customer {
     contact_email_ok: false,
     preferred_language: null,
     vat_flat_rate_farmer: false,
+    parts_discount_percent: null,
     legacy_restricted_at: null,
     legacy_restricted_reason: null,
     block_level: 'NONE',

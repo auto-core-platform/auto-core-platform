@@ -15,6 +15,7 @@ import {
   Save,
   RotateCcw,
   CalendarCheck,
+  Percent,
 } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
@@ -225,6 +226,20 @@ export function createSalesOrderFinishAction(
     t('orders.create.done'),
     CircleCheck,
     (access) => can(access, 'sales.order.create'),
+  )
+}
+
+/** `salesOrder.discountAllLines`: the typed percentage on every line of the order form. */
+export function createSalesOrderDiscountAllAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderDiscountAll,
+    t('orders.discounts.apply'),
+    Percent,
+    // The lines card also edits existing orders.
+    (access) => canAny(access, ['sales.order.create', 'sales.order.update']),
+    t('orders.discounts.allLabel'),
   )
 }
 
