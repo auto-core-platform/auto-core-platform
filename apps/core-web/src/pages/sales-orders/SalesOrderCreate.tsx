@@ -79,6 +79,8 @@ const LINE_TABLE_CELLS = {
 /** Detail-page extras of the lines card: stock already picked per stored line and the per-line reset. */
 export type SalesOrderLinePicks = {
   storedItems: Record<string, SalesOrderItem>
+  /** See `SalesOrderLineUndo`: removed lines of a stored order can be taken back. */
+  keepsLineId: (lineId: string) => boolean
   onReleaseLine?: (itemId: string) => void
 }
 
@@ -341,7 +343,6 @@ export function SalesOrderLinesCard({
   siteId,
   orderId,
   storedReasons,
-  keepsLineId,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -354,18 +355,11 @@ export function SalesOrderLinesCard({
   orderId?: string
   /** Price group of stored lines, by line id. */
   storedReasons?: StoredPriceReasons
-  /** Set for a stored order: removed lines can be taken back. */
-  keepsLineId?: (lineId: string) => boolean
 }) {
   const { t } = useTranslation('sales')
   const { fields, append } = lines
   const items = form.watch('items')
-  const { removal, onOrderDialog, pickedDialog } = useSalesOrderOnOrderRemoval(
-    orderId,
-    form,
-    lines,
-    picks && keepsLineId ? { storedItems: picks.storedItems, keepsLineId } : undefined,
-  )
+  const { removal, onOrderDialog, pickedDialog } = useSalesOrderOnOrderRemoval(orderId, form, lines, picks)
   // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
   const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
   const [kept, setKept] = useState<readonly number[]>([])

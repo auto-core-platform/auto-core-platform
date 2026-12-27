@@ -93,9 +93,9 @@ export function SalesOrderLinesEditor({
         initialSkus={initialSkus}
         siteId={order.site_id}
         storedReasons={storedReasons}
-        keepsLineId={keepsLineId}
         picks={{
           storedItems,
+          keepsLineId,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,
         }}
       />
