@@ -19,13 +19,14 @@ export function PurchaseOrderDeliveryQuestion({
 }: {
   question: DeliveryDayQuestion
   orderedAt: string
-  onConfirm: () => void
+  /** Missing when the day cannot be stored at all. */
+  onConfirm?: () => void
   onDiscard: () => void
 }) {
   const { t } = useTranslation('finance')
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    onConfirm()
+    onConfirm?.()
   }
   return (
     <form className="mt-2 space-y-2" onSubmit={submit}>
@@ -33,9 +34,11 @@ export function PurchaseOrderDeliveryQuestion({
         {t(QUESTION_TEXTS[question], { date: formatIsoDateOnly(viennaToday(new Date(orderedAt))) })}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" className="min-h-11">
-          {t('purchaseOrders.delivery.confirm')}
-        </Button>
+        {onConfirm ? (
+          <Button type="submit" size="sm" className="min-h-11">
+            {t('purchaseOrders.delivery.confirm')}
+          </Button>
+        ) : null}
         <Button type="button" variant="outline" size="sm" className="min-h-11" data-action-exempt="ui-state" onClick={onDiscard}>
           {t('purchaseOrders.delivery.discard')}
         </Button>

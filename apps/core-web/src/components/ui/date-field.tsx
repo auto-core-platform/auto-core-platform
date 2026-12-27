@@ -152,10 +152,13 @@ function DateFieldError({ id, messageKey }: { id: string; messageKey?: (typeof S
   )
 }
 
-/** Draft text after an edit: an ISO paste is shown as `TT.MM.JJJJ`, a deletion stays as typed, typing gets its dots. */
+/**
+ * Draft text after an edit: an ISO paste is shown as `TT.MM.JJJJ`, a deletion stays as typed, typing gets its dots.
+ * Text with letters stays too: dropping them would empty the field and clear the stored date (AUT-3305).
+ */
 function nextDraftText(rawText: string, draft: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(rawText)) return toDisplay(rawText)
-  return isDeletion(rawText, draft) ? rawText : autoDotDate(rawText)
+  return /\p{L}/u.test(rawText) || isDeletion(rawText, draft) ? rawText : autoDotDate(rawText)
 }
 
 interface DateFieldCalendarProps {

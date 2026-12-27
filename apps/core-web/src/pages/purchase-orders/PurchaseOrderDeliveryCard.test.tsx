@@ -85,13 +85,6 @@ describe('PurchaseOrderDeliveryFields', () => {
     expect(mutate).toHaveBeenLastCalledWith({ id: 'po-1', expectedDeliveryDate: '2027-12-16' }, expect.any(Object))
   })
 
-  it('WHEN the year is implausible THEN it is not sent', () => {
-    render(<PurchaseOrderDeliveryFields po={order({})} />)
-    const input = screen.getByLabelText(deFinance.purchaseOrders.delivery.date)
-    fireEvent.change(input, { target: { value: '16.12.1950' } })
-    expect(mutate).not.toHaveBeenCalled()
-  })
-
   const typeAndLeave = (typed: string) => {
     const input = screen.getByLabelText(deFinance.purchaseOrders.delivery.date) as HTMLInputElement
     fireEvent.change(input, { target: { value: typed } })
@@ -112,6 +105,26 @@ describe('PurchaseOrderDeliveryFields', () => {
     render(<PurchaseOrderDeliveryFields po={order({})} />)
     const input = typeAndLeave('24.12.2')
     expect(input.value).toBe('24.12.2')
+    expect(screen.getByRole('alert').textContent).toContain('gültiges Datum')
+    expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['24.12.62', '24.12.1962'],
+    ['16.12.1950', '16.12.1950'],
+  ])('WHEN %s, a day before 2000, is typed and left THEN the field names the reason and keeps %s (AUT-3305)', (typed, shown) => {
+    render(<PurchaseOrderDeliveryFields po={order({ expected_delivery_date: `${dayOffset(3)}T00:00:00.000Z` })} />)
+    const input = typeAndLeave(typed)
+    expect(input.value).toBe(shown)
+    expect(screen.getByRole('alert').textContent).toBe('Vor dem Bestelldatum (05.01.2026)')
+    expect(screen.queryByRole('button', { name: deFinance.purchaseOrders.delivery.confirm })).toBeNull()
+    expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it('WHEN a word is typed over the stored date THEN the field says so, keeps the word and sends nothing (AUT-3305)', () => {
+    render(<PurchaseOrderDeliveryFields po={order({ expected_delivery_date: `${dayOffset(3)}T00:00:00.000Z` })} />)
+    const input = typeAndLeave('morgen')
+    expect(input.value).toBe('morgen')
     expect(screen.getByRole('alert').textContent).toContain('gültiges Datum')
     expect(mutate).not.toHaveBeenCalled()
   })

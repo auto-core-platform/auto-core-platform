@@ -46,10 +46,6 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
   const commit = (next: string) => {
     setAsked(null)
     if (next === day) return
-    if (next && !isPlausibleDeliveryDay(next)) {
-      setFailedSaves((count) => count + 1)
-      return
-    }
     const question = deliveryDayQuestion(next, po.createdAt)
     if (question) setAsked(question)
     else save(next)
@@ -106,10 +102,15 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
           <PurchaseOrderDeliveryQuestion
             question={asked}
             orderedAt={po.createdAt}
-            onConfirm={() => {
-              setAsked(null)
-              save(value, true)
-            }}
+            // The API stores no day before 2000, even a confirmed one: only the reason and "discard" are offered.
+            onConfirm={
+              isPlausibleDeliveryDay(value)
+                ? () => {
+                    setAsked(null)
+                    save(value, true)
+                  }
+                : undefined
+            }
             onDiscard={() => {
               setAsked(null)
               setValue(day)
