@@ -113,7 +113,7 @@ describe('Vendor contact name or role (AUT-3713)', () => {
     for (const [metatype, base] of bodies) {
       await expect(
         validate(metatype, { ...base, contacts: [contact] }),
-      ).resolves.toBeDefined();
+      ).resolves.toMatchObject({ contacts: [contact] });
     }
   });
 
