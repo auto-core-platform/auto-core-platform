@@ -14,6 +14,7 @@ describe('VehicleQueryBuilder', () => {
       ).toEqual({
         tenant_id: tenantId,
         AND: [
+          { decommissioned_at: null },
           {
             inventory_role: stockRoles,
             location_id: { not: null },
@@ -29,6 +30,7 @@ describe('VehicleQueryBuilder', () => {
       ).toEqual({
         tenant_id: tenantId,
         AND: [
+          { decommissioned_at: null },
           {
             OR: [
               { inventory_role: 'CUSTOMER' },
@@ -46,8 +48,25 @@ describe('VehicleQueryBuilder', () => {
       });
     });
 
-    it('adds no role filter for all or an omitted kind', () => {
-      const expected = { tenant_id: tenantId };
+    it('shows only retired vehicles under decommissioned (AUT-3642)', () => {
+      expect(
+        VehicleQueryBuilder.buildWhere(
+          tenantId,
+          undefined,
+          'decommissioned',
+          sites,
+        ),
+      ).toEqual({
+        tenant_id: tenantId,
+        AND: [{ decommissioned_at: { not: null } }],
+      });
+    });
+
+    it('adds no role filter for all or an omitted kind, only hides retired ones', () => {
+      const expected = {
+        tenant_id: tenantId,
+        AND: [{ decommissioned_at: null }],
+      };
       expect(
         VehicleQueryBuilder.buildWhere(tenantId, undefined, 'all', sites),
       ).toEqual(expected);
@@ -63,6 +82,7 @@ describe('VehicleQueryBuilder', () => {
       );
       expect(where.tenant_id).toBe(tenantId);
       expect(where.AND).toEqual([
+        { decommissioned_at: null },
         {
           inventory_role: stockRoles,
           location_id: { not: null },
@@ -81,12 +101,15 @@ describe('VehicleQueryBuilder', () => {
     it('returns tenant_id only when search is not provided', () => {
       expect(VehicleQueryBuilder.buildWhere(tenantId)).toEqual({
         tenant_id: tenantId,
+        AND: [{ decommissioned_at: null }],
       });
       expect(VehicleQueryBuilder.buildWhere(tenantId, undefined)).toEqual({
         tenant_id: tenantId,
+        AND: [{ decommissioned_at: null }],
       });
       expect(VehicleQueryBuilder.buildWhere(tenantId, '')).toEqual({
         tenant_id: tenantId,
+        AND: [{ decommissioned_at: null }],
       });
     });
 
@@ -96,6 +119,7 @@ describe('VehicleQueryBuilder', () => {
 
       expect(where).toEqual({
         tenant_id: tenantId,
+        AND: [{ decommissioned_at: null }],
         OR: [
           { plate_normalized: { contains: 'CIVIC' } },
           { make: { contains: search, mode: 'insensitive' } },

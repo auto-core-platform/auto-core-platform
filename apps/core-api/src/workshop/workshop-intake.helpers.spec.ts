@@ -241,6 +241,7 @@ describe('workshop-intake.helpers', () => {
       const where = buildVehicleSearchWhere('tenant-1', 'ABC');
       expect(where).toEqual({
         tenant_id: 'tenant-1',
+        decommissioned_at: null,
         OR: [
           { vin: { contains: 'ABC', mode: 'insensitive' } },
           { plate: { contains: 'ABC', mode: 'insensitive' } },

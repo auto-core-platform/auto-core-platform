@@ -110,6 +110,7 @@ export class VehicleSearchProvider implements SearchProvider {
             ...(clauses.length === 1 ? clauses[0] : { OR: clauses }),
             tenant_id: ctx.tenantId,
             inventory_role: 'CUSTOMER',
+            decommissioned_at: null,
           },
           select: VEHICLE_SEARCH_SELECT,
           orderBy: VEHICLE_SEARCH_ORDER_BY,
@@ -128,6 +129,7 @@ export class VehicleSearchProvider implements SearchProvider {
           where: {
             tenant_id: ctx.tenantId,
             inventory_role: 'CUSTOMER',
+            decommissioned_at: null,
             OR: anchorConditions<Prisma.VehicleWhereInput>(
               ['plate_normalized'],
               anchors,

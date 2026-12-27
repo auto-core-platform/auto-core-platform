@@ -133,6 +133,7 @@ export class VehicleNoticeService {
       type: type
         ? VehicleNoticeType[type]
         : { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+      vehicle: { decommissioned_at: null },
     };
   }
 
@@ -207,6 +208,7 @@ export class VehicleNoticeService {
         : undefined,
       search: query.search,
       ownership: query.ownership,
+      activeOnly: query.state !== 'DONE' && query.state !== 'DISMISSED',
     });
     const scope = openNoticeScope(tenantId, query, vehicleFilter);
     const where: Prisma.VehicleNoticeWhereInput = {

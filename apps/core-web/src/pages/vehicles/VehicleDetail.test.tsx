@@ -24,6 +24,7 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/vehicles')
+vi.mock('@/api/vehicle-lifecycle', () => ({ useReactivateVehicle: () => ({ mutateAsync: vi.fn() }) }))
 vi.mock('@/features/tyre-storage/TyreSetsSummary', () => ({
   TyreSetsSummary: ({ vehicleId, customerId }: { vehicleId: string; customerId: string }) => (
     <div data-testid='tyre-sets'>{`${vehicleId}|${customerId}`}</div>

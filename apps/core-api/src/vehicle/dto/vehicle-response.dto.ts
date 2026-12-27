@@ -159,6 +159,22 @@ export class VehicleResponseDto extends DryRunMetaDto {
   })
   pickerl_annual?: boolean;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    required: false,
+    description: 'Set while the vehicle is decommissioned.',
+  })
+  decommissioned_at?: Date | null;
+
+  @ApiProperty({
+    enum: ['SCRAPPED', 'EXPORTED', 'SOLD'],
+    nullable: true,
+    required: false,
+  })
+  decommission_reason?: 'SCRAPPED' | 'EXPORTED' | 'SOLD' | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   emission_class?: string | null;
 

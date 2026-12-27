@@ -22,6 +22,7 @@ import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
 import { TransferTyreSetsPrompt } from '@/features/tyre-storage/TransferTyreSetsPrompt'
+import { VehicleLifecycle } from './VehicleLifecycle'
 import { VehicleMoreMenu } from './VehicleMoreMenu'
 import { VehicleVinCopy } from './VehicleVinCopy'
 import { VehicleInfoCard } from './VehicleInfoCard'
@@ -99,6 +100,8 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
           <VehicleMoreMenu vehicle={vehicle} />
         </div>
       </div>
+
+      <VehicleLifecycle vehicle={vehicle} />
 
       <OpenBookingRequestsHint matcher={{ plate: vehicle.plate }} />
 

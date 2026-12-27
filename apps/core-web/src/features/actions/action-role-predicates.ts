@@ -175,6 +175,15 @@ export function canEditVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.update')
 }
 
+/** Retiring and reactivating a vehicle (AUT-3642). */
+export function canDecommissionVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.decommission')
+}
+
+export function canDeleteVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.delete')
+}
+
 /** Same roles as the estimate card on the work order (canManageWorkshopEstimates). */
 export function canOpenEstimate(access: Access | null | undefined): boolean {
   return can(access, 'workshop.estimate.read')
