@@ -963,6 +963,12 @@
     "DIRECTION": "Soll/Haben"
   },
   "auditValueByField": {
+    "rounding": {
+      "NONE": "Keine Rundung",
+      "ROUND_90": "Auf .90",
+      "ROUND_99": "Auf .99",
+      "WHOLE_EURO": "Voller Euro"
+    },
     "moved_to_cost_bearer": {
       "GOODWILL": "Kulanz",
       "INTERNAL": "Intern"

@@ -32,6 +32,7 @@ import {
   visibleChangedFields,
   type AuditDiffRow,
 } from './audit-log-display'
+import { getSourceCategoryLabel } from './source-category-label'
 
 const DEFAULT_TIMEZONE = 'Europe/Vienna'
 
@@ -79,7 +80,7 @@ function JsonViewer({ data }: { data: unknown }) {
 
 function SelectedLogChanges({ log, timezone }: { log: AuditLog; timezone: string }) {
   const { t, i18n } = useTranslation('settings')
-  const { rows, technical } = buildAuditDiffRows(log, i18n.language)
+  const { rows, technical } = buildAuditDiffRows(log, i18n.language, (category) => getSourceCategoryLabel(category, t))
   return (
     <div className="space-y-3">
       <span className="text-xs font-semibold text-foreground">{t('auditLogs.sheet.modifiedFields')}</span>

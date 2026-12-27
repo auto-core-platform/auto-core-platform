@@ -963,6 +963,12 @@
     "DIRECTION": "Debit/credit"
   },
   "auditValueByField": {
+    "rounding": {
+      "NONE": "No rounding",
+      "ROUND_90": "To .90",
+      "ROUND_99": "To .99",
+      "WHOLE_EURO": "Whole euro"
+    },
     "moved_to_cost_bearer": {
       "GOODWILL": "Goodwill",
       "INTERNAL": "Internal"

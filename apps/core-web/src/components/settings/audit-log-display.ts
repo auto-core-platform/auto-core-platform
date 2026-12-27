@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import type { AuditLog } from '@/api/audit'
-import { mappingRuleChanges } from './audit-mapping-rules'
+import { mappingRuleChanges, type CategoryLabel } from './audit-mapping-rules'
 
 type AuditT = TFunction<'enums'>
 
@@ -75,15 +75,16 @@ function snapshotRows(log: Pick<AuditLog, 'before' | 'after'> & Partial<Pick<Aud
 }
 
 /** One row per changed account mapping instead of two unreadable lists. */
-function expandMappingRules(row: AuditDiffRow, language: string): AuditDiffRow[] {
+function expandMappingRules(row: AuditDiffRow, language: string, categoryLabel: CategoryLabel): AuditDiffRow[] {
   if (row.field !== 'mapping_rules') return [row]
-  return mappingRuleChanges(row.before, row.after, language).map((change) => ({ field: row.field, ...change }))
+  return mappingRuleChanges(row.before, row.after, language, categoryLabel).map((change) => ({ field: row.field, ...change }))
 }
 
 /** Rows for the before/after table; technical columns are split off so the sheet can fold them away. */
 export function buildAuditDiffRows(
   log: Pick<AuditLog, 'diff' | 'before' | 'after' | 'changedFields'> & Partial<Pick<AuditLog, 'action' | 'entityType'>>,
   language: string = 'de',
+  categoryLabel: CategoryLabel = (category) => category.label,
 ): AuditDiffRows {
   const diff = asRecord(log.diff)
   const before = asRecord(log.before)
@@ -97,7 +98,7 @@ export function buildAuditDiffRows(
     const row: AuditDiffRow = isChange(entry)
       ? { field, before: entry.before, after: entry.after }
       : { field, before: before[field], after: after[field] }
-    ;(isTechnicalAuditField(field) ? technical : rows).push(...expandMappingRules(row, language))
+    ;(isTechnicalAuditField(field) ? technical : rows).push(...expandMappingRules(row, language, categoryLabel))
   }
   return { rows: rows.length > 0 ? rows : snapshotRows(log), technical }
 }
@@ -125,9 +126,16 @@ function formatLockDateValue({ entityType, field }: AuditValueContext, value: un
   return entityType === 'FinanceSettings' && field === 'lock_date' ? formatDate(String(value), { timeZone: 'UTC' }) : null
 }
 
+function formatRoundingValue(t: AuditT, value: unknown, { entityType, field }: AuditValueContext): string | null {
+  if (entityType !== 'MarginRule' || field !== 'rounding') return null
+  return t(`auditValueByField.rounding.${String(value)}`, { defaultValue: String(value) })
+}
+
 export function formatAuditValue(t: AuditT, value: unknown, context?: AuditValueContext): string {
   if (value === null || value === undefined || value === '') return '—'
-  const readable = context ? (formatLockDateValue(context, value) ?? formatExtraWorkValue(t, value, context)) : null
+  const readable = context
+    ? (formatLockDateValue(context, value) ?? formatRoundingValue(t, value, context) ?? formatExtraWorkValue(t, value, context))
+    : null
   if (readable !== null) return readable
   if (value === true) return t('auditValue.yes')
   if (value === false) return t('auditValue.no')
