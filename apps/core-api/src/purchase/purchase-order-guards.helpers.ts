@@ -19,6 +19,7 @@ type ReservedLine = {
   status?: PartsReservationStatus;
   detached_at?: Date | null;
   quantity?: Prisma.Decimal | number;
+  quantity_received?: Prisma.Decimal | number;
   quantity_staged: Prisma.Decimal | number;
   workshop_task_line_item?: {
     workshop_task: { workshop_order: { order_number: string } };
@@ -29,14 +30,26 @@ const jobNumberOf = (reservation: ReservedLine): string =>
   reservation.workshop_task_line_item?.workshop_task.workshop_order
     .order_number ?? '';
 
-/** A released reservation asks for nothing any more (AUT-3293). */
+/**
+ * The line keeps what it received plus what the job still waits for. Without a tote the received units leave the
+ * reservation, so its quantity alone is too little. A released reservation asks for nothing (AUT-3293).
+ */
 function assertKeepsJobQuantity(
-  reservation: ReservedLine | null | undefined,
+  poItem: {
+    quantity_received: Prisma.Decimal | number;
+    parts_reservation?: ReservedLine | null;
+  },
   quantity: number | undefined,
 ): void {
+  const reservation = poItem.parts_reservation;
   if (quantity === undefined || !reservation || reservation.detached_at) return;
   if (reservation.status === PartsReservationStatus.CANCELLED) return;
-  const needed = new Prisma.Decimal(reservation.quantity ?? 0);
+  const outstanding = new Prisma.Decimal(reservation.quantity ?? 0).sub(
+    reservation.quantity_received ?? 0,
+  );
+  const needed = new Prisma.Decimal(poItem.quantity_received).add(
+    Prisma.Decimal.max(outstanding, 0),
+  );
   if (needed.lte(quantity)) return;
   throw new ConflictException({
     code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_ITEM_RESERVED,
@@ -389,7 +402,7 @@ export function assertPurchaseOrderItemCanBeUpdated(
   },
   updates: { quantity?: number; unitCost?: number },
 ): void {
-  assertKeepsJobQuantity(poItem.parts_reservation, updates.quantity);
+  assertKeepsJobQuantity(poItem, updates.quantity);
 
   if (
     updates.quantity !== undefined &&
@@ -416,8 +429,9 @@ export function buildPurchaseOrderItemUpdatePayload(
   const where: Prisma.PurchaseOrderItemWhereInput = {
     id: itemId,
     tenant_id: tenantId,
+    // After a receipt the price stays; a missing one can still be added (AUT-3291).
     ...(updates.unitCost !== undefined
-      ? { quantity_received: new Decimal(0) }
+      ? { OR: [{ quantity_received: new Decimal(0) }, { unit_cost: null }] }
       : {}),
   };
 

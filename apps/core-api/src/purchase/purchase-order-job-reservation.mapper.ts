@@ -4,6 +4,8 @@ import type { PurchaseOrderJobReservationDto } from './dto/purchase-order-respon
 /** Selection that resolves the workshop job a PO item is reserved for. */
 export const JOB_RESERVATION_SELECT = {
   status: true,
+  quantity: true,
+  quantity_received: true,
   workshop_task_line_item: {
     select: {
       workshop_task: {
@@ -38,6 +40,10 @@ export function toJobReservation(
     reservation.workshop_task_line_item.workshop_task.workshop_order;
   return {
     status: reservation.status,
+    outstandingQuantity: Math.max(
+      reservation.quantity.sub(reservation.quantity_received).toNumber(),
+      0,
+    ),
     workshopOrderId: order.id,
     workshopOrderNumber: order.order_number,
     plate: order.vehicle.plate ?? null,

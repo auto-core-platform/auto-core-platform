@@ -389,6 +389,24 @@ describe('purchase-order.helpers', () => {
       );
     });
 
+    it('adds what arrived without a tote to what the job still waits for (AUT-3293)', () => {
+      // Job needs 4, 2 received: the reservation shrank to 2, the other 2 are still expected.
+      const item = {
+        ...reserved({ quantity: new Decimal(2) }),
+        quantity_received: 2,
+      };
+      expect(() =>
+        assertPurchaseOrderItemCanBeUpdated(item, { quantity: 3 }),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ quantity: '4' }),
+        }),
+      );
+      expect(() =>
+        assertPurchaseOrderItemCanBeUpdated(item, { quantity: 4 }),
+      ).not.toThrow();
+    });
+
     it('lets a released reservation ask for nothing (AUT-3293)', () => {
       const released = reserved({
         status: PartsReservationStatus.CANCELLED,
@@ -427,7 +445,7 @@ describe('purchase-order.helpers', () => {
       expect(result.where).toEqual({
         id: 'item-1',
         tenant_id: 'tenant-1',
-        quantity_received: new Decimal(0),
+        OR: [{ quantity_received: new Decimal(0) }, { unit_cost: null }],
       });
     });
 

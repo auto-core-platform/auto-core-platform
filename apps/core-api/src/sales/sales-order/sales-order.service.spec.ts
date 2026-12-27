@@ -19,6 +19,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { AuditService } from '../../audit/audit.service.js';
+import { DownPaymentCancellationService } from '../../credit-notes/down-payment-cancellation.service.js';
 
 type FoundSalesOrder = Awaited<ReturnType<SalesOrderService['findOne']>>;
 
@@ -222,6 +223,13 @@ describe('SalesOrderService', () => {
         { provide: FinanceService, useValue: mockFinance },
         { provide: SalesPickService, useValue: mockSalesPicks },
         { provide: AuditService, useValue: mockAudit },
+        {
+          provide: DownPaymentCancellationService,
+          useValue: {
+            creditOpenDownPayments: jest.fn().mockResolvedValue([]),
+            requestPdfs: jest.fn(),
+          },
+        },
         {
           provide: TenantContextService,
           useValue: mockTenantContext,

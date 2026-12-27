@@ -20,6 +20,12 @@ export class PurchaseOrderJobReservationDto {
   })
   status!: PartsReservationStatus;
 
+  @ApiProperty({
+    description:
+      'What the job still waits for; a delivery above it goes to stock.',
+  })
+  outstandingQuantity!: number;
+
   @ApiProperty({ format: 'uuid' })
   workshopOrderId!: string;
 

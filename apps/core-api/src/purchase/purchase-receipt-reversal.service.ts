@@ -211,6 +211,7 @@ export class PurchaseReceiptReversalService {
         scope.tenantId,
         row.parts_reservation!,
         line.quantity,
+        row.cost_basis,
       );
     }
     if (source === 'HELD') {

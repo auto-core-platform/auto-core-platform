@@ -11,6 +11,7 @@ import {
   lockOrderForReversal,
   undoReceiptStaging,
 } from '../../../purchase/purchase-receipt-reversal.helpers.js';
+import { partsUnitCost } from '../../../purchase/purchase-receipt-cost.helpers.js';
 import { lowerReceived, notYetStored } from '../storing/putaway-line.js';
 import { acceptingRefusal } from './accepting-errors.js';
 import {
@@ -128,11 +129,19 @@ export class ScannerReceiptReversalService {
     parts: ReturnType<typeof allocateReversal>,
   ): Promise<void> {
     if (!reservation) return;
-    const fromJob = parts
-      .filter((part) => !part.receipt.free)
-      .reduce((sum, part) => sum.add(part.quantity), new Decimal(0));
+    const jobParts = parts.filter((part) => !part.receipt.free);
+    const fromJob = jobParts.reduce(
+      (sum, part) => sum.add(part.quantity),
+      new Decimal(0),
+    );
     if (fromJob.gt(0)) {
-      await undoReceiptStaging(tx, tenantId, reservation, fromJob);
+      await undoReceiptStaging(
+        tx,
+        tenantId,
+        reservation,
+        fromJob,
+        partsUnitCost(jobParts),
+      );
     }
   }
 

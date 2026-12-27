@@ -560,6 +560,34 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
     expect(left.reduce((sum, value) => sum + value, 0)).toBe(0);
   });
 
+  it('WHEN the job share arrives without a free tote THEN the open surplus is not "no longer needed" and the line keeps it (AUT-3293)', async () => {
+    // No free tote: the job share is reserved on the general bin instead.
+    await db().storageLocation.updateMany({
+      where: { tenant_id: tenant.tenantId, type: 'staging_tote' },
+      data: { deletedAt: new Date() },
+    });
+    const ordered = await orderedJob(4);
+    await patchLine(ordered.poId, ordered.itemId, 10).expect(200);
+    await call('post', `/purchase-orders/${ordered.poId}/receive`)
+      .send({ items: [{ itemId: ordered.itemId, quantity: 2 }] })
+      .expect(201);
+
+    const refused = await patchLine(ordered.poId, ordered.itemId, 3).expect(
+      409,
+    );
+    expect(refused.body).toMatchObject({
+      code: 'PURCHASE_ORDER_ITEM_RESERVED',
+      quantity: '4',
+    });
+
+    await call('post', `/purchase-orders/${ordered.poId}/receive`)
+      .send({ items: [{ itemId: ordered.itemId, quantity: 2 }] })
+      .expect(201);
+    expect((await sliceOf(ordered.lineId)).quantity.toString()).toBe('0');
+    const listed = await call('get', '/part-cancellations').expect(200);
+    expect(JSON.stringify(listed.body)).not.toContain(ordered.itemId);
+  });
+
   it('WHEN a job line is lowered or deleted after sending THEN the refusal names the job (AUT-3293)', async () => {
     const ordered = await orderedJob(4);
     const order = await db().workshopOrder.findFirstOrThrow({

@@ -106,8 +106,11 @@ export function originOf(item: CancellationItem): {
   const slice = item.parts_reservation;
   if (slice) {
     const order = slice.workshop_task_line_item.workshop_task.workshop_order;
+    // A delivery without a free tote moves the whole job share to stock: supplied, not abandoned (AUT-3293).
+    const supplied = slice.quantity.eq(0) && item.quantity_received.gt(0);
     return {
       abandoned:
+        !supplied &&
         slice.status === PartsReservationStatus.CANCELLED &&
         slice.detached_at !== null,
       origin: { type: 'WORKSHOP', id: order.id, number: order.order_number },
@@ -132,6 +135,14 @@ const CANDIDATES: Prisma.PurchaseOrderItemWhereInput = {
   purchase_order: { status: { not: PurchaseOrderStatus.COMPLETED } },
   OR: [
     {
+      parts_reservation: {
+        status: PartsReservationStatus.CANCELLED,
+        detached_at: { not: null },
+        quantity: { gt: 0 },
+      },
+    },
+    {
+      quantity_received: 0,
       parts_reservation: {
         status: PartsReservationStatus.CANCELLED,
         detached_at: { not: null },

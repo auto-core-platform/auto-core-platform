@@ -28,10 +28,10 @@ import {
   buildInvoiceItems,
   hasMissingUnitCost,
   hasUnreadableAmount,
-  isUnreadableAmount,
+  isUnreadableUnitCost,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
-  serverBillTotals,
+  billTotals,
   taxDefaultsForVendor,
   type LineTaxDefaults,
   mapInvoiceLinesToBillLines,
@@ -40,6 +40,7 @@ import {
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
+import { invoiceDateIssue } from '../date-plausibility'
 import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
 import { billPostFlags } from '../post-rounding'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
@@ -80,6 +81,7 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.atLeastOneLine'
   | 'purchaseBills.form.unitCostRequired'
   | 'purchaseBills.form.dueBeforeInvoiceDate'
+  | 'purchaseBills.form.invoiceDateOutOfRange'
   | 'purchaseBills.form.amountUnreadableBlocked'
   | SignedLineErrorKey
 
@@ -96,6 +98,9 @@ export function validatePurchaseBillForm(
   }
   if (!vendorInvoiceNumber.trim()) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorInvoiceNumberRequired' }
+  }
+  if (dates && invoiceDateIssue(dates.invoiceDate) === 'outOfRange') {
+    return { valid: false, errorKey: 'purchaseBills.form.invoiceDateOutOfRange' }
   }
   if (dates && isDueBeforeInvoiceDate(dates.invoiceDate, dates.dueDate)) {
     return { valid: false, errorKey: 'purchaseBills.form.dueBeforeInvoiceDate' }
@@ -253,7 +258,7 @@ export function removeReceiptLines(
 
 /** Merging a part again only fills a missing cost, together with the field text; unreadable text stays to be corrected. */
 function stagedCostUpdates(line: BillLine, stagedCost: number): Partial<BillLine> {
-  if (line.unitCost > 0 || isUnreadableAmount(line.unitCostText)) return {}
+  if (line.unitCost > 0 || isUnreadableUnitCost(line.unitCostText)) return {}
   return { unitCost: stagedCost, unitCostText: undefined }
 }
 
@@ -987,9 +992,9 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill }
 }
 
-/** The server's totals of the saved bill and their difference to the paper total. */
-function useServerTotals(serverInvoice: PurchaseInvoice | undefined, documentTotal: string) {
-  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
+/** The bill's totals and their difference to the paper total. */
+function useBillTotals(serverInvoice: PurchaseInvoice | undefined, lines: BillLine[], documentTotal: string) {
+  const totals = useMemo(() => billTotals(serverInvoice, lines), [serverInvoice, lines])
   return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
 }
 
@@ -1001,7 +1006,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(initial.vendorInvoiceNumber)
   const [documentTotal, setDocumentTotal] = useState(initial.documentTotal)
   const { invoiceDate, setInvoiceDate, posting } = usePurchaseBillDates(initial.invoiceDate, initialData)
-  // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
+  // The saved bill, refreshed after every autosave: its amounts replace the browser's own (AUT-2570, AUT-3273).
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
   const [documentFile, setDocumentFile] = useState<File | null>(null)
@@ -1070,7 +1075,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
+  const { totals, totalDifference } = useBillTotals(serverInvoice, linesManager.lines, documentTotal)
   const { dueDate, setDueDate, dueSuggestion, queuedDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initial.savedDueDate,
     savedInvoiceDate: initial.invoiceDate,

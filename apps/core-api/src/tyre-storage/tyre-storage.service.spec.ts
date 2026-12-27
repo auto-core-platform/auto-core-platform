@@ -6,6 +6,7 @@ import {
 import { TyreStorageService } from './tyre-storage.service.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { siteDay } from '../common/i18n/vienna-date-time.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 
@@ -770,7 +771,7 @@ describe('TyreStorageService', () => {
         season: 'WINTER',
         locationId,
         binLabel: 'A3',
-        plannedSwapOn: clock.now().toISOString(),
+        plannedSwapOn: siteDay(clock.now()),
       });
 
       const dueBefore = await service.listDueForSwap();
