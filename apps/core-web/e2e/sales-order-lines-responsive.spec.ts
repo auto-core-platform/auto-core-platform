@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
+import { createMockInventoryItem, createMockListResponse, createMockSalesOrder, createMockVehicle } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
@@ -126,6 +126,7 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
 const editableOrder = {
   ...createMockSalesOrder({ id: 'so-lines-2', order_number: 'SO-2026-0901', status: 'CONFIRMED', total_amount: '804.00' }),
   site_id: 'site-1',
+  vehicle: { ...createMockVehicle(), vin: 'WVWZZZ1JZXW000001' },
   scanner_number: 'KA-2026-0901',
   scanner_barcode_svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><rect width="200" height="40"/></svg>',
   notes: 'Abholung Freitag',
@@ -165,7 +166,20 @@ const gapBelowHeader = (page: Page) =>
     return Math.round((next?.getBoundingClientRect().top ?? 0) - header.getBoundingClientRect().bottom)
   })
 
+/** Pixels by which the VIN text is wider than its box, which would carry it out of the vehicle card. */
+const vinOverflow = (page: Page) =>
+  page.getByText('WVWZZZ1JZXW000001').evaluate((vin) => vin.scrollWidth - vin.clientWidth)
+
 test.describe('Stored sales order as a compact table (AUT-3375)', () => {
+  test('WHEN an order with a VIN opens at 1280x800 THEN the VIN stays inside the vehicle card', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await openEditableOrder(page, 1280, 800)
+    await expect.poll(() => vinOverflow(page)).toBeLessThanOrEqual(0)
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach('sales-order-detail-vin-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN an order with six lines opens at 1440x900 THEN all lines and the gross total are visible without scrolling', async ({ page }, testInfo) => {
     const problems = trackErrors(page)
     await openEditableOrder(page, 1440, 900)
@@ -217,6 +231,7 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     const problems = trackErrors(page)
     await openEditableOrder(page, 768, 1024)
     await expect(page.locator('#line-0-quantity')).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => vinOverflow(page)).toBeLessThanOrEqual(0)
     // The vehicle name wraps inside its narrow card.
     const vehicle = page.locator('main a[href^="/vehicles/"]')
     await expect.poll(async () => {

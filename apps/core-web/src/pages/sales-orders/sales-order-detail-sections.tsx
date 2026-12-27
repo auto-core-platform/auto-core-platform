@@ -129,7 +129,7 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
   const { t } = useTranslation('sales')
 
   return (
-    <Card>
+    <Card data-slot="vehicle">
       <CardHeader className="px-4 pb-1 pt-3">
         <CardTitle className="text-sm font-semibold">{t('orders.detail.vehicle')}</CardTitle>
       </CardHeader>
@@ -138,7 +138,7 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
           <Link to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</Link>
         </Button>
         <div className="text-muted-foreground">{vehicle.year}</div>
-        <div>{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
+        <div className="break-all">{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
       </CardContent>
     </Card>
   )

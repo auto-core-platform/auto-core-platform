@@ -209,11 +209,11 @@ function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
 }
 
 /**
- * Cards above the lines, side by side from tablet width. The customer gets twice the share so it stays low,
- * and the invoice recipient takes a whole row while its search is open.
+ * Cards above the lines, side by side from tablet width. Customer and vehicle get twice the share so they stay low,
+ * and the invoice recipient takes a whole row while it has input fields.
  */
 const INFO_ROW =
-  'flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start md:[&>*]:min-w-0 md:[&>*]:flex-[1_1_10rem] md:[&>[data-slot=customer]]:flex-[2_1_16rem] md:[&>[data-testid=sales-order-bill-to]:has(input)]:basis-full'
+  'flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start md:[&>*]:min-w-0 md:[&>*]:flex-[1_1_9rem] md:[&>[data-slot=customer]]:flex-[2_1_16rem] md:[&>[data-slot=vehicle]]:flex-[2_1_13rem] md:[&>[data-testid=sales-order-bill-to]:has(input)]:basis-full'
 
 function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
