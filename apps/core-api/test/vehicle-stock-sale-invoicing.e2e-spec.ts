@@ -20,6 +20,7 @@ import {
 } from './helpers/vehicle-stock-suite.js';
 import type { VehicleStockSuite } from './helpers/vehicle-stock-suite.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
+import { calendarDateInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
 
 describe('Vehicle stock trading (e2e)', () => {
   let app: INestApplication;
@@ -92,8 +93,9 @@ describe('Vehicle stock trading (e2e)', () => {
       gross_margin_eur: '-1000.00',
       cost_basis_snapshot: '10000.00',
       // Only the day is shown; the stored time of day is the invoice's own.
+      // The stored invoice date is the Vienna day; the finalize response still carries the instant.
       sold_on: expect.stringContaining(
-        String(finalized.body.invoice.date).slice(0, 10),
+        calendarDateInTimeZone(new Date(finalized.body.invoice.date)),
       ),
       buyer_name: expect.any(String),
       invoice: { id: finalized.body.invoice.id },
