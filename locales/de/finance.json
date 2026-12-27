@@ -1187,7 +1187,9 @@
       "title": "Rechnung verwerfen?",
       "message": "Die Eingaben sind noch nicht gespeichert.",
       "stay": "Weiter bearbeiten",
-      "discard": "Verwerfen"
+      "discard": "Verwerfen",
+      "documentTitle": "Beleg verwerfen?",
+      "documentMessage": "Der Beleg ist noch nicht hochgeladen."
     },
     "history": {
       "title": "Verlauf",
@@ -1256,6 +1258,8 @@
       "postRound": "Auf Belegbetrag runden",
       "postRoundDescription": "Die Summe weicht um {{difference}} vom Beleg ab. ACP ergänzt eine Rundungszeile.",
       "dateBlocked": "Ungültiges Datum korrigieren",
+      "documentWaiting": "Zuerst den Beleg hochladen",
+      "documentBusy": "Beleg wird noch verarbeitet",
       "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
@@ -1452,7 +1456,17 @@
     },
     "document": {
       "title": "Originalbeleg",
-      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar; fehlt er, einmal nachreichbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "retention": "PDF, JPG, PNG oder HEIC bis 10 MB. Mehrere Fotos ergeben ein PDF. Bis zum Buchen ersetzbar, danach unveränderbar; fehlt er, einmal nachreichbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "takePhoto": "Foto aufnehmen",
+      "upload": "Beleg hochladen",
+      "pages": {
+        "list": "Seiten des Belegs",
+        "page": "Seite {{number}}",
+        "up": "Seite {{number}} nach oben",
+        "down": "Seite {{number}} nach unten",
+        "remove": "Seite {{number}} entfernen",
+        "more": "Seite hinzufügen"
+      },
       "hintLabel": "Hinweis zum Originalbeleg",
       "dropTitle": "Beleg hier ablegen",
       "choose": "Datei wählen",
@@ -1468,6 +1482,9 @@
       "toast": {
         "uploaded": "Beleg angehängt",
         "uploadFailed": "Beleg konnte nicht hochgeladen werden",
+        "invalidTypeBill": "Nur PDF, JPG, PNG oder HEIC, höchstens 10 MB",
+        "pdfAlone": "Eine PDF bitte einzeln wählen",
+        "tooMany": "Höchstens 10 Fotos",
         "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
       },

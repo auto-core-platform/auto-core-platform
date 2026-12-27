@@ -1187,7 +1187,9 @@
       "title": "Discard bill?",
       "message": "Your entries are not saved yet.",
       "stay": "Keep editing",
-      "discard": "Discard"
+      "discard": "Discard",
+      "documentTitle": "Discard document?",
+      "documentMessage": "The document is not uploaded yet."
     },
     "history": {
       "title": "History",
@@ -1256,6 +1258,8 @@
       "postRound": "Round to document total",
       "postRoundDescription": "The total differs from the document by {{difference}}. ACP adds a rounding line.",
       "dateBlocked": "Fix the invalid date first",
+      "documentWaiting": "Upload the document first",
+      "documentBusy": "Document is still processing",
       "postDisabledTotal": "Total must be greater than 0.",
       "postConfirmTitle": "Are you sure?",
       "postConfirmDescription": "Posting this bill will lock it for further editing. Are you sure?",
@@ -1452,7 +1456,17 @@
     },
     "document": {
       "title": "Original document",
-      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
+      "retention": "PDF, JPG, PNG or HEIC up to 10 MB. Several photos become one PDF. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
+      "takePhoto": "Take photo",
+      "upload": "Upload document",
+      "pages": {
+        "list": "Document pages",
+        "page": "Page {{number}}",
+        "up": "Move page {{number}} up",
+        "down": "Move page {{number}} down",
+        "remove": "Remove page {{number}}",
+        "more": "Add page"
+      },
       "hintLabel": "Note on the original document",
       "dropTitle": "Drop document here",
       "choose": "Choose file",
@@ -1468,6 +1482,9 @@
       "toast": {
         "uploaded": "Document attached",
         "uploadFailed": "Document could not be uploaded",
+        "invalidTypeBill": "Only PDF, JPG, PNG or HEIC, up to 10 MB",
+        "pdfAlone": "Choose a PDF on its own",
+        "tooMany": "At most 10 photos",
         "invalidType": "PDF, JPG or PNG only, up to 10 MB",
         "tooLarge": "File is larger than 10 MB"
       },

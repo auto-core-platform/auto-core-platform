@@ -3748,9 +3748,13 @@
                 ],
                 "properties": {
                   "file": {
-                    "type": "string",
-                    "format": "binary",
-                    "description": "PDF, JPG or PNG, at most 10 MB"
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "One PDF, JPG, PNG or HEIC, or up to 10 photos in page order; 10 MB each. Several photos are stored as one PDF, HEIC as JPEG."
                   }
                 }
               }

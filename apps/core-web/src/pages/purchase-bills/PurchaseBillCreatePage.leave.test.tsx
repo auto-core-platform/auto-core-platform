@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
+import * as documentApi from '@/api/purchase-invoice-document'
 import * as duplicateApi from '@/api/usePurchaseBillDuplicate'
 import * as vendorApi from '@/api/vendors'
 import * as inventoryApi from '@/api/inventory'
@@ -256,6 +257,56 @@ describe('new purchase bill: automatic draft (AUT-3262)', () => {
     await act(async () => finish(draft))
     await wait(1000)
     expect(address()).toBe('/sales-invoices')
+  })
+
+  it.each([
+    ['a PDF', 'beleg.pdf', 'application/pdf', 1],
+    ['a camera photo, which may get more pages', 'seite-1.jpg', 'image/jpeg', 0],
+  ])('WHEN %s is chosen THEN the automatic draft uploads %d file(s) and keeps the rest waiting (AUT-3268)', async (_label, name, type, uploads) => {
+    const upload = vi.spyOn(documentApi, 'uploadNewPurchaseInvoiceDocument').mockResolvedValue(undefined as never)
+    renderPage()
+    fireEvent.change(screen.getByTestId('purchase-bill-document-input'), {
+      target: { files: [new File(['x'], name, { type })] },
+    })
+    await wait(100)
+    fireEvent.change(numberField(), { target: { value: 'RE-9' } })
+    await addPricedLine()
+    await wait(AUTO_CREATE_DELAY_MS + 100)
+
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(upload).toHaveBeenCalledTimes(uploads)
+    const waiting = screen.queryByRole('list', { name: text.document.pages.list })
+    expect(Boolean(waiting)).toBe(uploads === 0)
+    upload.mockRestore()
+  })
+
+  it('WHEN a photo still waits on the automatic draft THEN leaving asks, until it is uploaded (AUT-3268)', async () => {
+    const mutate = vi.fn((_files: File[], options: { onSuccess: () => void }) => options.onSuccess())
+    const upload = vi
+      .spyOn(documentApi, 'useUploadPurchaseInvoiceDocument')
+      .mockReturnValue({ mutate, isPending: false } as never)
+    renderPage()
+    fireEvent.change(screen.getByTestId('purchase-bill-document-input'), {
+      target: { files: [new File(['x'], 'seite-1.jpg', { type: 'image/jpeg' })] },
+    })
+    await wait(100)
+    fireEvent.change(numberField(), { target: { value: 'RE-9' } })
+    await addPricedLine()
+    await wait(AUTO_CREATE_DELAY_MS + 100)
+    expect(address()).toBe('/purchase-bills/new?draft=bill-9')
+
+    expect(beforeUnloadBlocked()).toBe(true)
+    fireEvent.click(screen.getByRole('link', { name: 'Verkauf' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(text.leave.documentMessage)
+    fireEvent.click(within(dialog).getByRole('button', { name: text.leave.stay }))
+
+    fireEvent.click(screen.getByRole('button', { name: text.document.upload }))
+    await wait(100)
+    expect(beforeUnloadBlocked()).toBe(false)
+    fireEvent.click(screen.getByRole('link', { name: 'Verkauf' }))
+    expect(address()).toBe('/sales-invoices')
+    upload.mockRestore()
   })
 
   it('WHEN a position has no price THEN no draft is created', async () => {

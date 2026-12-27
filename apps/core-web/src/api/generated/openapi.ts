@@ -40917,11 +40917,8 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description PDF, JPG or PNG, at most 10 MB
-                     */
-                    file: string;
+                    /** @description One PDF, JPG, PNG or HEIC, or up to 10 photos in page order; 10 MB each. Several photos are stored as one PDF, HEIC as JPEG. */
+                    file: string[];
                 };
             };
         };
