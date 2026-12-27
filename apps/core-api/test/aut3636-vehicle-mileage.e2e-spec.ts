@@ -72,6 +72,11 @@ describe('Vehicle mileage (e2e, AUT-3636)', () => {
     expect(body.history.map((e: { mileage: number }) => e.mileage)).toEqual([
       120000, 125000,
     ]);
+    const detail = await request(app.getHttpServer())
+      .get(`/api/vehicles/${vehicleId}`)
+      .set('Authorization', admin)
+      .expect(200);
+    expect(detail.body.mileage_reading).toEqual(body.current);
   });
 
   it('WHEN another tenant asks THEN the vehicle is not found', async () => {

@@ -30,6 +30,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { VehicleMileageSection } from './VehicleMileageSection'
 import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
@@ -205,6 +206,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           onRetry={retry}
           onDismiss={dismiss}
         />
+        <VehicleMileageSection vehicleId={vehicle.id} reading={vehicle.mileage_reading} />
         <LegacyNumbers
           legacyIds={vehicle.legacy_ids}
           sourceLabel={(source) => t('detail.legacyNumberSource', { source })}

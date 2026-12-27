@@ -20776,6 +20776,17 @@ export interface components {
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };
+        VehicleMileageReadingDto: {
+            mileage: number;
+            /**
+             * Format: date-time
+             * @description Null for a value with no dated source (import, master data).
+             */
+            recordedAt: string | null;
+            /** @enum {string} */
+            source: "MANUAL" | "ORDER" | "LOANER" | "VEHICLE";
+            orderNumber: string | null;
+        };
         /** @enum {string} */
         PickerlDueStatus: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
         PickerlWarningDto: {
@@ -20932,6 +20943,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25677,6 +25690,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25769,6 +25784,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -25849,6 +25866,8 @@ export interface components {
             /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
             warnings?: string[];
             mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
             color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -32336,17 +32355,6 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
-        };
-        VehicleMileageReadingDto: {
-            mileage: number;
-            /**
-             * Format: date-time
-             * @description Null for a value with no dated source (import, master data).
-             */
-            recordedAt: string | null;
-            /** @enum {string} */
-            source: "MANUAL" | "ORDER" | "LOANER" | "VEHICLE";
-            orderNumber: string | null;
         };
         VehicleMileageResponseDto: {
             current: components["schemas"]["VehicleMileageReadingDto"] | null;
