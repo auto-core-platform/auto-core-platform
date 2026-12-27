@@ -12,7 +12,10 @@ import { LocationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { normalizeVehicleMakeAlias } from './vehicle-make-alias.util.js';
+import {
+  loadVehicleMakeKey,
+  type VehicleMakeKey,
+} from '../vehicle/vehicle-make-brand.js';
 import {
   loadTenantAwMinutes,
   resolveAwMinutes,
@@ -23,6 +26,11 @@ import {
   pickLaborTime,
   fixedPriceField,
 } from '../labor/labor-resolve.helpers.js';
+import {
+  findLaborOperationMatches,
+  inIdOrder,
+  rankByRelevance,
+} from '../labor/labor-operation-match.js';
 import { catalogCodeWhere } from '../inventory/catalog-code-match.js';
 import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 import { withStandardHours } from '../labor/labor-time-hours.js';
@@ -32,22 +40,6 @@ import {
 } from '../inventory/catalog-item-lifecycle.js';
 
 const SEARCH_LIMIT = 20;
-
-function buildInsensitiveContainsFilter(query: string): Prisma.StringFilter {
-  return {
-    contains: escapeLike(query),
-    mode: Prisma.QueryMode.insensitive,
-  };
-}
-
-function buildLaborTextSearchFilter(
-  query: string,
-): Prisma.LaborOperationWhereInput {
-  const text = buildInsensitiveContainsFilter(query);
-  return {
-    OR: [{ code: text }, { description: text }, { category: { name: text } }],
-  };
-}
 
 /** Stock articles match like in the warehouse list: name, SKU with or without separators, brand, EAN, OEM. */
 function buildCatalogItemSearchFilter(
@@ -117,12 +109,13 @@ export class CatalogService {
       siteId,
       trimmedWorkshopOrderId,
     );
-    const { laborOperations, masterParts, catalogItems } =
+    const makeKey = await loadVehicleMakeKey(this.prisma, tenantId);
+    const { laborOperations, codeGrades, masterParts, catalogItems } =
       await this.querySearchEntities(
         tenantId,
         siteId,
         trimmedQuery,
-        vehicle,
+        { ...vehicle, makeKey },
         makeBrandId ?? vehicle.make_brand_id,
       );
 
@@ -144,7 +137,7 @@ export class CatalogService {
           pickLaborTime(
             operation.standard_aw,
             fitmentsByOperation.get(operation.id) ?? [],
-            vehicle,
+            { ...vehicle, makeKey },
           ),
           awMinutes,
         );
@@ -160,8 +153,9 @@ export class CatalogService {
       })
       .sort(
         (a, b) =>
+          (codeGrades.get(b.id) ?? 0) - (codeGrades.get(a.id) ?? 0) ||
           Number(b.timeSource !== 'OPERATION') -
-          Number(a.timeSource !== 'OPERATION'),
+            Number(a.timeSource !== 'OPERATION'),
       );
 
     // AUT-3137: the search also feeds the MCP read, so the price is blanked here.
@@ -226,18 +220,21 @@ export class CatalogService {
   }
 
   /**
-   * Stored fitment makes that equal the vehicle make after alias normalization,
-   * the same comparison labor time resolution uses ("VW" / "Volkswagen" spellings).
+   * Stored fitment makes that name the vehicle's make, the same comparison labor
+   * time resolution uses ("VW" / "Volkswagen" spellings).
    */
-  private async resolvePartFitmentMakes(vehicleMake: string) {
-    const normalized = normalizeVehicleMakeAlias(vehicleMake);
+  private async resolvePartFitmentMakes(
+    vehicleMake: string,
+    makeKey: VehicleMakeKey,
+  ) {
+    const wanted = makeKey(vehicleMake);
     const stored = await this.prisma.partFitment.findMany({
       distinct: ['make'],
       select: { make: true },
     });
     const matches = stored
       .map((row) => row.make)
-      .filter((make) => normalizeVehicleMakeAlias(make) === normalized);
+      .filter((make) => makeKey(make) === wanted);
     return matches.length > 0 ? matches : [vehicleMake];
   }
 
@@ -250,11 +247,15 @@ export class CatalogService {
       model: string;
       year: number;
       engine_code: string | null;
+      makeKey: VehicleMakeKey;
     },
     makeBrandId: number | null,
   ) {
     const makeWhere = buildMakeBrandWhere(makeBrandId);
-    const partMakes = await this.resolvePartFitmentMakes(vehicle.make);
+    const partMakes = await this.resolvePartFitmentMakes(
+      vehicle.make,
+      vehicle.makeKey,
+    );
     const partFitmentFilter: Prisma.PartFitmentWhereInput = buildFitmentFilter(
       partMakes,
       vehicle.model,
@@ -262,29 +263,8 @@ export class CatalogService {
       vehicle.engine_code,
     ) as Prisma.PartFitmentWhereInput;
 
-    const [laborOperations, masterParts, catalogItems] = await Promise.all([
-      this.prisma.laborOperation.findMany({
-        where: {
-          tenant_id: tenantId,
-          is_active: true,
-          AND: [
-            buildLaborTextSearchFilter(query),
-            ...(makeWhere ? [makeWhere] : []),
-          ],
-        },
-        select: {
-          id: true,
-          code: true,
-          description: true,
-          standard_aw: true,
-          hourly_rate: true,
-          fixed_price_net: true,
-          fixed_price_follows_price_group: true,
-          category: { select: { name: true } },
-        },
-        orderBy: [{ code: 'asc' }],
-        take: SEARCH_LIMIT,
-      }),
+    const [labor, masterParts, catalogItems] = await Promise.all([
+      this.queryLaborOperations(tenantId, query, makeWhere),
       this.prisma.masterPart.findMany({
         where: {
           AND: [
@@ -375,7 +355,43 @@ export class CatalogService {
       }),
     ]);
 
-    return { laborOperations, masterParts, catalogItems };
+    return { ...labor, masterParts, catalogItems };
+  }
+
+  private async queryLaborOperations(
+    tenantId: string,
+    query: string,
+    makeWhere: ReturnType<typeof buildMakeBrandWhere>,
+  ) {
+    const matches = rankByRelevance(
+      await findLaborOperationMatches(this.prisma, {
+        where: {
+          tenant_id: tenantId,
+          is_active: true,
+          ...(makeWhere ? { AND: [makeWhere] } : {}),
+        },
+        query,
+        withCategory: true,
+      }),
+    ).slice(0, SEARCH_LIMIT);
+    const ids = matches.map((match) => match.id);
+    const rows = await this.prisma.laborOperation.findMany({
+      where: { tenant_id: tenantId, id: { in: ids } },
+      select: {
+        id: true,
+        code: true,
+        description: true,
+        standard_aw: true,
+        hourly_rate: true,
+        fixed_price_net: true,
+        fixed_price_follows_price_group: true,
+        category: { select: { name: true } },
+      },
+    });
+    return {
+      laborOperations: inIdOrder(ids, rows),
+      codeGrades: new Map(matches.map((match) => [match.id, match.codeGrade])),
+    };
   }
 
   private transformPartResults(

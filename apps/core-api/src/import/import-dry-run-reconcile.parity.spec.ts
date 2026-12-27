@@ -3,6 +3,7 @@ import { parseCsvFile, serializeCsv } from './csv-parse.util.js';
 import { planCustomerDryRun } from './customer-import.dry-run.js';
 import { planVehiclePartyDryRun } from './vehicle-party-import.dry-run.js';
 import { planVehicleDryRun } from './vehicle-import.dry-run.js';
+import { FilePlateIndex } from './vehicle-import-plate-warnings.js';
 import { planLaborOperationDryRun } from './labor-operation-import.dry-run.js';
 import { planSupplierPriceListRows } from './supplier-price-list-import.dry-run.js';
 import { planVehicleDueDateDryRun } from './vehicle-due-date-import.dry-run.js';
@@ -405,7 +406,12 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
       options: {},
     };
     const plan = (dryRunInput: ImportDryRunInput, slice: ParsedCsv) =>
-      planVehicleDryRun(prisma as never, dryRunInput, slice);
+      planVehicleDryRun(
+        prisma as never,
+        dryRunInput,
+        slice,
+        new FilePlateIndex(),
+      );
     const sync = await plan(input, parsed);
     const batched = await planBatched(plan, input, parsed);
     await replanUnit(

@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClie
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
 import { counterPartKeys } from './counter-part-keys'
+import { inventoryKeys } from './inventory'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { invoiceKeys } from './sales'
@@ -92,9 +93,13 @@ export function useSalesOrder(id: string, options?: { live?: boolean }) {
     })
 }
 
-/** A changed order moves what is short, ready, or waits for a decision at the counter. */
+/**
+ * A changed order moves what is short, ready, or waits for a decision at the counter, and what stock is still free
+ * (a confirmed order reserves it).
+ */
 function refreshCounterParts(queryClient: QueryClient) {
     void queryClient.invalidateQueries({ queryKey: counterPartKeys.all })
+    void queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
 }
 
 /** AUT-3368: the walk-in customer of the tenant and the gross limit at the active site. */
@@ -134,6 +139,22 @@ export function useCreateSalesOrder() {
     })
 }
 
+/** A list row asks before the invoice from its own lines, so they must be the saved ones (AUT-3378). */
+function writeSavedLinesToCursorLists(queryClient: QueryClient, saved: SalesOrder) {
+    if (!saved.items) return
+    const patch = { items: saved.items, total_amount: saved.total_amount }
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: salesOrderKeys.cursorLists() })) {
+        queryClient.setQueryData(query.queryKey, (cache: unknown) => patchRecordInCache(cache, saved.id, patch))
+    }
+}
+
+/** The update answer holds the lines without part and picks; those stay as the cached order has them. */
+export function withSavedLines(old: SalesOrder | undefined, saved: SalesOrder): SalesOrder | undefined {
+    if (!old || !saved.items) return old
+    const known = new Map(old.items.map((item) => [item.id, item]))
+    return { ...old, items: saved.items.map((item) => ({ ...known.get(item.id), ...item })) }
+}
+
 export function useUpdateSalesOrder() {
     const queryClient = useQueryClient()
     
@@ -157,6 +178,10 @@ export function useUpdateSalesOrder() {
             return response.json() as Promise<SalesOrder>
         },
         onSuccess: (data) => {
+            // The saved lines and their price flags count at once, not only after the refetch below.
+            queryClient.setQueryData<SalesOrder>(salesOrderKeys.detail(data.id), (old) => withSavedLines(old, data))
+            // Before the invalidation: that one then flags the lists outdated, a filter or sort may have changed.
+            writeSavedLinesToCursorLists(queryClient, data)
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(data.id) })
             refreshCounterParts(queryClient)

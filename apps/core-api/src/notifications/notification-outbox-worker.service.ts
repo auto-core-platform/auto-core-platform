@@ -13,6 +13,10 @@ import {
   PushDeliveryService,
   type PushDeliveryOutcome,
 } from '../push/push-delivery.service.js';
+import {
+  PUSH_HELD_REASON,
+  queueQuietDigest,
+} from '../push/push-quiet-digest.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { isPlainEmailAddress } from './email/email-address.js';
@@ -362,11 +366,71 @@ export class NotificationOutboxWorkerService {
           last_error_code: null,
           last_error_message: null,
         });
+      case 'held':
+        return this.holdPush(a, outcome);
+      case 'deferred':
+        return this.deferPush(a, outcome.until);
       case 'retry':
         return this.retryOrFail(a, outcome);
       case 'failed':
         return this.fail(a, outcome);
     }
+  }
+
+  /** Quiet hours (AUT-3505): closes the row as held and queues the digest that will tell it, in one transaction. */
+  private async holdPush(
+    a: Attempt,
+    hold: { until: Date; timeZone: string },
+  ): Promise<void> {
+    const userId = a.row.recipient_user_id;
+    if (!userId) return;
+    const digestId = await this.prisma.$transaction(async (tx) => {
+      const held = await tx.notificationOutbox.updateMany({
+        where: underLease(a),
+        data: {
+          status: NotificationOutboxStatus.SUPPRESSED,
+          suppressed_reason: PUSH_HELD_REASON,
+          last_error_code: null,
+          last_error_message: null,
+          lease_token: null,
+          lease_expires_at: null,
+        },
+      });
+      if (held.count !== 1) return null;
+      return queueQuietDigest(
+        tx,
+        { tenantId: a.tenantId, userId, ...hold },
+        a.now,
+      );
+    });
+    if (digestId) await this.wakeAt(a, digestId, hold.until);
+  }
+
+  /** A digest that is due inside quiet hours goes back to waiting; this claim does not count as an attempt. */
+  private async deferPush(a: Attempt, until: Date): Promise<void> {
+    const released = await this.prisma.notificationOutbox.updateMany({
+      where: underLease(a),
+      data: {
+        status: NotificationOutboxStatus.PENDING,
+        next_attempt_at: until,
+        attempts: { decrement: 1 },
+        lease_token: null,
+        lease_expires_at: null,
+      },
+    });
+    if (released.count === 1) await this.wakeAt(a, a.outboxId, until);
+  }
+
+  /** A lost wake-up is picked up by the recovery sweep once the row is due. */
+  private async wakeAt(a: Attempt, outboxId: string, at: Date): Promise<void> {
+    const delaySeconds = Math.ceil((at.getTime() - a.now.getTime()) / 1000);
+    await this.wakeUps
+      .enqueueWakeUp({ outboxId, tenantId: a.tenantId, delaySeconds })
+      .catch((cause: unknown) =>
+        this.logger.warn(
+          `Could not schedule notification ${outboxId}: ${cause instanceof Error ? cause.name : 'unknown error'}`,
+        ),
+      );
   }
 
   /** Read under SystemPrisma, like the sweeps that walk every tenant. */
@@ -497,6 +561,16 @@ export class NotificationOutboxWorkerService {
       `Notification ${a.outboxId} was accepted by the provider, but its status was not written`,
     );
   }
+}
+
+/** The claimed row, only while this attempt still holds its lease. */
+function underLease(a: Attempt) {
+  return {
+    id: a.outboxId,
+    tenant_id: a.tenantId,
+    status: NotificationOutboxStatus.SENDING,
+    lease_token: a.leaseToken,
+  };
 }
 
 /**

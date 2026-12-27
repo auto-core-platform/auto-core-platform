@@ -26,6 +26,7 @@ import {
   DEFAULT_DOCUMENT_BRAND_THEME,
   validateDocumentBrandTheme,
 } from '../document-branding/theme-v1.js';
+import { printedFooterText } from '../document-branding/printed-footer-text.js';
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
 import {
   novaAllocation,
@@ -359,7 +360,12 @@ export async function resolveBrandingSnapshot(
       header_band: theme.headerBand,
       footer_band: theme.footerBand,
       header_text: theme.headerText,
-      footer_text: theme.footerText,
+      footer_text: await printedFooterText(
+        tx,
+        tenantId,
+        legalEntityId,
+        theme.footerText,
+      ),
     },
     logo,
     resolved_at: resolvedAt.toISOString(),

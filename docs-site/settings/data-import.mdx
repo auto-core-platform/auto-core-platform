@@ -15,7 +15,7 @@ Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Bereich.
     Stellen Sie sicher, dass Ihre Importquelle (z. B. „Legacy-DMS") unter **Importquellen** angelegt ist. Eine Quelle kann als Standard markiert werden — sie ist dann im Assistenten vorausgewählt.
   </Step>
   <Step title="Entitätstyp wählen">
-    Der Assistent listet **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte**, **Lieferant**, **Teile** und **Reifensätze**. Laden Sie bei Bedarf die Vorlage. Bei Fahrzeugen enthält sie **Erstzulassung** (Datum wie `TT.MM.JJJJ` oder ISO-Tag).
+    Der Assistent listet **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte**, **Lieferant**, **Teile** und **Reifensätze**. Laden Sie bei Bedarf die Vorlage. Bei Fahrzeugen enthält sie **Erstzulassung** (Datum wie `TT.MM.JJJJ`, `TT.MM.JJ` oder ISO-Tag; `MM/JJJJ` wird zum Monatsersten). Als **Baujahr** geht auch `MM/JJJJ`. Eine bekannte Marke oder deren Alias (z. B. „VW“) wird unter dem Markennamen gespeichert. Die FIN-Prüfziffer wird nur bei FIN aus Nordamerika (erste Stelle 1 bis 5) geprüft.
   </Step>
   <Step title="Hochladen und Probelauf">
     CSV hochladen. Zuerst einen **Probelauf** ausführen. Zeilen mit Fehlern lässt der Import aus; die **Fehlerzeilen CSV** listet sie zum Korrigieren.
@@ -29,6 +29,8 @@ Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Bereich.
 Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E-Mail zusammen, sofern der Assistentsschritt kein Matching explizit anbietet — lesen Sie jeden Schritt, bevor Sie ausführen.
 </Warning>
 
+Bei Fahrzeugen warnt der Testlauf, wenn ein Kennzeichen schon zu einem anderen Fahrzeug gehört oder in der Datei mehrfach vorkommt (Leerzeichen, Bindestriche, Punkte und Groß-/Kleinschreibung zählen nicht). Der Import bleibt möglich, weil Kennzeichen weitergegeben werden.
+
 <AccordionGroup>
   <Accordion title="Wer das nutzen darf">
     Nur OWNER und ADMIN. Berater können den Bereich auch mit direkter URL nicht öffnen.
@@ -37,7 +39,7 @@ Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E
     Jede Importquelle ist ein normalisierter Schlüssel (Kleinbuchstaben, Ziffern, Bindestriche, Unterstriche; max. 64 Zeichen pro Segment) mit einem Anzeigenamen. Kanonische Migrationsschlüssel behalten ihre Manifest-Form `source_name:source_company_code` (ein Doppelpunkt, jedes Segment max. 64 Zeichen). Der Assistent zeigt nur konfigurierte Quellen an — Tippfehler beim Import erzeugen keine Duplikate mehr. Eine Quelle kann als Standard gesetzt werden; sie ist dann im Assistenten vorausgewählt.
   </Accordion>
   <Accordion title="Arbeitswerte importieren">
-    Der Typ **Arbeitswerte** legt AW-Codes, Beschreibungen, AW-Zeiten, Stundensätze und optionale Verwendbarkeiten an. Die Zuordnung enthält **Marke**, damit ein Code markenbezogen gilt. Kategorienamen werden beim Import zugeordnet. Die optionale Spalte **Festpreis netto** übernimmt Festpreise (`0` = kostenlos); die Vorschau warnt, wenn ein Festpreis um mehr als 25 % von Zeit × Stundensatz abweicht. Einzelne Vorgänge pflegen Sie danach nicht im Bereich [Arbeit](/settings/labor) — dort bleiben Kategorien, Preisgruppen und Pakete.
+    Der Typ **Arbeitswerte** legt AW-Codes, Beschreibungen, AW-Zeiten, Stundensätze und optionale Verwendbarkeiten an. Die Zuordnung enthält **Marke**, damit ein Code markenbezogen gilt. Kategorienamen werden beim Import zugeordnet. Die optionale Spalte **Festpreis netto** übernimmt Festpreise (`0` = kostenlos); die Vorschau warnt, wenn ein Festpreis um mehr als 25 % von Zeit × Stundensatz abweicht. Liegt **Baujahr von** nach **Baujahr bis**, ist die Zeile ein Fehler; Zeit oder Stundensatz `0` ohne Festpreis ergibt eine Warnung. Einzelne Vorgänge pflegen Sie danach nicht im Bereich [Arbeit](/settings/labor) — dort bleiben Kategorien, Preisgruppen und Pakete.
   </Accordion>
   <Accordion title="Teile, Lieferanten und Reifensätze">
     **Teile** legt Katalogartikel an, **Lieferant** die Lieferantenstammdaten, **Reifensätze** eingelagerte Sätze. Weitere Typen (Preisgruppen, Vorgabezeiten, Eröffnungsbestand, Altbelege, Fahrzeughinweise) bietet der Assistent nicht an.

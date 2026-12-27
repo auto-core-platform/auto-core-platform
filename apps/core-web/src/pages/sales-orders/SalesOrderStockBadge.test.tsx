@@ -27,6 +27,15 @@ describe('SalesOrderStockBadge', () => {
     expect(badge).toHaveTextContent(text)
   })
 
+  it.each([
+    [undefined, 'verfügbar 0, 1 reserviert für SO-2026-1001'],
+    [1, 'verfügbar 0, 1 fehlt, 1 reserviert für SO-2026-1001'],
+  ])('says who holds the part (required %s)', (required, text) => {
+    const heldBy = [{ order_id: 'so-1', order_number: 'SO-2026-1001', quantity: 1 }]
+    const { container } = render(<SalesOrderStockBadge available={0} required={required} heldBy={heldBy} />)
+    expect(container.querySelector('[data-stock-state]')).toHaveTextContent(text)
+  })
+
   it('stays green while the quantity is covered', () => {
     const { container } = render(<SalesOrderStockBadge available={22} required={22} />)
     expect(container.querySelector('[data-stock-state]')).toHaveAttribute('data-stock-state', 'in-stock')

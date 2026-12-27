@@ -264,6 +264,7 @@ VALUES
   ('purchase_order_items'),
   ('registration_intake_byte_purges'),
   ('sales_order_item_picks'),
+  ('sales_order_item_reservations'),
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
   ('vehicle_arrival_damages'),
@@ -955,6 +956,10 @@ VALUES
   ('sales_order_item_picks', 'storage_locations', 'tenant_id,site_id,source_location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('sales_order_item_picks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_item_picks', 'users', 'user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('sales_order_item_reservations', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_order_item_reservations', 'sales_order_items', 'tenant_id,sales_order_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('sales_order_item_reservations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'CASCADE', 'CASCADE'),
+  ('sales_order_item_reservations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_items', 'sales_orders', 'sales_order_id', 'id', 'CASCADE', 'CASCADE'),
   ('sales_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1736,6 +1741,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_commands"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."sales_order_item_reservations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_order_item_picks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

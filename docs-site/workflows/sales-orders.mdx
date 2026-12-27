@@ -11,6 +11,8 @@ Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). So
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
+Ab **BESTÄTIGT** reserviert der Auftrag den freien Lagerbestand seiner Teile am Standort; ein Entwurf reserviert nichts. An anderer Stelle steht dann zum Beispiel **verfügbar 0** und **1 reserviert für** mit der Auftragsnummer. Storno, eine gelöschte Position oder eine kleinere Menge geben den Bestand frei, die Rechnung bucht ihn einmal ab. Fehlender Bestand verhindert das Bestätigen nicht; später eintreffende Ware wird nicht automatisch reserviert, außer Teile, die für diesen Auftrag bestellt wurden.
+
 ## Verkauf an Laufkundschaft
 
 Kleine Teileverkäufe brauchen keinen Kundenstammsatz. Auf **+ Neuer Auftrag** setzen Sie **Laufkundschaft**.
@@ -52,6 +54,10 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
 <Warning>
 Ein gesetztes [Fiskalsperrdatum](/settings/finance) blockiert rückdatierte Rechnungen. Bestand für Katalogpositionen geht beim Rechnungsabschluss über das Lagerjournal vom Regal — keine stille Mengenkorrektur.
 </Warning>
+
+## Preiswarnung an der Position
+
+Eine Position zeigt **Preis unter Mindestpreis**, wenn ihr Wert nach Rabatt unter der Grenze des Teils liegt, und **Preis € 0,00**, wenn sie nichts kostet. **Rechnung erstellen** nennt diese Positionen im Bestätigungsdialog. Es ist nur ein Hinweis: Gratispositionen bleiben möglich.
 
 Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 

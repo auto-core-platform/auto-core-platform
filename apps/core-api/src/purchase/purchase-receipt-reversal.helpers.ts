@@ -6,10 +6,6 @@ import {
 } from '@prisma/client';
 import { ConflictError } from '../common/errors/application-errors.js';
 import {
-  bindStatusUpdateMany,
-  guardedStatusUpdate,
-} from '../common/utils/status-transition.js';
-import {
   lockPartsReservations,
   lockPurchaseOrderHeader,
   lockPurchaseOrderItems,
@@ -18,6 +14,7 @@ import {
 } from './purchase-lock.helpers.js';
 import {
   determinePostReceiptStatus,
+  writeReceiptHeader,
   determineReceivedReservationStatus,
 } from './purchase-receipt.helpers.js';
 import { unstagedToteCost } from './purchase-receipt-cost.helpers.js';
@@ -163,16 +160,10 @@ export async function applyReversedReceiptStatus(
     where: { tenant_id: tenantId, purchase_order_id: order.id },
     select: { quantity: true, quantity_received: true },
   });
-  const next = determinePostReceiptStatus(items, order.status);
-  if (next === order.status) {
-    return;
-  }
-  await guardedStatusUpdate(bindStatusUpdateMany(tx.purchaseOrder), {
-    id: order.id,
+  await writeReceiptHeader(tx, {
     tenantId,
+    orderId: order.id,
     from: order.status,
-    to: next,
-    conflictMessage:
-      'Purchase order status changed concurrently. Please refresh and try again.',
+    to: determinePostReceiptStatus(items, order.status),
   });
 }

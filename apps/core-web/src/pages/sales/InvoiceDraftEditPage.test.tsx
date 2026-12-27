@@ -1234,7 +1234,7 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       expect(
         await screen.findByText(
-          deSales.finalize.mappingIncompleteLine.replace('{{line}}', '2').replace('{{taxRate}}', '0.00'),
+          deSales.finalize.mappingIncompleteLine.replace('{{line}}', '2').replace('{{taxRate}}', '0 %'),
         ),
       ).toBeInTheDocument()
     })

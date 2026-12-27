@@ -310,6 +310,170 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     expect(await globalIds('Brett 17')).not.toContain(vehicleId);
   });
 
+  it('AUT-3528: WHEN "enthält" is filtered in another case THEN customers and vehicles are still found', async () => {
+    const def = await prismaA.customFieldDefinition.createMany({
+      data: (['CUSTOMER', 'VEHICLE'] as const).map((entity) => ({
+        tenant_id: tenantAId,
+        entity,
+        key: 'flotte_case',
+        label: 'Flotte',
+        type: 'TEXT' as const,
+        purpose: 'Werkstattsteuerung',
+        sort_order: 700,
+      })),
+    });
+    expect(def.count).toBe(2);
+    const custom_fields = { flotte_case: 'Fuhrpark West' };
+    // Own records: later scenarios assert the custom_fields of the shared ones.
+    const fleet = await prismaA.customer.create({
+      data: {
+        tenant_id: tenantAId,
+        first_name: 'Franz',
+        last_name: 'Fuhrpark',
+        type: 'PRIVATE',
+        custom_fields,
+      },
+    });
+    const car = await prismaA.vehicle.create({
+      data: {
+        tenant_id: tenantAId,
+        customer_id: fleet.id,
+        make: 'VW',
+        model: 'Caddy',
+        year: 2023,
+        plate: 'W-3528FP',
+        custom_fields,
+      },
+    });
+
+    const handshake = await request(app.getHttpServer())
+      .post('/api/auth/scope-context')
+      .set(auth(adminToken))
+      .expect(200);
+    const { scopeContext } = handshake.body as { scopeContext: string };
+    const found = async (path: string, value: string) => {
+      const res = await request(app.getHttpServer())
+        .get(path)
+        .set(auth(adminToken))
+        .set(SCOPE_CONTEXT_HEADER, scopeContext)
+        .query({ pagination: 'cursor', 'cf.flotte_case[contains]': value })
+        .expect(200);
+      return (res.body as { data: { id: string }[] }).data.map((row) => row.id);
+    };
+
+    for (const value of ['fuhrpark', 'FUHRPARK', 'Fuhrpark']) {
+      expect(await found('/api/customers', value)).toEqual([fleet.id]);
+      expect(await found('/api/vehicles', value)).toEqual([car.id]);
+    }
+    expect(await found('/api/customers', 'fuhrpark ost')).toEqual([]);
+  });
+
+  it('AUT-3527: WHEN a customer field is searchable THEN list, count and global search find its value; unmarked, archived and foreign-tenant values stay hidden', async () => {
+    const createField = async (label: string, searchable: boolean) => {
+      const res = await request(app.getHttpServer())
+        .post('/api/custom-fields/definitions')
+        .set(auth(adminToken))
+        .send({
+          entity: 'CUSTOMER',
+          label,
+          type: 'TEXT',
+          purpose: 'Flottenverwaltung',
+          searchable,
+        })
+        .expect(201);
+      return res.body.id as string;
+    };
+    const fleetId = await createField('Flotte', true);
+    await createField('Referenzstelle', false);
+    await request(app.getHttpServer())
+      .patch(`/api/customers/${customerId}`)
+      .set(auth(salesToken))
+      .send({
+        custom_fields: {
+          flotte: 'Fuhrpark West',
+          referenzstelle: 'Referat Nord',
+        },
+      })
+      .expect(200);
+
+    const tenantB = await createTestTenant(basePrisma, 'aut3527');
+    const prismaB = createTenantAwarePrisma(basePrisma, tenantB.tenantId);
+    const foreign = await prismaB.customer.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        first_name: 'Fremd',
+        last_name: 'Kunde',
+        type: 'PRIVATE',
+        custom_fields: { flotte: 'Fuhrpark West' },
+      },
+    });
+
+    const handshake = await request(app.getHttpServer())
+      .post('/api/auth/scope-context')
+      .set(auth(salesToken))
+      .expect(200);
+    const scopeContext = (handshake.body as { scopeContext: string })
+      .scopeContext;
+    const scoped = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set(auth(salesToken))
+        .set(SCOPE_CONTEXT_HEADER, scopeContext)
+        .expect(200);
+    const listIds = async (term: string) => {
+      const res = await scoped(
+        `/api/customers?pagination=cursor&limit=10&search=${encodeURIComponent(term)}`,
+      );
+      return (res.body.data as Array<{ id: string }>).map((c) => c.id);
+    };
+    const count = async (term: string) => {
+      const res = await scoped(
+        `/api/customers/capped-count?search=${encodeURIComponent(term)}`,
+      );
+      return res.body.count as number;
+    };
+    const globalHits = async (term: string) => {
+      const res = await request(app.getHttpServer())
+        .get('/api/search')
+        .set(auth(salesToken))
+        .query({ q: term })
+        .expect(200);
+      return (
+        res.body.groups as Array<{
+          results: Array<{ id: string; subtitle: string | null }>;
+        }>
+      ).flatMap((g) => g.results);
+    };
+
+    try {
+      expect(await listIds('fuhrpark west')).toEqual([customerId]);
+      expect(await count('Fuhrpark West')).toBe(1);
+      const hits = await globalHits('Fuhrpark West');
+      expect(hits.map((h) => h.id)).toContain(customerId);
+      expect(hits.map((h) => h.id)).not.toContain(foreign.id);
+      expect(hits.find((h) => h.id === customerId)?.subtitle).toContain(
+        'Flotte: Fuhrpark West',
+      );
+
+      expect(await listIds('Referat Nord')).toEqual([]);
+      expect((await globalHits('Referat Nord')).map((h) => h.id)).not.toContain(
+        customerId,
+      );
+
+      await prismaA.customFieldDefinition.update({
+        where: { id: fleetId, tenant_id: tenantAId },
+        data: { archived: true },
+      });
+      expect(await listIds('Fuhrpark West')).toEqual([]);
+      expect(await count('Fuhrpark West')).toBe(0);
+      expect(
+        (await globalHits('Fuhrpark West')).map((h) => h.id),
+      ).not.toContain(customerId);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, tenantB.tenantId);
+    }
+  });
+
   it('AUT-2191: WHEN a non-OWNER/ADMIN role patches searchable or show_as_column THEN API returns 403 and the flags stay false', async () => {
     const existing = await prismaA.customFieldDefinition.findFirstOrThrow({
       where: { tenant_id: tenantAId, entity: 'VEHICLE', key: 'interne_notiz' },

@@ -90,10 +90,10 @@ export function SalesOrderBillToCard(props: { order: SalesOrder; editable: boole
 
   return (
     <Card data-testid="sales-order-bill-to">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.billTo.title')}</CardTitle>
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.billTo.title')}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-1 px-4 pb-3 text-sm">
         {editing && editable ? (
           <BillToEditor order={order} value={value} onDone={() => setEditing(false)} />
         ) : (
@@ -107,7 +107,7 @@ export function SalesOrderBillToCard(props: { order: SalesOrder; editable: boole
                 access={access}
                 size="sm"
                 showIcon={false}
-                className="min-h-11 sm:min-h-8"
+                className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-8"
               />
             )}
           </>

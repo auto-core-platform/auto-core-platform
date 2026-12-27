@@ -13,6 +13,7 @@
     "addVehicle": "New vehicle",
     "emptyAction": "Add vehicle",
     "empty": "No vehicles yet.",
+    "emptyFiltered": "No vehicles match the filter",
     "searchPlaceholder": "Search vehicles...",
     "saveViewTitle": "Vehicles",
     "rowAria": "Vehicle {{vehicle}}",
