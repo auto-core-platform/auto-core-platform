@@ -11,6 +11,8 @@ Scrolling loads further rows (at most **2,000**). Sort by customer, status or am
 
 Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, **INVOICED**. The header action you use every day is **Create Invoice**. It starts a linked invoice draft; it does not issue the tax invoice immediately.
 
+From **CONFIRMED** on, the order reserves the free stock of its parts at its site; a draft reserves nothing. Elsewhere you then see, for example, **0 available** and **1 reserved for** with the order number. Cancelling, deleting a line or lowering a quantity frees the stock, and the invoice deducts it once. Missing stock does not block confirmation; goods that arrive later are not reserved automatically, except parts ordered for this order.
+
 ## Parts discount
 
 If the customer has a **Parts discount (%)**, every new stock line gets it and it stays editable per line. **Discount on all lines (%)** with **Apply** puts the same value on all lines. When you change the customer on a new order and that changes a price or discount, **Adjust discounts?** asks you to **Adjust** (the new customer’s prices and discounts) or **Keep**. Lines changed by hand keep their price; only the discount is adjusted. Stored orders do not change when the customer's discount changes. A matching rule of the parts price group applies instead of the customer discount. The parts discount also applies to new part lines on workshop orders and to accessories in vehicle sales. Changing the customer of a stored order keeps its prices and discounts.

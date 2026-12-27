@@ -52,6 +52,7 @@ import {
 import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { findStockAtSite } from './inventory-site-stock.js';
+import { withSalesHolds } from './inventory-sales-holds.js';
 import {
   findBelowMinimumItemIds,
   hasStockLevelInput,
@@ -842,11 +843,9 @@ export class InventoryService {
   /** Available stock of the given items at one active site of the tenant (display only, tenant-scoped). */
   async findStockAtSite(siteId: string, itemIds: string[]) {
     const tenantId = await this.tenantContext.getTenantId();
-    return findStockAtSite(this.prisma, this.atpService, {
-      tenantId,
-      siteId,
-      itemIds,
-    });
+    const scope = { tenantId, siteId, itemIds };
+    const rows = await findStockAtSite(this.prisma, this.atpService, scope);
+    return withSalesHolds(this.prisma, scope, rows);
   }
 
   async createItem(

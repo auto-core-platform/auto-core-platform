@@ -317,6 +317,31 @@ export class ScannerArticleReadService {
       },
       orderBy: { createdAt: 'asc' },
     });
+    const salesReservations =
+      await this.prisma.salesOrderItemReservation.findMany({
+        where: { site_id: siteId, catalog_item_id: { in: ids } },
+        select: {
+          catalog_item_id: true,
+          quantity: true,
+          sales_order_item: {
+            select: {
+              sales_order: {
+                select: {
+                  order_number: true,
+                  customer: {
+                    select: {
+                      company_name: true,
+                      first_name: true,
+                      last_name: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
     return rows.map((row) => ({
       ...toArticle(row),
       storages: stocks
@@ -340,7 +365,10 @@ export class ScannerArticleReadService {
               quantity: r.quantity,
             };
           }),
-        ...picks
+        ...[
+          ...picks.map((p) => ({ ...p, quantity: openPickQuantity(p) })),
+          ...salesReservations,
+        ]
           .filter((p) => p.catalog_item_id === row.id)
           .map((p): ScannerReservation => ({
             kind: 'S',
@@ -348,7 +376,7 @@ export class ScannerArticleReadService {
             customerName: p.sales_order_item.sales_order.customer
               ? customerName(p.sales_order_item.sales_order.customer)
               : '',
-            quantity: openPickQuantity(p),
+            quantity: p.quantity,
           }))
           .filter((r) => r.quantity.gt(0)),
       ],

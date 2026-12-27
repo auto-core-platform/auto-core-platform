@@ -28,6 +28,7 @@ import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.j
 import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
 import { buildInvoiceDueDate } from './invoice-line-items.helpers.js';
 import { ensureSalesOrderInvoiceable } from './invoice-sales-order-transition.helpers.js';
+import { syncOrderReservations } from './sales-order-reservation.helpers.js';
 import { orderIsCancelled } from './sales-order-cancel.helpers.js';
 import { loanerFeeGrossUnitPrices } from './sales-order-loaner-fee.helpers.js';
 
@@ -146,7 +147,7 @@ export async function createDraftInvoiceFromOrder(
 ) {
   const { tenantId, siteId, orderId } = params;
   // The invoice insert needs the site row, so the site is locked before the order.
-  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  await lockSitesAndAssertActive(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
   await lockSalesOrderRow(tx, tenantId, [siteId], orderId);
   await params.prepareLines?.();
 
@@ -182,6 +183,10 @@ export async function createDraftInvoiceFromOrder(
   }
 
   await ensureSalesOrderInvoiceable(tx, tenantId, siteId, orderId);
+  // AUT-3363: a draft order gets confirmed here, so it starts to hold its stock.
+  if (order.status === SalesOrderStatus.DRAFT) {
+    await syncOrderReservations(tx, { tenantId, siteId, orderId });
+  }
   if (order.status !== SalesOrderStatus.COMPLETED) {
     await params.assertCreditLimit();
   }

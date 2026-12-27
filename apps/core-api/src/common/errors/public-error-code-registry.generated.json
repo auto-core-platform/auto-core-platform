@@ -3712,6 +3712,14 @@
       "public": true,
       "params": []
     },
+    "LABOR_BULK_RATE_DATE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "LABOR_BULK_RATE_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
     "LABOR_CATEGORY_UNKNOWN": {
       "public": false,
       "params": []

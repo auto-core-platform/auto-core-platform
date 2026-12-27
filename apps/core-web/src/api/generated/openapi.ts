@@ -17541,10 +17541,17 @@ export interface components {
             inactive: boolean;
             similar: components["schemas"]["SimilarSkuItemDto"][];
         };
+        InventorySiteItemSalesHoldDto: {
+            order_id: string;
+            order_number: string;
+            quantity: number;
+        };
         InventorySiteItemStockDto: {
             catalog_item_id: string;
             /** @description Available quantity at the requested site (staging/transit excluded); 0 when none */
             quantity_available: number;
+            /** @description Sales orders holding the part at the requested site */
+            sales_holds: components["schemas"]["InventorySiteItemSalesHoldDto"][];
         };
         CappedListCountResponseDto: {
             count: number;
@@ -24458,6 +24465,8 @@ export interface components {
              * @example 0.000
              */
             picked_quantity?: string;
+            /** @description AUT-3363: held on a bin for this line, not yet set aside */
+            reserved_quantity?: string;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -31260,8 +31269,26 @@ export interface components {
             fitments?: components["schemas"]["LaborOperationFitmentDto"][];
         };
         BulkLaborOperationRateDto: {
-            /** @description New hourly rate (> 0) */
-            hourlyRate: number;
+            /**
+             * @description How the new rate is built; default SET
+             * @enum {string}
+             */
+            mode?: "SET" | "PERCENT" | "AMOUNT";
+            /** @description New hourly rate (> 0); required for SET */
+            hourlyRate?: number;
+            /** @description Change in percent; required for PERCENT */
+            percent?: number;
+            /** @description Change in EUR; required for AMOUNT */
+            amount?: number;
+            /** @description Current rates to change. Omitted: only the most frequent (standard) rate */
+            includeRates?: number[];
+            /** @description First day of the new rate (YYYY-MM-DD); default today */
+            validFrom?: string;
+            /**
+             * @description Also change the selling rate of the labor categories
+             * @default false
+             */
+            includeCategories: boolean;
             /**
              * Format: uuid
              * @description Only active operations of this category
@@ -31275,13 +31302,29 @@ export interface components {
              */
             dryRun: boolean;
         };
+        BulkLaborRateGroupDto: {
+            oldRate: number;
+            newRate: number;
+            operationCount: number;
+            categoryCount: number;
+            /** @description Whether this rate is part of the change */
+            selected: boolean;
+        };
         BulkLaborOperationRateResponseDto: {
             /** @description Operations matched by the filter */
             count: number;
-            /** @description Operations whose rate differs from the new rate */
+            /** @description Selected operations whose rate changes */
             changedCount: number;
             /** @description Matched operations with a fixed price; they are left alone */
             skippedFixedPriceCount: number;
+            /** @description Selected categories whose rate changes */
+            categoryCount: number;
+            /** @description Earlier plans for that day that this change replaces */
+            plannedCount: number;
+            /** @description First day of the new rate (YYYY-MM-DD) */
+            validFrom: string;
+            standardRate: number | null;
+            groups: components["schemas"]["BulkLaborRateGroupDto"][];
             /** @description False for a preview */
             applied: boolean;
         };

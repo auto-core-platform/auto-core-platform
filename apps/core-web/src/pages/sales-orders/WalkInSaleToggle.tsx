@@ -13,7 +13,7 @@ export function WalkInSaleToggle({
 }) {
   const { t } = useTranslation('sales')
   return (
-    <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm font-medium">
+    <label className="col-span-full flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm font-medium">
       <Checkbox
         checked={checked}
         disabled={pending}
