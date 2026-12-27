@@ -53,8 +53,8 @@ import { ClaimMissingHint } from "@/features/workshop/warranty-claims/ClaimMissi
 import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadinessNotice";
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
-import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
-import { useWorkshopOrderAbort } from "./hooks/useWorkshopOrderAbort";
+import type { useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
+import { useWorkshopOrderEnd } from "./hooks/useWorkshopOrderEnd";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
 import { useWorkshopPickerlPrompt } from "./hooks/useWorkshopPickerlPrompt";
 import { useWorkshopTaskActions } from "./hooks/useWorkshopTaskActions";
@@ -142,8 +142,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
-  const cancel = useWorkshopOrderCancel(order.id, hasOrderStagedParts(order));
-  const abort = useWorkshopOrderAbort(order.id, hasOrderStagedParts(order));
+  const { cancel, abort } = useWorkshopOrderEnd(order);
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
