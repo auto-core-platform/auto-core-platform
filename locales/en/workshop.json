@@ -499,7 +499,16 @@
         "attached_other": "{{count}} files are sent with the finding",
         "alreadySent_one": "{{count}} file already sent",
         "alreadySent_other": "{{count}} files already sent",
-        "attachedList": "Attached files"
+        "attachedList": "Task photos",
+        "photoNumber": "Photo {{number}}",
+        "videoNumber": "Video {{number}}",
+        "queued": "Waiting",
+        "sent": "Sent",
+        "failedShort": "Failed",
+        "remove": "Remove",
+        "retry": "Send again",
+        "loadFailed": "Could not load photos",
+        "reload": "Reload"
       },
       "requestPart": {
         "title": "Request a Part",
@@ -605,14 +614,22 @@
         "sentAt": "Finding sent at {{time}}",
         "sentOn": "Finding sent on {{dateTime}}",
         "status": {
-            "PENDING": "waiting for advisor",
-            "ACCEPTED": "Accepted by the advisor – wait for customer approval",
-            "CUSTOMER_APPROVED": "Approved – work can start",
-            "REJECTED": "rejected",
-            "REJECTED_REASON": "Rejected: {{reason}}",
-            "EXPIRED": "expired",
-            "FAILED": "failed"
-          }
+          "PENDING": "waiting for advisor",
+          "ACCEPTED": "Accepted by the advisor – wait for customer approval",
+          "CUSTOMER_APPROVED": "Approved – work can start",
+          "REJECTED": "rejected",
+          "REJECTED_REASON": "Rejected: {{reason}}",
+          "EXPIRED": "expired",
+          "FAILED": "failed"
+        },
+        "blocked": {
+          "noText": "Enter a finding first",
+          "textForPhotos": "Briefly describe what the photos show",
+          "unchanged": "Change the text to send an addition",
+          "additionForPhotos": "Add text to send the new photos",
+          "uploading": "Please wait, photos are processing",
+          "done": "Task is completed"
+        }
       },
       "mediaToast": {
         "unsupportedType": "Unsupported file type. Use JPEG, PNG, WebP, MP4, or MOV.",

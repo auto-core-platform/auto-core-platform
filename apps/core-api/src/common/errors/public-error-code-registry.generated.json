@@ -4312,6 +4312,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_MEDIA_NOT_REMOVABLE": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_ORDER_CLOSED": {
       "public": true,
       "params": []
