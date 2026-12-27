@@ -985,6 +985,12 @@
         "receivedOn": "Delivery date",
         "note": "Note",
         "notePlaceholder": "e.g. box damaged",
+        "scanLabel": "Scan or search part",
+        "scanAdded": "{{item}}: {{quantity}}",
+        "scanUnknown": "Not found: {{code}}",
+        "scanComplete": "{{item}}: already complete",
+        "noMatch": "No line matches",
+        "toBin": "→ Bin {{code}} · {{warehouse}}",
         "beforeOrderDate": "Before the order date ({{date}})"
       },
       "overDelivery": {
@@ -1183,6 +1189,17 @@
         "priceInvalid": "Check the price",
         "salesPriceRequired": "Sales or list price missing"
       }
+    },
+    "incoming": {
+      "title": "Receive delivery",
+      "vendor": "Supplier",
+      "vendorPlaceholder": "Choose supplier",
+      "vendorOption_one": "{{name}} ({{count}} order)",
+      "vendorOption_other": "{{name}} ({{count}} orders)",
+      "order": "Order {{number}}",
+      "empty": "No open orders",
+      "loadError": "Loading failed",
+      "booked": "Delivery received"
     }
   },
   "postingDate": {

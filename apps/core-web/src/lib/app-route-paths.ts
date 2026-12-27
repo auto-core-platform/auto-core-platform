@@ -42,6 +42,7 @@ export const APP_ROUTE_PATHS = {
   purchaseOrders: '/purchase-orders',
   purchaseOrderNew: '/purchase-orders/new',
   purchaseOrderWithoutOrder: '/purchase-orders/without-order',
+  purchaseOrderDelivery: '/purchase-orders/delivery',
   purchaseOrderShortages: '/purchase-orders/shortages',
   purchaseOrderDetail: '/purchase-orders/:id',
   supplierReturns: '/supplier-returns',

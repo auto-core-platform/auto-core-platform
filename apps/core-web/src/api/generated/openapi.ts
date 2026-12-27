@@ -1902,6 +1902,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-deliveries/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suppliers with open purchase orders */
+        get: operations["PurchaseDeliveryController_listVendors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-deliveries/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open orders of one supplier with target bins */
+        get: operations["PurchaseDeliveryController_openDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-deliveries/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Target bins of the lines of one purchase order */
+        get: operations["PurchaseDeliveryController_orderTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive one delivery across several orders of one supplier */
+        post: operations["PurchaseDeliveryController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -17336,6 +17404,7 @@ export interface components {
             cost_price?: string | null;
             retail_price: string;
             unit: string;
+            ean?: string | null;
             brand_id?: number | null;
             revenue_group_id?: number | null;
             is_exchange_part?: boolean;
@@ -17682,6 +17751,7 @@ export interface components {
             cost_price?: string | null;
             retail_price: string;
             unit: string;
+            ean?: string | null;
             brand_id?: number | null;
             revenue_group_id?: number | null;
             is_exchange_part?: boolean;
@@ -19309,6 +19379,57 @@ export interface components {
         };
         CloseSupplierReturnLineDto: {
             reason: string;
+        };
+        DeliveryVendorDto: {
+            id: string;
+            name: string;
+            openOrders: number;
+        };
+        DeliveryWarehouseDto: {
+            warehouseId: string;
+            /** @description Bin that takes articles without a default bin. */
+            generalBinCode: string;
+        };
+        DeliveryBinDto: {
+            catalogItemId: string;
+            warehouseId: string;
+            locationId: string;
+            code: string;
+        };
+        DeliveryTargetsDto: {
+            warehouses: components["schemas"]["DeliveryWarehouseDto"][];
+            bins: components["schemas"]["DeliveryBinDto"][];
+        };
+        OpenDeliveryDto: {
+            orders: components["schemas"]["PurchaseOrderResponseDto"][];
+            targets: components["schemas"]["DeliveryTargetsDto"];
+        };
+        DeliveryOrderDto: {
+            /** Format: uuid */
+            orderId: string;
+            items: components["schemas"]["ReceiveItemDto"][];
+        };
+        ReceiveDeliveryDto: {
+            /**
+             * Format: uuid
+             * @description Supplier of every order.
+             */
+            vendorId: string;
+            orders: components["schemas"]["DeliveryOrderDto"][];
+            /** Format: uuid */
+            warehouseRootId?: string;
+            deliveryNoteNumber?: string;
+            confirmDuplicateDeliveryNote?: boolean;
+            /** @example 2026-12-09 */
+            receivedOn?: string;
+            note?: string;
+        };
+        ReceivedDeliveryOrderDto: {
+            id: string;
+            order_number: string;
+        };
+        ReceivedDeliveryDto: {
+            orders: components["schemas"]["ReceivedDeliveryOrderDto"][];
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -42546,6 +42667,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    PurchaseDeliveryController_listVendors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVendorDto"][];
+                };
+            };
+        };
+    };
+    PurchaseDeliveryController_openDelivery: {
+        parameters: {
+            query: {
+                vendorId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenDeliveryDto"];
+                };
+            };
+        };
+    };
+    PurchaseDeliveryController_orderTargets: {
+        parameters: {
+            query: {
+                orderId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTargetsDto"];
+                };
+            };
+        };
+    };
+    PurchaseDeliveryController_receive: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveDeliveryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedDeliveryDto"];
                 };
             };
         };
