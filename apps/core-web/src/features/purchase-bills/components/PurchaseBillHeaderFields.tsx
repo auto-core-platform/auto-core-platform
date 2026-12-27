@@ -22,6 +22,7 @@ import type { PurchaseBillFormModel } from '../form-model'
 import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
 import { isDueBeforeInvoiceDate, isUnreadableAmount } from '../bill-utils'
 import { PurchaseBillAmountError } from './PurchaseBillAmountError'
+import { PurchaseBillDueSuggestion } from './PurchaseBillDueSuggestion'
 import { SkontoText } from './SkontoText'
 import { invoiceDateIssue, isDueFarAfterInvoiceDate } from '../date-plausibility'
 import { DUE_DATE_NOTE_ID, DueDateFarNote, INVOICE_DATE_NOTE_ID, InvoiceDateNote } from './PurchaseBillDateNotes'
@@ -157,6 +158,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
             </p>
           )}
           <DueDateFarNote show={dueFarAfter} />
+          <PurchaseBillDueSuggestion form={form} />
         </div>
         <PurchaseBillDocumentTotalField form={form} />
         <PostingDateField

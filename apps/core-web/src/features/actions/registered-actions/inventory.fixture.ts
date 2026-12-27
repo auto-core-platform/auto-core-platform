@@ -11,6 +11,7 @@ import {
   createInventoryCountRecountSelectionActions,
 } from '../inventory-count-actions'
 import { createInventoryLedgerActions } from '../inventory-ledger-actions'
+import { createInventoryValueExportAction } from '../inventory-value-actions'
 import {
   createStockTransferClarificationActions,
   createStockTransferCreateAction,
@@ -32,6 +33,7 @@ export const registeredInventoryActions = () => [
   createInventoryCountLineRecountAction(tInventory),
   ...Object.values(createInventoryCountRecountSelectionActions(tInventory)),
   ...createInventoryLedgerActions(tInventory),
+  createInventoryValueExportAction(tInventory),
   ...createStockTransferClarificationActions(tInventoryCommon),
   createStockTransferCreateAction(tInventory),
   ...createStockTransferDetailActions(tInventoryCommon),

@@ -1248,6 +1248,8 @@
       "invoiceDateOld": "Bill date is older than 12 months",
       "invoiceDatePreviousYear": "Bill date is in the previous year",
       "dueDateFarAfterInvoiceDate": "Due date is over 2 years after bill date",
+      "applyPaymentTerm": "Apply payment term: {{date}}",
+      "applyPaymentTermAction": "Apply payment term",
       "lineLimit": {
         "qty": "Quantity too large (max. {{max}})",
         "unitCost": "Price too high (max. {{max}})",
@@ -1450,6 +1452,14 @@
       "complaintTitle": "Billed goods not delivered",
       "openComplaint": "Open complaint",
       "chooseComplaint": "Choose the complaint"
+    },
+    "conflict": {
+      "stale": "Changed in the meantime",
+      "staleBy": "Changed by {{name}} at {{time}}",
+      "posted": "Posted in the meantime",
+      "postedBy": "Posted by {{name}} at {{time}}",
+      "unsaved": "Your latest entries are not saved.",
+      "reload": "Reload"
     },
     "costType": {
       "label": "Cost type",
@@ -3320,7 +3330,9 @@
       "oldPayment": "Take old invoice",
       "oldPayout": "Pay out old invoice",
       "safeDeposit": "Safe to bank",
-      "safeCount": "Count safe"
+      "safeCount": "Count safe",
+      "closing": "Close the day",
+      "report": "Intermediate report"
     },
     "places": {
       "BANK": "Bank",
@@ -3336,7 +3348,8 @@
       "EXPENSE": "Expense",
       "PRIVATE_DEPOSIT": "Private deposit",
       "PRIVATE_WITHDRAWAL": "Private withdrawal",
-      "OTHER_INCOME": "Other money in"
+      "OTHER_INCOME": "Other money in",
+      "DIFFERENCE": "Till difference"
     },
     "movement": {
       "direction": "Direction",
@@ -3434,6 +3447,76 @@
       "reason": "Reason for the other way is missing",
       "confirmPaid": "Confirm the repeated number",
       "confirmAml": "Confirm the money laundering check"
+    }
+  },
+  "closing": {
+    "title": "Count and close the day",
+    "hintLabel": "About closing",
+    "closeHint": "The register is locked while you count. After the closing nothing is added to this period; mistakes are fixed with a new entry.",
+    "loading": "Loading the register",
+    "submit": "Close the day",
+    "expected": "Expected",
+    "opening": "Opening cash",
+    "counted": "Counted",
+    "byPiece": "Count coins and notes",
+    "asTotal": "Enter as total",
+    "denominations": "Number of each coin and note",
+    "difference": "Difference: {{amount}}",
+    "differenceLabel": "Difference",
+    "note": "Note on the difference",
+    "secondPersonNeeded": "A second person still has to confirm.",
+    "secondPersonOpen": "Second person open",
+    "terminal": "Card terminal daily total",
+    "terminalOptional": "Card terminal daily total (optional)",
+    "cardPayments": "Card payments in ACP: {{amount}}",
+    "terminalDifference": "Terminal difference: {{amount}}",
+    "terminalNote": "Note on the terminal",
+    "terminalOpen": "Terminal open: {{amount}}",
+    "openPayments": "Unfinished payments",
+    "waitingSignature": "Signing",
+    "cancelPayment": "Cancel payment",
+    "done": "Closing no. {{number}} saved",
+    "number": "Closing no. {{number}}",
+    "list": "Closings",
+    "print": "Print closing",
+    "report": "Intermediate report",
+    "printReport": "Print report",
+    "cash": "Cash",
+    "card": "Card",
+    "unsigned": "Without TSE signature",
+    "unknownUser": "Unknown",
+    "openDay": "{{day}} is not closed yet. Close it before today’s first payment.",
+    "explain": "Explain difference",
+    "explainTitle": "Terminal difference, closing no. {{number}}",
+    "explanation": "Explanation",
+    "explainSubmit": "Save as explained",
+    "method": {
+      "action": "Correct payment kind",
+      "title": "Payment kind of entry #{{number}}",
+      "hintLabel": "About the payment kind",
+      "kindHint": "Reversal and new payment in one step. A till difference of the closed day is taken back with it.",
+      "kind": "Correct payment kind",
+      "reason": "Reason",
+      "submit": "Correct"
+    },
+    "cases": {
+      "FORDERUNGSAUFLOESUNG": "Invoices",
+      "GELDTRANSIT": "Money transfer",
+      "AUSZAHLUNG": "Expenses",
+      "PRIVATEINLAGE": "Private deposits",
+      "PRIVATENTNAHME": "Private withdrawals",
+      "EINZAHLUNG": "Other income",
+      "DIFFERENZ_SOLL_IST": "Till difference",
+      "ANZAHLUNGSEINSTELLUNG": "Deposits"
+    },
+    "blockers": {
+      "open": "Finish unfinished payments first",
+      "counted": "Enter the counted amount",
+      "note": "Note on the difference is missing",
+      "terminal": "Enter the terminal daily total",
+      "terminalNote": "Note on the terminal is missing",
+      "explanation": "Explanation is missing",
+      "reason": "Reason is missing"
     }
   }
 }

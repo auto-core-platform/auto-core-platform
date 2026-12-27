@@ -68,3 +68,11 @@ Statuses: **Draft**, **Open**, **Counting**, **Completed**, **Posted**, **Cancel
 If another stocktake already counts the same bins: **… already counts these bins. Post or cancel … first.** The same difference is not booked a second time.
 
 **Protocol as CSV** and **Protocol as PDF** (save from the print dialog) output a completed or posted count with count date, persons, unit and count type. Posting fixes the unit value (average cost, else last cost) and stock value; values are visible to **OWNER**, **ADMIN**, **ACCOUNTING** and roles with the right to purchase prices. **ACCOUNTING** can read stocktakes. When **Four-eyes principle** is on under [Finance](/en/settings/finance), a second person posts: **Cannot post: a second person must post a count completed by you.**
+
+## Stock value at a date
+
+Sidebar **Stock value**, for owner, administration and accounting, read only. Pick the **Cut-off date** (today or earlier) and, if there are several, **Legal entity** and **Site**. The list shows **Item**, **Quantity**, **Avg. price**, **Value** and the **Total**. **CSV** downloads it with numeric values.
+
+Today uses the running valuation; an earlier date is computed from the bookings. With **All sites** the quantity is the valued quantity; if the stock differs, it is shown under the item. For one site it is that site's stock at the legal entity's average price.
+
+If a stocktake dated on or before that day is posted later, its differences appear as **Count differences, booked later**, with **Total without differences** and **Total with differences**.

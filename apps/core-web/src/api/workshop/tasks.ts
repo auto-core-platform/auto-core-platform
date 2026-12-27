@@ -47,6 +47,8 @@ export type UpdateWorkshopTaskVariables = {
   estimateOverrideReason?: string
   /** AUT-2624: true sends the ready email to the confirmed address when this update completes the order. */
   notifyCustomer?: boolean
+  /** AUT-3197: answer to "Kunde informiert?" when this update completes an order with open safety defects. */
+  safetyDefectAnswer?: components['schemas']['SafetyDefectAnswerDto']
   /** AUT-3185: true ends the time a mechanic still has running on the task. */
   endOpenLabor?: boolean
 }

@@ -11,6 +11,7 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
+import type { SafetyDefectAnswer } from '@/features/workshop/safety-defect/safety-answer'
 import { askFinishOrder, askTaskPartsBlocked, completesOrder, needsPartsBlockedDialog } from '@/features/workshop/finish-order-gate'
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { askStockPrepFeeCosts } from '@/features/workshop/stock-prep-fee-costs'
@@ -106,10 +107,11 @@ export function useWorkshopTaskActions({
     status: WorkshopTaskStatus,
     reason?: string,
     notifyCustomer?: true,
+    safetyDefectAnswer?: SafetyDefectAnswer,
   ) => {
     if (isLocked) return
     const task = tasks.find((candidate) => candidate.id === taskId)
-    const resume = (reasonText?: string) => sendTaskStatus(taskId, status, reasonText ?? '', notifyCustomer)
+    const resume = (reasonText?: string) => sendTaskStatus(taskId, status, reasonText ?? '', notifyCustomer, safetyDefectAnswer)
     // Ask before sending, so the refusal of the server stays a backstop.
     if (await askAboutEstimateFirst({ gate: estimateGate, orderId: order.id, tasks, taskId, status, reason, resume })) return
     const saved = await runUpdateWorkshopOrderTaskStatus(
@@ -125,6 +127,8 @@ export function useWorkshopTaskActions({
         onNotApproved: (estimateNumber) => void estimateGate.request({ orderId: order.id, estimateNumber, resume }),
       },
       notifyCustomer,
+      undefined,
+      safetyDefectAnswer,
     )
     if (!saved) return
     if (status === 'DONE' && task?.is_pickerl && pickerl.canManagePickerl) {
@@ -145,7 +149,9 @@ export function useWorkshopTaskActions({
       return
     }
     const decision = await askFinishOrder({ ...order, tasks }, taskId)
-    if (decision) await sendTaskStatus(taskId, status, decision.estimateOverrideReason, decision.notifyCustomer ? true : undefined)
+    if (!decision) return
+    const notify = decision.notifyCustomer ? true : undefined
+    await sendTaskStatus(taskId, status, decision.estimateOverrideReason, notify, decision.safetyDefectAnswer)
   }
 
   const toggleTask = async (taskId: string, checked: boolean) => {

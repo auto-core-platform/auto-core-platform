@@ -7,7 +7,10 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { SafetyDefectAnswerDto } from './safety-defect.dto.js';
 import { EXPECTED_TASK_NOTES_MAX_LENGTH } from '../workshop-task-notes-conflict.helpers.js';
 
 export class UpdateWorkshopTaskDto {
@@ -73,6 +76,16 @@ export class UpdateWorkshopTaskDto {
   @MaxLength(500)
   @IsOptional()
   estimateOverrideReason?: string;
+
+  @ApiPropertyOptional({
+    type: () => SafetyDefectAnswerDto,
+    description:
+      'AUT-3197: answer to "Kunde informiert?", required when this update completes an order with open safety defects.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SafetyDefectAnswerDto)
+  safetyDefectAnswer?: SafetyDefectAnswerDto;
 
   @ApiPropertyOptional({
     description:

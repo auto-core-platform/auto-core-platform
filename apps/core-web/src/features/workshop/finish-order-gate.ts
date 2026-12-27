@@ -4,6 +4,7 @@ import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
 import { FinishOrderDialog, type FinishOrderDecision } from './FinishOrderDialog'
 import { blockingPartLines } from './part-blockers'
+import type { SafetyDefectAnswer } from './safety-defect/safety-answer'
 import { TaskPartsBlockedDialog } from './TaskPartsBlockedDialog'
 
 /** Setting this task to DONE leaves no other task open, which completes the order. */
@@ -63,7 +64,7 @@ export function askTaskPartsBlocked(order: WorkshopOrder, taskId: string): Promi
  */
 export async function confirmFinishForTaskStatus(
   input: { orderId: string; taskId: string; status: WorkshopTaskStatus },
-): Promise<{ notifyCustomer?: true; estimateOverrideReason?: string } | null> {
+): Promise<{ notifyCustomer?: true; estimateOverrideReason?: string; safetyDefectAnswer?: SafetyDefectAnswer } | null> {
   if (input.status !== 'DONE') return {}
   const order = await workshopOrderDetailQueryOptions(input.orderId).queryFn().catch(() => null)
   if (!order) return {}
@@ -77,5 +78,6 @@ export async function confirmFinishForTaskStatus(
   return {
     ...(decision.notifyCustomer ? { notifyCustomer: true as const } : {}),
     ...(decision.estimateOverrideReason ? { estimateOverrideReason: decision.estimateOverrideReason } : {}),
+    ...(decision.safetyDefectAnswer ? { safetyDefectAnswer: decision.safetyDefectAnswer } : {}),
   }
 }

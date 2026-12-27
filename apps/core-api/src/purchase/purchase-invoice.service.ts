@@ -8,7 +8,9 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CreatePurchaseInvoiceDto,
   PostPurchaseInvoiceDto,
+  type UpdatePurchaseInvoiceDto,
 } from './dto/create-purchase-invoice.dto.js';
+import { claimDraftRevision } from './purchase-invoice-draft-conflict.js';
 import { PurchaseInvoiceStatus, PurchaseTaxCode, Prisma } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -593,9 +595,9 @@ export class PurchaseInvoiceService {
     return omitDocumentStorage(invoice);
   }
 
-  async update(id: string, updateDto: CreatePurchaseInvoiceDto) {
+  async update(id: string, updateDto: UpdatePurchaseInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    const { items, ...data } = updateDto;
+    const { items, expectedRevision, ...data } = updateDto;
     assertPurchaseInvoiceInput(updateDto);
     await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
 
@@ -611,13 +613,8 @@ export class PurchaseInvoiceService {
     const poItemTotals = aggregatePoItemTotals(items);
 
     const updatedInvoice = await this.prisma.$transaction(async (tx) => {
-      // Atomic lock check to ensure it's DRAFT
-      const updateCount = await tx.purchaseInvoice.updateMany({
-        where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.DRAFT },
-        data: { updatedAt: new Date() },
-      });
-
-      if (updateCount.count === 0) {
+      // Atomic lock: only a DRAFT at the revision the caller loaded (AUT-3259).
+      if (!(await claimDraftRevision(tx, tenantId, id, expectedRevision))) {
         throw new BadRequestException(
           'Invoice not found or no longer in DRAFT status',
         );
@@ -965,12 +962,17 @@ export class PurchaseInvoiceService {
     return result;
   }
 
-  async removeLine(invoiceId: string, lineId: string) {
+  async removeLine(
+    invoiceId: string,
+    lineId: string,
+    expectedRevision?: number,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const result = await this.lifecycleService.removeLine(
       tenantId,
       invoiceId,
       lineId,
+      expectedRevision,
     );
 
     return result;

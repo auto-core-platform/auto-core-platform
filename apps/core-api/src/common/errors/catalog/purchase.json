@@ -132,6 +132,26 @@
     "public": true,
     "note": "Counter-entry in an open fiscal period (AUT-2878)."
   },
+  "PURCHASE_INVOICE_ALREADY_POSTED": {
+    "en": "The bill was posted in the meantime.",
+    "de": "Die Rechnung wurde inzwischen gebucht.",
+    "public": true,
+    "params": [
+      "changedBy",
+      "changedAt"
+    ],
+    "note": "AUT-3259: a save of a draft that someone else posted. The page opens the posted bill."
+  },
+  "PURCHASE_INVOICE_STALE": {
+    "en": "The bill was changed in the meantime. Reload it.",
+    "de": "Die Rechnung wurde inzwischen geändert. Bitte neu laden.",
+    "public": true,
+    "params": [
+      "changedBy",
+      "changedAt"
+    ],
+    "note": "AUT-3259: a save based on an older draft revision. Name of the person, never an e-mail address."
+  },
   "PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED": {
     "en": "Choose for every difference before posting.",
     "de": "Vor dem Buchen für jede Abweichung wählen.",
