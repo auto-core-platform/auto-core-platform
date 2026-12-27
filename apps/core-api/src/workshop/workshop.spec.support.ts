@@ -27,6 +27,7 @@ export const mockPrisma = {
   },
   auditLog: { create: jest.fn(), findFirst: jest.fn() },
   workshopEstimate: { findFirst: jest.fn() },
+  workshopSafetyDefect: { findMany: jest.fn(), updateMany: jest.fn() },
   laborEntry: { findMany: jest.fn() },
   externalIdMapping: { findMany: jest.fn() },
   financeSettings: {
@@ -244,6 +245,7 @@ export function resetWorkshopMocks() {
   mockPrisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
     cb(mockPrisma),
   );
+  mockPrisma.workshopSafetyDefect.findMany.mockResolvedValue([]);
   mockPrisma.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
   mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
   mockPrisma.brand.findFirst.mockResolvedValue(null);

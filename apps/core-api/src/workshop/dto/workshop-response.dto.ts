@@ -1,3 +1,4 @@
+import { WorkshopSafetyDefectDto } from './safety-defect.dto.js';
 import {
   PAYER_SOURCES,
   type PayerSource,
@@ -154,6 +155,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'List rows only: a manufacturer approval of this order is past its last valid day.',
   })
   warrantyApprovalExpired?: boolean;
+
+  @ApiProperty({
+    type: () => [WorkshopSafetyDefectDto],
+    required: false,
+    description:
+      'AUT-3197: safety defects the customer is not yet recorded as informed of; set on list rows and the order detail.',
+  })
+  openSafetyDefects?: WorkshopSafetyDefectDto[];
 
   @ApiProperty({ type: String, required: false, nullable: true })
   customer_id?: string | null;

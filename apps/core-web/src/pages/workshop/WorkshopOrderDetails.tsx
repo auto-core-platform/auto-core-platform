@@ -45,6 +45,7 @@ import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard";
 import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
+import { SafetyDefectWarning } from "@/features/workshop/safety-defect/SafetyDefectWarning";
 import { ApprovalOrderNotice } from "@/features/workshop/warranty-approvals/ApprovalOrderNotice";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
 import { ClaimMissingHint } from "@/features/workshop/warranty-claims/ClaimMissingHint";
@@ -187,6 +188,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <SafetyDefectWarning order={order} />
               <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />

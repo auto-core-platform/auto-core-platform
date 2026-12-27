@@ -188,6 +188,8 @@ export function MechanicTaskDetailView({
         submitFindingPending={submitFinding.submitFindingPending}
         sentFinding={submitFinding.sentFinding}
         onSubmitFinding={() => void submitFinding.submitFinding()}
+        safetyDefect={submitFinding.safetyDefect}
+        onSafetyDefectChange={capabilities.isDone ? undefined : submitFinding.setSafetyDefect}
       />
 
       <NotesConflictDialog

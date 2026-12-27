@@ -439,6 +439,8 @@ export type SubmitMechanicFindingPayload = {
   media_ids?: string[];
   voice_note_draft_id?: string;
   summary?: string;
+  /** AUT-3197: the mechanic marked the finding as a safety defect. */
+  safety_defect?: boolean;
 };
 
 export type SubmitMechanicFindingResponse = {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
@@ -31,6 +32,8 @@ type DiagnosticsSectionProps = {
   submitFindingPending?: boolean
   sentFinding?: { sentAt: string; status: string } | null
   onSubmitFinding?: () => void
+  safetyDefect?: boolean
+  onSafetyDefectChange?: (value: boolean) => void
   mediaSlot?: ReactNode
 }
 
@@ -82,11 +85,15 @@ function FindingSubmitRow({
   pending,
   sentFinding,
   onSubmit,
+  safetyDefect,
+  onSafetyDefectChange,
 }: {
   canSubmit: boolean
   pending: boolean
   sentFinding: SentFinding | null
   onSubmit?: () => void
+  safetyDefect: boolean
+  onSafetyDefectChange?: (value: boolean) => void
 }) {
   const { t } = useTranslation('workshop')
   if (!onSubmit) return null
@@ -97,6 +104,20 @@ function FindingSubmitRow({
   return (
     <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
       {sentFinding && <SentFindingNote sentFinding={sentFinding} />}
+      {onSafetyDefectChange && (
+        <Button
+          type="button"
+          variant={safetyDefect ? 'destructive' : 'outline'}
+          className="min-h-11"
+          aria-pressed={safetyDefect}
+          disabled={pending}
+          data-action-exempt="ui-state"
+          onClick={() => onSafetyDefectChange(!safetyDefect)}
+        >
+          <AlertTriangle className="mr-2 h-4 w-4" aria-hidden />
+          {t('mechanic.taskDetail.diagnostics.safetyDefect')}
+        </Button>
+      )}
       <Button type="button" className="min-h-11" disabled={!canSubmit || pending} onClick={onSubmit}>
         {label}
       </Button>
@@ -122,6 +143,8 @@ export function DiagnosticsSection({
   submitFindingPending = false,
   sentFinding = null,
   onSubmitFinding,
+  safetyDefect = false,
+  onSafetyDefectChange,
   mediaSlot = null,
 }: DiagnosticsSectionProps) {
   const { t } = useTranslation('workshop')
@@ -163,6 +186,8 @@ export function DiagnosticsSection({
           pending={submitFindingPending}
           sentFinding={sentFinding}
           onSubmit={onSubmitFinding}
+          safetyDefect={safetyDefect}
+          onSafetyDefectChange={onSafetyDefectChange}
         />
       </CardContent>
     </Card>

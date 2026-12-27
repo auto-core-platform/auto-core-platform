@@ -19928,6 +19928,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOverVehicleDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -75546,6 +75556,36 @@
           "since"
         ]
       },
+      "WorkshopSafetyDefectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workshop_task_id": {
+            "type": "string"
+          },
+          "finding_text": {
+            "type": "string"
+          },
+          "customer_informed": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Latest answer; null = never answered."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workshop_task_id",
+          "finding_text",
+          "customer_informed",
+          "created_at"
+        ]
+      },
       "WorkshopOrderPriority": {
         "type": "string",
         "enum": [
@@ -76501,6 +76541,13 @@
           "warrantyApprovalExpired": {
             "type": "boolean",
             "description": "List rows only: a manufacturer approval of this order is past its last valid day."
+          },
+          "openSafetyDefects": {
+            "description": "AUT-3197: safety defects the customer is not yet recorded as informed of; set on list rows and the order detail.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSafetyDefectDto"
+            }
           },
           "customer_id": {
             "type": "string",
@@ -78195,6 +78242,22 @@
           "movedLines"
         ]
       },
+      "SafetyDefectAnswerDto": {
+        "type": "object",
+        "properties": {
+          "customerInformed": {
+            "type": "boolean"
+          },
+          "informedName": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Person who was informed; required when customerInformed."
+          }
+        },
+        "required": [
+          "customerInformed"
+        ]
+      },
       "UpdateWorkshopTaskDto": {
         "type": "object",
         "properties": {
@@ -78229,6 +78292,14 @@
             "type": "string",
             "maxLength": 500,
             "description": "AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer."
+          },
+          "safetyDefectAnswer": {
+            "description": "AUT-3197: answer to \"Kunde informiert?\", required when this update completes an order with open safety defects.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SafetyDefectAnswerDto"
+              }
+            ]
           },
           "notifyCustomer": {
             "type": "boolean",
@@ -81066,6 +81137,19 @@
         "required": [
           "resumed_task_ids"
         ]
+      },
+      "HandOverVehicleDto": {
+        "type": "object",
+        "properties": {
+          "safetyDefectAnswer": {
+            "description": "AUT-3197: answer to \"Kunde informiert?\", required for an order with open safety defects.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SafetyDefectAnswerDto"
+              }
+            ]
+          }
+        }
       },
       "WorkshopOrderHandoverDto": {
         "type": "object",
@@ -90230,6 +90314,10 @@
             "type": "string",
             "description": "Optional short label for the advisor queue. Finding text comes from saved mechanic notes.",
             "maxLength": 120
+          },
+          "safety_defect": {
+            "type": "boolean",
+            "description": "AUT-3197: the mechanic marks this finding as a safety defect. The order shows it until the office records that the customer was informed."
           }
         }
       },

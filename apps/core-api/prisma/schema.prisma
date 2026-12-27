@@ -379,6 +379,7 @@ model Tenant {
   down_payments InvoiceDownPayment[]
   customer_advances  CustomerAdvance[]
   bank_ignore_rules  BankIgnoreRule[]
+  workshop_safety_defects WorkshopSafetyDefect[]
 
   @@map("tenants")
 }
@@ -7536,6 +7537,7 @@ model WorkshopOrder {
   standard_fee_dismissals StandardFeeDismissal[]
   down_payments InvoiceDownPayment[]
   arrival_checks                  VehicleArrivalCheck[]
+  safety_defects WorkshopSafetyDefect[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
@@ -9186,6 +9188,30 @@ model WorkshopMedia {
   @@index([tenant_id, check_in_id], map: "idx_workshop_media_check_in")
   @@index([tenant_id, createdAt], map: "idx_workshop_media_check_in_orphan_candidates")
   @@map("workshop_media")
+}
+
+/// AUT-3197: a finding the mechanic marked as a safety defect. It stays open until the office records that the
+/// customer was informed. `workshop_task_id` and `proposal_id` are plain ids, so deleting a task keeps the evidence.
+model WorkshopSafetyDefect {
+  id                      String        @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant        @relation(fields: [tenant_id], references: [id])
+  workshop_order_id       String
+  workshop_order          WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  workshop_task_id        String
+  proposal_id             String
+  finding_text            String
+  reported_by_employee_id String
+  /// Latest answer to "Kunde informiert?"; null = never answered.
+  customer_informed       Boolean?
+  informed_name           String?       @db.VarChar(120)
+  answered_at             DateTime?
+  answered_by_user_id     String?
+  createdAt               DateTime      @default(now()) @map("created_at")
+
+  @@unique([tenant_id, proposal_id])
+  @@index([tenant_id, workshop_order_id])
+  @@map("workshop_safety_defects")
 }
 
 model WorkshopVoiceNoteDraft {

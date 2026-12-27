@@ -10,6 +10,10 @@ import { useRetainedQueryData } from '@/hooks/useRetainedQueryData'
 import { formatDate } from '@/lib/format'
 import { workshopOrderNetTotal, workshopOrderScheduledEnd, workshopOrderScheduledStart } from './workshop-order-list-fields'
 
+function safetyDefectCount(order: Pick<WorkshopOrder, 'openSafetyDefects'>): number {
+  return order.openSafetyDefects?.length ?? 0
+}
+
 function toWorkshopOrderListRow(order: WorkshopOrder): WorkshopOrderListRow {
   return {
     id: order.id,
@@ -24,6 +28,7 @@ function toWorkshopOrderListRow(order: WorkshopOrder): WorkshopOrderListRow {
     scheduledEndAt: workshopOrderScheduledEnd(order),
     status: order.status,
     estimateState: order.estimateState ?? null,
+    safetyDefectCount: safetyDefectCount(order),
     waitingStates: workshopWaitingStates(order),
     pickupPromisedAt: order.pickup_promised_at ? String(order.pickup_promised_at) : null,
     blocker: order.blocker ?? null,

@@ -6,7 +6,9 @@ import { boardKeys, workshopKeys } from '@/api/workshop'
 import { handOverWorkshopVehicle, revertWorkshopVehicleHandover } from '@/api/workshop-ready-email'
 import { canRevertVehicleHandover } from '@/features/actions/work-order-handover-actions'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
-import { getErrorMessage } from '@/lib/error-utils'
+import { askSafetyAnswer } from '@/features/workshop/safety-defect/ask-safety-answer'
+import { SAFETY_DEFECT_ANSWER_REQUIRED_CODE } from '@/features/workshop/safety-defect/safety-answer'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 
 export type VehicleHandoverVariables = {
@@ -52,6 +54,17 @@ export function useVehicleHandoverRevert() {
   })
 }
 
+/** With open safety defects the server refuses: ask, then send the handover with the answer (AUT-3197). */
+async function handOverAskingForSafetyAnswer(orderId: string) {
+  try {
+    return await handOverWorkshopVehicle(orderId)
+  } catch (error) {
+    if (getErrorCode(error) !== SAFETY_DEFECT_ANSWER_REQUIRED_CODE) throw error
+    const answer = await askSafetyAnswer(orderId)
+    return answer ? handOverWorkshopVehicle(orderId, answer) : null
+  }
+}
+
 /** Records the vehicle handover of an order; the toast names the car and offers "Rückgängig" (AUT-2650, AUT-3750). */
 export function useVehicleHandover() {
   const { t } = useTranslation('workshop')
@@ -59,8 +72,10 @@ export function useVehicleHandover() {
   const { mutate: revert } = useVehicleHandoverRevert()
   return useMutation({
     mutationKey: [...workshopKeys.all, 'vehicle-handover'],
-    mutationFn: ({ orderId }: VehicleHandoverVariables) => handOverWorkshopVehicle(orderId),
-    onSuccess: async (_result, { orderId, orderStatus, vehicleLabel }) => {
+    mutationFn: ({ orderId }: VehicleHandoverVariables) => handOverAskingForSafetyAnswer(orderId),
+    onSuccess: async (result, { orderId, orderStatus, vehicleLabel }) => {
+      // Cancelled at "Kunde informiert?": nothing was handed over.
+      if (result === null) return
       const message = t('handover.success', { vehicle: vehicleLabel })
       if (canRevertVehicleHandover({ orderId, orderStatus, handedOverAt: new Date() })) {
         toastSuccessWithUndo(message, t('handover.undo'), () => revert(orderId))

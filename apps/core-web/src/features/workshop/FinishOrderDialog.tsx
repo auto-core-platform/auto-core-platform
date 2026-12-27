@@ -27,6 +27,16 @@ import { approvalLimitAmounts } from './approval-limit'
 import { unapprovedEstimate } from './estimate-approval-logic'
 import { PartBlockerList } from './components/PartBlockerList'
 import { OpenFindingsHint } from './OpenFindingsHint'
+import { SafetyAnswerFields } from './safety-defect/SafetyAnswerFields'
+import { SafetyDefectList } from './safety-defect/SafetyDefectList'
+import {
+  EMPTY_SAFETY_ANSWER,
+  safetyAnswerGap,
+  toSafetyAnswer,
+  type SafetyAnswerDraft,
+  type SafetyDefect,
+  type SafetyDefectAnswer,
+} from './safety-defect/safety-answer'
 import { blockingPartLines, type PartBlockerLine } from './part-blockers'
 
 export interface FinishOrderDecision {
@@ -34,6 +44,8 @@ export interface FinishOrderDecision {
   notifyCustomer: boolean
   /** The reason typed inline when the estimate (KVA) is not approved; the server accepts the finish with it. */
   estimateOverrideReason?: string
+  /** AUT-3197: answer to "Kunde informiert?", only for an order with open safety defects. */
+  safetyDefectAnswer?: SafetyDefectAnswer
 }
 
 export interface FinishOrderDialogProps {
@@ -137,9 +149,10 @@ function hasNoBillableItems(order: WorkshopOrder): boolean {
 }
 
 /** Why the confirm button is locked, as the id of the visible line under it; null when it is enabled. */
-function confirmDisabledReasonId(partsBlocked: boolean, reasonMissing: boolean): string | null {
+function confirmDisabledReasonId(partsBlocked: boolean, reasonMissing: boolean, safetyGap: string | null): string | null {
   if (partsBlocked) return 'finish-order-blocked-reason'
-  return reasonMissing ? 'finish-order-reason-required' : null
+  if (reasonMissing) return 'finish-order-reason-required'
+  return safetyGap ? 'finish-order-safety-required' : null
 }
 
 /** The order refreshes after an issue or cancel in the dialog, so the blockers shrink while it stays open. */
@@ -148,6 +161,7 @@ function useLiveOrder(order: WorkshopOrder, taskId: string) {
   return {
     blockers: blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId),
     approvalLimit: (live.data ?? order).approvalLimitCheck ?? null,
+    safetyDefects: (live.data ?? order).openSafetyDefects ?? [],
   }
 }
 
@@ -209,6 +223,44 @@ function useFinishOpenItems(order: WorkshopOrder, approvalLimit: WorkshopOrder['
   return { estimateOpen, items }
 }
 
+/** "Kunde informiert?" of an order with open safety defects; nothing to ask without them. */
+function useSafetyAnswer(defects: SafetyDefect[], tasks: WorkshopOrder['tasks']) {
+  const [draft, setDraft] = useState(EMPTY_SAFETY_ANSWER)
+  if (defects.length === 0) return { gap: null, answer: undefined, section: null }
+  return {
+    gap: safetyAnswerGap(draft),
+    answer: toSafetyAnswer(draft),
+    section: <FinishSafetySection defects={defects} tasks={tasks} draft={draft} onChange={setDraft} />,
+  }
+}
+
+function FinishSafetySection({
+  defects,
+  tasks,
+  draft,
+  onChange,
+}: {
+  defects: SafetyDefect[]
+  tasks: WorkshopOrder['tasks']
+  draft: SafetyAnswerDraft
+  onChange: (draft: SafetyAnswerDraft) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <section data-testid='finish-order-safety'>
+      <h3 className='font-medium text-destructive'>{t('safetyDefect.title', { count: defects.length })}</h3>
+      <SafetyDefectList defects={defects} tasks={tasks} />
+      <SafetyAnswerFields value={draft} onChange={onChange} />
+    </section>
+  )
+}
+
+function SafetyGapReason({ gap }: { gap: 'choice' | 'name' | null }) {
+  const { t } = useTranslation('workshop')
+  const reason = gap ? t(gap === 'choice' ? 'safetyDefect.choiceRequired' : 'safetyDefect.nameRequired') : null
+  return <DisabledReason id='finish-order-safety-required' reason={reason} className='text-right' />
+}
+
 /** Announces that checking off the last open task finishes the whole order, before anything is sent. */
 export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDialogProps) {
   const { t } = useTranslation('workshop')
@@ -221,11 +273,12 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
     decided.current = true
     onDecision(decision)
   }
-  const { blockers, approvalLimit } = useLiveOrder(order, taskId)
+  const { blockers, approvalLimit, safetyDefects } = useLiveOrder(order, taskId)
+  const safety = useSafetyAnswer(safetyDefects, order.tasks)
   const lastTask = (order.tasks ?? []).find((task) => task.id === taskId)
   const { estimateOpen, items } = useFinishOpenItems(order, approvalLimit)
   const reasonMissing = estimateOpen && reason.trim() === ''
-  const disabledReasonId = confirmDisabledReasonId(blockers.length > 0, reasonMissing)
+  const disabledReasonId = confirmDisabledReasonId(blockers.length > 0, reasonMissing, safety.gap)
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && decide(null)}>
@@ -239,6 +292,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
           <FinishBlockersSection orderId={order.id} taskId={taskId} blockers={blockers} onNavigate={() => decide(null)} />
           <FinishOpenItems items={items} />
           <OpenFindingsHint order={order} />
+          {safety.section}
           {estimateOpen ? <FinishReasonField value={reason} onChange={setReason} /> : null}
           <NotifyCustomerRow order={order} checked={notifyCustomer} onChange={setNotifyCustomer} />
         </div>
@@ -247,7 +301,11 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
           <FinishConfirmButton
             disabledReasonId={disabledReasonId}
             onConfirm={() =>
-              decide({ notifyCustomer, ...(estimateOpen ? { estimateOverrideReason: reason.trim() } : {}) })
+              decide({
+                notifyCustomer,
+                ...(estimateOpen ? { estimateOverrideReason: reason.trim() } : {}),
+                ...(safety.answer ? { safetyDefectAnswer: safety.answer } : {}),
+              })
             }
           />
         </AlertDialogFooter>
@@ -259,6 +317,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
             className='text-right'
           />
         ) : null}
+        {disabledReasonId === 'finish-order-safety-required' ? <SafetyGapReason gap={safety.gap} /> : null}
       </AlertDialogContent>
     </AlertDialog>
   )
