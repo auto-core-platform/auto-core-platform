@@ -556,9 +556,15 @@ export async function executeDeleteItemFromPurchaseOrder(
 
 /** A save that repeats the stored values tells the supplier nothing new. */
 function changesSupplierLine(
-  item: { quantity: Prisma.Decimal; unit_cost: Prisma.Decimal | null },
+  item: {
+    quantity: Prisma.Decimal;
+    unit_cost: Prisma.Decimal | null;
+    replaces?: unknown[];
+  },
   updates: { quantity?: number; unitCost?: number },
 ): boolean {
+  // A replacement line is not on the order the supplier got (AUT-4581).
+  if (item.replaces?.length) return false;
   const differs = (stored: Prisma.Decimal | null, next?: number) =>
     next !== undefined &&
     (stored === null || !new Prisma.Decimal(stored).eq(next));

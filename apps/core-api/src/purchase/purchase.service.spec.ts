@@ -1035,6 +1035,43 @@ describe('PurchaseService', () => {
   });
 
   describe('updatePurchaseOrderItem', () => {
+    it.each([
+      ['an ordered line', [], 1],
+      ['a replacement line', [{ id: 'link-1' }], 0],
+    ])(
+      'AUT-3294: a price added to %s of a sent order flags the order',
+      async (_name, replaces, flagged) => {
+        const item = {
+          id: 'item-1',
+          quantity: new Decimal(2),
+          quantity_received: new Decimal(0),
+          unit_cost: null,
+          parts_reservation: null,
+          replaces,
+        };
+        mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+          id: 'po-1',
+          status: PurchaseOrderStatus.SENT,
+          sent_at: new Date('2026-03-01T10:00:00Z'),
+          items: [item],
+        });
+        mockPrismaService.purchaseOrderItem.updateMany.mockResolvedValue({
+          count: 1,
+        });
+        mockPrismaService.purchaseOrder.updateMany.mockClear();
+
+        await service.updatePurchaseOrderItem('po-1', 'item-1', {
+          unitCost: 5,
+        });
+
+        const flags =
+          mockPrismaService.purchaseOrder.updateMany.mock.calls.filter(
+            ([args]) => 'supplier_change_pending' in args.data,
+          );
+        expect(flags).toHaveLength(flagged);
+      },
+    );
+
     it('AUT-2553: rejects a fractional quantity for a piece item', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
         id: 'po-1',

@@ -384,7 +384,12 @@ export class PurchaseOrderDispatchService {
       status: PurchaseOrderStatus;
       supplier_change_pending: boolean;
       supplier_change_since: Date | null;
-      items: { id: string; quantity: unknown; unit_cost: unknown }[];
+      items: {
+        id: string;
+        quantity: unknown;
+        unit_cost: unknown;
+        replaces?: unknown[];
+      }[];
     },
   ): Promise<PurchaseOrderNotice | undefined> {
     if (order.status === PurchaseOrderStatus.CANCELLED) {
@@ -399,7 +404,8 @@ export class PurchaseOrderDispatchService {
       tenantId,
       order.id,
       order.supplier_change_since,
-      order.items,
+      // Only lines the document prints: replacement lines are left out.
+      order.items.filter((item) => !item.replaces?.length),
     );
     // Changed back to what the supplier has: it is just the order again.
     if (changes.marks.size === 0 && changes.removed.length === 0) {

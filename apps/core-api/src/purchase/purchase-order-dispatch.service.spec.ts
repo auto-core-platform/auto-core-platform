@@ -345,6 +345,42 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(data.notice).toBeUndefined();
   });
 
+  it('AUT-3294: a pending change does not count a replacement line, which is not printed', async () => {
+    const changed = build({
+      order: {
+        ...orderRow,
+        status: PurchaseOrderStatus.SENT,
+        supplier_change_pending: true,
+        supplier_change_since: new Date('2026-03-03T10:00:00Z'),
+        items: [
+          { ...orderRow.items[0], id: 'ordered' },
+          {
+            ...orderRow.items[0],
+            id: 'replacement',
+            replaces: [{ id: 'link-1' }],
+          },
+        ],
+      },
+    });
+    Object.assign(changed.prisma, {
+      auditLog: {
+        findMany: async () => [
+          {
+            entity_id: 'replacement',
+            action: 'UPDATE',
+            diff: { unit_cost: { before: null, after: '5' } },
+            occurred_at: new Date('2026-03-04T10:00:00Z'),
+          },
+        ],
+      },
+      catalogItem: { findMany: async () => [] },
+    });
+
+    const { data } = await changed.service.renderPdf('po-1');
+
+    expect(data.notice).toBeUndefined();
+  });
+
   it('returns 404 for an order outside the tenant scope', async () => {
     const { service } = build({ order: null });
     await expect(service.renderPdf('po-x')).rejects.toBeInstanceOf(
