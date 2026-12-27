@@ -9,7 +9,14 @@ import { DateField } from '@/components/ui/date-field'
 import { canUpdatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
-import { deliveryDayOf, isPlausibleDeliveryDay, isPurchaseOrderOverdue } from './purchase-order-delivery'
+import { PurchaseOrderDeliveryQuestion } from './PurchaseOrderDeliveryQuestion'
+import {
+  deliveryDayOf,
+  deliveryDayQuestion,
+  isPlausibleDeliveryDay,
+  isPurchaseOrderOverdue,
+  type DeliveryDayQuestion,
+} from './purchase-order-delivery'
 
 /** Orders sent before `sent_at` existed have none: only a draft is "not sent yet". */
 function sentAtLabel(po: PurchaseOrder, notSent: string) {
@@ -29,19 +36,28 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
   // The field reports only complete dates (typed or picked) or an empty value; a cleared field is saved on blur.
   // The blur asks the input's text, not `value`: a short date is completed in that same blur, and unreadable text stays.
   const [value, setValue] = useState(day)
-  useEffect(() => setValue(day), [day, failedSaves])
+  // A day that looks mistyped waits under the field until it is confirmed or discarded (AUT-3305).
+  const [asked, setAsked] = useState<DeliveryDayQuestion | null>(null)
+  const [isUnread, setIsUnread] = useState(false)
+  useEffect(() => {
+    setValue(day)
+    setAsked(null)
+  }, [day, failedSaves])
   const commit = (next: string) => {
+    setAsked(null)
     if (next === day) return
     if (next && !isPlausibleDeliveryDay(next)) {
       setFailedSaves((count) => count + 1)
       return
     }
-    save(next)
+    const question = deliveryDayQuestion(next, po.createdAt)
+    if (question) setAsked(question)
+    else save(next)
   }
 
-  const save = (value: string) => {
+  const save = (next: string, confirmed?: boolean) => {
     update.mutate(
-      { id: po.id, expectedDeliveryDate: value || null },
+      { id: po.id, expectedDeliveryDate: next || null, ...(confirmed ? { confirmDeliveryDate: true } : {}) },
       {
         onSuccess: () => toast.success(t('purchaseOrders.delivery.saved')),
         onError: (error) => {
@@ -74,7 +90,9 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
                 onChange={(next) => {
                   setValue(next)
                   if (next) commit(next)
+                  else setAsked(null)
                 }}
+                onInvalidChange={setIsUnread}
               />
             </div>
           ) : (
@@ -84,6 +102,20 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
           )}
           {isPurchaseOrderOverdue(po) ? <StatusBadge status="OVERDUE" /> : null}
         </div>
+        {editable && asked && !isUnread ? (
+          <PurchaseOrderDeliveryQuestion
+            question={asked}
+            orderedAt={po.createdAt}
+            onConfirm={() => {
+              setAsked(null)
+              save(value, true)
+            }}
+            onDiscard={() => {
+              setAsked(null)
+              setValue(day)
+            }}
+          />
+        ) : null}
       </div>
     </>
   )

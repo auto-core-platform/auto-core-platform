@@ -554,6 +554,7 @@ function ReceiveGoodsDialog({
 
         <ReceiveDocumentFields
           values={receiveDocument.values}
+          orderedAt={po.createdAt}
           onChange={receiveDocument.setValues}
         />
         <BookedDeliveryNoteWarning booked={receipt.booked} />

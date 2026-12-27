@@ -1155,6 +1155,8 @@
     "PURCHASE_CONTRACT_SELLER_REQUIRED": "Choose the seller first.",
     "PURCHASE_CONTRACT_UNAVAILABLE": "A contract is only available for a direct purchase that is not cancelled.",
     "PURCHASE_CONTRACT_VIN_REQUIRED": "Enter the VIN first.",
+    "PURCHASE_DELIVERY_BEFORE_ORDER_DATE": "The delivery date is before the order date.",
+    "PURCHASE_DELIVERY_TOO_FAR_AHEAD": "The delivery date is more than one year ahead.",
     "PURCHASE_DOCUMENT_LOCKED": "Document can only change on a draft; posted bills are locked.",
     "PURCHASE_DOCUMENT_REQUIRED": "Please choose a file.",
     "PURCHASE_DOCUMENT_TOO_LARGE": "File is larger than 10 MB.",

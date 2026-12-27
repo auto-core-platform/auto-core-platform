@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { assertDeliveryDayPlausibleForOrder } from './purchase-order-delivery-date.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import {
@@ -751,6 +752,7 @@ export async function executeUpdatePurchaseOrder(
       tenantId,
       existing,
       dto.expectedDeliveryDate,
+      dto.confirmDeliveryDate,
     );
   }
 
@@ -777,11 +779,23 @@ function parseDeliveryDay(value: string): Date {
 async function updateExpectedDeliveryDate(
   prisma: PrismaService,
   tenantId: string,
-  existing: { id: string; site_id: string | null; status: PurchaseOrderStatus },
+  existing: {
+    id: string;
+    site_id: string | null;
+    status: PurchaseOrderStatus;
+    createdAt: Date;
+    expected_delivery_date: Date | null;
+  },
   value: string | null,
+  confirmed: boolean | undefined,
 ) {
   assertPurchaseOrderIsNotCompleted(existing.status);
   const day = value === null ? null : parseDeliveryDay(value);
+  const isUnchanged =
+    day?.getTime() === existing.expected_delivery_date?.getTime();
+  if (value !== null && !confirmed && !isUnchanged) {
+    await assertDeliveryDayPlausibleForOrder(prisma, tenantId, existing, value);
+  }
   const result = await prisma.purchaseOrder.updateMany({
     where: {
       id: existing.id,

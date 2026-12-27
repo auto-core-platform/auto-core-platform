@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deliveryDayOf, isPurchaseOrderOverdue } from './purchase-order-delivery'
+import { deliveryDayOf, deliveryDayQuestion, isPurchaseOrderOverdue } from './purchase-order-delivery'
 
 const NOW = new Date('2026-12-09T10:00:00.000Z')
 
@@ -29,5 +29,20 @@ describe('purchase order delivery day', () => {
       isPurchaseOrderOverdue({ status: 'SENT', expected_delivery_date: `${day}T00:00:00.000Z` }, new Date(at))
     expect(overdue(yesterday)).toBe(true)
     expect(overdue(today)).toBe(false)
+  })
+})
+
+describe('deliveryDayQuestion (AUT-3305)', () => {
+  const now = new Date('2026-03-20T12:00:00.000Z')
+  const createdAt = '2026-03-09T23:30:00.000Z' // 10.03. in Vienna
+
+  it.each([
+    ['', null],
+    ['2026-03-09', 'beforeOrder'],
+    ['2026-03-10', null],
+    ['2027-03-20', null],
+    ['2027-03-21', 'farAhead'],
+  ])('WHEN the day is "%s" THEN the question is %s', (day, question) => {
+    expect(deliveryDayQuestion(day, createdAt, now)).toBe(question)
   })
 })

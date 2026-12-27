@@ -89,6 +89,18 @@
     "de": "Hier ist nichts mehr zu entscheiden. Bitte neu laden.",
     "public": true
   },
+  "PURCHASE_DELIVERY_BEFORE_ORDER_DATE": {
+    "en": "The delivery date is before the order date.",
+    "de": "Der Liefertermin liegt vor dem Bestelldatum.",
+    "public": true,
+    "note": "AUT-3305: stored only with confirmDeliveryDate."
+  },
+  "PURCHASE_DELIVERY_TOO_FAR_AHEAD": {
+    "en": "The delivery date is more than one year ahead.",
+    "de": "Der Liefertermin liegt mehr als ein Jahr voraus.",
+    "public": true,
+    "note": "AUT-3305: stored only with confirmDeliveryDate."
+  },
   "PURCHASE_DOCUMENT_LOCKED": {
     "en": "Document can only change on a draft; posted bills are locked.",
     "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",
