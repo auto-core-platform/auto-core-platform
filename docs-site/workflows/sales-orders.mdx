@@ -26,7 +26,7 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
     **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist.
   </Step>
   <Step title="Entwurf bearbeiten">
-    Detail zeigt Kundenkarte und Positionen. Bei komplexen Belegen greift Auto-Speichern. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
+    Detail zeigt Kundenkarte und Positionen. Bei komplexen Belegen greift Auto-Speichern. Der Papierkorb entfernt eine Position sofort, **Rückgängig** in der Meldung holt sie für einige Sekunden zurück. Bei kommissionierten Teilen fragt die Seite vorher, weil sie ins Fach zurückgehen. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
   </Step>
   <Step title="Rechnungsentwurf anlegen">
     Oben rechts **Rechnung erstellen**, dann bestätigen. Aus **ENTWURF** wird der Kundenauftrag bestätigt und ein verknüpfter Entwurf erzeugt. Aus späteren Status entsteht der verknüpfte Entwurf ohne Ausstellung. Der Entwurfs-Editor öffnet unter `/sales/invoices/:id/edit`.
