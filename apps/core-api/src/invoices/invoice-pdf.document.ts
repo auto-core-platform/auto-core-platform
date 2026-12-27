@@ -129,29 +129,42 @@ function sellerContactLines(seller: Seller) {
   ];
 }
 
-function sellerCorporateLines(seller: Seller) {
-  const registration = [seller.registration_court, seller.registration_number]
-    .filter(Boolean)
-    .join(', ');
+/** AT calls it Firmenbuch, DE Handelsregister (AUT-3417). */
+function sellerRegistrationLines(seller: Seller, t: InvoicePdfCopy['t']) {
+  if (!seller.registration_number) return [];
+  const country = seller.country_iso === 'DE' ? 'De' : 'At';
+  return [
+    labelled(
+      t(`invoice.registrationCourt${country}`),
+      seller.registration_court,
+    ),
+    labelled(
+      t(`invoice.registrationNumber${country}`),
+      seller.registration_number,
+    ),
+  ];
+}
+
+function sellerCorporateLines(seller: Seller, t: InvoicePdfCopy['t']) {
   return [
     seller.bank_name,
     labelled('IBAN', seller.iban),
     labelled('BIC', seller.bic),
-    seller.registration_number ? registration : null,
+    ...sellerRegistrationLines(seller, t),
     seller.representatives,
     seller.email,
     seller.phone,
   ];
 }
 
-function sellerBlocks({ snapshot }: Parts): TypstBlock[] {
+function sellerBlocks({ snapshot, copy }: Parts): TypstBlock[] {
   const seller = snapshot.seller;
   if (!isDachRechnungSnapshot(snapshot) || !seller) return [];
   return [
     { type: 'text', text: seller.name, style: 'strong' },
     ...textLines([
       ...sellerContactLines(seller),
-      ...sellerCorporateLines(seller),
+      ...sellerCorporateLines(seller, copy.t),
     ]),
   ];
 }
