@@ -10,11 +10,10 @@ import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { InvoicePreviewDialog } from './InvoicePreviewDialog'
 import { InvoiceSendDialog } from './InvoiceSendDialog'
 import { useInvoiceSend } from './use-invoice-send'
-import { InvoiceStatusBadge, showInvoiceStatusBadge } from './InvoiceStatusBadge'
+import { InvoiceStateBadges } from './InvoiceStatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { invoiceDetailActions, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
@@ -22,17 +21,9 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
-import { isInvoicePartiallyPaid } from './invoice-balance-display'
 import { invoiceDisplayTitle } from './invoice-display-title'
 
 type CoverageStatus = InvoiceCreditContextResponseDto['coverageStatus']
-
-const COVERAGE_LABEL_KEYS: Partial<
-  Record<CoverageStatus, 'invoices.detail.creditFully' | 'invoices.detail.creditPartially'>
-> = {
-  FULLY_CREDITED: 'invoices.detail.creditFully',
-  PARTIALLY_CREDITED: 'invoices.detail.creditPartially',
-}
 
 interface InvoiceDetailHeaderProps {
   invoice: Invoice
@@ -52,8 +43,6 @@ type InvoiceDetailActionsProps = Omit<InvoiceDetailHeaderProps, 'creditContext'>
 
 function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; coverageStatus?: CoverageStatus }) {
   const { t } = useTranslation('sales')
-  const coverageLabelKey = coverageStatus ? COVERAGE_LABEL_KEYS[coverageStatus] : undefined
-  const partiallyPaid = isInvoicePartiallyPaid(invoice)
   const site = useInvoiceSite(invoice)
 
   return (
@@ -61,13 +50,7 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
       <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight">
         {invoiceDisplayTitle(t, invoice) ?? t('shared.breadcrumbInvoice')}
       </h1>
-      {showInvoiceStatusBadge(invoice) ? <InvoiceStatusBadge invoice={invoice} /> : null}
-      {partiallyPaid ? (
-        <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
-      ) : null}
-      {coverageLabelKey ? (
-        <StatusBadge status="PARTIAL" label={t(coverageLabelKey)} />
-      ) : null}
+      <InvoiceStateBadges invoice={invoice} coverageStatus={coverageStatus} />
       {site.multiSite && site.siteName ? (
         <span
           data-testid="invoice-site-badge"

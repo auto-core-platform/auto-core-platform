@@ -164,6 +164,20 @@ describe('buildInvoiceDocument', () => {
     expect(blocks).not.toContain('Rechnungsempfänger');
   });
 
+  it('names no recipient on a sale without customer data (AUT-3368)', () => {
+    const snapshot = dach();
+
+    const blocks = blocksOf({
+      ...snapshot,
+      customer: { ...snapshot.customer, walk_in: true },
+    });
+
+    expect(blocks).not.toContain('Rechnungsempfänger');
+    for (const text of ['E2E GmbH', snapshot.invoice_number!]) {
+      expect(blocks).toContain(text);
+    }
+  });
+
   it('writes the German DACH wording with seller, supply period, terms and VAT buckets', () => {
     const blocks = blocksOf(dach());
 

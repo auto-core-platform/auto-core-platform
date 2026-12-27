@@ -44,7 +44,11 @@ export async function lookupCustomerDuplicates(
     return { data: [] };
   }
   const rows = await prisma.customer.findMany({
-    where: { tenant_id: tenantId, id: { in: [...reasons.keys()] } },
+    where: {
+      tenant_id: tenantId,
+      is_walk_in: false,
+      id: { in: [...reasons.keys()] },
+    },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: MAX_HITS,
     select: {

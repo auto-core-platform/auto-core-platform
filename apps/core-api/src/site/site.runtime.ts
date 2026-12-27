@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AccountingProfileService } from '../finance/accounting-profile/accounting-profile.service.js';
 import { UpdateAccountingProfileDto } from '../finance/accounting-profile/dto/accounting-profile.dto.js';
@@ -39,8 +40,13 @@ export class SiteServiceRuntime {
     @Optional() membershipService?: SiteMembershipService,
     @Optional() legalEntityService?: LegalEntityService,
     @Optional() accountingProfileService?: AccountingProfileService,
+    @Optional() permissionResolver?: PermissionResolver,
   ) {
-    this.directory = new SiteDirectoryService(prisma, tenantContext);
+    this.directory = new SiteDirectoryService(
+      prisma,
+      tenantContext,
+      permissionResolver,
+    );
     this.lifecycle = new SiteLifecycleService(
       prisma,
       tenantContext,

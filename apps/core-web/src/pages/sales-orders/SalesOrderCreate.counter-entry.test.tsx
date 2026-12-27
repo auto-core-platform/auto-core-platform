@@ -59,6 +59,7 @@ beforeEach(() => {
   asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [part] } })
   asMock(inventoryApi.useInventoryStockAtSite).mockReturnValue({ data: [] })
   asMock(customersApi.useCustomer).mockReturnValue({ data: undefined })
+  asMock(salesOrdersApi.useWalkInSale).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
   asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({ id: 'so-1', items: [] }) })
   asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({ id: 'so-1', items: [] }) })
 })

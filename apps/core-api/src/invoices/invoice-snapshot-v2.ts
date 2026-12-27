@@ -717,6 +717,11 @@ export function buildSellerSnapshot(
   };
 }
 
+/** AUT-3368: the document of a sale without customer data names no recipient. */
+function walkInMarker({ is_walk_in }: Customer): { walk_in?: true } {
+  return is_walk_in ? { walk_in: true } : {};
+}
+
 function buildCustomerSnapshot(
   customer: Customer,
 ): InvoiceSnapshotV2['customer'] {
@@ -734,6 +739,7 @@ function buildCustomerSnapshot(
     address_country: customer.address_country ?? null,
     // Only set fields are stored, so a customer without them keeps the snapshot (and its hash) as before.
     ...pickSalutationSnapshot(customer),
+    ...walkInMarker(customer),
   };
 }
 
