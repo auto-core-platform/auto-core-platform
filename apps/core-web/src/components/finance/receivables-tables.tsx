@@ -12,6 +12,7 @@ import type { DataTableInfiniteProps } from '@/components/data-table/data-table-
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
+import { useDunningVisible } from './dunning/use-dunning-visible'
 import { customerColumns, invoiceColumns } from './receivables-columns'
 
 const PAGE_SIZE = 50
@@ -66,7 +67,8 @@ export function ReceivableInvoicesTable({ filter }: { filter: ReceivablesFilter 
     [queryParams.sortField, queryParams.sortDirection],
   )
   const list = useReceivableInvoices(filter, sort)
-  const columns = useMemo(() => invoiceColumns(t), [t])
+  const dunning = useDunningVisible()
+  const columns = useMemo(() => invoiceColumns(t, { dunning }), [t, dunning])
   return (
     <DataTable
       columns={columns}

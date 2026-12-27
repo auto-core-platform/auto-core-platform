@@ -22,6 +22,9 @@ const apiMocks = vi.hoisted(() => ({
   useLeavePreview: vi.fn(),
   useUpdateLeave: vi.fn(),
   useCancelLeave: vi.fn(),
+  useTeamLeave: vi.fn(),
+  useCreateSickInterruption: vi.fn(),
+  useUndoSickInterruption: vi.fn(),
 }))
 
 const holidayMocks = vi.hoisted(() => ({ useWorkshopHolidays: vi.fn() }))
@@ -41,6 +44,9 @@ vi.mock('@/api/hr', () => ({
   useLeavePreview: apiMocks.useLeavePreview,
   useUpdateLeave: apiMocks.useUpdateLeave,
   useCancelLeave: apiMocks.useCancelLeave,
+  useTeamLeave: apiMocks.useTeamLeave,
+  useCreateSickInterruption: apiMocks.useCreateSickInterruption,
+  useUndoSickInterruption: apiMocks.useUndoSickInterruption,
   useLeavePlannedOrderList: plannerMocks.useLeavePlannedOrderList,
 }))
 
@@ -133,6 +139,9 @@ describe('LeaveBookingSheet', () => {
     plannerMocks.useLeavePlannedOrderList.mockReturnValue(plannedResult(null))
     apiMocks.useLeavePreview.mockReturnValue({ data: undefined, isError: false })
     apiMocks.useCancelLeave.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+    apiMocks.useTeamLeave.mockReturnValue({ data: [] })
+    apiMocks.useCreateSickInterruption.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    apiMocks.useUndoSickInterruption.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
   })
 
   describe('booked toast', () => {
@@ -1027,6 +1036,92 @@ describe('LeaveBookingSheet', () => {
       fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
       await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalledWith(expect.objectContaining({ employeeId: employees[0].id })))
       expect(plannerMocks.toastWarning).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('AUT-3088 sick during booked vacation', () => {
+    const vacation = { ...foreignBooking, startOn: '2026-12-28', endOn: '2026-12-31' }
+    const result = {
+      sickLeave: { ...vacation, id: 'sick-1', leaveType: 'SICK', startOn: '2026-12-29', endOn: '2026-12-30' },
+      creditedMinutes: 1000,
+      undo: { sickLeaveIds: ['sick-1'], replacedLeaveIds: ['leave-9'], createdLeaveIds: ['part-1', 'part-2'] },
+    }
+
+    function openSickDialog(startOn = '2026-12-29', endOn = '2026-12-30', leave: unknown[] = [vacation]) {
+      const mutations = setupMutations()
+      const interrupt = vi.fn().mockResolvedValue(result)
+      const undo = vi.fn().mockResolvedValue(undefined)
+      session.role = 'ADMIN'
+      apiMocks.useTeamLeave.mockReturnValue({ data: leave })
+      apiMocks.useCreateSickInterruption.mockReturnValue({ mutateAsync: interrupt, isPending: false })
+      apiMocks.useUndoSickInterruption.mockReturnValue({ mutateAsync: undo, isPending: false })
+      apiMocks.useLeavePreview.mockImplementation((_params: unknown, enabled: boolean) => ({
+        data: enabled ? { workdays: 2, minutesCharged: 1000, bookable: true, parts: [] } : undefined,
+        isError: false,
+      }))
+      renderSheet({ initialEmployeeId: 'employee-2', initialStartOn: startOn, initialEndOn: endOn })
+      fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.type), { target: { value: 'SICK' } })
+      return { ...mutations, interrupt, undo }
+    }
+
+    const credit = () => screen.getByRole('checkbox', { name: '2 Urlaubstage gutschreiben' })
+    const submit = () => fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitBook }))
+
+    it('books a two-day sickness without credit by default and says the vacation stays charged', async () => {
+      const { interrupt, createEmployeeLeave } = openSickDialog()
+
+      expect(screen.getByText(deHr.leave.sick.title)).toBeInTheDocument()
+      expect(credit()).not.toBeChecked()
+      expect(screen.getByText(deHr.leave.sick.notCredited)).toBeInTheDocument()
+      submit()
+
+      await waitFor(() =>
+        expect(interrupt).toHaveBeenCalledWith({ employeeId: 'employee-2', startOn: '2026-12-29', endOn: '2026-12-30', creditVacation: false }),
+      )
+      expect(createEmployeeLeave).not.toHaveBeenCalled()
+    })
+
+    it('presets the credit for more than three calendar days', () => {
+      openSickDialog('2026-12-28', '2026-12-31')
+
+      expect(credit()).toBeChecked()
+    })
+
+    it('lets the office tick the credit, confirms the days given back and undoes it', async () => {
+      const { interrupt, undo } = openSickDialog()
+
+      fireEvent.click(credit())
+      submit()
+
+      await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
+      expect(interrupt).toHaveBeenCalledWith(expect.objectContaining({ creditVacation: true }))
+      const [message, options] = plannerMocks.toastSuccess.mock.calls[0] as [string, { cancel: { onClick: () => void } }]
+      expect(message).toBe('Krankenstand gebucht: Grace Hopper, 29.12.2026–30.12.2026 (2 Urlaubstage gutgeschrieben)')
+
+      options.cancel.onClick()
+      await waitFor(() => expect(undo).toHaveBeenCalledWith(result.undo))
+    })
+
+    it('shows the server message and keeps the dialog open when the booking fails', async () => {
+      const { interrupt } = openSickDialog()
+      interrupt.mockRejectedValue(new Error('boom'))
+
+      submit()
+
+      expect(await screen.findByText(deHr.leave.bookingSheet.createFailed)).toBeInTheDocument()
+      expect(screen.getByTestId('sick-interruption')).toBeInTheDocument()
+      expect(plannerMocks.toastSuccess).not.toHaveBeenCalled()
+    })
+
+    it('offers nothing without booked vacation in the period: the normal booking is used', async () => {
+      const { interrupt, createEmployeeLeave } = openSickDialog('2026-12-29', '2026-12-30', [])
+      createEmployeeLeave.mockResolvedValue({ ...vacation, leaveType: 'SICK' })
+
+      expect(screen.queryByTestId('sick-interruption')).not.toBeInTheDocument()
+      submit()
+
+      await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalled())
+      expect(interrupt).not.toHaveBeenCalled()
     })
   })
 

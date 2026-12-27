@@ -178,7 +178,12 @@ describe('member payment grant (AUT-3326)', () => {
     role: Parameters<typeof memberAccess>[0]['role'],
     can_collect_payment: boolean,
     permission: PermissionId,
-  ) => memberAccess({ role, can_collect_payment }).permissions.has(permission);
+  ) =>
+    memberAccess({
+      role,
+      can_collect_payment,
+      can_approve_dunning: false,
+    }).permissions.has(permission);
 
   it('adds reading and recording a settlement to a sales member only when granted', () => {
     expect(holds('SALES', true, 'invoice.settlement.record')).toBe(true);
@@ -201,9 +206,32 @@ describe('member payment grant (AUT-3326)', () => {
   });
 
   it('leaves the shared role set untouched', () => {
-    memberAccess({ role: 'SALES', can_collect_payment: true });
+    memberAccess({
+      role: 'SALES',
+      can_collect_payment: true,
+      can_approve_dunning: false,
+    });
     expect(
       legacyAccess('SALES').permissions.has('invoice.settlement.record'),
     ).toBe(false);
+  });
+});
+
+describe('member dunning approval grant (AUT-1085)', () => {
+  const holds = (
+    role: Parameters<typeof memberAccess>[0]['role'],
+    can_approve_dunning: boolean,
+  ) =>
+    memberAccess({
+      role,
+      can_collect_payment: false,
+      can_approve_dunning,
+    }).permissions.has('finance.dunning.approve');
+
+  it('gives the approval only to an accounting member the business chose', () => {
+    expect(holds('ACCOUNTING', false)).toBe(false);
+    expect(holds('ACCOUNTING', true)).toBe(true);
+    expect(holds('SALES', true)).toBe(false);
+    expect(holds('TECH', true)).toBe(false);
   });
 });

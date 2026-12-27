@@ -52,6 +52,11 @@ export function canBeGrantedPayments(role: string): boolean {
   return role === 'SALES'
 }
 
+/** True for the team role an admin may additionally let approve dunning notices (ACCOUNTING, AUT-1085). */
+export function canBeGrantedDunningApproval(role: string): boolean {
+  return role === 'ACCOUNTING'
+}
+
 /** True when deactivating/locking this active member would leave no active OWNER or no active OWNER/ADMIN. */
 export function isLastPrivilegedMember(
   linkedMember: Pick<TenantMember, 'userId' | 'role' | 'isActive'>,

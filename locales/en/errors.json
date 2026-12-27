@@ -862,6 +862,8 @@
     "LEAVE_OVERLAP": "Overlaps leave {{startOn}} – {{endOn}}.",
     "LEAVE_REJECT_REASON_REQUIRED": "Please give a reason.",
     "LEAVE_REMINDER_NOTHING_OPEN": "There is no open leave to remind about.",
+    "LEAVE_SICK_NO_VACATION": "There is no booked vacation in this period. Book the sick leave directly.",
+    "LEAVE_SICK_UNDO_NOT_POSSIBLE": "The bookings were changed in the meantime. Please check the calendar.",
     "LEAVE_SPANS_TWO_YEARS": "Spans two years – please split it.",
     "LEAVE_START_IN_PAST": "Start today or later.",
     "LEGACY_DOCUMENT_UNSUPPORTED": "Legacy document is not supported.",

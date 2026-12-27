@@ -145,6 +145,7 @@
                 "group": "Finanzen",
                 "pages": [
                   "workflows/receivables",
+                  "workflows/dunning",
                   "workflows/credit-notes",
                   "workflows/bank-reconciliation",
                   "workflows/accounting-export",
@@ -389,6 +390,7 @@
                 "group": "Finance",
                 "pages": [
                   "en/workflows/receivables",
+                  "en/workflows/dunning",
                   "en/workflows/credit-notes",
                   "en/workflows/bank-reconciliation",
                   "en/workflows/accounting-export",
