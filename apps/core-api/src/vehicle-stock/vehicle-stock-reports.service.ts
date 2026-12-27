@@ -514,7 +514,15 @@ export class VehicleStockReportsService {
 
   async stockAge(params: VehicleStockAgeReportParams) {
     const reportDate = reportAsOf(params.asOf);
-    if (reportDate.past) return this.pastStockAge(params, reportDate.day);
+    return reportDate.past
+      ? this.pastStockAge(params, reportDate.day)
+      : this.liveStockAge(params, reportDate.day);
+  }
+
+  private async liveStockAge(
+    params: VehicleStockAgeReportParams,
+    today: string,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await this.resolveReportSiteIds(params.siteId);
     const siteId = siteFilter(siteIds);
@@ -665,7 +673,7 @@ export class VehicleStockReportsService {
     const totalCount = totalsAggregate._count.id;
     const over90Count = totalsOver90._count.id;
     return {
-      as_of: reportDate.day,
+      as_of: today,
       data,
       meta: paginationMeta(total, page, limit),
       summary: {
