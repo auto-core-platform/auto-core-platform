@@ -555,7 +555,10 @@ export class VehicleStockQueryService {
       params,
     );
     const draftWhere = includeDrafts
-      ? await applyDraftListFilters(this.prisma, base.draftWhere, params)
+      ? await applyDraftListFilters(this.prisma, base.draftWhere, params, {
+          tenantId,
+          siteId,
+        })
       : base.draftWhere;
 
     const [vehicleTotal, draftTotal] = await Promise.all([

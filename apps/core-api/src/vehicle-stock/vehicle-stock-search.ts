@@ -62,7 +62,12 @@ export function stockDraftWhere(tenantId: string, siteId: string) {
 
 /** Drafts keep make, model and colour on the purchase, not on a vehicle. */
 export async function loadStockDraftSearchValues(
-  db: Pick<Prisma.TransactionClient, 'vehiclePurchase'>,
+  db: {
+    vehiclePurchase: Pick<
+      Prisma.TransactionClient['vehiclePurchase'],
+      'findMany'
+    >;
+  },
   search: string | undefined,
   tenantId: string,
   siteId: string,

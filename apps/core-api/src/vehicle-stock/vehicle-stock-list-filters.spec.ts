@@ -4,6 +4,7 @@ import {
 } from './vehicle-stock-list-filters.js';
 
 const scope = { tenant_id: 't1', site_id: 's1' };
+const draftScope = { tenantId: 't1', siteId: 's1' };
 const stored = [{ make: 'Škoda' }, { make: 'Citroën' }, { make: 'Audi' }];
 
 function reader() {
@@ -45,10 +46,19 @@ describe('make filter of the stock list (AUT-3603)', () => {
   });
 
   it('keeps an existing AND condition and applies the same match to drafts', async () => {
-    const { db } = reader();
+    const { db, findMany } = reader();
     const existing = { ...scope, AND: [{ year: 2020 }] };
 
-    const where = await applyDraftListFilters(db, existing, { make: 'skoda' });
+    const where = await applyDraftListFilters(
+      db,
+      existing,
+      { make: 'skoda' },
+      draftScope,
+    );
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining(scope) }),
+    );
 
     expect(where.AND).toEqual([
       { year: 2020 },
@@ -60,7 +70,7 @@ describe('make filter of the stock list (AUT-3603)', () => {
     const { db, findMany } = reader();
 
     await applyVehicleListFilters(db, scope, {});
-    await applyDraftListFilters(db, scope, {});
+    await applyDraftListFilters(db, scope, {}, draftScope);
 
     expect(findMany).not.toHaveBeenCalled();
   });
