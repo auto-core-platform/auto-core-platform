@@ -2435,6 +2435,7 @@
         "fields": {
           "PARTS": "Ersatzteile",
           "FREIGHT": "Fracht",
+          "PACKAGING": "Verpackung",
           "RENT": "Miete",
           "ENERGY": "Energie",
           "EXTERNAL_SERVICE": "Fremdleistung",
@@ -2573,6 +2574,13 @@
       "infoLabel": "Hinweis zum Wert des Altteils",
       "info": "Ermöglicht in Werkstattaufträgen die manuelle steuerpflichtige Zeile „Wert Altteil (Tausch)“. Der Wert wird immer selbst eingegeben. Ob diese Besteuerung für Ihren Betrieb richtig ist, klärt Ihre Steuerberatung.",
       "saved": "Einstellung gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
+    },
+    "freightInCost": {
+      "enabled": "Fracht und Verpackung in den Einstandspreis",
+      "infoLabel": "Info zu Fracht und Verpackung",
+      "info": "Fracht und Verpackung auf einer Eingangsrechnung mit Bestellpositionen werden nach Warenwert auf die Artikel verteilt und erhöhen den Lagerwert. Ohne Position bleiben sie Aufwand.",
+      "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen"
     }
   },

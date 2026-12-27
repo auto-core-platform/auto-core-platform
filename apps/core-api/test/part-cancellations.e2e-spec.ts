@@ -261,6 +261,11 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
       costAmount: '12.5',
       costNote: 'Restocking fee',
     });
+    // AUT-3294: the supplier confirmed it, so there is nothing left to tell them.
+    const order = await db().purchaseOrder.findFirstOrThrow({
+      where: { id: ordered.poId },
+    });
+    expect(order.supplier_change_pending).toBe(false);
   });
 
   it('WHEN a line is partly received THEN only the open quantity is cancelled', async () => {
@@ -386,6 +391,11 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
 
     expect(await onOrderQuantity(first.id)).toBe(0);
     expect(await onOrderQuantity(second.id)).toBe(1);
+    // AUT-3294: the supplier confirmed it, so there is nothing left to tell them.
+    const order = await db().purchaseOrder.findFirstOrThrow({
+      where: { id: poId },
+    });
+    expect(order.supplier_change_pending).toBe(false);
   });
 
   it('WHEN the whole order is cancelled THEN an open request leaves the parts list', async () => {

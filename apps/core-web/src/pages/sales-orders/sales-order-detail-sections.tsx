@@ -22,6 +22,7 @@ import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layo
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
+import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
 const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
@@ -214,6 +215,7 @@ function SalesOrderItemRows({
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
         <ReplacedPartNote replacesItemNo={item.replaces_item_no} listPrice={item.replacement_list_price} unitPrice={item.unit_price} />
         {stockBadge(item.catalog_item_id)}
+        <LineSupplyInfo lineId={item.id} />
       </div>
       <div role="cell">
         <CardLabel>{t('orders.detail.columns.qty')}</CardLabel>
