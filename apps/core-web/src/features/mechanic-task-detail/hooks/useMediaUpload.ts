@@ -24,15 +24,13 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
   const previewUrlsRef = useRef<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
-  const uploadDoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const uploadDoneTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => {
     const previewUrls = previewUrlsRef.current
     return () => {
       for (const url of previewUrls) URL.revokeObjectURL(url)
-      if (uploadDoneTimerRef.current !== null) {
-        clearTimeout(uploadDoneTimerRef.current)
-      }
+      clearTimeout(uploadDoneTimerRef.current)
     }
   }, [])
 
@@ -81,13 +79,8 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
 
       setUploadState('done')
       toast.success(t('mechanic.taskDetail.mediaToast.uploaded'))
-      if (uploadDoneTimerRef.current !== null) {
-        clearTimeout(uploadDoneTimerRef.current)
-      }
-      uploadDoneTimerRef.current = setTimeout(() => {
-        setUploadState('idle')
-        uploadDoneTimerRef.current = null
-      }, MEDIA_UPLOAD_DONE_RESET_MS)
+      clearTimeout(uploadDoneTimerRef.current)
+      uploadDoneTimerRef.current = setTimeout(() => setUploadState('idle'), MEDIA_UPLOAD_DONE_RESET_MS)
       return 'sent'
     } catch (error: unknown) {
       if (isUnsentError(error)) {
