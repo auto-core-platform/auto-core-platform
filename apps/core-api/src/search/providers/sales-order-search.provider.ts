@@ -7,6 +7,7 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
   documentNumberFilters,
+  tierFilter,
   tiersFor,
   type MatchTier,
   type ScoredRow,
@@ -17,6 +18,7 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
+import { compactOrderNumber } from '../../sales/sales-order/sales-order-search-where.js';
 import { customerMatchWhere } from './customer-match.js';
 import { customerLabel, joinParts } from './search-format.js';
 import { vehicleMatchWhere } from './vehicle-match.js';
@@ -57,6 +59,9 @@ function matchWhere(
   for (const filter of documentNumberFilters(tier, query)) {
     or.push({ order_number: filter });
   }
+  // Numbers typed without separators (`so20260001`, AUT-3365).
+  const compact = compactOrderNumber(query.text);
+  if (compact) or.push({ order_number_search: tierFilter(tier, compact) });
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) or.push({ vehicle: { ...vehicle, tenant_id: tenantId } });
   const customer = customerMatchWhere(query, tier, false);
@@ -92,6 +97,7 @@ export class SalesOrderSearchProvider implements SearchProvider {
         return this.prisma.salesOrder.findMany({
           where: {
             ...match,
+            invoice_only: false,
             tenant_id: ctx.tenantId,
             site_id: { in: siteIds },
           },

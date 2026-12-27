@@ -78,6 +78,7 @@ export class InvoiceBacklogService {
             id: true,
             order_number: true,
             updatedAt: true,
+            bill_to_customer: { select: CUSTOMER_SELECT },
             customer: { select: CUSTOMER_SELECT },
           },
           orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
@@ -104,7 +105,7 @@ export class InvoiceBacklogService {
       sales_orders: salesRows.map((row) => ({
         id: row.id,
         order_number: row.order_number,
-        customer_name: billableCustomerName(row.customer),
+        customer_name: billableCustomerName(orderPayerRecordOf(row)),
         completed_at: row.updatedAt.toISOString(),
       })),
       workshop_orders: workshopRows.map((row) => ({

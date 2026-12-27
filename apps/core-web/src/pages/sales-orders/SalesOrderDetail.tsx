@@ -17,7 +17,9 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { SalesOrderBillToCard } from './SalesOrderBillToCard'
 import { SalesOrderCancelControl } from './SalesOrderCancelControl'
+import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
 import {
   SalesOrderCancelledCard,
   SalesOrderCustomerCard,
@@ -79,7 +81,8 @@ export function SalesOrderHeaderActions({
   }
 
   // The invoice draft stays possible; issuing it is what the block refuses (AUT-3361).
-  const blocked = isCustomerBlocked(order.customer.block_level)
+  // AUT-3337: issuing checks who pays.
+  const blocked = isCustomerBlocked((order.bill_to_customer ?? order.customer).block_level)
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -205,6 +208,13 @@ function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+/**
+ * Cards above the lines, side by side from tablet width. The customer gets twice the share so it stays low,
+ * and the invoice recipient takes a whole row while its search is open.
+ */
+const INFO_ROW =
+  'flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start md:[&>*]:min-w-0 md:[&>*]:flex-[1_1_10rem] md:[&>[data-slot=customer]]:flex-[2_1_16rem] md:[&>[data-testid=sales-order-bill-to]:has(input)]:basis-full'
+
 function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
@@ -233,6 +243,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <SalesOrderPrintMenu order={order} />
             <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderCancelControl order={order} />
@@ -249,9 +260,13 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       <SalesOrderShortageAlert order={order} />
       <SalesOrderCounterParts orderId={order.id} />
 
-      <div className="grid items-start gap-4 md:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className={INFO_ROW}>
         <SalesOrderCancelledCard order={order} />
         <SalesOrderCustomerCard customer={order.customer} />
+        <SalesOrderBillToCard
+          order={order}
+          editable={!order.invoice && order.status !== 'INVOICED' && order.status !== 'CANCELLED' && canUpdateSalesOrder(access)}
+        />
         {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
         {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
         <SalesOrderScannerCard order={order} />

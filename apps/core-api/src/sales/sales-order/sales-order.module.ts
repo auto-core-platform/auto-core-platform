@@ -11,6 +11,10 @@ import { SalesPickModule } from './sales-pick.module.js';
 import { AuditModule } from '../../audit/audit.module.js';
 import { CreditNotesModule } from '../../credit-notes/credit-notes.module.js';
 import { SalesOrderPartsService } from './sales-order-parts.service.js';
+import { SalesOrderDocumentController } from './sales-order-document.controller.js';
+import { SalesOrderDocumentService } from './sales-order-document.service.js';
+import { DocumentBrandingModule } from '../../document-branding/document-branding.module.js';
+import { CommonModule } from '../../common/common.module.js';
 
 @Module({
   imports: [
@@ -21,12 +25,15 @@ import { SalesOrderPartsService } from './sales-order-parts.service.js';
     AuditModule,
     SalesPickModule,
     CreditNotesModule,
+    DocumentBrandingModule,
+    CommonModule,
   ],
-  controllers: [SalesOrderController],
+  controllers: [SalesOrderController, SalesOrderDocumentController],
   providers: [
     SalesOrderService,
     SalesOrderListService,
     SalesOrderPartsService,
+    SalesOrderDocumentService,
     CustomerCreateIdempotencyService,
   ],
   exports: [SalesOrderService, SalesPickModule],

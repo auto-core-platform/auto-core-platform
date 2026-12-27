@@ -858,7 +858,12 @@ describe('McpInvoiceReadService.getInvoice', () => {
     );
     expect(prisma.salesOrder.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: SALES_ORDER_ID, tenant_id: TENANT_A, site_id: SITE_A },
+        where: {
+          id: SALES_ORDER_ID,
+          tenant_id: TENANT_A,
+          site_id: SITE_A,
+          invoice_only: false,
+        },
       }),
     );
     expect(invoice.workshop_order).toEqual({

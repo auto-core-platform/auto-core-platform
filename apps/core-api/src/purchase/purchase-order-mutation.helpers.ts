@@ -54,6 +54,13 @@ import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
 
+/** The job's order number, for the refusal that names it (AUT-3293). */
+const JOB_NUMBER_SELECT = {
+  workshop_task: {
+    select: { workshop_order: { select: { order_number: true } } },
+  },
+} satisfies Prisma.WorkshopTaskLineItemSelect;
+
 export async function recomputeLinkedRequisitions(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -504,6 +511,7 @@ export async function executeDeleteItemFromPurchaseOrder(
               id: true,
               quantity_staged: true,
               requisition_line: { select: { requisition_id: true } },
+              workshop_task_line_item: { select: JOB_NUMBER_SELECT },
             },
           },
         },
@@ -599,7 +607,11 @@ export async function executeUpdatePurchaseOrderItem(
     include: {
       items: {
         include: {
-          parts_reservation: true,
+          parts_reservation: {
+            include: {
+              workshop_task_line_item: { select: JOB_NUMBER_SELECT },
+            },
+          },
           replaced_by: { select: { id: true } },
           replaces: { select: { id: true } },
         },
@@ -786,7 +798,29 @@ export async function executeUpdatePurchaseOrder(
     );
   }
 
+  if (dto.supplierNote !== undefined) {
+    await updateSupplierNote(prisma, tenantId, existing.id, dto.supplierNote);
+  }
+
   return executeFindOnePurchaseOrder(prisma, tenantId, authorizedSiteIds, id);
+}
+
+/** AUT-3299: the supplier reads the remark with the order, so it is fixed once the order is sent. */
+async function updateSupplierNote(
+  prisma: PrismaService,
+  tenantId: string,
+  id: string,
+  note: string | null,
+) {
+  const result = await prisma.purchaseOrder.updateMany({
+    where: { id, tenant_id: tenantId, status: PurchaseOrderStatus.DRAFT },
+    data: { supplier_note: note?.trim() || null },
+  });
+  if (result.count === 0) {
+    throw new ConflictException(
+      'The remark can only be changed on a draft purchase order.',
+    );
+  }
 }
 
 /** `YYYY-MM-DD` to a calendar day; rejects impossible dates such as 2026-02-31. */

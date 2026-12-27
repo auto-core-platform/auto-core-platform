@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import deFinance from '../../../../../locales/de/finance.json'
+import enFinance from '../../../../../locales/en/finance.json'
+import { accessForRole } from '@/access/test-access'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import * as purchaseOrderApi from '@/api/purchase-orders'
 import * as download from '@/lib/download'
@@ -11,6 +14,8 @@ import { PurchaseOrderSendDialog } from './PurchaseOrderSendDialog'
 registerGermanUiForTests()
 
 vi.mock('@/api/purchase-orders')
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 const orderFiles = vi.hoisted(() => ({ perFile: false }))
 vi.mock('@/api/order-files', () => ({ useOrderFiles: () => ({ data: orderFiles }) }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
@@ -151,6 +156,86 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.markOnly }))
     expect(onMarkOnly).toHaveBeenCalledTimes(1)
     expect(sendAsync).not.toHaveBeenCalled()
+  })
+
+  const renderWith = (extra: Partial<PurchaseOrder>) =>
+    render(
+      <MemoryRouter>
+        <PurchaseOrderSendDialog open onOpenChange={onOpenChange} po={{ ...po, ...extra }} beforeSend={beforeSend} onMarkOnly={onMarkOnly} />
+      </MemoryRouter>,
+    )
+  const incomplete = { name: 'Graz', address_street: null, address_zip: null, address_city: null }
+
+  describe('AUT-3299: remark and delivery address', () => {
+    let saveNote: ReturnType<typeof vi.fn>
+    beforeEach(() => {
+      roleMock.role = 'ADMIN'
+      saveNote = vi.fn().mockResolvedValue({})
+      asMock(purchaseOrderApi.useUpdatePurchaseOrderNote).mockReturnValue({ mutateAsync: saveNote })
+    })
+
+    it.each([
+      [copy.submit, () => sendAsync],
+      [copy.preview, () => asMock(purchaseOrderApi.fetchPurchaseOrderPdf)],
+      [copy.markOnly, () => onMarkOnly],
+    ])('WHEN a remark is typed and "%s" is clicked THEN it is saved first', async (name, next) => {
+      renderDialog()
+      fireEvent.change(screen.getByLabelText(copy.note), { target: { value: ' bitte vor 10 Uhr ' } })
+      fireEvent.click(screen.getByRole('button', { name }))
+      await waitFor(() => expect(next()).toHaveBeenCalledTimes(1))
+      expect(saveNote).toHaveBeenCalledWith({ id: 'po-1', supplierNote: 'bitte vor 10 Uhr' })
+      expect(saveNote.mock.invocationCallOrder[0]).toBeLessThan(next().mock.invocationCallOrder[0])
+    })
+
+    it('shows the stored remark and does not save it again unchanged', async () => {
+      renderWith({ supplier_note: 'FIN WVW123' })
+      expect(screen.getByLabelText(copy.note)).toHaveValue('FIN WVW123')
+      fireEvent.click(screen.getByRole('button', { name: copy.submit }))
+      await waitFor(() => expect(sendAsync).toHaveBeenCalledTimes(1))
+      expect(saveNote).not.toHaveBeenCalled()
+    })
+
+    it.each([copy.submit, copy.markOnly])('WHEN saving the remark fails THEN "%s" goes no further', async (name) => {
+      saveNote.mockRejectedValue(new Error('boom'))
+      renderDialog()
+      fireEvent.change(screen.getByLabelText(copy.note), { target: { value: 'x' } })
+      fireEvent.click(screen.getByRole('button', { name }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+      expect(sendAsync).not.toHaveBeenCalled()
+      expect(onMarkOnly).not.toHaveBeenCalled()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('WHEN the site address is incomplete THEN it warns with a link to the site settings', () => {
+      renderWith({ site: incomplete })
+      expect(screen.getByTestId('po-missing-address')).toHaveTextContent(copy.missingAddress)
+      expect(screen.getByRole('link', { name: copy.addAddress })).toHaveAttribute('href', '/settings/sites')
+    })
+
+    it('WHEN the role cannot edit sites THEN the warning names the admin instead of a link', () => {
+      roleMock.role = 'SALES'
+      renderWith({ site: incomplete })
+      expect(screen.getByTestId('po-missing-address')).toHaveTextContent(copy.askAdmin)
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    })
+
+    it('shows no warning for a complete site address', () => {
+      renderWith({ site: { name: 'Graz', address_street: 'Annenstraße 2', address_zip: '8020', address_city: 'Graz' } })
+      expect(screen.queryByTestId('po-missing-address')).not.toBeInTheDocument()
+    })
+
+    it('WHEN the order was sent already THEN the remark field is gone and the address warning stays', () => {
+      renderWith({ status: 'SENT', site: incomplete })
+      expect(screen.queryByLabelText(copy.note)).not.toBeInTheDocument()
+      expect(screen.getByTestId('po-missing-address')).toBeInTheDocument()
+    })
+
+    it('has German and English texts', () => {
+      for (const key of ['note', 'missingAddress', 'addAddress', 'askAdmin'] as const) {
+        expect(enFinance.purchaseOrders.detail.send[key]).toBeTruthy()
+        expect(enFinance.purchaseOrders.detail.send[key]).not.toBe(copy[key])
+      }
+    })
   })
 })
 

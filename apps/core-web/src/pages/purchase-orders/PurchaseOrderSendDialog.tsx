@@ -19,6 +19,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { DeliveryAddressNotice } from "./DeliveryAddressNotice";
+import { useSupplierNote } from "./use-supplier-note";
 import { MissingCostNotice } from "./MissingCostNotice";
 import { getErrorMessage } from "@/lib/error-utils";
 import { triggerBlobDownload } from "@/lib/download";
@@ -34,16 +37,36 @@ function titleKey(po: PurchaseOrder) {
     : ("purchaseOrders.detail.send.titleChange" as const);
 }
 
+function SupplierNoteField({ note }: { note: ReturnType<typeof useSupplierNote> }) {
+  const { t } = useTranslation("finance");
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="po-send-note">{t("purchaseOrders.detail.send.note")}</Label>
+      <Textarea
+        id="po-send-note"
+        maxLength={500}
+        rows={3}
+        value={note.value}
+        onChange={(event) => note.setValue(event.target.value)}
+      />
+    </div>
+  );
+}
+
 /** The dialog's three requests; each one first lets the page save an open quantity. */
 function usePurchaseOrderSendActions({
   po,
   recipient,
+  note,
   beforeSend,
+  onMarkOnly,
   onDone,
 }: {
   po: PurchaseOrder;
   recipient: string;
+  note: ReturnType<typeof useSupplierNote>;
   beforeSend: () => Promise<boolean> | undefined;
+  onMarkOnly: () => void;
   onDone: () => void;
 }) {
   const { t, i18n } = useTranslation("finance");
@@ -58,6 +81,7 @@ function usePurchaseOrderSendActions({
     setIsPreviewing(true);
     try {
       if ((await beforeSend()) === false) return;
+      await note.save();
       const blob = await fetchPurchaseOrderPdf(po.id, language);
       triggerBlobDownload(blob, `${po.order_number}.pdf`);
     } catch (error: unknown) {
@@ -74,6 +98,7 @@ function usePurchaseOrderSendActions({
     setIsSubmitting(true);
     try {
       if ((await beforeSend()) === false) return;
+      await note.save();
       await send.mutateAsync({
         id: po.id,
         recipientEmail: email,
@@ -104,10 +129,29 @@ function usePurchaseOrderSendActions({
     }
   };
 
+  const markOnly = () => {
+    onDone();
+    onMarkOnly();
+  };
+
+  // Only an edited remark makes "mark as sent" wait for a request.
+  const saveNoteAndMarkOnly = async () => {
+    setIsSubmitting(true);
+    try {
+      await note.save();
+      markOnly();
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t("purchaseOrders.detail.send.sendFailed")));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return {
     preview,
     submit,
     informByPhone,
+    markOnly: () => (note.isDirty ? void saveNoteAndMarkOnly() : markOnly()),
     isPreviewing,
     isSubmitting,
     isSending: send.isPending,
@@ -130,6 +174,7 @@ export function PurchaseOrderSendDialog({
   onMarkOnly: () => void;
 }) {
   const { t } = useTranslation("finance");
+  const note = useSupplierNote(po, open);
   const [recipient, setRecipient] = useState(po.vendor?.email ?? "");
   const isResend = po.status !== "DRAFT";
   // AUT-4579: an order confirmed file by file cannot go out as one e-mail; only the phone note remains.
@@ -139,8 +184,8 @@ export function PurchaseOrderSendDialog({
     if (open) setRecipient(po.vendor?.email ?? "");
   }, [open, po.vendor?.email]);
 
-  const { preview, submit, informByPhone, isPreviewing, isSubmitting, isSending, isInforming } =
-    usePurchaseOrderSendActions({ po, recipient, beforeSend, onDone: () => onOpenChange(false) });
+  const { preview, submit, informByPhone, markOnly, isPreviewing, isSubmitting, isSending, isInforming } =
+    usePurchaseOrderSendActions({ po, recipient, note, beforeSend, onMarkOnly, onDone: () => onOpenChange(false) });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -162,6 +207,8 @@ export function PurchaseOrderSendDialog({
                 onChange={(event) => setRecipient(event.target.value)}
               />
             </div>
+            {!isResend && <SupplierNoteField note={note} />}
+            <DeliveryAddressNotice site={po.site} />
             <MissingCostNotice items={po.items} context="send" />
           </>
         )}
@@ -177,10 +224,7 @@ export function PurchaseOrderSendDialog({
               variant="outline"
               className="max-sm:min-h-11"
               disabled={isSubmitting}
-              onClick={() => {
-                onOpenChange(false);
-                onMarkOnly();
-              }}
+              onClick={markOnly}
             >
               {t("purchaseOrders.detail.send.markOnly")}
             </Button>

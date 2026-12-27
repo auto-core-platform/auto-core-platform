@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { PurchaseInvoice } from '@/api/types'
@@ -38,8 +39,10 @@ function Palette() {
 function renderPanel(invoice: PurchaseInvoice) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <PurchaseBillDocumentPanel invoice={invoice} editable={false} />
-      <Palette />
+      <MemoryRouter>
+        <PurchaseBillDocumentPanel invoice={invoice} />
+        <Palette />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -63,6 +66,24 @@ describe('late purchase bill document (AUT-3266)', () => {
       expect(click).toHaveBeenCalledTimes(1)
     },
   )
+
+  it('WHEN two files are chosen for a posted bill THEN they wait as pages until uploaded once (AUT-3268)', async () => {
+    renderPanel(bill())
+    const files = [1, 2].map((page) => new File(['x'], `seite-${page}.jpg`, { type: 'image/jpeg' }))
+
+    fireEvent.change(screen.getByTestId('purchase-bill-document-input'), { target: { files } })
+
+    expect(await screen.findByRole('list', { name: DOC.pages.list })).toHaveTextContent(/seite-1\.jpg.*seite-2\.jpg/)
+    // The card button and its Cmd+K entry.
+    const uploads = screen.getAllByRole('button', { name: DOC.upload })
+    expect(uploads).toHaveLength(2)
+    for (const upload of uploads) expect(upload).toBeEnabled()
+    expect(screen.getByText(DOC.onceOnly)).toBeInTheDocument()
+    // The waiting pages are not lost by leaving without a question.
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+  })
 
   it.each([
     ['the bill is cancelled', bill({ status: 'CANCELLED' }), 'ACCOUNTING'],

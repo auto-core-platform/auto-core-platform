@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import {
   allocateReversal,
+  limitToStaged,
   reversalCap,
   type OpenReceipt,
 } from './receipt-reversal-plan.js';
@@ -83,12 +84,23 @@ describe('receipt reversal plan', () => {
       staged: null,
     };
 
-    expect(reversalCap({ ...input, notStored: new Decimal(1) }).toString()).toBe(
-      '1',
-    );
-    expect(reversalCap({ ...input, notStored: new Decimal(0) }).toString()).toBe(
-      '0',
-    );
+    expect(
+      reversalCap({ ...input, notStored: new Decimal(1) }).toString(),
+    ).toBe('1');
+    expect(
+      reversalCap({ ...input, notStored: new Decimal(0) }).toString(),
+    ).toBe('0');
     expect(reversalCap({ ...input, notStored: null }).toString()).toBe('4');
+  });
+});
+
+describe('limitToStaged (AUT-3293)', () => {
+  it('limits the job receipts to the tote and leaves free stock alone', () => {
+    const limited = limitToStaged(
+      [{ ...receipt('free', 'BIN', 6), free: true }, receipt('job', 'T', 4)],
+      new Decimal(1),
+    );
+
+    expect(limited.map((entry) => entry.open.toString())).toEqual(['6', '1']);
   });
 });

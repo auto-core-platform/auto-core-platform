@@ -10,9 +10,9 @@ describe('cancelBlock', () => {
   })
 
   it('blocks started work, invoiced orders and stock preparation', () => {
-    expect(cancelBlock({ status: 'IN_PROGRESS' })).toBe('WORK_STARTED')
+    expect(cancelBlock({ status: 'IN_PROGRESS' })).toBe('WORK_STARTED_ABORT')
     expect(cancelBlock({ status: 'COMPLETED' })).toBe('WORK_STARTED')
-    expect(cancelBlock({ status: 'INTAKE', tasks: [task('IN_PROGRESS')] })).toBe('WORK_STARTED')
+    expect(cancelBlock({ status: 'INTAKE', tasks: [task('IN_PROGRESS')] })).toBe('WORK_STARTED_ABORT')
     expect(cancelBlock({ status: 'INVOICED' })).toBe('INVOICED')
     expect(cancelBlock({ status: 'SCHEDULED', purpose: 'STOCK_PREP' })).toBe('STOCK_PREP')
   })

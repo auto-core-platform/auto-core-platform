@@ -1,6 +1,6 @@
 import { LocationType, PartsReservationStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { TOTE_OCCUPYING_ORDER_STATUSES } from '../workshop/workshop-staging-tote.helpers.js';
+import { TOTE_HOLDING_ORDER_WHERE } from '../workshop/workshop-staging-tote.helpers.js';
 import type { CountAccess } from './inventory-count-transitions.js';
 
 import Decimal = Prisma.Decimal;
@@ -145,7 +145,7 @@ export async function loadStagingContextForLines(
         tenant_id: access.tenantId,
         site_id: access.siteId,
         staging_location_id: { in: toteIds },
-        status: { in: TOTE_OCCUPYING_ORDER_STATUSES },
+        ...TOTE_HOLDING_ORDER_WHERE,
       },
       orderBy: { order_number: 'asc' },
       select: { id: true, order_number: true, staging_location_id: true },

@@ -10,4 +10,12 @@ export class FinalizeInvoiceDto extends CustomerBlockOverrideDto {
   @IsOptional()
   @IsBoolean()
   dropUnbilledQuantity?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmUnusualDates?: boolean;
 }

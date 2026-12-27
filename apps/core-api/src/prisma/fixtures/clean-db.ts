@@ -131,6 +131,26 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.purchaseInvoicePayment.deleteMany(),
   },
   {
+    table: 'supplier_return_credits',
+    clean: (p) => p.supplierReturnCredit.deleteMany(),
+  },
+  {
+    table: 'supplier_return_lines',
+    clean: (p) => p.supplierReturnLine.deleteMany(),
+  },
+  {
+    table: 'supplier_returns',
+    clean: (p) => p.supplierReturn.deleteMany(),
+  },
+  {
+    table: 'supplier_return_rules',
+    clean: (p) => p.supplierReturnRule.deleteMany(),
+  },
+  {
+    table: 'supplier_return_sequences',
+    clean: (p) => p.supplierReturnSequence.deleteMany(),
+  },
+  {
     table: 'vendor_credit_notes',
     clean: (p) => p.vendorCreditNote.deleteMany(),
   },
@@ -233,6 +253,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.eInvoiceDocument.deleteMany(),
   },
   { table: 'credit_note_items', clean: (p) => p.creditNoteItem.deleteMany() },
+  {
+    table: 'invoice_deliveries',
+    clean: (p) => p.invoiceDelivery.deleteMany(),
+  },
   {
     table: 'invoice_down_payments',
     clean: (p) => p.invoiceDownPayment.deleteMany(),

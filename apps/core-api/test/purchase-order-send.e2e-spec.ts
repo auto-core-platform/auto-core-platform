@@ -17,6 +17,7 @@ import { teardownTestApp } from './test-lifecycle.js';
 describe('Purchase order e-mail dispatch (e2e, AUT-3290)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
+  let prisma: PrismaService;
   let tenantId: string;
   let vendorId: string;
   let catalogItemId: string;
@@ -35,7 +36,7 @@ describe('Purchase order e-mail dispatch (e2e, AUT-3290)', () => {
     basePrisma = app.get<PrismaService>(PrismaService);
     const testTenant = await createTestTenant(basePrisma);
     tenantId = testTenant.tenantId;
-    const prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
     auth.Authorization = `Bearer ${createTestAuthToken(app.get(AuthService), testTenant)}`;
     await purgeTestInventoryTransactions(basePrisma, tenantId);
     vendorId = (
@@ -125,5 +126,68 @@ describe('Purchase order e-mail dispatch (e2e, AUT-3290)', () => {
     const retried = await send(id).expect(200);
     expect(retried.body.status).toBe('SENT');
     expect(deliver).toHaveBeenCalledTimes(2);
+  });
+
+  it('WHEN a remark is saved on a draft THEN the e-mail carries it with site address and contact, and it stays on the order (AUT-3299)', async () => {
+    const id = await createDraft();
+    const order = await prisma.purchaseOrder.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    await prisma.site.updateMany({
+      where: { id: order.site_id!, tenant_id: tenantId },
+      data: {
+        name: 'Graz',
+        address_street: 'Annenstraße 2',
+        address_zip: '8020',
+        address_city: 'Graz',
+      },
+    });
+
+    const saved = await api()
+      .patch(`/api/purchase-orders/${id}`)
+      .set(auth)
+      .send({ supplierNote: 'bitte vor 10 Uhr' })
+      .expect(200);
+    expect(saved.body.supplier_note).toBe('bitte vor 10 Uhr');
+    expect(saved.body.site).toMatchObject({ address_city: 'Graz' });
+
+    await send(id).expect(200);
+    const [[mail]] = deliver.mock.calls as unknown as [[{ text: string }]];
+    expect(mail.text).toContain(
+      'Lieferadresse: Graz, Annenstraße 2, 8020 Graz',
+    );
+    expect(mail.text).toContain('Bemerkung: bitte vor 10 Uhr');
+    expect(mail.text).toContain('Ansprechpartner: e2e-');
+
+    await api()
+      .patch(`/api/purchase-orders/${id}`)
+      .set(auth)
+      .send({ supplierNote: 'zu spät' })
+      .expect(409);
+    const after = await api()
+      .get(`/api/purchase-orders/${id}`)
+      .set(auth)
+      .expect(200);
+    expect(after.body.supplier_note).toBe('bitte vor 10 Uhr');
+  });
+
+  it('WHEN another tenant writes a remark THEN it gets 404 and nothing changes (AUT-3299)', async () => {
+    const id = await createDraft();
+    const other = await createTestTenant(basePrisma);
+    try {
+      await api()
+        .patch(`/api/purchase-orders/${id}`)
+        .set({
+          Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), other)}`,
+        })
+        .send({ supplierNote: 'fremd' })
+        .expect(404);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, other.tenantId);
+    }
+    const order = await prisma.purchaseOrder.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(order.supplier_note).toBeNull();
   });
 });

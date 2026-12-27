@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowRight, ArrowRightLeft, Download, Eye, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, Download, Eye, Plus, Send, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
@@ -38,6 +38,7 @@ type InvoiceDetailRunContext = {
   onCreateCreditNote: () => void
   onRequestCreditNote: () => void
   onOpenPreview: () => void
+  onSend: () => void
   switchSite?: (siteId: string) => void
 }
 
@@ -81,6 +82,24 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
     // A draft has no PDF yet (the server refuses it): its customer document is the preview.
     isEnabled: (invoice) => invoice.status !== 'DRAFT',
     run: async (invoice, { onDownloadPdf }) => { await onDownloadPdf(invoice) },
+  }
+}
+
+const SENDABLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
+
+/** AUT-3332: mirrors `POST /invoices/:id/deliveries`; `sentBefore` names the button "send again". */
+export function invoiceSendAction(
+  t: TFunction<'sales'>,
+  sentBefore: boolean,
+): EntityActionDefinition<Pick<Invoice, 'status'>, { onSend: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoiceSend,
+    kind: 'dialog',
+    label: sentBefore ? t('invoices.delivery.resend') : t('invoices.delivery.send'),
+    icon: Send,
+    isAllowed: (access) => can(access, 'invoice.send'),
+    isEnabled: (invoice) => SENDABLE_STATUSES.has(invoice.status),
+    run: (_invoice, { onSend }) => onSend(),
   }
 }
 
@@ -132,6 +151,21 @@ export function invoiceOpenWorkshopOrderAction(
   }
 }
 
+/** The customer document of an invoice; the detail page and the draft page offer the same action. */
+export function invoicePreviewAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<Pick<Invoice, 'id'>, { onOpenPreview: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoicePreview,
+    kind: 'dialog',
+    label: t('invoices.detail.preview'),
+    icon: Eye,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_invoice, { onOpenPreview }) => onOpenPreview(),
+  }
+}
+
 export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | null) {
   const downloadPdf = createInvoiceDownloadAction<InvoiceDetailRunContext>(t)
   const createCreditNote: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
@@ -153,15 +187,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
     isEnabled: canCreateInvoiceCreditNote,
     run: (_invoice, { onRequestCreditNote }) => onRequestCreditNote(),
   }
-  const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
-    id: ENTITY_ACTION_IDS.invoicePreview,
-    kind: 'dialog',
-    label: t('invoices.detail.preview'),
-    icon: Eye,
-    isAllowed: canOpenBackOfficeDetail,
-    isEnabled: () => true,
-    run: (_invoice, { onOpenPreview }) => onOpenPreview(),
-  }
+  const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = invoicePreviewAction(t)
   // Payments are recorded at the invoice's site: the page offers the switch instead of a dead-end form.
   const switchSite: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
     id: ENTITY_ACTION_IDS.invoiceSwitchSite,
@@ -177,7 +203,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
   return { downloadPdf, createCreditNote, requestCreditNote, preview, switchSite }
 }
 
-/** Invoice list: opens the order picker that creates the draft. */
+/** Invoice list: the order picker and the invoice without an order (AUT-3333). */
 export function createInvoiceListActions(t: TFunction<'sales'>) {
   const createFromOrder: EntityActionDefinition<Record<string, never>, { onOpenPicker: () => void }> = {
     id: ENTITY_ACTION_IDS.invoiceCreateFromOrder,
@@ -188,7 +214,16 @@ export function createInvoiceListActions(t: TFunction<'sales'>) {
     isEnabled: () => true,
     run: (_record, { onOpenPicker }) => onOpenPicker(),
   }
-  return { createFromOrder }
+  const createFree: EntityActionDefinition<Record<string, never>, { onOpenFree: () => void }> = {
+    id: ENTITY_ACTION_IDS.invoiceCreateFree,
+    kind: 'dialog',
+    label: t('invoices.free.title'),
+    icon: Plus,
+    isAllowed: canCreateInvoiceDraft,
+    isEnabled: () => true,
+    run: (_record, { onOpenFree }) => onOpenFree(),
+  }
+  return { createFromOrder, createFree }
 }
 
 export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefinition<

@@ -10,7 +10,7 @@ interface PickBoxReturnButtonProps {
   access: ReturnType<typeof useAccess>
 }
 
-/** "Zurückgelegt" on the pick queue row of a cancelled order. */
+/** "Zurückgelegt" on the pick queue row of a cancelled or stopped order. */
 export function PickBoxReturnButton({ orderId, boxReturn, access }: PickBoxReturnButtonProps) {
   const { t } = useTranslation('workshop')
   return (

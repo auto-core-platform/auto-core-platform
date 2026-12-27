@@ -344,8 +344,8 @@ export class WorkshopPickPartsService {
   }
 
   /**
-   * "Zurück ins Lager" for a cancelled order: the box is empty again, so the order lets go of its tote.
-   * Stock was already booked back by the cancel. Repeating it is harmless.
+   * "Zurück ins Lager" for a cancelled or stopped order: the box is empty again, so the order lets go of its tote.
+   * Stock was already booked back when the order ended. Repeating it is harmless.
    */
   async confirmBoxReturned(orderId: string) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Returning a staged box');
@@ -355,7 +355,13 @@ export class WorkshopPickPartsService {
       site_id: await this.siteContext.getSiteId(),
     };
     const { count } = await this.prisma.workshopOrder.updateMany({
-      where: { ...scope, status: WorkshopOrderStatus.CANCELLED },
+      where: {
+        ...scope,
+        OR: [
+          { status: WorkshopOrderStatus.CANCELLED },
+          { aborted_at: { not: null } },
+        ],
+      },
       data: { staging_location_id: null },
     });
     if (count === 0) {

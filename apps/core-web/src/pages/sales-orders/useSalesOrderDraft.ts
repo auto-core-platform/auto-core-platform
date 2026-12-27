@@ -215,8 +215,10 @@ export function useSalesOrderDraft(
   /** Id of an already stored order (detail page): saves update it from the first edit on. */
   existingOrderId?: string,
   wrapUpdate?: (send: SalesOrderUpdate) => SalesOrderUpdate,
-  /** True while the page must not save yet (blocked customer on the new-order page). */
+  /** True while the page must not save yet (blocked customer or recipient on the new-order page). */
   isHeld?: () => boolean,
+  /** Replaces the error toast of a failed save; must be stable. */
+  onSaveError?: (error: unknown) => void,
 ) {
   const navigate = useNavigate()
   const { orderIdRef, shouldSave, noteStored } = useStoredOrder(existingOrderId, isHeld)
@@ -246,6 +248,7 @@ export function useSalesOrderDraft(
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
     shouldSave,
+    onError: onSaveError,
     // useSaveOnLeave saves a stored order; a new one is only created or discarded by the user.
     saveOnLeave: false,
   })

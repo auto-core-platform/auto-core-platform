@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { InvoiceStatus, type Prisma } from '@prisma/client';
+import {
+  InvoiceDeliveryState,
+  InvoiceStatus,
+  type Prisma,
+} from '@prisma/client';
 import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
@@ -59,7 +63,7 @@ const INVOICE_CURSOR_SORTS: Record<InvoiceCursorSortField, CursorSortConfig> = {
 
 export type InvoiceListQuery = {
   search?: string;
-  /** Comma-separated invoice statuses and/or the derived `OPEN` and `OVERDUE`. */
+  /** Comma-separated invoice statuses and/or the derived `OPEN`, `OVERDUE` and `UNSENT`. */
   status?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
@@ -96,6 +100,13 @@ export function resolveInvoiceCursorLimit(limit?: string): number {
  */
 const INVOICE_OVERDUE_FILTER = 'OVERDUE';
 const INVOICE_OPEN_FILTER = 'OPEN';
+/** AUT-3332: issued, but neither sent by e-mail nor handed over. */
+const INVOICE_UNSENT_FILTER = 'UNSENT';
+const UNSENT_BASE_STATUSES: InvoiceStatus[] = [
+  InvoiceStatus.FINALIZED,
+  InvoiceStatus.ISSUED,
+  InvoiceStatus.PAID,
+];
 const OVERDUE_BASE_STATUSES: InvoiceStatus[] = [
   InvoiceStatus.FINALIZED,
   InvoiceStatus.ISSUED,
@@ -105,6 +116,7 @@ export type InvoiceStatusFilter = {
   statuses: InvoiceStatus[];
   overdue: boolean;
   open: boolean;
+  unsent: boolean;
 };
 
 /** Parses the `status` query. Unknown values are rejected, never silently ignored. */
@@ -122,6 +134,7 @@ export function parseInvoiceStatusFilter(
     ...Object.values(InvoiceStatus),
     INVOICE_OVERDUE_FILTER,
     INVOICE_OPEN_FILTER,
+    INVOICE_UNSENT_FILTER,
   ]);
   if (values.some((value) => !valid.has(value))) {
     throw new BadRequestException({
@@ -135,6 +148,7 @@ export function parseInvoiceStatusFilter(
     ),
     overdue: values.includes(INVOICE_OVERDUE_FILTER),
     open: values.includes(INVOICE_OPEN_FILTER),
+    unsent: values.includes(INVOICE_UNSENT_FILTER),
   };
 }
 
@@ -147,6 +161,7 @@ export function invoiceListFilterContext(query: InvoiceListQuery) {
           ...filter.statuses,
           ...(filter.overdue ? [INVOICE_OVERDUE_FILTER] : []),
           ...(filter.open ? [INVOICE_OPEN_FILTER] : []),
+          ...(filter.unsent ? [INVOICE_UNSENT_FILTER] : []),
         ]
       : [],
   };
@@ -163,10 +178,66 @@ export function invoiceListNeedsBalance(query: InvoiceListQuery): boolean {
   return Boolean(filter && (filter.open || filter.overdue));
 }
 
+/** The same facts per row, for the unpaged list that filters in the browser. */
+export function invoiceDeliveryInclude(tenantId: string) {
+  return {
+    deliveries: {
+      where: { tenant_id: tenantId, state: InvoiceDeliveryState.SENT },
+      select: { id: true },
+      take: 1,
+    },
+    eInvoiceDocument: {
+      select: {
+        dispatches: {
+          where: { operation: 'EMAIL', state: 'SENT' },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    },
+  } satisfies Prisma.InvoiceInclude;
+}
+
+/** Replaces the included delivery rows by the `is_unsent` flag of the `UNSENT` filter. */
+export function withUnsentFlag<
+  T extends {
+    status: InvoiceStatus;
+    deliveries?: unknown[];
+    eInvoiceDocument?: { dispatches: unknown[] } | null;
+  },
+>({ deliveries, eInvoiceDocument, ...invoice }: T) {
+  return {
+    ...invoice,
+    is_unsent:
+      UNSENT_BASE_STATUSES.includes(invoice.status) &&
+      !deliveries?.length &&
+      !eInvoiceDocument?.dispatches.length,
+  };
+}
+
+/** No delivery record and no e-invoice that left. */
+function unsentWhere(tenantId: string): Prisma.InvoiceWhereInput {
+  return {
+    status: { in: UNSENT_BASE_STATUSES },
+    deliveries: {
+      none: { tenant_id: tenantId, state: InvoiceDeliveryState.SENT },
+    },
+    NOT: {
+      eInvoiceDocument: {
+        is: {
+          tenant_id: tenantId,
+          dispatches: { some: { operation: 'EMAIL', state: 'SENT' } },
+        },
+      },
+    },
+  };
+}
+
 function statusWhere(
   filter: InvoiceStatusFilter,
   now: Date,
   balanceIds: readonly string[],
+  tenantId: string,
 ): Prisma.InvoiceWhereInput {
   const overdueBefore = startOfViennaDay(now);
   return {
@@ -191,6 +262,7 @@ function statusWhere(
             },
           ]
         : []),
+      ...(filter.unsent ? [unsentWhere(tenantId)] : []),
     ],
   };
 }
@@ -240,7 +312,7 @@ export function buildInvoiceListWhere(
   }
   return {
     tenant_id: tenantId,
-    AND: [searchWhere, statusWhere(statusFilter, now, balanceIds)],
+    AND: [searchWhere, statusWhere(statusFilter, now, balanceIds, tenantId)],
   };
 }
 
@@ -305,7 +377,8 @@ function invoiceReferenceMatches(
   };
   const matches: Prisma.InvoiceWhereInput[] = [
     ...invoiceVehicleMatches(tenantId, search),
-    { sales_order: orderNumber },
+    // AUT-3333: the hidden order of a free invoice is not searchable.
+    { sales_order: { is: { ...orderNumber.is, invoice_only: false } } },
     { workshop_order: orderNumber },
   ];
   const amount = parseInvoiceSearchAmount(search);
@@ -369,7 +442,7 @@ export async function findInvoiceIdsByCompactNumber(
       OR: [
         { invoice_number: like },
         { draft_number: like },
-        { sales_order: order },
+        { sales_order: { is: { ...order.is, invoice_only: false } } },
         { workshop_order: order },
       ],
     },
@@ -377,7 +450,7 @@ export async function findInvoiceIdsByCompactNumber(
       id: true,
       invoice_number: true,
       draft_number: true,
-      sales_order: { select: { order_number: true } },
+      sales_order: { select: { order_number: true, invoice_only: true } },
       workshop_order: { select: { order_number: true } },
     },
   });
@@ -387,7 +460,10 @@ export async function findInvoiceIdsByCompactNumber(
       [
         invoice.invoice_number,
         invoice.draft_number,
-        invoice.sales_order?.order_number,
+        // AUT-3333: a row found by another number must not match its hidden order.
+        invoice.sales_order?.invoice_only
+          ? null
+          : invoice.sales_order?.order_number,
         invoice.workshop_order?.order_number,
       ].some(
         (number) => number && compactDocumentNumber(number).includes(needle),

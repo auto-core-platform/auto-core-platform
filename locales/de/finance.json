@@ -707,13 +707,21 @@
       "recordFailed": "Die Abrechnung konnte nicht erfasst werden.",
       "reconcileFailed": "Der Abgleich ist fehlgeschlagen.",
       "cancellationFailed": "Die Stornierung konnte nicht eingereicht werden.",
-      "missingIdempotencyKey": "Bitte laden Sie die Seite neu, bevor Sie die Abrechnung abgleichen können."
+      "missingIdempotencyKey": "Bitte laden Sie die Seite neu, bevor Sie die Abrechnung abgleichen können.",
+      "notBooked": "Nicht gebucht, bitte erneut",
+      "stateUnknown": "Stand unklar – vor erneutem Kassieren Seite neu laden"
     },
     "toast": {
       "settlementOpen": "Abrechnungsversuch ist noch offen — ggf. abgleichen.",
       "reconcileFinished": "Abgleich abgeschlossen — Zahlungsstatus prüfen.",
       "cancellationSubmitted": "Storno eingereicht — ggf. abgleichen.",
       "recorded": "Abrechnung erfasst"
+    },
+    "delivery": {
+      "offline": "Keine Verbindung – die Zahlung wird gesendet, sobald das Netz zurück ist",
+      "checking": "Antwort fehlt – Zahlungsstand wird geprüft",
+      "cancelled": "Zahlung nicht gesendet.",
+      "confirmed": "Zahlung ist gebucht"
     },
     "externalReversal": {
       "title": "Zahlung stornieren",
@@ -949,6 +957,8 @@
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Lager wählen",
         "noTote": "→ Freie Auftragskiste, sonst Lager",
+        "split": "{{job}} {{jobTarget}}, {{surplus}} → {{warehouse}}",
+        "stock": "Lager",
         "receiveAll": "Alles erhalten",
         "showFull": "Volle Positionen anzeigen",
         "hideFull": "Volle Positionen ausblenden",
@@ -990,6 +1000,10 @@
         "submit": "Senden",
         "missingCost_one": "{{count}} Position ohne EK – Preis fehlt im Beleg",
         "missingCost_other": "{{count}} Positionen ohne EK – Preis fehlt im Beleg",
+        "note": "Bemerkung an den Lieferanten",
+        "missingAddress": "Lieferadresse unvollständig",
+        "addAddress": "Adresse ergänzen",
+        "askAdmin": "Bitte beim Admin ergänzen lassen",
         "markOnly": "Nur als gesendet markieren",
         "previewFailed": "PDF konnte nicht erstellt werden",
         "sent": "Bestellung an {{email}} gesendet",
@@ -1185,7 +1199,9 @@
       "title": "Rechnung verwerfen?",
       "message": "Die Eingaben sind noch nicht gespeichert.",
       "stay": "Weiter bearbeiten",
-      "discard": "Verwerfen"
+      "discard": "Verwerfen",
+      "documentTitle": "Beleg verwerfen?",
+      "documentMessage": "Der Beleg ist noch nicht hochgeladen."
     },
     "history": {
       "title": "Verlauf",
@@ -1254,6 +1270,8 @@
       "postRound": "Auf Belegbetrag runden",
       "postRoundDescription": "Die Summe weicht um {{difference}} vom Beleg ab. ACP ergänzt eine Rundungszeile.",
       "dateBlocked": "Ungültiges Datum korrigieren",
+      "documentWaiting": "Zuerst den Beleg hochladen",
+      "documentBusy": "Beleg wird noch verarbeitet",
       "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
@@ -1450,7 +1468,17 @@
     },
     "document": {
       "title": "Originalbeleg",
-      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar; fehlt er, einmal nachreichbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "retention": "PDF, JPG, PNG oder HEIC bis 10 MB. Mehrere Fotos ergeben ein PDF. Bis zum Buchen ersetzbar, danach unveränderbar; fehlt er, einmal nachreichbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "takePhoto": "Foto aufnehmen",
+      "upload": "Beleg hochladen",
+      "pages": {
+        "list": "Seiten des Belegs",
+        "page": "Seite {{number}}",
+        "up": "Seite {{number}} nach oben",
+        "down": "Seite {{number}} nach unten",
+        "remove": "Seite {{number}} entfernen",
+        "more": "Seite hinzufügen"
+      },
       "hintLabel": "Hinweis zum Originalbeleg",
       "dropTitle": "Beleg hier ablegen",
       "choose": "Datei wählen",
@@ -1466,6 +1494,9 @@
       "toast": {
         "uploaded": "Beleg angehängt",
         "uploadFailed": "Beleg konnte nicht hochgeladen werden",
+        "invalidTypeBill": "Nur PDF, JPG, PNG oder HEIC, höchstens 10 MB",
+        "pdfAlone": "Eine PDF bitte einzeln wählen",
+        "tooMany": "Höchstens 10 Fotos",
         "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
       },
@@ -3110,6 +3141,10 @@
     "back": "Zurück",
     "listTitle": "Nicht mehr benötigt",
     "orderTitle": "Stornos",
+    "lineCancel": "Position stornieren",
+    "reason": "Grund",
+    "reasonMissing": "Grund eingeben",
+    "reasonShown": "Grund: {{reason}}",
     "request": "Storno anfragen",
     "dropDraft": "Aus Entwurf entfernen",
     "keep": "Für Lager behalten",
@@ -3589,6 +3624,170 @@
       "terminalNote": "Notiz zum Terminal fehlt",
       "explanation": "Erklärung fehlt",
       "reason": "Grund fehlt"
+    }
+  },
+  "supplierReturns": {
+    "loadFailed": "Rücksendungen konnten nicht geladen werden.",
+    "saveFailed": "Speichern fehlgeschlagen.",
+    "save": "Speichern",
+    "vendor": "Lieferant",
+    "quantity": "Menge",
+    "reason": "Grund",
+    "approvalNumber": "Freigabenummer",
+    "status": {
+      "OPEN": "Offen",
+      "SENT": "Verschickt",
+      "CLOSED": "Erledigt",
+      "CANCELLED": "Storniert"
+    },
+    "reasons": {
+      "DAMAGED": "Beschädigt",
+      "WRONG_PART": "Falsches Teil",
+      "SURPLUS": "Zu viel geliefert",
+      "NOT_NEEDED": "Nicht benötigt",
+      "DEFECT": "Defekt"
+    },
+    "sources": {
+      "GOODS_RECEIPT": "Aus Wareneingang",
+      "STOCK": "Aus dem Lager",
+      "COUNTER_CANCELLATION": "Aus Thekenstorno",
+      "AFTER_INSTALLATION": "Nach Einbau"
+    },
+    "via": {
+      "EMAIL": "E-Mail",
+      "FILE": "Datei",
+      "PORTAL": "Portal",
+      "MANUAL": "Anders (Fahrer, Telefon)"
+    },
+    "deadline": {
+      "OK": "Zurück bis {{date}}",
+      "SOON": "Frist endet bald: {{date}}",
+      "OVERDUE": "Frist abgelaufen: {{date}}"
+    },
+    "list": {
+      "title": "Rücksendungen an Lieferanten",
+      "create": "Rücksendung anlegen",
+      "openOnly": "Nur offene",
+      "emptyOpen": "Keine offenen Rücksendungen.",
+      "empty": "Noch keine Rücksendungen."
+    },
+    "create": {
+      "submit": "Anlegen",
+      "chooseVendor": "Lieferant wählen",
+      "source": "Woher",
+      "search": "Teil suchen",
+      "part": "Teil",
+      "choosePart": "Teil wählen",
+      "noPart": "Kein Teil gefunden.",
+      "workshopOrder": "Auftragsnummer (optional)"
+    },
+    "detail": {
+      "send": "Verschicken",
+      "approve": "Freigabe erfassen",
+      "credit": "Gutschrift zuordnen",
+      "pdf": "Beleg (PDF)",
+      "cancel": "Stornieren",
+      "cancelConfirm": "Die Ware wird wieder verfügbarer Bestand.",
+      "cancelled": "Rücksendung storniert.",
+      "resolve": "Zurücknehmen / verschrotten",
+      "closeLine": "Ohne Gutschrift erledigen",
+      "sentOn": "Verschickt am {{date}} ({{via}})",
+      "order": "Zur Bestellung",
+      "credited": "Gutgeschrieben: {{amount}}"
+    },
+    "line": {
+      "quantity": "Menge:",
+      "approved": "Freigegeben:",
+      "held": "Gesperrt im Haus:",
+      "shipped": "Verschickt:",
+      "restocked": "Zurück ins Lager:",
+      "scrapped": "Verschrottet:",
+      "expected": "Erwartete Gutschrift: {{amount}}",
+      "deduction": "Abzug {{percent}}",
+      "credited": "Gutschrift {{number}}: erwartet {{expected}}, gutgeschrieben {{credited}}, Differenz {{difference}}",
+      "refused": "Abgelehnt: {{reason}}",
+      "closed": "Erledigt: {{reason}}"
+    },
+    "approve": {
+      "quantityNamed": "Freigegeben: {{item}} (max. {{max}})"
+    },
+    "send": {
+      "via": "Weg",
+      "recipient": "Empfänger-E-Mail",
+      "openPortal": "Portal öffnen",
+      "reference": "Portal-Vorgangsnummer",
+      "downloadFile": "Datei herunterladen",
+      "email": "E-Mail senden",
+      "mark": "Als verschickt markieren",
+      "done": "Rücksendung verschickt.",
+      "stockHint": "Der Bestand sinkt jetzt."
+    },
+    "resolve": {
+      "where": "Welche Teile",
+      "pool": {
+        "HELD": "Noch im Haus",
+        "SHIPPED": "Vom Lieferanten zurück"
+      },
+      "what": "Was passiert damit",
+      "disposition": {
+        "RESTOCK": "Zurück ins Lager",
+        "SCRAP": "Verschrotten"
+      },
+      "restock": "Ins Lager nehmen",
+      "scrap": "Verschrotten"
+    },
+    "credit": {
+      "note": "Gutschrift des Lieferanten",
+      "choose": "Gutschrift wählen",
+      "none": "Erst die Gutschrift beim Lieferanten erfassen.",
+      "expected": "Erwartet für {{quantity}}: {{amount}}",
+      "amountNamed": "Gutgeschrieben netto: {{item}}",
+      "difference": "Differenz: {{amount}}",
+      "differenceReason": "Grund der Differenz"
+    },
+    "problems": {
+      "quantity": "Gültige Menge eingeben.",
+      "reason": "Grund eingeben.",
+      "difference": "Grund der Differenz eingeben.",
+      "email": "Empfänger-E-Mail eingeben.",
+      "reference": "Portal-Vorgangsnummer eingeben.",
+      "note": "Gutschrift wählen.",
+      "amount": "Gültigen Betrag eingeben.",
+      "vendor": "Lieferant wählen.",
+      "part": "Teil wählen oder beschreiben.",
+      "days": "Tage als ganze Zahl eingeben.",
+      "percent": "Abzug zwischen 0 und 100 eingeben."
+    },
+    "rules": {
+      "title": "Rücksendebedingungen",
+      "hintLabel": "Hinweis zu Rücksendebedingungen",
+      "ruleInfo": "Die Markenregel gilt vor der Regel für alle Marken. Die Frist zählt ab Wareneingang.",
+      "add": "Bedingung hinzufügen",
+      "edit": "Bedingung bearbeiten",
+      "remove": "Bedingung entfernen",
+      "brand": "Marke",
+      "allBrands": "Alle Marken",
+      "days": "Rückgabefrist in Tagen",
+      "percent": "Üblicher Abzug in %",
+      "daysValue_one": "{{count}} Tag",
+      "daysValue_other": "{{count}} Tage",
+      "empty": "Keine Bedingungen hinterlegt."
+    },
+    "receive": {
+      "complain": "Reklamieren",
+      "complainNamed": "Reklamieren: {{item}}",
+      "quantityNamed": "Betroffene Menge: {{item}}",
+      "reasonNamed": "Grund: {{item}}",
+      "removeNamed": "Reklamation entfernen: {{item}}",
+      "keepOpen": "Für Nachlieferung offen lassen",
+      "quantityError": "Höchstens die gelieferte Menge eingeben.",
+      "partNumber": "Teilenummer",
+      "partNumberNamed": "Teilenummer {{number}}",
+      "partText": "Beschreibung",
+      "descriptionNamed": "Beschreibung {{number}}",
+      "wrongQuantityNamed": "Menge {{number}}",
+      "removeWrong": "Falsches Teil {{number}} entfernen",
+      "addWrong": "Falsches Teil erfassen"
     }
   }
 }

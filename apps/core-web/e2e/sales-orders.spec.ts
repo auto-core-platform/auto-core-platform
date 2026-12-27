@@ -13,6 +13,7 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import { mockPartPrices } from './utils/mock-part-prices'
 
 test.beforeEach(({ page }) => mockPartPrices(page))
@@ -1592,5 +1593,97 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+})
+
+test.describe('Customer pick on a new sales order (AUT-3367)', () => {
+  test.use({ viewport: PHONE })
+
+  const part = createMockInventoryItem({ id: 'part-pick-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
+
+  /** Two customers of the same name, told apart by town, phone and plate; a created customer joins them. */
+  async function mockCustomerPick(page: Page) {
+    const huber = (id: string, address_city: string, phone: string, plate: string) =>
+      createMockCustomer({ id, first_name: 'Josef', last_name: 'Huber', address_city, phone, vehicle_plates: [plate] })
+    const namesakes = [huber('cust-wels', 'Wels', '0664 111111', 'WE-111A'), huber('cust-linz', 'Linz', '0650 222222', 'L-222BB')]
+    const created = createMockCustomer({ id: 'cust-new', first_name: 'Anna', last_name: 'Hubber' })
+    const orders: Array<Record<string, unknown>> = []
+    const customerPosts: Array<Record<string, unknown>> = []
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-pick-1', order_number: 'SO-2026-0910', status: 'DRAFT', customer: created }),
+      items: [],
+    })
+
+    await mockScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/duplicate-check'), (route) => route.fulfill({ json: { matches: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-new'), (route) => route.fulfill({ json: created }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      if (route.request().method() === 'POST') {
+        customerPosts.push(route.request().postDataJSON())
+        return route.fulfill({ status: 201, json: created })
+      }
+      const search = new URL(route.request().url()).searchParams.get('search')
+      return route.fulfill({ json: createMockListResponse(search === 'Huber' ? namesakes : []) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([part]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: createMockListResponse([]) })
+      orders.push(route.request().postDataJSON())
+      return route.fulfill({ status: 201, json: saved() })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-pick-1'), (route) => route.fulfill({ json: saved() }))
+    return { orders, customerPosts }
+  }
+
+  async function searchCustomer(page: Page, text: string) {
+    await page.getByRole('combobox').first().click()
+    await page.getByPlaceholder(deCustomers.search.searchPlaceholder).fill(text)
+  }
+
+  test('WHEN two customers share a name THEN town, phone and plate tell them apart in a list as wide as the field', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page, /\/api\/customers/)
+    await mockCustomerPick(page)
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await searchCustomer(page, 'Huber')
+
+    await expect(page.getByRole('option', { name: /Wels · 0664 111111 · WE-111A/ })).toBeVisible()
+    const second = page.getByRole('option', { name: /Linz · 0650 222222 · L-222BB/ })
+    await expect(second).toBeVisible()
+    await expect.poll(async () => Math.round((await second.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    const field = await page.getByRole('combobox').first().boundingBox()
+    // Polled: the popover zooms in, so its first box is a few pixels narrow.
+    await expect.poll(async () => Math.round((await page.getByRole('dialog').boundingBox())?.width ?? 0)).toBe(Math.round(field?.width ?? 0))
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('sales-order-customer-namesakes-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the customer is unknown and gets created from the list THEN the lines stay and the order is saved for them', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page, /\/api\/(customers|sales-orders)/)
+    const server = await mockCustomerPick(page)
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OIL-1/ }).click()
+    await searchCustomer(page, 'Anna Hubber')
+    await page.getByRole('option', { name: deCustomers.search.create.replace('{{name}}', 'Anna Hubber') }).click()
+
+    const dialog = page.getByRole('dialog', { name: deCustomers.dialog.addTitle })
+    await expect(dialog.getByLabel(deCustomers.dialog.lastName)).toHaveValue('Hubber')
+    await dialog.getByRole('button', { name: deCustomers.dialog.createCustomer }).click()
+
+    await expect(dialog).toBeHidden()
+    await expect(page).toHaveURL(/\/sales-orders\/new/)
+    await expect(page.getByRole('combobox').first()).toContainText('Anna Hubber')
+    await expect.poll(() => server.orders.length).toBe(1)
+    expect(server.customerPosts).toHaveLength(1)
+    expect(server.orders[0]).toMatchObject({ customer_id: 'cust-new', items: [{ catalog_item_id: 'part-pick-1', quantity: 1 }] })
+    await expect(page.getByText(deCommon.documentSave.saved)).toBeVisible()
+    expect(errors).toEqual([])
+    // Tall viewport: the fixed bottom navigation and the toast no longer cover the kept line.
+    await page.setViewportSize({ width: PHONE.width, height: 1400 })
+    await expect(page.getByText('OIL-1', { exact: true })).toBeVisible()
+    await testInfo.attach('sales-order-customer-quick-create-saved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

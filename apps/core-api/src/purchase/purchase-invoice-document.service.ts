@@ -2,7 +2,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { PurchaseInvoiceStatus, type Prisma } from '@prisma/client';
 import type { Readable } from 'node:stream';
@@ -13,8 +12,10 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { getErrorCode } from '../invoices/invoice-pdf-archive.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
-  assertPurchaseDocument,
-  detectPurchaseDocumentType,
+  assemblePurchaseDocument,
+  type PurchaseDocumentUpload,
+} from './purchase-invoice-document-pages.js';
+import {
   purchaseDocumentKey,
   purchaseDocumentSha256,
   sanitizePurchaseDocumentFilename,
@@ -46,18 +47,9 @@ export class PurchaseInvoiceDocumentService {
 
   async upload(
     id: string,
-    file: { originalname?: string; buffer?: Buffer } | undefined,
+    files: PurchaseDocumentUpload[],
   ): Promise<PurchaseDocumentInfo> {
     const tenantId = await this.tenantContext.getTenantId();
-    const body = file?.buffer;
-    assertPurchaseDocument(body);
-    const type = detectPurchaseDocumentType(body);
-    if (!type) {
-      throw new UnsupportedMediaTypeException({
-        code: 'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED',
-        message: 'Only PDF, JPG and PNG files are allowed',
-      });
-    }
     const invoice = await this.prisma.purchaseInvoice.findFirst({
       where: { id, tenant_id: tenantId },
       select: { status: true, document_storage_key: true },
@@ -69,18 +61,14 @@ export class PurchaseInvoiceDocumentService {
       : invoice.status === PurchaseInvoiceStatus.DRAFT;
     if (!open) throw draftRequired();
 
+    const { body, type, originalname, converted } =
+      await assemblePurchaseDocument(files);
     const sha256 = purchaseDocumentSha256(body);
     const key = purchaseDocumentKey(tenantId, id, sha256, type.extension);
     await this.publish(tenantId, id, key, body, type.contentType);
 
     const info: PurchaseDocumentInfo = {
-      // multer reads the multipart filename as latin1
-      filename: sanitizePurchaseDocumentFilename(
-        file?.originalname
-          ? Buffer.from(file.originalname, 'latin1').toString('utf8')
-          : undefined,
-        type.extension,
-      ),
+      filename: storedFilename(originalname, type.extension, converted),
       contentType: type.contentType,
       sizeBytes: body.length,
       uploadedAt: new Date(),
@@ -193,6 +181,24 @@ export class PurchaseInvoiceDocumentService {
       contentLength: object.contentLength,
     };
   }
+}
+
+/** A converted file takes the extension of what is stored, e.g. IMG_1.heic -> IMG_1.jpg. */
+function storedFilename(
+  originalname: string | undefined,
+  extension: string,
+  converted: boolean,
+): string {
+  // multer reads the multipart filename as latin1
+  const name = originalname
+    ? Buffer.from(originalname, 'latin1').toString('utf8')
+    : undefined;
+  return sanitizePurchaseDocumentFilename(
+    converted && name
+      ? `${name.replace(/\.[^./\\]*$/, '')}.${extension}`
+      : name,
+    extension,
+  );
 }
 
 function draftRequired(): ConflictException {

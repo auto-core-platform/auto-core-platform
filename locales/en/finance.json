@@ -707,13 +707,21 @@
       "recordFailed": "Could not record the settlement.",
       "reconcileFailed": "Reconciliation failed.",
       "cancellationFailed": "Could not submit the cancellation.",
-      "missingIdempotencyKey": "Please reload the page before you can reconcile this settlement."
+      "missingIdempotencyKey": "Please reload the page before you can reconcile this settlement.",
+      "notBooked": "Not booked, please try again",
+      "stateUnknown": "State unknown – reload before taking payment again"
     },
     "toast": {
       "settlementOpen": "Settlement attempt is still open — reconcile if needed.",
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",
       "recorded": "Settlement recorded"
+    },
+    "delivery": {
+      "offline": "No connection – the payment is sent once the network is back",
+      "checking": "Reply missing – checking the payment",
+      "cancelled": "Payment not sent.",
+      "confirmed": "Payment is booked"
     },
     "externalReversal": {
       "title": "Reverse payment",
@@ -949,6 +957,8 @@
         "toWarehouse": "→ {{warehouse}}",
         "chooseWarehouse": "→ Choose warehouse",
         "noTote": "→ Free job tote, else stock",
+        "split": "{{job}} {{jobTarget}}, {{surplus}} → {{warehouse}}",
+        "stock": "stock",
         "receiveAll": "Receive all",
         "showFull": "Show full lines",
         "hideFull": "Hide full lines",
@@ -990,6 +1000,10 @@
         "submit": "Send",
         "missingCost_one": "{{count}} line without cost – price missing on the document",
         "missingCost_other": "{{count}} lines without cost – price missing on the document",
+        "note": "Remark to the supplier",
+        "missingAddress": "Delivery address incomplete",
+        "addAddress": "Add address",
+        "askAdmin": "Ask an admin to add it",
         "markOnly": "Only mark as sent",
         "previewFailed": "PDF could not be generated",
         "sent": "Order sent to {{email}}",
@@ -1185,7 +1199,9 @@
       "title": "Discard bill?",
       "message": "Your entries are not saved yet.",
       "stay": "Keep editing",
-      "discard": "Discard"
+      "discard": "Discard",
+      "documentTitle": "Discard document?",
+      "documentMessage": "The document is not uploaded yet."
     },
     "history": {
       "title": "History",
@@ -1254,6 +1270,8 @@
       "postRound": "Round to document total",
       "postRoundDescription": "The total differs from the document by {{difference}}. ACP adds a rounding line.",
       "dateBlocked": "Fix the invalid date first",
+      "documentWaiting": "Upload the document first",
+      "documentBusy": "Document is still processing",
       "postDisabledTotal": "Total must be greater than 0.",
       "postConfirmTitle": "Are you sure?",
       "postConfirmDescription": "Posting this bill will lock it for further editing. Are you sure?",
@@ -1450,7 +1468,17 @@
     },
     "document": {
       "title": "Original document",
-      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
+      "retention": "PDF, JPG, PNG or HEIC up to 10 MB. Several photos become one PDF. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
+      "takePhoto": "Take photo",
+      "upload": "Upload document",
+      "pages": {
+        "list": "Document pages",
+        "page": "Page {{number}}",
+        "up": "Move page {{number}} up",
+        "down": "Move page {{number}} down",
+        "remove": "Remove page {{number}}",
+        "more": "Add page"
+      },
       "hintLabel": "Note on the original document",
       "dropTitle": "Drop document here",
       "choose": "Choose file",
@@ -1466,6 +1494,9 @@
       "toast": {
         "uploaded": "Document attached",
         "uploadFailed": "Document could not be uploaded",
+        "invalidTypeBill": "Only PDF, JPG, PNG or HEIC, up to 10 MB",
+        "pdfAlone": "Choose a PDF on its own",
+        "tooMany": "At most 10 photos",
         "invalidType": "PDF, JPG or PNG only, up to 10 MB",
         "tooLarge": "File is larger than 10 MB"
       },
@@ -3110,6 +3141,10 @@
     "back": "Back",
     "listTitle": "No longer needed",
     "orderTitle": "Cancellations",
+    "lineCancel": "Cancel line",
+    "reason": "Reason",
+    "reasonMissing": "Enter a reason",
+    "reasonShown": "Reason: {{reason}}",
     "request": "Request cancellation",
     "dropDraft": "Remove from draft",
     "keep": "Keep for stock",
@@ -3589,6 +3624,170 @@
       "terminalNote": "Note on the terminal is missing",
       "explanation": "Explanation is missing",
       "reason": "Reason is missing"
+    }
+  },
+  "supplierReturns": {
+    "loadFailed": "Returns could not be loaded.",
+    "saveFailed": "Saving failed.",
+    "save": "Save",
+    "vendor": "Supplier",
+    "quantity": "Quantity",
+    "reason": "Reason",
+    "approvalNumber": "Approval number",
+    "status": {
+      "OPEN": "Open",
+      "SENT": "Sent",
+      "CLOSED": "Done",
+      "CANCELLED": "Cancelled"
+    },
+    "reasons": {
+      "DAMAGED": "Damaged",
+      "WRONG_PART": "Wrong part",
+      "SURPLUS": "Delivered too many",
+      "NOT_NEEDED": "Not needed",
+      "DEFECT": "Defective"
+    },
+    "sources": {
+      "GOODS_RECEIPT": "From goods receipt",
+      "STOCK": "From stock",
+      "COUNTER_CANCELLATION": "From counter cancellation",
+      "AFTER_INSTALLATION": "After installation"
+    },
+    "via": {
+      "EMAIL": "Email",
+      "FILE": "File",
+      "PORTAL": "Portal",
+      "MANUAL": "Other (driver, phone)"
+    },
+    "deadline": {
+      "OK": "Return by {{date}}",
+      "SOON": "Deadline soon: {{date}}",
+      "OVERDUE": "Deadline passed: {{date}}"
+    },
+    "list": {
+      "title": "Returns to suppliers",
+      "create": "New return",
+      "openOnly": "Open only",
+      "emptyOpen": "No open returns.",
+      "empty": "No returns yet."
+    },
+    "create": {
+      "submit": "Create",
+      "chooseVendor": "Choose supplier",
+      "source": "Source",
+      "search": "Search part",
+      "part": "Part",
+      "choosePart": "Choose part",
+      "noPart": "No part found.",
+      "workshopOrder": "Work order number (optional)"
+    },
+    "detail": {
+      "send": "Send",
+      "approve": "Record approval",
+      "credit": "Link credit note",
+      "pdf": "Slip (PDF)",
+      "cancel": "Cancel return",
+      "cancelConfirm": "The goods become available stock again.",
+      "cancelled": "Return cancelled.",
+      "resolve": "Restock / scrap",
+      "closeLine": "Close without credit",
+      "sentOn": "Sent on {{date}} ({{via}})",
+      "order": "Open purchase order",
+      "credited": "Credited: {{amount}}"
+    },
+    "line": {
+      "quantity": "Quantity:",
+      "approved": "Approved:",
+      "held": "Blocked here:",
+      "shipped": "Sent:",
+      "restocked": "Restocked:",
+      "scrapped": "Scrapped:",
+      "expected": "Expected credit: {{amount}}",
+      "deduction": "Deduction {{percent}}",
+      "credited": "Credit note {{number}}: expected {{expected}}, credited {{credited}}, difference {{difference}}",
+      "refused": "Refused: {{reason}}",
+      "closed": "Closed: {{reason}}"
+    },
+    "approve": {
+      "quantityNamed": "Approved: {{item}} (max {{max}})"
+    },
+    "send": {
+      "via": "Method",
+      "recipient": "Recipient email",
+      "openPortal": "Open portal",
+      "reference": "Portal reference",
+      "downloadFile": "Download file",
+      "email": "Send email",
+      "mark": "Mark as sent",
+      "done": "Return sent.",
+      "stockHint": "Stock decreases now."
+    },
+    "resolve": {
+      "where": "Which units",
+      "pool": {
+        "HELD": "Still here",
+        "SHIPPED": "Back from supplier"
+      },
+      "what": "What happens",
+      "disposition": {
+        "RESTOCK": "Back to stock",
+        "SCRAP": "Scrap"
+      },
+      "restock": "Restock",
+      "scrap": "Scrap"
+    },
+    "credit": {
+      "note": "Supplier credit note",
+      "choose": "Choose credit note",
+      "none": "Record the credit note on the supplier first.",
+      "expected": "Expected for {{quantity}}: {{amount}}",
+      "amountNamed": "Credited net: {{item}}",
+      "difference": "Difference: {{amount}}",
+      "differenceReason": "Reason for difference"
+    },
+    "problems": {
+      "quantity": "Enter a valid quantity.",
+      "reason": "Enter a reason.",
+      "difference": "Enter the reason for the difference.",
+      "email": "Enter the recipient email.",
+      "reference": "Enter the portal reference.",
+      "note": "Choose a credit note.",
+      "amount": "Enter a valid amount.",
+      "vendor": "Choose a supplier.",
+      "part": "Choose or describe the part.",
+      "days": "Enter whole days.",
+      "percent": "Enter a deduction from 0 to 100."
+    },
+    "rules": {
+      "title": "Return terms",
+      "hintLabel": "About return terms",
+      "ruleInfo": "A brand rule wins over the rule for all brands. The window counts from goods receipt.",
+      "add": "Add term",
+      "edit": "Edit term",
+      "remove": "Remove term",
+      "brand": "Brand",
+      "allBrands": "All brands",
+      "days": "Return window in days",
+      "percent": "Usual deduction in %",
+      "daysValue_one": "{{count}} day",
+      "daysValue_other": "{{count}} days",
+      "empty": "No terms recorded."
+    },
+    "receive": {
+      "complain": "Report a problem",
+      "complainNamed": "Report a problem: {{item}}",
+      "quantityNamed": "Affected quantity: {{item}}",
+      "reasonNamed": "Reason: {{item}}",
+      "removeNamed": "Remove report: {{item}}",
+      "keepOpen": "Keep open for redelivery",
+      "quantityError": "At most the delivered quantity.",
+      "partNumber": "Part number",
+      "partNumberNamed": "Part number {{number}}",
+      "partText": "Description",
+      "descriptionNamed": "Description {{number}}",
+      "wrongQuantityNamed": "Quantity {{number}}",
+      "removeWrong": "Remove wrong part {{number}}",
+      "addWrong": "Add wrong part"
     }
   }
 }

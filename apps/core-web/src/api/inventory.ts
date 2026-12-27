@@ -50,7 +50,7 @@ export function isInventoryCursorSort(sortField?: string): boolean {
 
 export const inventoryKeys = {
     all: ['inventory'] as const,
-    list: (params: { page?: number; pageSize?: number; search?: string; brand?: string; vendorId?: string; notVendorId?: string; location?: string; includeInactive?: 'true'; sortField?: string; sortDirection?: 'asc' | 'desc' }) => [...inventoryKeys.all, 'list', params] as const,
+    list: (params: { page?: number; pageSize?: number; search?: string; brand?: string; vendorId?: string; notVendorId?: string; location?: string; includeInactive?: 'true'; withSuccessors?: 'true'; sortField?: string; sortDirection?: 'asc' | 'desc' }) => [...inventoryKeys.all, 'list', params] as const,
     cursorList: (params: InventoryCursorParams) => [...inventoryKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InventoryCursorFilters) => [...inventoryKeys.all, 'capped-count', filters] as const,
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
@@ -108,6 +108,8 @@ export function useInventory(
         includeInactive?: 'true'
         /** Only parts below their minimum stock (AUT-3142). */
         belowMin?: 'true'
+        /** Adds `successor_item` to superseded parts (AUT-3369). */
+        withSuccessors?: 'true'
         sortField?: string
         sortDirection?: 'asc' | 'desc'
     } = {},
@@ -132,6 +134,7 @@ export function useInventory(
                 location: params.location,
                 includeInactive: params.includeInactive,
                 belowMin: params.belowMin,
+                withSuccessors: params.withSuccessors,
                 sortField: params.sortField,
                 sortDirection: params.sortDirection,
             }

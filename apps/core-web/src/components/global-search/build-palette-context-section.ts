@@ -41,6 +41,7 @@ import type { CustomerRowActionContext } from '@/features/actions/customer-row-a
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import { createCustomerGdprActions } from '@/features/actions/customer-gdpr-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
+import { createSalesOrderPrintActions } from '@/features/actions/sales-order-print-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import {
   createPurchaseOrderDetailActions,
@@ -506,7 +507,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
   const customerActions = createCustomerPageActions(input.translations.customers)
-  const { salesOrder, startService, addVehicle, privacy, grant, revoke, merge } = customerActions
+  const { salesOrder, freeInvoice, startService, addVehicle, privacy, grant, revoke, merge } = customerActions
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -540,6 +541,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
     [
       ...createCustomerRowActions(input.translations.customers),
       salesOrder,
+      freeInvoice,
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
       privacy,
@@ -657,7 +659,7 @@ function salesOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   const salesOrder = input.records.salesOrder
   if (!salesOrder) return []
   return buildSalesOrderPaletteContextActions(
-    createSalesOrderRowActions(input.translations.sales),
+    [...createSalesOrderRowActions(input.translations.sales), ...createSalesOrderPrintActions(input.translations.sales)],
     input.access,
     salesOrder,
     input.runContexts.salesOrder,

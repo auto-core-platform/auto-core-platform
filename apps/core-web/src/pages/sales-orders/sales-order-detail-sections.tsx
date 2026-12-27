@@ -74,7 +74,7 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
   const { t } = useTranslation('sales')
 
   return (
-    <Card>
+    <Card data-slot="customer">
       <CardHeader className="px-4 pb-1 pt-3">
         <CardTitle className="text-sm font-semibold">{t('orders.detail.customer')}</CardTitle>
       </CardHeader>
