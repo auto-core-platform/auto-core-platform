@@ -401,17 +401,23 @@ async function partiesFate(
   });
   const holder = vehicle?.customer_id ?? null;
   if (holder !== null) return holder === customerId ? 'stay' : 'end';
-  const replaces =
-    ctx.leavingStock || isDealerStock(vehicle) || hadHolder(timeline);
-  return replaces ? 'end' : 'carry';
+  return replacesSomeone(ctx, vehicle, timeline) ? 'end' : 'carry';
 }
 
-/** Whether the car ever had a holder, the ones removed since included. */
-function hadHolder(timeline: readonly VehicleParty[]): boolean {
-  return timeline.some(
-    (row) =>
-      row.role === VehiclePartyRole.OWNER ||
-      row.role === VehiclePartyRole.PREVIOUS_OWNER,
+/** A car without a holder still replaces one when it is stock, or had a holder who was removed since. */
+function replacesSomeone(
+  ctx: PartyWriteContext,
+  vehicle: Parameters<typeof isDealerStock>[0],
+  timeline: readonly VehicleParty[],
+): boolean {
+  return (
+    ctx.leavingStock === true ||
+    isDealerStock(vehicle) ||
+    timeline.some(
+      (row) =>
+        row.role === VehiclePartyRole.OWNER ||
+        row.role === VehiclePartyRole.PREVIOUS_OWNER,
+    )
   );
 }
 
