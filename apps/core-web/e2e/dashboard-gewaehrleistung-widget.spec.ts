@@ -4,6 +4,7 @@ import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
 import { createMockListResponse } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors, type ExpectedApiError } from './utils/track-errors'
+import { mockSetupDone } from './utils/tenant-setup-mock'
 
 /** AUT-2859: the warranty-due list widget shows day and vehicle, never a raw timestamp. API calls are mocked. */
 
@@ -15,6 +16,7 @@ const dueRow = (index: number, plate: string | null) => {
 }
 
 async function openDashboard(page: Page, answer: { status: number; rows: unknown[] }, expected?: ExpectedApiError) {
+  await mockSetupDone(page)
   const errors = trackErrors(page, expected)
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await mockScopeContextHandshake(page)

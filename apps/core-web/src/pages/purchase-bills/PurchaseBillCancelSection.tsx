@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
@@ -20,14 +20,6 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createPurchaseInvoiceCancelActions } from '@/features/actions/purchase-invoice-cancel-actions'
 import { getErrorBody, getErrorCode, getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
-import { formatDateTime } from '@/lib/format'
-
-type CancelUser = PurchaseInvoice['cancelled_by_user']
-
-function userName(user: CancelUser | undefined): string {
-    if (!user) return ''
-    return [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
-}
 
 /** First calendar day after the lock date (YYYY-MM-DD), e.g. 2026-11-30 -> 2026-12-01. */
 function nextOpenDayAfter(lockDay: string): string {
@@ -229,54 +221,5 @@ export function PurchaseBillCancelControls({ invoice }: { invoice: PurchaseInvoi
             />
             <CancelBillDialog key={dialogOpen ? 'open' : 'closed'} invoiceId={invoice.id} open={dialogOpen} onClose={() => setDialogOpen(false)} />
         </>
-    )
-}
-
-/** History entry of a cancelled bill (who, when, why) and links to counter-entries (AUT-2878). */
-export function PurchaseBillCancelledNotice({ invoice }: { invoice: PurchaseInvoice }) {
-    const { t } = useTranslation('finance')
-    const reverses = invoice.reverses_invoice
-    const reversals = invoice.reversals ?? []
-    const isCancelled = invoice.status === 'CANCELLED' && Boolean(invoice.cancelled_at)
-    if (!isCancelled && !reverses && reversals.length === 0) return null
-
-    return (
-        <section className="bg-card rounded-lg border p-6 space-y-2" aria-labelledby="purchase-cancel-heading" data-testid="purchase-bill-cancelled">
-            <h2 id="purchase-cancel-heading" className="text-lg font-semibold">
-                {t('purchaseBills.cancel.history')}
-            </h2>
-            {isCancelled && invoice.cancelled_at && (
-                <>
-                    <p className="text-sm">
-                        {t(invoice.invoice_number ? 'purchaseBills.cancel.cancelledBy' : 'purchaseBills.differences.returnedBy', {
-                            user: userName(invoice.cancelled_by_user) || t('placeholders.missing', { ns: 'common' }),
-                            date: formatDateTime(invoice.cancelled_at),
-                        })}
-                    </p>
-                    <p className="text-sm text-muted-foreground">{invoice.cancel_reason}</p>
-                </>
-            )}
-            {reverses && (
-                <p className="text-sm">
-                    <Link to={`/purchase-bills/${reverses.id}`} className="underline underline-offset-4 hover:text-primary">
-                        {t('purchaseBills.counterEntry.reversesNotice', {
-                            number: reverses.invoice_number || reverses.vendor_invoice_number,
-                        })}
-                    </Link>
-                    {invoice.cancel_reason && (
-                        <span className="block mt-1 text-muted-foreground">{invoice.cancel_reason}</span>
-                    )}
-                </p>
-            )}
-            {reversals.map((rev) => (
-                <p key={rev.id} className="text-sm">
-                    <Link to={`/purchase-bills/${rev.id}`} className="underline underline-offset-4 hover:text-primary">
-                        {t('purchaseBills.counterEntry.reversedByNotice', {
-                            number: rev.invoice_number || rev.vendor_invoice_number,
-                        })}
-                    </Link>
-                </p>
-            ))}
-        </section>
     )
 }

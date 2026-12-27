@@ -15,6 +15,7 @@ import { settledBoxes } from './utils/settled-boxes'
 import { cancelledByNavigation } from './utils/cancelled-by-navigation'
 import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
 import { NO_VENDOR_CREDITS } from './utils/vendor-credit-mock'
+import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock'
 
 /**
  * AUT-1260: a first-time user sees role defaults with real numbers; each links to the filtered order list; the empty
@@ -203,6 +204,8 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
 
 /** Every other dashboard card answers with an empty, valid result (the cards are not under test here). */
 async function mockDashboardRest(page: Page) {
+  // The setup checklist is not under test: nothing left to do, so it stays away.
+  await routeSetupStatus(page, mockSetupStatus(SETUP_STEP_IDS))
   // Strg+K also asks the server for the typed word, shortly after the last key.
   await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => route.fulfill({ contentType: 'application/x-ndjson', body: '' }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>

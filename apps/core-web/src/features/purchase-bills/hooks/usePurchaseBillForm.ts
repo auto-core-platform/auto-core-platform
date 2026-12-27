@@ -28,7 +28,7 @@ import {
   buildInvoiceItems,
   hasMissingUnitCost,
   hasUnreadableAmount,
-  isUnreadableAmount,
+  isUnreadableUnitCost,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   billTotals,
@@ -55,13 +55,18 @@ import { usePresetReceipt } from './usePresetReceipt'
 import { useVendorTermsLoader, type LoadVendorTerms } from './useVendorTermsLoader'
 import { useBillDueDate } from './useBillDueDate'
 
+/** What follows the submit: open the post dialog of the new draft, or start the next bill (AUT-3261). */
+export type PurchaseBillAfterSubmit = 'post' | 'next'
+
 export type PurchaseBillFormProps = {
   initialData?: PurchaseInvoice
   /** Vendor preselected on a new bill (e.g. from the vendor detail page). */
   initialVendorId?: string
   /** Purchase order whose open receipts are preselected on a new bill. */
   initialReceiptId?: string
-  onSuccess: (invoice: PurchaseInvoice) => void
+  /** Invoice date of a new bill, carried over by "post and next" (AUT-3261). */
+  initialInvoiceDate?: string
+  onSuccess: (invoice: PurchaseInvoice, after?: PurchaseBillAfterSubmit) => void
   onCancel: () => void
   /** AUT-3259: mounts the form again with the stored bill after a save conflict. */
   onReload?: () => void
@@ -258,7 +263,7 @@ export function removeReceiptLines(
 
 /** Merging a part again only fills a missing cost, together with the field text; unreadable text stays to be corrected. */
 function stagedCostUpdates(line: BillLine, stagedCost: number): Partial<BillLine> {
-  if (line.unitCost > 0 || isUnreadableAmount(line.unitCostText)) return {}
+  if (line.unitCost > 0 || isUnreadableUnitCost(line.unitCostText)) return {}
   return { unitCost: stagedCost, unitCostText: undefined }
 }
 
@@ -802,11 +807,11 @@ export function useBillPaymentTerms(params: {
   return { ...due, skonto: billFormSkonto(params.savedSkonto, params, params.vendor, params.grossTotal) }
 }
 
-function initialBillFields(initialData: PurchaseInvoice | undefined, initialVendorId?: string) {
+function initialBillFields(initialData: PurchaseInvoice | undefined, initialVendorId?: string, initialInvoiceDate?: string) {
   const fields = {
     vendorId: resolveInitialVendorId(initialData?.vendor_id, initialVendorId),
     vendorInvoiceNumber: initialData?.vendor_invoice_number ?? '',
-    invoiceDate: formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
+    invoiceDate: formatDateField(initialData?.invoice_date, () => initialInvoiceDate ?? format(new Date(), 'yyyy-MM-dd')),
     documentTotal: formatDocumentTotalInput(initialData?.document_total),
     // Frozen with invoice date and supplier: a refetch after a save must not turn the due date into a typed one.
     savedVendorId: initialData?.vendor_id ?? '',
@@ -919,7 +924,7 @@ type SubmitParams = {
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
   hasConflict: () => boolean
   clearPendingSave: () => void
-  onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
+  onSuccess: PurchaseBillFormProps['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
 }
 
@@ -932,7 +937,9 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   const { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation } = params.mutations
   const similarBill = useSimilarBillConfirm({ ...params.fields, lines: params.lines })
 
-  const handleCreateDraft = () =>
+  const successThen = (after?: PurchaseBillAfterSubmit) => (invoice: PurchaseInvoice) => params.onSuccess(invoice, after)
+
+  const handleCreateDraft = (after?: 'post') =>
     executeCreatePurchaseBillDraft({
       ...params.fields,
       onInvalid: params.onInvalid,
@@ -940,7 +947,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       loadVendorTerms: params.loadVendorTerms,
       createMutation,
       documentFile: params.documentFile,
-      onSuccess: params.onSuccess,
+      onSuccess: successThen(after),
       setIsCreating,
       confirmSimilar: similarBill.confirm,
     })
@@ -959,7 +966,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
     })
   }
 
-  const handlePost = (differences?: DifferenceChoice[]) => {
+  const handlePost = (differences?: DifferenceChoice[], after?: 'next') => {
     if (!params.isEdit || !params.initialId || isPosting) return
     return executePostPurchaseBill({
       ...params.fields,
@@ -973,7 +980,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       postMutation,
       flush: params.flush,
       clearPendingSave: params.clearPendingSave,
-      onSuccess: params.onSuccess,
+      onSuccess: successThen(after),
       setIsPosting,
       onInvalid: params.onInvalid,
     })
@@ -998,10 +1005,10 @@ function useBillTotals(serverInvoice: PurchaseInvoice | undefined, lines: BillLi
   return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
 }
 
-export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
+export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, initialInvoiceDate, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
-  const [initial] = useState(() => initialBillFields(initialData, initialVendorId))
+  const [initial] = useState(() => initialBillFields(initialData, initialVendorId, initialInvoiceDate))
   const [vendorId, setVendorId] = useState(initial.vendorId)
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(initial.vendorInvoiceNumber)
   const [documentTotal, setDocumentTotal] = useState(initial.documentTotal)

@@ -1,11 +1,12 @@
 import type { CreateInventoryItemInput } from '@/api/inventory'
+import { hasTooManyPriceDecimals, storedUnitPriceText } from '@/lib/unit-price'
 import { getBadRequestFields } from '@/api/api-error'
 import { getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { eanConflictOf, type EanConflict } from '@/components/inventory/item-numbers'
 
 export type AddItemField = 'sku' | 'name' | 'cost_price' | 'retail_price'
 /** Error kinds shown at a field; the dialog maps them to its copy. */
-export type AddItemFieldError = 'required' | 'priceMin' | 'skuTaken' | 'invalid'
+export type AddItemFieldError = 'required' | 'priceMin' | 'tooPrecise' | 'skuTaken' | 'invalid'
 export type AddItemFieldErrors = Partial<Record<AddItemField, AddItemFieldError>>
 
 /** A refused create handed back to the dialog: what was entered and what the server objected to. */
@@ -29,10 +30,16 @@ export function validateAddItem(raw: { sku: string; name: string; cost_price: st
     const value = Number(text)
     if (!text || !Number.isFinite(value)) errors[field] = 'required'
     else if (value < 0) errors[field] = 'priceMin'
+    else if (field === 'cost_price' && hasTooManyPriceDecimals(storedUnitPriceText(text))) errors[field] = 'tooPrecise'
     else prices[field] = value
   }
   if (Object.keys(errors).length > 0) return { errors }
   return { errors, input: { sku, name, cost_price: prices.cost_price, retail_price: prices.retail_price } }
+}
+
+/** The shown errors: a purchase price with too many decimals is marked while typing (AUT-3264). */
+export function liveAddItemErrors(errors: AddItemFieldErrors, costText: string): AddItemFieldErrors {
+  return hasTooManyPriceDecimals(storedUnitPriceText(costText)) ? { ...errors, cost_price: 'tooPrecise' } : errors
 }
 
 /** Maps a refused create onto fields: a 400 names its fields, a 409 means the SKU exists. */

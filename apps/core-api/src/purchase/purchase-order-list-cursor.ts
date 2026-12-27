@@ -97,18 +97,14 @@ export function purchaseOrderListFilterContext(
 }
 
 /**
- * Same visibility as the offset list: tenant and active site; `open` is the not yet completed orders. The search is
- * not a column filter and is applied on top (`purchase-order-search-list.ts`).
+ * Status condition of the list, shared by the offset pages and the cursor blocks (AUT-3295): the sort never changes
+ * what matches. `open` is the not yet completed orders. Tenant and site are added by the caller, and so is the
+ * search, which is not a column filter (AUT-3296, `purchase-order-search-list.ts`).
  */
-export function buildPurchaseOrderCursorWhere(
-  tenantId: string,
-  siteId: string,
+export function purchaseOrderFilterWhere(
   query: PurchaseOrderListFilters,
 ): Prisma.PurchaseOrderWhereInput {
-  const where: Prisma.PurchaseOrderWhereInput = {
-    tenant_id: tenantId,
-    site_id: siteId,
-  };
+  const where: Prisma.PurchaseOrderWhereInput = {};
   if (query.status === PURCHASE_ORDER_OVERDUE_FILTER) {
     Object.assign(where, purchaseOrderOverdueWhere());
   } else if (query.status === 'open') {
@@ -127,4 +123,17 @@ export function buildPurchaseOrderCursorWhere(
     where.status = query.status as PurchaseOrderStatus;
   }
   return where;
+}
+
+/** Same visibility as the offset list: tenant and active site. */
+export function buildPurchaseOrderCursorWhere(
+  tenantId: string,
+  siteId: string,
+  query: PurchaseOrderListFilters,
+): Prisma.PurchaseOrderWhereInput {
+  return {
+    tenant_id: tenantId,
+    site_id: siteId,
+    ...purchaseOrderFilterWhere(query),
+  };
 }

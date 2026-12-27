@@ -7,6 +7,7 @@ import {
   CashReceiptEventKind,
   RegisterOutageKind,
   type CashMovement,
+  type LegalEntityCountry,
 } from '@prisma/client';
 import QRCode from 'qrcode';
 import { SideEffectGuard } from '../../dry-run/side-effect-guard.js';
@@ -17,6 +18,8 @@ import { readNotificationDeliveryConfig } from '../../notifications/notification
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { lockSites } from '../../site/document-retarget.helpers.js';
+import { buildAtReceiptDocument } from '../austria/at-receipt.document.js';
+import type { AtSignedReceipt } from '../austria/at-sign-body.js';
 import { CashActorService } from '../cash-actor.service.js';
 import type {
   OfferRegisterReceiptDto,
@@ -28,13 +31,26 @@ import type {
 } from './receipt-snapshot.js';
 import { RegisterContextService } from './register-context.service.js';
 import { RegisterPaymentService } from './register-payment.service.js';
-import { hasReceipt } from './register-payment.view.js';
+import {
+  AT_SIGNATURE_FAILED_TEXT,
+  hasReceipt,
+} from './register-payment.view.js';
 import { buildRegisterReceiptDocument } from './register-receipt.document.js';
 
 const SEND_TIMEOUT_MS = 15_000;
 
 function refuse(code: string, message: string) {
   return new UnprocessableEntityException({ code, message });
+}
+
+function qrPng(data: string | null | undefined): Promise<Buffer> | null {
+  return data
+    ? QRCode.toBuffer(data, {
+        width: 400,
+        margin: 1,
+        errorCorrectionLevel: 'M',
+      })
+    : null;
 }
 
 /** AUT-4489: print (again: "Kopie"), electronic offer and "printer not working". */
@@ -149,33 +165,44 @@ export class RegisterReceiptService {
   private async render(
     context: {
       movement: CashMovement;
-      register: { name: string };
+      register: { name: string; country: LegalEntityCountry };
       tenantId: string;
     },
     format: 'THERMAL' | 'A4',
     copy: boolean,
   ): Promise<Buffer> {
-    const { movement } = context;
+    const { movement, tenantId } = context;
+    const snapshot = movement.request_body as ReceiptSnapshot;
+    const endedAt = movement.ended_at ?? movement.started_at;
+    const receipt = {
+      number: movement.number,
+      snapshot,
+      endedAt,
+      copy,
+      format,
+    };
+    if (context.register.country === 'AT') {
+      const signed = movement.response_body as AtSignedReceipt | null;
+      return this.typst.render({
+        tenantId,
+        ...buildAtReceiptDocument(tenantId, {
+          ...receipt,
+          signed,
+          qrCode: await qrPng(
+            signed ? signed.qr_code_data : AT_SIGNATURE_FAILED_TEXT,
+          ),
+        }),
+      });
+    }
     const tse = movement.response_body as StoredTseTransaction | null;
-    const qrCode = tse?.qrCodeData
-      ? await QRCode.toBuffer(tse.qrCodeData, {
-          width: 400,
-          margin: 1,
-          errorCorrectionLevel: 'M',
-        })
-      : null;
     return this.typst.render({
-      tenantId: context.tenantId,
-      ...buildRegisterReceiptDocument(context.tenantId, {
-        number: movement.number,
+      tenantId,
+      ...buildRegisterReceiptDocument(tenantId, {
+        ...receipt,
         registerName: context.register.name,
-        snapshot: movement.request_body as ReceiptSnapshot,
         tse,
         startedAt: movement.started_at,
-        endedAt: movement.ended_at ?? movement.started_at,
-        copy,
-        format,
-        qrCode,
+        qrCode: await qrPng(tse?.qrCodeData),
       }),
     });
   }
@@ -241,7 +268,7 @@ export class RegisterReceiptService {
   /** To the billed customer's address only, with the A4 receipt attached. */
   private async email(context: {
     movement: CashMovement;
-    register: { name: string };
+    register: { name: string; country: LegalEntityCountry };
     tenantId: string;
   }) {
     const line = await this.prisma.cashMovementLine.findFirst({

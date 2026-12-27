@@ -168,22 +168,21 @@ export function MechanicTaskDetailView({
         mediaSlot={
           capabilities.isDone ? null : (
             <MediaSection
-          attachments={mediaUpload.attachments}
+          tiles={mediaUpload.tiles}
+          locked={submitFinding.submitFindingPending || mediaUpload.removing}
+          loadFailed={mediaUpload.loadFailed}
+          onReload={mediaUpload.reloadMedia}
+          onRemove={(key) => void mediaUpload.removeMedia(key)}
+          onRetry={mediaUpload.retryUpload}
           attachedCount={mediaUpload.attachedMediaIds.length}
           sentCount={mediaUpload.sentCount}
           waitingCount={mediaUpload.waitingCount}
           uploadState={mediaUpload.uploadState}
           fileInputRef={mediaUpload.fileInputRef}
           photoInputRef={mediaUpload.photoInputRef}
-          onPickFile={() => {
-            mediaUpload.setUploadState("idle");
-            mediaUpload.fileInputRef.current?.click();
-          }}
-          onPickPhoto={() => {
-            mediaUpload.setUploadState("idle");
-            mediaUpload.photoInputRef.current?.click();
-          }}
-          onFileSelected={(file) => void mediaUpload.handleFileSelected(file)}
+          onPickFile={() => mediaUpload.fileInputRef.current?.click()}
+          onPickPhoto={() => mediaUpload.photoInputRef.current?.click()}
+          onFilesSelected={(files) => void mediaUpload.handleFilesSelected(files)}
         />
           )
         }
@@ -202,6 +201,7 @@ export function MechanicTaskDetailView({
         onDiscardVoiceDraft={voiceNote.handleDiscardVoiceDraft}
         finding={{
           canSubmit: submitFinding.canSubmitFinding,
+          blockedReason: submitFinding.blockedReason,
           pending: submitFinding.submitFindingPending,
           sent: submitFinding.sentFinding,
           onSubmit: () => void submitFinding.submitFinding(),

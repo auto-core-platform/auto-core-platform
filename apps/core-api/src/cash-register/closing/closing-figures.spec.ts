@@ -60,6 +60,19 @@ describe('closingTotals', () => {
     });
   });
 
+  it('A16: WHEN an Austrian receipt still waits for signing THEN the closing counts it as unsigned', () => {
+    const totals = closingTotals(
+      [
+        movement('120.00', {
+          signing_state: CashMovementState.UNSIGNED_REPLAY_PENDING,
+        }),
+      ],
+      new Map(),
+    );
+
+    expect(totals).toMatchObject({ cash: '120.00', unsignedCount: 1 });
+  });
+
   it('WHEN a payment kind of a closed day was corrected THEN the terminal total ignores it', () => {
     const card = terminalExpected([
       movement('80.00', { kind: 'CARD' }),

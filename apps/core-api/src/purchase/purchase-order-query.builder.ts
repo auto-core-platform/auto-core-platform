@@ -1,27 +1,25 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   QueryBuilder,
-  type FilterParam,
   type QueryParams,
 } from '../common/utils/query-builder.js';
 import type { Prisma } from '@prisma/client';
 import type { FindPurchaseOrdersQueryDto } from './dto/find-purchase-orders-query.dto.js';
 import type { PaginatedPurchaseOrderResult } from './purchase.service.js';
-import {
-  PURCHASE_ORDER_OVERDUE_FILTER,
-  purchaseOrderOverdueWhere,
-} from './purchase-order-list-cursor.js';
+import { purchaseOrderFilterWhere } from './purchase-order-list-cursor.js';
 
+/** Columns the database can order by. */
 const SORT_WHITELIST = [
   'order_number',
   'status',
   'vendor.name',
   'createdAt',
-  'created_at',
-  'expected_date',
   'expected_delivery_date',
 ] as const;
 
 const TOTAL_SORT_FIELD = 'total_amount';
+
+const SORT_FIELDS = new Set<string>([...SORT_WHITELIST, TOTAL_SORT_FIELD]);
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 50;
@@ -38,11 +36,10 @@ export interface PurchaseOrderPaginatedResponse {
 
 export class PurchaseOrderQueryBuilder {
   static usesAdvancedQuery(query: FindPurchaseOrdersQueryDto): boolean {
-    // OVERDUE is a derived filter the legacy (status-only) list path cannot express.
-    return (
-      query.status === PURCHASE_ORDER_OVERDUE_FILTER ||
-      Object.keys(this.toQueryParams(query)).length > 0
-    );
+    // The legacy (status-only) list path knows `open` and `all`; every other status, OVERDUE included, needs this one.
+    const hasOtherStatus =
+      !!query.status && query.status !== 'open' && query.status !== 'all';
+    return hasOtherStatus || Object.keys(this.toQueryParams(query)).length > 0;
   }
 
   /** `total_amount` is computed from the lines: the offset list sorts it in memory (see `executeFindAllPurchaseOrdersByTotal`). */
@@ -58,15 +55,17 @@ export class PurchaseOrderQueryBuilder {
   static toPrismaQuery(
     query: FindPurchaseOrdersQueryDto,
   ): Prisma.PurchaseOrderFindManyArgs {
-    const queryParams = this.toQueryParams(query);
-    const prismaQuery = QueryBuilder.buildPrismaQuery(queryParams, [
-      ...SORT_WHITELIST,
-    ]);
-    if (query.status !== PURCHASE_ORDER_OVERDUE_FILTER) return prismaQuery;
-    return {
-      ...prismaQuery,
-      where: { AND: [prismaQuery.where ?? {}, purchaseOrderOverdueWhere()] },
-    };
+    if (query.sortField && !SORT_FIELDS.has(query.sortField)) {
+      throw new BadRequestException({
+        code: 'LIST_SORT_UNSUPPORTED',
+        message: 'This list cannot be sorted by this field.',
+      });
+    }
+    const { orderBy, skip, take } = QueryBuilder.buildPrismaQuery(
+      this.toQueryParams(query),
+      [...SORT_WHITELIST],
+    );
+    return { where: purchaseOrderFilterWhere(query), orderBy, skip, take };
   }
 
   static toPaginatedResponse(
@@ -124,26 +123,6 @@ export class PurchaseOrderQueryBuilder {
         },
       ];
     }
-    const statusFilter = this.toStatusFilter(query.status);
-    if (statusFilter) {
-      queryParams.filters = [statusFilter];
-    }
-
     return queryParams;
-  }
-
-  /** `open`, `all` and the derived `OVERDUE` are not a plain status equals; `in_transit` is sent or partial. */
-  private static toStatusFilter(status?: string): FilterParam | undefined {
-    if (status === 'in_transit') {
-      return { field: 'status', operator: 'in', value: ['SENT', 'PARTIAL'] };
-    }
-    const isConcrete =
-      status &&
-      status !== 'open' &&
-      status !== 'all' &&
-      status !== PURCHASE_ORDER_OVERDUE_FILTER;
-    return isConcrete
-      ? { field: 'status', operator: 'equals', value: status }
-      : undefined;
   }
 }

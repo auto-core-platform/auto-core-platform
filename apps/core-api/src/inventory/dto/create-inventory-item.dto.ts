@@ -25,6 +25,7 @@ import {
   CATALOG_ITEM_SKU_MAX_LENGTH,
 } from './inventory-item-text.js';
 import { InventoryPrice } from './inventory-price.js';
+import { UNIT_PRICE_DECIMALS } from '../../common/utils/unit-price.js';
 import { StockLevelQuantity } from './stock-level-quantity.js';
 import {
   CATALOG_ITEM_EAN_MAX_LENGTH,
@@ -55,7 +56,7 @@ export class CreateInventoryItemDto {
   )
   name!: string;
 
-  @InventoryPrice()
+  @InventoryPrice(UNIT_PRICE_DECIMALS)
   cost_price!: number;
 
   @InventoryPrice()

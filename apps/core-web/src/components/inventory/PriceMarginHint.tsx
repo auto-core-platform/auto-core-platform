@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { formatPercent } from '@/lib/format'
 import { parseEuroInput } from '@/lib/euro-input'
+import { parseUnitPrice } from '@/lib/unit-price'
 
 export type PriceMargin = { markup: number; margin: number | null; belowCost: boolean }
 
@@ -16,7 +17,7 @@ export function marginOf(cost: number, retail: number): PriceMargin | null {
 
 /** `marginOf` for typed amounts; null while cost or retail is empty or unreadable. */
 export function priceMargin(costText: string, retailText: string): PriceMargin | null {
-  const cost = parseEuroInput(costText)
+  const cost = parseUnitPrice(costText)
   const retail = parseEuroInput(retailText)
   return cost === null || retail === null ? null : marginOf(cost, retail)
 }

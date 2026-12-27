@@ -845,6 +845,7 @@
           "ITEM_REMOVED": "Line removed",
           "QUANTITY_CHANGED": "Quantity changed",
           "PRICE_CHANGED": "Unit cost changed",
+          "DELIVERY_PRICE_CHANGED": "Delivery price differs",
           "GOODS_RECEIVED": "Goods received",
           "GOODS_RECEIPT_REVERSED": "Goods receipt reversed",
           "ORDER_CANCELLED": "Order cancelled",
@@ -890,7 +891,7 @@
       "invoices": "Purchase bills",
       "deleteItem": "Delete item",
       "editCost": "Edit unit cost",
-      "costLockedReceived": "Locked after goods receipt",
+      "costLockedReceived": "New price: enter at goods receipt",
       "lineActionsHeader": "Line actions",
       "editOrder": "Edit order",
       "editOrderConfirm": {
@@ -935,6 +936,9 @@
         "noTote": "→ Free job tote, else stock",
         "receiveAll": "Receive all",
         "quantityLabel": "Received quantity {{item}}",
+        "price": "Net cost",
+        "priceLabel": "Unit cost {{item}}",
+        "priceCheck": "Check the price",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
         "quantityCheck": "Check the quantity",
@@ -1144,6 +1148,15 @@
     "locked": "This day is locked"
   },
   "purchaseBills": {
+    "history": {
+      "title": "History",
+      "created": "Created on {{date}} by {{user}}",
+      "posted": "Posted on {{date}} by {{user}}",
+      "paid": "Paid {{amount}} on {{date}} by {{user}}",
+      "offset": "Credit {{amount}} offset on {{date}} by {{user}}",
+      "paymentCancelled": "Payment {{amount}} cancelled on {{date}} by {{user}}",
+      "difference": "Difference to document ({{document}}) confirmed: {{amount}}"
+    },
     "list": {
       "title": "Purchase bills",
       "subtitle": "Manage incoming vendor invoices and payment tracking",
@@ -1312,7 +1325,9 @@
         }
       },
       "receiptDeliveryNotes": "Delivery note {{numbers}}",
-      "receiptPriceEstimated": "Estimated price – enter the billed one"
+      "receiptPriceEstimated": "Estimated price – enter the billed one",
+      "createAndPost": "Create and post",
+      "postAndNext": "Post and next"
     },
     "payment": {
       "title": "Record payment",
@@ -1380,7 +1395,6 @@
       "copyAsDraft": "Copy as draft",
       "copied": "Draft created",
       "copyFailed": "Could not create the draft",
-      "history": "History",
       "cancelledBy": "Cancelled on {{date}} by {{user}}",
       "paidHintLabel": "Note on cancelling",
       "paidHint": "With payments: cancel the payments first, then the bill."
@@ -2563,7 +2577,7 @@
     "vendorLoadFailed": "Vendors not loaded",
     "order": "Order",
     "unitCostLabel": "Unit cost {{item}}",
-    "unitCostError": "0 to 99,999.99, max. 2 decimals",
+    "unitCostError": "0 to 99,999.99, max. 4 decimals",
     "reason": {
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",
@@ -3186,7 +3200,8 @@
       "printerReason": "What is wrong with the printer?",
       "reportPrinter": "Report defect",
       "done": "Done",
-      "printFailed": "The receipt could not be created."
+      "printFailed": "The receipt could not be created.",
+      "atFailed": "Signing device is down"
     },
     "list": {
       "title": "Register receipts",
@@ -3194,13 +3209,15 @@
       "correction": "Correction",
       "corrected": "Corrected",
       "unsigned": "TSE not available",
-      "pending": "Being signed"
+      "pending": "Being signed",
+      "waiting": "Waiting to be signed"
     },
     "correct": "Correct",
     "correctTitle": "Correct receipt no. {{number}}",
     "correctHint": "The whole receipt is booked back. The invoices are open again afterwards.",
     "reason": "Reason",
-    "confirmCorrect": "Book correction"
+    "confirmCorrect": "Book correction",
+    "atDown": "Signing device is down. You can take the payment; it is signed later."
   },
   "dunning": {
     "title": "Dunning",
@@ -3336,6 +3353,7 @@
       "oldPayout": "Pay out old invoice",
       "safeDeposit": "Safe to bank",
       "safeCount": "Count safe",
+      "zeroReceipt": "Zero receipt",
       "closing": "Close the day",
       "report": "Intermediate report"
     },
@@ -3354,6 +3372,7 @@
       "PRIVATE_DEPOSIT": "Private deposit",
       "PRIVATE_WITHDRAWAL": "Private withdrawal",
       "OTHER_INCOME": "Other money in",
+      "ZERO_RECEIPT": "Zero receipt",
       "DIFFERENCE": "Till difference"
     },
     "movement": {
@@ -3431,7 +3450,8 @@
       "unsigned": "No TSE signature",
       "receipt": "Print receipt",
       "voucher": "View voucher",
-      "card": "(card)"
+      "card": "(card)",
+      "waiting": "Waiting to be signed"
     },
     "approvals": {
       "title": "Waiting for a second person",
