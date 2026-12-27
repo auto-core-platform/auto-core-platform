@@ -474,6 +474,7 @@ export const ENTITY_ACTION_IDS = {
   salesOrderEditBillTo: 'salesOrder.editBillTo',
   salesOrderAdvanceStatus: 'salesOrder.advanceStatus',
   salesOrderCancel: 'salesOrder.cancel',
+  salesOrderReturn: 'salesOrder.return',
   invoiceBacklogCreateSales: 'invoiceBacklog.createSales',
   invoiceBacklogCreateWorkshop: 'invoiceBacklog.createWorkshop',
   invoiceBacklogRetry: 'invoiceBacklog.retry',
