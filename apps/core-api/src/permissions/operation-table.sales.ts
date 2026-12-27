@@ -1023,6 +1023,16 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerConsentController.getNewAddressConsent': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.confirmNewAddressConsent': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'CustomerAdvertisingBlockController.get': op(
     'customer.consent.read',
     BACK_OFFICE,

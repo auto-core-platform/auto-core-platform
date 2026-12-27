@@ -5674,6 +5674,86 @@
         ]
       }
     },
+    "/api/customers/{id}/new-address-consent": {
+      "get": {
+        "operationId": "CustomerConsentController_getNewAddressConsent",
+        "parameters": [
+          {
+            "name": "field",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "email",
+                "phone"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewAddressConsentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      },
+      "post": {
+        "operationId": "CustomerConsentController_confirmNewAddressConsent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmNewAddressConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmNewAddressConsentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
     "/api/customers/{id}/communication-preferences": {
       "get": {
         "operationId": "CustomerConsentController_getPreferences",
@@ -57718,6 +57798,86 @@
         "required": [
           "replayed",
           "refused"
+        ]
+      },
+      "NewAddressConsentPendingDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "company_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "company_name"
+        ]
+      },
+      "NewAddressConsentResponseDto": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "description": "Consents given for an earlier address that do not count for the present one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewAddressConsentPendingDto"
+            }
+          }
+        },
+        "required": [
+          "pending"
+        ]
+      },
+      "ConfirmNewAddressConsentDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "email",
+              "phone"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "description": "The address or number the customer agreed for."
+          }
+        },
+        "required": [
+          "field",
+          "address"
+        ]
+      },
+      "ConfirmNewAddressConsentResponseDto": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "recorded"
         ]
       },
       "ChannelPreferenceDto": {

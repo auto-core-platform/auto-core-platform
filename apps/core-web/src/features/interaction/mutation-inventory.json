@@ -605,6 +605,12 @@
       "serverConfirmedReason": "Consent grants are append-only legal records; the server takes wording and version from the published template and writes all of them or none."
     },
     {
+      "operationId": "customer.consent.confirm-new-address",
+      "owningHook": "useConfirmNewAddressConsent",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server carries the earlier grants over to the new address or number as append-only legal records, only for the companies and purposes it finds affected."
+    },
+    {
       "operationId": "vehicle.party.add",
       "owningHook": "useAddVehicleParty",
       "classification": "server-confirmed",
