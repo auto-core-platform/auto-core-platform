@@ -311,6 +311,7 @@
       "brand": "Brand",
       "cost_price": "Cost price (net)",
       "retail_price": "Retail price (net)",
+      "price_per": "Price per",
       "rrp": "RRP",
       "unit": "Unit"
     },

@@ -29,6 +29,8 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { parseEuroInput } from '@/lib/euro-input'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { FieldError } from '@/components/ui/field-error'
+import { hasTooManyPriceDecimals, parseUnitPrice } from '@/lib/unit-price'
 
 type EditInventoryItemDialogProps = {
   item: InventoryItemDetail
@@ -38,14 +40,14 @@ type EditInventoryItemDialogProps = {
 
 /** Cost and retail price as typed; a price is valid at 0 or more, comma or dot. Null marks the invalid one. */
 function checkPrices(costText: string, retailText: string): { cost: number | null; retail: number | null } {
-  const valid = (text: string) => {
-    const value = parseEuroInput(text)
+  const valid = (text: string, parse = parseEuroInput) => {
+    const value = parse(text)
     return value !== null && value >= 0 ? value : null
   }
-  return { cost: valid(costText), retail: valid(retailText) }
+  return { cost: valid(costText, parseUnitPrice), retail: valid(retailText) }
 }
 
-function PriceField({ id, name, label, value, invalid, onChange }: { id: string; name: string; label: string; value: string; invalid: boolean; onChange: (next: string) => void }) {
+function PriceField({ id, name, label, value, invalid, error = null, onChange }: { id: string; name: string; label: string; value: string; invalid: boolean; error?: string | null; onChange: (next: string) => void }) {
   return (
     <>
       <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>
@@ -58,8 +60,9 @@ function PriceField({ id, name, label, value, invalid, onChange }: { id: string;
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-required="true"
-        {...(invalid ? { 'aria-invalid': true, 'aria-describedby': 'edit-submit-reason' } : {})}
+        {...(invalid ? { 'aria-invalid': true, 'aria-describedby': error ? `${id}-error` : 'edit-submit-reason' } : {})}
       />
+      <FieldError id={`${id}-error`} message={error} />
     </>
   )
 }
@@ -105,6 +108,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
 }
 
 function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: () => void }) {
+  const { t: tCommon } = useTranslation('common')
   const { t } = useTranslation('inventory')
   const form = useEditItemForm(item)
   const { base, values, conflict, set } = form
@@ -142,6 +146,7 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
               label={t('dialogs.editItem.costPrice')}
               value={values.cost}
               invalid={prices.cost === null}
+              error={hasTooManyPriceDecimals(values.cost) ? tCommon('inputErrors.unitPriceDecimals') : null}
               onChange={(next) => set('cost', next)}
             />
           </div>

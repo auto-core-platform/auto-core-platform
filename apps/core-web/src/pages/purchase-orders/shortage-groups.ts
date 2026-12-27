@@ -1,7 +1,7 @@
 import type { PartsShortage } from '@/api/types'
-import { parseEuroInput } from '@/lib/euro-input'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n'
+import { parseUnitPrice, storedUnitPriceText } from '@/lib/unit-price'
 
 export type ShortageGroup = {
   /** Vehicle-make brand the requisition sheet is raised for; null when the make is not linked to a brand (still orderable). */
@@ -69,7 +69,7 @@ const MAX_UNIT_COST = 99999.99
 
 /** Parses a unit-cost input in German or English style ("1.234,50" = 1234.5); null when empty, malformed or outside 0–99999.99. */
 export function parseUnitCost(raw: string): number | null {
-  const value = parseEuroInput(raw)
+  const value = parseUnitPrice(raw)
   return value === null || value > MAX_UNIT_COST ? null : value
 }
 
@@ -112,7 +112,7 @@ export function lastUsedVendor(shortages: ProposalLine[], requiredBrandIds: numb
 /** AUT-2782: the vendor's last price for the part, else the article's cost price. */
 export function suggestedCost(shortage: Pick<PartsShortage, 'vendorCosts' | 'suggestedUnitCost'>, vendorId: string): string {
   const last = shortage.vendorCosts.find((cost) => cost.vendorId === vendorId)
-  return last?.unitCost ?? shortage.suggestedUnitCost ?? ''
+  return storedUnitPriceText(last?.unitCost ?? shortage.suggestedUnitCost ?? '')
 }
 
 export type VendorShortageGroup = {

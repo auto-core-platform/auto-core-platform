@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { describeAddItemFieldErrors, validateAddItem } from './add-item-form'
+import { describeAddItemFieldErrors, liveAddItemErrors, validateAddItem } from './add-item-form'
 
 const valid = { sku: ' A-1 ', name: ' Filter ', cost_price: '5', retail_price: '9.5' }
 
@@ -13,6 +13,14 @@ describe('validateAddItem', () => {
     const { errors, input } = validateAddItem({ sku: '', name: '   ', cost_price: '-5', retail_price: '' })
     expect(input).toBeUndefined()
     expect(errors).toEqual({ sku: 'required', name: 'required', cost_price: 'priceMin', retail_price: 'required' })
+  })
+
+  it('takes a purchase price with 4 decimals and marks 5 (AUT-3264)', () => {
+    expect(validateAddItem({ ...valid, cost_price: '0.034' }).input?.cost_price).toBe(0.034)
+    expect(validateAddItem({ ...valid, cost_price: '12.345' }).input?.cost_price).toBe(12.345)
+    expect(validateAddItem({ ...valid, cost_price: '0.03456' }).errors).toEqual({ cost_price: 'tooPrecise' })
+    expect(liveAddItemErrors({}, '0.03456')).toEqual({ cost_price: 'tooPrecise' })
+    expect(liveAddItemErrors({}, '12.345')).toEqual({})
   })
 
   it('accepts a price of zero', () => {

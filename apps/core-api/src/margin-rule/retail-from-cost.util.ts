@@ -1,4 +1,5 @@
 import { grossFromNet, netFromGross } from './vat-price.js';
+import { roundUnitPriceNumber } from '../common/utils/unit-price.js';
 
 export type MarginRounding = 'NONE' | 'ROUND_90' | 'ROUND_99' | 'WHOLE_EURO';
 
@@ -132,7 +133,7 @@ export interface RetailContext {
 }
 
 export interface RetailCalculation {
-  /** Cost used for matching and pricing, rounded to whole cents. */
+  /** Cost used for pricing, at unit price precision (4 decimals); rules match on whole cents. */
   cost: number | null;
   rule: MarginRuleItem | null;
   /** RRP: price taken from the supplier UVP; COST: cost plus markup; null: no price. */
@@ -221,9 +222,12 @@ export function calculateRetail(
   rules: MarginRuleItem[],
   context?: RetailContext,
 ): RetailCalculation {
-  // Costs are matched and priced at whole cents, like the price list import stores them.
-  const cost = roundCents(rawCost);
-  const rule = findMatchingMarginRule(cost, rules, context);
+  // Rule ranges are in cents; the price is built from the cost as stored (AUT-3264).
+  const cost =
+    typeof rawCost === 'number' && Number.isFinite(rawCost)
+      ? roundUnitPriceNumber(rawCost)
+      : rawCost;
+  const rule = findMatchingMarginRule(roundCents(cost), rules, context);
   const { taxRatePercent = 0, rrpIsNet = false } = context ?? {};
   const raw = rule
     ? rawPrices(cost, rrp, rule, taxRatePercent, rrpIsNet)

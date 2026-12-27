@@ -6,8 +6,8 @@ import type { PurchaseOrderItem } from "@/api/types";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/error-utils";
-import { parseEuroInput } from "@/lib/euro-input";
-import { formatCurrency } from "@/lib/utils";
+import { formatUnitPrice, hasTooManyPriceDecimals, parseUnitPrice } from "@/lib/unit-price";
+import { FieldError, fieldInvalidProps } from "@/components/ui/field-error";
 
 type UnitCostCellProps = {
   orderId: string;
@@ -32,6 +32,7 @@ function UnitCostValue({
   item,
   editable,
 }: UnitCostCellProps) {
+  const { t: tCommon } = useTranslation("common");
   const { t } = useTranslation("finance");
   const updateItem = useUpdatePOItem();
   const [draft, setDraft] = useState<string | null>(null);
@@ -46,7 +47,7 @@ function UnitCostValue({
   }, [isEditing]);
 
   const costMissing = item.unit_cost === null || item.unit_cost === undefined;
-  const label = costMissing ? t("purchaseOrders.detail.unitCostMissing") : formatCurrency(item.unit_cost);
+  const label = costMissing ? t("purchaseOrders.detail.unitCostMissing") : formatUnitPrice(item.unit_cost);
 
   const labelClass = costMissing ? "font-medium text-warning" : undefined;
 
@@ -70,8 +71,10 @@ function UnitCostValue({
 
   const commit = (fromBlur = false) => {
     if (settled.current || draft === null) return;
-    const value = parseEuroInput(draft);
+    const value = parseUnitPrice(draft);
     if (value === null || value < 0) {
+      // Too many decimals keep the field open with its error, so nothing is dropped unnoticed.
+      if (hasTooManyPriceDecimals(draft)) return;
       if (fromBlur) {
         close();
         return;
@@ -94,13 +97,17 @@ function UnitCostValue({
   };
 
   if (draft !== null) {
+    const errorId = `po-cost-error-${item.id}`;
+    const precisionError = hasTooManyPriceDecimals(draft) ? tCommon("inputErrors.unitPriceDecimals") : null;
     return (
+      <span className="inline-flex flex-col items-end gap-1">
       <Input
         ref={inputRef}
         inputMode="decimal"
         aria-label={t("purchaseOrders.detail.editCost")}
         value={draft}
-        aria-invalid={parseEuroInput(draft) === null || undefined}
+        {...fieldInvalidProps(errorId, precisionError)}
+        aria-invalid={parseUnitPrice(draft) === null || undefined}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => commit(true)}
         onKeyDown={(e) => {
@@ -109,6 +116,8 @@ function UnitCostValue({
         }}
         className="ml-auto h-11 w-28 text-right"
       />
+      <FieldError id={errorId} message={precisionError} />
+      </span>
     );
   }
 

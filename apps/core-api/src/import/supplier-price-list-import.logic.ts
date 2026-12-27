@@ -1,4 +1,4 @@
-import { ImportRowAction } from '@prisma/client';
+import { ImportRowAction, Prisma } from '@prisma/client';
 import { normalizeImportUnit } from './import-german-values.js';
 import { parseGermanNumber } from './number-parse.util.js';
 import {
@@ -44,6 +44,10 @@ import type {
   NormalizedSupplierPriceListRow,
   SupplierPriceListPreviewRow,
 } from './import.types.js';
+import {
+  fitsUnitPrice,
+  roundUnitPriceNumber,
+} from '../common/utils/unit-price.js';
 
 export type SupplierPriceListCatalogItem = {
   id: string;
@@ -180,6 +184,56 @@ function identifyPart(
   return match.kind === 'error' ? { issue: match.issue } : { brand, match };
 }
 
+/** The "price per" values a supplier list may use. */
+const PRICE_PER_VALUES: Record<string, number> = {
+  '': 1,
+  '1': 1,
+  '10': 10,
+  '100': 100,
+  '1000': 1000,
+  '1.000': 1000,
+};
+
+/**
+ * Cost of one piece: the listed price divided by "price per". A result with more than
+ * 4 decimals is an error, never rounded silently (AUT-3264).
+ */
+function readUnitCost(
+  rawCost: string,
+  rawPer: string,
+  issues: ImportRowIssue[],
+): number | null {
+  const listed = parseGermanNumber(rawCost);
+  if (listed === null || listed <= 0) {
+    issues.push({
+      code: IMPORT_ERROR_CODES.INVALID_COST_PRICE,
+      message: 'Gültiger Einkaufspreis ist erforderlich (muss positiv sein)',
+      field: 'cost_price',
+    });
+    return null;
+  }
+  const per = PRICE_PER_VALUES[rawPer];
+  if (per === undefined) {
+    issues.push({
+      code: IMPORT_ERROR_CODES.INVALID_PRICE_PER,
+      message: '"Preis je" muss 1, 10, 100 oder 1000 sein',
+      field: 'price_per',
+    });
+    return null;
+  }
+  const cost = new Prisma.Decimal(listed).div(per);
+  if (!fitsUnitPrice(cost)) {
+    issues.push({
+      code: IMPORT_ERROR_CODES.COST_PRICE_TOO_PRECISE,
+      message:
+        'Der Einkaufspreis je Stück darf höchstens 4 Nachkommastellen haben',
+      field: 'cost_price',
+    });
+    return null;
+  }
+  return cost.toNumber();
+}
+
 export function normalizeSupplierPriceListRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -223,15 +277,11 @@ export function normalizeSupplierPriceListRow(
     });
   }
 
-  const rawCost = cellValue(record, mapping, 'cost_price');
-  const cost = parseGermanNumber(rawCost);
-  if (cost === null || cost <= 0) {
-    issues.push({
-      code: IMPORT_ERROR_CODES.INVALID_COST_PRICE,
-      message: 'Gültiger Einkaufspreis ist erforderlich (muss positiv sein)',
-      field: 'cost_price',
-    });
-  }
+  const cost = readUnitCost(
+    cellValue(record, mapping, 'cost_price'),
+    cellValue(record, mapping, 'price_per'),
+    issues,
+  );
 
   const rawEan = cellValue(record, mapping, 'ean');
   const ean = rawEan.length > 0 ? rawEan : null;
@@ -397,7 +447,7 @@ export function planSupplierPriceListDryRunRow(
 
   const revenueGroupId = matchedItem?.revenue_group_id ?? null;
 
-  const newCost = Math.round(row.cost_price * 100) / 100;
+  const newCost = roundUnitPriceNumber(row.cost_price);
 
   const marginRules = context.marginRules ?? [];
   const rrp = rrpPrices(row.rrp, revenueGroupId, context, options);
@@ -447,7 +497,7 @@ export function planSupplierPriceListDryRunRow(
 
   const oldCost =
     matchedItem?.cost_price != null
-      ? Math.round(matchedItem.cost_price * 100) / 100
+      ? roundUnitPriceNumber(matchedItem.cost_price)
       : null;
   const oldRetail =
     matchedItem != null
@@ -496,7 +546,8 @@ export function planSupplierPriceListDryRunRow(
 
   if (matchedItem) {
     entityId = matchedItem.id;
-    const costChanged = oldCost == null || Math.abs(newCost - oldCost) >= 0.005;
+    const costChanged =
+      oldCost == null || Math.abs(newCost - oldCost) >= 0.00005;
     const retailChanged =
       oldRetail == null || Math.abs(newRetail - oldRetail) >= 0.005;
 

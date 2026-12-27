@@ -23,8 +23,16 @@ describe.each([
   ['create', CreateInventoryItemDto],
   ['update', UpdateInventoryItemDto],
 ])('inventory prices on %s (AUT-2495 R8)', (_name, cls) => {
-  it.each(['cost_price', 'retail_price'])('rejects %s 12.345 with PRICE_TOO_PRECISE instead of rounding', async (field) => {
-    const response = await run(cls, { [field]: 12.345 });
+  it('accepts a purchase price with 4 decimals (AUT-3264)', async () => {
+    await expect(run(cls, { cost_price: 0.034 })).resolves.toBeNull();
+    await expect(run(cls, { cost_price: 12.3456 })).resolves.toBeNull();
+  });
+
+  it.each([
+    ['cost_price', 12.34567],
+    ['retail_price', 12.345],
+  ])('rejects %s %s with PRICE_TOO_PRECISE instead of rounding', async (field, price) => {
+    const response = await run(cls, { [field]: price });
     expect(response?.code).toBe('PRICE_TOO_PRECISE');
     expect(response?.field_issues).toEqual(expect.arrayContaining([{ field, code: 'PRICE_TOO_PRECISE' }]));
   });

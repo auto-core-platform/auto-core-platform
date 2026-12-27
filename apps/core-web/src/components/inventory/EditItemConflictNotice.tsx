@@ -6,6 +6,7 @@ import { formatCurrency } from '@/lib/format'
 import { INVENTORY_UNITS } from '@/lib/inventory-unit'
 import type { EditItemField } from './edit-item-values'
 import { formatQuantityInput } from '@/lib/format'
+import { formatUnitPrice } from '@/lib/unit-price'
 
 /** Says the item was changed meanwhile and names the current value of every field the next save overwrites. */
 export function EditItemConflictNotice({
@@ -27,7 +28,7 @@ export function EditItemConflictNotice({
     name: [t('dialogs.editItem.name'), current.name],
     brandId: [t('dialogs.editItem.brand'), current.brand_id ? current.brand : '–'],
     unit: [t('unit.label'), knownUnit ? t(`unit.option.${knownUnit}`) : current.unit],
-    cost: [t('dialogs.editItem.costPrice'), formatCurrency(current.cost_price)],
+    cost: [t('dialogs.editItem.costPrice'), formatUnitPrice(current.cost_price)],
     retail: [t('dialogs.editItem.retailPrice'), formatCurrency(current.price)],
     revenueGroupId: [
       t('revenueGroup.label'),

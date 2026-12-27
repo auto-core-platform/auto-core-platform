@@ -27,7 +27,7 @@ import {
   buildInvoiceItems,
   hasMissingUnitCost,
   hasUnreadableAmount,
-  isUnreadableAmount,
+  isUnreadableUnitCost,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   serverBillTotals,
@@ -246,7 +246,7 @@ export function removeReceiptLines(
 
 /** Merging a part again only fills a missing cost, together with the field text; unreadable text stays to be corrected. */
 function stagedCostUpdates(line: BillLine, stagedCost: number): Partial<BillLine> {
-  if (line.unitCost > 0 || isUnreadableAmount(line.unitCostText)) return {}
+  if (line.unitCost > 0 || isUnreadableUnitCost(line.unitCostText)) return {}
   return { unitCost: stagedCost, unitCostText: undefined }
 }
 

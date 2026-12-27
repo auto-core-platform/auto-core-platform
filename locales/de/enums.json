@@ -311,6 +311,7 @@
       "brand": "Markenname",
       "cost_price": "Einkaufspreis (netto)",
       "retail_price": "Verkaufspreis (netto)",
+      "price_per": "Preis je",
       "rrp": "UVP / RRP",
       "unit": "Einheit"
     },

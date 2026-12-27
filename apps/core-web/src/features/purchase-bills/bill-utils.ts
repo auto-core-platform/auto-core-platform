@@ -4,6 +4,7 @@ import { formatNumber } from '@/lib/format'
 import { parseEuroInput } from '@/lib/euro-input'
 import { grossCents, netCents } from './bill-line-signs'
 import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
+import { parseUnitPrice } from '@/lib/unit-price'
 
 export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
 
@@ -126,9 +127,14 @@ export function isUnreadableAmount(value: string | undefined): boolean {
   return Boolean(value?.trim()) && parseEuroInput(value ?? '') === null
 }
 
+/** Typed unit cost that is not a readable price with up to 4 decimals. */
+export function isUnreadableUnitCost(value: string | undefined): boolean {
+  return Boolean(value?.trim()) && parseUnitPrice(value ?? '') === null
+}
+
 /** Any unreadable money field blocks autosave, create and post (AUT-3252). */
 export function hasUnreadableAmount(documentTotal: string, lines: BillLine[]): boolean {
-  return isUnreadableAmount(documentTotal) || lines.some((line) => isUnreadableAmount(line.unitCostText))
+  return isUnreadableAmount(documentTotal) || lines.some((line) => isUnreadableUnitCost(line.unitCostText))
 }
 
 /** Unit cost as shown in its field: the typed text, else the stored value; empty while a required price is missing. */
@@ -140,7 +146,7 @@ export function unitCostInputValue(line: BillLine): string {
 
 /** Line updates for typed unit cost text; an unreadable value counts as no price, never as a guess. */
 export function unitCostUpdates(text: string): Pick<BillLine, 'unitCost' | 'unitCostText'> {
-  return { unitCostText: text, unitCost: parseEuroInput(text) ?? 0 }
+  return { unitCostText: text, unitCost: parseUnitPrice(text) ?? 0 }
 }
 
 /**

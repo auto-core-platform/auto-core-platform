@@ -838,6 +838,7 @@
     "expired": "expired"
   },
   "inputErrors": {
+    "unitPriceDecimals": "At most 4 decimal places",
     "amount": "Invalid amount, e.g. 1.200,50",
     "integer": "Enter a whole number."
   },

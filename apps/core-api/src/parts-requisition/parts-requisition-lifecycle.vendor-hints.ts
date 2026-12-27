@@ -3,6 +3,7 @@ import type {
   ShortageVendorCostDto,
   ShortageVendorUseDto,
 } from './dto/parts-shortage-response.dto.js';
+import { formatUnitPrice } from '../common/utils/unit-price.js';
 
 /** What the shortage queue needs to preselect a vendor and suggest its price (AUT-2782). */
 export type ShortageVendorHints = {
@@ -54,7 +55,7 @@ async function loadVendorCosts(
     if (known?.some((cost) => cost.vendorId === article.vendor_id)) continue;
     append(result, article.catalog_item_id, {
       vendorId: article.vendor_id,
-      unitCost: new Prisma.Decimal(article.last_cost ?? 0).toFixed(2),
+      unitCost: formatUnitPrice(article.last_cost ?? 0),
     });
   }
   return result;
