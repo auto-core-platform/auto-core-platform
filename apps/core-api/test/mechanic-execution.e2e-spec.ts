@@ -246,6 +246,83 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(task.taskStatus).toBe('NOT_STARTED');
   });
 
+  it('GET /queue lists a SCHEDULED order as planned and a completed task under done today (AUT-3205)', async () => {
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+    });
+    const now = new Date();
+    const scheduled = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        order_number: `WO-PLAN-${Date.now()}`,
+        customer_id: order.customer_id,
+        vehicle_id: order.vehicle_id,
+        mechanic_id: mechanicId,
+        odometer: 80000,
+        fuel_level: 60,
+        status: 'SCHEDULED',
+        scheduled_start_at: now,
+      },
+    });
+    await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: scheduled.id,
+        title: 'Planned Service',
+      },
+    });
+    const done = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        title: 'Finished Check',
+        status: 'DONE',
+        sequence: 9,
+      },
+    });
+    await prisma.laborEntry.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: done.id,
+        employee_id: mechanicId,
+        started_at: new Date(now.getTime() - 30 * 60_000),
+        ended_at: now,
+      },
+    });
+
+    try {
+      const res = await request(app.getHttpServer())
+        .get('/api/mechanic/queue')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      expect(res.body.planned).toEqual([
+        expect.objectContaining({
+          orderId: scheduled.id,
+          isToday: true,
+          carArrived: false,
+          taskTitles: ['Planned Service'],
+        }),
+      ]);
+      expect(res.body.doneToday).toEqual([
+        expect.objectContaining({ taskId: done.id, bookedMinutes: 30 }),
+      ]);
+      expect(JSON.stringify(res.body)).not.toContain('MechCustomer');
+    } finally {
+      await prisma.laborEntry.deleteMany({
+        where: { tenant_id: tenantId, workshop_task_id: done.id },
+      });
+      await prisma.workshopTask.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          OR: [{ id: done.id }, { workshop_order_id: scheduled.id }],
+        },
+      });
+      await prisma.workshopOrder.delete({ where: { id: scheduled.id } });
+    }
+  });
+
   it('GET /tasks/:taskId projects the assigned task and rejects an unassigned task for the same technician', async () => {
     const res = await request(app.getHttpServer())
       .get(`/api/mechanic/tasks/${taskId}`)

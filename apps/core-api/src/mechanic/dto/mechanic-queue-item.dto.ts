@@ -142,7 +142,70 @@ export class MechanicQueueItemDto {
   updatedAt!: Date;
 }
 
+export class MechanicPlannedOrderDto {
+  @ApiProperty()
+  orderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ type: () => MechanicVehicleDto })
+  vehicle!: MechanicVehicleDto;
+
+  @ApiProperty({ type: () => MechanicBayDto, required: false, nullable: true })
+  bay?: MechanicBayDto | null;
+
+  @ApiProperty({ description: 'Planned calendar day (YYYY-MM-DD).' })
+  day!: string;
+
+  @ApiProperty()
+  isToday!: boolean;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Appointment start (ISO instant) when it is on that day.',
+  })
+  startAt?: string | null;
+
+  @ApiProperty({ description: 'False while the order is still SCHEDULED.' })
+  carArrived!: boolean;
+
+  @ApiProperty({ type: [String] })
+  taskTitles!: string[];
+}
+
+export class MechanicDoneTaskDto {
+  @ApiProperty()
+  taskId!: string;
+
+  @ApiProperty()
+  taskTitle!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ type: () => MechanicVehicleDto })
+  vehicle!: MechanicVehicleDto;
+
+  @ApiProperty({
+    description: 'Minutes the requesting mechanic booked on the task.',
+  })
+  bookedMinutes!: number;
+}
+
 export class MechanicQueueResponseDto {
   @ApiProperty({ type: [MechanicQueueItemDto] })
   data!: MechanicQueueItemDto[];
+
+  @ApiProperty({
+    type: [MechanicPlannedOrderDto],
+    description:
+      'Own orders for today and the next working day that are not in the queue.',
+  })
+  planned!: MechanicPlannedOrderDto[];
+
+  @ApiProperty({ type: [MechanicDoneTaskDto] })
+  doneToday!: MechanicDoneTaskDto[];
 }

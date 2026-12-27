@@ -89762,6 +89762,88 @@
           "updatedAt"
         ]
       },
+      "MechanicPlannedOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/MechanicVehicleDto"
+          },
+          "bay": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicBayDto"
+              }
+            ]
+          },
+          "day": {
+            "type": "string",
+            "description": "Planned calendar day (YYYY-MM-DD)."
+          },
+          "isToday": {
+            "type": "boolean"
+          },
+          "startAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Appointment start (ISO instant) when it is on that day."
+          },
+          "carArrived": {
+            "type": "boolean",
+            "description": "False while the order is still SCHEDULED."
+          },
+          "taskTitles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "vehicle",
+          "day",
+          "isToday",
+          "carArrived",
+          "taskTitles"
+        ]
+      },
+      "MechanicDoneTaskDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/MechanicVehicleDto"
+          },
+          "bookedMinutes": {
+            "type": "number",
+            "description": "Minutes the requesting mechanic booked on the task."
+          }
+        },
+        "required": [
+          "taskId",
+          "taskTitle",
+          "orderNumber",
+          "vehicle",
+          "bookedMinutes"
+        ]
+      },
       "MechanicQueueResponseDto": {
         "type": "object",
         "properties": {
@@ -89770,10 +89852,25 @@
             "items": {
               "$ref": "#/components/schemas/MechanicQueueItemDto"
             }
+          },
+          "planned": {
+            "description": "Own orders for today and the next working day that are not in the queue.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicPlannedOrderDto"
+            }
+          },
+          "doneToday": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicDoneTaskDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "planned",
+          "doneToday"
         ]
       },
       "MechanicRunningTaskDto": {

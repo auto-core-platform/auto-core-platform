@@ -242,6 +242,55 @@ test.describe('Mechanic queue card navigation', () => {
     expect(problems).toEqual([])
   })
 
+  test('WHEN a mechanic opens "Geplant" and "Heute erledigt" THEN the planned order and the booked time show (AUT-3205)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const today = formatLocalDateInZone(new Date(), 'Europe/Vienna')
+    const vehicle = { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({
+        json: {
+          data: [],
+          planned: [
+            {
+              orderId: 'order-9',
+              orderNumber: 'WO-2026-0009',
+              vehicle,
+              bay: { id: 'bay-1', name: 'Bühne 1' },
+              day: today,
+              isToday: true,
+              startAt: null,
+              carArrived: false,
+              taskTitles: ['Service', 'Bremsen prüfen'],
+            },
+          ],
+          doneToday: [
+            { taskId: 'done-1', taskTitle: 'Reifenwechsel', orderNumber: 'WO-2026-0008', vehicle, bookedMinutes: 80 },
+          ],
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({ json: { state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] } }),
+    )
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    const planned = page.locator('summary', { hasText: 'Geplant (1)' })
+    const done = page.locator('summary', { hasText: 'Heute erledigt (1)' })
+    await expect(page.getByText('Auto noch nicht da')).toBeHidden()
+    await planned.click()
+    await done.click()
+
+    await expect(page.getByText('Auto noch nicht da')).toBeVisible()
+    await expect(page.getByText('1:20 h')).toBeVisible()
+    await testInfo.attach('mechanic-queue-planned-done-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 768, height: 1024 },
