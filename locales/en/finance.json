@@ -23,7 +23,10 @@
     "send": "Send by e-mail",
     "cancelOrder": "Cancel order",
     "cancelRest": "Cancel remainder",
-    "createExport": "Create export"
+    "createExport": "Create export",
+    "resend": "Send again",
+    "sendChange": "Send change",
+    "sendCancellation": "Send cancellation"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -801,7 +804,8 @@
       "deleteFailed": "Failed to delete purchase order",
       "shortages": "Parts demand",
       "otherStatusHint_one": "{{count}} match in other statuses – reset filter",
-      "otherStatusHint_other": "{{count}} matches in other statuses – reset filter"
+      "otherStatusHint_other": "{{count}} matches in other statuses – reset filter",
+      "supplierNotInformed": "Vendor not informed"
     },
     "create": {
       "title": "Create purchase order",
@@ -851,7 +855,11 @@
           "ORDER_CANCELLED": "Order cancelled",
           "RECEIPT_DELIVERY_NOTE_CORRECTED": "Delivery note no. changed",
           "RECEIPT_DATE_CORRECTED": "Receipt date changed",
-          "RECEIPT_NOTE_CORRECTED": "Receipt note changed"
+          "RECEIPT_NOTE_CORRECTED": "Receipt note changed",
+          "ORDER_RESENT": "Sent again",
+          "CHANGE_SENT": "Change sent",
+          "CANCELLATION_SENT": "Cancellation sent",
+          "SUPPLIER_INFORMED_BY_PHONE": "Told by phone"
         },
         "afterSent": "Changed after sending",
         "reason": "Reason: {{reason}}"
@@ -935,6 +943,8 @@
         "chooseWarehouse": "→ Choose warehouse",
         "noTote": "→ Free job tote, else stock",
         "receiveAll": "Receive all",
+        "showFull": "Show full lines",
+        "hideFull": "Hide full lines",
         "quantityLabel": "Received quantity {{item}}",
         "price": "Net cost",
         "priceLabel": "Unit cost {{item}}",
@@ -946,7 +956,8 @@
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
-          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking. Full lines can only accept. For job parts the extra goes to free stock.",
+          "toStock": "Extra goes to free stock",
           "accept": "Accept",
           "reject": "Return",
           "pickDecision": "Choose for extra units",
@@ -974,7 +985,13 @@
         "markOnly": "Only mark as sent",
         "previewFailed": "PDF could not be generated",
         "sent": "Order sent to {{email}}",
-        "sendFailed": "Order could not be sent"
+        "sendFailed": "Order could not be sent",
+        "titleResend": "Send order {{orderNumber}} again",
+        "titleChange": "Send change to {{orderNumber}}",
+        "titleCancellation": "Send cancellation of {{orderNumber}}",
+        "resent": "Sent to {{email}}",
+        "byPhone": "Told by phone",
+        "informed": "Noted as informed"
       },
       "forOrder": "for",
       "releasedFromOrder": "No longer for the order, goes to stock",
@@ -1034,6 +1051,10 @@
         "back": "Back",
         "done": "Order cancelled",
         "failed": "Cancelling failed"
+      },
+      "supplierOutdated": {
+        "changed": "Changed, vendor not informed",
+        "cancelled": "Cancelled, vendor not informed"
       }
     },
     "delivery": {
@@ -1179,7 +1200,9 @@
         "count_one": "{{count}} bill",
         "count_other": "{{count}} bills",
         "loadFailed": "Totals could not be loaded"
-      }
+      },
+      "hasDocument": "Document attached",
+      "withoutDocument": "No document"
     },
     "detail": {
       "loading": "Loading bill details…",
@@ -1409,7 +1432,7 @@
     },
     "document": {
       "title": "Original document",
-      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
+      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, then locked; a missing one can be added once. Retained like outgoing invoices.",
       "hintLabel": "Note on the original document",
       "dropTitle": "Drop document here",
       "choose": "Choose file",
@@ -1427,7 +1450,12 @@
         "uploadFailed": "Document could not be uploaded",
         "invalidType": "PDF, JPG or PNG only, up to 10 MB",
         "tooLarge": "File is larger than 10 MB"
-      }
+      },
+      "attachLate": "Add document",
+      "onceOnly": "Can be added once",
+      "addedLate": "Added {{at}}",
+      "addedLateBy": "Added {{at}} by {{name}}",
+      "postWithout": "No document attached"
     },
     "due": {
       "overdue_one": "Overdue ({{count}} day)",
@@ -1484,6 +1512,7 @@
       "none": "No cost type",
       "PARTS": "Spare parts",
       "FREIGHT": "Freight",
+      "PACKAGING": "Packaging",
       "RENT": "Rent",
       "ENERGY": "Energy",
       "EXTERNAL_SERVICE": "External service",

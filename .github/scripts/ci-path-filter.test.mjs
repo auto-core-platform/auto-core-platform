@@ -305,6 +305,11 @@ test('a merge queue entry has at most 36 jobs at once, because GitHub runs 180 a
   assert.ok(sharded + single.length - 4 <= 180 / 5, `${sharded} sharded and ${single.length} single jobs`)
 })
 
+test('every event lints the backend in at least two parts, because one process runs out of memory (8 GB)', () => {
+  for (const event of ['pull_request', 'merge_group', 'push', 'workflow_dispatch'])
+    assert.ok(JSON.parse(planShards(event).backend_lint_shards).length >= 2, event)
+})
+
 test('the changed files of a pull request come from its merge commit, with both names of a renamed file', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'ci-path-filter-'))
   const git = (...args) =>

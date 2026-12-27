@@ -141,7 +141,14 @@ export default function PurchaseOrderList() {
             accessorKey: 'status',
             meta: { mobile: 'status' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.status')} />,
-            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />),
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : (
+                <span className="inline-flex flex-col items-start gap-0.5">
+                    <StatusBadge status={row.original.status} />
+                    {row.original.supplier_change_pending && (
+                        <span className="text-xs text-warning">{t('purchaseOrders.list.supplierNotInformed')}</span>
+                    )}
+                </span>
+            )),
         },
         {
             accessorKey: 'createdAt',

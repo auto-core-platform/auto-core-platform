@@ -41,6 +41,7 @@ import {
 } from './helpers/invoice-item-validation.helpers.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
+import { draftRecipientUidThreshold } from '../invoices/invoice-snapshot-v2.helpers.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
@@ -279,6 +280,11 @@ export class SalesService {
       throw new NotFoundException(`Invoice with ID ${id} not found`);
     }
     const { eInvoiceDocument, ...ordered } = orderItemsBySnapshot(invoice);
+    const taxCountry = await resolveInvoiceTaxCountry(
+      this.prisma,
+      tenantId,
+      invoice,
+    );
     return omitInvoiceSnapshot({
       ...ordered,
       // AUT-4300: only a structured document has an e-invoice to show.
@@ -290,11 +296,8 @@ export class SalesService {
           sku: catalog_item?.sku ?? null,
         }),
       ),
-      allowed_tax_rates: [
-        ...allowedInvoiceTaxRates(
-          await resolveInvoiceTaxCountry(this.prisma, tenantId, invoice),
-        ),
-      ],
+      allowed_tax_rates: [...allowedInvoiceTaxRates(taxCountry)],
+      ...draftRecipientUidThreshold(invoice.status, taxCountry),
       vehicle: invoice.vehicle
         ? stripVehicleIdentityResolutionState(invoice.vehicle)
         : invoice.vehicle,

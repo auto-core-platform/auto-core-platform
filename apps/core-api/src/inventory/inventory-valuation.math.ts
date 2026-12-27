@@ -256,3 +256,20 @@ export function applyValuationStep(
     isUnvaluedGap: current.averageUnitCost === null && incomingCost === null,
   };
 }
+
+/**
+ * AUT-3275: a supplier bill changes the value of the pool without moving stock. With no average or no valued
+ * quantity there is nothing to change.
+ */
+export function applyRevaluation(
+  current: ValuationState,
+  stockAmount: Decimal,
+): ValuationState {
+  const { averageUnitCost, valuedQuantity } = current;
+  if (averageUnitCost === null || valuedQuantity.lte(0)) return current;
+  const next = averageUnitCost.add(stockAmount.div(valuedQuantity));
+  return {
+    averageUnitCost: roundUnitCost(Decimal.max(next, 0)),
+    valuedQuantity,
+  };
+}
