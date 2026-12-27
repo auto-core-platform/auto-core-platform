@@ -1,10 +1,10 @@
 import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import { VENDOR_NAME_MAX_LENGTH } from './create-vendor.dto.js';
 
 /** Sent as a body: an IBAN must not end up in a URL or in request logs. */
 export class CheckVendorDuplicatesDto {
-  @IsString()
-  @MaxLength(VENDOR_NAME_MAX_LENGTH)
+  @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH)
   @IsOptional()
   name?: string;
 
