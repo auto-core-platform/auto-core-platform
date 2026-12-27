@@ -825,6 +825,10 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_CLOSINGS_NOT_TRANSFERRED": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_NAME_TAKEN": {
       "public": true,
       "params": []

@@ -21,6 +21,7 @@ locals {
     "document-branding-upload-recovery"       = { schedule = var.cron_recovery_schedule }
     "domain-event-consumer-recovery"          = { schedule = var.cron_recovery_schedule }
     "e-invoice-publication"                   = { schedule = var.cron_recovery_schedule }
+    "german-register-export"                  = { schedule = var.cron_recovery_schedule }
     "hr-shift-close"                          = { schedule = "0 * * * *", time_zone = "Europe/Vienna" }
     "import-job-row-purge"                    = { schedule = "31 3 * * *" }
     "import-job-upload-purge"                 = { schedule = "47 3 * * *" }
