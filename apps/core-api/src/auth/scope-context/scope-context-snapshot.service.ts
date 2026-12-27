@@ -29,6 +29,8 @@ import {
 
 type CursorListTable =
   | 'catalogItem'
+  | 'catalogItemStockLevel'
+  | 'inventoryStock'
   | 'creditNote'
   | 'customer'
   | 'externalIdMapping'

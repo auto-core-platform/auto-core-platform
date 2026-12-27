@@ -26,6 +26,8 @@ import { triggerBlobDownload } from '@/lib/download'
 // usePdfDownload hook and the async PDF polling run for real.
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
+const handOver = vi.hoisted(() => ({ value: { ending: [], notKept: [], keepIds: [], setKeepIds: () => {} } }))
+vi.mock('@/pages/vehicles/use-hand-over', () => ({ useHandOver: () => handOver.value }))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))

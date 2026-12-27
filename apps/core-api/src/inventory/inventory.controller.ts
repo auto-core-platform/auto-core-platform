@@ -169,6 +169,12 @@ export class InventoryController {
   })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
+  @ApiQuery({
+    name: 'belowMin',
+    required: false,
+    description: 'Only parts below their minimum stock at the active site.',
+    schema: { type: 'boolean' },
+  })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   async cappedCount(
     @Query('search') search?: string,
@@ -177,6 +183,7 @@ export class InventoryController {
     @Query('brandId') brandId?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
     @Query('includeInactive') includeInactive?: string,
+    @Query('belowMin') belowMin?: string,
   ) {
     return await this.inventoryService.cappedListCount(
       {
@@ -185,6 +192,7 @@ export class InventoryController {
         brand,
         brandId: parsePositiveInt(brandId),
         includeInactive: includeInactive === 'true' || undefined,
+        ...(belowMin === 'true' ? { belowMin: true } : {}),
       },
       scopeContext,
     );
@@ -427,6 +435,12 @@ export class InventoryController {
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
+  @ApiQuery({
+    name: 'belowMin',
+    required: false,
+    description: 'Only parts below their minimum stock at the active site.',
+    schema: { type: 'boolean' },
+  })
   @ApiInventorySort()
   @ApiPaginatedResponse(InventoryItemResponseDto)
   async findAll(
@@ -445,6 +459,7 @@ export class InventoryController {
     @Query('cursor') cursor?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
     @Query('includeInactive') includeInactive?: string,
+    @Query('belowMin') belowMin?: string,
   ) {
     const useCursor = pagination === 'cursor' || Boolean(cursor);
     if (useCursor) {
@@ -459,6 +474,7 @@ export class InventoryController {
           vendorId,
           notVendorId,
           includeInactive: includeInactive === 'true' || undefined,
+          ...(belowMin === 'true' ? { belowMin: true } : {}),
           sortField,
           sortDirection: parseSortDirection(sortDirection),
           cursor,
@@ -476,6 +492,7 @@ export class InventoryController {
       vendorId,
       notVendorId,
       includeInactive: includeInactive === 'true' || undefined,
+      ...(belowMin === 'true' ? { belowMin: true } : {}),
       sortField,
       sortDirection: parseSortDirection(sortDirection),
     });

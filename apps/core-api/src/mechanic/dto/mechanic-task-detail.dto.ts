@@ -94,6 +94,19 @@ export class MechanicLatestFindingDto {
 
   @ApiProperty({ description: 'Trimmed finding text that was sent.' })
   text!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The advisor's rejection reason; null unless REJECTED.",
+  })
+  reason!: string | null;
+
+  @ApiProperty({
+    description:
+      'True once work added after the finding is in an approved estimate.',
+  })
+  customerApproved!: boolean;
 }
 
 export class MechanicRunningTaskDto {
@@ -168,6 +181,13 @@ export class MechanicTaskDetailDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Note from the office to the workshop.',
+  })
+  workshopNote!: string | null;
+
   @ApiProperty({ type: Number, nullable: true })
   odometer!: number | null;
 
@@ -216,6 +236,13 @@ export class MechanicTaskDetailDto {
       'True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point.',
   })
   hasPickerlChecklist?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'True for a §57a task (flag, not title); without a checklist the page offers to add it.',
+  })
+  isPickerlTask?: boolean;
 
   @ApiProperty({
     type: [String],

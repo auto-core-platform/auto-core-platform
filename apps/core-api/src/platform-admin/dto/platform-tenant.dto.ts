@@ -181,6 +181,9 @@ export class PlatformTenantResponseDto {
   @ApiProperty({ type: TenantSetupProgressDto })
   onboarding!: TenantSetupProgressDto;
 
+  @ApiProperty({ description: 'An active member holds the OWNER role' })
+  hasOwner!: boolean;
+
   @ApiProperty()
   createdAt!: Date;
 

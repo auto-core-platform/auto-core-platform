@@ -43,6 +43,7 @@ const baseTask: MechanicTaskDetail = {
   orderId: ORDER_ID,
   orderNumber: 'WO-2026-0001',
   reportedComplaint: 'Engine light on' as string | null,
+  workshopNote: null as string | null,
   odometer: 80000,
   vehicle: { id: 'v1', make: 'BMW', model: '320d', year: 2022, vin: 'VIN123', plate: 'W-TEST-1' },
   bay: null as { id: string; name: string } | null,
@@ -524,6 +525,15 @@ describe('MechanicTaskDetailPage', () => {
   // ─── Advisor finding submit (AUT-538) ───────────────────────────────────────
 
   describe('submit finding to advisor', () => {
+    // The findings below are sent on this day, so the note shows the time only.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-08T09:00:00.000Z'))
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
     it('calls submitFinding when notes exist and the task is in progress', async () => {
       const saveMock = vi.fn().mockResolvedValue({
         taskId: TASK_ID,
@@ -571,10 +581,14 @@ describe('MechanicTaskDetailPage', () => {
     })
 
     it.each([
-      ['PENDING', 'waiting for advisor'],
-      ['APPROVED', 'approved'],
-      ['REJECTED', 'rejected'],
-    ])('shows an existing %s finding after reload and disables resending', (status, label) => {
+      ['PENDING', {}, 'waiting for advisor'],
+      ['APPROVED', {}, 'Accepted by the advisor – wait for customer approval'],
+      ['EXECUTED', {}, 'Accepted by the advisor – wait for customer approval'],
+      ['EXECUTED', { customerApproved: true }, 'Approved – work can start'],
+      ['PENDING', { customerApproved: true }, 'Approved – work can start'],
+      ['REJECTED', {}, 'rejected'],
+      ['REJECTED', { reason: 'Customer only wants an oil change' }, 'Rejected: Customer only wants an oil change'],
+    ])('shows an existing %s finding %o after reload as "%s"', (status, answer, label) => {
       setupDefaultMocks(
         makeTask({
           taskStatus: 'IN_PROGRESS',
@@ -584,6 +598,7 @@ describe('MechanicTaskDetailPage', () => {
             status,
             createdAt: '2026-12-08T07:41:00.000Z',
             text: 'Brake discs worn',
+            ...answer,
           },
         } as Partial<MechanicTaskDetail>),
       )
@@ -596,6 +611,26 @@ describe('MechanicTaskDetailPage', () => {
 
       expect(screen.getByRole('status')).toHaveTextContent(`Finding sent at 08:41 – ${label}`)
       expect(screen.getByRole('button', { name: /send addition/i })).toBeDisabled()
+    })
+
+    it('shows date and time for a finding of an earlier day (AUT-3196)', () => {
+      setupDefaultMocks(
+        makeTask({
+          taskStatus: 'IN_PROGRESS',
+          mechanicNotes: 'Brake discs worn',
+          latestFinding: {
+            proposalId: 'proposal-1',
+            status: 'PENDING',
+            createdAt: '2026-12-06T07:41:00.000Z',
+            text: 'Brake discs worn',
+          },
+        } as Partial<MechanicTaskDetail>),
+      )
+
+      renderDetailPage()
+
+      expect(screen.getByRole('status')).toHaveTextContent(/Finding sent on 06\/12\/2026|Finding sent on 06\.12\.2026/)
+      expect(screen.getByRole('status')).toHaveTextContent('08:41 – waiting for advisor')
     })
 
     it('keeps submit disabled when diagnostic notes are empty', () => {
@@ -1335,7 +1370,7 @@ describe('MechanicTaskDetailPage', () => {
     })
 
     it('has no small controls on the Pickerl inspection checklist', () => {
-      setupDefaultMocks(makeTask({ taskTitle: '§57a Begutachtung', taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }))
+      setupDefaultMocks(makeTask({ hasPickerlChecklist: true, taskTitle: '§57a Begutachtung', taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }))
       asMock(mechanicApi.useMechanicTaskChecklist).mockReturnValue({
         isLoading: false,
         isError: false,
@@ -1456,6 +1491,21 @@ describe('MechanicTaskDetailPage live updates (AUT-3186)', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Oil Change')
     expect(screen.queryByText(/nicht gefunden|not found/i)).toBeNull()
+  })
+
+  it('AUT-3207: shows the workshop note above the customer complaint, and no card without one', () => {
+    setupDefaultMocks(makeTask({ workshopNote: 'Wheel lock in the glove box', reportedComplaint: 'Replace brakes' }))
+    const { rerender } = render(page())
+
+    const note = screen.getByTestId('mechanic-workshop-note')
+    expect(note.textContent).toContain('Hinweis an die Werkstatt')
+    expect(note.textContent).toContain('Wheel lock in the glove box')
+    const complaint = screen.getByText('Replace brakes')
+    expect(note.compareDocumentPosition(complaint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    setupDefaultMocks(makeTask({ workshopNote: null }))
+    rerender(page())
+    expect(screen.queryByTestId('mechanic-workshop-note')).toBeNull()
   })
 
   it('takes over a changed complaint and keeps the typed, unsaved note', () => {

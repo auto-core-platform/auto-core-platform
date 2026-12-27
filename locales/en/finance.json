@@ -2573,7 +2573,19 @@
     "transferAlreadyOpen": "Transfer already open:",
     "transferRequested": "Transfer {{number}} requested",
     "transferFailed": "Transfer could not be requested.",
-    "otherBrandVendors": "Other brands"
+    "otherBrandVendors": "Other brands",
+    "tabDemand": "Job demand",
+    "refill": {
+      "tab": "Refill stock",
+      "empty": "No part below its minimum.",
+      "loadFailed": "Proposals not loaded.",
+      "stock": "Available {{available}} · Ordered {{onOrder}} · Minimum {{min}}",
+      "cost": "Cost {{price}}",
+      "costMissing": "Cost missing",
+      "quantity": "Quantity",
+      "quantityLine": "Quantity {{item}}",
+      "quantityReason": "Enter a quantity"
+    }
   },
   "vendorCredit": {
     "title": "Credit notes",

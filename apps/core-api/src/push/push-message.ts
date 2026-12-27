@@ -26,6 +26,8 @@ export interface PushMessageInput {
   siteId: string | null;
   /** From the outbox payload of CUSTOMER_ESTIMATE_DECIDED: the title says approved or declined. */
   decision: 'APPROVED' | 'DECLINED' | null;
+  /** From the outbox payload of WORKSHOP_FINDING_DECIDED: the link opens this task. */
+  taskId?: string | null;
 }
 
 interface Texts {
@@ -52,6 +54,8 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
     orderReady: { title: 'Auftrag fertig', body: '{order}' },
     partRequested: { title: 'Teil angefordert', body: '{order}' },
     partsReady: { title: 'Teile bereit', body: '{order}' },
+    findingAccepted: { title: 'Befund übernommen', body: '{order}' },
+    findingRejected: { title: 'Befund abgelehnt', body: '{order}' },
     autosignPaused: {
       title: 'autosign-Verbindung unterbrochen',
       body: 'Zugangsdaten oder Verbindung prüfen.',
@@ -77,6 +81,8 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
     orderReady: { title: 'Order ready', body: '{order}' },
     partRequested: { title: 'Part requested', body: '{order}' },
     partsReady: { title: 'Parts ready', body: '{order}' },
+    findingAccepted: { title: 'Finding accepted', body: '{order}' },
+    findingRejected: { title: 'Finding rejected', body: '{order}' },
     autosignPaused: {
       title: 'autosign connection paused',
       body: 'Check the credentials or the connection.',
@@ -101,6 +107,10 @@ const ORDER_LABEL: Record<DisplayLanguage, string> = {
   en: 'Order',
 };
 
+function findingKey(decision: PushMessageInput['decision']): string {
+  return decision === 'DECLINED' ? 'findingRejected' : 'findingAccepted';
+}
+
 function textKey(input: PushMessageInput): string | null {
   switch (input.eventType) {
     case NotificationEventType.CUSTOMER_ESTIMATE_DECIDED:
@@ -115,6 +125,8 @@ function textKey(input: PushMessageInput): string | null {
       return 'partRequested';
     case NotificationEventType.WORKSHOP_PARTS_READY:
       return 'partsReady';
+    case NotificationEventType.WORKSHOP_FINDING_DECIDED:
+      return findingKey(input.decision);
     case NotificationEventType.AUTOSIGN_CONNECTION_PAUSED:
       return 'autosignPaused';
     case NotificationEventType.AUTOSIGN_CONNECTION_RESUMED:
@@ -138,13 +150,13 @@ export const PUSH_LINK_SITE_PARAM = 'pushSite';
  * authorization: the switch is validated by the server against the user's memberships.
  */
 function buildOrderLink(
-  orderId: string,
+  path: string,
   tenantId: string,
   siteId: string | null,
 ): string {
   const params = new URLSearchParams({ [PUSH_LINK_TENANT_PARAM]: tenantId });
   if (siteId) params.set(PUSH_LINK_SITE_PARAM, siteId);
-  return `/workshop/orders/${orderId}?${params.toString()}`;
+  return `${path}?${params.toString()}`;
 }
 
 /** The data message for one push, or null for an event that has no push text. */
@@ -171,7 +183,13 @@ export function buildPushMessage(input: PushMessageInput): PushData | null {
   }
   if (input.orderId) {
     data.orderId = input.orderId;
-    data.url = buildOrderLink(input.orderId, input.tenantId, input.siteId);
+    // A mechanic has no access to the order page; their answer is on the task.
+    const path =
+      input.eventType === NotificationEventType.WORKSHOP_FINDING_DECIDED &&
+      input.taskId
+        ? `/mechanic/tasks/${input.taskId}`
+        : `/workshop/orders/${input.orderId}`;
+    data.url = buildOrderLink(path, input.tenantId, input.siteId);
   }
   return data;
 }

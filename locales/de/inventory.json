@@ -161,6 +161,7 @@
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
     "onOrderTransfer": "Umlagerung {{number}}",
+    "belowMin": "Unter Mindestbestand",
     "showInactive": "Stillgelegte anzeigen"
   },
   "bulk": {
@@ -446,7 +447,8 @@
       "post": "Buchen",
       "cancel": "Inventur stornieren",
       "print": "Zählliste drucken",
-      "export": "Inventurprotokoll exportieren"
+      "export": "Protokoll als CSV",
+      "protocolPdf": "Protokoll als PDF"
     },
     "detail": {
       "back": "Zurück zu Inventuren",
@@ -628,7 +630,8 @@
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
-      "recountFailed": "Nachzählung fehlgeschlagen."
+      "recountFailed": "Nachzählung fehlgeschlagen.",
+      "protocolFailed": "Protokoll konnte nicht geladen werden."
     },
     "cancelConfirm": {
       "title": "Inventur stornieren?",
@@ -647,17 +650,64 @@
         "location": "Lagerplatz",
         "sku": "Artikelnr.",
         "item": "Artikel",
+        "unit": "Einheit",
         "expected": "Soll",
         "counted": "Ist",
         "difference": "Differenz",
         "unitValue": "Stückwert (€)",
+        "stockValue": "Bestandswert (€)",
         "differenceValue": "Differenzwert (€)",
         "source": "Wertquelle",
+        "countKind": "Zählart",
+        "recount": "Nachzählung",
         "counter": "Zähler",
-        "countedAt": "Zeitpunkt",
-        "plus": "Summe Plus",
-        "minus": "Summe Minus",
-        "balance": "Saldo"
+        "countedAt": "Zeitpunkt"
+      },
+      "title": "Inventurprotokoll",
+      "head": {
+        "number": "Nummer",
+        "description": "Bezeichnung",
+        "company": "Firma",
+        "site": "Standort",
+        "scope": "Umfang",
+        "effectiveDate": "Stichtag",
+        "status": "Status",
+        "opened": "Eröffnet",
+        "completed": "Abgeschlossen",
+        "posted": "Gebucht",
+        "counters": "Gezählt von",
+        "valuation": "Bewertung"
+      },
+      "status": {
+        "COMPLETED": "Abgeschlossen, nicht gebucht",
+        "POSTED": "Gebucht"
+      },
+      "valuation": {
+        "FIXED": "Beim Buchen festgeschrieben (Ø-EK, sonst letzter EK)",
+        "PROVISIONAL": "Vorläufig, bis zum Buchen",
+        "NOT_RECORDED": "Nicht festgeschrieben, nur Differenzwerte",
+        "HIDDEN": "Keine Berechtigung für Werte"
+      },
+      "countKind": {
+        "COUNTED": "Gezählt",
+        "ASSUMED_ZERO": "Als 0 angenommen",
+        "NOT_COUNTED": "Nicht gezählt"
+      },
+      "recount": {
+        "DONE": "Nachgezählt",
+        "MISSING": "Fehlt",
+        "NOT_BOOKED": "Nicht gebucht, Nachzählung"
+      },
+      "summary": {
+        "stockValue": "Gesamtinventurwert (€)",
+        "surplus": "Summe Plus (€)",
+        "shortage": "Summe Minus (€)",
+        "balance": "Saldo (€)",
+        "unvalued": "Positionen ohne Bewertung",
+        "uncounted": "Nicht gezählt",
+        "assumedZero": "Als 0 angenommen",
+        "recountMissing": "Nachzählung fehlt",
+        "notBooked": "Nicht gebucht"
       }
     },
     "summary": {
@@ -1522,6 +1572,20 @@
     "no": "Nein",
     "infoLabel": "Hinweis zu Altteil und Pfand",
     "info": "Im Werkstattauftrag wird bei Austauschteilen eine Pfandzeile vorgeschlagen; in Deutschland bei Starterbatterien ein Pfand von EUR 7,50 brutto."
+  },
+  "stockLevel": {
+    "title": "Bestandsgrenzen",
+    "infoLabel": "Info zu Bestandsgrenzen",
+    "info": "Gelten für den aktiven Standort. Unter dem Mindestbestand warnt die Liste; „Auffüllen auf“ bestimmt die Bestellmenge.",
+    "minStock": "Mindestbestand",
+    "refillTo": "Auffüllen auf",
+    "fixReason": "Bestandsgrenzen prüfen",
+    "errors": {
+      "invalid": "Zahl ab 0 eingeben",
+      "whole": "Ganze Zahl eingeben",
+      "needsMin": "Mindestbestand fehlt",
+      "belowMin": "Nicht unter Mindestbestand"
+    }
   },
   "lifecycle": {
     "deactivate": "Stilllegen",

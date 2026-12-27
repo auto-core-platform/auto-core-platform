@@ -53,6 +53,8 @@ vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
   ),
 }))
 vi.mock('@/api/vendors')
+// The refill list has its own tests; here only the tab matters.
+vi.mock('./RefillQueue', () => ({ RefillQueue: () => <div data-testid="refill-queue" /> }))
 // The parts to cancel have their own tests (features/part-cancellations).
 vi.mock('@/features/part-cancellations/PartCancellationsCard', () => ({ PartCancellationsCard: () => null }))
 // The customer sections have their own tests (features/counter-parts).
@@ -254,6 +256,23 @@ describe('PartsShortageQueue', () => {
       expect(hint).toHaveTextContent('BP-1020-BOS (Bosch)')
       expect(hint).toHaveTextContent('SP-1029-VOL (Volkswagen)')
     })
+  })
+
+  it('WHEN the tab "Lager auffüllen" is chosen THEN the refill list replaces the job demand (AUT-3142)', () => {
+    setShortages({ data: [brakePads] })
+    renderPage()
+    expect(screen.queryByTestId('refill-queue')).not.toBeInTheDocument()
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: text.refill.tab }))
+
+    expect(screen.getByTestId('refill-queue')).toBeInTheDocument()
+    expect(screen.queryByText('WO-2026-0003', { exact: false })).not.toBeInTheDocument()
+  })
+
+  it('WHEN a link carries ?tab=refill THEN that tab is open (AUT-3142)', () => {
+    setShortages({ data: [brakePads] })
+    renderPage('/?tab=refill')
+    expect(screen.getByTestId('refill-queue')).toBeInTheDocument()
   })
 
   it('blocks ordering while a unit cost is invalid', async () => {

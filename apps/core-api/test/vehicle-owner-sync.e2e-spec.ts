@@ -308,7 +308,7 @@ describe('Vehicle owner and customer_id stay in sync (e2e)', () => {
     });
   });
 
-  it('ends the previous OWNER on a vehicle sale and leaves BILL_TO and LEASING active', async () => {
+  it('ends the previous OWNER, BILL_TO and LEASING on a vehicle sale (AUT-4697)', async () => {
     const { received } = await suite.createAndReceive({
       vin: vin('AUT697SALE'),
       sellerType: 'VENDOR',
@@ -366,11 +366,11 @@ describe('Vehicle owner and customer_id stay in sync (e2e)', () => {
       valid_to: null,
     });
     expect(await contactOf(vehicleId)).toBe(suite.buyerId);
-    for (const kept of [billTo, leasing]) {
+    for (const ended of [billTo, leasing]) {
       const row = await suite.prisma.vehicleParty.findFirstOrThrow({
-        where: { id: kept.id, tenant_id: suite.tenantId },
+        where: { id: ended.id, tenant_id: suite.tenantId },
       });
-      expect(row.valid_to).toBeNull();
+      expect(row.valid_to).toEqual(todayDate);
     }
   });
 
@@ -447,4 +447,72 @@ describe('Vehicle owner and customer_id stay in sync (e2e)', () => {
       owner_customer_id: a.owner,
     });
   });
+
+  it.each([
+    ['ends', false],
+    ['keeps, when chosen,', true],
+  ])(
+    'AUT-4697: the stock intake %s the payer of the known car',
+    async (_name, keep) => {
+      const knownVin = vin(keep ? 'AUT4697KEEP' : 'AUT4697END');
+      const employer = await suite.prisma.customer.create({
+        data: {
+          tenant_id: suite.tenantId,
+          first_name: 'Employer',
+          last_name: 'Synthetic',
+        },
+      });
+      const vehicle = await suite.prisma.vehicle.create({
+        data: {
+          tenant_id: suite.tenantId,
+          make: 'Volkswagen',
+          model: 'Golf',
+          year: 2018,
+          vin: knownVin,
+          customer_id: suite.sellerCustomerId,
+        },
+      });
+      const party = await suite.prisma.vehicleParty.create({
+        data: {
+          tenant_id: suite.tenantId,
+          vehicle_id: vehicle.id,
+          customer_id: employer.id,
+          role: 'BILL_TO',
+        },
+      });
+      const server = suite.app.getHttpServer();
+      const auth = { Authorization: `Bearer ${suite.authToken}` };
+      const draft = await request(server)
+        .post('/api/vehicle-purchases')
+        .set(auth)
+        .send({
+          seller_type: 'CUSTOMER',
+          customer_id: suite.sellerCustomerId,
+          vin: knownVin,
+          make: 'Volkswagen',
+          model: 'Golf',
+          year: 2018,
+          purchase_price: 9000,
+        })
+        .expect(201);
+
+      await request(server)
+        .post(`/api/vehicle-purchases/${draft.body.id}/receive`)
+        .set(auth)
+        .send({ keep_party_ids: keep ? [party.id] : [] })
+        .expect(201);
+
+      const active = await suite.prisma.vehicleParty.findMany({
+        where: {
+          tenant_id: suite.tenantId,
+          vehicle_id: vehicle.id,
+          role: 'BILL_TO',
+          valid_to: null,
+        },
+      });
+      expect(active.map((row) => row.customer_id)).toEqual(
+        keep ? [employer.id] : [],
+      );
+    },
+  );
 });

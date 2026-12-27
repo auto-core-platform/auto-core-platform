@@ -24,7 +24,7 @@ interface UseWorkshopTaskActionsOptions {
   expandedTaskId: string | null
   onExpandedTaskIdChange: (taskId: string | null) => void
   clearTaskLineItemOverrides: (taskId: string) => void
-  pickerl: { canManagePickerl: boolean; offerRecording: () => void }
+  pickerl: { available?: boolean; canManagePickerl: boolean; offerRecording: () => void }
 }
 
 /** True when the question about the unapproved estimate is shown instead of sending the update. */
@@ -60,6 +60,7 @@ export function useWorkshopTaskActions({
   const deleteTask = useDeleteWorkshopTask()
   const updateTask = useUpdateWorkshopTask()
   const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskPickerl, setNewTaskPickerl] = useState(false)
   const [taskPendingDelete, setTaskPendingDelete] = useState<WorkshopTask | null>(null)
   const [isAddingTask, setIsAddingTask] = useState(false)
   const isAddingRef = useRef(false)
@@ -77,8 +78,10 @@ export function useWorkshopTaskActions({
       const created = await createTask.mutateAsync({
         orderId: order.id,
         title,
+        ...(newTaskPickerl && { isPickerl: true }),
       })
       setNewTaskTitle('')
+      setNewTaskPickerl(false)
       onExpandedTaskIdChange(created.id)
       toast.success(t('orderDetail.toast.taskCreated'))
     } catch (error: unknown) {
@@ -87,6 +90,15 @@ export function useWorkshopTaskActions({
       isAddingRef.current = false
       setIsAddingTask(false)
     }
+  }
+
+  /** Ticking §57a proposes its title; unticking takes the proposal back. */
+  const chooseNewTaskPickerl = (checked: boolean) => {
+    setNewTaskPickerl(checked)
+    setNewTaskTitle((title) => {
+      if (checked) return title.trim() ? title : PICKERL_TASK_TITLE
+      return title === PICKERL_TASK_TITLE ? '' : title
+    })
   }
 
   const sendTaskStatus = async (
@@ -115,7 +127,7 @@ export function useWorkshopTaskActions({
       notifyCustomer,
     )
     if (!saved) return
-    if (status === 'DONE' && task?.title === PICKERL_TASK_TITLE && pickerl.canManagePickerl) {
+    if (status === 'DONE' && task?.is_pickerl && pickerl.canManagePickerl) {
       pickerl.offerRecording()
     }
   }
@@ -169,6 +181,7 @@ export function useWorkshopTaskActions({
   return {
     newTaskTitle,
     setNewTaskTitle,
+    pickerlOption: pickerl.available ? { checked: newTaskPickerl, onChange: chooseNewTaskPickerl } : undefined,
     canDeleteTasks,
     isDeletingTask: deleteTask.isPending,
     isAddingTask,

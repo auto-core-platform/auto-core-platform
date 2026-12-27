@@ -6,7 +6,7 @@ export const WORKSHOP_ORDER_FIELD_STALE_CODE = 'WORKSHOP_ORDER_FIELD_STALE';
 
 /** The screen shows NULL and '' alike as an empty field, so both count as "known empty". */
 function knownText(
-  column: 'reported_issue' | 'notes',
+  column: 'reported_issue' | 'notes' | 'workshop_note',
   expected: string | null,
 ): Prisma.WorkshopOrderWhereInput {
   if (expected) return { [column]: expected };
@@ -26,6 +26,9 @@ function expectedFieldConditions(
   }
   if (dto.expectedNotes !== undefined) {
     conditions.push(knownText('notes', dto.expectedNotes));
+  }
+  if (dto.expectedWorkshopNote !== undefined) {
+    conditions.push(knownText('workshop_note', dto.expectedWorkshopNote));
   }
   if (dto.expectedPriority !== undefined) {
     conditions.push({ priority: dto.expectedPriority });

@@ -2,6 +2,7 @@
   "tenants": {
     "pageTitle": "Mandanten",
     "pageDescription": "Plattform-Mandanten und Onboarding-Status verwalten.",
+    "ownerMissing": "Inhaber fehlt",
     "createButton": "+ Mandant",
     "statusFilter": {
       "label": "Status",
@@ -25,7 +26,7 @@
       "title": "Mandant anlegen",
       "slugPlaceholder": "autohaus-gruber",
       "submit": "Mandant anlegen",
-      "adminEmail": "Erster Admin (E-Mail, optional)"
+      "adminEmail": "Inhaber (E-Mail)"
     },
     "similar": {
       "title": "Ähnlicher Mandant vorhanden",
@@ -67,7 +68,7 @@
     },
     "invite": {
       "title": "Admin einladen",
-      "emptyHint": "Nächster Schritt: ersten Admin einladen.",
+      "emptyHint": "Nächster Schritt: Inhaber einladen.",
       "email": "E-Mail",
       "role": "Rolle",
       "roleAdmin": "Admin",

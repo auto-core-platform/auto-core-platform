@@ -76,6 +76,32 @@ describe('MechanicTaskInspectionChecklist', () => {
     expect(screen.getByRole('button', { name: 'OK: Beleuchtung' })).toBeEnabled()
   })
 
+  it('shows a finished checklist as text, without OK/Mangel buttons or note fields', () => {
+    vi.mocked(mechanicApi.useMechanicTaskChecklist).mockReturnValue({
+      data: {
+        id: 'inspection-1',
+        title: '§57a Vorbereitung',
+        items: [
+          { id: 'item-1', label_snapshot: 'Beleuchtung', passed: false, notes: 'Lampe links defekt' },
+          { id: 'item-2', label_snapshot: 'Bremsen', passed: true, notes: null },
+          { id: 'item-3', label_snapshot: 'Reifen', passed: null, notes: null },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    } as never)
+    vi.mocked(mechanicApi.useUpdateMechanicTaskChecklist).mockReturnValue({ mutateAsync: vi.fn() } as never)
+
+    render(<MechanicTaskInspectionChecklist taskId='task-1' readOnly />)
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.getByText(deWorkshop.inspection.checklist.defect)).toBeInTheDocument()
+    expect(screen.getByText(deWorkshop.inspection.checklist.ok)).toBeInTheDocument()
+    expect(screen.getByText(deWorkshop.inspection.checklist.unset)).toBeInTheDocument()
+    expect(screen.getByText('Lampe links defekt')).toBeInTheDocument()
+  })
+
   it('shows a localized load error instead of hiding the checklist', () => {
     vi.mocked(mechanicApi.useMechanicTaskChecklist).mockReturnValue({
       isLoading: false,

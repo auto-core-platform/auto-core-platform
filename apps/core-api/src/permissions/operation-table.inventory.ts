@@ -397,6 +397,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'site',
   ),
+  'InventoryCountController.protocol': op(
+    'stock.count.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
   'InventoryCountController.create': op('stock.count', BACK_OFFICE, 'site'),
   'InventoryCountController.open': op('stock.count', BACK_OFFICE, 'site'),
   'InventoryCountController.addLines': op('stock.count', BACK_OFFICE, 'site'),

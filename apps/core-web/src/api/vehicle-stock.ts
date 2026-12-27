@@ -813,7 +813,7 @@ export function useVehiclePurchase(id: string) {
   })
 }
 
-export type PurchaseVinCheck = { inStock: boolean; vehicleId: string | null }
+export type PurchaseVinCheck = { inStock: boolean; vehicleId: string | null; knownVehicleId?: string | null }
 
 /** Asks whether the VIN already belongs to an active stock vehicle of the tenant. */
 export async function checkPurchaseVin(vin: string): Promise<PurchaseVinCheck> {
@@ -869,13 +869,24 @@ export function useReceiveVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'receive'],
-    mutationFn: async ({ id, confirmStockDataOverwrite }: { id: string; confirmStockDataOverwrite?: boolean }) => {
+    mutationFn: async ({
+      id,
+      confirmStockDataOverwrite,
+      keepPartyIds,
+    }: {
+      id: string
+      confirmStockDataOverwrite?: boolean
+      keepPartyIds?: string[]
+    }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/receive`, {
         method: 'POST',
-        ...(confirmStockDataOverwrite
+        ...(confirmStockDataOverwrite || keepPartyIds?.length
           ? {
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ confirm_stock_data_overwrite: true }),
+              body: JSON.stringify({
+                ...(confirmStockDataOverwrite && { confirm_stock_data_overwrite: true }),
+                ...(keepPartyIds?.length && { keep_party_ids: keepPartyIds }),
+              }),
             }
           : {}),
       })
@@ -1206,11 +1217,11 @@ export function useFinalizeVehicleSale() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'finalize'],
-    mutationFn: async ({ id, confirmed }: { id: string; confirmed: ConfirmedVehicleSale }) => {
+    mutationFn: async ({ id, confirmed, keepPartyIds }: { id: string; confirmed: ConfirmedVehicleSale; keepPartyIds?: string[] }) => {
       const response = await fetchWithAuth(`/api/vehicle-sales/${id}/finalize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirmed }),
+        body: JSON.stringify({ confirmed, ...(keepPartyIds?.length && { keep_party_ids: keepPartyIds }) }),
       })
       if (!response.ok) await parseError(response, 'Failed to finalize vehicle sale')
       return response.json() as Promise<VehicleSale>

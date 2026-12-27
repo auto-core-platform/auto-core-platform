@@ -23,6 +23,7 @@ import {
 
 import { INVENTORY_UNITS } from '../inventory-unit.js';
 import { InventoryPrice } from './inventory-price.js';
+import { StockLevelQuantity } from './stock-level-quantity.js';
 import {
   CATALOG_ITEM_EAN_MAX_LENGTH,
   CATALOG_ITEM_OEM_NUMBER_MAX_LENGTH,
@@ -132,6 +133,16 @@ export class UpdateInventoryItemDto {
   @IsOptional()
   @IsUUID()
   superseded_by_id?: string | null;
+
+  @StockLevelQuantity(
+    'Minimum stock at the active site. Omitted keeps the value, null clears it.',
+  )
+  min_stock?: number | null;
+
+  @StockLevelQuantity(
+    'Stock to refill up to at the active site; needs a minimum and must not be below it.',
+  )
+  refill_to?: number | null;
 
   @ApiPropertyOptional({
     type: 'integer',

@@ -34,6 +34,7 @@ import {
   PackageSearch,
   ReceiptEuro,
   ReceiptText,
+  UserRoundX,
   Scale,
   ScanLine,
   ScrollText,
@@ -274,7 +275,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           !pathname.startsWith('/vehicles/stock') &&
           !pathname.startsWith('/vehicles/pickerl-due') &&
           !pathname.startsWith('/vehicles/gewaehrleistung-due') &&
-          !pathname.startsWith('/vehicles/open-campaigns'),
+          !pathname.startsWith('/vehicles/open-campaigns') &&
+          !pathname.startsWith('/vehicles/old-payers'),
       },
       {
         id: 'pickerl-due',
@@ -300,6 +302,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: TriangleAlert,
         isVisible: (context) => hasPermission(context, 'vehicle.notice.plan'),
         isActive: prefixMatch('/vehicles/open-campaigns'),
+      },
+      {
+        id: 'old-payers',
+        labelKey: 'modules.oldPayers',
+        to: APP_ROUTE_PATHS.vehicleOldPayers,
+        icon: UserRoundX,
+        isVisible: (context) => hasPermission(context, 'vehicle.party.manage'),
+        isActive: prefixMatch('/vehicles/old-payers'),
       },
       {
         id: 'vehicle-stock',

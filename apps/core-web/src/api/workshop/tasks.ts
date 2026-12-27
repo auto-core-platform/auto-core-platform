@@ -14,11 +14,11 @@ import { WORKSHOP_API, parseErrorResponse, type WorkshopApiError } from './reque
 export const useCreateWorkshopTask = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ orderId, title }: { orderId: string; title: string }) => {
+    mutationFn: async ({ orderId, title, isPickerl }: { orderId: string; title: string; isPickerl?: boolean }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({ title, ...(isPickerl && { isPickerl }) }),
       })
       if (!response.ok) throw new Error('Failed to create task')
       return response.json()

@@ -623,6 +623,12 @@
       "serverConfirmedReason": "The server ends the running payer party and starts the new one under a lock on the vehicle."
     },
     {
+      "operationId": "vehicle.oldPayers.end",
+      "owningHook": "useEndOldPayers",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Ends the payers of several cars at once; the server picks the end day from the owner period and writes it."
+    },
+    {
       "operationId": "vehicle.party.end",
       "owningHook": "useEndVehicleParty",
       "classification": "server-confirmed",

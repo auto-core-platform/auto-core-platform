@@ -129,6 +129,14 @@ export function getGlobalSearchQuickActionSections(
       isAllowed: (access?: Access | null) => Boolean(access && canAny(access, ['parts.requisition.purchase'])),
     },
     {
+      href: `${APP_ROUTE_PATHS.purchaseOrderShortages}?tab=refill`,
+      icon: PackagePlus,
+      label: i18n.t('nav:globalSearch.quickActions.refillStock.label'),
+      description: i18n.t('nav:globalSearch.quickActions.refillStock.description'),
+      keywords: i18n.t('nav:globalSearch.quickActions.refillStock.keywords'),
+      isAllowed: (access?: Access | null) => Boolean(access && canAny(access, ['parts.requisition.purchase'])),
+    },
+    {
       href: '/purchase-bills/new',
       icon: ReceiptText,
       label: i18n.t('nav:globalSearch.quickActions.createPurchaseBill.label'),

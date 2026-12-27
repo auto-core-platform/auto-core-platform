@@ -22,6 +22,7 @@ type MockTenant = {
   customFieldsEnabled: boolean
   publicApiWriteEnabled: boolean
   memberCount: number
+  hasOwner: boolean
   onboarding: ReturnType<typeof mockOnboarding>
   createdAt: string
   updatedAt: string
@@ -57,6 +58,7 @@ function tenantRow(
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
     memberCount,
+    hasOwner: memberCount > 0,
     onboarding: mockOnboarding(doneSteps),
     createdAt,
     updatedAt: NOW,
@@ -109,6 +111,7 @@ async function mockPlatform(
     const tenant = tenants.find((row) => row.id === id)
     if (tenant) {
       tenant.memberCount += 1
+      tenant.hasOwner ||= body.role === 'OWNER'
       tenant.onboarding = mockOnboarding(['team'])
     }
     await route.fulfill({
@@ -194,7 +197,8 @@ for (const viewport of [
       const sentText = T.inviteResult.sent.replace('{{email}}', 'chef@gruber.example')
       await expect(successToasts.filter({ hasText: sentText })).toBeVisible()
       await expect(successToasts.filter({ hasText: T.toast.created })).toHaveCSS('opacity', '1')
-      expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'ADMIN' } }])
+      expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'OWNER' } }])
+      await expect(sheet.getByTestId('platform-tenant-owner-missing')).toHaveCount(0)
       await testInfo.attach(`platform-tenant-created-detail-members-1-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -342,9 +346,10 @@ for (const viewport of [
         contentType: 'image/png',
       })
 
+      await expect(sheet.getByTestId('platform-tenant-owner-missing')).toHaveText(T.ownerMissing)
+      await expect(sheet.getByRole('combobox', { name: T.invite.role })).toHaveText(T.invite.roleOwner)
+
       await sheet.getByLabel(T.invite.email).fill('chef@leer.example')
-      await sheet.getByLabel(T.invite.role).click()
-      await page.getByRole('option', { name: T.invite.roleOwner }).click()
       await sheet.getByRole('button', { name: T.invite.submit }).click()
 
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '1'))).toBeVisible()
@@ -371,6 +376,8 @@ for (const viewport of [
       await page.waitForLoadState('networkidle')
 
       await expect(rowFor(page, 'Autohaus Neu')).toContainText('0/7')
+      await expect(rowFor(page, 'Autohaus Neu')).toContainText(T.ownerMissing)
+      await expect(rowFor(page, 'Autohaus Teil')).not.toContainText(T.ownerMissing)
       await expect(rowFor(page, 'Autohaus Teil')).toContainText('2/7')
       await expect(rowFor(page, 'Autohaus Fertig')).toContainText('7/7')
       await expect(rowFor(page, 'Autohaus Fertig')).toContainText('2026')

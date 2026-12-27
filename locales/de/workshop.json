@@ -325,6 +325,7 @@
       "notifications": "Benachrichtigungen",
       "title": "Meine Warteschlange",
       "refreshAria": "Warteschlange aktualisieren",
+      "workshopNote": "Hinweis an die Werkstatt",
       "searchPlaceholder": "Aufgaben, Kennzeichen, Auftragsnr.…",
       "searchAria": "Mechaniker-Warteschlange durchsuchen",
       "loading": "Aufgaben werden geladen…",
@@ -342,6 +343,7 @@
       "runningSince": "Läuft seit {{time}}",
       "resume": "Fortsetzen",
       "resumeFailed": "Fortsetzen fehlgeschlagen",
+      "findingAnswered": "Befund beantwortet",
       "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
@@ -405,6 +407,9 @@
         "sendFinding": "Befund an Berater senden",
         "sendAddition": "Ergänzung senden"
       },
+      "workshopNote": {
+        "title": "Hinweis an die Werkstatt"
+      },
       "complaint": {
         "title": "Kundenanliegen"
       },
@@ -419,6 +424,9 @@
         "startNext": "Jetzt starten",
         "toQueue": "Zur Warteschlange",
         "noMoreTasks": "Keine weiteren Aufgaben für Sie an diesem Fahrzeug"
+      },
+      "stickyBar": {
+        "aria": "Aktuelle Aufgabe"
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",
@@ -555,7 +563,10 @@
       },
       "checklist": {
         "saveError": "Checkliste konnte nicht gespeichert werden",
-        "loading": "Checkliste wird geladen…"
+        "loading": "Checkliste wird geladen…",
+        "add": "Checkliste hinzufügen",
+        "missing": "Keine §57a-Checkliste",
+        "addError": "Checkliste konnte nicht hinzugefügt werden"
       },
       "lifecycle": {
         "toast": {
@@ -591,14 +602,16 @@
           "sendFailed": "Befund konnte nicht gesendet werden"
         },
         "sentAt": "Befund gesendet um {{time}}",
+        "sentOn": "Befund gesendet am {{dateTime}}",
         "status": {
-          "PENDING": "wartet auf Berater",
-          "APPROVED": "freigegeben",
-          "REJECTED": "abgelehnt",
-          "EXPIRED": "abgelaufen",
-          "EXECUTED": "erledigt",
-          "FAILED": "fehlgeschlagen"
-        }
+            "PENDING": "wartet auf Berater",
+            "ACCEPTED": "Vom Berater übernommen – auf Kundenfreigabe warten",
+            "CUSTOMER_APPROVED": "Freigegeben – Arbeit kann beginnen",
+            "REJECTED": "abgelehnt",
+            "REJECTED_REASON": "Abgelehnt: {{reason}}",
+            "EXPIRED": "abgelaufen",
+            "FAILED": "fehlgeschlagen"
+          }
       },
       "mediaToast": {
         "unsupportedType": "Dateityp nicht unterstützt. JPEG, PNG, WebP, MP4 oder MOV verwenden.",
@@ -1609,6 +1622,7 @@
     "deleting": "Wird gelöscht…",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
     "fieldLabels": {
+      "workshopNote": "Hinweis an die Werkstatt",
       "notes": "Interne Notizen",
       "reportedIssue": "Gemeldetes Problem",
       "priority": "Priorität",
@@ -1629,6 +1643,8 @@
       "notesUndoSuccess": "Interne Notizen zurückgesetzt",
       "notesUndoFailed": "Rückgängig nicht möglich",
       "reportedIssueSaved": "Gemeldetes Problem gespeichert",
+      "workshopNoteSaved": "Hinweis gespeichert",
+      "workshopNoteSaveFailed": "Hinweis konnte nicht gespeichert werden",
       "prioritySaved": "Priorität gespeichert",
       "prioritySaveFailed": "Priorität konnte nicht gespeichert werden",
       "reportedIssueSaveFailed": "Gemeldetes Problem konnte nicht gespeichert werden",
@@ -1806,6 +1822,7 @@
       "hint": "Editierbare Start-Checkliste, keine Rechtsliste.",
       "ok": "OK",
       "defect": "Mangel",
+      "unset": "Nicht geprüft",
       "okAria": "OK: {{label}}",
       "defectAria": "Mangel: {{label}}",
       "noteAria": "Notiz: {{label}}",
@@ -1850,7 +1867,7 @@
   },
   "mechanicFinding": {
     "title": "Mechaniker-Befunde",
-    "description": "Nachweise aus der Werkstatt. Lokale Arbeits- und Teilepositionen zuordnen und über Freigaben anwenden.",
+    "description": "Beantwortete Befunde und Fotos aus der Werkstatt.",
     "openMedia": "{{mimeType}} öffnen",
     "lines": {
       "title": "Vorgeschlagene Positionen",
@@ -1872,6 +1889,28 @@
     "loadFailed": "Befunde und Fotos nicht geladen. Seite neu laden."
   },
   "openFindings": {
+    "banner": {
+      "heading": "Offene Befunde",
+      "accept": "In Kostenvoranschlag übernehmen",
+      "call": "Kunde anrufen",
+      "reject": "Ablehnen",
+      "rejectTitle": "Befund ablehnen",
+      "rejectDescription": "Der Befund gilt danach als beantwortet.",
+      "reasonLabel": "Grund (optional)",
+      "cancel": "Abbrechen",
+      "rejectConfirm": "Ablehnen",
+      "accepted": "Befund übernommen",
+      "rejected": "Befund abgelehnt",
+      "acceptFailed": "Befund nicht übernommen",
+      "rejectFailed": "Befund nicht abgelehnt",
+      "closed": "Kostenvoranschlag ist abgeschlossen",
+      "linesFailed": "Befund angenommen, Positionen fehlen",
+      "taskGone": "Aufgabe nicht mehr vorhanden",
+      "taskDone": "Aufgabe ist schon erledigt",
+      "linesBlocked": "Positionen hier nicht übernehmbar",
+      "acceptChoice": "Befund übernehmen: {{task}}",
+      "rejectChoice": "Befund ablehnen: {{task}}"
+    },
     "heading": "Offene Befunde",
     "loadFailed": "Befunde nicht geprüft. Bitte neu laden."
   },
@@ -2810,10 +2849,16 @@
     "addTask": "Aufgabe",
     "noTasks": "Noch keine Aufgaben.",
     "internalNotes": "Interne Notizen",
-    "internalNotesPlaceholder": "Notizen für Serviceberater und Mechaniker…",
+    "internalNotesPlaceholder": "Notizen fürs Büro…",
     "internalNotesEmpty": "Interne Notizen hinzufügen",
     "internalNotesNone": "Keine internen Notizen",
     "internalNotesAria": "Interne Werkstattnotizen",
+    "internalNotesVisibility": "Nur im Büro sichtbar",
+    "workshopNote": "Hinweis an die Werkstatt",
+    "workshopNoteVisibility": "Für Mechaniker, auch auf der Werkstattkarte",
+    "workshopNotePlaceholder": "z. B. Radschloss im Handschuhfach",
+    "workshopNoteEmpty": "Hinweis hinzufügen",
+    "workshopNoteNone": "Kein Hinweis",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",
     "fitmentSearch": "Passende Teile suchen",
@@ -2826,6 +2871,7 @@
     "costBearer": "Kostenträger",
     "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger.",
     "addTaskNeedsTitle": "Titel der Aufgabe eingeben",
+    "pickerlOption": "§57a Begutachtung mit Checkliste",
     "columns": {
       "task": "Aufgabe",
       "hours": "Soll-Zeit",

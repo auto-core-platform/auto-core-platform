@@ -371,6 +371,7 @@ describe('PlatformAdminService', () => {
           isActive: true,
           memberCount: 3,
           onboarding: EMPTY_ONBOARDING,
+          hasOwner: false,
           createdAt: new Date('2026-04-23T10:00:00.000Z'),
           updatedAt: new Date('2026-04-23T11:00:00.000Z'),
         },
@@ -500,6 +501,33 @@ describe('PlatformAdminService', () => {
         totalCount: 7,
         nextStep: null,
       });
+    });
+
+    it('reports an owner only for the tenant with an active OWNER membership', async () => {
+      mockSystemPrisma.tenant.findMany.mockResolvedValue([
+        row('admin-only'),
+        row('owned'),
+      ]);
+      mockSystemPrisma.tenant.count.mockResolvedValue(2);
+      mockSystemPrisma.tenantMember.findMany.mockResolvedValueOnce([
+        { tenant_id: 'owned' },
+      ]);
+
+      const result = await service.findAll({ page: 1, limit: 25 });
+
+      expect(result.data.map((tenant) => tenant.hasOwner)).toEqual([
+        false,
+        true,
+      ]);
+      expect(mockSystemPrisma.tenantMember.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: { in: ['admin-only', 'owned'] },
+            is_active: true,
+            role: 'OWNER',
+          },
+        }),
+      );
     });
 
     it('reads tenants with bounded concurrency', async () => {

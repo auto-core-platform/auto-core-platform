@@ -3046,6 +3046,8 @@
         "purchase": "Preis {{value}}",
         "net": "Nettowert {{value}}",
         "withoutPrice": "{{value}} ohne Preis",
+        "endedParties_one": "Zahler, Leasing oder Fahrer: {{count}} Rolle endet",
+        "endedParties_other": "Zahler, Leasing oder Fahrer: {{count}} Rollen enden",
         "checkCars": "Ohne Preis: prüfen, ob diese Autos da sind",
         "car": "{{id}} · FIN {{vin}} · {{days}} Tage",
         "roles": {
@@ -3414,11 +3416,15 @@
       "WORKSHOP_PARTS_READY": {
         "label": "Teile bereit"
       },
+      "WORKSHOP_FINDING_DECIDED": {
+        "label": "Befund beantwortet"
+      },
       "recipients": {
         "CUSTOMER_ESTIMATE_DECIDED": "Serviceberater und zugewiesener Mechaniker",
         "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater",
         "WORKSHOP_PART_REQUESTED": "Serviceberater und Teiledienst",
-        "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker"
+        "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker",
+        "WORKSHOP_FINDING_DECIDED": "Mechaniker, der den Befund gesendet hat"
       },
       "recipientsLine": "An: {{who}} am Auftragsstandort",
       "notRecipient": "Ausgegraute Ereignisse erreichen Ihre Mitarbeiter-Rolle nicht."

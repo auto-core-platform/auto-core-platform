@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
+import { NewHolderParties } from '@/pages/vehicles/NewHolderParties'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 
 /** Assigning needs the vehicle write and the customer search. */
@@ -51,19 +52,24 @@ function IntakeAssignOwnerDialog({ vehicle, onClose, onAssigned }: IntakeAssignO
   const updateVehicle = useUpdateVehicle()
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<Customer | null>(null)
+  const [keepIds, setKeepIds] = useState<string[]>([])
 
-  const close = () => {
+  const reset = () => {
     setSelected(null)
+    setKeepIds([])
+  }
+  const close = () => {
+    reset()
     onClose()
   }
   const save = async () => {
     if (!vehicle || !selected) return
     try {
-      await updateVehicle.mutateAsync({ id: vehicle.id, data: { customer_id: selected.id } })
+      await updateVehicle.mutateAsync({ id: vehicle.id, data: { customer_id: selected.id, ...(keepIds.length > 0 ? { keep_party_ids: keepIds } : {}) } })
       void queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'search'] })
       toast.success(t('intakeDashboard.ownerAssigned'))
       onAssigned(vehicle, selected.id, selected)
-      setSelected(null)
+      reset()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('intakeDashboard.ownerAssignFailed')))
     }
@@ -78,6 +84,7 @@ function IntakeAssignOwnerDialog({ vehicle, onClose, onAssigned }: IntakeAssignO
         <div className="space-y-4">
           {vehicle && <p className="text-sm text-muted-foreground">{vehicle.description}</p>}
           <CustomerSearch value={selected} onChange={setSelected} labelledBy="intake-assign-owner-title" />
+          {vehicle && selected && <NewHolderParties vehicleId={vehicle.id} keepIds={keepIds} onKeepChange={setKeepIds} />}
           <DialogFooter className="flex-row flex-wrap justify-end gap-2">
             <Button variant="outline" className="min-h-11" onClick={close}>{t('intakeDashboard.cancel')}</Button>
             <Button className="min-h-11" onClick={() => void save()} disabled={!selected || updateVehicle.isPending}>

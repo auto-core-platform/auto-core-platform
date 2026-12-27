@@ -1,5 +1,6 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useEffect } from 'react'
+import { StickyNote } from 'lucide-react'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdue } from './mechanic-queue-schedule'
@@ -44,6 +45,27 @@ function MechanicQueueRunBadge({ item, timeZone }: { item: MechanicQueueItem; ti
   return (
     <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground">
       {t('mechanic.queue.interrupted')}
+    </span>
+  )
+}
+
+/** AUT-3207: the office left a note for the workshop; the text is on the task. */
+function WorkshopNoteMark({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  if (!item.hasWorkshopNote) return null
+  return (
+    <span role="img" aria-label={t('mechanic.queue.workshopNote')} title={t('mechanic.queue.workshopNote')}>
+      <StickyNote className="h-4 w-4 text-warning" aria-hidden="true" />
+    </span>
+  )
+}
+
+function FindingAnswerBadge({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  if (!item.findingAnswered) return null
+  return (
+    <span className="rounded-full border border-primary px-2 py-0.5 text-xs font-semibold text-primary">
+      {t('mechanic.queue.findingAnswered')}
     </span>
   )
 }
@@ -167,6 +189,8 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
               <OrderPriorityBadge priority={item.priority} />
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
+              <WorkshopNoteMark item={item} />
+              <FindingAnswerBadge item={item} />
             </div>
             <PauseReasonLine item={item} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
