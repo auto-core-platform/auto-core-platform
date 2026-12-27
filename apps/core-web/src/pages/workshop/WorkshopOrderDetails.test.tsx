@@ -1500,7 +1500,8 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     it.each([
-      ["a §57a task with its checklist", { is_pickerl: true }, 1],
+      ["a §57a task with its checklist", { is_pickerl: true, has_pickerl_checklist: true }, 1],
+      ["a §57a task from a response without the flag", { is_pickerl: true }, 0],
       ["a §57a task without a checklist", { is_pickerl: true, has_pickerl_checklist: false }, 0],
       ["another task titled like a §57a task", { title: "§57a-Begutachtung" }, 0],
     ])("requests the checklist only for %s", (_case, task, requests) => {

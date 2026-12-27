@@ -463,7 +463,7 @@ export class WorkshopTaskResponseDto {
   @ApiProperty({
     required: false,
     description:
-      'Order detail only: the task carries the §57a preparation checklist.',
+      'Order detail and order-edit responses: the task carries the §57a preparation checklist.',
   })
   has_pickerl_checklist?: boolean;
 

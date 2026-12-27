@@ -577,6 +577,17 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
     });
   }
 
+  // AUT-3204: the checklist goes with its task. The key's SET NULL would also null tenant_id and fail, and an
+  // orphaned checklist would keep the order counting as an open §57a order.
+  await tx.workshopInspection.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      workshop_order_id: orderId,
+      workshop_order: { site_id: siteId },
+    },
+  });
+
   const deleteResult = await tx.workshopTask.deleteMany({
     where: {
       id: taskId,

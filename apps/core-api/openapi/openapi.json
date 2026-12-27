@@ -77213,7 +77213,7 @@
           },
           "has_pickerl_checklist": {
             "type": "boolean",
-            "description": "Order detail only: the task carries the §57a preparation checklist."
+            "description": "Order detail and order-edit responses: the task carries the §57a preparation checklist."
           },
           "line_items": {
             "type": "array",

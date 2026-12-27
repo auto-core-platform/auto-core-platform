@@ -45,13 +45,24 @@ export function pickerlChecklistSelect(tenantId: string) {
   } satisfies Prisma.WorkshopTask$inspectionsArgs;
 }
 
-export function withPickerlChecklistFlag<T extends { inspections?: unknown[] }>(
-  tasks: T[],
-) {
-  return tasks.map(({ inspections, ...task }) => ({
-    ...task,
-    has_pickerl_checklist: Boolean(inspections?.length),
-  }));
+/** Ids of the given §57a tasks that carry the checklist; no query when there is no §57a task. */
+export async function findTaskIdsWithPickerlChecklist(
+  prisma: Pick<Prisma.TransactionClient, 'workshopInspection'>,
+  tenantId: string,
+  tasks: Array<{ id: string; is_pickerl?: boolean }>,
+): Promise<Set<string | null>> {
+  const taskIds = tasks
+    .filter((task) => task.is_pickerl)
+    .map((task) => task.id);
+  if (taskIds.length === 0) return new Set();
+  const inspections = await prisma.workshopInspection.findMany({
+    where: {
+      ...pickerlChecklistSelect(tenantId).where,
+      workshop_task_id: { in: taskIds },
+    },
+    select: { workshop_task_id: true },
+  });
+  return new Set(inspections.map((inspection) => inspection.workshop_task_id));
 }
 
 async function findPickerlTemplate(

@@ -50,10 +50,6 @@ import { workshopOrderNotFound } from './workshop-order-other-site.helpers.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { toViennaDayString } from '../vehicle/pickerl/pickerl-date.util.js';
 import { hasExpiredApproval } from '../warranty-claim/warranty-approval.rules.js';
-import {
-  pickerlChecklistSelect,
-  withPickerlChecklistFlag,
-} from './workshop-pickerl.helpers.js';
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
@@ -227,7 +223,6 @@ export function buildOrderDetailInclude(tenantId: string) {
     tasks: {
       orderBy: { createdAt: 'asc' },
       include: {
-        inspections: pickerlChecklistSelect(tenantId),
         line_items: {
           orderBy: WORKSHOP_LINE_ITEM_ORDER,
           include: {
@@ -809,10 +804,7 @@ export async function executeFindOneWorkshopOrder(
   });
 
   // AUT-2035: the peek answers the phone question from this one read (mechanic, KVA-Stand).
-  return mapWorkshopOrderListRow({
-    ...order,
-    tasks: withPickerlChecklistFlag(order.tasks),
-  });
+  return mapWorkshopOrderListRow(order);
 }
 
 const ACTIVE_ORDER_RANK: Record<string, number> = {

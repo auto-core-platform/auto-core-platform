@@ -726,7 +726,7 @@ function TaskRowDetails({
         />
       </div>
 
-      {task.is_pickerl && task.has_pickerl_checklist !== false ? (
+      {task.has_pickerl_checklist ? (
         <WorkshopTaskInspectionChecklist
           orderId={workshopOrderId}
           taskId={task.id}

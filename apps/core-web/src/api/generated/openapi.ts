@@ -24620,7 +24620,7 @@ export interface components {
             from_recall?: boolean;
             /** @description AUT-3204: §57a inspection task, independent of the title. */
             is_pickerl?: boolean;
-            /** @description Order detail only: the task carries the §57a preparation checklist. */
+            /** @description Order detail and order-edit responses: the task carries the §57a preparation checklist. */
             has_pickerl_checklist?: boolean;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];

@@ -1105,6 +1105,43 @@ describe('WorkshopIntakeService', () => {
     expect(result.tasks[0].trackedHours).toBe(0.5);
   });
 
+  it('keeps the checklist flag on the order returned by an order edit (AUT-3204)', async () => {
+    const order = {
+      id: 'wo-1',
+      status: WorkshopOrderStatus.SCHEDULED,
+      customer: { id: 'c-1' },
+      vehicle: { id: 'v-1' },
+      site_id: 'site-1',
+      vehicle_id: 'v-1',
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      tasks: [],
+    };
+    const task = (id: string) => ({
+      id,
+      is_pickerl: true,
+      status: WorkshopTaskStatus.NOT_STARTED,
+      line_items: [],
+    });
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue(order);
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.workshopOrder.findFirstOrThrow.mockResolvedValue({
+      ...order,
+      invoice: null,
+      tasks: [task('t-with'), task('t-without')],
+    });
+    mockPrisma.workshopInspection.findMany.mockResolvedValue([
+      { workshop_task_id: 't-with' },
+    ]);
+
+    const result = await service.updateOrder('wo-1', { notes: 'Rückruf' });
+
+    expect(result.tasks.map((t) => t.has_pickerl_checklist)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   it('shows the number of the old system on an imported order (AUT-631)', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-1',

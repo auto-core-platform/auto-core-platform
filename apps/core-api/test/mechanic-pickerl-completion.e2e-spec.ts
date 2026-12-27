@@ -369,4 +369,41 @@ describe('§57a task completion rule (e2e)', () => {
       [spaced, hyphen, renamed, other].map((task) => flagOf.get(task.taskId)),
     ).toEqual([true, true, true, false]);
   });
+
+  it('keeps the checklist flag on the response of an order edit (AUT-3204)', async () => {
+    const { orderId, taskId } = await seedTask('§57a-Begutachtung', true);
+
+    const edited = await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set('Authorization', adminToken)
+      .send({ priority: 'HIGH' })
+      .expect(200);
+
+    expect(edited.body.tasks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: taskId, has_pickerl_checklist: false }),
+      ]),
+    );
+  });
+
+  it('deletes a §57a task together with its checklist (AUT-3204)', async () => {
+    const { orderId } = await seedPickerlOrder();
+    const added = await request(app.getHttpServer())
+      .post(`/api/workshop/orders/${orderId}/tasks`)
+      .set('Authorization', adminToken)
+      .send({ title: '§57a Begutachtung', isPickerl: true })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .delete(`/api/workshop/orders/${orderId}/tasks/${added.body.id}`)
+      .set('Authorization', adminToken)
+      .expect(200);
+
+    const left = await runWithTenantContext(tenantId, () =>
+      prisma.workshopInspection.count({
+        where: { tenant_id: tenantId, workshop_order_id: orderId },
+      }),
+    );
+    expect(left).toBe(1);
+  });
 });
