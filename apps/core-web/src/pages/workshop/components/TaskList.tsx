@@ -266,11 +266,11 @@ function RepairTasksCard({
             isAddingTask={isAddingTask}
             onNewTaskTitleChange={onNewTaskTitleChange}
             onAddTask={onAddTask}
-            pickerlOption={pickerlOption}
             actionBinding={actionBinding}
             inputRef={newTaskInputRef}
           />
         </div>
+        {pickerlOption && <PickerlTaskCheckbox option={pickerlOption} disabled={isLocked || isAddingTask} />}
       </CardHeader>
       <CardContent>
         <LineGroupTable
@@ -495,6 +495,22 @@ function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: Reported
   )
 }
 
+/** AUT-3204: its own line under the header, so the quick-add input stays level with the card title. */
+function PickerlTaskCheckbox({ option, disabled }: { option: PickerlTaskOption; disabled: boolean }) {
+  const { t } = useTranslation('workshop')
+
+  return (
+    <label className='flex min-h-11 sm:min-h-8 items-center gap-2 text-sm sm:self-end'>
+      <Checkbox
+        checked={option.checked}
+        disabled={disabled}
+        onCheckedChange={(checked) => option.onChange(checked === true)}
+      />
+      {t('taskList.pickerlOption')}
+    </label>
+  )
+}
+
 const ADD_TASK_REASON_ID = 'task-add-reason'
 
 interface TaskQuickAddFormProps {
@@ -503,7 +519,6 @@ interface TaskQuickAddFormProps {
   isAddingTask: boolean
   onNewTaskTitleChange: (value: string) => void
   onAddTask: () => void
-  pickerlOption?: PickerlTaskOption
   actionBinding: WorkOrderDetailActionBinding
   inputRef?: React.Ref<HTMLInputElement>
 }
@@ -514,7 +529,6 @@ function TaskQuickAddForm({
   isAddingTask,
   onNewTaskTitleChange,
   onAddTask,
-  pickerlOption,
   actionBinding,
   inputRef,
 }: TaskQuickAddFormProps) {
@@ -561,16 +575,6 @@ function TaskQuickAddForm({
         />
       </div>
       <DisabledReason id={ADD_TASK_REASON_ID} reason={addReason} />
-      {pickerlOption && (
-        <label className='flex min-h-11 sm:min-h-8 items-center gap-2 text-sm'>
-          <Checkbox
-            checked={pickerlOption.checked}
-            disabled={isLocked || isAddingTask}
-            onCheckedChange={(checked) => pickerlOption.onChange(checked === true)}
-          />
-          {t('taskList.pickerlOption')}
-        </label>
-      )}
     </div>
   )
 }
