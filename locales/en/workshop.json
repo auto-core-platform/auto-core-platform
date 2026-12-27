@@ -387,6 +387,7 @@
       "backToQueue": "Back to Queue",
       "saveState": {
         "saving": "Saving…",
+        "waiting": "Waiting for connection",
         "saved": "Saved ✓",
         "error": "Error — not saved",
         "failed": "Note could not be saved.",
@@ -479,6 +480,8 @@
         "title": "Media",
         "photoFinding": "Photo finding",
         "uploading": "Uploading…",
+        "waiting_one": "{{count}} file waiting for connection",
+        "waiting_other": "{{count}} files waiting for connection",
         "upload": "Upload Photo / Video",
         "uploaded": "Uploaded ✓",
         "failed": "Upload failed — please retry",
@@ -625,7 +628,7 @@
         "defectLine": "Defect: {{label}} – {{note}}",
         "sendReport": "Send finding to advisor",
         "skipReport": "Complete without report",
-        "uploading": "Photo is still uploading",
+        "uploading": "Photo not uploaded yet",
         "unsent": {
           "line": "Not sent: {{items}}",
           "files_one": "{{count}} file",

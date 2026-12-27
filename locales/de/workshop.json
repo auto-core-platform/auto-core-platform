@@ -387,6 +387,7 @@
       "backToQueue": "Zurück zur Warteschlange",
       "saveState": {
         "saving": "Speichern…",
+        "waiting": "Wartet auf Verbindung",
         "saved": "Gespeichert ✓",
         "error": "Fehler — nicht gespeichert",
         "failed": "Notiz konnte nicht gespeichert werden.",
@@ -479,6 +480,8 @@
         "title": "Medien",
         "photoFinding": "Foto-Befund",
         "uploading": "Wird hochgeladen…",
+        "waiting_one": "{{count}} Datei wartet auf Verbindung",
+        "waiting_other": "{{count}} Dateien warten auf Verbindung",
         "upload": "Foto / Video hochladen",
         "uploaded": "Hochgeladen ✓",
         "failed": "Hochladen fehlgeschlagen. Bitte versuchen Sie es erneut.",
@@ -625,7 +628,7 @@
         "defectLine": "Mangel: {{label}} – {{note}}",
         "sendReport": "Befund an Berater senden",
         "skipReport": "Ohne Meldung abschließen",
-        "uploading": "Foto wird noch hochgeladen",
+        "uploading": "Foto noch nicht hochgeladen",
         "unsent": {
           "line": "Nicht gesendet: {{items}}",
           "files_one": "{{count}} Datei",
