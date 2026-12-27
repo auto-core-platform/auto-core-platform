@@ -158,12 +158,16 @@ describe('AUT-3498 finance master data in the audit log (e2e)', () => {
         is_active: true,
       },
     });
+    // Two days back: before today in every time zone the lock date is checked in.
+    const lockDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
     for (const legalEntityId of [entity.id, second.id]) {
       await call(
         'patch',
         `/finance/settings/lock-date?legal_entity_id=${legalEntityId}`,
       )
-        .send({ lock_date: '2020-01-31' })
+        .send({ lock_date: lockDate })
         .expect(200);
     }
 
