@@ -5,6 +5,7 @@ import { ArrowRight, Ban, FileText, RotateCcw, Trash2 } from 'lucide-react'
 import type { SalesOrder } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
+import { storedPriceWarning } from '@/pages/sales-orders/sales-order-price-warning'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
@@ -72,6 +73,19 @@ function isSalesOrderClosed(order: SalesOrderRowActionRecord): boolean {
   return order.status === 'INVOICED' || order.status === 'CANCELLED'
 }
 
+/** The question before the invoice draft; lines with a price warning are named in it (AUT-3378). */
+function invoiceConfirmDescription(t: TFunction<'sales'>, order: SalesOrderRowActionRecord): string {
+  const question =
+    order.status === 'DRAFT'
+      ? t('orders.detail.createInvoiceDraftConfirm')
+      : t('orders.detail.createInvoiceLinkedConfirm')
+  const lines = order.items.flatMap((item) => {
+    const warning = storedPriceWarning(item)
+    return warning ? [`• ${item.description}: ${t(`orders.priceWarning.${warning}`)}`] : []
+  })
+  return lines.length === 0 ? question : [question, '', t('orders.priceWarning.check'), ...lines].join('\n')
+}
+
 export function createSalesOrderInvoiceAction(
   t: TFunction<'sales'>,
 ): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCreateInvoice'>> {
@@ -87,9 +101,7 @@ export function createSalesOrderInvoiceAction(
     whenUnavailable: (order) => (isSalesOrderClosed(order) ? 'hide' : 'disable'),
     confirm: (order) => order.invoice ? null : ({
       title: t('orders.detail.createInvoiceTitle'),
-      description: order.status === 'DRAFT'
-        ? t('orders.detail.createInvoiceDraftConfirm')
-        : t('orders.detail.createInvoiceLinkedConfirm'),
+      description: invoiceConfirmDescription(t, order),
       confirmLabel: t('orders.detail.createInvoice'),
       cancelLabel: t('shared.cancel'),
     }),

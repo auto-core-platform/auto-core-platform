@@ -120,6 +120,13 @@ export function useCreateSalesOrder() {
     })
 }
 
+/** The update answer holds the lines without part and picks; those stay as the cached order has them. */
+export function withSavedLines(old: SalesOrder | undefined, saved: SalesOrder): SalesOrder | undefined {
+    if (!old || !saved.items) return old
+    const known = new Map(old.items.map((item) => [item.id, item]))
+    return { ...old, items: saved.items.map((item) => ({ ...known.get(item.id), ...item })) }
+}
+
 export function useUpdateSalesOrder() {
     const queryClient = useQueryClient()
     
@@ -143,6 +150,8 @@ export function useUpdateSalesOrder() {
             return response.json() as Promise<SalesOrder>
         },
         onSuccess: (data) => {
+            // The saved lines and their price flags count at once, not only after the refetch below.
+            queryClient.setQueryData<SalesOrder>(salesOrderKeys.detail(data.id), (old) => withSavedLines(old, data))
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(data.id) })
             refreshCounterParts(queryClient)

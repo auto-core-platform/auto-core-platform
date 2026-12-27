@@ -247,6 +247,11 @@
     "tooLarge": "Number too large"
   },
   "orders": {
+    "priceWarning": {
+      "zero": "Price €0.00",
+      "belowMinimum": "Price below minimum",
+      "check": "Check prices:"
+    },
     "list": {
       "title": "Sales Orders",
       "description": "Manage your sales pipeline and job cards.",

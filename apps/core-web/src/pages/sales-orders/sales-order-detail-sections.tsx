@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import { LaborLineMark } from './LaborLineMark'
+import { PriceWarningNote } from './PriceWarningNote'
+import { storedPriceWarning } from './sales-order-price-warning'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -214,6 +216,7 @@ function SalesOrderItemRows({
         <LaborLineMark isLabor={item.is_labor} />
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
         <ReplacedPartNote replacesItemNo={item.replaces_item_no} listPrice={item.replacement_list_price} unitPrice={item.unit_price} />
+        <PriceWarningNote warning={storedPriceWarning(item)} />
         {stockBadge(item.catalog_item_id)}
         <LineSupplyInfo lineId={item.id} />
       </div>

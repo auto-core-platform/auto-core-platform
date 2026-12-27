@@ -6,6 +6,7 @@ import { getHttpErrorStatus } from '@/lib/error-utils'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { hasInvalidLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { payloadKey, recordSavedLines } from './sales-order-item-ids'
+import type { CheckedLine } from './sales-order-price-warning'
 import { useDiscardEmptyDraft } from './useSalesOrderDiscardDraft'
 import { useSaveOnLeave, useSerializedSave } from './useSalesOrderSaveQueue'
 
@@ -44,7 +45,7 @@ function initialSaved(
   return existingOrderId ? payloadKey(toPayload(form.getValues())) : null
 }
 
-type SavedOrder = { id: string; items: { id: string }[]; updatedAt?: string }
+type SavedOrder = { id: string; items: CheckedLine[]; updatedAt?: string }
 
 type PendingCreate = { key: string; payload: SalesOrderPayload }
 type Mutations = {
@@ -137,6 +138,7 @@ async function saveLiveDraft(
     orderIdRef: { current: string | null }
     pendingCreateRef: { current: PendingCreate | null }
     lastSavedRef: { current: string | null }
+    onSaved: (lines: CheckedLine[]) => void
   },
   mutations: Mutations,
 ): Promise<void> {
@@ -146,6 +148,7 @@ async function saveLiveDraft(
   if (payloadKey(payload) === refs.lastSavedRef.current) return
   const { saved, sent } = await persistDraft(refs.orderIdRef, refs.pendingCreateRef, mutations, payload)
   refs.lastSavedRef.current = recordSavedLines(form, sent, saved.items ?? [])
+  refs.onSaved(saved.items ?? [])
   // A retried create carried older content: send the current form as an update of the created order.
   if (sent !== payload) await saveLiveDraft(form, toPayload, refs, mutations)
 }
@@ -223,6 +226,7 @@ export function useSalesOrderDraft(
   const pendingCreateRef = useRef<PendingCreate | null>(null)
   const lastSavedRef = useRef<string | null>(initialSaved(form, toPayload, existingOrderId))
   const mutationsRef = useLatestMutations()
+  const [savedLines, setSavedLines] = useState<CheckedLine[]>([])
 
   const { customer_id: customerId, vehicle_id: vehicleId, notes, items } = form.watch()
   const baselineRef = useRef<AutoSaveBaseline | null>(null)
@@ -234,7 +238,7 @@ export function useSalesOrderDraft(
       saveLiveDraft(
         form,
         toPayload,
-        { orderIdRef, pendingCreateRef, lastSavedRef },
+        { orderIdRef, pendingCreateRef, lastSavedRef, onSaved: setSavedLines },
         guardedMutations(mutationsRef.current, wrapUpdate),
       ).finally(noteStored),
     [toPayload, form, mutationsRef, wrapUpdate, orderIdRef, noteStored],
@@ -281,5 +285,5 @@ export function useSalesOrderDraft(
     baselineRef.current = { key: contentKeyOf(form.getValues()), changed: false }
   }, [form])
 
-  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved, adoptContent }
+  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved, adoptContent, savedLines }
 }

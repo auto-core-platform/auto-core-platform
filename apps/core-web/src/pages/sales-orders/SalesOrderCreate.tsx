@@ -36,6 +36,8 @@ import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { priceNoteFor, usePartLinePrices, type StoredPriceReasons } from './usePartLinePrices'
 import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
 import { LaborLineMark } from './LaborLineMark'
+import { PriceWarningNote } from './PriceWarningNote'
+import { linePriceWarning, type CheckedLine, type PriceWarning } from './sales-order-price-warning'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
@@ -124,6 +126,7 @@ function LineRow({
   stock,
   sku,
   priceNote,
+  priceWarning,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
@@ -135,6 +138,7 @@ function LineRow({
   /** Part number of the picked part, shown once under the description. */
   sku?: string
   priceNote: PriceNoteProps
+  priceWarning?: PriceWarning
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -183,7 +187,9 @@ function LineRow({
                   {sku}
                 </p>
               ) : null}
-              <PriceNote {...priceNote} />
+              {/* "Below cost" of the resolved price is said by the warning below. */}
+              <PriceNote {...priceNote} belowCost={false} />
+              <PriceWarningNote warning={priceWarning} />
               {stock && <SalesOrderStockBadge {...stock} />}
               <LineSupplyInfo lineId={form.getValues(`items.${index}.order_item_id`)} />
             </>
@@ -340,6 +346,7 @@ export function SalesOrderLinesCard({
   siteId,
   orderId,
   storedReasons,
+  checkedLines = [],
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -352,6 +359,8 @@ export function SalesOrderLinesCard({
   orderId?: string
   /** Price group of stored lines, by line id. */
   storedReasons?: StoredPriceReasons
+  /** The stored lines as the server last answered them, for the price warning. */
+  checkedLines?: readonly CheckedLine[]
 }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
@@ -425,19 +434,23 @@ export function SalesOrderLinesCard({
               </div>
             </div>
           ) : (
-            fields.map((item, index) => (
-              <LineRow
-                key={item.id}
-                form={form}
-                index={index}
-                removal={{ ...removal, lineKey: item.id }}
-                picks={picks}
-                allowedRates={allowedRates}
-                stock={stocks.get(item.catalog_item_id ?? '')}
-                sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
-                priceNote={priceNoteFor(items[index], prices, storedReasons)}
-              />
-            ))
+            fields.map((item, index) => {
+              const priceNote = priceNoteFor(items[index], prices, storedReasons)
+              return (
+                <LineRow
+                  key={item.id}
+                  form={form}
+                  index={index}
+                  removal={{ ...removal, lineKey: item.id }}
+                  picks={picks}
+                  allowedRates={allowedRates}
+                  stock={stocks.get(item.catalog_item_id ?? '')}
+                  sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
+                  priceNote={priceNote}
+                  priceWarning={linePriceWarning(items[index] ?? item, checkedLines, priceNote.belowCost)}
+                />
+              )
+            })
           )}
         </div>
         <DiscountSummary items={items} />
@@ -490,7 +503,7 @@ export default function SalesOrderCreate() {
     (data: SalesOrderForm) => ({ ...toSalesOrderPayload(data), ...overridePayload() }),
     [overridePayload],
   )
-  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, block.isHeld)
+  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft, savedLines } = useSalesOrderDraft(form, toPayload, undefined, undefined, block.isHeld)
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -580,7 +593,7 @@ export default function SalesOrderCreate() {
             </CardContent>
           </Card>
 
-          <SalesOrderLinesCard form={form} lines={lines} />
+          <SalesOrderLinesCard form={form} lines={lines} checkedLines={savedLines} />
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>

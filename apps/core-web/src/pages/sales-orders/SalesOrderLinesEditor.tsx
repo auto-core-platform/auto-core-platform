@@ -39,9 +39,11 @@ export function SalesOrderLinesEditor({
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const draft = useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
-  const { saveStatus, flush, conflict, saveOwnChanges } = draft
+  const { saveStatus, flush, conflict, saveOwnChanges, hasUnsavedEntries } = draft
   const leaveDialog = useSalesOrderLeaveGuard(form, { ...draft, held: Boolean(conflict) })
-  const blocked = Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
+  // Unsaved input counts too: the invoice prompt names the price warnings of the stored lines.
+  const blocked =
+    Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid' || hasUnsavedEntries()
   useEffect(() => registerOrderFlush(order.id, flush))
   useEffect(() => {
     onBlockedChange(blocked)
@@ -93,6 +95,7 @@ export function SalesOrderLinesEditor({
         initialSkus={initialSkus}
         siteId={order.site_id}
         storedReasons={storedReasons}
+        checkedLines={order.items}
         picks={{
           storedItems,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,
