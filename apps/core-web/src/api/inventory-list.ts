@@ -3,10 +3,12 @@ import { inventoryKeys, isInventoryCursorSort, useInventory, useInventoryCursorL
 import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 
+/** Must build the same string as `inventoryCursorEpisodeKey`, or the offset handoff never ends: same field order. */
 function inventoryOffsetEpisodeKey(listParams: {
   search?: string
   location?: string
   brand?: string
+  includeInactive?: 'true'
   belowMin?: string
   sortField?: string
   sortDirection?: string
@@ -15,6 +17,7 @@ function inventoryOffsetEpisodeKey(listParams: {
     search: listParams.search ?? '',
     location: listParams.location ?? '',
     brand: listParams.brand ?? '',
+    includeInactive: listParams.includeInactive ?? '',
     belowMin: listParams.belowMin ?? '',
     sortField: listParams.sortField ?? '',
     sortDirection: listParams.sortDirection ?? '',
@@ -25,7 +28,7 @@ function inventoryOffsetEpisodeKey(listParams: {
  * Rows and `<DataTable>` props of the parts list: cursor-supported sorts scroll without pages (cap 2,000 rows),
  * any other sort stays on offset paging. Only the query of the active mode runs.
  */
-export function useInventoryListState(queryParams: DataTableQueryParams, filters: { search?: string; location?: string; brand?: string }) {
+export function useInventoryListState(queryParams: DataTableQueryParams, filters: { search?: string; location?: string; brand?: string; includeInactive?: 'true' }) {
   // AUT-3142: "below minimum stock" is a switch of the table's column filters.
   const belowMin = queryParams.filters.some((filter) => filter.field === 'belowMin') ? ({ belowMin: 'true' } as const) : {}
   const listParams = { ...filters, ...belowMin, sortField: queryParams.sortField, sortDirection: queryParams.sortDirection }

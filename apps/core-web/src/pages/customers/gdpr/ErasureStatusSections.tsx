@@ -188,6 +188,9 @@ function ErasureNotices({ status }: { status: CustomerErasureStatus }) {
   const { t } = useTranslation('customers')
   return (
     <>
+      {status.dataReturned ? (
+        <p className='text-sm font-medium text-destructive' data-testid='gdpr-data-returned'>{t('erasure.dataReturned')}</p>
+      ) : null}
       {status.state === 'READY_FOR_ERASURE' ? (
         <div className='rounded-md border border-primary/40 bg-primary/5 p-3 text-sm font-medium' data-testid='gdpr-ready-banner'>
           {t('erasure.readyBanner')}

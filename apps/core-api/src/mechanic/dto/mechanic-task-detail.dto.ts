@@ -1,10 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  WorkshopOrderPriority,
   AgentProposalStatus,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import { MechanicLastPauseDto } from './mechanic-last-pause.dto.js';
 
 export class MechanicTaskVehicleDto {
   @ApiProperty()
@@ -165,6 +167,14 @@ export class MechanicTaskDetailDto {
   @ApiProperty({ type: Number, nullable: true })
   odometer!: number | null;
 
+  @ApiProperty({
+    enum: WorkshopOrderPriority,
+    required: false,
+    nullable: true,
+    description: 'Order priority set by the office; null when not set.',
+  })
+  priority?: WorkshopOrderPriority | null;
+
   @ApiProperty({ type: () => MechanicTaskVehicleDto })
   vehicle!: MechanicTaskVehicleDto;
 
@@ -233,6 +243,15 @@ export class MechanicTaskDetailDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiProperty({
+    type: () => MechanicLastPauseDto,
+    required: false,
+    nullable: true,
+    description:
+      'Latest interruption of a started task nobody is clocked in on; null otherwise.',
+  })
+  lastPause?: MechanicLastPauseDto | null;
 
   @ApiProperty()
   updatedAt!: Date;

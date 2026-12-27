@@ -36,6 +36,7 @@ export function buildConsentServiceMocks(options: ConsentServiceMockOptions) {
       findFirst: jest.fn().mockResolvedValue({ revision: 4 }),
       upsert: stateUpsert,
     },
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: options.transaction,
   };
   const tenantContext = {

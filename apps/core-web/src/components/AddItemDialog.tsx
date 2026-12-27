@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Plus } from "lucide-react"
 import { useTranslation } from 'react-i18next'
-import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -25,6 +24,7 @@ import { RevenueGroupSelect, useRevenueGroupChoice } from "@/components/inventor
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from "@/lib/inventory-unit"
 import type { CreateInventoryItemInput } from "@/api/inventory"
 import { SimilarSkuHint } from "@/components/inventory/SimilarSkuHint"
+import { SkuExistsHint } from "@/components/inventory/SkuExistsHint"
 import { useSkuCheck } from "@/components/inventory/use-sku-check"
 import { canReceiveInventoryStock } from "@/features/actions/action-role-predicates"
 import { useActionAccess } from "@/features/actions/use-action-access"
@@ -182,16 +182,7 @@ export function AddItemDialog({
                                 />
                                 {renderError("sku")}
                                 {skuCheck.duplicate ? (
-                                    <p id="sku-exists" role="alert" className="text-sm text-destructive">
-                                        {t('inventory:addItemDialog.skuExists', { sku: skuCheck.duplicate.sku })}{' '}
-                                        <Link
-                                            className="inline-flex min-h-11 items-center font-medium underline"
-                                            to={`/inventory/${skuCheck.duplicate.itemId}/ledger?sku=${encodeURIComponent(skuCheck.duplicate.sku)}`}
-                                            onClick={() => handleOpenChange(false)}
-                                        >
-                                            {t('inventory:addItemDialog.skuExistsOpen')}
-                                        </Link>
-                                    </p>
+                                    <SkuExistsHint duplicate={skuCheck.duplicate} onDone={() => handleOpenChange(false)} />
                                 ) : null}
                             </div>
                             <div className="grid min-w-0 gap-2">

@@ -80,7 +80,11 @@ describe('planInventoryCountPosting', () => {
 
     expect(plan.rows).toEqual([]);
     expect(plan.blocked).toEqual([
-      { lineId: 'line-1', sku: 'SKU-1', locationCode: 'BIN-1' },
+      expect.objectContaining({
+        lineId: 'line-1',
+        sku: 'SKU-1',
+        locationCode: 'BIN-1',
+      }),
     ]);
   });
 
@@ -112,7 +116,11 @@ describe('planInventoryCountPosting', () => {
 
     expect(plan.rows).toEqual([]);
     expect(plan.blocked).toEqual([
-      { lineId: 'line-1', sku: 'SKU-1', locationCode: 'BIN-1' },
+      expect.objectContaining({
+        lineId: 'line-1',
+        sku: 'SKU-1',
+        locationCode: 'BIN-1',
+      }),
     ]);
   });
 

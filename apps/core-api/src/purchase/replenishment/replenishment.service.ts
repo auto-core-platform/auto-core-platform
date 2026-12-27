@@ -24,7 +24,7 @@ export class ReplenishmentService {
 
   /**
    * Articles whose available plus free incoming quantity is below the minimum, with the quantity that
-   * fills them up again. Replaced articles are not reordered.
+   * fills them up again. Replaced and deactivated articles are not reordered.
    */
   async findProposals(): Promise<ReplenishmentLineDto[]> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -33,7 +33,12 @@ export class ReplenishmentService {
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        catalog_item: { tenant_id: tenantId, superseded_by_id: null },
+        catalog_item: {
+          tenant_id: tenantId,
+          superseded_by_id: null,
+          // A deactivated part cannot be ordered (AUT-3143).
+          deactivated_at: null,
+        },
       },
       select: {
         catalog_item_id: true,

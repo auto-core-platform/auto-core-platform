@@ -161,7 +161,8 @@
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
     "onOrderTransfer": "Umlagerung {{number}}",
-    "belowMin": "Unter Mindestbestand"
+    "belowMin": "Unter Mindestbestand",
+    "showInactive": "Stillgelegte anzeigen"
   },
   "bulk": {
     "heading": "Auswahl",
@@ -529,6 +530,10 @@
       "recountBadge": "Nachzählung angefordert",
       "implausibleBadge": "Auffällig: bitte nachzählen",
       "implausibleConfirm": "Gleiche Menge erneut eingeben bestätigt sie.",
+      "scanQuantityMissing": "Menge für {{sku}} fehlt noch",
+      "scanUnconfirmed": "Erst Menge für {{sku}} bestätigen",
+      "scanWhileSaving": "{{sku}} wird gespeichert. Erneut scannen.",
+      "confirmImplausible": "Auffällig: Menge für {{sku}} bestätigen",
       "unvalued": "Ohne Wert",
       "valueSource": {
         "AVG": "Ø-EK netto",
@@ -550,7 +555,8 @@
       "sorts": {
         "default": "Standard",
         "value": "Differenzwert"
-      }
+      },
+      "recountSkippedBadge": "Nicht gebucht – Nachzählung"
     },
     "post": {
       "success_one": "{{count}} Korrektur gebucht.",
@@ -573,7 +579,17 @@
       "shortage_other": "Minder ({{count}} Pos.)",
       "topDeviations": "Größte Abweichungen",
       "postingAction": "Wird gebucht…",
-      "postingProgress": "Differenzen werden gebucht…"
+      "postingProgress": "Differenzen werden gebucht…",
+      "reservedBlocked_one": "{{count}} Position unter Reserviert, wird nachgezählt.",
+      "reservedBlocked_other": "{{count}} Positionen unter Reserviert, werden nachgezählt.",
+      "reservedDifference_one": "{{total}} Differenzen, davon {{count}} gesperrt ({{value}}, nicht im Saldo).",
+      "reservedDifference_other": "{{total}} Differenzen, davon {{count}} gesperrt ({{value}}, nicht im Saldo).",
+      "reservedLine": "Reserviert {{reserved}}, nach Buchung {{after}}",
+      "orderWorkshop": "Werkstattauftrag {{number}} ({{quantity}})",
+      "orderSales": "Kundenauftrag {{number}} ({{quantity}})",
+      "postOthers": "Übrige buchen",
+      "recountCreated": "Nachzählung {{number}} angelegt.",
+      "openRecount": "Öffnen"
     },
     "finish": {
       "title": "Zählung fertig melden?",
@@ -1511,5 +1527,37 @@
       "needsMin": "Mindestbestand fehlt",
       "belowMin": "Nicht unter Mindestbestand"
     }
+  },
+  "lifecycle": {
+    "deactivate": "Stilllegen",
+    "reactivate": "Aktivieren",
+    "delete": "Löschen",
+    "deactivateTitle": "{{sku}} stilllegen?",
+    "deactivateText": "Mit Bestand weiter verkäuflich, nicht bestellbar.",
+    "reactivateTitle": "{{sku}} aktivieren?",
+    "reactivateText": "Wieder in Suche, Auswahl und Bestellung.",
+    "deleteTitle": "{{sku}} löschen?",
+    "deleteText": "Geht nur ohne Buchungen, Positionen und Bestellungen.",
+    "stock": "Restbestand",
+    "reserved": "Reserviert",
+    "openOrders": "Offene Bestellungen",
+    "openOrdersValue": "{{orders}} ({{quantity}})",
+    "loadFailed": "Bestandsdaten nicht geladen.",
+    "failed": "Nicht gespeichert.",
+    "deactivated": "Artikel stillgelegt",
+    "reactivated": "Artikel aktiviert",
+    "deleted": "Artikel gelöscht",
+    "skuInactive": "{{sku}} ist stillgelegt.",
+    "heading": "Artikel"
+  },
+  "labels": {
+    "print": "Etikett drucken",
+    "title": "Etikett drucken",
+    "count": "Anzahl",
+    "countReason": "Anzahl zwischen 1 und {{max}} eingeben",
+    "submit": "Drucken",
+    "bin": "Lagerplatz",
+    "noBarcode": "Ohne Strichcode (Sonderzeichen)",
+    "paletteDescription": "Strichcode-Etikett für diesen Artikel"
   }
 }

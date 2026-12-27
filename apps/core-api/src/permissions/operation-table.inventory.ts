@@ -99,6 +99,27 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     ['fiscal_lock'],
   ),
   'InventoryController.updateItem': op('stock.item.update', ADMINS, 'site'),
+  // AUT-3143: deactivate and delete are master-data changes, like editing the item.
+  'CatalogItemLifecycleController.describeItem': op(
+    'stock.item.update',
+    ADMINS,
+    'site',
+  ),
+  'CatalogItemLifecycleController.deactivateItem': op(
+    'stock.item.update',
+    ADMINS,
+    'site',
+  ),
+  'CatalogItemLifecycleController.reactivateItem': op(
+    'stock.item.update',
+    ADMINS,
+    'site',
+  ),
+  'CatalogItemLifecycleController.deleteItem': op(
+    'stock.item.update',
+    ADMINS,
+    'site',
+  ),
   'InventoryPriceOperationsController.list': op(
     'stock.item.update',
     ADMINS,

@@ -149,6 +149,19 @@ export class RequestInventoryRecountDto {
   lineIds!: string[];
 }
 
+export class PostInventoryCountDto {
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10_000)
+  @IsUUID(undefined, { each: true })
+  recountLineIds?: string[];
+}
+
 export class CancelInventoryCountDto {
   @ApiProperty({
     maxLength: 500,

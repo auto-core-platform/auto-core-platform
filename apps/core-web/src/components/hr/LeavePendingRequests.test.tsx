@@ -109,6 +109,18 @@ describe('LeavePendingRequests', () => {
   })
   afterEach(cleanup)
 
+  it('AUT-3085: shows an error with retry instead of hiding the section when open requests fail', () => {
+    const refetch = vi.fn()
+    mocks.usePendingLeave.mockReturnValue({ data: undefined, isError: true, error: new Error('boom'), refetch })
+    render(<View />)
+
+    const alert = screen.getByTestId('leave-load-error-pending')
+    expect(alert).toHaveTextContent('Offene Anträge konnten nicht geladen werden')
+    expect(screen.getByLabelText('Urlaub braucht Freigabe')).toBeInTheDocument()
+    fireEvent.click(within(alert).getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
   it('shows approved and requested absences apart, planned orders with planner link and the rest after approval', () => {
     mocks.useTeamLeave.mockReturnValue({
       data: [

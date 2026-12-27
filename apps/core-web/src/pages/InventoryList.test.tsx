@@ -162,7 +162,7 @@ describe('InventoryList row actions', () => {
     }
   })
 
-  it('does not expose Delete for catalog items', () => {
+  it('AUT-3143: WHEN the row menu opens THEN it offers to deactivate or delete the part', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -181,7 +181,8 @@ describe('InventoryList row actions', () => {
 
     fireEvent.contextMenu(screen.getByText('BRK-001'))
 
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^(Deactivate|Stilllegen)$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^(Delete|Löschen)$/ })).toBeInTheDocument()
   })
 
   it('filters inventory by storage location id and hides non-warehouse locations', async () => {
@@ -300,6 +301,16 @@ describe('InventoryList row actions', () => {
       expect(screen.queryByRole('button', { name: deCommon.dataTable.next })).not.toBeInTheDocument()
     },
   )
+
+  it('AUT-3143: WHEN "Stillgelegte anzeigen" is ticked THEN the list also asks for deactivated parts', () => {
+    renderAt('/inventory')
+    const lastFilters = () => asMock(inventoryApi.useInventoryCursorList).mock.lastCall?.[0]
+    expect(lastFilters().includeInactive).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /^(Show inactive|Stillgelegte anzeigen)/ }))
+
+    expect(lastFilters().includeInactive).toBe('true')
+  })
 
   // AUT-890 scenario 4: a sort the cursor API does not whitelist falls back to the working offset list.
   it('WHEN the URL sorts by a non-cursor field THEN the offset list is enabled and the cursor list idle', () => {

@@ -124,6 +124,11 @@ export class CustomerErasureStatusDto {
   @ApiProperty()
   erased!: boolean;
 
+  @ApiProperty({
+    description: 'AUT-4698: erased before, but the record holds data again.',
+  })
+  dataReturned!: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   erasureRequestedAt!: string | null;
 

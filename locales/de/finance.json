@@ -133,7 +133,10 @@
         "party": "Partner",
         "quantity": "Menge",
         "amount": "Betrag",
-        "discount": "Skonto"
+        "discount": "Skonto",
+        "reason": "Grund",
+        "kind": "Art",
+        "month": "Monat"
       },
       "quantity": "Menge {{value}}",
       "discount": "Skonto {{value}}",
@@ -146,7 +149,26 @@
         "SUPPLIER_PAYMENT": "Zahlung an Lieferant",
         "INTERNAL_WORK": "Interne Arbeit",
         "SALES_DOCUMENT_UNSUPPORTED": "Verkaufsbeleg nicht im Format",
-        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format"
+        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format",
+        "LEGACY_OPEN_ITEM_PAYMENT": "Zahlung auf Altposten",
+        "IGNORED_CREDIT": "Ignorierter Zahlungseingang",
+        "OVERPAYMENT_REST": "Rest einer Überzahlung"
+      },
+      "allCsv": "Gesamte Liste (CSV)",
+      "controlSum": {
+        "title": "Kontrollsumme Bank",
+        "hintLabel": "Hinweis zur Kontrollsumme",
+        "info": "Eine Differenz sind Zahlungseingänge, die weder in der Buchungsdatei noch in der Liste stehen: offene Umsätze im Bankabgleich oder Zuordnungen vor dem nächsten Export.",
+        "received": "Eingang laut Bank",
+        "exported": "Exportiert",
+        "notExported": "Nicht exportiert",
+        "difference": "Differenz",
+        "mismatch": "Summe passt nicht",
+        "loadError": "Kontrollsumme konnte nicht geladen werden",
+        "iban": "Bankkonto"
+      },
+      "reasons": {
+        "SUPPLIER_BONUS": "Lieferantenbonus"
       }
     },
     "creditorAccount": {
@@ -744,8 +766,23 @@
         "date": "Datum wählen (nicht in der Zukunft)",
         "amount": "Betrag bis zum Guthaben eingeben",
         "reference": "Referenz eintragen",
-        "target": "Offene Rechnung wählen"
-      }
+        "target": "Offene Rechnung wählen",
+        "way": "Auszahlungsweg wählen",
+        "register": "Kasse wählen",
+        "receipt": "Belegnummer und Datum fehlen",
+        "otherWay": "Grund für anderen Weg fehlt"
+      },
+      "way": "Wie ausgezahlt?",
+      "ways": {
+        "BANK_TRANSFER": "Überweisung",
+        "CASH": "Kasse (bar)",
+        "CARD": "Kasse (Karte)"
+      },
+      "paidBy": "Bezahlt wurde: {{ways}}",
+      "otherWayReason": "Grund für anderen Weg",
+      "receiptNumber": "Belegnummer der Kasse",
+      "receiptDate": "Belegdatum",
+      "wayNotRecorded": "nicht erfasst"
     }
   },
   "purchaseOrders": {
@@ -3252,6 +3289,144 @@
       "textEn": "Brieftext (Englisch)",
       "companies": "Unternehmen",
       "b2bFlatFee": "40 € Pauschale (§ 458 UGB), einmal pro Rechnung"
+    }
+  },
+  "cashBook": {
+    "title": "Kassenbuch",
+    "pageHintLabel": "Hinweis zum Kassenbuch",
+    "pageHint": "Jede Bargeldbewegung wird festgehalten. Gebuchtes wird nicht geändert, nur mit Gegenbuchung berichtigt.",
+    "failed": "Das hat nicht geklappt",
+    "booked": "Gebucht",
+    "amount": "Betrag",
+    "inTill": "In der Kasse: {{amount}}",
+    "expectedCash": "Soll in der Kasse",
+    "expectedHint": "Letzter Zählstand plus alle Bargeldbewegungen seither. Kann nicht unter 0,00 € fallen.",
+    "entries": "Bewegungen",
+    "loadMore": "Mehr laden",
+    "empty": "Noch keine Bewegungen",
+    "noAcpRegister": "Dieser Standort hat keine ACP-Kasse.",
+    "actions": {
+      "transfer": "Geld bewegen",
+      "expense": "Ausgabe erfassen",
+      "otherIncome": "Sonstige Einnahme",
+      "private": "Privat",
+      "oldPayment": "Alte Rechnung kassieren",
+      "oldPayout": "Alte Rechnung auszahlen",
+      "safeDeposit": "Safe zur Bank",
+      "safeCount": "Safe zählen"
+    },
+    "places": {
+      "BANK": "Bank",
+      "SAFE": "Safe",
+      "REGISTER": "Andere Kasse"
+    },
+    "kinds": {
+      "INVOICE_PAYMENT": "Rechnung",
+      "OLD_PAYMENT": "Alte Rechnung",
+      "REFUND": "Auszahlung Guthaben",
+      "OLD_PAYOUT": "Auszahlung alte Rechnung",
+      "TRANSIT": "Geldtransit",
+      "EXPENSE": "Ausgabe",
+      "PRIVATE_DEPOSIT": "Privateinlage",
+      "PRIVATE_WITHDRAWAL": "Privatentnahme",
+      "OTHER_INCOME": "Sonstige Einnahme"
+    },
+    "movement": {
+      "direction": "Richtung",
+      "directions": {
+        "OUT": "Aus der Kasse",
+        "IN": "In die Kasse"
+      },
+      "place": {
+        "OUT": "Ziel",
+        "IN": "Herkunft"
+      },
+      "targetRegister": "Zielkasse",
+      "purpose": "Zweck",
+      "vatRate": "USt-Satz laut Beleg",
+      "voucher": "Beleg (PDF oder Foto)",
+      "reason": "Grund",
+      "privateKind": "Art",
+      "privateKinds": {
+        "WITHDRAWAL": "Entnahme",
+        "DEPOSIT": "Einlage"
+      },
+      "book": "Buchen",
+      "bookConfirmed": "Bestätigt, jetzt buchen",
+      "secondPerson": "Eine zweite Person muss im Kassenbuch bestätigen.",
+      "stillWaiting": "Noch nicht bestätigt",
+      "noDepositLabel": "Hinweis zu Anzahlungen",
+      "noDeposit": "Keine Anzahlungen in der Kasse. Anzahlungen kommen per Überweisung und dürfen nicht als sonstige Einnahme gebucht werden."
+    },
+    "old": {
+      "hintLabel": "Hinweis zu alten Rechnungen",
+      "paymentHint": "Rechnung aus dem alten System: Es entsteht keine ACP-Rechnung, nur der signierte Kassenbeleg.",
+      "payoutHint": "Voraussetzung ist eine Gutschrift aus der Buchhaltung.",
+      "customer": "Kunde",
+      "number": "Alte Rechnungsnummer",
+      "date": "Datum der alten Rechnung",
+      "addInvoice": "Weitere alte Rechnung",
+      "tender": "Zahlart",
+      "tenders": {
+        "CASH": "Bar",
+        "CARD": "Karte"
+      },
+      "take": "{{amount}} kassieren",
+      "payOut": "Auszahlen",
+      "creditNoteNumber": "Gutschriftnummer",
+      "creditNoteDate": "Datum der Gutschrift",
+      "paidAs": "Bezahlt wurde: {{tender}}",
+      "otherWayReason": "Grund für anderen Weg",
+      "alreadyPaid": "Diese Nummer wurde schon gebucht",
+      "earlier": "#{{number}} · {{date}} · {{amount}} · {{register}}",
+      "confirmAgain": "Trotzdem noch einmal buchen"
+    },
+    "safe": {
+      "balance": "Im Safe",
+      "balanceHint": "Ein Safe je Standort. Geld vom Safe zur Bank ist ein Kassenbucheintrag ohne Signatur.",
+      "history": "Safe",
+      "shouldBe": "Soll im Safe: {{amount}}",
+      "counted": "Gezählt",
+      "difference": "Differenz: {{amount}}",
+      "note": "Notiz zur Differenz",
+      "saveCount": "Zählung speichern",
+      "kinds": {
+        "FROM_TILL": "Aus der Kasse",
+        "TO_TILL": "In die Kasse",
+        "TO_BANK": "Zur Bank",
+        "COUNT": "Zählung (Differenz)"
+      }
+    },
+    "entry": {
+      "correct": "Berichtigen",
+      "correctTitle": "Buchung #{{number}} berichtigen",
+      "correctionBooked": "Gegenbuchung erfasst",
+      "correction": "Gegenbuchung",
+      "corrected": "Berichtigt",
+      "unsigned": "Ohne TSE-Signatur",
+      "receipt": "Beleg drucken",
+      "voucher": "Beleg ansehen",
+      "card": "(Karte)"
+    },
+    "approvals": {
+      "title": "Wartet auf zweite Person",
+      "confirm": "Bestätigen",
+      "confirmed": "Bestätigt"
+    },
+    "blockers": {
+      "amount": "Betrag fehlt oder ist ungültig",
+      "tillShort": "Mehr als in der Kasse ist",
+      "safeShort": "Mehr als im Safe ist",
+      "target": "Zielkasse wählen",
+      "text": "Zweck oder Grund fehlt",
+      "voucher": "Beleg-Datei fehlt",
+      "note": "Notiz zur Differenz fehlt",
+      "customer": "Kunde fehlt",
+      "document": "Nummer, Datum und Betrag ausfüllen",
+      "creditNote": "Gutschrift und alte Rechnung ausfüllen",
+      "reason": "Grund für anderen Weg fehlt",
+      "confirmPaid": "Doppelte Nummer bestätigen",
+      "confirmAml": "Geldwäsche-Prüfung bestätigen"
     }
   }
 }

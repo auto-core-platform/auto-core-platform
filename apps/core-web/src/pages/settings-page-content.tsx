@@ -86,13 +86,16 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs"
 import { ACCOUNTING_EXPORT_PERMISSIONS } from "@/components/navigation/nav-config"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
+import { LocationRowActions } from "@/components/settings/location-row-actions"
+import { useBinLabelPalette } from "@/components/settings/use-bin-label-palette"
+import { PrintLabelDialog } from "@/features/labels/PrintLabelDialog"
 
-// Editing and deleting need stock.location.manage; readers get no buttons.
-function LocationRowActions({ location, onDelete, onEdit }: { location: StorageLocation; onDelete: (id: string) => void; onEdit: (location: StorageLocation) => void }) {
+// Editing and deleting need stock.location.manage; readers only get the label button of a bin.
+function LocationManageActions({ location, onDelete, onEdit }: { location: StorageLocation; onDelete: (id: string) => void; onEdit: (location: StorageLocation) => void }) {
     const { t } = useTranslation(['settings'])
     const [confirmOpen, setConfirmOpen] = React.useState(false)
     return (
-        <div className="ml-auto flex shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100 focus-within:opacity-100">
+        <>
             <Button
                 variant="ghost"
                 size="icon"
@@ -129,7 +132,7 @@ function LocationRowActions({ location, onDelete, onEdit }: { location: StorageL
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </div>
+        </>
     )
 }
 
@@ -141,6 +144,8 @@ function StorageLocationsTab() {
     const [editing, setEditing] = React.useState<StorageLocation | null>(null)
     const deleteMutation = useDeleteLocation()
     const canManage = can(useAccess(), 'stock.location.manage')
+    const [labelBin, setLabelBin] = React.useState<StorageLocation | null>(null)
+    useBinLabelPalette(tree, setLabelBin)
     const [searchParams] = useSearchParams()
     const initialType = searchParams.get('type') === 'staging_tote' ? 'staging_tote' : undefined
     const returnTo = safeReturnPath(searchParams.get('returnTo'))
@@ -172,7 +177,11 @@ function StorageLocationsTab() {
                                     <LocationTreeItem
                                         key={loc.id}
                                         location={loc}
-                                        renderActions={canManage ? row => <LocationRowActions location={row} onDelete={handleDelete} onEdit={setEditing} /> : undefined}
+                                        renderActions={row => (
+                                            <LocationRowActions location={row} onPrintLabel={setLabelBin}>
+                                                {canManage ? <LocationManageActions location={row} onDelete={handleDelete} onEdit={setEditing} /> : null}
+                                            </LocationRowActions>
+                                        )}
                                     />
                                 ))}
                             </div>
@@ -183,6 +192,7 @@ function StorageLocationsTab() {
 
             {canManage ? <LocationCreateCard tree={activeTree} refetch={refetch} initialType={initialType} returnTo={returnTo} /> : null}
             {canManage ? <LocationEditDialog location={editing} tree={tree ?? []} onClose={() => setEditing(null)} /> : null}
+            {labelBin ? <PrintLabelDialog label={{ code: labelBin.code, name: labelBin.name }} onClose={() => setLabelBin(null)} /> : null}
         </div>
     )
 }

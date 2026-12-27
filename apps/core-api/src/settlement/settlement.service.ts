@@ -193,6 +193,8 @@ export class SettlementService {
           transfer_date: true,
           transfer_reference: true,
           reversal_reason: true,
+          payout_way: true,
+          cash_movement_id: true,
           createdAt: true,
           vehicle_deposits: { select: { id: true }, take: 1 },
           write_off: {

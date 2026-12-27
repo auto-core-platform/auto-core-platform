@@ -5,6 +5,7 @@ import {
   buildWriteOffRows,
   loadWriteOffExportEntries,
 } from './accounting-export-write-offs.js';
+import { withRzlFileIssues } from './rzl-fibu-import.checks.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const day = (offset: number) =>
@@ -67,6 +68,52 @@ describe('write-off export (AUT-2915)', () => {
         bookingText: 'Skonto RE-1',
       }),
     ]);
+  });
+
+  it('keeps the VAT ID of an intra-community invoice, so RZL can book the write-off', async () => {
+    const row = writeOff({});
+    const [line] = row.tax_lines;
+    const [entry] = await entries({
+      ...row,
+      tax_lines: [
+        {
+          ...line,
+          rate: '0.00',
+          net: '60.00',
+          tax: '0.00',
+          allocation: {
+            ...line.allocation,
+            taxRate: '0.00',
+            sourceCategoryKey: 'tax_case:IC_SUPPLY',
+          },
+        },
+      ],
+      invoice: {
+        invoice_number: 'RE-1',
+        snapshot: { tax_case: { customer_vat_id: 'DE123456789' } },
+      },
+    } as never);
+    const rows = buildWriteOffRows(entry, rules);
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        taxCase: 'IC_SUPPLY',
+        customerVatId: 'DE123456789',
+      }),
+    ]);
+    const candidate = {
+      id: entry.id,
+      kind: rows[0].documentKind,
+      number: entry.invoiceNumber,
+      date: entry.date,
+      siteId: entry.siteId,
+      snapshotHash: 'hash',
+      blockers: [],
+      rows,
+    };
+    expect(withRzlFileIssues(candidate, { icSupply: '2' }).blockers).toEqual(
+      [],
+    );
   });
 
   it('takes an account added to the invoice after the write-off (AUT-2899)', async () => {

@@ -3,7 +3,7 @@ title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
-status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489); setup and end of use from ACP implemented (AUT-4687); the check for an unclosed earlier day comes with slice 5"
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489), slice 4 cash movements and refunds implemented (AUT-4490); setup and end of use from ACP implemented (AUT-4687); the check for an unclosed earlier day comes with slice 5"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -13,7 +13,7 @@ tags: [feature-spec, finance, cash-register, germany]
 
 ## Summary
 
-ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; slice 1, the slice 2 adapter and slice 3 are implemented.
+ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; slice 1, the slice 2 adapter and slices 3 and 4 are implemented.
 
 ## User Stories
 
@@ -201,12 +201,34 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 - A payout of a customer credit says how it was paid: bank transfer, or register with cash or card. "Register" creates the movement. The payment row stays `CREDIT_REFUND` with a link to the movement; the payment journal shows the payment kind of the movement.
 - The first cash put into a new register is a `Geldtransit` movement.
 - Moving cash between two registers creates two linked movements.
+- Private movements need a company with a private owner (sole trader or partnership). ACP has no field for the legal form, so an owner or admin says it in the cash limits of the company (`privateOwner`, off by default).
+- A small expense or other money in above the limit needs a second person (see "Who May Do What"). The confirmed approval is stored on the movement and used once.
+- A wrong movement is corrected by a counter entry like a payment. A transfer between two registers is not corrected; the money is moved back instead.
+
+### Destination: Bank, Safe or Register (AUT-4490, added 2026-12-26)
+
+A movement out of the till stores where the money goes, a movement into it where it comes from.
+
+- **Bank:** the money is on its way. The bank side arrives with the bank statement.
+- **Safe:** one safe per site with its own balance. Money comes from a till and goes to a till or to the bank. The safe cannot fall below 0.00.
+- The safe can be counted. A difference needs a note; the count is stored with the difference.
+- `Geldtransit` is used only for movements that touch a till. Safe to bank touches no till: it is a cash book entry without signature, as is a count of the safe.
+- Example: Friday 3,000.00 till to safe, Monday 2,800.00 safe to bank. The safe holds 200.00, and the till does not change on Monday.
+
+### Payout of a Customer Credit
+
+- The payout always says how the money was paid back: bank transfer, register cash or register card. This holds for every country, also through the API. Payouts from before this rule show "not recorded".
+- ACP shows how the customer paid the invoice. Paying back another way (for example cash for a card payment) needs a reason.
+- With an ACP register, "register" creates the signed movement of the chosen register, booked today. Without an ACP register it asks for the receipt number and date of the site's own register. An Austrian ACP register cannot sign a refund before AUT-4499; there only bank transfer is offered.
+- A register payout is corrected in the cash book, never reversed on the invoice.
 
 **Old-system invoices** ([ADR-0031](../../01-ADR/2026-10-19-incadea-migration-hard-cutover.md), amendment C). ACP has no invoice for them and creates none.
 
 - They have their own entry in the register, "Alte Rechnung kassieren". One movement can hold several old documents of one customer, but no ACP invoices.
 - The movement is signed like the payment of an ACP invoice: amount in the 0 % field, old number and date as `ExterneRechnung`. The receipt, the failure rules, the correction and the cash limit of EUR 10,000 are the same.
-- It creates **no** `payments` row and settles nothing in ACP. ACP does not know the open balance; the user checks it in the list from accounting. If the same old number was already paid in ACP, the user sees this and must confirm.
+- It creates **no** `payments` row and settles nothing in ACP. ACP does not know the open balance; the user checks it in the list from accounting. If the same old number was already paid in ACP, the user sees this and must confirm. A corrected payment does not count.
+- The same notice and confirmation apply to a second payout on the same credit note of accounting.
+- The payout for an old invoice needs a reason when ACP took the payment and the money now goes back another way.
 - Accounting gets it with the accounting export of the closing (slice 7), with old number, date and customer, and clears the receivable there.
 
 ## Slice 5: Count and Daily Closing
@@ -279,6 +301,10 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 | 30 | Case 29 without the old number or date | Refused |
 | 31 | The same old number is taken a second time | Notice with the first payment; possible only after confirmation |
 | 32 | Deposit before slice 8 | Not offered in the register |
+| 33 | A second payout on the same credit note of accounting | Notice with the first payout; possible only after confirmation |
+| 34 | 3,000.00 till to safe, then 2,800.00 safe to bank | Safe 200.00; the till does not change with the second step |
+| 35 | 100.00 more than the safe holds to the bank | Refused |
+| 36 | Payout in cash of an invoice paid by card, without a reason | Refused |
 
 ## Out of Scope
 

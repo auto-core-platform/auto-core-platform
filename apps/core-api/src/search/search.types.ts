@@ -64,6 +64,8 @@ export interface SearchResult {
   binLocationMore?: number;
   /** Parts only: open quantity on order or in transit to the active site. */
   onOrderQuantity?: number;
+  /** Parts only: deactivated, sellable while stock is left (AUT-3143). */
+  discontinued?: true;
 }
 
 /** Sites the caller may see: `siteIds` are active memberships of the current tenant, never request input. */

@@ -229,6 +229,7 @@ VALUES
   ('workshop_orders'),
   ('cash_movement_tenders'),
   ('cash_receipt_events'),
+  ('cash_safe_entries'),
   ('external_inspection_results'),
   ('inspection_exchange_events'),
   ('inspection_measurement_identities'),
@@ -430,6 +431,9 @@ VALUES
   ('cash_registers', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_registers', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_registers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('cash_safe_entries', 'cash_movements', 'tenant_id,movement_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('cash_safe_entries', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('cash_safe_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('catalog_item_default_locations', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('catalog_item_default_locations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
@@ -439,7 +443,7 @@ VALUES
   ('catalog_item_stock_levels', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('catalog_item_stock_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('catalog_items', 'brands', 'brand_id', 'id', 'SET NULL', 'CASCADE'),
-  ('catalog_items', 'catalog_items', 'superseded_by_id', 'id', 'SET NULL', 'CASCADE'),
+  ('catalog_items', 'catalog_items', 'superseded_by_id', 'id', 'NO ACTION', 'CASCADE'),
   ('catalog_items', 'parts_groups', 'tenant_id,parts_group_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('catalog_items', 'revenue_groups', 'revenue_group_id', 'id', 'SET NULL', 'CASCADE'),
   ('catalog_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -712,7 +716,7 @@ VALUES
   ('invoice_dunning_states', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('invoice_e_invoice_overrides', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('invoice_e_invoice_overrides', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
-  ('invoice_items', 'catalog_items', 'catalog_item_id', 'id', 'SET NULL', 'CASCADE'),
+  ('invoice_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('invoice_items', 'invoices', 'invoice_id', 'id', 'CASCADE', 'CASCADE'),
   ('invoice_items', 'revenue_groups', 'tenant_id,revenue_group_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -744,7 +748,7 @@ VALUES
   ('labor_operations', 'brands', 'make_brand_id', 'id', 'SET NULL', 'CASCADE'),
   ('labor_operations', 'labor_categories', 'category_id', 'id', 'RESTRICT', 'CASCADE'),
   ('labor_operations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
-  ('labor_package_items', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('labor_package_items', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('labor_package_items', 'labor_operations', 'tenant_id,labor_operation_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('labor_package_items', 'labor_package_versions', 'tenant_id,version_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('labor_package_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -929,7 +933,7 @@ VALUES
   ('sales_order_item_picks', 'storage_locations', 'tenant_id,site_id,source_location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('sales_order_item_picks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_item_picks', 'users', 'user_id', 'id', 'SET NULL', 'CASCADE'),
-  ('sales_order_items', 'catalog_items', 'catalog_item_id', 'id', 'SET NULL', 'CASCADE'),
+  ('sales_order_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_items', 'sales_orders', 'sales_order_id', 'id', 'CASCADE', 'CASCADE'),
   ('sales_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_orders', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1736,6 +1740,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."external_inspection_results"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."cash_safe_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cash_receipt_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
