@@ -35869,6 +35869,11 @@ export interface components {
         };
         /** @enum {string} */
         ImportRowAction: "CREATE" | "UPDATE" | "SKIP" | "ERROR";
+        ImportRowChangeDto: {
+            field: string;
+            old: (string | number | boolean) | null;
+            new: (string | number | boolean) | null;
+        };
         ImportJobRowDto: {
             row_no: number;
             external_id: Record<string, never> | null;
@@ -35877,6 +35882,10 @@ export interface components {
             errors: Record<string, never>[];
             warnings: Record<string, never>[];
             normalized: Record<string, never> | null;
+            /** @description Readable name of the record of this row */
+            record_label: string | null;
+            /** @description Fields an update row changes, only before the job is applied */
+            changes: components["schemas"]["ImportRowChangeDto"][];
         };
         ImportJobRowsResponseDto: {
             data: components["schemas"]["ImportJobRowDto"][];

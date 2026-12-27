@@ -3078,7 +3078,8 @@
       "columns": {
         "action": "Aktion",
         "externalId": "Externe ID",
-        "issues": "Hinweise"
+        "issues": "Hinweise",
+        "record": "Datensatz"
       },
       "issueError": "Fehler: {{message}}",
       "vatIdIgnored": "Die Zeile wird ohne UID importiert, weil die UID ungültig ist.",
@@ -3136,6 +3137,108 @@
           "DEALER_MARGIN": "Händler, Differenzbesteuerung",
           "EXEMPT_NO_VAT": "Ohne USt (befreit)",
           "EU_TAX_FREE": "Steuerfrei aus der EU"
+        }
+      },
+      "record": {
+        "costPrice": "EK",
+        "retailPrice": "VK",
+        "row": "Zeile {{row}}",
+        "noValues": "Keine gelesenen Werte",
+        "otherField": "Weiteres Feld",
+        "yes": "Ja",
+        "no": "Nein"
+      },
+      "fields": {
+        "quantity": "Menge",
+        "unit_price": "Einzelpreis",
+        "unit_cost": "Stückkosten",
+        "line_value": "Zeilenwert",
+        "location_code": "Lagerplatz",
+        "valid_from": "Gültig ab",
+        "valid_to": "Gültig bis",
+        "notes": "Notiz",
+        "due_date": "Fällig am",
+        "due_mileage": "Fällig bei km",
+        "title": "Titel",
+        "status": "Status",
+        "name": "Name",
+        "description": "Beschreibung",
+        "code": "Code",
+        "hourly_rate": "Stundensatz",
+        "is_active": "Aktiv",
+        "standard_aw": "AW",
+        "fit_make": "Marke (Fahrzeug)",
+        "fit_model": "Modell",
+        "fit_year_from": "Baujahr von",
+        "fit_year_to": "Baujahr bis",
+        "fixed_price_net": "Festpreis netto",
+        "category_id": "Kategorie",
+        "labor_price_group_code": "Stundensatzgruppe",
+        "bill_to_external_id": "Rechnungsempfänger",
+        "contact": "Ansprechpartner",
+        "vin": "FIN",
+        "sku": "Artikelnummer",
+        "net_value": "Nettowert",
+        "seller_type": "Verkäufer",
+        "privacy_objection": "Datenschutz-Widerspruch",
+        "mail_stop": "Postsperre"
+      },
+      "values": {
+        "type": {
+          "PRIVATE": "Privat",
+          "COMPANY": "Firma",
+          "LABOR": "Arbeit",
+          "PART": "Teil",
+          "TEXT": "Text"
+        },
+        "payment_mode": {
+          "IMMEDIATE": "Sofort",
+          "ON_ACCOUNT": "Auf Rechnung"
+        },
+        "block_level": {
+          "NONE": "Keine",
+          "INVOICING": "Rechnung",
+          "ALL": "Alles"
+        },
+        "salutation": {
+          "MR": "Herr",
+          "MS": "Frau",
+          "NEUTRAL": "Neutral",
+          "COMPANY": "Firma"
+        },
+        "status": {
+          "OPEN": "Offen",
+          "DONE": "Erledigt",
+          "DISMISSED": "Verworfen"
+        },
+        "rim_type": {
+          "NONE": "Nur Reifen",
+          "STEEL": "Stahlfelge",
+          "ALLOY": "Alufelge"
+        },
+        "category": {
+          "PAINT": "Lackierer",
+          "TRANSPORT": "Transport",
+          "INSPECTION": "Pickerl extern",
+          "REPAIR": "Reparatur extern",
+          "OTHER": "Sonstiges",
+          "DEPRECIATION": "Abschreibung",
+          "BONUS": "Bonus"
+        },
+        "item_type": {
+          "INVOICE": "Rechnung",
+          "CREDIT_MEMO": "Gutschrift",
+          "PAYMENT": "Zahlung",
+          "REFUND": "Rückzahlung",
+          "REMINDER_FEE": "Mahngebühr"
+        },
+        "seller_type": {
+          "VENDOR": "Lieferant",
+          "CUSTOMER": "Kunde"
+        },
+        "unit": {
+          "pcs": "Stk.",
+          "set": "Satz"
         }
       }
     },
