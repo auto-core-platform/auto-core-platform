@@ -1,4 +1,8 @@
-import { Prisma, VehicleSaleStatus } from '@prisma/client';
+import {
+  Prisma,
+  VehicleLedgerEntryType,
+  VehicleSaleStatus,
+} from '@prisma/client';
 import { jest } from '@jest/globals';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { omitVehicleCost } from './vehicle-cost-visibility.js';
@@ -12,7 +16,18 @@ const soldCar = {
     { id: 'sale-reversed', status: VehicleSaleStatus.REVERSED },
     { id: 'sale-1', status: VehicleSaleStatus.INVOICED },
   ],
+  ledger_entries: [] as {
+    entry_type: VehicleLedgerEntryType;
+    vehicle_sale_id: string;
+    amount: Prisma.Decimal;
+  }[],
 };
+
+const correction = (saleId: string, amount: number) => ({
+  entry_type: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+  vehicle_sale_id: saleId,
+  amount: new Prisma.Decimal(amount),
+});
 
 const saleRow = {
   id: 'sale-1',
@@ -60,6 +75,25 @@ describe('findSoldSale (AUT-3598)', () => {
         where: { id: 'sale-1', tenant_id: 'tenant-1', site_id: 'site-1' },
       }),
     );
+  });
+
+  it('counts late cost and credits of this sale in cost and gross margin', async () => {
+    const { prisma } = setup();
+    const ledger_entries = [
+      correction('sale-1', 300),
+      correction('sale-1', -100),
+      correction('sale-reversed', 999),
+    ];
+
+    await expect(
+      findSoldSale(prisma, {
+        ...scope,
+        vehicle: { ...soldCar, ledger_entries },
+      }),
+    ).resolves.toMatchObject({
+      cost_basis_snapshot: '15200.00',
+      gross_margin_eur: '4800.00',
+    });
   });
 
   it('keeps cost and gross margin from callers without the cost permission', async () => {

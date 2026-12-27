@@ -1,4 +1,10 @@
-import { VehicleSaleStatus, type Prisma, type Vehicle } from '@prisma/client';
+import {
+  VehicleLedgerEntryType,
+  VehicleSaleStatus,
+  type Prisma,
+  type Vehicle,
+  type VehicleLedgerEntry,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { customerDisplayName } from './vehicle-reservation.js';
 import { isDealerStock } from './vehicle-in-stock.js';
@@ -10,6 +16,10 @@ type SoldSaleScope = {
   siteId: string;
   vehicle: Pick<Vehicle, 'id' | 'inventory_role' | 'stock_status'> & {
     sales: { id: string; status: VehicleSaleStatus }[];
+    ledger_entries: Pick<
+      VehicleLedgerEntry,
+      'entry_type' | 'vehicle_sale_id' | 'amount'
+    >[];
   };
 };
 
@@ -36,7 +46,7 @@ export async function findSoldSale(
   prisma: PrismaService,
   { tenantId, siteId, vehicle }: SoldSaleScope,
 ) {
-  const { sales } = vehicle;
+  const { sales, ledger_entries: ledger } = vehicle;
   if (isDealerStock(vehicle)) return null;
   // `vehicle.sales` is newest first and already scoped to the site.
   const invoiced = sales.find(
@@ -49,7 +59,17 @@ export async function findSoldSale(
   });
   if (!sale?.invoice) return null;
   const { invoice } = sale;
-  const cost = sale.cost_basis_snapshot;
+  // Late cost and supplier differences booked against the sale count as in the margin report (AUT-3589).
+  const cost = ledger
+    .filter(
+      (entry) =>
+        entry.vehicle_sale_id === sale.id &&
+        entry.entry_type === VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+    )
+    .reduce(
+      (sum, entry) => sum?.add(entry.amount) ?? null,
+      sale.cost_basis_snapshot,
+    );
   return {
     id: sale.id,
     sale_number: sale.sale_number,
