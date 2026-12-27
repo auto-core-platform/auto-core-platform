@@ -9337,6 +9337,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/{vehicleId}/test-drives/driver-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retained drivers of erased customers */
+        get: operations["VehicleTestDriveController_driverRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
         parameters: {
             query?: never;
@@ -30123,6 +30140,31 @@ export interface components {
         };
         VehicleTestDriveListDto: {
             data: components["schemas"]["VehicleTestDriveDto"][];
+        };
+        VehicleTestDriveDriverRecordDto: {
+            id: string;
+            vehicleId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            plate: string;
+            mileageOut: number | null;
+            knownDamages: string | null;
+            driverName: string | null;
+            driverCompanyName: string | null;
+            driverAddress: string | null;
+            driverPhone: string | null;
+            licenceChecked: boolean;
+            licenceCheckedName: string | null;
+            /**
+             * Format: date-time
+             * @description The driver data is removed after this moment
+             */
+            retainUntil: string;
+        };
+        VehicleTestDriveDriverRecordListDto: {
+            data: components["schemas"]["VehicleTestDriveDriverRecordDto"][];
         };
         CreateVehicleTestDriveDto: {
             /** Format: uuid */
@@ -56656,6 +56698,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleTestDriveDto"];
+                };
+            };
+        };
+    };
+    VehicleTestDriveController_driverRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleTestDriveDriverRecordListDto"];
                 };
             };
         };

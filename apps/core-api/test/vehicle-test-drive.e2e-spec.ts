@@ -157,6 +157,33 @@ describe('Test drives of stock vehicles (AUT-3595, e2e)', () => {
     const kept = await drive();
     expect(kept.driver_name).toBe('Erna Erasable');
     expect(kept.erase_after).not.toBeNull();
+    expect(kept.driver_phone).toBeNull();
+    expect(kept.known_damages).toBeNull();
+
+    const noDriver = {
+      driverName: null,
+      driverCompanyName: null,
+      driverAddress: null,
+      driverPhone: null,
+      knownDamages: null,
+    };
+    const listed = await list(sales).expect(200);
+    expect(
+      listed.body.data.find((r: { id: string }) => r.id === created.body.id),
+    ).toMatchObject(noDriver);
+    const sheet = await protocol(sales, created.body.id).expect(200);
+    expect(sheet.body).toMatchObject(noDriver);
+
+    const records = `/api/vehicle-stock/${vehicleId}/test-drives/driver-records`;
+    await http().get(records).set('Authorization', sales).expect(403);
+    const retained = await http()
+      .get(records)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .expect(200);
+    expect(retained.body.data).toEqual([
+      expect.objectContaining({ driverName: 'Erna Erasable' }),
+    ]);
+    await create(sales, body({ customerId: customer.id })).expect(409);
 
     await runWithTenantContext(suite.tenantId, () =>
       suite.app

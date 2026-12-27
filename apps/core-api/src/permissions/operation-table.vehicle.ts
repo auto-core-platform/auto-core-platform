@@ -773,6 +773,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'VehicleTestDriveController.driverRecords': op(
+    'loaner.driver_record.read',
+    ADMINS,
+    'tenant',
+  ),
   'VehicleTestDriveController.create': op(
     'vehicle_sale.create',
     BACK_OFFICE,

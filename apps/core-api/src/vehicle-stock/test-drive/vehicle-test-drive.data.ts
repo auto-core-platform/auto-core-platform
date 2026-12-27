@@ -18,7 +18,8 @@ type TestDriveClient = Pick<Prisma.TransactionClient, 'vehicleTestDrive'>;
 
 /**
  * GDPR erasure: "who drove" stays for authority inquiries as long as for a loaner (AUT-3987). Older drives lose the
- * driver data at once, younger ones are marked for the daily retention job.
+ * driver data at once, younger ones are marked for the daily retention job. A marked drive is restricted: only the
+ * driver-records read returns its driver.
  */
 export async function eraseCustomerTestDrives(
   tx: TestDriveClient,
@@ -38,7 +39,14 @@ export async function eraseCustomerTestDrives(
     await tx.vehicleTestDrive.updateMany({
       where: { tenant_id: tenantId, id: drive.id },
       data:
-        retainUntil <= now ? ERASED_DRIVER_DATA : { erase_after: retainUntil },
+        retainUntil <= now
+          ? ERASED_DRIVER_DATA
+          : // As for a loaner, only name and address are retained.
+            {
+              erase_after: retainUntil,
+              driver_phone: null,
+              known_damages: null,
+            },
     });
   }
 }

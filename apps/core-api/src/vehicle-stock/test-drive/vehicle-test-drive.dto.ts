@@ -8,6 +8,13 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+/** So that a blank value fails `IsNotEmpty` instead of being stored empty. */
+const Trimmed = () =>
+  Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  );
 
 export class CreateVehicleTestDriveDto {
   @ApiProperty({ format: 'uuid' })
@@ -15,6 +22,7 @@ export class CreateVehicleTestDriveDto {
   customerId!: string;
 
   @ApiProperty({ description: 'The person at the wheel' })
+  @Trimmed()
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
@@ -29,6 +37,7 @@ export class CreateVehicleTestDriveDto {
   endsAt!: string;
 
   @ApiProperty({ description: 'Plate on the car, e.g. the dealer test plate' })
+  @Trimmed()
   @IsString()
   @IsNotEmpty()
   @MaxLength(20)
@@ -66,6 +75,16 @@ export class VehicleTestDriveDto {
 export class VehicleTestDriveListDto {
   @ApiProperty({ type: [VehicleTestDriveDto] })
   data!: VehicleTestDriveDto[];
+}
+
+export class VehicleTestDriveDriverRecordDto extends VehicleTestDriveDto {
+  @ApiProperty({ description: 'The driver data is removed after this moment' })
+  retainUntil!: Date;
+}
+
+export class VehicleTestDriveDriverRecordListDto {
+  @ApiProperty({ type: [VehicleTestDriveDriverRecordDto] })
+  data!: VehicleTestDriveDriverRecordDto[];
 }
 
 export class VehicleTestDriveOperatorDto {

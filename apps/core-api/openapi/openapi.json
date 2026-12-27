@@ -29005,6 +29005,37 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/test-drives/driver-records": {
+      "get": {
+        "operationId": "VehicleTestDriveController_driverRecords",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveDriverRecordListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retained drivers of erased customers",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
       "post": {
         "operationId": "Autoscout24DmsPushController_push",
@@ -95093,6 +95124,94 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VehicleTestDriveDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "VehicleTestDriveDriverRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          },
+          "retainUntil": {
+            "format": "date-time",
+            "type": "string",
+            "description": "The driver data is removed after this moment"
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName",
+          "retainUntil"
+        ]
+      },
+      "VehicleTestDriveDriverRecordListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleTestDriveDriverRecordDto"
             }
           }
         },

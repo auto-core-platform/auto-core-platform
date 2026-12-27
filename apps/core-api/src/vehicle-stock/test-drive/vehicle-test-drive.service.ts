@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { VehicleStockStatus, type VehicleTestDrive } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { assertCustomerNotErased } from '../../customer/customer-erased.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import type {
@@ -19,7 +20,7 @@ const DRIVABLE_STATUSES: VehicleStockStatus[] = [
   VehicleStockStatus.RESERVED,
 ];
 
-function mapTestDrive(row: VehicleTestDrive): VehicleTestDriveDto {
+function mapRetained(row: VehicleTestDrive): VehicleTestDriveDto {
   return {
     id: row.id,
     vehicleId: row.vehicle_id,
@@ -34,6 +35,20 @@ function mapTestDrive(row: VehicleTestDrive): VehicleTestDriveDto {
     driverPhone: row.driver_phone,
     licenceChecked: row.licence_checked,
     licenceCheckedName: row.licence_checked_name,
+  };
+}
+
+/** `erase_after` marks an erased customer: the retained driver is left out of every ordinary read (AUT-3987). */
+function mapTestDrive(row: VehicleTestDrive): VehicleTestDriveDto {
+  const mapped = mapRetained(row);
+  if (row.erase_after === null) return mapped;
+  return {
+    ...mapped,
+    knownDamages: null,
+    driverName: null,
+    driverCompanyName: null,
+    driverAddress: null,
+    driverPhone: null,
   };
 }
 
@@ -56,6 +71,27 @@ export class VehicleTestDriveService {
       orderBy: [{ starts_at: 'desc' }, { id: 'asc' }],
     });
     return { data: rows.map(mapTestDrive) };
+  }
+
+  /** Retained drivers of erased customers, on every site; the permission limits it to the service lead. */
+  async driverRecords(vehicleId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    // site-scope-exempt: an authority inquiry covers every site, as for loaner driver records
+    const rows = await this.prisma.vehicleTestDrive.findMany({
+      // Expired rows are hidden even before the daily purge has removed their data.
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: vehicleId,
+        erase_after: { gt: new Date() },
+      },
+      orderBy: [{ starts_at: 'desc' }, { id: 'asc' }],
+    });
+    return {
+      data: rows.map((row) => ({
+        ...mapRetained(row),
+        retainUntil: row.erase_after!,
+      })),
+    };
   }
 
   async create(vehicleId: string, dto: CreateVehicleTestDriveDto) {
@@ -114,6 +150,7 @@ export class VehicleTestDriveService {
         message: `Customer ${dto.customerId} not found`,
       });
     }
+    await assertCustomerNotErased(this.prisma, tenantId, dto.customerId);
     const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
     const user = userId
       ? await this.prisma.user.findFirst({

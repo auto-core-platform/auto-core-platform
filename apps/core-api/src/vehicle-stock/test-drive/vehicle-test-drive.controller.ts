@@ -9,6 +9,7 @@ import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import {
   CreateVehicleTestDriveDto,
+  VehicleTestDriveDriverRecordListDto,
   VehicleTestDriveDto,
   VehicleTestDriveListDto,
   VehicleTestDriveProtocolDto,
@@ -33,6 +34,13 @@ export class VehicleTestDriveController {
   @ApiOkResponse({ type: VehicleTestDriveListDto })
   list(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
     return this.testDrives.list(vehicleId);
+  }
+
+  @Get(':vehicleId/test-drives/driver-records')
+  @ApiOperation({ summary: 'Retained drivers of erased customers' })
+  @ApiOkResponse({ type: VehicleTestDriveDriverRecordListDto })
+  driverRecords(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
+    return this.testDrives.driverRecords(vehicleId);
   }
 
   @Post(':vehicleId/test-drives')

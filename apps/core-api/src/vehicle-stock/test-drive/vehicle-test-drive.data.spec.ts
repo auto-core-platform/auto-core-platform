@@ -35,7 +35,11 @@ describe('eraseCustomerTestDrives', () => {
     });
     expect(updateMany).toHaveBeenNthCalledWith(2, {
       where: { tenant_id: 't1', id: 'young' },
-      data: { erase_after: expect.any(Date) },
+      data: {
+        erase_after: expect.any(Date),
+        driver_phone: null,
+        known_damages: null,
+      },
     });
   });
 });

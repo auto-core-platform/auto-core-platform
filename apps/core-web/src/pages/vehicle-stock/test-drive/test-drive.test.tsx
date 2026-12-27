@@ -101,7 +101,7 @@ describe('TestDriveDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pick customer' }))
     fireEvent.click(screen.getByRole('checkbox', { name: t.licence }))
     fireEvent.click(saveButton())
-    await waitFor(() => expect(state.toast).toHaveBeenCalled())
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(t.failed))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 

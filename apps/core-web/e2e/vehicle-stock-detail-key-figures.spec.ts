@@ -232,8 +232,9 @@ test.describe('Test drive from the stock detail (AUT-3595)', () => {
     await expect(page.getByText('Max Mustermann')).toBeVisible()
     await expect(page.getByRole('button', { name: deVehicleStock.testDrive.print.print })).toBeVisible()
     expect(posted).toMatchObject({ customerId: 'cust-max', driverName: 'Max Mustermann', plate: 'W-12345X', licenceChecked: true })
+    await expect(page.getByText('Datum, Ort')).toHaveCount(2)
     await expectNoPageScroll(page)
-    await shot(page, testInfo, 'test-drive-protocol-de-375')
+    await testInfo.attach('test-drive-protocol-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
     await page.getByRole('link', { name: deVehicleStock.testDrive.print.back }).click()
     await page.getByRole('button', { name: deVehicleStock.stockDetail.sell, exact: true }).click()
