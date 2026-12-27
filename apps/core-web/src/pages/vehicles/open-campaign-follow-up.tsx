@@ -48,12 +48,15 @@ export function ContactSelect({
   )
 }
 
-/** Latest contact of the case (result, when, who, note, resubmission); nothing before the first one. */
+/**
+ * Latest contact of the case (result, when, who, note, resubmission); nothing before the first one. No status badge:
+ * an agreed appointment or a decline does not close the recall, so it must not read "Erledigt".
+ */
 export function CampaignContactStand({ row }: { row: OpenCampaignRow }) {
   if (!row.follow_up) return null
   return (
     <div className='mt-1' data-testid='open-campaign-follow-up'>
-      <FollowUpStandCell followUp={row.follow_up} workOrder={null} />
+      <FollowUpStandCell followUp={row.follow_up} workOrder={null} showBadge={false} />
     </div>
   )
 }

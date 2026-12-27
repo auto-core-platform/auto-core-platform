@@ -104,6 +104,18 @@ describe('open campaigns follow-up (AUT-3676)', () => {
     expect(stands[0]).toHaveTextContent(/Wiedervorlage/)
   })
 
+  it.each(['APPOINTMENT_BOOKED', 'DECLINED'] as const)(
+    'does not label an open recall as done after %s',
+    (outcome) => {
+      mockList([row('a', { follow_up: { ...contacted, outcome, status: 'DONE' } })])
+      renderList()
+
+      const stand = screen.getByTestId('open-campaign-follow-up')
+      expect(stand).toHaveTextContent(deVehicles.followUp.outcomes[outcome])
+      expect(stand).not.toHaveTextContent(deVehicles.followUp.stand.DONE)
+    },
+  )
+
   it('filters by "not contacted" and "resubmission due", and resets to all', () => {
     mockList([row('a')])
     renderList()
