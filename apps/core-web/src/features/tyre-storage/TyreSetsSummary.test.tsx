@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -260,5 +260,29 @@ describe('TyreSetsSummary Räderwechsel (AUT-2097)', () => {
     renderSummary({ vehicleId: 'veh-1', readOnly: true, swapOrder })
     await screen.findByText('Winter 18"')
     expect(screen.queryByRole('button', { name: deInventory.tyreStorage.swap.open })).toBeNull()
+  })
+})
+
+describe('TyreSetsSummary other owner (AUT-3638)', () => {
+  const previousSet = { ...winterSet, customerName: 'Johanna Huber', otherHolder: true }
+  const serve = (set: object) => mocks.fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [set] }) })
+
+  it('names the owner of a set that is not the holder’s on the vehicle record', async () => {
+    serve(previousSet)
+    renderSummary({ vehicleId: 'veh-1', customerId: 'cust-2', nameOtherOwner: true })
+
+    expect(await screen.findByTestId('tyre-owner-warning')).toHaveTextContent('Johanna Huber')
+  })
+
+  it('names nobody for the holder’s set or without the flag', async () => {
+    serve({ ...previousSet, otherHolder: false })
+    renderSummary({ vehicleId: 'veh-1', customerId: 'cust-1', nameOtherOwner: true })
+    await screen.findByText('Winter 18"')
+    expect(screen.queryByTestId('tyre-owner-warning')).not.toBeInTheDocument()
+    cleanup()
+    serve(previousSet)
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    await screen.findByText('Winter 18"')
+    expect(screen.queryByTestId('tyre-owner-warning')).not.toBeInTheDocument()
   })
 })

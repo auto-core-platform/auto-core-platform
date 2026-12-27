@@ -20809,6 +20809,15 @@ export interface components {
             /** @description Suggested plaque month for an inspection today (rule set, vehicle age, tolerance) */
             next_suggestion?: components["schemas"]["PickerlNextSuggestionDto"] | null;
         };
+        VehicleOtherCustomerDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Held the vehicle before the current holder. */
+            previous_owner: boolean;
+            /** @description Is a party of the vehicle today, e.g. payer or leasing. */
+            current_party: boolean;
+        };
         /** @enum {string} */
         VehiclePartyRole: "OWNER" | "DRIVER" | "USER" | "BILL_TO" | "LEASING" | "INSURANCE" | "WARRANTY_PROVIDER" | "SERVICE_CONTRACT" | "PREVIOUS_OWNER";
         /** @enum {string} */
@@ -20929,6 +20938,8 @@ export interface components {
              */
             inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
@@ -25674,6 +25685,8 @@ export interface components {
              */
             inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
@@ -25766,6 +25779,8 @@ export interface components {
              */
             inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
@@ -25846,6 +25861,8 @@ export interface components {
              */
             inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */

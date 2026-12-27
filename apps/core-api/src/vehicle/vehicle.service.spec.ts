@@ -28,7 +28,7 @@ describe('VehicleService', () => {
       updateMany: jest.Mock;
       findFirstOrThrow: jest.Mock;
     };
-    customer: { findFirst: jest.Mock };
+    customer: { findFirst: jest.Mock; findMany: jest.Mock };
     brand: { findFirst: jest.Mock };
     vehicleMakeAlias: { findFirst: jest.Mock };
     externalIdMapping: { findMany: jest.Mock };
@@ -55,7 +55,10 @@ describe('VehicleService', () => {
         updateMany: jest.fn(),
         findFirstOrThrow: jest.fn(),
       },
-      customer: { findFirst: jest.fn() },
+      customer: {
+        findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       brand: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
@@ -360,6 +363,7 @@ describe('VehicleService', () => {
       open_notices: [],
       open_sales_orders: [],
       open_workshop_orders: [],
+      other_customers: [],
       workshop_orders_meta: expect.objectContaining({ totalCount: 0 }),
       invoices_meta: expect.objectContaining({ totalCount: 0 }),
       pickerl_due: expect.objectContaining({
