@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
@@ -21,7 +21,9 @@ export default function PurchaseBillDetailPage() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
     const canUpdate = can(useAccess(), 'purchase.invoice.update')
-    const { data: invoice, isLoading, error } = usePurchaseInvoice(id || '')
+    const { data: invoice, isLoading, error, refetch } = usePurchaseInvoice(id || '')
+    // AUT-3259: a new generation mounts the form again, from the bill just fetched.
+    const [generation, setGeneration] = useState(0)
     useDocumentTitle(invoice?.vendor_invoice_number)
     if (isLoading) {
         return <DetailSkeleton label={t('purchaseBills.detail.loading')} />
@@ -41,7 +43,9 @@ export default function PurchaseBillDetailPage() {
     if (invoice.status === 'DRAFT' && canUpdate) {
         return (
             <PurchaseBillForm 
+                key={`${invoice.id}-${generation}`}
                 initialData={invoice} 
+                onReload={() => void refetch().then(() => setGeneration((current) => current + 1))}
                 onSuccess={() => {}} 
                 onCancel={() => navigate('/purchase-bills')} 
             />

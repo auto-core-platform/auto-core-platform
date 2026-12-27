@@ -18042,6 +18042,8 @@ export interface components {
         };
         PurchaseInvoiceResponseDto: {
             id: string;
+            /** @description AUT-3259: send back as `expectedRevision` when saving. */
+            draft_revision?: number;
             vendor_id: string;
             vendor: components["schemas"]["VendorResponseDto"];
             /** Format: uuid */
@@ -18150,6 +18152,27 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        UpdatePurchaseInvoiceDto: {
+            /** Format: uuid */
+            vendorId: string;
+            /**
+             * Format: uuid
+             * @description Legal entity of the bill. Omit to use the active site (AUT-2882).
+             */
+            legalEntityId?: string;
+            vendorInvoiceNumber: string;
+            invoiceDate: string;
+            dueDate: string;
+            /** @description Posting date, not before the bill date. Omit to keep, null for the default: the bill date, or the first open day when that is locked. */
+            postingDate?: string | null;
+            skontoDeadline?: string | null;
+            skontoPercent?: number | null;
+            /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
+            documentTotal?: number | null;
+            items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
+            /** @description AUT-3259: `draft_revision` the change is based on; an older one is rejected with 409. */
+            expectedRevision?: number;
         };
         AssignPurchaseInvoiceLegalEntityDto: {
             /** Format: uuid */
@@ -40203,7 +40226,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreatePurchaseInvoiceDto"];
+                "application/json": components["schemas"]["UpdatePurchaseInvoiceDto"];
             };
         };
         responses: {
@@ -40470,7 +40493,9 @@ export interface operations {
     };
     PurchaseInvoiceController_removeLine: {
         parameters: {
-            query?: never;
+            query?: {
+                expectedRevision?: number;
+            };
             header?: never;
             path: {
                 id: string;

@@ -6786,6 +6786,8 @@ model PurchaseInvoice {
   /// Lower case, no whitespace: duplicate check per vendor (AUT-1524).
   vendor_invoice_number_normalized String?
   status                           PurchaseInvoiceStatus @default(DRAFT)
+  /// AUT-3259 version of the draft content: a save that names an older one is rejected.
+  draft_revision                   Int                   @default(0)
   invoice_date                     DateTime
   /// AUT-4613 day the bill is booked (lock date, export). Null = the bill date. Never before it.
   posting_date                     DateTime?             @db.Date

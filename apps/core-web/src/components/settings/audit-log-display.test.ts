@@ -172,6 +172,18 @@ describe('workshop audit columns', () => {
     expect(technical).toEqual([])
   })
 
+  it('hides the draft counter of an incoming bill (AUT-3259)', () => {
+    const { rows, technical } = buildAuditDiffRows({
+      diff: { draft_revision: { before: 0, after: 1 }, total_amount: { before: '1', after: '2' } },
+      before: null,
+      after: null,
+      changedFields: ['draft_revision', 'total_amount', 'updatedAt'],
+    })
+    expect(rows.map((r) => r.field)).toEqual(['total_amount'])
+    expect(technical.map((r) => r.field)).toEqual(['updatedAt'])
+    expect(visibleChangedFields(['draft_revision', 'total_amount'])).toEqual(['total_amount'])
+  })
+
   it('shows Mechaniker/Mechanic and hides pdf_* columns', () => {
     expect(auditFieldLabel(t, 'mechanic_id', 'WorkshopOrder')).toBe('Mechaniker')
     expect(auditFieldLabel(t, 'staging_location_id', 'WorkshopOrder')).toBe('Bereitstellungsplatz')

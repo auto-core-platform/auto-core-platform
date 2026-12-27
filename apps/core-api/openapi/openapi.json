@@ -3517,7 +3517,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreatePurchaseInvoiceDto"
+                "$ref": "#/components/schemas/UpdatePurchaseInvoiceDto"
               }
             }
           }
@@ -3977,6 +3977,15 @@
       "delete": {
         "operationId": "PurchaseInvoiceController_removeLine",
         "parameters": [
+          {
+            "name": "expectedRevision",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
           {
             "name": "id",
             "required": true,
@@ -55373,6 +55382,10 @@
           "id": {
             "type": "string"
           },
+          "draft_revision": {
+            "type": "integer",
+            "description": "AUT-3259: send back as `expectedRevision` when saving."
+          },
           "vendor_id": {
             "type": "string"
           },
@@ -55678,6 +55691,64 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "UpdatePurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Legal entity of the bill. Omit to use the active site (AUT-2882)."
+          },
+          "vendorInvoiceNumber": {
+            "type": "string"
+          },
+          "invoiceDate": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string"
+          },
+          "postingDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Posting date, not before the bill date. Omit to keep, null for the default: the bill date, or the first open day when that is locked."
+          },
+          "skontoDeadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "skontoPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "documentTotal": {
+            "type": "number",
+            "nullable": true,
+            "description": "Gross total printed on the paper bill. Omit to keep, null to clear."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatePurchaseInvoiceLineDto"
+            }
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "description": "AUT-3259: `draft_revision` the change is based on; an older one is rejected with 409."
+          }
+        },
+        "required": [
+          "vendorId",
+          "vendorInvoiceNumber",
+          "invoiceDate",
+          "dueDate",
+          "items"
         ]
       },
       "AssignPurchaseInvoiceLegalEntityDto": {

@@ -25,7 +25,9 @@ export function PurchaseBillDraftMenu({ form }: { form: PurchaseBillFormModel })
     () => ({ id: initialData?.id ?? '', status: initialData?.status ?? '' }),
     [initialData?.id, initialData?.status],
   )
-  const actionList = useMemo(() => [action], [action])
+  // Not offered in Cmd+K while the form is locked by a save conflict (AUT-3259).
+  const locked = Boolean(form.conflict)
+  const actionList = useMemo(() => (locked ? [] : [action]), [action, locked])
   const runContext = useMemo(() => ({ run: () => setOpen(true) }), [])
   usePublishCurrentRecordActions('purchase_bill', record, actionList, runContext, access, vendorInvoiceNumber)
 
@@ -52,7 +54,7 @@ export function PurchaseBillDraftMenu({ form }: { form: PurchaseBillFormModel })
       </DropdownMenu>
       <PurchaseBillDeleteDialog
         target={
-          open
+          open && !locked
             ? {
                 id: initialData.id,
                 number: vendorInvoiceNumber,
