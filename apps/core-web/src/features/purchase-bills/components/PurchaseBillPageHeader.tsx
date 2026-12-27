@@ -57,7 +57,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
       </div>
 
       <div className="flex w-full flex-col gap-3 xl:w-auto xl:items-end">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 xl:min-w-[560px]">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:min-w-[560px]">
           <div className="rounded-xl border bg-muted/40 px-3 py-2">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Package className="h-3.5 w-3.5" />
