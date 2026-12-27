@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { LegacyHistoryLoadMore } from '@/components/legacy-history/LegacyHistoryLoadMore'
@@ -12,8 +12,13 @@ import { translateEnum } from '@/lib/i18n/enum-labels'
 import { LegacyDocumentDialog } from './LegacyDocumentDialog'
 import { signedGross } from './legacy-history-model'
 
-function LegacyDocumentRow({ doc, onOpen }: { doc: LegacyDocumentSummary; onOpen: (id: string) => void }) {
+/** AUT-3638: lets the vehicle record name another customer and hold the amount back. */
+type DescribeOwner = (doc: LegacyDocumentSummary, amount: string) => { note: ReactNode; total: ReactNode }
+
+function LegacyDocumentRow({ doc, onOpen, describeOwner }: { doc: LegacyDocumentSummary; onOpen: (id: string) => void; describeOwner?: DescribeOwner }) {
   const { t } = useTranslation()
+  const amount = formatCurrency(signedGross(doc))
+  const owner = describeOwner?.(doc, amount)
   return (
     <li>
       <button
@@ -27,17 +32,20 @@ function LegacyDocumentRow({ doc, onOpen }: { doc: LegacyDocumentSummary; onOpen
           <div className='text-sm text-muted-foreground'>
             {translateEnum('legacyDocumentType', doc.doc_type)} · {formatDate(doc.doc_date)}
           </div>
+          {owner?.note}
         </div>
         <div className='flex shrink-0 flex-col items-end gap-1'>
           {doc.origin === 'PRIOR_SYSTEM' ? <Badge variant='outline'>{t('legacyHistory.priorSystem')}</Badge> : null}
-          <span className='text-sm tabular-nums'>{formatCurrency(signedGross(doc))}</span>
+          <span className='text-sm tabular-nums'>{owner ? owner.total : amount}</span>
         </div>
       </button>
     </li>
   )
 }
 
-export function LegacyHistoryTab({ scope, openItemsHint = false }: { scope: LegacyDocumentScope; openItemsHint?: boolean }) {
+type LegacyHistoryOptions = { openItemsHint?: boolean; describeOwner?: DescribeOwner }
+
+export function LegacyHistoryTab({ scope, openItemsHint = false, describeOwner }: { scope: LegacyDocumentScope } & LegacyHistoryOptions) {
   const { t } = useTranslation()
   const [openId, setOpenId] = useState<string | null>(null)
   const query = useLegacyDocuments(scope)
@@ -58,7 +66,7 @@ export function LegacyHistoryTab({ scope, openItemsHint = false }: { scope: Lega
           ) : (
             <ul className='divide-y divide-border'>
               {docs.map((doc) => (
-                <LegacyDocumentRow key={doc.id} doc={doc} onOpen={setOpenId} />
+                <LegacyDocumentRow key={doc.id} doc={doc} onOpen={setOpenId} describeOwner={describeOwner} />
               ))}
             </ul>
           )}
@@ -73,10 +81,10 @@ export function LegacyHistoryTab({ scope, openItemsHint = false }: { scope: Lega
 }
 
 /** The "history" tab panel of a vehicle or customer detail page. */
-export function LegacyHistoryTabContent({ openItemsHint, ...scope }: LegacyDocumentScope & { openItemsHint?: boolean }) {
+export function LegacyHistoryTabContent({ openItemsHint, describeOwner, ...scope }: LegacyDocumentScope & LegacyHistoryOptions) {
   return (
     <TabsContent value='history' className='mt-4'>
-      <LegacyHistoryTab scope={scope} openItemsHint={openItemsHint} />
+      <LegacyHistoryTab scope={scope} openItemsHint={openItemsHint} describeOwner={describeOwner} />
     </TabsContent>
   )
 }

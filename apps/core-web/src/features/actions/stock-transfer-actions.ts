@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, PackageCheck, PackageX, Plus, Printer, RotateCcw, Truck, Undo2, X, ArrowRightLeft } from 'lucide-react'
+import { Ban, Check, PackageCheck, PackageX, Pencil, Plus, Printer, RotateCcw, Truck, Undo2, X, ArrowRightLeft } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { StockTransfer, StockTransferDocumentKind } from '@/api/stock-transfers'
@@ -74,6 +74,7 @@ export type StockTransferDetailActionContext = {
   receive: (transfer: StockTransfer) => void | Promise<void>
   returnUnreceived: (transfer: StockTransfer) => void | Promise<void>
   openAcceptReturnDialog: () => void
+  openEditDialog: () => void
 }
 
 export type StockTransferDetailActionDefinition = EntityActionDefinition<
@@ -157,6 +158,18 @@ export function createStockTransferDetailActions(
       whenUnavailable: (record) => (record.access.canAcceptReturn ? 'disable' : 'hide'),
       run: (_record, context) => {
         context.openAcceptReturnDialog()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.stockTransferEdit,
+      kind: 'dialog',
+      label: t('inventory:actions.editTransfer'),
+      icon: Pencil,
+      isAllowed: canCreateStockTransfer,
+      isEnabled: (record) => record.access.canEdit,
+      whenUnavailable: () => 'hide',
+      run: (_record, context) => {
+        context.openEditDialog()
       },
     },
   ]

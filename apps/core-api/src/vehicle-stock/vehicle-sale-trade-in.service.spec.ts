@@ -15,6 +15,7 @@ function serviceFor(status: VehicleSaleStatus) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 }
 

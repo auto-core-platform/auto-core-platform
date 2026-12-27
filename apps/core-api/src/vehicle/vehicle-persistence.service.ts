@@ -22,6 +22,7 @@ import {
   loadVehicleOpenOrdersAndTotals,
   vehicleHistoryIncludes,
 } from './vehicle-detail-history.query.js';
+import { loadVehicleOtherCustomers } from './vehicle-other-customers.query.js';
 import { pickerlOrderMatch } from '../workshop/workshop-pickerl.helpers.js';
 import type { ExistingVehicleIdentity } from './vehicle-write.mapper.js';
 import { buildVehicleIdentityGuard } from './vehicle-write.mapper.js';
@@ -368,6 +369,12 @@ export class VehiclePersistenceService {
     return {
       ...detail,
       ...(await loadVehicleOpenOrdersAndTotals(this.prisma, id, scope)),
+      other_customers: await loadVehicleOtherCustomers(this.prisma, {
+        ...scope,
+        vehicleId: id,
+        holderId: vehicle.customer_id,
+        today: viennaIsoDay(new Date()),
+      }),
     };
   }
 

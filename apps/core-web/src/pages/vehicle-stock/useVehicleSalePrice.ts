@@ -4,8 +4,9 @@ import { useVehicleListing } from '@/api/vehicle-listing'
 import { listingGrossPrice } from './vehicle-sale-price-insight'
 
 /** Gross listing price of the vehicle; only a new sale is prefilled with it, a stored draft just compares against it. */
-export function useListingPrices(vehicleId: string, routeSaleId: string) {
-  const { data: listing } = useVehicleListing(vehicleId)
+export function useListingPrices(vehicleId: string, routeSaleId: string, saleStatus?: VehicleSale['status']) {
+  // A finished sale needs no asking price, and the listing of a sold car answers 404 (AUT-3598).
+  const { data: listing } = useVehicleListing(vehicleId, routeSaleId === 'new' || saleStatus === 'DRAFT')
   const listingPrice = listingGrossPrice(listing)
   return { listingPrice, prefillPrice: routeSaleId === 'new' ? listingPrice : null }
 }

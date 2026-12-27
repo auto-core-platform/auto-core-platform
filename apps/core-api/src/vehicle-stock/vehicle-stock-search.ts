@@ -1,6 +1,7 @@
 import {
   VehicleAcquisitionKind,
   VehiclePurchaseStatus,
+  VehicleSaleStatus,
   type Prisma,
   type VehicleInventoryRole,
 } from '@prisma/client';
@@ -50,13 +51,35 @@ export async function loadStockSearchValues(
   });
 }
 
-/** The purchase drafts of one site; trade-in drafts are the customer's car, not ordered stock. */
-export function stockDraftWhere(tenantId: string, siteId: string) {
+/** The purchase drafts of one site: ordered cars, and trade-ins that still have to be booked in. */
+export function stockDraftWhere(
+  tenantId: string,
+  siteId: string,
+): Prisma.VehiclePurchaseWhereInput {
   return {
     tenant_id: tenantId,
     site_id: siteId,
     status: VehiclePurchaseStatus.DRAFT,
-    acquisition_kind: VehicleAcquisitionKind.DIRECT,
+    // A trade-in draft is the customer's car until its sale is invoiced; from then on it waits to be booked in
+    // (AUT-3586), also when the sale was credited and the car was kept.
+    AND: [
+      {
+        OR: [
+          { acquisition_kind: VehicleAcquisitionKind.DIRECT },
+          {
+            acquisition_kind: VehicleAcquisitionKind.TRADE_IN,
+            trade_in_sales: {
+              some: {
+                tenant_id: tenantId,
+                status: {
+                  in: [VehicleSaleStatus.INVOICED, VehicleSaleStatus.REVERSED],
+                },
+              },
+            },
+          },
+        ],
+      },
+    ],
   };
 }
 

@@ -47,6 +47,7 @@ export type VehicleInvoiceSummary = {
   status: InvoiceStatus
   date: string
   total_gross: string | number
+  customer_id?: string | null
 }
 
 export type VehicleDetailResponse = Vehicle & {
@@ -58,6 +59,7 @@ export type VehicleDetailResponse = Vehicle & {
   open_sales_orders?: VehicleSalesOrderSummary[]
   open_workshop_orders?: VehicleWorkshopOrderSummary[]
   invoices_meta?: components['schemas']['CustomerHistoryMetaDto']
+  other_customers?: components['schemas']['VehicleOtherCustomerDto'][]
   workshop_orders_meta?: components['schemas']['CustomerHistoryMetaDto']
   pickerl_due?: components['schemas']['PickerlDueDto']
   open_due_dates?: components['schemas']['VehicleOpenDueDateDto'][]
@@ -73,6 +75,7 @@ export type ActiveOrderRow = {
   date: string
   status: SalesOrderStatus | WorkshopOrderStatus
   total: number
+  customerId?: string | null
 }
 
 export function toNumber(value: string | number | null | undefined) {
@@ -128,6 +131,7 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
       date: order.createdAt,
       status: order.status,
       total: toNumber(order.total_amount),
+      customerId: order.customer_id,
     }))
 
   const activeWorkshopOrders: ActiveOrderRow[] = orderSources(vehicle).workshop
@@ -140,6 +144,7 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
       date: order.scheduled_start_at ?? order.createdAt,
       status: order.status,
       total: getWorkshopOrderTotal(order),
+      customerId: order.customer_id,
     }))
 
   return [...activeSalesOrders, ...activeWorkshopOrders].sort(

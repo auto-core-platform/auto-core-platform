@@ -1,4 +1,5 @@
 import type { BookingRequestItem } from '@/api/online-booking'
+import { formatCustomerName, type CustomerNameParts } from '@/lib/format-customer-name'
 
 /** Contact data of a customer or vehicle that an online request can be matched with. */
 export type BookingRequestMatcher = {
@@ -17,6 +18,15 @@ export function matchesBookingRequest(request: BookingRequestItem, matcher: Book
   if (matcher.plate && plateKey(request.plate) === plateKey(matcher.plate)) return true
   const phone = matcher.phone ? digitsKey(matcher.phone) : ''
   return phone.length >= 6 && request.phone != null && digitsKey(request.phone) === phone
+}
+
+export type BookingRequestPerson = CustomerNameParts & { email?: string | null; phone?: string | null }
+
+/** AUT-3638: was the request made by this customer? Email, phone digits or name agree. */
+export function isRequestFromCustomer(request: BookingRequestItem, customer: BookingRequestPerson | null): boolean {
+  if (!customer) return false
+  if (matchesBookingRequest(request, { email: customer.email, phone: customer.phone })) return true
+  return textKey(request.customerName) === textKey(formatCustomerName(customer))
 }
 
 const PHONE_WORD = /^[+\d()/.-]{3,}$/

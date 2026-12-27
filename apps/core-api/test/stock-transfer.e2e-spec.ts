@@ -10,7 +10,7 @@ import { LedgerService } from '../src/inventory/ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
 import { StockTransferReservationExpiryService } from '../src/stock-transfer/stock-transfer-reservation-expiry.service.js';
-import { TransactionType } from '@prisma/client';
+import { NotificationEventType, TransactionType } from '@prisma/client';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -1807,6 +1807,176 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     });
   });
 
+  describe('notices for cancellation, difference and receipt (AUT-3555)', () => {
+    async function notices(eventType: NotificationEventType) {
+      return createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).notificationOutbox.findMany({
+        where: { tenant_id: tenant.tenantId, event_type: eventType },
+        select: { channel: true, payload: true },
+      });
+    }
+
+    /** A MAIN -> GRZ request of 2 pieces, approved. */
+    async function approved(workshopOrderId?: string) {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        ...(workshopOrderId ? { workshopOrderId } : {}),
+        lines: [
+          {
+            catalogItemId,
+            requestedQty: 2,
+            sourceLocationId: mainBinId,
+          },
+        ],
+      }).expect(201);
+      const transferId: string = created.body.id;
+      await postAction(transferId, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      return { transferId, lineId: created.body.lines[0].id as string };
+    }
+
+    async function shipped(workshopOrderId?: string) {
+      const transfer = await approved(workshopOrderId);
+      await postAction(transfer.transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: transfer.lineId }],
+      }).expect(201);
+      return transfer;
+    }
+
+    it('WHEN an approved transfer is cancelled THEN the source site gets one notice', async () => {
+      const { transferId } = await approved();
+
+      await postAction(transferId, 'cancel', { expectedVersion: 2 }).expect(
+        201,
+      );
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_CANCELLED),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          channel: 'IN_APP',
+          payload: expect.objectContaining({ targetSiteId: mainSiteId }),
+        }),
+      ]);
+    });
+
+    it('WHEN a difference is reported THEN the source site gets part, quantity and reason once, also on a retry', async () => {
+      const { transferId, lineId } = await shipped();
+      const report = {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3555-report',
+        reason: 'NOT_ARRIVED',
+        lines: [{ id: lineId, returnQty: 1 }],
+      };
+
+      await postAction(transferId, 'return', report).expect(200);
+      await postAction(transferId, 'return', report).expect(200);
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_DISCREPANCY),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            targetSiteId: mainSiteId,
+            reason: 'NOT_ARRIVED',
+            lines: [
+              expect.objectContaining({
+                name: 'Brake pad set',
+                quantity: '1',
+              }),
+            ],
+          }),
+        }),
+      ]);
+    });
+
+    async function createOrder(siteId = grzSiteId): Promise<string> {
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const vehicle = await db.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          make: 'Audi',
+          model: 'A4',
+          year: 2021,
+          vin: `VIN-AUT3555-${randomUUID()}`,
+        },
+      });
+      const order = await db.workshopOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          order_number: `WO-AUT3555-${Date.now()}`,
+          vehicle_id: vehicle.id,
+          status: 'INTAKE',
+        },
+      });
+      return order.id;
+    }
+
+    it('WHEN a transfer for a workshop order is received THEN the order site gets one notice', async () => {
+      const { transferId, lineId } = await shipped(await createOrder());
+
+      await postAction(transferId, 'receive', {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3555-receive-order',
+        lines: [{ id: lineId, receiveQty: 2, destLocationId: grzBinId }],
+      }).expect(200);
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_RECEIVED),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          payload: expect.objectContaining({ targetSiteId: grzSiteId }),
+        }),
+      ]);
+    });
+
+    it('WHEN the order is at another site than the receiver can access THEN that site is told', async () => {
+      const { transferId, lineId } = await shipped(
+        await createOrder(mainSiteId),
+      );
+
+      await postAction(
+        transferId,
+        'receive',
+        {
+          expectedVersion: 3,
+          idempotencyKey: 'aut3555-receive-other-site',
+          lines: [{ id: lineId, receiveQty: 2, destLocationId: grzBinId }],
+        },
+        await memberToken('SALES', [grzSiteId]),
+      ).expect(200);
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_RECEIVED),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          payload: expect.objectContaining({ targetSiteId: mainSiteId }),
+        }),
+      ]);
+    });
+
+    it('WHEN a transfer without a workshop order is received THEN nobody gets a notice', async () => {
+      const { transferId, lineId } = await shipped();
+
+      await postAction(transferId, 'receive', {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3555-receive',
+        lines: [{ id: lineId, receiveQty: 2, destLocationId: grzBinId }],
+      }).expect(200);
+
+      await expect(
+        notices(NotificationEventType.STOCK_TRANSFER_RECEIVED),
+      ).resolves.toEqual([]);
+    });
+  });
+
   describe('stock at other sites on the article page (AUT-3563)', () => {
     async function putStock(siteId: string, locationId: string, qty: number) {
       await createTenantAwarePrisma(
@@ -2423,6 +2593,247 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         transferId,
       ]);
       expect(res.body[0].jobReservation).toBeNull();
+    });
+  });
+
+  describe('edit a request and ship part of it (AUT-3553)', () => {
+    function patchTransfer(
+      transferId: string,
+      body: Record<string, unknown>,
+      authToken: string = token(),
+    ) {
+      return request(app.getHttpServer())
+        .patch(`/api/stock-transfers/${transferId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    }
+
+    function get(path: string) {
+      return request(app.getHttpServer())
+        .get(`/api/stock-transfers/${path}`)
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+    }
+
+    async function requested(requestedQty = 5) {
+      await seedBinStock(mainSiteId, mainBinId, 10);
+      const res = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        note: 'old note',
+        lines: [{ catalogItemId, requestedQty, sourceLocationId: mainBinId }],
+      }).expect(201);
+      return res.body as { id: string; lines: Array<{ id: string }> };
+    }
+
+    async function approved() {
+      const transfer = await requested();
+      await postAction(transfer.id, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      return transfer;
+    }
+
+    function ship(
+      transfer: { id: string; lines: Array<{ id: string }> },
+      line: Record<string, unknown>,
+    ) {
+      return postAction(transfer.id, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: transfer.lines[0].id, ...line }],
+      });
+    }
+
+    it('WHEN the requester edits a requested transfer THEN quantities, parts and note change and the history names the change', async () => {
+      const transfer = await requested();
+      const [otherItemId] = await seedStockedItems(1);
+
+      const res = await patchTransfer(transfer.id, {
+        expectedVersion: 1,
+        lines: [
+          { catalogItemId, requestedQty: 4 },
+          { catalogItemId: otherItemId, requestedQty: 2 },
+        ],
+        note: null,
+      }).expect(200);
+
+      expect(res.body).toMatchObject({
+        status: 'REQUESTED',
+        version: 2,
+        note: null,
+      });
+      expect(res.body.lines).toEqual([
+        expect.objectContaining({
+          id: transfer.lines[0].id,
+          requestedQty: '4',
+          sourceLocationId: mainBinId,
+        }),
+        expect.objectContaining({
+          catalogItemId: otherItemId,
+          requestedQty: '2',
+        }),
+      ]);
+      const history = await get(`${transfer.id}/history`);
+      expect(history.body).toContainEqual(
+        expect.objectContaining({
+          kind: 'CHANGED',
+          changedFields: ['note'],
+          lines: [
+            expect.objectContaining({ quantity: '4', previousQuantity: '5' }),
+            expect.objectContaining({ quantity: '2', previousQuantity: '0' }),
+          ],
+        }),
+      );
+
+      const removed = await patchTransfer(transfer.id, {
+        expectedVersion: 2,
+        lines: [{ catalogItemId: otherItemId, requestedQty: 2 }],
+      }).expect(200);
+      expect(removed.body.lines).toHaveLength(1);
+    });
+
+    it('WHEN someone else than the requester or a mechanic edits THEN 403 and nothing changes', async () => {
+      const transfer = await requested();
+      const body = {
+        expectedVersion: 1,
+        lines: [{ catalogItemId, requestedQty: 1 }],
+      };
+
+      for (const role of ['ADMIN', 'TECH'] as const) {
+        await patchTransfer(
+          transfer.id,
+          body,
+          await memberToken(role, [mainSiteId, grzSiteId]),
+        ).expect(403);
+      }
+
+      const detail = await get(transfer.id);
+      expect(detail.body.version).toBe(1);
+    });
+
+    it('WHEN the request is approved, outdated or emptied THEN the edit is refused with a code', async () => {
+      const transfer = await requested();
+      const lines = [{ catalogItemId, requestedQty: 4 }];
+
+      await patchTransfer(transfer.id, {
+        expectedVersion: 1,
+        lines: [],
+      }).expect(400);
+      await patchTransfer(transfer.id, { expectedVersion: 1, lines }).expect(
+        200,
+      );
+      const stale = await postAction(transfer.id, 'approve', {
+        expectedVersion: 1,
+      }).expect(409);
+      expect(stale.body.code).toBe('STOCK_TRANSFER_CHANGED');
+
+      await postAction(transfer.id, 'approve', { expectedVersion: 2 }).expect(
+        201,
+      );
+      const late = await patchTransfer(transfer.id, {
+        expectedVersion: 2,
+        lines,
+      }).expect(409);
+      expect(late.body.code).toBe('STOCK_TRANSFER_NOT_EDITABLE');
+    });
+
+    it('WHEN approval and edit arrive together THEN one wins and the other gets a coded conflict', async () => {
+      const transfer = await requested();
+
+      const results = await Promise.all([
+        postAction(transfer.id, 'approve', { expectedVersion: 1 }),
+        patchTransfer(transfer.id, {
+          expectedVersion: 1,
+          lines: [{ catalogItemId, requestedQty: 3 }],
+        }),
+      ]);
+
+      const [lost] = results.filter((res) => res.status === 409);
+      expect(results.filter((res) => res.status < 300)).toHaveLength(1);
+      expect([
+        'STOCK_TRANSFER_CHANGED',
+        'STOCK_TRANSFER_NOT_EDITABLE',
+      ]).toContain(lost.body.code);
+      const detail = await get(transfer.id);
+      expect(detail.body.version).toBe(2);
+    });
+
+    it('WHEN 3 of 5 ship and the rest follows later THEN an approved follow-up transfer holds the 2', async () => {
+      const transfer = await approved();
+
+      const res = await ship(transfer, { quantity: 3 }).expect(201);
+
+      expect(res.body.lines[0]).toMatchObject({
+        approvedQty: '5',
+        shippedQty: '3',
+      });
+      expect(await onHandAt(mainBinId)).toBe(7);
+      const history = await get(`${transfer.id}/history`);
+      const event = history.body.find(
+        (entry: { kind: string }) => entry.kind === 'REMAINDER_LATER',
+      );
+      const followUp = await get(event.relatedTransfer.id);
+      expect(followUp.body).toMatchObject({
+        status: 'APPROVED',
+        version: 1,
+        note: 'old note',
+        transferNumber: event.relatedTransfer.number,
+      });
+      expect(followUp.body.lines[0]).toMatchObject({
+        requestedQty: '2',
+        approvedQty: '2',
+      });
+      const followUpHistory = await get(`${followUp.body.id}/history`);
+      expect(followUpHistory.body).toContainEqual(
+        expect.objectContaining({
+          kind: 'FOLLOW_UP_OF',
+          relatedTransfer: expect.objectContaining({ id: transfer.id }),
+        }),
+      );
+
+      await postAction(followUp.body.id, 'ship', {
+        expectedVersion: 1,
+        lines: [{ id: followUp.body.lines[0].id, sourceLocationId: mainBinId }],
+      }).expect(201);
+      expect(await onHandAt(mainBinId)).toBe(5);
+    });
+
+    it('WHEN the rest is dropped THEN no follow-up exists and receiving the shipped part completes the transfer', async () => {
+      const transfer = await approved();
+      await ship(transfer, { quantity: 3, remainder: 'DROP' }).expect(201);
+
+      const received = await postAction(transfer.id, 'receive', {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3553-drop',
+        lines: [
+          {
+            id: transfer.lines[0].id,
+            receiveQty: 3,
+            destLocationId: grzBinId,
+          },
+        ],
+      }).expect(200);
+
+      expect(received.body.status).toBe('COMPLETED');
+      expect((await get('')).body).toHaveLength(1);
+      const history = await get(`${transfer.id}/history`);
+      expect(history.body).toContainEqual(
+        expect.objectContaining({
+          kind: 'REMAINDER_DROPPED',
+          lines: [expect.objectContaining({ quantity: '2' })],
+        }),
+      );
+    });
+
+    it('WHEN the ship quantity is above the approval or zero everywhere THEN 422 with a code and nothing is booked', async () => {
+      const transfer = await approved();
+
+      const above = await ship(transfer, { quantity: 6 }).expect(422);
+      expect(above.body.code).toBe('STOCK_TRANSFER_SHIP_QTY_INVALID');
+      const nothing = await ship(transfer, { quantity: 0 }).expect(422);
+      expect(nothing.body.code).toBe('STOCK_TRANSFER_SHIP_NOTHING_SELECTED');
+
+      expect(await onHandAt(mainBinId)).toBe(10);
     });
   });
 });

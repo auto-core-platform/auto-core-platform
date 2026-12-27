@@ -2949,3 +2949,72 @@ test.describe('Stock Transfer return acceptance (AUT-3543)', () => {
     expect(bodies[0]).toMatchObject({ reason: 'WRONG_DELIVERY', lines: [{ returnQty: 2, wrongItemNote: 'OX-204' }] })
   })
 })
+
+test.describe('Stock Transfers — edit a request (AUT-3553)', () => {
+  test('WHEN the requester edits a requested transfer on a phone THEN the dialog fits and the new quantity is saved', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 900 })
+    const transfer = createMockStockTransfer({
+      id: TRANSFER_ID,
+      transferNumber: 'TR-2026-0042',
+      fromSiteId: FROM_SITE_ID,
+      fromSiteName: 'Wien',
+      toSiteId: TO_SITE_ID,
+      toSiteName: 'Graz',
+      status: 'REQUESTED',
+      version: 1,
+      requestedByMe: true,
+      lines: [
+        {
+          id: 'line-1',
+          catalogItemId: CATALOG_ITEM_ID,
+          sku: 'FILTER-01',
+          name: 'Ölfilter',
+          unit: 'pcs',
+          requestedQty: '5.000',
+          approvedQty: '0.000',
+          shippedQty: '0.000',
+          receivedQty: '0.000',
+          returnedQty: '0.000',
+          sourceLocationId: null,
+          destLocationId: null,
+        },
+      ],
+    })
+    let current = transfer
+    let saved: unknown
+    const json = (path: string, body: unknown) =>
+      page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
+    await ensureDefaultScopeContextHandshake(page)
+    await json('/api/saved-views', [])
+    await json('/api/stock-transfers/open-steps', { count: 0 })
+    await json('/api/me/sites', [{ id: TO_SITE_ID, code: 'GRZ', name: 'Graz', legalEntityId: 'entity-1', legalEntityName: 'AT GmbH' }])
+    await json('/api/sites', [])
+    await json('/api/inventory/locations', [])
+    await json('/api/inventory/stock-at-site', [])
+    await json('/api/workshop/orders', { data: [], meta: { total: 0 } })
+    await json('/api/bays', { data: [], meta: { total: 0 } })
+    await json(`/api/stock-transfers/${TRANSFER_ID}/history`, [])
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${TRANSFER_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') {
+        saved = route.request().postDataJSON()
+        current = { ...current, version: 2, lines: [{ ...current.lines[0], requestedQty: '3' }] }
+      }
+      return route.fulfill({ json: current })
+    })
+    const errors = trackErrors(page)
+
+    await page.goto(`/stock-transfers/${TRANSFER_ID}`)
+    await page.getByRole('button', { name: deInventory.actions.editTransfer }).click()
+    const dialog = page.getByRole('dialog', { name: deInventory.stockTransfers.edit.title })
+    const quantity = dialog.getByRole('textbox', { name: /FILTER-01/ })
+    await expect(quantity).toHaveValue('5')
+    await quantity.fill('3')
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('transfer-edit-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: deInventory.stockTransfers.edit.save }).click()
+    await expect(dialog).toBeHidden()
+    expect(saved).toMatchObject({ expectedVersion: 1, lines: [{ catalogItemId: CATALOG_ITEM_ID, requestedQty: 3 }] })
+    expect(errors).toEqual([])
+  })
+})

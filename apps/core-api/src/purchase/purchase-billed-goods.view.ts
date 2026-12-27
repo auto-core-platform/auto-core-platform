@@ -14,8 +14,7 @@ type DetailInput = Omit<Parameters<typeof openExpectedCredit>[0], 'lines'> & {
     Parameters<typeof findBillDifferences>[0][number] &
       Parameters<typeof missingQuantity>[0] & {
         expected_credit?: Prisma.Decimal;
-        purchase_order_item?:
-          (DifferenceOrderItem & { purchase_invoice_lines?: unknown }) | null;
+        purchase_order_item?: DifferenceOrderItem | null;
       }
   >;
 };
