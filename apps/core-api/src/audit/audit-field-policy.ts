@@ -281,6 +281,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'PartsRequisitionLine',
   'LoanerVehicle',
   'StockTransfer',
+  'MarginRule',
+  'LegalEntityAccountingProfile',
   // other entity types written through recordTenantMutation, the import writer and the import undo
   'AccountingExport',
   'AgentPolicyRule',

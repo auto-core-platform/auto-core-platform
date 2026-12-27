@@ -1287,6 +1287,8 @@
       "rawData": "Raw data"
     },
     "entityTypes": {
+      "MarginRule": "Margin rule",
+      "LegalEntityAccountingProfile": "Accounting profile",
       "AccountingExport": "Accounting export",
       "AgentPolicyRule": "Agent rule",
       "BankTransaction": "Bank transaction",
@@ -1754,13 +1756,41 @@
         "open": "Change hourly rate",
         "title": "Change hourly rate",
         "rate": "New hourly rate (€)",
-        "preview": "{{count}} items, {{changed}} change to {{rate}}",
         "apply": "Apply",
         "applied": "Hourly rate changed",
-        "note": "Active values in the filter only. Existing order lines keep their rate.",
+        "note": "Applies to active values in the filter. Only ticked rates change. Existing order lines keep their rate.",
         "noteAria": "Note on bulk change",
         "skippedFixed_one": "{{count}} fixed price skipped",
-        "skippedFixed_other": "{{count}} fixed prices skipped"
+        "skippedFixed_other": "{{count}} fixed prices skipped",
+        "preview_one": "{{count}} item, {{changed}} change",
+        "preview_other": "{{count}} items, {{changed}} change",
+        "scheduled": "Hourly rate planned from {{date}}",
+        "mode": "Change",
+        "modeSet": "New rate",
+        "modePercent": "By percent",
+        "modeAmount": "By amount",
+        "percent": "Percent (%)",
+        "amount": "Amount (€)",
+        "validFrom": "Valid from",
+        "withCategories": "Change labor categories too",
+        "priceGroups": "Price groups stay unchanged.",
+        "rates": "Current rates",
+        "rateChange": "{{from}} → {{to}}",
+        "rateKept": "{{from}} stays",
+        "values_one": "{{count}} work value",
+        "values_other": "{{count}} work values",
+        "categories_one": "{{count}} category",
+        "categories_other": "{{count}} categories",
+        "onlyCategory": "Category only: {{name}}",
+        "onlySearch": "Search only: {{search}}",
+        "needValue": "Enter a valid value",
+        "needDate": "Choose today or later",
+        "needChange": "No change selected",
+        "invalidPercent": "Number from -99 to 1000, not 0",
+        "invalidAmount": "Enter an amount other than 0",
+        "withdrawn": "Plan from {{date}} withdrawn",
+        "replacedPlans_one": "{{count}} plan for this date is replaced",
+        "replacedPlans_other": "{{count}} plans for this date are replaced"
       },
       "toast": {
         "saved": "Labor value saved",
@@ -3151,7 +3181,8 @@
       "snapshotReplacementAccept": "I confirm the replacement",
       "snapshotReplacementReason": "Confirm the replacement first",
       "confirm": "Confirm",
-      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}"
+      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}",
+      "notUndoable": "This cannot be undone."
     },
     "toast": {
       "csvReadFailed": "Could not read CSV file",
@@ -3320,7 +3351,10 @@
     },
     "footerStale": {
       "message": "Footer text still has old company data.",
-      "action": "Adjust now"
+      "action": "Adjust now",
+      "replace": "Replace with current details",
+      "placeholders": "Placeholders: {firma}, {anschrift}, {uid}",
+      "failed": "The footer text could not be replaced."
     },
     "conflict": {
       "message": "Another session saved newer document branding while you were editing. Your local edits are still shown here.",
@@ -3579,6 +3613,7 @@
       "label": "Label",
       "labelPlaceholder": "e.g. Fleet number",
       "key": "Key",
+      "interfaces": "For interfaces",
       "keyPlaceholder": "e.g. fleet_number",
       "type": "Field type",
       "options": "Select options (one per line)",

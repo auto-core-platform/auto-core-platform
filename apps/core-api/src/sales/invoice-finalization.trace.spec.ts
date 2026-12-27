@@ -75,10 +75,16 @@ describe('InvoiceFinalizationService span', () => {
       updateMany: asyncMock(),
       findFirst: asyncMock(),
     },
-    salesOrder: { findFirst: asyncMock(), updateMany: asyncMock() },
+    salesOrder: {
+      findFirst: asyncMock(),
+      updateMany: asyncMock(),
+    },
     salesOrderItem: {
       findMany: jest.fn(async () => []),
       updateMany: jest.fn(),
+    },
+    salesOrderItemReservation: {
+      findMany: jest.fn(async () => []),
     },
     salesOrderItemPick: {
       findMany: jest.fn(async () => []),
@@ -114,6 +120,7 @@ describe('InvoiceFinalizationService span', () => {
   });
 
   const inventoryValuationService = {
+    lockForCostDecision: jest.fn(async () => undefined),
     prepareAndLockBatch: jest.fn(async () => ({
       stampedCostBasisByIndex: [],
       commit: jest.fn(async () => undefined),

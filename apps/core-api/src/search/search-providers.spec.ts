@@ -904,7 +904,10 @@ describe('result mapping and ranking', () => {
       .mockResolvedValueOnce([row, other]) // contains
       .mockResolvedValue([]); // fuzzy and phonetic lookups
     const results = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Max'));
     expect(results.map((r) => [r.id, r.score])).toEqual([
@@ -942,7 +945,10 @@ describe('customer provider phonetic search (AUT-1250)', () => {
         ),
       );
     const results = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Meier'));
     expect(results).toEqual([
@@ -967,7 +973,10 @@ describe('customer provider phonetic search (AUT-1250)', () => {
   it('returns nothing when no row shares the code', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const results = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Meier'));
     expect(results).toEqual([]);
@@ -976,7 +985,10 @@ describe('customer provider phonetic search (AUT-1250)', () => {
   it('matches ß/ö-spelled names through the folded search key in the contains tier', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Groessmann'));
     const foldedTerm = expect.objectContaining({
@@ -1034,7 +1046,10 @@ describe('customer provider and the TECH restriction', () => {
       },
     ]);
     const results = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Muster', { role: 'TECH' }));
     for (const [args] of findMany.mock.calls) {
@@ -1054,7 +1069,10 @@ describe('customer provider and the TECH restriction', () => {
     async (q) => {
       const findMany = jest.fn().mockResolvedValue([]);
       await provider(
-        createSearchProviders({ customer: { findMany } } as never),
+        createSearchProviders({
+          customer: { findMany },
+          customFieldDefinition: NO_CUSTOM_FIELDS,
+        } as never),
         'customer',
       ).search(ctx(q, { role: 'TECH' }));
       expect(findMany).not.toHaveBeenCalled();
@@ -1073,7 +1091,10 @@ describe('customer provider and the TECH restriction', () => {
       },
     ]);
     const [result] = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('max@example.com'));
     expect(result.subtitle).toBe('max@example.com');
@@ -1099,7 +1120,10 @@ describe('customer provider and the TECH restriction', () => {
   it('looks an email up exact and as prefix, never as contains', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('max@exa'));
     expect(findMany.mock.calls.map(([a]) => a.where.email)).toEqual([
@@ -1155,7 +1179,10 @@ describe('customer provider and the TECH restriction', () => {
   it('also searches names for plate-shaped input such as A1', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('A1'));
     expect(findMany.mock.calls[0][0].where.AND).toHaveLength(1);
@@ -1164,7 +1191,10 @@ describe('customer provider and the TECH restriction', () => {
   it('matches every name word in any order', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('mustermann max'));
     const where = findMany.mock.calls[0][0].where;
@@ -1174,7 +1204,10 @@ describe('customer provider and the TECH restriction', () => {
   it('matches phone input on phone_digits, exact and prefix only', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('+43 664 1234567'));
     const phoneDigitFilters = findMany.mock.calls.map(([{ where }]) =>
@@ -1192,7 +1225,10 @@ describe('customer provider and the TECH restriction', () => {
     async (q) => {
       const findMany = jest.fn().mockResolvedValue([]);
       await provider(
-        createSearchProviders({ customer: { findMany } } as never),
+        createSearchProviders({
+          customer: { findMany },
+          customFieldDefinition: NO_CUSTOM_FIELDS,
+        } as never),
         'customer',
       ).search(ctx(q));
       const exactWhere = findMany.mock.calls[0][0].where;
@@ -1206,7 +1242,10 @@ describe('customer provider and the TECH restriction', () => {
   it('matches a typed phone prefix on phone_digits', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('0664 12'));
     const prefixWhere = findMany.mock.calls[1][0].where;
@@ -1820,7 +1859,9 @@ describe('invoice and part providers', () => {
       expect(stockFindMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-a',
         site_id: 'site-a',
-        location: { type: { notIn: ['staging_tote', 'in_transit', 'blocked'] } },
+        location: {
+          type: { notIn: ['staging_tote', 'in_transit', 'blocked'] },
+        },
       });
     });
 
@@ -1954,6 +1995,7 @@ describe('external id (incadea) matching and new providers', () => {
     const custHits = await provider(
       createSearchProviders({
         customer: { findMany: custFindMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
         externalIdMapping: { findMany: extFindMany },
       } as never),
       'customer',
@@ -2521,7 +2563,10 @@ describe('fuzzy matching (AUT-1248)', () => {
     async (typo) => {
       const findMany = candidateOnlyMock('last_name', [CUSTOMER]);
       const results = await provider(
-        createSearchProviders({ customer: { findMany } } as never),
+        createSearchProviders({
+          customer: { findMany },
+          customFieldDefinition: NO_CUSTOM_FIELDS,
+        } as never),
         'customer',
       ).search(ctx(typo));
       expect(results).toHaveLength(1);
@@ -2542,7 +2587,10 @@ describe('fuzzy matching (AUT-1248)', () => {
     };
     const findMany = candidateOnlyMock('last_name', [turbo]);
     const results = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Turboschraber'));
     expect(results).toMatchObject([{ id: 'c2', fuzzy: true }]);
@@ -2557,7 +2605,10 @@ describe('fuzzy matching (AUT-1248)', () => {
     }));
     const findMany = candidateOnlyMock('last_name', [...decoys, CUSTOMER]);
     const results = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Mustremann'));
     expect(results).toMatchObject([{ id: 'c1', fuzzy: true }]);
@@ -2598,7 +2649,10 @@ describe('fuzzy matching (AUT-1248)', () => {
       { ...CUSTOMER, last_name: 'Zimmermann', first_name: 'Anna' },
     ]);
     const results = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Musterman'));
     expect(results).toEqual([]);
@@ -2613,7 +2667,10 @@ describe('fuzzy matching (AUT-1248)', () => {
     expect(results).toEqual([]);
     const customer = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ customer: { findMany: customer } } as never),
+      createSearchProviders({
+        customer: { findMany: customer },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('WO-2026-0002'));
     expect(customer).not.toHaveBeenCalled();
@@ -2623,7 +2680,10 @@ describe('fuzzy matching (AUT-1248)', () => {
     const rows = ['1', '2', '3'].map((id) => ({ ...CUSTOMER, id }));
     const findMany = jest.fn().mockResolvedValue(rows);
     const results = await provider(
-      createSearchProviders({ customer: { findMany } } as never),
+      createSearchProviders({
+        customer: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'customer',
     ).search(ctx('Mustermann'));
     expect(results.every((result) => !result.fuzzy)).toBe(true);

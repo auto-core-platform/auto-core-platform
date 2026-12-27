@@ -179,6 +179,7 @@ export class PurchaseReplacementService {
       const demand = {
         tx,
         tenantId: scope.tenantId,
+        siteId: scope.siteId,
         snapshot,
         parts,
         decision: dto.priceDecision,
@@ -253,6 +254,7 @@ export class PurchaseReplacementService {
       if (order.status === PurchaseOrderStatus.CANCELLED) assertOpen(order);
       await undoReplacement(tx, scope.tenantId, {
         id: replacement.id,
+        siteId: scope.siteId,
         orderId,
         newItemIds: replacement.lines.map((line) => line.new_item_id),
         replacedUnits: new Map(

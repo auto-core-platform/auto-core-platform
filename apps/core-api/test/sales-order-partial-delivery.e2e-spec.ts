@@ -239,6 +239,28 @@ describe('Partial delivery of a sales order (AUT-3373, e2e)', () => {
     ).toBe(1);
   });
 
+  it('WHEN a confirmed order holds its stock THEN that stock is delivered and stays held for it (AUT-3363)', async () => {
+    const partId = await stockedPart();
+    const order = await createOrder([line(partId, 7)]);
+    await http('patch', `/sales-orders/${order.id}`)
+      .send({ status: 'CONFIRMED' })
+      .expect(200);
+
+    await partialInvoice(order.id).expect(201);
+
+    const [followUp] = await followUps(order.id);
+    const [kept] = (await orderRow(order.id)).items;
+    expect([kept, followUp.items[0]].map((i) => Number(i.quantity))).toEqual([
+      5, 2,
+    ]);
+    const held = await tenantPrisma().salesOrderItemReservation.findMany({
+      where: { catalog_item_id: partId },
+    });
+    expect(
+      held.map((row) => [row.sales_order_item_id, Number(row.quantity)]),
+    ).toEqual([[kept.id, 5]]);
+  });
+
   it('WHEN nothing is in stock THEN the request is refused and the order is unchanged', async () => {
     const order = await createOrder([line(missingPartId, 2)]);
 

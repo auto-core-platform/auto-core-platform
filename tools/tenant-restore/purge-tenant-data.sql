@@ -165,6 +165,7 @@ VALUES
   ('inventory_valuations'),
   ('labor_fitments'),
   ('labor_package_versions'),
+  ('labor_rate_changes'),
   ('leave_notices'),
   ('parts_price_list_items'),
   ('parts_requisition_lines'),
@@ -264,6 +265,7 @@ VALUES
   ('purchase_order_items'),
   ('registration_intake_byte_purges'),
   ('sales_order_item_picks'),
+  ('sales_order_item_reservations'),
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
   ('vehicle_arrival_damages'),
@@ -779,6 +781,9 @@ VALUES
   ('labor_price_group_rates', 'labor_price_groups', 'tenant_id,labor_price_group_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('labor_price_group_rates', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('labor_price_groups', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('labor_rate_changes', 'labor_categories', 'tenant_id,labor_category_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('labor_rate_changes', 'labor_operations', 'tenant_id,labor_operation_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('labor_rate_changes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('landing_demo_sign_in_grants', 'landing_demo_access_requests', 'access_request_id', 'id', 'RESTRICT', 'CASCADE'),
   ('landing_demo_sign_in_grants', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('leave_notices', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -955,6 +960,10 @@ VALUES
   ('sales_order_item_picks', 'storage_locations', 'tenant_id,site_id,source_location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('sales_order_item_picks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_item_picks', 'users', 'user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('sales_order_item_reservations', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_order_item_reservations', 'sales_order_items', 'tenant_id,sales_order_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('sales_order_item_reservations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'CASCADE', 'CASCADE'),
+  ('sales_order_item_reservations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_items', 'sales_orders', 'sales_order_id', 'id', 'CASCADE', 'CASCADE'),
   ('sales_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1737,6 +1746,8 @@ DELETE FROM public."stock_transfer_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_commands"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."sales_order_item_reservations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_order_item_picks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."registration_intake_byte_purges"
@@ -1934,6 +1945,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."parts_price_list_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."leave_notices"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."labor_rate_changes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_package_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

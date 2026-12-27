@@ -8897,6 +8897,70 @@
         ]
       }
     },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+      "get": {
+        "operationId": "DocumentBrandingController_getFooterStatus",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandFooterStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the footer text still holds former seller values",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+      "post": {
+        "operationId": "DocumentBrandingController_updateFooter",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace former seller values in the footer text with current ones",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
     "/api/legal-entities/{legalEntityId}/document-branding": {
       "get": {
         "operationId": "DocumentBrandingController_getProfile",
@@ -53257,6 +53321,25 @@
           "similar"
         ]
       },
+      "InventorySiteItemSalesHoldDto": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "order_id",
+          "order_number",
+          "quantity"
+        ]
+      },
       "InventorySiteItemStockDto": {
         "type": "object",
         "properties": {
@@ -53266,11 +53349,19 @@
           "quantity_available": {
             "type": "number",
             "description": "Available quantity at the requested site (staging/transit excluded); 0 when none"
+          },
+          "sales_holds": {
+            "description": "Sales orders holding the part at the requested site",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventorySiteItemSalesHoldDto"
+            }
           }
         },
         "required": [
           "catalog_item_id",
-          "quantity_available"
+          "quantity_available",
+          "sales_holds"
         ]
       },
       "CappedListCountResponseDto": {
@@ -66321,6 +66412,17 @@
           "channel"
         ]
       },
+      "DocumentBrandFooterStatusDto": {
+        "type": "object",
+        "properties": {
+          "outdated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outdated"
+        ]
+      },
       "DocumentBrandThemeResponseDto": {
         "type": "object",
         "properties": {
@@ -76121,6 +76223,10 @@
             "type": "string",
             "example": "0.000",
             "description": "Picked quantity still reserved on the pick location."
+          },
+          "reserved_quantity": {
+            "type": "string",
+            "description": "AUT-3363: held on a bin for this line, not yet set aside"
           }
         },
         "required": [
@@ -99052,10 +99158,43 @@
       "BulkLaborOperationRateDto": {
         "type": "object",
         "properties": {
+          "mode": {
+            "type": "string",
+            "description": "How the new rate is built; default SET",
+            "enum": [
+              "SET",
+              "PERCENT",
+              "AMOUNT"
+            ]
+          },
           "hourlyRate": {
             "type": "number",
-            "description": "New hourly rate (> 0)",
+            "description": "New hourly rate (> 0); required for SET",
             "minimum": 0.01
+          },
+          "percent": {
+            "type": "number",
+            "description": "Change in percent; required for PERCENT"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Change in EUR; required for AMOUNT"
+          },
+          "includeRates": {
+            "description": "Current rates to change. Omitted: only the most frequent (standard) rate",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day of the new rate (YYYY-MM-DD); default today"
+          },
+          "includeCategories": {
+            "type": "boolean",
+            "description": "Also change the selling rate of the labor categories",
+            "default": false
           },
           "categoryId": {
             "type": "string",
@@ -99071,9 +99210,34 @@
             "description": "When true, only count the affected operations",
             "default": false
           }
+        }
+      },
+      "BulkLaborRateGroupDto": {
+        "type": "object",
+        "properties": {
+          "oldRate": {
+            "type": "number"
+          },
+          "newRate": {
+            "type": "number"
+          },
+          "operationCount": {
+            "type": "number"
+          },
+          "categoryCount": {
+            "type": "number"
+          },
+          "selected": {
+            "type": "boolean",
+            "description": "Whether this rate is part of the change"
+          }
         },
         "required": [
-          "hourlyRate"
+          "oldRate",
+          "newRate",
+          "operationCount",
+          "categoryCount",
+          "selected"
         ]
       },
       "BulkLaborOperationRateResponseDto": {
@@ -99085,11 +99249,33 @@
           },
           "changedCount": {
             "type": "number",
-            "description": "Operations whose rate differs from the new rate"
+            "description": "Selected operations whose rate changes"
           },
           "skippedFixedPriceCount": {
             "type": "number",
             "description": "Matched operations with a fixed price; they are left alone"
+          },
+          "categoryCount": {
+            "type": "number",
+            "description": "Selected categories whose rate changes"
+          },
+          "plannedCount": {
+            "type": "number",
+            "description": "Earlier plans for that day that this change replaces"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day of the new rate (YYYY-MM-DD)"
+          },
+          "standardRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkLaborRateGroupDto"
+            }
           },
           "applied": {
             "type": "boolean",
@@ -99100,6 +99286,11 @@
           "count",
           "changedCount",
           "skippedFixedPriceCount",
+          "categoryCount",
+          "plannedCount",
+          "validFrom",
+          "standardRate",
+          "groups",
           "applied"
         ]
       },

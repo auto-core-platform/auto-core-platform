@@ -4,6 +4,7 @@ import {
   isValidVinCheckDigit,
   isValidVinFormat,
   normalizeVin,
+  requiresVinCheckDigit,
 } from './vin.validation.js';
 import { readMappedFirstRegistrationDate } from './import-first-registration-date.util.js';
 import { parseVehicleMileage } from './number-parse.util.js';
@@ -24,7 +25,9 @@ function cellValue(
 }
 
 function parseYear(raw: string): number | null {
-  const parsed = Number.parseInt(raw.trim(), 10);
+  // Legacy systems often export the model year as month/year.
+  const monthYear = /^(?:0?[1-9]|1[0-2])\/(\d{4})$/.exec(raw.trim());
+  const parsed = Number.parseInt(monthYear?.[1] ?? raw.trim(), 10);
   if (!Number.isFinite(parsed) || parsed < 1900 || parsed > 2100) {
     return null;
   }
@@ -91,7 +94,7 @@ export function normalizeVehicleRow(
       message: 'vin must be 17 characters using ISO 3779 charset (no I, O, Q)',
       field: 'vin',
     });
-  } else if (vin && !isValidVinCheckDigit(vin)) {
+  } else if (vin && requiresVinCheckDigit(vin) && !isValidVinCheckDigit(vin)) {
     warnings.push({
       code: 'IMPORT_VIN_CHECK_DIGIT',
       message: 'vin check digit does not validate (imported with warning)',

@@ -56,6 +56,7 @@ describe('InventoryService', () => {
     revenueGroup: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn(), findFirst: jest.fn() },
     storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
+    site: { findFirst: jest.fn(), findMany: jest.fn() },
     siteMembership: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn(), findFirst: jest.fn() },
     purchaseOrderItem: {
@@ -408,9 +409,7 @@ describe('InventoryService', () => {
 
     it('lists similar parts of every brand with the stock of the active site', async () => {
       holding([{ ...holder, brand_id: 3 }]);
-      (mockPrismaService as unknown as { site: object }).site = {
-        findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }),
-      };
+      mockPrismaService.site.findFirst.mockResolvedValue({ id: 'site-1' });
       mockPrismaService.inventoryStock.findMany.mockResolvedValue([
         {
           id: 's1',
@@ -526,15 +525,15 @@ describe('InventoryService', () => {
       await expect(service.findStockAtOtherSites('x')).rejects.toBeInstanceOf(
         NotFoundException,
       );
-      expect(mockPrismaService.siteMembership.findMany).not.toHaveBeenCalled();
+      expect(mockPrismaService.site.findMany).not.toHaveBeenCalled();
     });
 
-    it('lists member-site stock for the item', async () => {
+    it('lists other-site stock for the item', async () => {
       mockPrismaService.catalogItem.findFirst.mockResolvedValue({
         id: 'item-1',
       });
-      mockPrismaService.siteMembership.findMany.mockResolvedValue([
-        { site: { id: 'site-2', code: 'GRZ', name: 'Graz' } },
+      mockPrismaService.site.findMany.mockResolvedValue([
+        { id: 'site-2', code: 'GRZ', name: 'Graz' },
       ]);
       mockPrismaService.inventoryStock.findMany.mockResolvedValue([
         {
@@ -554,10 +553,10 @@ describe('InventoryService', () => {
         },
       ]);
       expect(
-        mockPrismaService.siteMembership.findMany.mock.calls[0][0].where,
+        mockPrismaService.site.findMany.mock.calls[0][0].where,
       ).toMatchObject({
         tenant_id: 'tenant-1',
-        site_id: { not: 'site-1' },
+        id: { not: 'site-1' },
       });
     });
   });

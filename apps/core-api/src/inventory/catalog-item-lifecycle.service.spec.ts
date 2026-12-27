@@ -53,6 +53,11 @@ describe('CatalogItemLifecycleService.describe (AUT-3143)', () => {
         salesOrderItemPick: rows([
           { quantity: 5, released_quantity: 1, consumed_quantity: 1 },
         ]),
+        salesOrderItemReservation: {
+          aggregate: jest
+            .fn()
+            .mockResolvedValue({ _sum: { quantity: new Prisma.Decimal(2) } }),
+        },
         purchaseOrderItem: rows([]),
       } as unknown as PrismaService,
       {
@@ -62,7 +67,7 @@ describe('CatalogItemLifecycleService.describe (AUT-3143)', () => {
     );
 
     await expect(service.describe('item-1')).resolves.toMatchObject({
-      reserved: 7,
+      reserved: 9,
     });
   });
 });

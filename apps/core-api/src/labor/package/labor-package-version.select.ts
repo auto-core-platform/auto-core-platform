@@ -1,3 +1,5 @@
+import type { VehicleMakeKey } from '../../vehicle/vehicle-make-brand.js';
+
 export type PackageVersionWindow = {
   id: string;
   version: number;
@@ -13,10 +15,18 @@ export type PackageVehicleFacts = {
   make: string | null;
   model: string | null;
   year: number | null;
+  /** Makes aliases comparable ("VW" fits a Volkswagen). */
+  makeKey?: VehicleMakeKey;
 };
 
 function sameText(a: string | null, b: string | null): boolean {
   return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+}
+
+function sameMake(fitMake: string, vehicle: PackageVehicleFacts): boolean {
+  const { make, makeKey } = vehicle;
+  if (sameText(fitMake, make)) return true;
+  return !!make && !!makeKey && makeKey(fitMake) === makeKey(make);
 }
 
 function dayKey(value: Date): number {
@@ -42,7 +52,7 @@ export function versionFitsVehicle(
   >,
   vehicle: PackageVehicleFacts,
 ): boolean {
-  if (version.fit_make && !sameText(version.fit_make, vehicle.make)) {
+  if (version.fit_make && !sameMake(version.fit_make, vehicle)) {
     return false;
   }
   if (version.fit_model && !sameText(version.fit_model, vehicle.model)) {
