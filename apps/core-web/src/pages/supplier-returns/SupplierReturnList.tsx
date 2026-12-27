@@ -6,7 +6,6 @@ import { useSupplierReturns, type SupplierReturn } from '@/api/supplier-returns'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSupplierReturnListActions } from '@/features/actions/supplier-return-actions'
@@ -74,7 +73,8 @@ export default function SupplierReturnList() {
         <RegistryActionButton action={actions.create} record={NO_RECORD} runContext={context} access={access} variant='default' />
       </div>
       <Label className='mb-4 flex min-h-11 w-fit items-center gap-2'>
-        <Checkbox checked={openOnly} data-action-exempt='ui-state' onCheckedChange={(checked) => setOpenOnly(checked === true)} />
+        {/* A native box: the Radix checkbox here splits one more chunk off the startup bundle. */}
+        <input type='checkbox' className='size-5 accent-primary' checked={openOnly} data-action-exempt='ui-state' onChange={(event) => setOpenOnly(event.target.checked)} />
         {t('supplierReturns.list.openOnly')}
       </Label>
       <ReturnList openOnly={openOnly} />
