@@ -5885,7 +5885,15 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_NOTHING_IN_STOCK": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_PARTIAL_DOWN_PAYMENT": {
       "public": true,
       "params": []
     },

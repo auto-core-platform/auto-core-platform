@@ -308,6 +308,14 @@
       }
     },
     "detail": {
+      "partial": {
+        "action": "Invoice in-stock only",
+        "title": "Invoice in-stock only?",
+        "confirm": "The rest moves to a follow-up order.",
+        "linkedTitle": "Partial delivery",
+        "followUp": "Follow-up order {{number}}",
+        "followUpOf": "Rest of {{number}}"
+      },
       "lineRemoved": "Line removed",
       "undoRemove": "Undo",
       "removePickedTitle": "Remove picked line?",

@@ -308,6 +308,14 @@
       }
     },
     "detail": {
+      "partial": {
+        "action": "Nur Vorhandenes verrechnen",
+        "title": "Nur Vorhandenes verrechnen?",
+        "confirm": "Der Rest kommt in einen Folgeauftrag.",
+        "linkedTitle": "Teillieferung",
+        "followUp": "Folgeauftrag {{number}}",
+        "followUpOf": "Rest aus {{number}}"
+      },
       "lineRemoved": "Position entfernt",
       "undoRemove": "Rückgängig",
       "removePickedTitle": "Kommissionierte Position entfernen?",

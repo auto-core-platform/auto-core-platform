@@ -24,6 +24,11 @@ export const SALES_ORDER_INVOICE_SELECT = {
   select: { id: true, invoice_number: true, draft_number: true, status: true },
 } as const;
 
+/** AUT-3373: what the detail page needs to name and open a linked order. */
+export const SALES_ORDER_LINK_SELECT = {
+  select: { id: true, order_number: true },
+} as const;
+
 export const SALES_ORDER_LIST_INCLUDE = {
   customer: true,
   bill_to_customer: true,

@@ -26,11 +26,11 @@ export function useSalesOrderActions() {
   const handingOff = useRef(false)
   const [handingOffInvoice, setHandingOffInvoice] = useState(false)
 
-  const createInvoice = (order: SalesOrder) => {
+  const createInvoice = (order: SalesOrder, partial?: boolean) => {
     if (handingOff.current) return
     handingOff.current = true
     setHandingOffInvoice(true)
-    handOffInvoiceDraft(order, navigate)
+    handOffInvoiceDraft(order, navigate, partial)
   }
 
   const saveNotes = async (order: SalesOrder, nextNotes: string) => {

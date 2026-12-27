@@ -5280,6 +5280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/create-partial-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft an invoice for what is in stock; the rest moves to a follow-up order */
+        post: operations["SalesOrderController_createPartialInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/{id}/document/{kind}": {
         parameters: {
             query?: never;
@@ -24399,6 +24416,10 @@ export interface components {
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
         };
+        SalesOrderLinkDto: {
+            id: string;
+            order_number: string;
+        };
         SalesOrderResponseDto: {
             customer_id: string;
             customer: components["schemas"]["CustomerResponseDto"];
@@ -24429,6 +24450,10 @@ export interface components {
             /** @description Code 128 SVG of `scanner_number`. */
             scanner_barcode_svg?: string | null;
             invoice?: components["schemas"]["SalesOrderInvoiceSummaryDto"] | null;
+            /** @description The order this follow-up order took its quantities from. */
+            follow_up_of?: components["schemas"]["SalesOrderLinkDto"] | null;
+            /** @description Follow-up orders with the quantities not delivered here. */
+            follow_ups?: components["schemas"]["SalesOrderLinkDto"][];
             /** Format: date-time */
             createdAt: string;
             /**
@@ -48855,6 +48880,31 @@ export interface operations {
         };
     };
     SalesOrderController_createInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSalesOrderInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_createPartialInvoice: {
         parameters: {
             query?: never;
             header?: never;

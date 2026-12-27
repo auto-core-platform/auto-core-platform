@@ -102,6 +102,33 @@ for (const [language, sales, shortText, partLine] of [
   })
 }
 
+test('WHEN one part is missing THEN the phone view offers to invoice the rest and asks for a partial invoice', async ({ page }, testInfo) => {
+  await page.setViewportSize(PHONE)
+  const problems = trackErrors(page)
+  await mockBase(page)
+  await mockStock(page)
+  await mockOrder(page, [filter('a', 2), pads('b', 1)])
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/create-partial-invoice`), (route) =>
+    route.fulfill({ status: 201, json: { id: INVOICE_ID, status: 'DRAFT', sales_order_id: ORDER_ID, items: [] } }),
+  )
+  await mockJson(page, '/api/sales/invoices', createMockListResponse([]))
+  await mockJson(page, '/api/sales/invoices/billable-orders', createMockListResponse([]))
+  await mockJson(page, '/api/sales/invoices/capped-count', { count: 0, isCapped: false })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  const partial = page.getByRole('button', { name: deSales.orders.detail.partial.action })
+  await expect(partial).toBeVisible()
+  await expect.poll(async () => Math.round((await partial.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  await attach(page, testInfo, 'sales-order-partial-delivery-action-de-375')
+
+  await partial.click()
+  const posted = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/create-partial-invoice'))
+  await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
+  await posted
+  expect(problems).toEqual([])
+})
+
 test('WHEN the order has an invoice draft THEN the read-only lines still show the shortage', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
   await mockBase(page)
