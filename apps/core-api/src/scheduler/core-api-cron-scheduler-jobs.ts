@@ -36,6 +36,7 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'push-device-cleanup': '37 3 * * *',
   'registration-intake-byte-purge': '*/20 * * * *',
   'registration-intake-expiry': '0 * * * *',
+  'stock-transfer-reservation-expiry': '0 * * * *',
   'webhook-delivery-runner': '* * * * *',
   'workshop-check-in-orphan-upload-cleanup': '*/20 * * * *',
   'workshop-command-session-purge': '0 * * * *',
@@ -50,6 +51,7 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
  */
 export const CORE_API_CRON_SCHEDULER_PENDING_ON_QA = [
   'inventory-price-ops-job',
+  'stock-transfer-reservation-expiry',
   'customer-note-retention-purge',
   'online-booking-request-expiry',
   'online-booking-request-retention',

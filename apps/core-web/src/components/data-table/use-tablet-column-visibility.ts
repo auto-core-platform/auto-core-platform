@@ -22,7 +22,7 @@ function tabletColumnIds<TData extends object>(columns: readonly LegacyColumnDef
     if ('columns' in column) return tabletColumnIds(column.columns ?? [])
     if (!getDataTableColumnMeta(column).hideOnTablet) return []
     if ('accessorKey' in column) return [column.id ?? String(column.accessorKey).replaceAll('.', '_')]
-    return 'accessorFn' in column && column.id ? [column.id] : []
+    return column.id ? [column.id] : []
   })
 }
 

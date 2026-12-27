@@ -48,7 +48,9 @@ export function DataTableSuggestions({ term, onApplySearch }: DataTableSuggestio
   const { data } = useListSuggestions(type, term)
   // A suggestion that searches the list for the term just searched would change nothing.
   const searched = term.trim().toLowerCase()
-  const hits = data?.filter((hit) => !config?.applyAsSearch || hit.title.trim().toLowerCase() !== searched)
+  // Applied as search, two records with one title (two "Volvo V60") are one suggestion.
+  const hits = data?.filter((hit, index) => !config?.applyAsSearch
+    || (hit.title.trim().toLowerCase() !== searched && data.findIndex((other) => other.title === hit.title) === index))
   if (!hits?.length) return null
   return (
     <nav aria-label={t('dataTable.didYouMeanLabel')} data-testid="list-suggestions" className="flex flex-wrap items-center justify-center gap-x-1 text-sm">

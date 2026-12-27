@@ -57,6 +57,7 @@ import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { useSalesOrderRecipient } from './useSalesOrderRecipient'
 import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
+import { SalesOrderBulkDiscount } from './SalesOrderBulkDiscount'
 
 // Two table tiers: the discount takes a second row first, and joins the line from the wider one.
 const LINE_COLUMNS =
@@ -474,6 +475,7 @@ export function SalesOrderLinesCard({
             ))
           )}
         </div>
+        <SalesOrderBulkDiscount form={form} />
         <StickyTotals>
           <DiscountSummary items={items} />
           <OrderTotalsFooter summary={summary} />
@@ -539,7 +541,13 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
-  const { chooseCustomer, walkIn, doneReason } = useSalesOrderRecipient(form, hold, preselectedCustomer, setSelectedCustomer)
+  const { chooseCustomer, discountDialog, isAskingDiscounts, walkIn, doneReason } = useSalesOrderRecipient(
+    form,
+    hold,
+    selectedCustomer,
+    setSelectedCustomer,
+    preselectedCustomer,
+  )
 
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
@@ -580,6 +588,8 @@ export default function SalesOrderCreate() {
                 onCustomerSelected={(customer) => {
                   // A blocked customer is dealt with first.
                   if (customer.block_level === 'ALL') return false
+                  // So is the discount question (AUT-3381).
+                  if (isAskingDiscounts()) return false
                   partSearch.current?.start()
                   return true
                 }}
@@ -603,6 +613,7 @@ export default function SalesOrderCreate() {
           </Card>
 
           <SalesOrderLinesCard form={form} lines={lines} checkedLines={savedLines} searchRef={partSearch} />
+          {discountDialog}
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>

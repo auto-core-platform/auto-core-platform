@@ -638,7 +638,7 @@ export default function VehicleListingEditorPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
           <section className="rounded-lg border p-4 space-y-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
@@ -902,7 +902,7 @@ export default function VehicleListingEditorPage() {
             <ListingFieldErrors issues={mobileIssues} field="vehicle.inventory_role" />
             <p className="text-xs text-muted-foreground">{t('listing.vehicleFieldHint')}</p>
             <Link
-              className="text-sm text-primary underline"
+              className="inline-flex min-h-11 items-center text-sm text-primary underline"
               to={APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', vehicleId)}
             >
               {vehicle.make} {vehicle.model}
@@ -919,7 +919,7 @@ export default function VehicleListingEditorPage() {
           <p className="text-lg font-semibold">
             {pricePreview ?? t('listing.preview.untitled')}
           </p>
-          <p className="text-sm whitespace-pre-wrap">
+          <p className="text-sm whitespace-pre-wrap wrap-anywhere">
             {draft.description.trim() || t('listing.preview.noDescription')}
           </p>
           {orderedListingPhotos[0] ? (

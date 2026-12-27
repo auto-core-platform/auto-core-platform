@@ -1445,6 +1445,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_KEY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_KEY_RESERVED": {
       "public": true,
       "params": []
@@ -3709,6 +3713,14 @@
       "params": []
     },
     "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": {
+      "public": true,
+      "params": []
+    },
+    "LABOR_BULK_RATE_DATE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "LABOR_BULK_RATE_NOT_POSITIVE": {
       "public": true,
       "params": []
     },
@@ -6510,6 +6522,15 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_RESERVED_ELSEWHERE": {
+      "public": true,
+      "params": [
+        "sku",
+        "transferNumber",
+        "available",
+        "requested"
+      ]
+    },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
       "params": [
@@ -6677,6 +6698,18 @@
     },
     "TRADE_IN_ACCOUNT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "TRADE_IN_ALLOWANCE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRADE_IN_FIRST_REGISTRATION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRADE_IN_VIN_IS_SOLD_VEHICLE": {
+      "public": true,
       "params": []
     },
     "TRANSCRIPT_EMPTY": {

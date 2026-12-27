@@ -76,6 +76,7 @@ function provider(
 ): SearchProvider {
   return providers.find((p) => p.type === type)!;
 }
+import { STOCK_SEARCH_VALUES_LIMIT } from '../vehicle-stock/vehicle-stock-search.js';
 
 const NO_CUSTOM_FIELDS = { findMany: jest.fn().mockResolvedValue([]) };
 
@@ -591,6 +592,11 @@ function assertProviderQueryContract(
       !(
         call.model === 'customFieldDefinition' &&
         call.args?.take === MAX_CUSTOM_FIELDS_PER_ENTITY
+      ) &&
+      // AUT-3591: the accent comparison of the stock search reads the distinct make/model/colour values.
+      !(
+        call.model === 'vehicle' &&
+        call.args?.take === STOCK_SEARCH_VALUES_LIMIT
       ) &&
       !(
         call.args?.take === FUZZY_CANDIDATE_LIMIT &&

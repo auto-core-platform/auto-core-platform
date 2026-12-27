@@ -50,7 +50,8 @@ import {
   type CatalogItemWithStocksAndBrand,
 } from './inventory-item.transform.js';
 import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
-import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
+import { findStockAtOtherCompanySites } from './inventory-other-sites.js';
+import { findTransferHolds } from './inventory-transfer-holds.js';
 import { findStockAtSite } from './inventory-site-stock.js';
 import { withSalesHolds } from './inventory-sales-holds.js';
 import {
@@ -788,7 +789,7 @@ export class InventoryService {
   async findStockByLocation(id: string) {
     const { tenantId, siteId } = await this.getInventoryContext();
     await this.requireCatalogItem(id, tenantId);
-    const [stocks, lastMovements] = await Promise.all([
+    const [stocks, lastMovements, holds] = await Promise.all([
       this.prisma.inventoryStock.findMany({
         where: {
           tenant_id: tenantId,
@@ -813,6 +814,7 @@ export class InventoryService {
         where: { tenant_id: tenantId, site_id: siteId, item_id: id },
         _max: { createdAt: true },
       }),
+      findTransferHolds(this.prisma, { tenantId, siteId, itemId: id }),
     ]);
     const lastByLocation = new Map(
       lastMovements.map((row) => [row.location_id, row._max.createdAt]),
@@ -825,17 +827,17 @@ export class InventoryService {
       quantity_reserved: stock.quantity_reserved.toNumber(),
       last_movement_at:
         lastByLocation.get(stock.location_id)?.toISOString() ?? null,
+      transfer_reservations: holds.get(stock.location_id) ?? [],
     }));
   }
 
-  /** Stock of one item at the user's other member sites (display only, tenant-scoped, no staging/transit). */
+  /** Stock of one item at the other sites of the same company (display only, tenant-scoped, sums only). */
   async findStockAtOtherSites(id: string) {
     const { tenantId, siteId } = await this.getInventoryContext();
     await this.requireCatalogItem(id, tenantId);
-    return findStockAtOtherMemberSites(this.prisma, this.atpService, {
+    return findStockAtOtherCompanySites(this.prisma, this.atpService, {
       tenantId,
       activeSiteId: siteId,
-      firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
       itemId: id,
     });
   }

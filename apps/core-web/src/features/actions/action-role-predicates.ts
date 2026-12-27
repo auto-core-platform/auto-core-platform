@@ -266,6 +266,10 @@ export function canOpenVehicleStock(access: Access | null | undefined): boolean 
   return can(access, 'vehicle_stock.read')
 }
 
+export function canCreateVehiclePurchase(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle_purchase.create')
+}
+
 export function canCheckInWorkshopOrder(access: Access | null | undefined): boolean {
   return isSignedInMember(access)
 }

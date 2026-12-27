@@ -278,6 +278,20 @@ export class CreateCustomerDto {
   parts_price_group_id?: string | null;
 
   @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 100,
+    description:
+      'Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission.',
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  @IsOptional()
+  parts_discount_percent?: number | null;
+
+  @ApiPropertyOptional({
     description: 'Whether parts discounts are printed on documents.',
   })
   @IsBoolean()

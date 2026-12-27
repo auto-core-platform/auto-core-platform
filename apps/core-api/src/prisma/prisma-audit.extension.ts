@@ -185,6 +185,18 @@ export const AUDITED_MODELS = new Set([
   'LoanerVehicle',
   'LoanerBooking',
   'StockTransfer',
+  'MarginRule',
+  'LegalEntityAccountingProfile',
+]);
+
+/**
+ * AUT-3498: audited models whose single-row create is logged too. The accounting profile is not listed: it is created
+ * with defaults when the settings are first read, so only its changes are history.
+ */
+export const AUDITED_CREATE_MODELS: ReadonlySet<string> = new Set([
+  'MarginRule',
+  'RevenueGroup',
+  'LaborCategory',
 ]);
 
 function extractEntityId(value: unknown): string | undefined {
@@ -772,7 +784,7 @@ function createCreateRecord(
 }
 
 type AuditWriteOperation =
-  'update' | 'delete' | 'updateMany' | 'deleteMany' | 'upsert';
+  'create' | 'update' | 'delete' | 'updateMany' | 'deleteMany' | 'upsert';
 
 type AuditTransactionRunner = <T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
@@ -946,6 +958,37 @@ async function prepareBatchOperation(
   };
 }
 
+export async function applyAuditCreate(
+  this: unknown,
+  ctxOrOptions: unknown,
+  ...rest: unknown[]
+): Promise<unknown> {
+  const ctx = normalizeInterceptorContext(this, ctxOrOptions, rest);
+  if (!AUDITED_CREATE_MODELS.has(ctx.model)) {
+    return ctx.query(ctx.args);
+  }
+  return withAuditTransaction(ctx, 'create', async (actor, executeWrite) => {
+    const delegates = resolveDelegates(
+      ctx.queryContext,
+      ctx.extensionContext,
+      ctx.model,
+    );
+    const createdRaw = await executeWrite(ctx.args);
+    const auditAfter = await resolveAuditAfterRow(
+      { actor, ...delegates, beforeRaw: undefined },
+      ctx.args,
+      createdRaw,
+    );
+    const payload = createCreateRecord(
+      ctx.model,
+      extractEntityId(createdRaw) ?? '',
+      auditAfter,
+    );
+    await writeAuditLog(delegates.auditLogDelegate, actor, payload);
+    return createdRaw;
+  });
+}
+
 export async function applyAuditUpdate(
   this: unknown,
   ctxOrOptions: unknown,
@@ -1089,7 +1132,8 @@ export async function applyAuditDeleteMany(
 /**
  * Creates a Prisma Client Extension that automatically creates `AuditLog` records
  * for single-row and batch `update`, `delete`, `upsert`, `updateMany`, and `deleteMany`
- * operations on audited tenant business models, atomically within a transaction.
+ * operations on audited tenant business models, and for `create` on `AUDITED_CREATE_MODELS`,
+ * atomically within a transaction.
  */
 export function createAuditExtension() {
   return Prisma.defineExtension((client) => {
@@ -1097,6 +1141,9 @@ export function createAuditExtension() {
       name: 'prisma-audit',
       query: {
         $allModels: {
+          create({ model, args, query }) {
+            return applyAuditCreate.call(this, client, model, args, query);
+          },
           update({ model, args, query }) {
             return applyAuditUpdate.call(this, client, model, args, query);
           },

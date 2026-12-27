@@ -205,7 +205,8 @@ export class InventoryCountPostingBlockedLineDto {
 }
 
 export class InventoryCountBlockingOrderDto {
-  @ApiProperty({ enum: ['WORKSHOP', 'SALES'] }) kind!: 'WORKSHOP' | 'SALES';
+  @ApiProperty({ enum: ['WORKSHOP', 'SALES', 'TRANSFER'] })
+  kind!: 'WORKSHOP' | 'SALES' | 'TRANSFER';
   @ApiProperty() orderId!: string;
   @ApiProperty() orderNumber!: string;
   @ApiProperty({ description: 'Quantity this order holds in the bin.' })

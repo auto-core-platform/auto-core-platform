@@ -571,6 +571,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.registrationDocumentIntake.deleteMany(),
   },
   {
+    table: 'stock_transfer_reservations',
+    clean: (p) => p.stockTransferReservation.deleteMany(),
+  },
+  {
     table: 'stock_transfer_commands',
     clean: (p) => p.stockTransferCommand.deleteMany(),
   },
@@ -724,6 +728,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.catalogProviderSettings.deleteMany(),
   },
   { table: 'labor_fitments', clean: (p) => p.laborFitment.deleteMany() },
+  {
+    table: 'labor_rate_changes',
+    clean: (p) => p.laborRateChange.deleteMany(),
+  },
   { table: 'labor_operations', clean: (p) => p.laborOperation.deleteMany() },
   {
     table: 'labor_categories',
