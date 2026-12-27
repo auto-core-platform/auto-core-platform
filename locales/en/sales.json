@@ -180,6 +180,13 @@
       "dueDateHint": "Leave empty: the payment term counts from the issue date.",
       "supplyDate": "Supply date",
       "supplyDateTo": "Supply end (optional)",
+      "supplyDateEnd": "Supply end",
+      "dateNotes": {
+        "outOfRange": "Check the year: 5 years back, 1 ahead at most",
+        "dueFar": "Due in more than 180 days",
+        "supplyFuture": "Supply date is in the future",
+        "supplyOld": "Older than 12 months"
+      },
       "supplyRangeInvalid": "End before start",
       "dueBeforeInvoiceDate": "Due date is before the issue date",
       "subtotal": "Subtotal",
@@ -216,6 +223,7 @@
         "totalNegative": "Total below 0 – use a credit note",
         "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
+        "dateRange": "A date is not possible – check the year",
         "dueBeforeDate": "Due date before issue date"
       },
       "editCustomer": "Edit customer",
@@ -481,6 +489,7 @@
     "finalizeDialog": {
       "title": "Finalize invoice?",
       "description": "This will lock the invoice, assign an official RE number, and deduct stock for catalog lines. You cannot edit the draft after this.",
+      "checkDates": "Unusual dates – please check:",
       "confirm": "Finalize",
       "finalizing": "Finalizing…",
       "unbilled": {

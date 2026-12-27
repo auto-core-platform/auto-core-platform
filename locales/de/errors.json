@@ -816,6 +816,8 @@
     "INVOICE_ALREADY_PAID": "Die Rechnung ist bereits bezahlt.",
     "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.",
+    "INVOICE_DATES_UNCONFIRMED": "Ungewöhnliche Daten. Bitte prüfen und erneut ausstellen.",
+    "INVOICE_DATE_OUT_OF_RANGE": "Ein Datum liegt über 5 Jahre zurück oder 1 Jahr voraus. Jahr prüfen.",
     "INVOICE_DISCOUNT_INVALID": "Der Rabatt-Typ oder Rabattwert ist ungültig.",
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Die Rabattposition gehört nicht zu dieser Rechnung.",
     "INVOICE_DRAFT_COST_BEARER_MISSING": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
