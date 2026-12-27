@@ -656,7 +656,7 @@
     },
     "otherDraft": {
       "title": "A draft already exists",
-      "description": "This vehicle already has {{saleNumber}} for {{customer}}.",
+      "existing": "{{saleNumber}} for {{customer}}",
       "open": "Open draft",
       "create": "Create new draft"
     }

@@ -105,7 +105,7 @@ export function SecondDraftDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t('sale.otherDraft.title')}</AlertDialogTitle>
           <AlertDialogDescription className="break-words">
-            {t('sale.otherDraft.description', { saleNumber: draft.sale_number, customer: buyerName(draft) })}
+            {t('sale.otherDraft.existing', { saleNumber: draft.sale_number, customer: buyerName(draft) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2">

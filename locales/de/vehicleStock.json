@@ -656,7 +656,7 @@
     },
     "otherDraft": {
       "title": "Schon ein Entwurf vorhanden",
-      "description": "Für dieses Fahrzeug gibt es schon {{saleNumber}} für {{customer}}.",
+      "existing": "{{saleNumber}} für {{customer}}",
       "open": "Entwurf öffnen",
       "create": "Neuen Entwurf anlegen"
     }
