@@ -1164,6 +1164,7 @@
     "PURCHASE_INVOICE_ALREADY_REVERSED": "A counter-entry already exists for this bill.",
     "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": "Please enter a reason for the cancellation.",
     "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": "Please enter a valid date in the open month.",
+    "PURCHASE_INVOICE_DATE_OUT_OF_RANGE": "The bill date must be at most 5 years in the past and 1 year in the future.",
     "PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED": "Choose for every difference before posting.",
     "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": "The due date must not be before the bill date.",
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": "A bill with this vendor bill number already exists for this vendor.",
