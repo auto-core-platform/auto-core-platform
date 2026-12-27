@@ -63,7 +63,7 @@ function indexValue(value: string): ValueIndex {
 
 /**
  * The segments a text covers without separators: it lies inside one segment or starts where a segment starts, so
- * "0260" is not found in "2026-0261". Null when it is not there or a segment already serves another word.
+ * "0260" is not found in "2026-0261". Null when it is not there or a segment already serves another number.
  */
 function runOf({ joined, owners }: ValueIndex, text: SearchForm, used?: Set<number>): number[] | null {
   for (const key of ['folded', 'plain'] as const) {
