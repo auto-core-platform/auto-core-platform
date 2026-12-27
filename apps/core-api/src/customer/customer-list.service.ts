@@ -5,10 +5,13 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { mayReadCustomFields } from '../custom-fields/custom-field-read-access.js';
 import {
   cappedCustomerListCount,
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
+import { buildCustomFieldSearchClauses } from '../custom-fields/custom-field-search.js';
 import {
   assertNoCustomFieldFiltersInOffsetMode,
   buildCustomFieldListFilters,
@@ -39,6 +42,7 @@ function buildCustomerListWhere(
     'search' | 'type' | 'restricted' | 'privacy_stale'
   >,
   legacyEntityIds: string[],
+  customSearch: Prisma.CustomerWhereInput[],
 ): Prisma.CustomerWhereInput {
   const base: Prisma.CustomerWhereInput = {
     tenant_id: tenantId,
@@ -51,7 +55,12 @@ function buildCustomerListWhere(
   }
   return {
     ...base,
-    ...buildCustomerSearchWhere(tenantId, query.search, legacyEntityIds),
+    ...buildCustomerSearchWhere(
+      tenantId,
+      query.search,
+      legacyEntityIds,
+      customSearch,
+    ),
   };
 }
 
@@ -95,8 +104,20 @@ function maskCustomerCustomFieldsWithDefs<
 export class CustomerListService {
   constructor(
     private readonly scopeContext: ScopeContextSnapshotService,
+    private readonly tenantContext: TenantContextService,
     @Optional() private readonly customFields?: CustomFieldsService,
   ) {}
+
+  /** The search matches custom fields only for callers who may read them. */
+  private customSearchClauses(
+    activeDefs: Parameters<typeof buildCustomFieldSearchClauses>[0],
+    search: string | undefined,
+  ): Prisma.CustomerWhereInput[] {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    return mayReadCustomFields(role)
+      ? buildCustomFieldSearchClauses(activeDefs, search)
+      : [];
+  }
 
   async assertNoOffsetCustomFieldFilters(
     customFields?: URLSearchParams,
@@ -156,7 +177,12 @@ export class CustomerListService {
             cursor: query.cursor,
             limit: resolveCustomerCursorLimit(query.limit),
             baseWhere: {
-              ...buildCustomerListWhere(tenantId, query, legacyEntityIds),
+              ...buildCustomerListWhere(
+                tenantId,
+                query,
+                legacyEntityIds,
+                this.customSearchClauses(activeDefs, query.search),
+              ),
               AND: [
                 ...customFilters,
                 ...(privacyStale ? [privacyStale] : []),
@@ -204,7 +230,7 @@ export class CustomerListService {
     customFields?: URLSearchParams,
   ) {
     const activeDefs =
-      this.customFields && customFields?.size
+      this.customFields && (customFields?.size || query.search)
         ? await this.customFields.loadVisibilityDefs(CustomFieldEntity.CUSTOMER)
         : null;
     return this.scopeContext.read(
@@ -223,7 +249,12 @@ export class CustomerListService {
             ? await buildPrivacyStaleWhere(tx, tenantId)
             : undefined;
         return cappedCustomerListCount(tx, {
-          ...buildCustomerListWhere(tenantId, query, legacyEntityIds),
+          ...buildCustomerListWhere(
+            tenantId,
+            query,
+            legacyEntityIds,
+            this.customSearchClauses(activeDefs, query.search),
+          ),
           AND: [
             ...buildCustomFieldListFilters(activeDefs, customFields),
             ...(privacyStale ? [privacyStale] : []),

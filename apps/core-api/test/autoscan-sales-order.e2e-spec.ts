@@ -216,7 +216,8 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     });
     const kom = await komId();
     expect(await stockAt(kom)).toEqual({ onHand: 2, reserved: 2 });
-    expect(await stockAt(binR12)).toEqual({ onHand: 3, reserved: 0 });
+    // AUT-3363: the confirmed order keeps holding the unit that is not picked yet.
+    expect(await stockAt(binR12)).toEqual({ onHand: 3, reserved: 1 });
     const after = await call(clerk, 'GetCustomerOrder', {
       Number: `S:${f.orderNumber}`,
     });
@@ -227,6 +228,34 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     await expectBooksClean();
   });
 
+  it.each([
+    { ordered: 5, onThatBin: 'the last units' },
+    { ordered: 3, onThatBin: 'part of the bin' },
+  ])(
+    'names the bin of the order\'s own reservation, which holds $onThatBin (AUT-3363)',
+    async ({ ordered }) => {
+      const created = await createOrder(ordered);
+      await tp().salesOrder.update({
+        where: { id: created.orderId },
+        data: { site_id: siteId },
+      });
+      // Confirmed through the API, so the order really holds the stock.
+      await http('patch', `/sales-orders/${created.orderId}`)
+        .send({ status: 'CONFIRMED' })
+        .expect(200);
+
+      const shown = await call(clerk, 'GetCustomerOrder', {
+        Id: created.orderId,
+      });
+
+      const bins = asList<Result>(
+        lineOf(shown, created.itemIds[0])?.['StoragesToPickFrom']
+          .LineItemStorageInfo,
+      );
+      expect(bins[0]).toMatchObject({ Code: 'R-12', Quantity: '5.000' });
+    },
+  );
+
   it('2: sending 1 afterwards releases 1 to its source bin', async () => {
     const f = await fixture(3);
     await update(clerk, f, '2');
@@ -236,7 +265,7 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     expect(result['StatusCode']).toBe('0');
     expect(result['LineItem']['ActualQuantity']).toBe('1.000');
     expect(await stockAt(await komId())).toEqual({ onHand: 1, reserved: 1 });
-    expect(await stockAt(binR12)).toEqual({ onHand: 4, reserved: 0 });
+    expect(await stockAt(binR12)).toEqual({ onHand: 4, reserved: 2 });
     const picks = await tp().salesOrderItemPick.findMany({
       where: { sales_order_item_id: f.lineId },
     });

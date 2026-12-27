@@ -270,6 +270,7 @@
       "reserved": "Reserved",
       "lastMovement": "Last movement"
     },
+    "reservedFor": "Reserved for {{number}}: {{quantity}}",
     "move": "Move",
     "moveAria": "Move from {{location}}",
     "empty": "No stock in any bin",
@@ -626,6 +627,7 @@
       "reservedLine": "Reserved {{reserved}}, after posting {{after}}",
       "orderWorkshop": "Workshop order {{number}} ({{quantity}})",
       "orderSales": "Sales order {{number}} ({{quantity}})",
+      "orderTransfer": "Stock transfer {{number}} ({{quantity}})",
       "postOthers": "Post others",
       "recountCreated": "Recount {{number}} created.",
       "openRecount": "Open"

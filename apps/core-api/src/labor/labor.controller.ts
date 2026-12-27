@@ -13,6 +13,7 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { LaborService } from './labor.service.js';
 import { LaborCategoryService } from './labor-category.service.js';
+import { LaborCategoryAccess } from './labor-category-access.js';
 import { LaborCostRateAccess } from './labor-cost-rate-access.js';
 import { LaborPriceGroupService } from './labor-price-group.service.js';
 import {
@@ -57,6 +58,7 @@ export class LaborController {
     private readonly laborCategoryService: LaborCategoryService,
     private readonly laborPriceGroupService: LaborPriceGroupService,
     private readonly costRateAccess: LaborCostRateAccess,
+    private readonly categoryAccess: LaborCategoryAccess,
   ) {}
 
   @Get('search')
@@ -105,7 +107,8 @@ export class LaborController {
 
   @Post('operations/bulk-rate')
   @ApiCreatedResponse({ type: BulkLaborOperationRateResponseDto })
-  bulkUpdateRate(@Body() dto: BulkLaborOperationRateDto) {
+  async bulkUpdateRate(@Body() dto: BulkLaborOperationRateDto) {
+    if (dto.includeCategories) await this.categoryAccess.assertMayManage();
     return this.laborService.bulkUpdateRate(dto);
   }
 

@@ -57,7 +57,7 @@ All names below are proposed persisted names. New tables carry UUID `id`, `tenan
 | `legal_entities` | `tax_number`, `vat_id` | String | Yes | Country readiness rules below; never populate guessed defaults. |
 | `legal_entities` | `iban`, `bic`, `bank_name` | String | Yes | Normalize/validate supplied values; no mandatory bank account. |
 | `legal_entities` | `email`, `phone`, `registration_number`, `registration_court`, `representatives` | String | Yes | Contact/corporate footer; legal-form requirements reviewed in country fixtures. |
-| `legal_entities` | `payment_terms_days`, `payment_terms_text` | Int / String | Yes | Days 0–365; plain text, max 1000 characters; required on issuance. |
+| `legal_entities` | `payment_terms_days`, `payment_terms_text` | Int / String | Yes | Days 0–365, required on issuance. Text optional, plain, max 1000 characters; empty prints the standard text, `{tage}`/`{days}` stands for the days (AUT-3404). |
 | `invoices` | `site_id`, `legal_entity_id` | UUID FK | Historical only | Required for new drafts/commits; composite tenant/site/entity consistency. |
 | `invoices` | `supply_date_from`, `supply_date_to` | Date | Historical only | One date uses same from/to; from ≤ to; supplied explicitly by draft operator. |
 | `invoices` | `currency` | String | Historical only | New v2 fixed `EUR`; do not relabel historic currencies. |

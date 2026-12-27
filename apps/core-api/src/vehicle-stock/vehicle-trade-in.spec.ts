@@ -117,15 +117,18 @@ describe('vehicle-trade-in', () => {
   describe('tradeInOffset', () => {
     it('AUT-3583: freezes the car only, without an English prefix', () => {
       expect(
-        tradeInOffset({
-          year: 2016,
-          make: 'Skoda',
-          model: 'Octavia',
-          vin: 'TRDNB000000000001',
-          purchase_price: d('15000'),
-        }),
+        tradeInOffset(
+          {
+            year: 2016,
+            make: 'Skoda',
+            model: 'Octavia',
+            vin: 'TRDNB000000000001',
+            purchase_price: d('15000'),
+          },
+          'de',
+        ),
       ).toEqual({
-        description: '2016 Skoda Octavia VIN TRDNB000000000001',
+        description: 'Skoda Octavia, Baujahr 2016, FIN TRDNB000000000001',
         amount: d('15000'),
       });
     });

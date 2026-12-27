@@ -232,6 +232,9 @@ export class VehicleStockMarginReportRowDto {
   /** AUT-4605: a supplier bill entered after the sale; only cost, dated on its booking day. */
   @ApiProperty({ type: Boolean, required: false })
   supplier_bill_correction?: boolean;
+  /** AUT-3589: a cost or credit booked after the sale; only cost, dated on its booking day. */
+  @ApiProperty({ type: Boolean, required: false })
+  late_cost?: boolean;
   @ApiProperty() sale_price!: string;
   @ApiProperty({ type: String, nullable: true }) cost_basis_snapshot!:
     string | null;

@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { validateDocumentBrandTheme } from '../document-branding/theme-v1.js';
+import {
+  DOCUMENT_BRAND_PRINTED_FOOTER_MAX_CODE_POINTS,
+  validateDocumentBrandTheme,
+} from '../document-branding/theme-v1.js';
 import type { TypstBlock, TypstSnapshot } from './typst-document.types.js';
 import { TypstRenderError } from './typst-render.error.js';
 
@@ -256,18 +259,21 @@ export function assertPdfRenderableText(value: unknown): void {
 /** Applies the same colour, contrast, band and decorative text rules as the branding settings. */
 function validateTokens(tokens: TypstSnapshot['branding']['tokens']) {
   try {
-    const theme = validateDocumentBrandTheme({
-      schemaVersion: 1,
-      presetId: 'standard-v1',
-      fontId: 'acp-sans-v1',
-      logoAssetId: null,
-      primaryColor: tokens.primary_color,
-      secondaryColor: tokens.secondary_color,
-      headerBand: tokens.header_band,
-      footerBand: tokens.footer_band,
-      headerText: tokens.header_text,
-      footerText: tokens.footer_text,
-    });
+    const theme = validateDocumentBrandTheme(
+      {
+        schemaVersion: 1,
+        presetId: 'standard-v1',
+        fontId: 'acp-sans-v1',
+        logoAssetId: null,
+        primaryColor: tokens.primary_color,
+        secondaryColor: tokens.secondary_color,
+        headerBand: tokens.header_band,
+        footerBand: tokens.footer_band,
+        headerText: tokens.header_text,
+        footerText: tokens.footer_text,
+      },
+      DOCUMENT_BRAND_PRINTED_FOOTER_MAX_CODE_POINTS,
+    );
     return {
       primary_color: theme.primaryColor,
       secondary_color: theme.secondaryColor,

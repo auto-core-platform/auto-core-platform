@@ -56,7 +56,7 @@ function InvoiceSummary({ invoice, state }: { invoice: OrderInvoice; state: Orde
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
+        <span className="min-w-0 break-words text-base font-medium">{formatInvoiceNumber(invoice)}</span>
         {issued ? null : <StatusBadge status={invoice.status} />}
         {detail ? <InvoiceStateBadges invoice={detail} coverageStatus={state.credit?.coverageStatus} /> : null}
       </div>
@@ -94,7 +94,7 @@ function InvoiceReturn({ orderId, state }: { orderId: string; state: OrderInvoic
         record={record}
         runContext={context}
         access={access}
-        className="max-sm:min-h-11"
+        className="h-auto min-h-10 max-w-full whitespace-normal max-sm:min-h-11"
       />
       {needsOthers ? <p className="text-xs text-muted-foreground">{t('orders.detail.returnGuidance')}</p> : null}
     </>
@@ -108,10 +108,10 @@ export function SalesOrderInvoiceCard({ orderId, invoice }: { orderId: string; i
 
   return (
     <Card data-testid="sales-order-invoice-card">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-2 px-4 pb-3 text-sm">
         <InvoiceSummary invoice={invoice} state={state} />
         {state.failed ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
@@ -122,13 +122,13 @@ export function SalesOrderInvoiceCard({ orderId, invoice }: { orderId: string; i
           </div>
         ) : null}
         {creditNotes.length > 0 ? (
-          <div className="space-y-2">
+          <div className="space-y-2" data-slot="credit-notes">
             <h3 className="text-sm font-medium">{t('invoices.detail.relatedCreditNotes')}</h3>
             <CreditNoteRows creditNotes={creditNotes} stacked />
           </div>
         ) : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button variant="link" className="px-0 max-sm:min-h-11" asChild>
+          <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal px-0 text-left max-sm:min-h-11" asChild>
             <Link to={salesOrderInvoiceHref(invoice)}>{t(openInvoiceLabelKey(invoice))}</Link>
           </Button>
           <InvoiceReturn orderId={orderId} state={state} />

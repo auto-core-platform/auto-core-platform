@@ -67,6 +67,9 @@ const ORDER_SELECT = {
   items: {
     include: {
       catalog_item: { select: { sku: true, unit: true } },
+      reservations: {
+        select: { catalog_item_id: true, location_id: true, quantity: true },
+      },
       picks: {
         include: { pick_location: { select: { code: true } } },
       },
@@ -310,15 +313,21 @@ export class SalesOrderDocumentService {
             },
           })
         : [];
+    // What this order reserved itself is still there for its own pick (AUT-3363).
+    const own = new Map<string, Decimal>();
+    for (const held of goods.flatMap((item) => item.reservations)) {
+      const key = `${held.catalog_item_id}:${held.location_id}`;
+      own.set(key, held.quantity.add(own.get(key) ?? 0));
+    }
     const candidates = new Map<string, PickCandidate[]>();
     for (const stock of stocks) {
       const bins = candidates.get(stock.catalog_item_id) ?? [];
       bins.push({
         locationId: stock.location_id,
         code: stock.location.code,
-        free: new Decimal(stock.quantity_on_hand).minus(
-          stock.quantity_reserved,
-        ),
+        free: new Decimal(stock.quantity_on_hand)
+          .minus(stock.quantity_reserved)
+          .add(own.get(`${stock.catalog_item_id}:${stock.location_id}`) ?? 0),
       });
       candidates.set(stock.catalog_item_id, bins);
     }

@@ -8897,6 +8897,70 @@
         ]
       }
     },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-status": {
+      "get": {
+        "operationId": "DocumentBrandingController_getFooterStatus",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandFooterStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the footer text still holds former seller values",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
+    "/api/legal-entities/{legalEntityId}/document-branding/footer-update": {
+      "post": {
+        "operationId": "DocumentBrandingController_updateFooter",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrandProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace former seller values in the footer text with current ones",
+        "tags": [
+          "Document branding"
+        ]
+      }
+    },
     "/api/legal-entities/{legalEntityId}/document-branding": {
       "get": {
         "operationId": "DocumentBrandingController_getProfile",
@@ -53258,6 +53322,25 @@
           "similar"
         ]
       },
+      "InventorySiteItemSalesHoldDto": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "order_id",
+          "order_number",
+          "quantity"
+        ]
+      },
       "InventorySiteItemStockDto": {
         "type": "object",
         "properties": {
@@ -53267,11 +53350,19 @@
           "quantity_available": {
             "type": "number",
             "description": "Available quantity at the requested site (staging/transit excluded); 0 when none"
+          },
+          "sales_holds": {
+            "description": "Sales orders holding the part at the requested site",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventorySiteItemSalesHoldDto"
+            }
           }
         },
         "required": [
           "catalog_item_id",
-          "quantity_available"
+          "quantity_available",
+          "sales_holds"
         ]
       },
       "CappedListCountResponseDto": {
@@ -53510,6 +53601,25 @@
           "meta"
         ]
       },
+      "InventoryTransferReservationDto": {
+        "type": "object",
+        "properties": {
+          "transfer_id": {
+            "type": "string"
+          },
+          "transfer_number": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "transfer_id",
+          "transfer_number",
+          "quantity"
+        ]
+      },
       "InventoryStockByLocationDto": {
         "type": "object",
         "properties": {
@@ -53534,6 +53644,13 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "transfer_reservations": {
+            "description": "Part of the reserved quantity held by approved stock transfers",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryTransferReservationDto"
+            }
           }
         },
         "required": [
@@ -53542,7 +53659,8 @@
           "location_name",
           "quantity_on_hand",
           "quantity_reserved",
-          "last_movement_at"
+          "last_movement_at",
+          "transfer_reservations"
         ]
       },
       "InventoryOtherSiteStockDto": {
@@ -63179,7 +63297,8 @@
           "MANUAL",
           "PACKAGE",
           "GROUP_RULE",
-          "COMMON_PRICE"
+          "COMMON_PRICE",
+          "CUSTOMER_DISCOUNT"
         ],
         "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server."
       },
@@ -63515,6 +63634,10 @@
             ]
           },
           "credit_limit": {
+            "type": "string",
+            "nullable": true
+          },
+          "parts_discount_percent": {
             "type": "string",
             "nullable": true
           },
@@ -66322,6 +66445,17 @@
           "channel"
         ]
       },
+      "DocumentBrandFooterStatusDto": {
+        "type": "object",
+        "properties": {
+          "outdated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outdated"
+        ]
+      },
       "DocumentBrandThemeResponseDto": {
         "type": "object",
         "properties": {
@@ -67110,6 +67244,13 @@
             "nullable": true,
             "description": "Parts price group; null clears it. A new customer without the field gets the default group."
           },
+          "parts_discount_percent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission."
+          },
           "show_parts_discount": {
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
@@ -67755,6 +67896,10 @@
             "type": "string",
             "nullable": true
           },
+          "parts_discount_percent": {
+            "type": "string",
+            "nullable": true
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "nullable": true
@@ -67946,6 +68091,13 @@
             "nullable": true,
             "description": "Parts price group; null clears it. A new customer without the field gets the default group."
           },
+          "parts_discount_percent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission."
+          },
           "show_parts_discount": {
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
@@ -68009,6 +68161,13 @@
             "minimum": 0,
             "maximum": 9999999999.99,
             "description": "Credit limit, gross; null removes it."
+          },
+          "parts_discount_percent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission."
           },
           "expected_values": {
             "type": "object",
@@ -68307,6 +68466,10 @@
             "type": "string",
             "nullable": true
           },
+          "parts_discount_percent": {
+            "type": "string",
+            "nullable": true
+          },
           "preferred_language": {
             "nullable": true,
             "allOf": [
@@ -68333,6 +68496,7 @@
           "payment_terms_text",
           "payment_mode",
           "credit_limit",
+          "parts_discount_percent",
           "preferred_language"
         ]
       },
@@ -76122,6 +76286,10 @@
             "type": "string",
             "example": "0.000",
             "description": "Picked quantity still reserved on the pick location."
+          },
+          "reserved_quantity": {
+            "type": "string",
+            "description": "AUT-3363: held on a bin for this line, not yet set aside"
           }
         },
         "required": [
@@ -80508,6 +80676,10 @@
             ]
           },
           "credit_limit": {
+            "type": "string",
+            "nullable": true
+          },
+          "parts_discount_percent": {
             "type": "string",
             "nullable": true
           },
@@ -93357,6 +93529,9 @@
           "supplier_bill_correction": {
             "type": "boolean"
           },
+          "late_cost": {
+            "type": "boolean"
+          },
           "sale_price": {
             "type": "string"
           },
@@ -93770,6 +93945,13 @@
           "expectedLocationId"
         ]
       },
+      "VehicleCostKind": {
+        "type": "string",
+        "enum": [
+          "COST",
+          "CREDIT"
+        ]
+      },
       "BookableVehicleCostCategory": {
         "type": "string",
         "enum": [
@@ -93783,6 +93965,13 @@
       "CreateVehicleCostDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleCostKind"
+              }
+            ]
+          },
           "amount": {
             "type": "number",
             "description": "Net amount in EUR, at most two decimals"
@@ -99057,10 +99246,43 @@
       "BulkLaborOperationRateDto": {
         "type": "object",
         "properties": {
+          "mode": {
+            "type": "string",
+            "description": "How the new rate is built; default SET",
+            "enum": [
+              "SET",
+              "PERCENT",
+              "AMOUNT"
+            ]
+          },
           "hourlyRate": {
             "type": "number",
-            "description": "New hourly rate (> 0)",
+            "description": "New hourly rate (> 0); required for SET",
             "minimum": 0.01
+          },
+          "percent": {
+            "type": "number",
+            "description": "Change in percent; required for PERCENT"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Change in EUR; required for AMOUNT"
+          },
+          "includeRates": {
+            "description": "Current rates to change. Omitted: only the most frequent (standard) rate",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day of the new rate (YYYY-MM-DD); default today"
+          },
+          "includeCategories": {
+            "type": "boolean",
+            "description": "Also change the selling rate of the labor categories",
+            "default": false
           },
           "categoryId": {
             "type": "string",
@@ -99076,9 +99298,34 @@
             "description": "When true, only count the affected operations",
             "default": false
           }
+        }
+      },
+      "BulkLaborRateGroupDto": {
+        "type": "object",
+        "properties": {
+          "oldRate": {
+            "type": "number"
+          },
+          "newRate": {
+            "type": "number"
+          },
+          "operationCount": {
+            "type": "number"
+          },
+          "categoryCount": {
+            "type": "number"
+          },
+          "selected": {
+            "type": "boolean",
+            "description": "Whether this rate is part of the change"
+          }
         },
         "required": [
-          "hourlyRate"
+          "oldRate",
+          "newRate",
+          "operationCount",
+          "categoryCount",
+          "selected"
         ]
       },
       "BulkLaborOperationRateResponseDto": {
@@ -99090,11 +99337,33 @@
           },
           "changedCount": {
             "type": "number",
-            "description": "Operations whose rate differs from the new rate"
+            "description": "Selected operations whose rate changes"
           },
           "skippedFixedPriceCount": {
             "type": "number",
             "description": "Matched operations with a fixed price; they are left alone"
+          },
+          "categoryCount": {
+            "type": "number",
+            "description": "Selected categories whose rate changes"
+          },
+          "plannedCount": {
+            "type": "number",
+            "description": "Earlier plans for that day that this change replaces"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day of the new rate (YYYY-MM-DD)"
+          },
+          "standardRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkLaborRateGroupDto"
+            }
           },
           "applied": {
             "type": "boolean",
@@ -99105,6 +99374,11 @@
           "count",
           "changedCount",
           "skippedFixedPriceCount",
+          "categoryCount",
+          "plannedCount",
+          "validFrom",
+          "standardRate",
+          "groups",
           "applied"
         ]
       },
@@ -110101,7 +110375,8 @@
             "type": "string",
             "enum": [
               "WORKSHOP",
-              "SALES"
+              "SALES",
+              "TRANSFER"
             ]
           },
           "orderId": {
@@ -113570,6 +113845,47 @@
           "ERROR"
         ]
       },
+      "ImportRowChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "old": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "new": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "old",
+          "new"
+        ]
+      },
       "ImportJobRowDto": {
         "type": "object",
         "properties": {
@@ -113606,6 +113922,18 @@
           "normalized": {
             "type": "object",
             "nullable": true
+          },
+          "record_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "Readable name of the record of this row"
+          },
+          "changes": {
+            "description": "Fields an update row changes, only before the job is applied",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRowChangeDto"
+            }
           }
         },
         "required": [
@@ -113615,7 +113943,9 @@
           "entity_id",
           "errors",
           "warnings",
-          "normalized"
+          "normalized",
+          "record_label",
+          "changes"
         ]
       },
       "ImportJobRowsResponseDto": {

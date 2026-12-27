@@ -6,6 +6,10 @@ import {
   toIsoDate,
   validRateSelect,
 } from './labor-price-group-rate.helpers.js';
+import {
+  loadVehicleMakeKey,
+  type VehicleMakeKey,
+} from '../vehicle/vehicle-make-brand.js';
 
 export const LABOR_TIME_SOURCES = [
   'FITMENT',
@@ -53,6 +57,8 @@ export interface LaborResolveVehicle {
   model: string;
   year: number;
   engine_code: string | null;
+  /** Makes aliases comparable ("VW" fits a Volkswagen); default: spelling only. */
+  makeKey?: VehicleMakeKey;
 }
 
 export interface LaborResolveFitment {
@@ -117,12 +123,8 @@ function fitmentMatches(
   fitment: LaborResolveFitment,
   vehicle: LaborResolveVehicle,
 ): boolean {
-  if (
-    normalizeVehicleMakeAlias(fitment.make) !==
-    normalizeVehicleMakeAlias(vehicle.make)
-  ) {
-    return false;
-  }
+  const makeKey = vehicle.makeKey ?? normalizeVehicleMakeAlias;
+  if (makeKey(fitment.make) !== makeKey(vehicle.make)) return false;
   if (lower(fitment.model) !== lower(vehicle.model)) return false;
   if (fitment.year_from !== null && vehicle.year < fitment.year_from) {
     return false;
@@ -328,7 +330,10 @@ export async function loadLaborResolveContext(
   }
   const group = customer?.labor_price_group;
   return {
-    vehicle,
+    vehicle: vehicle && {
+      ...vehicle,
+      makeKey: await loadVehicleMakeKey(prisma, tenantId),
+    },
     priceGroupRate: group?.is_active
       ? (group.rates[0]?.hourly_rate ?? group.hourly_rate)
       : null,

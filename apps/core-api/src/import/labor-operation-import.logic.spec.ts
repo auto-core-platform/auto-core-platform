@@ -327,3 +327,53 @@ describe('labor import fixed price (AUT-4352)', () => {
     expect(planned.normalized).not.toHaveProperty('standard_aw');
   });
 });
+
+describe('labor operation import plausibility', () => {
+  const normalize = (cells: Record<string, string>) =>
+    normalizeLaborOperationRow(
+      {
+        'Arbeitswert-Nr': '100',
+        'AW-Code': 'AW-100',
+        Beschreibung: 'Oil change',
+        AW: '1,0',
+        Stundensatz: '80',
+        Marke: 'VW',
+        Modell: 'Golf',
+        ...cells,
+      },
+      { ...mapping, fixed_price_net: 'Festpreis' },
+      emptyContext(),
+    );
+
+  it('rejects a fitment whose year from is after year to', () => {
+    const result = normalize({
+      'Baujahr von': '2023',
+      'Baujahr bis': '2019',
+    });
+    expect(result.row).toBeNull();
+    expect(result.issues).toEqual([
+      expect.objectContaining({ code: 'LABOR_FITMENT_YEAR_ORDER' }),
+    ]);
+  });
+
+  it('accepts the same year from and to', () => {
+    const result = normalize({
+      'Baujahr von': '2019',
+      'Baujahr bis': '2019',
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('warns when the time and the hourly rate are 0', () => {
+    const result = normalize({ AW: '0', Stundensatz: '0' });
+    expect(result.warnings.map((w) => w.code)).toEqual([
+      'LABOR_TIME_ZERO',
+      'LABOR_HOURLY_RATE_ZERO',
+    ]);
+  });
+
+  it('does not warn about 0 when a fixed price is set', () => {
+    const result = normalize({ AW: '0', Stundensatz: '0', Festpreis: '50' });
+    expect(result.warnings).toEqual([]);
+  });
+});

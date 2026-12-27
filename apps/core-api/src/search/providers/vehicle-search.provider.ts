@@ -3,7 +3,6 @@ import {
   SEARCH_READ_OPERATIONS,
 } from '../provider-read-roles.js';
 import { CustomFieldEntity, type Prisma } from '@prisma/client';
-import { MAX_CUSTOM_FIELDS_PER_ENTITY } from '../../custom-fields/custom-fields.constants.js';
 import { buildCustomFieldSearchClauses } from '../../custom-fields/custom-field-search.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { normalizePlate } from '../../vehicle/vehicle-plate.util.js';
@@ -23,6 +22,7 @@ import {
   fuzzyFlag,
   plateFuzzy,
 } from '../fuzzy-match.js';
+import { findSearchableCustomFields } from './custom-field-definitions.js';
 import { findMatchingExternalEntityIds } from './external-id-match.js';
 import { joinParts } from './search-format.js';
 import { vehicleMatchWhere } from './vehicle-match.js';
@@ -78,33 +78,15 @@ export class VehicleSearchProvider implements SearchProvider {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Searchable VEHICLE custom fields (AUT-2191); empty when the tenant has custom fields disabled. */
-  private async customFieldClauses(
-    ctx: SearchContext,
-  ): Promise<Prisma.VehicleWhereInput[]> {
-    if (ctx.query.kind === 'uuid') return [];
-    const definitions = await this.prisma.customFieldDefinition.findMany({
-      where: {
-        tenant_id: ctx.tenantId,
-        entity: CustomFieldEntity.VEHICLE,
-        archived: false,
-        searchable: true,
-        tenant: { custom_fields_enabled: true },
-      },
-      take: MAX_CUSTOM_FIELDS_PER_ENTITY,
-      select: {
-        key: true,
-        type: true,
-        options: true,
-        archived: true,
-        searchable: true,
-      },
-    });
-    return buildCustomFieldSearchClauses(definitions, ctx.query.text);
-  }
-
   async search(ctx: SearchContext): Promise<SearchResult[]> {
-    const customFieldClauses = await this.customFieldClauses(ctx);
+    const customFieldClauses = buildCustomFieldSearchClauses(
+      await findSearchableCustomFields(
+        this.prisma,
+        ctx,
+        CustomFieldEntity.VEHICLE,
+      ),
+      ctx.query.text,
+    );
     const exact = await collectMatches<
       VehicleSearchRow,
       { tier: MatchTier; match: Prisma.VehicleWhereInput | null }

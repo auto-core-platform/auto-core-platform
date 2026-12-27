@@ -28,6 +28,7 @@ test('WHEN a standard fee is created THEN it is found on an order and added with
   await mockCommonSettingsApi(page)
   await get(`/api/legal-entities/${entity.id}/bank-accounts`, () => [])
   await get(`/api/legal-entities/${entity.id}/document-branding`, () => null)
+  await get(`/api/legal-entities/${entity.id}/document-branding/footer-status`, () => ({ outdated: false }))
   await get('/api/legal-entities', () => [entity])
   await get(`/api/legal-entities/${entity.id}/accounting-profile`, () =>
     createMockAccountingProfile({ legal_entity_id: entity.id, tenant_id: entity.tenant_id }),

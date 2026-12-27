@@ -64,6 +64,7 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
     vehiclePurchaseBill: { findMany: jest.fn<AnyFn>().mockResolvedValue([]) },
     vehicleLedgerEntry: {
       findFirst: jest.fn<AnyFn>().mockResolvedValue({ id: 'ledger-sale-1' }),
+      findMany: jest.fn<AnyFn>().mockResolvedValue([]),
     },
   };
   const prisma = {
@@ -175,6 +176,29 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
       tx,
     );
     expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUT-3589: adds a bill difference to the purchase price, a late cost only to the cost basis', async () => {
+    const { service, tx, ledger } = setup(buildSale());
+    tx.vehiclePurchaseBill.findMany.mockResolvedValue([
+      { difference: dec('230.00') },
+    ]);
+    tx.vehicleLedgerEntry.findMany.mockResolvedValue([
+      { id: 'bill-row', amount: dec('191.67'), cost_category: null },
+      { id: 'late-row', amount: dec('250.00'), cost_category: 'PAINT' },
+    ]);
+
+    await service.reverse('sale-1');
+
+    for (const [entryType, amount] of [
+      [VehicleLedgerEntryType.PURCHASE, '12230'],
+      [VehicleLedgerEntryType.ADJUSTMENT, '3250'],
+    ] as const) {
+      expect(ledger.append).toHaveBeenCalledWith(
+        expect.objectContaining({ entryType, amount: dec(amount) }),
+        tx,
+      );
+    }
   });
 
   it('reads the purchase price of a sale invoiced before the snapshot from its ledger cycle', async () => {

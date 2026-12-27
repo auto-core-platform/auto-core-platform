@@ -280,7 +280,7 @@ export function useInventoryStockByLocation(itemId: string) {
     })
 }
 
-/** Available stock of the item at the user's other member sites (display only, never added to the active site). */
+/** Available stock of the item at the other sites of the same company (display only, never added to the active site). */
 export function useInventoryStockOtherSites(itemId: string, enabled = true) {
     return useQuery<InventoryOtherSiteStock[]>({
         queryKey: inventoryKeys.otherSites(itemId),

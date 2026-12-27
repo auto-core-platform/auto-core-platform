@@ -446,7 +446,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
   const addOilFilterLine = async (page: Page) => {
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4) // quantity, price, discount and the discount for all lines
   }
 
   const openSidebarCustomers = async (page: Page) => {
@@ -467,7 +467,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
 
     await openSidebarCustomers(page)
@@ -494,7 +494,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
 
     const reloadPrompted = await page.evaluate(() => {
@@ -588,7 +588,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
 
     await expect(page.getByText(deSales.orders.create.customerRequired)).toBeVisible()
     await expect(page.getByRole('combobox').first()).toBeFocused()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
     expect(writes).toEqual([])
     expect(errors).toEqual([])
@@ -1416,12 +1416,13 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
       await expect(page.getByTestId('order-total-gross')).toContainText('118,80')
       await expect(page.getByRole('cell').filter({ hasText: /^USt\.\s*20 %$/ }).or(page.getByRole('cell', { name: '20 %', exact: true }))).toHaveCount(2)
       if (label === '1280') {
-        // The lines of an order without an invoice are editable and too wide for a table row in this column,
-        // so each line is a card: the description field spans the row instead of collapsing to a column.
-        const description = (await page.locator('#line-0-description').boundingBox())!
-        const qty = (await page.locator('#line-0-quantity').boundingBox())!
-        expect(description.width).toBeGreaterThanOrEqual(128)
-        expect(qty.y).toBeGreaterThanOrEqual(description.y + description.height)
+        // AUT-3375: at a desk the editable lines are one table row, not a card per line.
+        await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.discount })).toBeVisible()
+        await expect.poll(async () => Math.round((await page.locator('#line-0-description').boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(128)
+        await expect.poll(async () => {
+          const [description, qty] = await Promise.all([page.locator('#line-0-description').boundingBox(), page.locator('#line-0-quantity').boundingBox()])
+          return (description?.y ?? 0) + (description?.height ?? 0) - (qty?.y ?? 9999)
+        }).toBeGreaterThan(0)
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       }
       await totals.scrollIntoViewIfNeeded()
@@ -1432,9 +1433,9 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
     })
   }
 
-  test('detail columns stay inside the card just above the table breakpoint (1200px)', async ({ page }) => {
+  test('detail columns stay inside the card just above the table breakpoint (1200px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1200, height: 800 })
-    // An order with an invoice keeps the read-only table; the editable lines are cards at this width.
+    // An order with an invoice keeps the read-only table.
     const order = {
       ...createMockSalesOrder({ id: 'so-tax-4', total_amount: '99.00' }),
       items: parts,
@@ -1447,6 +1448,7 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
     const table = (await page.getByRole('table', { name: deSales.orders.detail.tableAria }).boundingBox())!
     const net = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.total, exact: true }).boundingBox())!
     expect(net.x + net.width).toBeLessThanOrEqual(table.x + table.width)
+    await testInfo.attach('sales-order-detail-read-only-columns-de-1200', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('editor shows the VAT column and gross once the server assigned the rate', async ({ page }, testInfo) => {

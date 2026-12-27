@@ -53,6 +53,8 @@ describe('labor AW parity (AUT-1917)', () => {
     laborFitment: { findMany: jest.fn() },
     workshopCommandPreset: { findMany: jest.fn() },
     catalogItem: { findMany: jest.fn() },
+    brand: { findMany: jest.fn() },
+    vehicleMakeAlias: { findMany: jest.fn() },
   };
   let catalog: WorkshopCatalogLineService;
   let labor: LaborService;
@@ -91,6 +93,8 @@ describe('labor AW parity (AUT-1917)', () => {
     mockPrisma.$transaction.mockImplementation(
       (callback: (tx: typeof mockPrisma) => unknown) => callback(mockPrisma),
     );
+    mockPrisma.brand.findMany.mockResolvedValue([]);
+    mockPrisma.vehicleMakeAlias.findMany.mockResolvedValue([]);
     mockPrisma.$queryRaw.mockResolvedValue([
       {
         id: ORDER_ID,

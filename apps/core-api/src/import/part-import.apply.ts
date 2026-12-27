@@ -36,7 +36,7 @@ export type PartApplyContext = {
   audit: ImportAuditWriter;
 };
 
-function buildCoreSpecs(
+export function buildCoreSpecs(
   existingSpecs: Prisma.JsonValue | null | undefined,
   payload: Record<string, unknown>,
   fillEmptyOnly: boolean,

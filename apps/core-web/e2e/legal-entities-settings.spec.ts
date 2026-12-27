@@ -1075,7 +1075,7 @@ test.describe('Legal entity list readiness vs status', () => {
     createMockLegalEntity({
       id: 'le-incomplete',
       name: 'Unvollstaendig GmbH',
-      seller_readiness: { is_ready: false, missing_fields: ['address_street', 'vat_id', 'payment_terms_text'] },
+      seller_readiness: { is_ready: false, missing_fields: ['address_street', 'vat_id', 'payment_terms_days'] },
     }),
     createMockLegalEntity({
       id: 'le-inactive',

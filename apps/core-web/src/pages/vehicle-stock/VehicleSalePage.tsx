@@ -114,7 +114,9 @@ function useVehicleSaleRegistryActions({
   onFinalize,
   onCancel,
   contractDateMissing,
+  tradeInBlocked,
 }: {
+  tradeInBlocked: boolean
   contractDateMissing: boolean
   internalOrderOpen: boolean
   onCancel: () => void
@@ -158,8 +160,9 @@ function useVehicleSaleRegistryActions({
       vehicleOnLoan,
       internalOrderOpen,
       contractDateMissing,
+      tradeInBlocked,
     }),
-    [contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
+    [tradeInBlocked, contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize, onCancel }), [navigate, onDownload, onFinalize, onCancel])
   const publishedActions = useMemo(() => {
@@ -246,6 +249,13 @@ function SaleChangedNotice({ show }: { show: boolean }) {
   )
 }
 
+/** The trade-in form as typed, not the saved one: finalize flushes the form before invoicing. */
+function useTradeInOnForm() {
+  const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const [tradeInBlocked, setTradeInBlocked] = useState(false)
+  return { currentTradeIn, setCurrentTradeIn, tradeInBlocked, setTradeInBlocked }
+}
+
 /** A sale refused as changed is shown afresh: the remount fills every field from the reloaded sale. */
 export default function VehicleSalePage() {
   const { id = 'new' } = useParams()
@@ -291,8 +301,7 @@ function VehicleSaleView({
   const loan = selectSaleLoan(vehicle)
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
-  // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
-  const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const { currentTradeIn, setCurrentTradeIn, tradeInBlocked, setTradeInBlocked } = useTradeInOnForm()
   const cancelDialog = useCancelDialog()
   const { onFinalize, handOver } = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, existing, reloadSale, onReloaded, vehicleId, isDraft })
   // The car as typed plus the stored further positions: what the buyer pays.
@@ -328,6 +337,7 @@ function VehicleSaleView({
     vehicleOnLoan: loan.onLoan !== null,
     internalOrderOpen: Boolean(openInternalOrder),
     contractDateMissing: !form.contractDate,
+    tradeInBlocked,
     onDownload,
     onFinalize,
     onCancel: cancelDialog.openDialog,
@@ -357,6 +367,7 @@ function VehicleSaleView({
             vehicleOnLoan: loan.onLoan !== null,
             openInternalOrder,
             contractDateMissing: !form.contractDate,
+            tradeInBlocked,
           }}
           onDownload={onDownload}
           onFinalize={onFinalize}
@@ -413,6 +424,7 @@ function VehicleSaleView({
             bankAmount={tradeInBankAmount(existing)}
             actualValueApplies={existing?.trade_in_actual_value_applies}
             onCurrentChange={setCurrentTradeIn}
+            onBlockedChange={setTradeInBlocked}
           />
           <PurchaseLoanSection purchase={tradeInPurchase} />
         </div>

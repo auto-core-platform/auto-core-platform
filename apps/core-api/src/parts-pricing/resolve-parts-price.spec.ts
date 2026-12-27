@@ -188,3 +188,44 @@ describe('resolvePartsPrice (ADR-0056 acceptance cases)', () => {
     expect(price([rule({ discountPercent: d(60) })]).belowCost).toBe(false);
   });
 });
+
+describe('fixed customer discount (AUT-3381)', () => {
+  const resolve = (
+    over: Partial<Parameters<typeof resolvePartsPrice>[0]> = {},
+  ) =>
+    resolvePartsPrice({
+      part: part(),
+      group: null,
+      day: DAY,
+      customerDiscountPercent: d(15),
+      ...over,
+    });
+
+  it('takes the discount off the sales price (case 2)', () => {
+    const out = resolve();
+    expect(out.source).toBe('CUSTOMER_DISCOUNT');
+    expect(out.unitPrice.toFixed(2)).toBe('100.00');
+    expect(out.discountPercent.toNumber()).toBe(15);
+  });
+
+  it('lets a matching group rule win; the discounts are not added (case 3)', () => {
+    const out = resolve({ group: { code: 'W', rules: [rule()] } });
+    expect(out.source).toBe('GROUP_RULE');
+    expect(out.discountPercent.toNumber()).toBe(20);
+  });
+
+  it.each([CostBearer.WARRANTY, CostBearer.GOODWILL, CostBearer.INTERNAL])(
+    'does not apply to %s lines',
+    (costBearer) => {
+      const out = resolve({ costBearer });
+      expect(out.source).toBe('COMMON_PRICE');
+      expect(out.discountPercent.toNumber()).toBe(0);
+    },
+  );
+
+  it('never turns a missing price into a discount', () => {
+    const out = resolve({ part: part({ salesPrice: null }) });
+    expect(out).toMatchObject({ source: 'COMMON_PRICE', noPrice: true });
+    expect(out.discountPercent.toNumber()).toBe(0);
+  });
+});

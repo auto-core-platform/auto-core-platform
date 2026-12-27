@@ -2,10 +2,11 @@ import { Prisma, VehicleLedgerEntryType } from '@prisma/client';
 import type { VehicleLedgerService } from '../vehicle-ledger.service.js';
 
 /**
- * AUT-4605: a sale with a supplier bill entered afterwards is taken back. Its result correction is
- * reversed, and the returned gross difference belongs to the cost of the car again.
+ * AUT-4605, AUT-3589: a sale with a supplier bill or a late cost entered afterwards is taken back. Its
+ * result corrections are reversed, and both amounts belong to the cost of the car again. They stay
+ * apart: only the bill difference is purchase price, which alone lowers the margin VAT.
  */
-export async function reverseSoldBillDifference(
+export async function reverseSaleCorrections(
   tx: Prisma.TransactionClient,
   ledger: Pick<VehicleLedgerService, 'append'>,
   input: {
@@ -13,13 +14,15 @@ export async function reverseSoldBillDifference(
     sale: { id: string; vehicle_id: string };
     takenBackAt: Date;
   },
-): Promise<Prisma.Decimal> {
+): Promise<{
+  billDifference: Prisma.Decimal;
+  lateCost: Prisma.Decimal;
+}> {
   const { tenantId, sale, takenBackAt } = input;
   const bills = await tx.vehiclePurchaseBill.findMany({
     where: { tenant_id: tenantId, vehicle_sale_id: sale.id },
     select: { difference: true },
   });
-  if (bills.length === 0) return new Prisma.Decimal(0);
   const rows = await tx.vehicleLedgerEntry.findMany({
     where: {
       tenant_id: tenantId,
@@ -27,7 +30,7 @@ export async function reverseSoldBillDifference(
       entry_type: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
       reversal_of_id: null,
     },
-    select: { id: true, amount: true },
+    select: { id: true, amount: true, cost_category: true },
   });
   for (const row of rows) {
     await ledger.append(
@@ -37,14 +40,20 @@ export async function reverseSoldBillDifference(
         amount: row.amount.negated(),
         vehicleSaleId: sale.id,
         reversalOfId: row.id,
+        costCategory: row.cost_category ?? undefined,
         postingDate: takenBackAt,
         notes: 'Reversed by full credit note (AUT-4605)',
       },
       tx,
     );
   }
-  return bills.reduce(
-    (sum, bill) => sum.add(bill.difference),
-    new Prisma.Decimal(0),
-  );
+  const total = (values: Prisma.Decimal[]) =>
+    values.reduce((sum, value) => sum.add(value), new Prisma.Decimal(0));
+  return {
+    billDifference: total(bills.map((bill) => bill.difference)),
+    // A late cost has a category; the correction row of a bill has none.
+    lateCost: total(
+      rows.filter((row) => row.cost_category).map((row) => row.amount),
+    ),
+  };
 }
