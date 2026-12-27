@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
 import { useVehicleListing } from '@/api/vehicle-listing'
+import { ListingPriceHistory } from '@/features/vehicle-stock/listing/ListingPriceHistory'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { formatCurrency, formatDate, formatLocalDateInZone } from '@/lib/format'
 
@@ -139,6 +140,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
           <KindLabel role={vehicle.inventory_role} />
         </Figure>
       </div>
+      {listing.data ? <ListingPriceHistory vehicleId={vehicleId} /> : null}
     </section>
   )
 }

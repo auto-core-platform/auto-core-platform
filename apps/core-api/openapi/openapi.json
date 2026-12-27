@@ -36259,6 +36259,77 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/listing/price-history": {
+      "get": {
+        "operationId": "VehicleListingController_getPriceHistory",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleListingPriceHistoryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Price changes of the current listing",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/listing/price-check": {
+      "get": {
+        "operationId": "VehicleListingController_checkPrice",
+        "parameters": [
+          {
+            "name": "price_gross_eur",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 18990,
+              "type": "number"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleListingPriceCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reasons to confirm a new asking price",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing": {
       "get": {
         "operationId": "VehicleListingController_get",
@@ -104929,6 +105000,68 @@
         "required": [
           "selections",
           "free_text_lines"
+        ]
+      },
+      "VehicleListingPriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "old_price_gross_eur": {
+            "type": "string",
+            "nullable": true,
+            "example": "15990.00"
+          },
+          "new_price_gross_eur": {
+            "type": "string",
+            "nullable": true,
+            "example": "14990.00"
+          }
+        },
+        "required": [
+          "changed_at",
+          "changed_by_name",
+          "old_price_gross_eur",
+          "new_price_gross_eur"
+        ]
+      },
+      "VehicleListingPriceHistoryDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleListingPriceChangeDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "VehicleListingPriceCheckDto": {
+        "type": "object",
+        "properties": {
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "LARGE_CHANGE",
+                "BELOW_COST",
+                "BELOW_FLOOR"
+              ]
+            }
+          }
+        },
+        "required": [
+          "warnings"
         ]
       },
       "VehicleListingDescriptionLanguage": {

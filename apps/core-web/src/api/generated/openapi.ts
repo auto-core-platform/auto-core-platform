@@ -11631,6 +11631,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/{vehicleId}/listing/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Price changes of the current listing */
+        get: operations["VehicleListingController_getPriceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/listing/price-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reasons to confirm a new asking price */
+        get: operations["VehicleListingController_checkPrice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/listing": {
         parameters: {
             query?: never;
@@ -32930,6 +32964,21 @@ export interface components {
             selections: components["schemas"]["VehicleEquipmentSelectionWriteDto"][];
             /** @description Free-text equipment lines for the current stock cycle (unknown options stay as plain text) */
             free_text_lines: string[];
+        };
+        VehicleListingPriceChangeDto: {
+            /** Format: date-time */
+            changed_at: string;
+            changed_by_name: string | null;
+            /** @example 15990.00 */
+            old_price_gross_eur: string | null;
+            /** @example 14990.00 */
+            new_price_gross_eur: string | null;
+        };
+        VehicleListingPriceHistoryDto: {
+            items: components["schemas"]["VehicleListingPriceChangeDto"][];
+        };
+        VehicleListingPriceCheckDto: {
+            warnings: ("LARGE_CHANGE" | "BELOW_COST" | "BELOW_FLOOR")[];
         };
         /** @enum {string} */
         VehicleListingDescriptionLanguage: "DE" | "EN";
@@ -60858,6 +60907,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleEquipmentAssignmentDto"];
+                };
+            };
+        };
+    };
+    VehicleListingController_getPriceHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleListingPriceHistoryDto"];
+                };
+            };
+        };
+    };
+    VehicleListingController_checkPrice: {
+        parameters: {
+            query: {
+                price_gross_eur: number;
+            };
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleListingPriceCheckDto"];
                 };
             };
         };
