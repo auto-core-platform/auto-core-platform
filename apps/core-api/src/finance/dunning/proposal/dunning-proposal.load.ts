@@ -115,6 +115,8 @@ export function loadCandidateRows(
       ...(siteIds ? { site_id: { in: [...siteIds] } } : {}),
       ...(invoiceIds ? { id: { in: [...invoiceIds] } } : {}),
       status: { in: OPEN_CAPABLE },
+      // AUT-3368: the walk-in customer is never dunned; there is nobody to write to.
+      customer: { is_walk_in: false },
       due_date: { lt: viennaMidnightUtc(today) },
       payments: {
         none: {

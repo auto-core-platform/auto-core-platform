@@ -2222,13 +2222,15 @@
         "representatives": "Vertretungsberechtigte",
         "rksvMode": "Fiskalmodus (RKSV)",
         "paymentTermsDays": "Zahlungsziel (Tage)",
-        "paymentTermsText": "Zahlungsbedingungen (Text)"
+        "paymentTermsText": "Zahlungsbedingungen (Text)",
+        "smallAmountLimit": "Grenze ohne Kundendaten (€)"
       },
       "invalidFieldsNotSaved": "Ungültige Felder werden nicht gespeichert.",
       "errors": {
         "nameRequired": "Name eingeben.",
         "paymentTermsDaysRequired": "Zahlungsziel (Tage) ist erforderlich.",
-        "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein."
+        "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein.",
+        "smallAmountLimit": "Höchstens {{max}} €"
       },
       "rksv": {
         "off": "Aus",
@@ -2255,7 +2257,9 @@
         "standardImmediate": "Zahlbar sofort ohne Abzug.",
         "conflict": "Text nennt {{named}} Tage, Zahlungsziel ist {{term}}."
       },
-      "oneTaxIdentifier": "Eine der beiden Angaben genügt."
+      "oneTaxIdentifier": "Eine der beiden Angaben genügt.",
+      "smallAmountLimitInfoAria": "Hinweis zur Grenze",
+      "smallAmountLimitInfo": "Bruttobetrag, bis zu dem eine Rechnung ohne Kundendaten geht. Leer gilt die gesetzliche Grenze von {{max}} €; senken ist möglich, erhöhen nicht."
     },
     "profile": {
       "title": "Buchhaltungsprofil",

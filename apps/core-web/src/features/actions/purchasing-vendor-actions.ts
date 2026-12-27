@@ -132,6 +132,18 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     },
   }
 
+  const receiveDelivery: EntityActionDefinition<Record<string, never>, Pick<PurchaseOrderListActionContext, 'navigate'>> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderReceiveDelivery,
+    kind: 'navigate',
+    label: t('purchaseOrders.incoming.title'),
+    icon: PackageCheck,
+    isAllowed: canReceivePurchaseOrder,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.purchaseOrderDelivery)
+    },
+  }
+
   const remove: EntityActionDefinition<Pick<PurchaseOrder, 'id' | 'status'> & { sent_at?: string | null }, Pick<PurchaseOrderListActionContext, 'onDelete'>> = {
     id: ENTITY_ACTION_IDS.purchaseOrderDelete,
     kind: 'run',
@@ -162,7 +174,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     },
   }
 
-  return { create, receiveWithoutOrder, remove, filterOverdue }
+  return { create, receiveWithoutOrder, receiveDelivery, remove, filterOverdue }
 }
 
 const hasReceivedQuantity = (po: PurchaseOrderDetailActionRecord): boolean =>

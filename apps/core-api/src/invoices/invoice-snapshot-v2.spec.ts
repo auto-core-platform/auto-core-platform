@@ -70,6 +70,7 @@ describe('buildInvoiceSnapshotV2', () => {
     shop_supplies_cap_net: null,
     shop_supplies_revenue_group: null,
     loaner_driver_retention_months: null,
+    small_amount_invoice_limit: null,
     rksv_mode: RksvMode.OFF,
     vat_taxation: null,
     at_core_value_taxation: false,

@@ -630,6 +630,8 @@ export function buildWorkshopCustomerSearchWhere(
 
   return {
     tenant_id: tenantId,
+    // AUT-3368: the system customer of counter sales is nobody to pick.
+    is_walk_in: false,
     OR: [
       ...(isUuid ? [{ id: { equals: query } }] : []),
       { first_name: { contains: query, mode: 'insensitive' } },
