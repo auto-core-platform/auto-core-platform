@@ -222,7 +222,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
       />
 
       <DraftEditorFrame readOnly={readOnly}>
-        <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
+        <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} orderedBy={draft.invoice.sales_order?.customer} />
 
         <TaxCaseCard
           target={{ kind: "invoice", id: draft.invoice.id }}

@@ -113,6 +113,16 @@ export class CreateSalesOrderDto extends CustomerBlockOverrideDto {
   @IsOptional()
   vehicle_id?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.',
+  })
+  @IsUUID()
+  @IsOptional()
+  billToCustomerId?: string | null;
+
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()

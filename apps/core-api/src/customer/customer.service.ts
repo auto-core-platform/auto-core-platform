@@ -250,6 +250,7 @@ async function getCustomerReferenceCounts(
     vehicleOrders,
     approverOrders,
     leasingDrives,
+    billToSalesOrders,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -325,6 +326,10 @@ async function getCustomerReferenceCounts(
     prisma.vehicleSaleFinancing.count({
       where: { tenant_id: tenantId, driver_customer_id: customerId },
     }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.salesOrder.count({
+      where: { tenant_id: tenantId, bill_to_customer_id: customerId },
+    }),
   ]);
   return {
     salesOrders,
@@ -337,7 +342,7 @@ async function getCustomerReferenceCounts(
     consentEvents,
     vehicleParties,
     retainedNotes,
-    billToOrders,
+    billToOrders: billToOrders + billToSalesOrders,
     loanerBookings,
     tyreSets,
     legacyDocuments,
@@ -852,7 +857,7 @@ export class CustomerService {
       throw new ConflictException({
         code: CUSTOMER_IS_BILL_TO_CODE,
         message:
-          'Customer cannot be deleted while workshop orders name it as bill-to customer.',
+          'Customer cannot be deleted while orders name it as bill-to customer.',
       });
     }
 

@@ -366,7 +366,11 @@ const openSalesOrderWhere = (
   customerId: string,
 ): Prisma.SalesOrderWhereInput => ({
   tenant_id: tenantId,
-  customer_id: customerId,
+  AND: [
+    {
+      OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
+    },
+  ],
   OR: [
     {
       status: {

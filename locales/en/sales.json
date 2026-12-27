@@ -214,7 +214,8 @@
         "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
         "dueBeforeDate": "Due date before issue date"
-      }
+      },
+      "billedFor": "for {{name}}"
     }
   },
   "lineNumber": {
@@ -356,6 +357,18 @@
         "priceMissing": "Price missing",
         "field": "{{field}}: {{reason}}",
         "saveFailed": "Saving failed"
+      },
+      "billTo": {
+        "title": "Bill to",
+        "self": "Customer",
+        "change": "Change recipient",
+        "search": "Search customer…",
+        "loading": "Loading…",
+        "empty": "No results",
+        "clear": "Remove recipient",
+        "saved": "Recipient saved",
+        "saveException": "Save with exception",
+        "blocked": "Recipient is blocked"
       }
     },
     "create": {

@@ -214,7 +214,8 @@
         "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
-      }
+      },
+      "billedFor": "für {{name}}"
     }
   },
   "lineNumber": {
@@ -356,6 +357,18 @@
         "priceMissing": "Preis fehlt",
         "field": "{{field}}: {{reason}}",
         "saveFailed": "Speichern fehlgeschlagen"
+      },
+      "billTo": {
+        "title": "Rechnung an",
+        "self": "Kunde selbst",
+        "change": "Empfänger ändern",
+        "search": "Kunde suchen…",
+        "loading": "Lädt…",
+        "empty": "Keine Treffer",
+        "clear": "Empfänger entfernen",
+        "saved": "Empfänger gespeichert",
+        "saveException": "Mit Ausnahme speichern",
+        "blocked": "Empfänger ist gesperrt"
       }
     },
     "create": {
