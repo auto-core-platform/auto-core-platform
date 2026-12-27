@@ -16,3 +16,15 @@ export function partiesEndingOn(parties: VehiclePartyResponse[] | undefined, day
 export function formatHandOverParty(party: VehiclePartyResponse): string {
   return `${formatPartyCustomerName(party.customer)} (${formatVehiclePartyRole(party.role)})`
 }
+
+/**
+ * The server ends nothing when a car that is not stock gets the first holder it ever had: nobody is replaced. A
+ * holder who was removed earlier still counts.
+ */
+export function isFirstHolder(
+  vehicle: { customer?: unknown; inventory_role?: string | null },
+  parties: VehiclePartyResponse[] | undefined,
+): boolean {
+  if (vehicle.customer || vehicle.inventory_role !== 'CUSTOMER') return false
+  return !(parties ?? []).some((party) => party.role === 'OWNER' || party.role === 'PREVIOUS_OWNER')
+}

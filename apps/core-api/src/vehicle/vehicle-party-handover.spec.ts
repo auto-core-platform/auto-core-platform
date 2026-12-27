@@ -222,7 +222,30 @@ describe('parties on a handover (AUT-4697)', () => {
     await vehicle.handOver('cust-a');
 
     expect(vehicle.payerFor('cust-a')).toBe('employer');
+    // From the new owner's day on, so the old payer list does not name it.
+    expect(vehicle.rows().filter((r) => r.role === BILL_TO)).toEqual([
+      expect.objectContaining({ valid_to: day(ctx.today) }),
+      expect.objectContaining({ valid_from: day(ctx.today), valid_to: null }),
+    ]);
   });
+
+  it.each([OWNER, VehiclePartyRole.PREVIOUS_OWNER])(
+    'ends the payer when the earlier holder was removed (%s)',
+    async (role) => {
+      // A was removed as holder, the employer stayed; then C takes the car.
+      const vehicle = car(
+        [
+          row('former', role, 'cust-a', '2025-01-01', '2026-06-01'),
+          row('employer', BILL_TO, 'employer'),
+        ],
+        null,
+      );
+
+      await vehicle.handOver('cust-c');
+
+      expect(vehicle.payerFor('cust-c')).toBeNull();
+    },
+  );
 
   it.each([
     ['is stock', true, false],

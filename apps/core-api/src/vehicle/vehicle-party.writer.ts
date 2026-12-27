@@ -381,26 +381,38 @@ function resolveHandOverDay(
   return requested;
 }
 
-/** The active OWNER, else the legacy main contact of a car without an OWNER row. */
 /**
- * Payer, leasing company and driver stay when the same holder is saved again, and when a car that is not stock gets
- * its first holder: nobody is replaced then. Call it before the OWNER writes change the main contact.
+ * What a new holder means for payer, leasing company and driver. `stay`: the same holder is saved again. `carry`: a
+ * car that is not stock gets the first holder it ever had, so nobody is replaced and all go on for that holder.
+ * `end`: a holder is replaced, also one removed earlier. Call it before the OWNER writes change the main contact.
  */
-async function partiesStay(
+async function partiesFate(
   tx: Prisma.TransactionClient,
   ctx: PartyWriteContext,
   vehicleId: string,
+  timeline: readonly VehicleParty[],
   active: VehicleParty | null,
   customerId: string,
-): Promise<boolean> {
-  if (active) return active.customer_id === customerId;
+): Promise<'stay' | 'carry' | 'end'> {
+  if (active) return active.customer_id === customerId ? 'stay' : 'end';
   const vehicle = await tx.vehicle.findFirst({
     where: { id: vehicleId, tenant_id: ctx.tenantId },
     select: { customer_id: true, inventory_role: true, stock_status: true },
   });
   const holder = vehicle?.customer_id ?? null;
-  if (holder !== null) return holder === customerId;
-  return !ctx.leavingStock && !isDealerStock(vehicle);
+  if (holder !== null) return holder === customerId ? 'stay' : 'end';
+  const replaces =
+    ctx.leavingStock || isDealerStock(vehicle) || hadHolder(timeline);
+  return replaces ? 'end' : 'carry';
+}
+
+/** Whether the car ever had a holder, the ones removed since included. */
+function hadHolder(timeline: readonly VehicleParty[]): boolean {
+  return timeline.some(
+    (row) =>
+      row.role === VehiclePartyRole.OWNER ||
+      row.role === VehiclePartyRole.PREVIOUS_OWNER,
+  );
 }
 
 /** The OWNER or PREVIOUS_OWNER row that ended last; the legacy contact starts where it ends. */
@@ -466,7 +478,7 @@ async function archiveLegacyContact(
  * together, in the caller's transaction. The active OWNER ends and, for a customer, a new OWNER
  * starts (`source` is the origin of that row). The same customer changes nothing. `null` ends
  * the OWNER and starts none. When the holder changes or the car goes into stock, payer, leasing
- * company and driver end too (AUT-4697), except those in `keepPartyIds` (see `partiesStay`).
+ * company and driver end too (AUT-4697), except those in `keepPartyIds` (see `partiesFate`).
  */
 export async function setOwnerInTx(
   tx: Prisma.TransactionClient,
@@ -493,10 +505,11 @@ export async function setOwnerInTx(
   const effective = unchanged
     ? ctx.today
     : resolveHandOverDay(ctx, active, validFrom);
-  const holderStays =
+  const fate =
     customerId !== null &&
-    timeline.some((row) => HAND_OVER_PARTY_ROLES.includes(row.role)) &&
-    (await partiesStay(tx, ctx, vehicleId, active, customerId));
+    timeline.some((row) => HAND_OVER_PARTY_ROLES.includes(row.role))
+      ? await partiesFate(tx, ctx, vehicleId, timeline, active, customerId)
+      : 'end';
 
   if (!unchanged) {
     if (!active) {
@@ -519,13 +532,15 @@ export async function setOwnerInTx(
       effective,
     );
   }
-  if (!holderStays) {
+  if (fate !== 'stay') {
     await handOverPartiesInTx(tx, {
       tenantId: ctx.tenantId,
       timeline,
       effective,
       today: ctx.today,
-      keepPartyIds,
+      // Carried over like a kept party, so it does not show up as older than its owner.
+      keepPartyIds:
+        fate === 'carry' ? timeline.map((row) => row.id) : keepPartyIds,
     });
   }
   await tx.vehicle.updateMany({

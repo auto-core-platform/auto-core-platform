@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { HolderChangeImpact } from './ChangeCustomerDialog'
+import { isFirstHolder } from './hand-over-parties'
 import { useHandOver } from './use-hand-over'
 import { useVehicleHandOver } from './useTyreSetTransfer'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useUpdateVehicle, useVehicleParties } from '@/api/vehicles'
+import { useUpdateVehicle, useVehicleParties, type VehiclePartyResponse } from '@/api/vehicles'
 import type { Customer } from '@/api/types'
 import { isVehicleUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
@@ -71,10 +72,12 @@ function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey
 /** What changing the holder of this car affects: what ends with it, and the open orders of the previous holder. */
 function holderChangeImpact(
   vehicle: VehicleDetailResponse,
-  parties: Pick<HolderChangeImpact, 'ending' | 'keepIds' | 'onKeepChange'>,
+  vehicleParties: VehiclePartyResponse[] | undefined,
+  handOver: Pick<HolderChangeImpact, 'ending' | 'keepIds' | 'onKeepChange'>,
 ): HolderChangeImpact {
   return {
-    ...parties,
+    ...handOver,
+    ending: isFirstHolder(vehicle, vehicleParties) ? [] : handOver.ending,
     openOrders: getOpenOrdersForHolderChange(vehicle),
     holderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
   }
@@ -158,7 +161,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       pending: vehicleHandOver.isPending,
       unchanged,
       // Only a real holder change ends anything or leaves open orders with the previous holder.
-      holderChange: unchanged ? undefined : holderChangeImpact(vehicle, { ending, keepIds, onKeepChange: setKeepIds }),
+      holderChange: unchanged ? undefined : holderChangeImpact(vehicle, parties, { ending, keepIds, onKeepChange: setKeepIds }),
     },
   }
 }
