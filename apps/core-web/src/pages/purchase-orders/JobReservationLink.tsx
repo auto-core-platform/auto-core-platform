@@ -73,6 +73,21 @@ function surplusOf(item: PurchaseOrderItem, entered: number) {
   return { forJob, surplus: Math.round((total - forJob) * 1000) / 1000 }
 }
 
+/** The job's target alone, or with the part of a raised line that goes to stock next to it. */
+function useJobTargetText(item: PurchaseOrderItem, entered: number, warehouseName: string | null) {
+  const { t } = useTranslation('finance')
+  const { forJob, surplus } = surplusOf(item, entered)
+  return (jobTarget: string) =>
+    surplus > 0
+      ? t('purchaseOrders.detail.receiveDialog.split', {
+          job: formatQuantity(forJob),
+          jobTarget,
+          surplus: formatQuantity(surplus),
+          warehouse: warehouseName ?? t('purchaseOrders.detail.receiveDialog.stock'),
+        })
+      : jobTarget
+}
+
 export function ReceiveTarget({
   item,
   quantity = 0,
@@ -90,6 +105,7 @@ export function ReceiveTarget({
   needsWarehouse: boolean
 }) {
   const { t } = useTranslation('finance')
+  const withStockShare = useJobTargetText(item, quantity, warehouseName)
   const target: ReceiveTargetKind = surplusOnly ? { kind: 'stock' } : receiveTargetOf(item)
   const tote = target.kind === 'tote' ? t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code }) : null
   const stock =
@@ -101,16 +117,7 @@ export function ReceiveTarget({
           ? t('purchaseOrders.detail.receiveDialog.chooseWarehouse')
           : null
   const jobText = tote ?? (target.kind === 'no-tote' ? t('purchaseOrders.detail.receiveDialog.noTote') : null)
-  const { forJob, surplus } = surplusOf(item, quantity)
-  const text =
-    jobText && surplus > 0
-      ? t('purchaseOrders.detail.receiveDialog.split', {
-          job: formatQuantity(forJob),
-          jobTarget: jobText,
-          surplus: formatQuantity(surplus),
-          warehouse: warehouseName ?? t('purchaseOrders.detail.receiveDialog.stock'),
-        })
-      : (jobText ?? stock)
+  const text = jobText ? withStockShare(jobText) : stock
   if (!text) return null
   return (
     <div
