@@ -157,10 +157,12 @@ test('AUT-3273 WHEN a bill is compared with the paper on a phone THEN sums and d
 
   // The first field needs no scrolling, and total and difference share one row.
   await expect(page.getByRole('combobox').first()).toBeInViewport({ ratio: 1 })
-  const totalBox = (await amount(form.summaryTotal).boundingBox())!
-  const differenceBox = (await difference.boundingBox())!
-  expect(differenceBox.y).toBeLessThan(totalBox.y + totalBox.height)
-  expect(differenceBox.x).toBeGreaterThan(totalBox.x)
+  await expect(async () => {
+    const totalBox = (await amount(form.summaryTotal).boundingBox())!
+    const differenceBox = (await difference.boundingBox())!
+    expect(differenceBox.y).toBeLessThan(totalBox.y + totalBox.height)
+    expect(differenceBox.x).toBeGreaterThan(totalBox.x)
+  }).toPass()
 
   await page.getByLabel(form.documentTotal).fill('100,00')
   await page.getByLabel(DE_FINANCE.purchaseBills.form.vendorBillNumber).fill('RE-2431')
