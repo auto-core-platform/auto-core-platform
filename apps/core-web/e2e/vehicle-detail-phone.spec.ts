@@ -161,6 +161,43 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     })
   }
 
+  // AUT-3650: holder, phone and open notices lead the file; open orders start on the second screen at the latest.
+  for (const { width, height } of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
+    test(`AUT-3650 WHEN the vehicle opens at ${width}x${height} THEN holder, phone and notices show without scrolling and orders follow`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await ensureDefaultScopeContextHandshake(page)
+      for (const path of ['/api/me/sites', '/api/saved-views', `/api/tyre-sets/by-vehicle/${vehicle.id}`, `/api/tyre-sets/by-customer/${vehicle.customer.id}`]) {
+        await mockJson(page, path, [])
+      }
+      await page.setViewportSize({ width, height })
+      await mockJson(page, `/api/vehicles/${vehicle.id}`, {
+        ...vehicle,
+        customer: { ...vehicle.customer, phone: '+43 660 1234567' },
+        open_due_dates: [{ id: 'due-1', title: 'Jahresservice', due_date: '2030-11-30', due_mileage: null, external_ref: null, source: 'MANUAL' }],
+        workshop_orders: [{ id: 'wo-3650', order_number: 'WO-2026-3650', status: 'IN_PROGRESS', createdAt: '2026-08-10T10:00:00.000Z', tasks: [] }],
+      })
+      await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, {
+        data: [{ id: 'n-1', vehicle_id: vehicle.id, type: 'WARNING', status: 'OPEN', title: 'Batterie schwach', body: null, external_ref: null, due_date: null, resolved_at: null, resolution_reason: null, resolution_note: null, workshop_order_id: null, workshop_order_number: null }],
+        open_count: 1,
+      })
+      await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
+      await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
+      await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
+      await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+      await page.goto(`/vehicles/${vehicle.id}`)
+
+      await expect(page.getByTestId('vehicle-customer-link')).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('link', { name: /\+43 660 1234567/ })).toBeInViewport({ ratio: 1 })
+      await expect(page.getByText('Batterie schwach')).toBeInViewport({ ratio: 1 })
+      const order = page.getByRole('link', { name: /WO-2026-3650/ })
+      await expect(order).toBeVisible()
+      await expect.poll(async () => Math.round((await order.boundingBox())?.y ?? Infinity)).toBeLessThan(height * 2)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-3650-vehicle-first-screen-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
+
   // AUT-659 scenario 5: the vehicle stock detail (token and PageHeader migration) keeps the phone layout.
   test('WHEN the vehicle stock detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
     const stock = createMockVehicleStockRow({ id: 'stock-phone-1' })

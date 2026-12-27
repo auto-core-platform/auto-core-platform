@@ -70,6 +70,8 @@
     "loading": "Fahrzeugdetails werden geladen…",
     "loadFailed": "Fahrzeug konnte nicht geladen werden: {{message}}",
     "notFound": "Fahrzeug nicht gefunden.",
+    "emptyEmissionFields_one": "1 leeres Feld anzeigen",
+    "emptyEmissionFields_other": "{{count}} leere Felder anzeigen",
     "updated": "Fahrzeug aktualisiert",
     "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
     "requiredText": "Wert darf nicht leer sein.",
