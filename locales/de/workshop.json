@@ -1850,7 +1850,7 @@
   },
   "mechanicFinding": {
     "title": "Mechaniker-Befunde",
-    "description": "Nachweise aus der Werkstatt. Lokale Arbeits- und Teilepositionen zuordnen und über Freigaben anwenden.",
+    "description": "Beantwortete Befunde und Fotos aus der Werkstatt.",
     "openMedia": "{{mimeType}} öffnen",
     "lines": {
       "title": "Vorgeschlagene Positionen",
@@ -1872,6 +1872,28 @@
     "loadFailed": "Befunde und Fotos nicht geladen. Seite neu laden."
   },
   "openFindings": {
+    "banner": {
+      "heading": "Offene Befunde",
+      "accept": "In Kostenvoranschlag übernehmen",
+      "call": "Kunde anrufen",
+      "reject": "Ablehnen",
+      "rejectTitle": "Befund ablehnen",
+      "rejectDescription": "Der Befund gilt danach als beantwortet.",
+      "reasonLabel": "Grund (optional)",
+      "cancel": "Abbrechen",
+      "rejectConfirm": "Ablehnen",
+      "accepted": "Befund übernommen",
+      "rejected": "Befund abgelehnt",
+      "acceptFailed": "Befund nicht übernommen",
+      "rejectFailed": "Befund nicht abgelehnt",
+      "closed": "Kostenvoranschlag ist abgeschlossen",
+      "linesFailed": "Befund angenommen, Positionen fehlen",
+      "taskGone": "Aufgabe nicht mehr vorhanden",
+      "taskDone": "Aufgabe ist schon erledigt",
+      "linesBlocked": "Positionen hier nicht übernehmbar",
+      "acceptChoice": "Befund übernehmen: {{task}}",
+      "rejectChoice": "Befund ablehnen: {{task}}"
+    },
     "heading": "Offene Befunde",
     "loadFailed": "Befunde nicht geprüft. Bitte neu laden."
   },

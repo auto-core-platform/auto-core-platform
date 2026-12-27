@@ -190,6 +190,8 @@ export const ENTITY_ACTION_IDS = {
   pickToteSlipPrint: 'pickToteSlip.print',
   agentProposalBatchApprove: 'agentProposal.batchApprove',
   workshopFindingAdoptLines: 'workshopFinding.adoptLines',
+  workshopFindingAccept: 'workshopFinding.accept',
+  workshopFindingReject: 'workshopFinding.reject',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   agentProposalSwitchSite: 'agentProposal.switchSite',
   agentSupervisionMarkSeen: 'agentSupervision.markSeen',

@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { createOrderBillToAction } from '../bill-to-actions'
 import { createBookingRequestActions } from '../booking-request-actions'
-import { createMechanicFindingAdoptAction } from '../mechanic-finding-actions'
+import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions } from '../mechanic-finding-actions'
 import { createWorkOrderCreateAction } from '../page-control-actions'
 import { createPayerApprovalActions } from '../payer-approval-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
@@ -30,6 +30,7 @@ const tReports = ((key: string) => key) as TFunction<'reports'>
 export const registeredWorkshopActions = () => [
   ...createBookingRequestActions(tWorkshop),
   createMechanicFindingAdoptAction('Adopt'),
+  ...createMechanicFindingAnswerActions({ accept: 'Accept finding', reject: 'Reject finding' }),
   createOrderBillToAction(tWorkshop),
   ...createPayerApprovalActions(tWorkshop),
   ...createPlannerNavActions(tWorkshop),

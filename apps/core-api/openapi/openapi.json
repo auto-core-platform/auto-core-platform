@@ -80382,6 +80382,11 @@
           "finding_text": {
             "type": "string"
           },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the mechanic who sent the finding."
+          },
           "media": {
             "type": "array",
             "items": {
@@ -80409,6 +80414,7 @@
           "status",
           "workshop_task_id",
           "finding_text",
+          "mechanic_name",
           "media",
           "summary",
           "proposed_line_items",

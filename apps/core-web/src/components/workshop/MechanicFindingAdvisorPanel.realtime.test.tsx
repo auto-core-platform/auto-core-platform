@@ -4,13 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { RealtimeDashboardSyncProvider } from '@/features/realtime/RealtimeDashboardSyncProvider'
 import { ENTITY_UPDATED_EVENT } from '@/features/realtime/types'
-import { MechanicFindingAdvisorPanel } from './MechanicFindingAdvisorPanel'
+import type { WorkshopOrder } from '@/api/types'
+import { OpenFindingsBanner } from './OpenFindingsBanner'
 
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   socket: { on: vi.fn(), off: vi.fn(), disconnect: vi.fn(), connect: vi.fn(), active: false },
 }))
 
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('SALES') }
+})
 vi.mock('socket.io-client', () => ({ io: vi.fn(() => mocks.socket) }))
 vi.mock('@/api/client', () => ({
   API_BASE_URL: 'http://127.0.0.1:3000',
@@ -53,14 +58,14 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('MechanicFindingAdvisorPanel realtime', () => {
+describe('Mechanic findings on the order, realtime', () => {
   it('shows a new finding after a WORKSHOP_TASK UPDATED event without a reload', async () => {
     respondWith([finding('p1', 'Bremsscheibe verschlissen')])
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
         <RealtimeDashboardSyncProvider>
-          <MechanicFindingAdvisorPanel orderId='order-1' />
+          <OpenFindingsBanner order={{ id: 'order-1', status: 'IN_PROGRESS', tasks: [] } as unknown as WorkshopOrder} />
         </RealtimeDashboardSyncProvider>
       </QueryClientProvider>,
     )

@@ -20,6 +20,7 @@ export type WorkshopMechanicFinding = {
   status: string
   workshop_task_id: string
   finding_text: string
+  mechanic_name?: string | null
   media: Array<{ id: string; mime_type: string; caption: string | null; read_url: string }>
   summary: string | null
   proposed_line_items?: unknown[]
@@ -43,7 +44,7 @@ export function useOrderMechanicFindings(orderId: string | null | undefined) {
   return useQuery({ ...orderFindingsQuery(orderId), select: (body) => body.data })
 }
 
-function orderFindingsQuery(orderId: string | null | undefined) {
+export function orderFindingsQuery(orderId: string | null | undefined) {
   return {
     queryKey: [...workshopKeys.detail(orderId ?? ''), 'mechanic-findings'],
     queryFn: () => fetchMechanicFindings(orderId as string),
@@ -64,7 +65,8 @@ export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingA
   const access = useAccess()
   const query = useQuery(orderFindingsQuery(orderId))
 
-  const findings = query.data?.data ?? []
+  // Open findings stand at the top of the order (OpenFindingsBanner); here are only the answered ones.
+  const findings = (query.data?.data ?? []).filter((finding) => finding.status !== 'PENDING')
   const jobMedia = query.data?.job_media ?? []
   const adoptable: AdoptableFinding[] = findings.flatMap((finding) => {
     const lines = parseFindingLines(finding.proposed_line_items)
@@ -107,27 +109,7 @@ export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingA
               adopt={adopt}
               access={access}
             />
-            {finding.media.length > 0 && (
-              <ul className='text-xs text-muted-foreground list-disc pl-4 space-y-1'>
-                {finding.media.map((item) => (
-                  <li key={item.id}>
-                    {item.read_url ? (
-                      <a
-                        href={item.read_url}
-                        target='_blank'
-                        rel='noreferrer'
-                        className='text-info underline'
-                      >
-                        {t('mechanicFinding.openMedia', { mimeType: item.mime_type })}
-                      </a>
-                    ) : (
-                      item.mime_type
-                    )}
-                    {item.caption ? ` — ${item.caption}` : ''}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <FindingMediaList media={finding.media} />
           </article>
         ))}
       </CardContent>
@@ -140,6 +122,27 @@ type FindingLinesBlockProps = {
   adoptable: AdoptableFinding | undefined
   adopt: ReturnType<typeof useAdoptFindingLines>
   access: ReturnType<typeof useAccess>
+}
+
+export function FindingMediaList({ media }: { media: WorkshopMechanicFinding['media'] }) {
+  const { t } = useTranslation('workshop')
+  if (media.length === 0) return null
+  return (
+    <ul className='text-xs text-muted-foreground list-disc pl-4 space-y-1'>
+      {media.map((item) => (
+        <li key={item.id}>
+          {item.read_url ? (
+            <a href={item.read_url} target='_blank' rel='noreferrer' className='text-info underline'>
+              {t('mechanicFinding.openMedia', { mimeType: item.mime_type })}
+            </a>
+          ) : (
+            item.mime_type
+          )}
+          {item.caption ? ` — ${item.caption}` : ''}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 /** Proposed lines of one finding and the one-click adoption into its task. */

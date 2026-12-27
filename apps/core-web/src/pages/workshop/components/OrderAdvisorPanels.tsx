@@ -1,6 +1,7 @@
 import { useAccess } from '@/access/use-access'
 import type { WorkshopOrder } from '@/api/types'
 import { MechanicFindingAdvisorPanel } from '@/components/workshop/MechanicFindingAdvisorPanel'
+import { OpenFindingsBanner, ORDER_ESTIMATE_ANCHOR_ID } from '@/components/workshop/OpenFindingsBanner'
 import { ResumeWaitingTasksPanel } from '@/components/workshop/ResumeWaitingTasksPanel'
 import { WorkshopCommunicationTimeline } from '@/components/workshop/WorkshopCommunicationTimeline'
 import { VehicleHolderHint } from '@/components/workshop/VehicleHolderHint'
@@ -15,6 +16,13 @@ import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimat
 import { OrderBlockNotice } from './OrderBlockNotice'
 import { OrderPartiesSummary } from './OrderParties'
 
+/** The open mechanic findings at the top of the order, for the same members as the findings in the context column. */
+export function OrderOpenFindings({ order }: { order: WorkshopOrder }) {
+  const access = useAccess()
+  if (!canManageWorkshopEstimates(access)) return null
+  return <OpenFindingsBanner order={order} />
+}
+
 /** The tasks the customer still has to answer. Their work does not go on until the advisor resumes them (AUT-355). */
 function countWaitingTasks(tasks: ReadonlyArray<{ status: string }> | null | undefined): number {
   return (tasks ?? []).filter((task) => task.status === 'WAITING_CUSTOMER').length
@@ -26,7 +34,7 @@ export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; 
   useExtraWorkWarning(order)
   if (!canManageWorkshopEstimates(access)) return null
   return (
-    <>
+    <div id={ORDER_ESTIMATE_ANCHOR_ID} className='scroll-mt-4 space-y-6'>
       <OrderBlockNotice order={order} />
       <VehicleHolderHint customerId={order.customer?.id} vehicleId={order.vehicle_id} />
       <ApprovalLimitContext value={order.approvalLimitCheck ?? null}>
@@ -39,7 +47,7 @@ export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; 
           vehicleId={order.vehicle_id}
         />
       </ApprovalLimitContext>
-    </>
+    </div>
   )
 }
 
