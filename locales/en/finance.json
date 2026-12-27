@@ -1446,6 +1446,14 @@
       "openComplaint": "Open complaint",
       "chooseComplaint": "Choose the complaint"
     },
+    "conflict": {
+      "stale": "Changed in the meantime",
+      "staleBy": "Changed by {{name}} at {{time}}",
+      "posted": "Posted in the meantime",
+      "postedBy": "Posted by {{name}} at {{time}}",
+      "unsaved": "Your latest entries are not saved.",
+      "reload": "Reload"
+    },
     "costType": {
       "label": "Cost type",
       "none": "No cost type",

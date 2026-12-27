@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { setLegalEntityChoice } from './legal-entity-choice'
+import { PurchaseBillConflictNotice } from './components/PurchaseBillConflictNotice'
 import { PurchaseBillForeignLines } from './components/PurchaseBillForeignLines'
 import { PurchaseBillDocumentPanel } from './components/PurchaseBillDocumentPanel'
 import { PurchaseBillStagedDocument } from './components/PurchaseBillStagedDocument'
@@ -18,27 +19,31 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
 
   return (
     <div className="space-y-6">
-      <PurchaseBillPageHeader form={form} />
-      <PurchaseBillSimilarDialog match={form.similarBill.match} onAnswer={form.similarBill.answer} />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
-        <div className="bg-card rounded-lg border p-6 space-y-6">
-          <PurchaseBillHeaderFields form={form} />
-          {form.initialData ? (
-            <PurchaseBillLegalEntityAssign invoiceId={form.initialData.id} legalEntityId={form.initialData.legal_entity_id ?? null} />
-          ) : (
-            <PurchaseBillLegalEntityField />
-          )}
-          <PurchaseBillReceiptPicker form={form} />
-          <PurchaseBillForeignLines form={form} />
-          <PurchaseBillLineItemEditor form={form} />
+      {form.conflict?.kind === 'stale' && <PurchaseBillConflictNotice conflict={form.conflict} onReload={props.onReload} />}
+      {/* Nothing typed into an outdated form can be saved (AUT-3259). */}
+      <div className="space-y-6 inert:opacity-50" inert={Boolean(form.conflict)}>
+        <PurchaseBillPageHeader form={form} />
+        <PurchaseBillSimilarDialog match={form.similarBill.match} onAnswer={form.similarBill.answer} />
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+          <div className="bg-card rounded-lg border p-6 space-y-6">
+            <PurchaseBillHeaderFields form={form} />
+            {form.initialData ? (
+              <PurchaseBillLegalEntityAssign invoiceId={form.initialData.id} legalEntityId={form.initialData.legal_entity_id ?? null} />
+            ) : (
+              <PurchaseBillLegalEntityField />
+            )}
+            <PurchaseBillReceiptPicker form={form} />
+            <PurchaseBillForeignLines form={form} />
+            <PurchaseBillLineItemEditor form={form} />
+          </div>
+          <aside className="xl:sticky xl:top-4 xl:self-start">
+            {form.initialData ? (
+              <PurchaseBillDocumentPanel invoice={form.initialData} editable />
+            ) : (
+              <PurchaseBillStagedDocument file={form.documentFile} onChange={form.setDocumentFile} />
+            )}
+          </aside>
         </div>
-        <aside className="xl:sticky xl:top-4 xl:self-start">
-          {form.initialData ? (
-            <PurchaseBillDocumentPanel invoice={form.initialData} editable />
-          ) : (
-            <PurchaseBillStagedDocument file={form.documentFile} onChange={form.setDocumentFile} />
-          )}
-        </aside>
       </div>
     </div>
   )

@@ -1446,6 +1446,14 @@
       "openComplaint": "Reklamation eröffnen",
       "chooseComplaint": "Reklamation wählen"
     },
+    "conflict": {
+      "stale": "Inzwischen geändert",
+      "staleBy": "Von {{name}} um {{time}} geändert",
+      "posted": "Inzwischen gebucht",
+      "postedBy": "Von {{name}} um {{time}} gebucht",
+      "unsaved": "Ihre letzten Eingaben sind nicht gespeichert.",
+      "reload": "Neu laden"
+    },
     "costType": {
       "label": "Kostenart",
       "none": "Keine Kostenart",

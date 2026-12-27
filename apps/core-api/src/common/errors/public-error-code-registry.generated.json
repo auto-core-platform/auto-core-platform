@@ -4979,6 +4979,13 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_ALREADY_POSTED": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
+      ]
+    },
     "PURCHASE_INVOICE_ALREADY_REVERSED": {
       "public": true,
       "params": []
@@ -5053,6 +5060,13 @@
       "public": true,
       "params": [
         "lines"
+      ]
+    },
+    "PURCHASE_INVOICE_STALE": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
       ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {

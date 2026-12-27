@@ -128,3 +128,85 @@ test.describe('Purchase bill autosave errors (AUT-1544)', () => {
     expect(posts).toHaveLength(0)
   })
 })
+
+/** One bill both people work on: a save must name the current revision, like the API (AUT-3259). */
+function createSharedBill() {
+  const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
+  let bill = {
+    ...createMockPurchaseBill({
+      id: BILL_ID,
+      vendor_invoice_number: 'RE-3259',
+      vendor,
+      lines: [POSTABLE_LINE],
+      total_amount: '133.20',
+    }),
+    draft_revision: 0,
+  }
+  const conflict = (code: string) => ({
+    status: 409,
+    json: { code, message: code, changedBy: 'Anna Beispiel', changedAt: new Date().toISOString() },
+  })
+  const open = async (page: Page) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/post`), async (route) => {
+      bill = { ...bill, status: 'POSTED' }
+      return route.fulfill({ json: bill })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}`), async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fulfill({ json: bill })
+      const sent = route.request().postDataJSON() as { expectedRevision: number; vendorInvoiceNumber: string }
+      if (bill.status !== 'DRAFT') return route.fulfill(conflict('PURCHASE_INVOICE_ALREADY_POSTED'))
+      if (sent.expectedRevision !== bill.draft_revision) return route.fulfill(conflict('PURCHASE_INVOICE_STALE'))
+      bill = { ...bill, vendor_invoice_number: sent.vendorInvoiceNumber, draft_revision: bill.draft_revision + 1 }
+      return route.fulfill({ json: bill })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
+      route.fulfill({ json: createMockListResponse([vendor]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), (route) =>
+      route.fulfill({ json: [] }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate(`/purchase-bills/${BILL_ID}`)
+    await expect(page.getByLabel(DE_FINANCE.purchaseBills.form.vendorBillNumber)).toHaveValue(bill.vendor_invoice_number)
+  }
+  return { open, revision: () => bill.draft_revision }
+}
+
+test('AUT-3259 WHEN two people edit one draft THEN the older state is refused and a posted bill replaces the form', async ({ browser }, testInfo) => {
+  const shared = createSharedBill()
+  const viewport = { width: 375, height: 812 }
+  const contexts = await Promise.all([browser.newContext({ viewport }), browser.newContext({ viewport })])
+  const [anna, ben] = await Promise.all(contexts.map((context) => context.newPage()))
+  await shared.open(anna)
+  await shared.open(ben)
+  const number = (page: Page) => page.getByLabel(DE_FINANCE.purchaseBills.form.vendorBillNumber)
+
+  await number(anna).fill('RE-3259-Anna')
+  await expect.poll(shared.revision).toBe(1)
+  await number(ben).fill('RE-3259-Ben')
+
+  const notice = ben.getByTestId('purchase-bill-conflict')
+  await expect(notice).toContainText(/Von Anna Beispiel um \d\d:\d\d geändert/)
+  await notice.scrollIntoViewIfNeeded()
+  await testInfo.attach('purchase-bill-conflict-changed-de-375', { body: await ben.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  expect(shared.revision()).toBe(1)
+
+  await notice.getByRole('button', { name: DE_FINANCE.purchaseBills.conflict.reload }).click()
+  await expect(number(ben)).toHaveValue('RE-3259-Anna')
+
+  await anna.getByRole('button', { name: DE_FINANCE.actions.postBill }).first().click()
+  await anna.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
+  await expect(anna.getByText(DE_FINANCE.purchaseBills.form.toast.billPosted)).toBeVisible()
+  await number(ben).fill('RE-3259-Ben')
+
+  const hint = ben.getByText(/Von Anna Beispiel um \d\d:\d\d gebucht/)
+  await expect(hint).toBeVisible()
+  await expect(number(ben)).toBeHidden()
+  await expect(hint.locator('xpath=ancestor::li[1]')).toHaveCSS('opacity', '1')
+  await testInfo.attach('purchase-bill-conflict-posted-de-375', { body: await ben.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+  await Promise.all(contexts.map((context) => context.close()))
+})

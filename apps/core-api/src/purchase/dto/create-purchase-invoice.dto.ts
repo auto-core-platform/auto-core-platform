@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsEnum,
   IsIn,
+  IsInt,
   IsBoolean,
   Min,
   Max,
@@ -164,6 +165,18 @@ export class CreatePurchaseInvoiceDto {
   @ValidateNested({ each: true })
   @Type(() => CreatePurchaseInvoiceLineDto)
   items!: CreatePurchaseInvoiceLineDto[];
+}
+
+export class UpdatePurchaseInvoiceDto extends CreatePurchaseInvoiceDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      'AUT-3259: `draft_revision` the change is based on; an older one is rejected with 409.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedRevision?: number;
 }
 
 export class PurchaseInvoiceDifferenceChoiceDto {

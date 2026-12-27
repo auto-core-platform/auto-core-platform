@@ -46,6 +46,8 @@ import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymen
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
 import { useBillReceipts } from './useBillReceipts'
+import { useBillVersion } from './useBillVersion'
+import { billConflictOf } from '../bill-conflict'
 import { usePresetReceipt } from './usePresetReceipt'
 import { useVendorTermsLoader, type LoadVendorTerms } from './useVendorTermsLoader'
 
@@ -57,6 +59,8 @@ export type PurchaseBillFormProps = {
   initialReceiptId?: string
   onSuccess: (invoice: PurchaseInvoice) => void
   onCancel: () => void
+  /** AUT-3259: mounts the form again with the stored bill after a save conflict. */
+  onReload?: () => void
 }
 
 function resolveInitialVendorId(savedVendorId?: string, presetVendorId?: string) {
@@ -521,6 +525,8 @@ export async function executePostPurchaseBill(params: {
     toast.success(i18n.t('purchaseBills.form.toast.billPosted', { ns: 'finance' }))
     params.onSuccess(posted)
   } catch (error: unknown) {
+    // Someone else changed or posted the bill: the form says so itself (AUT-3259).
+    if (billConflictOf(error)) return
     toast.error(i18n.t('purchaseBills.form.toast.postFailed', { ns: 'finance' }), {
       description: getLockAwareErrorMessage(
         error,
@@ -723,8 +729,8 @@ export function usePurchaseBillLines(params: {
       try {
         await deleteLineMutation.mutateAsync({ id: initialDataId, lineId })
         toast.success(i18n.t('purchaseBills.form.toast.lineRemoved', { ns: 'finance' }))
-      } catch {
-        toast.error(i18n.t('purchaseBills.form.toast.lineRemoveFailed', { ns: 'finance' }))
+      } catch (error) {
+        if (!billConflictOf(error)) toast.error(i18n.t('purchaseBills.form.toast.lineRemoveFailed', { ns: 'finance' }))
         return
       }
     }
@@ -981,9 +987,12 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
 
   const createMutation = useCreatePurchaseInvoice()
-  const updateMutation = useUpdatePurchaseInvoice()
+  const { conflict, updateMutation, deleteLineMutation } = useBillVersion(
+    initialData,
+    useUpdatePurchaseInvoice(),
+    useDeletePurchaseInvoiceLine(),
+  )
   const postMutation = usePostPurchaseInvoice()
-  const deleteLineMutation = useDeletePurchaseInvoiceLine()
   const returnMutation = useReturnPurchaseInvoice()
 
   const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, invalidDates } =
@@ -1071,6 +1080,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   return {
     isEdit,
     initialData,
+    conflict,
     taxPolicy,
     supplierCostType: vendorData.selectedVendor?.default_cost_type,
     onCancel,
