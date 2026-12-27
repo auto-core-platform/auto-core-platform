@@ -11,6 +11,8 @@ Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). So
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
+Ab **BESTÄTIGT** reserviert der Auftrag den freien Lagerbestand seiner Teile am Standort; ein Entwurf reserviert nichts. An anderer Stelle steht dann zum Beispiel **verfügbar 0** und **1 reserviert für** mit der Auftragsnummer. Storno, eine gelöschte Position oder eine kleinere Menge geben den Bestand frei, die Rechnung bucht ihn einmal ab. Fehlender Bestand verhindert das Bestätigen nicht; später eintreffende Ware wird nicht automatisch reserviert, außer Teile, die für diesen Auftrag bestellt wurden.
+
 ## Arbeit ohne Fahrzeug
 
 Ein Werkstattauftrag braucht immer ein Fahrzeug. Für Arbeit an einem losen Teil, etwa Rad, Motor oder Anhängerteil, nutzen Sie einen Kundenauftrag und lassen **Fahrzeug (optional)** leer.
