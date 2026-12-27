@@ -10,8 +10,18 @@ function serialized(
     fromSiteId: 'site-from',
     status,
     lines: [
-      { id: 'l-1', catalogItemId: 'item-1', availableQty: null, availableByBin: null },
-      { id: 'l-2', catalogItemId: 'item-2', availableQty: null, availableByBin: null },
+      {
+        id: 'l-1',
+        catalogItemId: 'item-1',
+        availableQty: null,
+        availableByBin: null,
+      },
+      {
+        id: 'l-2',
+        catalogItemId: 'item-2',
+        availableQty: null,
+        availableByBin: null,
+      },
     ],
   } as unknown as SerializedStockTransfer;
 }
