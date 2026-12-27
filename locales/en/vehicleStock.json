@@ -51,9 +51,18 @@
     "draftAgeToday": "created today",
     "draftStale": "Clean up",
     "draftDelete": "Delete draft",
-    "reservationExpiredFilter": "Reservation expired"
+    "reservationExpiredFilter": "Reservation expired",
+    "tradeInPending": "Trade-in not booked in"
   },
   "stockDetail": {
+    "sold": {
+      "line": "Sold on {{date}} to {{name}}",
+      "sale": "Sale {{number}}",
+      "invoice": "Invoice {{number}}",
+      "vehicleFile": "Vehicle record",
+      "grossProfit": "Gross profit (net)",
+      "untilSale": "until sale"
+    },
     "keyFigures": "Key figures",
     "price": "Sales price",
     "setPrice": "Set price in listing",
@@ -288,7 +297,8 @@
       "confirm": "Save tax case",
       "confirmed": "Tax case saved",
       "confirmFailed": "Tax case not saved",
-      "unanswered": "Tax case open: save it before the sale."
+      "unanswered": "Tax case open: save it before the sale.",
+      "reasonUnsaved": "Save the tax case first"
     },
     "opening": {
       "badge": "Opening stock",
@@ -530,7 +540,10 @@
         "error": "Save failed"
       },
       "agreedCondition": "Agreed condition (optional)",
-      "validUntil": "Valuation valid until (optional)"
+      "validUntil": "Valuation valid until (optional)",
+      "bookIn": "Book in {{vehicle}}",
+      "openPurchase": "Open purchase",
+      "removeBooked": "Also takes the car out of stock."
     },
     "confirm": {
       "title": "Issue invoice?",
@@ -817,6 +830,10 @@
     "siteAll": "All my sites",
     "scopeAll": "All sites",
     "scopeSite": "Site: {{name}}",
+    "siteCompany": "All sites of {{name}}",
+    "scopeCompany": "Company: {{name}}",
+    "companyTotals": "Totals per company",
+    "csvCompany": "Company",
     "sortBy": "Sort by {{column}}",
     "searchLabel": "Search vehicles",
     "searchPlaceholder": "Plate, VIN, make",

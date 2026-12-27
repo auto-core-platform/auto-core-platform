@@ -373,6 +373,56 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     expect(refused.body.code).toBe('PURCHASE_INVOICE_GOODS_WILL_NOT_FOLLOW');
   });
 
+  const tenPiecesInThreeDrafts = async () => {
+    const { orderId, itemId } = await orderTenFilters();
+    await receive(orderId, itemId, 10);
+    const drafts = [
+      await draftBill(itemId, 10),
+      await draftBill(itemId, 10),
+      await draftBill(itemId, 10),
+    ] as const;
+    return { itemId, drafts };
+  };
+
+  it('WHEN three drafts bill the same 10 delivered pieces THEN only the bills after the first posted one report them missing (AUT-4717)', async () => {
+    const { itemId, drafts } = await tenPiecesInThreeDrafts();
+    const [first, second] = drafts;
+
+    expect((await readBill(first)).differences).toEqual([]);
+    const posted = await post(first).expect(200);
+    expect(Number(posted.body.lines[0].shortage_quantity)).toBe(0);
+    expect(posted.body.expected_credit_total).toBe('0.00');
+
+    expect((await readBill(second)).differences).toEqual([
+      expect.objectContaining({
+        purchaseOrderItemId: itemId,
+        shortageQuantity: '10',
+      }),
+    ]);
+    const refused = await post(second).expect(409);
+    expect(refused.body.code).toBe(
+      'PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED',
+    );
+    const complained = await post(second, {
+      differences: [
+        { purchaseOrderItemId: itemId, shortageChoice: 'COMPLAINT' },
+      ],
+    }).expect(200);
+    expect(Number(complained.body.lines[0].shortage_quantity)).toBe(10);
+    expect(complained.body.expected_credit_total).toBe('120.00');
+  });
+
+  it('WHEN two drafts of the same order line are posted at the same time THEN exactly one posts without a choice (AUT-4717)', async () => {
+    const { drafts } = await tenPiecesInThreeDrafts();
+
+    const responses = await Promise.all([post(drafts[0]), post(drafts[1])]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(responses.find(({ status }) => status === 409)!.body.code).toBe(
+      'PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED',
+    );
+  });
+
   it('WHEN a wrong bill is returned THEN it is not posted and its quantities are billable again', async () => {
     const { orderId, itemId } = await orderTenFilters();
     await receive(orderId, itemId, 6);

@@ -21,6 +21,9 @@ import {
   sortPattern,
 } from '../vehicle-stock-reports.sort.js';
 
+const UUID_SHAPE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** One site UUID, or `ALL` for every site the caller is authorized for. */
 const REPORT_SITE_PATTERN =
   /^(ALL|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -44,6 +47,15 @@ export class VehicleStockAgeReportQueryDto {
   @IsOptional()
   @Matches(REPORT_SITE_PATTERN)
   siteId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Only the company (legal entity): its sites for stock, its invoices for margin.',
+  })
+  @IsOptional()
+  @Matches(UUID_SHAPE)
+  legalEntityId?: string;
 
   @ApiPropertyOptional({ enum: ['USED', 'NEW', 'DEMO'] })
   @IsOptional()
@@ -134,6 +146,15 @@ export class VehicleStockMarginReportQueryDto {
 
   @ApiPropertyOptional({
     format: 'uuid',
+    description:
+      'Only the company (legal entity): its sites for stock, its invoices for margin.',
+  })
+  @IsOptional()
+  @Matches(UUID_SHAPE)
+  legalEntityId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
     description: 'Only sales of this salesperson (employee).',
   })
   @IsOptional()
@@ -209,6 +230,10 @@ export class VehicleStockAgeReportRowDto {
     string | null;
   @ApiProperty({ type: String, nullable: true }) location!: string | null;
   @ApiProperty({ type: String, nullable: true }) site_id!: string | null;
+  @ApiPropertyOptional({
+    description: 'Company of the row; only in a business with several.',
+  })
+  company_name?: string;
 }
 
 export class VehicleStockMarginReportRowDto {
@@ -257,6 +282,10 @@ export class VehicleStockMarginReportRowDto {
   @ApiProperty({ type: String, nullable: true }) seller_employee_id!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) seller_name!: string | null;
+  @ApiPropertyOptional({
+    description: 'Company of the row; only in a business with several.',
+  })
+  company_name?: string;
 }
 
 export class VehicleStockMarginSellerTotalsDto {
@@ -280,6 +309,15 @@ export class VehicleStockAgeReportTotalsDto {
     number | null;
 }
 
+export class VehicleStockAgeCompanyTotalsDto {
+  @ApiProperty() legal_entity_id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() count!: number;
+  @ApiProperty() cost_basis!: string;
+  @ApiProperty() over_90_count!: number;
+  @ApiProperty() over_90_cost_basis!: string;
+}
+
 export class VehicleStockAgeReportSummaryDto {
   @ApiProperty() over_90_count!: number;
   @ApiProperty() over_90_cost_basis!: string;
@@ -291,6 +329,8 @@ export class VehicleStockAgeReportSummaryDto {
   >;
   @ApiProperty({ type: VehicleStockAgeReportTotalsDto })
   totals!: VehicleStockAgeReportTotalsDto;
+  @ApiPropertyOptional({ type: [VehicleStockAgeCompanyTotalsDto] })
+  by_company?: VehicleStockAgeCompanyTotalsDto[];
 }
 
 export class VehicleStockAgeReportResponseDto {
@@ -322,6 +362,11 @@ export class VehicleStockMarginRoleTotalsDto {
     string | null;
   @ApiProperty({ type: String, nullable: true }) days_to_sell_average!:
     string | null;
+}
+
+export class VehicleStockMarginCompanyTotalsDto extends VehicleStockMarginRoleTotalsDto {
+  @ApiProperty() legal_entity_id!: string;
+  @ApiProperty() name!: string;
 }
 
 /** AUT-3579: margin-scheme and standard-VAT sales are recorded separately. */
@@ -356,6 +401,8 @@ export class VehicleStockMarginReportTotalsDto {
   by_seller!: VehicleStockMarginSellerTotalsDto[];
   @ApiProperty({ type: VehicleStockMarginTaxSchemeTotalsDto })
   by_tax_scheme!: VehicleStockMarginTaxSchemeTotalsDto;
+  @ApiPropertyOptional({ type: [VehicleStockMarginCompanyTotalsDto] })
+  by_company?: VehicleStockMarginCompanyTotalsDto[];
 }
 
 export class VehicleStockMarginReportResponseDto {

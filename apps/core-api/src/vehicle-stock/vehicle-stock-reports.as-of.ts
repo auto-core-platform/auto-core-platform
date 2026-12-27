@@ -11,8 +11,15 @@ import {
   daysInStock,
   reportDayEnd,
   stockAgeBucket,
+  stockDayStartAtOffset,
   type VehicleStockAgeBucket,
 } from './vehicle-stock-reports.math.js';
+import {
+  ageTotalsByCompany,
+  companyName,
+  type ReportCompanies,
+  type ReportCompany,
+} from './vehicle-stock-reports.companies.js';
 import {
   AGE_REPORT_SORT_FIELDS,
   pageIdsByValue,
@@ -36,6 +43,10 @@ const AGE_BUCKETS = [
 export type AsOfReportInput = {
   tenantId: string;
   siteIds: string[];
+  companies: ReportCompanies;
+  /** The sites in the report before a company filter narrowed them; they decide about company columns. */
+  reportSiteIds: string[];
+  legalEntityId?: string;
   /** Sites the search may read its make, model and colour values from. */
   authorizedSiteIds: string[];
   asOf: string;
@@ -207,8 +218,38 @@ function summarize(base: StockRow[], selected: StockRow[], dayEnd: Date) {
   };
 }
 
-function toReportRow(row: StockRow, lotNames: ReadonlyMap<string, string>) {
+/** Stock value per company over the selected vehicles; nothing to tell apart with one company. */
+function companySummary(
+  input: AsOfReportInput,
+  siteCompanies: ReportCompany[],
+  selected: StockRow[],
+  cutoff: Date,
+) {
+  const list = siteCompanies.filter(
+    (company) => !input.legalEntityId || company.id === input.legalEntityId,
+  );
+  if (list.length === 0) return {};
   return {
+    by_company: ageTotalsByCompany(
+      input.companies,
+      list,
+      selected.map((row) => ({
+        site_id: row.state.site_id,
+        stock_cost_basis: row.cost,
+        stock_received_at: row.since,
+      })),
+      stockDayStartAtOffset(90, new Date(cutoff.getTime() - 1)),
+    ),
+  };
+}
+
+function toReportRow(
+  row: StockRow,
+  lotNames: ReadonlyMap<string, string>,
+  company: string | undefined,
+) {
+  return {
+    company_name: company,
     id: row.vehicle.id,
     make: row.vehicle.make,
     model: row.vehicle.model,
@@ -267,10 +308,20 @@ export async function stockAgeAsOf(
   const selected = base.filter((row) => inBucket(row, input.bucket));
   const pageRows = pageOfRows(selected, input);
   const lotNames = await loadLotNames(prisma, input, pageRows);
+  const siteCompanies = input.companies.list(input.reportSiteIds);
   return {
     as_of: input.asOf,
-    data: pageRows.map((row) => toReportRow(row, lotNames)),
+    data: pageRows.map((row) =>
+      toReportRow(
+        row,
+        lotNames,
+        companyName(siteCompanies, input.companies.ofSite(row.state.site_id)),
+      ),
+    ),
     total: selected.length,
-    summary: summarize(base, selected, new Date(cutoff.getTime() - 1)),
+    summary: {
+      ...summarize(base, selected, new Date(cutoff.getTime() - 1)),
+      ...companySummary(input, siteCompanies, selected, cutoff),
+    },
   };
 }

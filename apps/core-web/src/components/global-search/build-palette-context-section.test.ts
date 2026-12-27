@@ -1511,3 +1511,47 @@ describe('order file palette context (AUT-4579)', () => {
     ])
   })
 })
+
+describe('sold stock vehicle palette context (AUT-3598)', () => {
+  const car = { id: 'veh-1', make: 'Audi', model: 'A4', year: 2020, mileage: 1000 }
+  const sold = {
+    ...car,
+    stock_status: null,
+    inventory_role: 'CUSTOMER',
+    sales: [{ status: 'INVOICED' }],
+    sold_sale: {
+      id: 'sale-1', sale_number: 'VS-1', sold_on: '2026-01-20T10:00:00.000Z', buyer_name: 'Susi Sorglos',
+      sale_price: '24000.00', days_to_sell: 41, invoice: { id: 'inv-1', invoice_number: 'RE-1' },
+    },
+  }
+
+  function actionIds(record: typeof sold | (typeof car & { stock_status: string; inventory_role: string })) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'vehicle_stock', id: record.id },
+      accessForRole('ADMIN'),
+      '',
+      { vehicleStock: record },
+      translations,
+      { vehicleStock: { navigate, startPrep: vi.fn(), openCostDialog: vi.fn() } } as unknown as Parameters<typeof buildPaletteContextSection>[5],
+    )
+    return (section?.items ?? []).map((item) => item.id)
+  }
+
+  it('WHEN the car is sold THEN Cmd+K offers back and add cost, but no listing, prep or sell', () => {
+    const ids = actionIds(sold)
+
+    expect(ids).toContain(ENTITY_ACTION_IDS.vehicleStockBack)
+    expect(ids).toContain(ENTITY_ACTION_IDS.vehicleStockCostAdd)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.vehicleStockListing)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.vehicleStockPrep)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.vehicleStockSell)
+  })
+
+  it('WHEN the car is in stock THEN Cmd+K offers the listing and sell', () => {
+    const ids = actionIds({ ...car, stock_status: 'IN_STOCK', inventory_role: 'USED' })
+
+    expect(ids).toContain(ENTITY_ACTION_IDS.vehicleStockListing)
+    expect(ids).toContain(ENTITY_ACTION_IDS.vehicleStockSell)
+  })
+})

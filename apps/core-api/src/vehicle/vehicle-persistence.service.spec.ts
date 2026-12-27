@@ -12,7 +12,7 @@ describe('VehiclePersistenceService', () => {
       count: jest.Mock;
       updateMany: jest.Mock;
     };
-    customer: { findFirst: jest.Mock };
+    customer: { findFirst: jest.Mock; findMany: jest.Mock };
     externalIdMapping: { findMany: jest.Mock };
     workshopOrder: { findFirst: jest.Mock; findMany: jest.Mock };
     pickerlContactLog: { findMany: jest.Mock };
@@ -29,7 +29,10 @@ describe('VehiclePersistenceService', () => {
         count: jest.fn(),
         updateMany: jest.fn(),
       },
-      customer: { findFirst: jest.fn() },
+      customer: {
+        findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findFirst: jest.fn(), findMany: jest.fn() },
       pickerlContactLog: { findMany: jest.fn() },

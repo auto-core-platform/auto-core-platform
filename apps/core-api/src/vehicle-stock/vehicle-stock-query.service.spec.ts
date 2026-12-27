@@ -608,7 +608,15 @@ describe('VehicleStockQueryService', () => {
         tenant_id: tenantId,
         site_id: 'site-1',
         status: VehiclePurchaseStatus.DRAFT,
-        acquisition_kind: 'DIRECT',
+        // AUT-3586: invoiced trade-ins still to be booked in are searched too.
+        AND: [
+          {
+            OR: [
+              { acquisition_kind: 'DIRECT' },
+              expect.objectContaining({ acquisition_kind: 'TRADE_IN' }),
+            ],
+          },
+        ],
       });
       expect(page.where.OR.at(-1).AND[0].OR).toContainEqual({
         make: { in: ['Škoda'] },
@@ -692,6 +700,33 @@ describe('VehicleStockQueryService', () => {
         })),
       });
       expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
+    });
+
+    it('buildVehicleListWhere lists trade-in drafts only once their sale is invoiced or credited (AUT-3586)', () => {
+      const { draftWhere } = buildVehicleListWhere('tenant-1', 'site-1');
+      expect(draftWhere.AND).toEqual([
+        {
+          OR: [
+            { acquisition_kind: 'DIRECT' },
+            {
+              acquisition_kind: 'TRADE_IN',
+              trade_in_sales: {
+                some: {
+                  tenant_id: 'tenant-1',
+                  status: { in: ['INVOICED', 'REVERSED'] },
+                },
+              },
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('mapDraftVehiclePurchase flags an open trade-in and no other draft (AUT-3586)', () => {
+      const draft = (acquisition_kind: string) =>
+        mapDraftVehiclePurchase({ acquisition_kind } as any);
+      expect(draft('TRADE_IN')).toMatchObject({ trade_in_pending: true });
+      expect(draft('DIRECT')).not.toHaveProperty('trade_in_pending');
     });
 
     it('mapDraftVehiclePurchase maps all fields correctly', () => {

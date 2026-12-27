@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
+  VehicleAcquisitionKind,
   VehicleInventoryRole,
   VehicleNoticeStatus,
   VehicleNoticeType,
@@ -63,6 +64,7 @@ import {
   reservationSnapshot,
   type ExpectedReservation,
 } from './vehicle-reservation.js';
+import { findSoldSale } from './vehicle-sold-sale.js';
 import {
   loadStockDraftSearchValues,
   loadStockSearchValues,
@@ -350,7 +352,15 @@ export function mapDraftVehiclePurchase(
     listing_price_gross_eur: null,
     open_notice_count: 0,
     updatedAt: purchase.updatedAt,
+    ...tradeInPendingFlag(purchase.acquisition_kind),
   };
+}
+
+/** Only true is sent: the list names these rows "trade-in to book in" and offers no delete (AUT-3586). */
+function tradeInPendingFlag(kind: VehicleAcquisitionKind) {
+  return kind === VehicleAcquisitionKind.TRADE_IN
+    ? { trade_in_pending: true }
+    : {};
 }
 
 /** Only true is sent: a car without open findings carries no flag. */
@@ -796,6 +806,7 @@ export class VehicleStockQueryService {
       })),
       // Only the current stock cycle counts, as at sale finalize (AUT-2946).
       cost_basis: costBasisOfCurrentCycle(vehicle.ledger_entries),
+      sold_sale: await findSoldSale(this.prisma, { tenantId, siteId, vehicle }),
     };
   }
 
