@@ -1,5 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { renderHook } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AccountingProfileRecord, LegalEntityRecord } from '@/api/site-admin'
@@ -57,6 +56,7 @@ const profile = (overrides: Partial<AccountingProfileRecord>) =>
     serializer_params: {},
     export_missing_fields: [],
     mapping_rules: [],
+    issuance_unmapped_tax_rates: ['20.00'],
     required_source_categories: [],
     optional_source_categories: [],
     mapping_readiness: {
@@ -145,8 +145,22 @@ describe('take over accounting mappings from another company (AUT-3399)', () => 
     expect(screen.queryByRole('button', { name: buttonName })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['AT', ['13.00', '10.00', '0.00'], 'Konto fehlt für Steuersatz: 13 %, 10 %, 0 %'],
+    ['DE', ['19.00', '7.00', '0.00'], 'Konto fehlt für Steuersatz: 19 %, 7 %, 0 %'],
+  ])('offers the copy while %s rates other than 20 %% are unmapped', (country, rates, line) => {
+    state.profiles.second = profile({
+      issuance_unmapped_tax_rates: rates,
+      mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
+    })
+    render(<LegalEntityAccountingProfileForm entity={entity('second', 'Zweite GmbH', country)} />)
+    expect(screen.getByText(line)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /übernehmen/ }).length).toBeGreaterThan(0)
+  })
+
   it('offers nothing once the mappings are complete', () => {
     state.profiles.second = profile({
+      issuance_unmapped_tax_rates: [],
       mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
     })
     render(<LegalEntityAccountingProfileForm entity={second} />)

@@ -1,8 +1,6 @@
 import type { AccountingProfileRecord } from '@/api/site-admin'
 
-/** Profile gaps that stop an invoice from being issued; export-only gaps (advisor number, ...) do not. */
-const ISSUE_FIELDS = ['default_debtor_account', 'mapping_rules']
-
+/** Uses the API's issuance rule: every tax rate of the country needs an account (and a debtor account). */
 export function lacksInvoiceAccounting(profile: AccountingProfileRecord): boolean {
-  return profile.mapping_readiness.missing_fields.some((field) => ISSUE_FIELDS.includes(field))
+  return profile.issuance_unmapped_tax_rates.length > 0
 }

@@ -19748,6 +19748,8 @@ export interface components {
             required_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             optional_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             mapping_readiness: components["schemas"]["AccountingProfileReadinessDto"];
+            /** @description Tax rates an invoice of this country could carry that the profile cannot book (e.g. "13.00"). Empty when every invoice line can be issued. */
+            issuance_unmapped_tax_rates: string[];
         };
         UpdateAccountingProfileDto: {
             /** @description Optimistic-lock version from the last GET response */

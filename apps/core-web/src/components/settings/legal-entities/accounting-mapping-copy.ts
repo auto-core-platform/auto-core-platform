@@ -1,11 +1,15 @@
 import type { AccountingProfileRecord } from '@/api/site-admin'
 import type { ProfileFormState } from './accounting-profile-state'
+import { lacksInvoiceAccounting } from './invoice-accounting-readiness'
 
 const COPYABLE_FIELDS = ['account_length', 'default_debtor_account', 'mapping_rules']
 
 /** Whether copying from another entity can close a gap of this profile. */
 export function canCopyInto(profile: AccountingProfileRecord): boolean {
-  return profile.mapping_readiness.missing_fields.some((field) => COPYABLE_FIELDS.includes(field))
+  return (
+    lacksInvoiceAccounting(profile) ||
+    profile.mapping_readiness.missing_fields.some((field) => COPYABLE_FIELDS.includes(field))
+  )
 }
 
 export function hasCopyableMappings(profile: AccountingProfileRecord): boolean {

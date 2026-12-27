@@ -65,6 +65,7 @@ function buildProfile(overrides: Partial<AccountingProfileRecord> = {}): Account
       category('labor', 'Arbeit', null),
     ],
     optional_source_categories: [],
+    issuance_unmapped_tax_rates: [],
     mapping_readiness: {
       is_ready: false,
       missing_fields: ['mapping_rules'],

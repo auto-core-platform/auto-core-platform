@@ -2351,6 +2351,7 @@
           "thirdCountryService": "Steuercode Drittland-Leistung"
         }
       },
+      "unmappedRates": "Konto fehlt für Steuersatz: {{rates}}",
       "copy": {
         "action": "Zuordnungen von {{name}} übernehmen",
         "palette": "Zuordnungen übernehmen"

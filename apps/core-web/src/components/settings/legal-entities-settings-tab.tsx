@@ -217,6 +217,7 @@ export function LegalEntityAccountingProfileForm({
         <ProfileReadinessBox
           readiness={readiness}
           unmappedCategories={unmappedCategories}
+          unmappedTaxRates={profile.issuance_unmapped_tax_rates}
         />
       </div>
 

@@ -1103,6 +1103,7 @@ test.describe('Legal entity list readiness vs status', () => {
               legal_entity_id: entity.id,
               tenant_id: entity.tenant_id,
               mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
+              issuance_unmapped_tax_rates: [],
             }),
           ),
         }),
@@ -1171,6 +1172,7 @@ test.describe('Take over accounting mappings (AUT-3399)', () => {
       advisor_number: '1111',
       mapping_rules: [rule],
       mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
+      issuance_unmapped_tax_rates: [] as string[],
     };
     let second = {
       ...profileOf('le-second'),
@@ -1209,6 +1211,7 @@ test.describe('Take over accounting mappings (AUT-3399)', () => {
           default_debtor_account: body.defaultDebtorAccount as string,
           mapping_rules: body.mappingRules as (typeof rule)[],
           mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
+          issuance_unmapped_tax_rates: [],
         };
       }
       return route.fulfill({ json: second });

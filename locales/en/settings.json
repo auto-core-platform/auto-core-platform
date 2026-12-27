@@ -2351,6 +2351,7 @@
           "thirdCountryService": "Tax code third-country service"
         }
       },
+      "unmappedRates": "No account for tax rate: {{rates}}",
       "copy": {
         "action": "Copy mappings from {{name}}",
         "palette": "Copy mappings"
