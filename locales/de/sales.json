@@ -283,6 +283,13 @@
       "loading": "Auftrag wird geladen…",
       "notFound": "Auftrag nicht gefunden",
       "breadcrumbFallback": "Kundenauftrag",
+      "print": {
+        "menu": "Drucken",
+        "pickList": "Kommissionierschein drucken",
+        "deliveryNote": "Lieferschein drucken",
+        "orderConfirmation": "Auftragsbestätigung drucken",
+        "failed": "Drucken fehlgeschlagen"
+      },
       "backAria": "Zurück zu den Kundenaufträgen",
       "createdOn": "Erstellt am {{date}}",
       "site": "Standort {{name}}",

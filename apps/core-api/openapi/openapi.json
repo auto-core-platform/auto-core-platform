@@ -16439,6 +16439,51 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/document/{kind}": {
+      "get": {
+        "operationId": "SalesOrderDocumentController_document",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "pick-list",
+                "delivery-note",
+                "order-confirmation"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pick list (sorted by bin), delivery note (no prices) or order confirmation of a sales order as PDF; never prints the internal notes",
+        "tags": [
+          "SalesOrderDocument"
+        ]
+      }
+    },
     "/api/credit-notes/capped-count": {
       "get": {
         "operationId": "CreditNotesController_cappedCount",
