@@ -116,6 +116,11 @@ export async function moveCustomerRecords(
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.salesOrder.updateMany({ where, data });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.salesOrder.updateMany({
+    where: { tenant_id: tenantId, bill_to_customer_id: sourceId },
+    data: { bill_to_customer_id: targetId },
+  });
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.workshopOrder.updateMany({ where, data });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.workshopOrder.updateMany({

@@ -37,7 +37,8 @@
         "draft": "Entwürfe",
         "open": "Offen",
         "overdue": "Überfällig",
-        "paid": "Bezahlt"
+        "paid": "Bezahlt",
+        "unsent": "Nicht gesendet"
       },
       "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
       "searchPlaceholder": "Nr., Kunde, Kennz., Auftr., Betrag",
@@ -231,14 +232,48 @@
         "quantity": "Menge in Position {{position}} muss größer als 0 sein",
         "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
+        "discount": "Rabatt in Position {{position}} zu hoch oder ungültig",
+        "globalDiscount": "Rabatt auf die Rechnung zu hoch oder ungültig",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
         "dateRange": "Ein Datum ist nicht möglich – Jahr prüfen",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
       },
+      "billedFor": "für {{name}}",
       "editCustomer": "Kunde bearbeiten",
       "recipientUidHint": "Ab € 10.000 brutto braucht die Rechnung die UID-Nummer der Firma."
+    },
+    "delivery": {
+      "send": "Senden",
+      "resend": "Erneut senden",
+      "sent": "Rechnung gesendet",
+      "sendFailed": "Rechnung konnte nicht gesendet werden",
+      "handedOverSaved": "Übergabe festgehalten",
+      "saveEmailFailed": "Adresse wurde nicht beim Kunden gespeichert",
+      "dialog": {
+        "title": "Rechnung {{number}} senden",
+        "email": "E-Mail",
+        "saveEmail": "Beim Kunden speichern",
+        "message": "Nachricht",
+        "attachment": "Anhang: {{name}}",
+        "handedOver": "Ausgedruckt übergeben",
+        "emailMissing": "Gültige E-Mail-Adresse eingeben",
+        "eInvoice": "Bitte als E-Rechnung senden"
+      },
+      "history": {
+        "title": "Versand",
+        "empty": "Noch nicht gesendet",
+        "loading": "Wird geladen…",
+        "loadFailed": "Versandverlauf nicht geladen",
+        "retry": "Erneut laden",
+        "sent": "Gesendet am {{date}}",
+        "handedOver": "Ausgedruckt übergeben am {{date}}",
+        "sending": "Wird gesendet seit {{date}}",
+        "unconfirmed": "Versand unbestätigt am {{date}}",
+        "to": "an {{email}}",
+        "by": "von {{name}}"
+      }
     }
   },
   "lineNumber": {
@@ -280,6 +315,13 @@
       "loading": "Auftrag wird geladen…",
       "notFound": "Auftrag nicht gefunden",
       "breadcrumbFallback": "Kundenauftrag",
+      "print": {
+        "menu": "Drucken",
+        "pickList": "Kommissionierschein drucken",
+        "deliveryNote": "Lieferschein drucken",
+        "orderConfirmation": "Auftragsbestätigung drucken",
+        "failed": "Drucken fehlgeschlagen"
+      },
       "backAria": "Zurück zu den Kundenaufträgen",
       "createdOn": "Erstellt am {{date}}",
       "site": "Standort {{name}}",
@@ -383,9 +425,26 @@
         "priceMissing": "Preis fehlt",
         "field": "{{field}}: {{reason}}",
         "saveFailed": "Speichern fehlgeschlagen"
+      },
+      "billTo": {
+        "title": "Rechnung an",
+        "self": "Kunde selbst",
+        "change": "Empfänger ändern",
+        "search": "Kunde suchen…",
+        "loading": "Lädt…",
+        "empty": "Keine Treffer",
+        "clear": "Empfänger entfernen",
+        "saved": "Empfänger gespeichert",
+        "saveException": "Mit Ausnahme speichern",
+        "blocked": "Empfänger ist gesperrt"
       }
     },
     "create": {
+      "payerBlock": {
+        "customerPays": "Kunde zahlt selbst",
+        "ownerReason": "Anderen Zahler wählen oder Ausnahme begründen",
+        "otherReason": "Anderen Zahler wählen, um zu speichern"
+      },
       "backAria": "Zurück",
       "title": "Neuer Kundenauftrag",
       "description": "Auftragsentwurf für einen Kunden anlegen.",
@@ -480,8 +539,21 @@
     }
   },
   "invoiceEditor": {
+    "discountErrors": {
+      "deduction": "Kein Rabatt auf Abzugszeilen",
+      "negative": "Nicht unter 0",
+      "percent": "Höchstens 100 %",
+      "amount": "Höchstens {{max}}"
+    },
+    "globalDiscount": {
+      "label": "Rabatt auf die Rechnung",
+      "typeAria": "Rabattart Rechnung"
+    },
     "lineItemsTable": {
       "tableAria": "Positionen",
+      "discount": "Rabatt",
+      "discountTypeAria": "Rabattart Position {{index}}",
+      "discountAria": "Rabatt Position {{index}}",
       "description": "Position / Beschreibung",
       "qty": "Menge",
       "price": "Preis (€)",

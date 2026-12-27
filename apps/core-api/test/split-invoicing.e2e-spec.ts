@@ -18,6 +18,7 @@ import {
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
+import { createOrderForNewVehicle } from './bill-to-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
@@ -55,24 +56,13 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
   async function completedOrder(
     tasks: Array<{ costBearer?: string; unitPrice: number }>,
   ) {
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenantId,
-        vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
-        make: 'VW',
-        model: 'Golf',
-        year: 2022,
-        customer_id: ordererId,
-      },
+    const order = await createOrderForNewVehicle({
+      app,
+      prisma,
+      tenantId,
+      token,
+      customerId: ordererId,
     });
-    const order = await asAdmin(api().post('/api/workshop/orders'))
-      .send({
-        customerId: ordererId,
-        vehicleId: vehicle.id,
-        odometer: 1000,
-        fuelLevel: 50,
-      })
-      .expect(201);
     const orderId = order.body.id as string;
     for (const [index, spec] of tasks.entries()) {
       const task = await asAdmin(

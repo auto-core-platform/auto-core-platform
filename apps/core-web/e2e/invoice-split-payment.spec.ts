@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -12,7 +12,7 @@ type Payment = {
   amount: string
   reference: string
 }
-type Posted = { method: 'CASH' | 'CARD'; amount: string; externalReceiptNumber: string }
+type Posted = { method: 'CASH' | 'CARD'; amount: string; externalReceiptNumber: string; idempotencyKey?: string }
 
 const invoice = {
   id: INVOICE_ID,
@@ -75,7 +75,7 @@ function settlementBody(payments: Payment[]) {
   }
 }
 
-async function openInvoice(page: Page, payments: Payment[], options: { width?: number; rejectWith?: string } = {}) {
+async function openInvoice(page: Page, payments: Payment[], options: { width?: number; rejectWith?: string; loseReply?: boolean } = {}) {
   const posted: Posted[] = []
   const json = (path: string, body: () => unknown) =>
     page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
@@ -120,8 +120,14 @@ async function openInvoice(page: Page, payments: Payment[], options: { width?: n
         })
       }
       payments.push({ method: body.method, amount: body.amount, reference: body.externalReceiptNumber })
+      // The server has booked; the reply never reaches the browser.
+      if (options.loseReply) return route.abort()
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(settlementBody(payments)) })
+    const settlement = settlementBody(payments)
+    // Like the server, the booked payment carries the key of the request that created it.
+    const key = posted.at(-1)?.idempotencyKey
+    if (key && settlement.payment) settlement.payment.idempotencyKey = key
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(settlement) })
   })
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
   await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0012' })).toBeVisible()
@@ -225,5 +231,39 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
 
     await expect(page.getByText('Enter an amount', { exact: true })).toBeVisible()
     await testInfo.attach('aut-3318-amount-reason-en-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN the network is gone at the click THEN it says so, and the payment goes out once it is back', async ({ page, context }, testInfo) => {
+    const { posted } = await openInvoice(page, [], { width: 375 })
+    await page.getByLabel('Externe Belegnr.').fill('K-1200')
+
+    await context.setOffline(true)
+    await record(page).click()
+
+    const notice = page.getByText('Keine Verbindung – die Zahlung wird gesendet, sobald das Netz zurück ist')
+    await expect(notice).toBeVisible({ timeout: 1000 })
+    await expect(page.getByRole('button', { name: 'Abbrechen' })).toBeVisible()
+    await expect.poll(() => posted).toHaveLength(0)
+    await testInfo.attach('aut-3340-offline-waiting-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+    await context.setOffline(false)
+
+    await expect(page.getByText('Abrechnung erfasst')).toBeVisible()
+    await expect(notice).toHaveCount(0)
+    await expect.poll(() => posted).toHaveLength(1)
+  })
+
+  test('WHEN the reply is lost after booking THEN the page shows the payment as booked', async ({ page }, testInfo) => {
+    const { posted } = await openInvoice(page, [], { width: 375, loseReply: true })
+    await page.getByLabel('Externe Belegnr.').fill('K-1200')
+
+    await record(page).click()
+
+    await expect(page.getByText('Zahlung ist gebucht')).toBeVisible()
+    await expect(record(page)).toHaveCount(0)
+    await expect(page.getByTestId('invoice-payment-row')).toHaveCount(1)
+    await expect.poll(() => posted).toHaveLength(1)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
+    await testInfo.attach('aut-3340-lost-reply-booked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

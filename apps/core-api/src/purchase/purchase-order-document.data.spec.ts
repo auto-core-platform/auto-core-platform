@@ -26,6 +26,9 @@ const data: PurchaseOrderDocumentData = {
     country: null,
     vatId: null,
   },
+  delivery: { name: 'Graz', street: null, zipCity: null },
+  supplierNote: null,
+  contact: null,
   lines: [
     {
       position: 1,
