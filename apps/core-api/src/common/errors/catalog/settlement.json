@@ -99,6 +99,11 @@
     "de": "In diesem Zustand der Kasse ist dieser Schritt nicht möglich.",
     "public": true
   },
+  "CASH_REGISTER_CLOSINGS_NOT_TRANSFERRED": {
+    "en": "Not every closing has reached the DSFinV-K service yet. Check the export and try again.",
+    "de": "Noch nicht alle Abschlüsse sind beim DSFinV-K-Dienst angekommen. Bitte den Export prüfen und erneut versuchen.",
+    "public": true
+  },
   "CASH_REGISTER_TSE_EXPORT_PENDING": {
     "en": "The TSE export is not ready yet. Try again in a few minutes.",
     "de": "Der TSE-Export ist noch nicht fertig. Bitte in einigen Minuten erneut versuchen.",

@@ -396,6 +396,22 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'GermanExportController.list': op(
+    'cash_register.read',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'GermanExportController.create': op(
+    'cash_register.read',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'GermanExportController.download': op(
+    'cash_register.read',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'GermanExportController.resend': op('cash_register.manage', ADMINS, 'site'),
   'CashRegisterController.downloadRegisterExport': op(
     'cash_register.read',
     ADMINS_ACCOUNTING,

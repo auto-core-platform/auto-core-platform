@@ -36,6 +36,12 @@ vi.mock('@/api/cash-registers', () => ({
   useSetCashRegisterUsers: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSetCashLimits: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+vi.mock('@/api/cash-register-exports', () => ({
+  useGermanExports: () => ({ data: { files: [], closings: [] } }),
+  useCreateGermanExport: () => ({ mutate: vi.fn(), isPending: false }),
+  useResendClosing: () => ({ mutate: vi.fn(), isPending: false }),
+  useDownloadGermanExport: () => ({ mutate: vi.fn(), isPending: false }),
+}))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole(state.role) }
@@ -177,6 +183,19 @@ describe('German register setup (AUT-4687)', () => {
     expect(button(t.setUp)).toBeNull()
     expect(button(t.decommission)).toBeNull()
     expect(button(t.taxReport.open)).toBeNull()
+    expect(button(t.taxExport.open)).not.toBeNull()
+  })
+
+  it('reminds of the one-month period only while it runs', () => {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString()
+    state.report = { data: { ...REPORT, units: [], registers: [{ ...REPORT.registers[0], acquiredAt: yesterday, endedAt: null }] } }
+    show()
+    expect(screen.getByRole('status')).toHaveTextContent(t.taxReport.reminder.replace('{{date}}', '').trim())
+    cleanup()
+
+    state.report = { data: { ...REPORT, units: [], registers: [{ ...REPORT.registers[0], acquiredAt: '2020-01-01T10:00:00.000Z', endedAt: null }] } }
+    show()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('shows the data for the notification to the tax office', () => {

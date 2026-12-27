@@ -1714,6 +1714,27 @@
       "serverConfirmedReason": "Downloads a file the server builds from the signing provider; there is nothing to show before it arrives."
     },
     {
+      "operationId": "settings.cashRegister.auditExport.create",
+      "owningHook": "useCreateGermanExport",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The signing and export services build the files; only the server knows their state."
+    },
+    {
+      "operationId": "settings.cashRegister.auditExport.resend",
+      "owningHook": "useResendClosing",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server sends the closing again and reports what the export service said."
+    },
+    {
+      "operationId": "settings.cashRegister.auditExport.download",
+      "owningHook": "useDownloadGermanExport",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Downloads an archived file; there is nothing to show before it arrives."
+    },
+    {
       "operationId": "settings.cashRegister.receiptPrinted",
       "owningHook": "useMarkReceiptPrinted",
       "sourceFile": "api/cash-registers.ts",

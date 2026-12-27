@@ -46646,6 +46646,155 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-register-exports": {
+      "get": {
+        "operationId": "GermanExportController_list",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: export files and untransferred closings of a site (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      },
+      "post": {
+        "operationId": "GermanExportController_create",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GermanExportPeriodDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: create the DSFinV-K file and the TSE export of a period (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-register-exports/{fileId}/download": {
+      "get": {
+        "operationId": "GermanExportController_download",
+        "parameters": [
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: download an archived file (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-register-exports/closings/{closingId}/resend": {
+      "post": {
+        "operationId": "GermanExportController_resend",
+        "parameters": [
+          {
+            "name": "closingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: send a refused closing to the DSFinV-K service again (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "SearchController_search",
@@ -115838,6 +115987,151 @@
           "idempotencyKey",
           "kind",
           "reason"
+        ]
+      },
+      "GermanClosingTransferDto": {
+        "type": "object",
+        "properties": {
+          "closingId": {
+            "type": "string"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "businessDay": {
+            "type": "string",
+            "example": "2027-01-31"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "ERROR"
+            ]
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "ERROR: the reason of the provider. Else NOT_CONFIGURED or UNAVAILABLE after a failed attempt."
+          }
+        },
+        "required": [
+          "closingId",
+          "registerName",
+          "number",
+          "businessDay",
+          "state",
+          "error"
+        ]
+      },
+      "GermanArchiveDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TSE",
+              "DSFINVK"
+            ]
+          },
+          "month": {
+            "type": "string",
+            "nullable": true,
+            "description": "\"YYYY-MM\" monthly, \"FINAL\" before the TSS ended, else null."
+          },
+          "from": {
+            "type": "string",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_CONFIGURED",
+              "UNAVAILABLE",
+              "REJECTED",
+              "EXPORT_FAILED",
+              "CLOSINGS_NOT_TRANSFERRED"
+            ]
+          },
+          "checksum": {
+            "type": "string",
+            "nullable": true,
+            "description": "SHA-256"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "month",
+          "from",
+          "to",
+          "state",
+          "failure",
+          "checksum",
+          "createdAt"
+        ]
+      },
+      "GermanExportOverviewDto": {
+        "type": "object",
+        "properties": {
+          "closings": {
+            "description": "Closings of the site that are not COMPLETED yet.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanClosingTransferDto"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanArchiveDto"
+            }
+          }
+        },
+        "required": [
+          "closings",
+          "files"
+        ]
+      },
+      "GermanExportPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2027-01-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2027-01-31"
+          }
+        },
+        "required": [
+          "from",
+          "to"
         ]
       },
       "SearchResultDto": {

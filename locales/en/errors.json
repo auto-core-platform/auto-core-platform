@@ -200,6 +200,7 @@
     "CASH_PAYOUT_REGISTER_REQUIRED": "Choose the register.",
     "CASH_PRIVATE_NOT_ALLOWED": "This company has no private owner.",
     "CASH_REFUND_REASON_REQUIRED": "Paid back another way than it was paid: give a reason.",
+    "CASH_REGISTER_CLOSINGS_NOT_TRANSFERRED": "Not every closing has reached the DSFinV-K service yet. Check the export and try again.",
     "CASH_REGISTER_NAME_TAKEN": "This site already has a register with that name.",
     "CASH_REGISTER_NOT_AVAILABLE": "A register needs an active site whose fiscal mode makes ACP the cash register.",
     "CASH_REGISTER_NOT_CLOSED": "Close the day of this register first.",

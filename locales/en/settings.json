@@ -4264,7 +4264,41 @@
       "ended": "Ended",
       "registers": "Registers ({{count}})",
       "registerKind": "Type: ACP software register",
-      "noTse": "No TSE set up yet."
+      "noTse": "No TSE set up yet.",
+      "reportBy": "Report by",
+      "reminder": "Tax office report due by {{date}}"
+    },
+    "taxExport": {
+      "open": "Audit export",
+      "title": "DSFinV-K and TSE export",
+      "hintLabel": "About the audit export",
+      "info": "Hand both files to the auditor. DSFinV-K covers all sites of the company. A TSE export can briefly block signing, so best run it after the daily closing. ACP archives both files every month.",
+      "create": "Create files",
+      "download": "Download",
+      "empty": "No files yet.",
+      "preparing": "Being prepared …",
+      "month": "Month {{month}}",
+      "final": "Before TSE end",
+      "kind": {
+        "TSE": "TSE export",
+        "DSFINVK": "DSFinV-K"
+      },
+      "failure": {
+        "NOT_CONFIGURED": "Access not set up",
+        "UNAVAILABLE": "Service not reachable",
+        "REJECTED": "Refused by the provider",
+        "EXPORT_FAILED": "Creation failed",
+        "CLOSINGS_NOT_TRANSFERRED": "Closings not transferred yet"
+      },
+      "refused": "Closing {{number}}, {{register}}, {{date}} refused: {{reason}}",
+      "resend": "Send again",
+      "stuck_one": "{{count}} closing not transferred yet, will retry.",
+      "stuck_other": "{{count}} closings not transferred yet, will retry.",
+      "archiveFailed": "{{kind}} archive failed: {{reason}}",
+      "loadFailed": "Could not load the export",
+      "createFailed": "Could not create the export",
+      "resendFailed": "Sending failed",
+      "downloadFailed": "Download failed"
     }
   },
   "purchaseContractText": {

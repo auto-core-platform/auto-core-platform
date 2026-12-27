@@ -21,6 +21,7 @@ import { toCashRegisterDto } from '../cash-register.mapper.js';
 import { CashRegisterService } from '../cash-register.service.js';
 import type { CashRegisterDto } from '../dto/cash-register.dto.js';
 import { tseRef } from '../payment/register-tse.js';
+import { GermanArchiveService } from './export/german-archive.service.js';
 import {
   GERMAN_SETUP_ERROR_CODES,
   toGermanSetupError,
@@ -39,6 +40,7 @@ export class GermanRegisterService {
     private readonly registers: CashRegisterService,
     private readonly sites: CashRegisterSiteService,
     private readonly units: GermanTseUnitService,
+    private readonly archives: GermanArchiveService,
     @Inject(GERMAN_TSE_PROVIDER)
     private readonly tse: GermanTseProvider,
   ) {}
@@ -234,12 +236,21 @@ export class GermanRegisterService {
   ): Promise<void> {
     const ref = tseRef(register);
     const { adminPin } = await this.units.secrets(unit);
+    // AUT-4495: a TSS ends only with every closing transferred and both files archived.
+    const ending = (await this.units.find(register))!;
+    if (ending.retiring_at) {
+      await this.archives.archiveBeforeEnd(register, ending);
+    }
     await this.tse.deregisterClient(ref, adminPin);
     // Read again: taking the register out of use may just have set it.
     const current = (await this.units.find(register))!;
     if (!current.retiring_at) return;
     // Signature unit last, after its export was stored.
     await this.units.storeExport(ref, current);
+    await this.archives.keepFinalTseExport(
+      register,
+      (await this.units.find(register))!,
+    );
     await this.tse.disableUnit(ref, adminPin);
     await this.prisma.germanTseUnit.updateMany({
       where: { id: current.id, tenant_id: current.tenant_id },
