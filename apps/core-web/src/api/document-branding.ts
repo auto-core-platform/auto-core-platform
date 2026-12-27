@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { fetchWithAuth } from "./client";
 import { throwHttpError } from "@/lib/error-utils";
 
@@ -114,6 +119,18 @@ export function useDocumentBrandProfile(legalEntityId: string | null) {
   });
 }
 
+/** A stored, confirmed or discarded theme also changes the answer of the footer check. */
+function storeProfile(
+  queryClient: QueryClient,
+  legalEntityId: string,
+  profile: DocumentBrandProfile,
+) {
+  queryClient.setQueryData(documentBrandingKeys.profile(legalEntityId), profile);
+  return queryClient.invalidateQueries({
+    queryKey: documentBrandingKeys.footerStatuses(legalEntityId),
+  });
+}
+
 /**
  * Whether the printed or drafted footer still holds seller values the legal entity has replaced.
  * `sellerVersion` changes with the entity's footer values, so an address change asks again.
@@ -151,10 +168,7 @@ export function useUpdateDocumentBrandFooter(legalEntityId: string) {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: async (profile) => {
-      queryClient.setQueryData(documentBrandingKeys.profile(legalEntityId), profile);
-      await queryClient.invalidateQueries({
-        queryKey: documentBrandingKeys.footerStatuses(legalEntityId),
-      });
+      await storeProfile(queryClient, legalEntityId, profile);
     },
   });
 }
@@ -185,13 +199,7 @@ export function useSaveDocumentBrandDraft() {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: (profile, payload) => {
-      queryClient.setQueryData(
-        documentBrandingKeys.profile(payload.legalEntityId),
-        profile,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: documentBrandingKeys.footerStatuses(payload.legalEntityId),
-      });
+      void storeProfile(queryClient, payload.legalEntityId, profile);
     },
   });
 }
@@ -221,13 +229,7 @@ export function useConfirmDocumentBranding(action: "confirm" | "reset") {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: (profile, payload) => {
-      queryClient.setQueryData(
-        documentBrandingKeys.profile(payload.legalEntityId),
-        profile,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: documentBrandingKeys.footerStatuses(payload.legalEntityId),
-      });
+      void storeProfile(queryClient, payload.legalEntityId, profile);
     },
   });
 }
@@ -256,13 +258,7 @@ function useDeleteDocumentBrandDraftResource(
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: (profile, payload) => {
-      queryClient.setQueryData(
-        documentBrandingKeys.profile(payload.legalEntityId),
-        profile,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: documentBrandingKeys.footerStatuses(payload.legalEntityId),
-      });
+      void storeProfile(queryClient, payload.legalEntityId, profile);
     },
   });
 }
@@ -389,13 +385,7 @@ export function useAttachDocumentBrandDraftSource() {
       return response.json() as Promise<DocumentBrandProfile>;
     },
     onSuccess: (profile, payload) => {
-      queryClient.setQueryData(
-        documentBrandingKeys.profile(payload.legalEntityId),
-        profile,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: documentBrandingKeys.footerStatuses(payload.legalEntityId),
-      });
+      void storeProfile(queryClient, payload.legalEntityId, profile);
     },
   });
 }
