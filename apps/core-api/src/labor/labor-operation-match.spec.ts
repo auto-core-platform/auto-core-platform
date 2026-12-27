@@ -44,6 +44,24 @@ describe('matchLaborOperations (AUT-3452)', () => {
     expect(ids('bremsscheibem')).toEqual(['rear']);
   });
 
+  it.each([
+    ['vrone', 'first letters swapped'],
+    ['vonre', 'middle letters swapped'],
+    ['vorme', 'letter replaced'],
+    ['orne', 'letter missing'],
+  ])('still finds "%s" (%s)', (query) => {
+    expect(ids(query)).toEqual(['br900']);
+  });
+
+  it('forgives a swap of the middle letters of a four-letter word', () => {
+    const matches = matchLaborOperations(
+      [{ id: 'belt', code: 'A-1', description: 'Gurt prüfen' }],
+      'grut',
+    );
+
+    expect(matches.map((match) => match.id)).toEqual(['belt']);
+  });
+
   it('requires every word', () => {
     expect(ids('bremsbeläge hinten')).toEqual([]);
   });
