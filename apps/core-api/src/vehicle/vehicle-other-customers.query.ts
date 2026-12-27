@@ -40,6 +40,40 @@ function isCurrentParty(party: PartyRow, today: string): boolean {
   );
 }
 
+/** Customer ids on the documents of the vehicle, with the site scope of the history lists. */
+async function documentCustomerIds(
+  prisma: PrismaService,
+  scope: VehicleOtherCustomerScope,
+): Promise<string[]> {
+  const byVehicle = {
+    tenant_id: scope.tenantId,
+    vehicle_id: scope.vehicleId,
+  };
+  const customerOnly = {
+    select: { customer_id: true },
+    distinct: ['customer_id' as const],
+  };
+  const documents = await Promise.all([
+    prisma.workshopOrder.findMany({
+      where: { ...byVehicle, site_id: { in: scope.authorizedSiteIds } },
+      ...customerOnly,
+    }),
+    prisma.salesOrder.findMany({
+      where: { ...byVehicle, site_id: { in: scope.authorizedSiteIds } },
+      ...customerOnly,
+    }),
+    prisma.invoice.findMany({
+      where: { ...byVehicle, ...scope.invoiceSiteWhere },
+      ...customerOnly,
+    }),
+    prisma.legacyDocument.findMany({ where: byVehicle, ...customerOnly }),
+  ]);
+  const ids = new Set(documents.flat().map((row) => row.customer_id));
+  return [...ids].filter(
+    (id): id is string => id !== null && id !== scope.holderId,
+  );
+}
+
 /**
  * AUT-3638: customers other than the holder who appear on documents of this vehicle, so the record can name them
  * and mark previous owners. Covers the whole history, not only the loaded page.
@@ -48,29 +82,17 @@ export async function loadVehicleOtherCustomers(
   prisma: PrismaService,
   scope: VehicleOtherCustomerScope,
 ) {
-  const byVehicle = {
-    tenant_id: scope.tenantId,
-    vehicle_id: scope.vehicleId,
-  };
-  const atSites = { ...byVehicle, site_id: { in: scope.authorizedSiteIds } };
+  const ids = await documentCustomerIds(prisma, scope);
+  if (ids.length === 0) return [];
   const customers = await prisma.customer.findMany({
-    where: {
-      tenant_id: scope.tenantId,
-      ...(scope.holderId ? { id: { not: scope.holderId } } : {}),
-      OR: [
-        { workshop_orders: { some: atSites } },
-        { sales_orders: { some: atSites } },
-        { invoices: { some: { ...byVehicle, ...scope.invoiceSiteWhere } } },
-        { legacyDocumentsAsCustomer: { some: byVehicle } },
-      ],
-    },
+    where: { tenant_id: scope.tenantId, id: { in: ids } },
     select: {
       id: true,
       first_name: true,
       last_name: true,
       company_name: true,
       vehicle_parties: {
-        where: byVehicle,
+        where: { tenant_id: scope.tenantId, vehicle_id: scope.vehicleId },
         select: { role: true, valid_from: true, valid_to: true },
       },
     },

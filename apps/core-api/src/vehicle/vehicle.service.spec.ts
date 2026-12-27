@@ -39,7 +39,8 @@ describe('VehicleService', () => {
       count: jest.Mock;
     };
     salesOrder: { findMany: jest.Mock };
-    invoice: { count: jest.Mock };
+    invoice: { count: jest.Mock; findMany: jest.Mock };
+    legacyDocument: { findMany: jest.Mock };
     pickerlContactLog: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -72,7 +73,11 @@ describe('VehicleService', () => {
         count: jest.fn().mockResolvedValue(0),
       },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      invoice: { count: jest.fn().mockResolvedValue(0) },
+      invoice: {
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
       pickerlContactLog: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(),
     };

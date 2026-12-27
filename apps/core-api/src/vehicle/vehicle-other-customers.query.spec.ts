@@ -22,13 +22,24 @@ describe('loadVehicleOtherCustomers', () => {
     vehicle_parties,
   });
 
-  async function load(rows: unknown[], holderId: string | null = 'kombi') {
-    const findMany = jest.fn().mockResolvedValue(rows);
+  async function load(
+    rows: { id: string }[],
+    holderId: string | null = 'kombi',
+  ) {
+    const documents = (ids: (string | null)[]) =>
+      jest.fn().mockResolvedValue(ids.map((customer_id) => ({ customer_id })));
+    const prisma = {
+      workshopOrder: { findMany: documents(rows.map((entry) => entry.id)) },
+      salesOrder: { findMany: documents(['kombi', null]) },
+      invoice: { findMany: documents(rows.map((entry) => entry.id)) },
+      legacyDocument: { findMany: documents([]) },
+      customer: { findMany: jest.fn().mockResolvedValue(rows) },
+    };
     const result = await loadVehicleOtherCustomers(
-      { customer: { findMany } } as unknown as PrismaService,
+      prisma as unknown as PrismaService,
       { ...scope, holderId },
     );
-    return { result, where: findMany.mock.calls[0][0].where };
+    return { result, prisma };
   }
 
   it('flags an ended owner as previous owner, also on the day of the hand-over', async () => {
@@ -87,24 +98,42 @@ describe('loadVehicleOtherCustomers', () => {
     ]);
   });
 
-  it('leaves the holder out and reads only the tenant, this vehicle and the authorized sites', async () => {
-    const { where } = await load([]);
+  it('asks once per customer and leaves the holder and empty ids out', async () => {
+    const { prisma } = await load([row('huber', [])]);
 
-    expect(where.tenant_id).toBe('tenant-1');
-    expect(where.id).toEqual({ not: 'kombi' });
-    const atSites = {
+    expect(prisma.customer.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: 'tenant-1',
-      vehicle_id: 'vehicle-1',
-      site_id: { in: ['site-1'] },
-    };
-    expect(where.OR[0]).toEqual({ workshop_orders: { some: atSites } });
-    expect(where.OR[1]).toEqual({ sales_orders: { some: atSites } });
-    expect(where.OR[2]).toEqual({ invoices: { some: atSites } });
+      id: { in: ['huber'] },
+    });
+  });
+
+  it('reads documents only of the tenant, this vehicle and the authorized sites', async () => {
+    const { prisma } = await load([]);
+
+    const byVehicle = { tenant_id: 'tenant-1', vehicle_id: 'vehicle-1' };
+    const atSites = { ...byVehicle, site_id: { in: ['site-1'] } };
+    expect(prisma.workshopOrder.findMany.mock.calls[0][0].where).toEqual(
+      atSites,
+    );
+    expect(prisma.salesOrder.findMany.mock.calls[0][0].where).toEqual(atSites);
+    expect(prisma.invoice.findMany.mock.calls[0][0].where).toEqual(atSites);
+    expect(prisma.legacyDocument.findMany.mock.calls[0][0].where).toEqual(
+      byVehicle,
+    );
+  });
+
+  it('does not look up customers when only the holder is on documents', async () => {
+    const { result, prisma } = await load([]);
+
+    expect(result).toEqual([]);
+    expect(prisma.customer.findMany).not.toHaveBeenCalled();
   });
 
   it('lists every document customer of a vehicle without a holder', async () => {
-    const { where } = await load([], null);
+    const { prisma } = await load([], null);
 
-    expect(where.id).toBeUndefined();
+    expect(prisma.customer.findMany.mock.calls[0][0].where.id).toEqual({
+      in: ['kombi'],
+    });
   });
 });
