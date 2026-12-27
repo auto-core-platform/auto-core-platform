@@ -11,8 +11,6 @@ export function formatMissingField(field: string, countryIso: 'AT' | 'DE', t: TF
         : t('legalEntities.seller.missing.vatIdDe')
     case 'payment_terms_days':
       return t('legalEntities.seller.missing.paymentTermsDays')
-    case 'payment_terms_text':
-      return t('legalEntities.seller.missing.paymentTermsText')
     case 'address_street':
       return t('legalEntities.seller.missing.addressStreet')
     case 'address_zip':

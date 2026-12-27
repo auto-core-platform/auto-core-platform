@@ -2198,7 +2198,6 @@
         "vatIdAt": "UID (VAT ID)",
         "vatIdDe": "VAT ID",
         "paymentTermsDays": "Payment terms (days)",
-        "paymentTermsText": "Payment terms text",
         "addressStreet": "Street address",
         "addressZip": "Postal code",
         "addressCity": "City"
@@ -2247,7 +2246,16 @@
         "refused": "Not possible with cash-basis taxation. Mode not saved.",
         "hintLabel": "About VAT taxation",
         "info": "A payment at the ACP register is recorded without VAT. This only fits a company taxed on agreed payments. A company taxed on payments received (§ 20 UStG) cannot use ACP as its register yet. In the mode “ACP with TSE”, ACP does not take cash or card payments yet."
-      }
+      },
+      "paymentText": {
+        "infoAria": "Show payment text info",
+        "info": "Empty: standard text in the document language. In your own text, {days} stands for the payment term.",
+        "standard_one": "Payable within {{count}} day without deduction.",
+        "standard_other": "Payable within {{count}} days without deduction.",
+        "standardImmediate": "Payable immediately without deduction.",
+        "conflict": "Text says {{named}} days, payment term is {{term}}."
+      },
+      "oneTaxIdentifier": "One of the two is enough."
     },
     "profile": {
       "title": "Accounting profile",

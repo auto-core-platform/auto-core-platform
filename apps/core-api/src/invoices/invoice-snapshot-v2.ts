@@ -38,6 +38,11 @@ import {
 } from '../sales/helpers/invoice-number.helpers.js';
 import { CORE_VAT_LINE_KINDS } from './core-lines.js';
 import type { NovaDetails } from './invoice-nova.js';
+import {
+  fillPaymentTermsDays,
+  IMMEDIATE_PAYMENT_TERMS_TEXT,
+  standardPaymentTermsText,
+} from './invoice-payment-terms-text.js';
 
 export const INVOICE_PAYMENT_TERMS_MISSING_CODE =
   'INVOICE_PAYMENT_TERMS_MISSING';
@@ -48,11 +53,6 @@ export function paysImmediately(
 ): boolean {
   return customer?.payment_mode === 'IMMEDIATE';
 }
-
-const IMMEDIATE_PAYMENT_TERMS_TEXT: Record<DisplayLanguage, string> = {
-  de: 'Zahlbar sofort ohne Abzug.',
-  en: 'Payable immediately without deduction.',
-};
 
 export function resolveInvoicePaymentTermsDays(
   customer: Pick<Customer, 'payment_terms_days'> &
@@ -82,15 +82,19 @@ export function resolveInvoicePaymentTermsText(
   customer: Pick<Customer, 'payment_terms_text'> &
     Partial<Pick<Customer, 'payment_mode'>>,
   seller: { payment_terms_text?: string | null },
+  days: number,
   documentLocale: DisplayLanguage = DEFAULT_DISPLAY_LANGUAGE,
 ): string {
   const customerText = customer.payment_terms_text?.trim();
-  if (customerText) return customerText;
+  if (customerText) return fillPaymentTermsDays(customerText, days);
   // The company text usually names a payment period, which "sofort" does not have.
   if (paysImmediately(customer)) {
     return IMMEDIATE_PAYMENT_TERMS_TEXT[documentLocale];
   }
-  return seller.payment_terms_text ?? '';
+  const sellerText = seller.payment_terms_text?.trim();
+  return sellerText
+    ? fillPaymentTermsDays(sellerText, days)
+    : standardPaymentTermsText(days, documentLocale);
 }
 
 export const INVOICE_SNAPSHOT_SCHEMA_VERSION = 2;
@@ -1015,6 +1019,7 @@ export function buildInvoiceSnapshotV2(
       text: resolveInvoicePaymentTermsText(
         invoice.customer,
         seller,
+        paymentDays,
         documentLocale,
       ),
     },
