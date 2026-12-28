@@ -44,6 +44,7 @@ import {
   WORKSHOP_ORDER_BLOCKER_SELECT,
   findBlockerSortedOrderIds,
 } from './workshop-order-blocker-sort.js';
+import { withMissingPartLineIds } from './workshop-missing-parts.js';
 import {
   resolveWorkshopDayWindow,
   workshopDayWhere,
@@ -103,6 +104,7 @@ export function mapWorkshopOrderListRow(
     safety_defects?: OpenSafetyDefectRow[];
     check_in?: WorkshopOrderBlockerInput['check_in'];
     warranty_approval_requests?: Parameters<typeof hasExpiredApproval>[1];
+    missingPartLineIds?: ReadonlySet<string>;
   },
 ) {
   const {
@@ -111,6 +113,7 @@ export function mapWorkshopOrderListRow(
     safety_defects: safetyDefects,
     check_in: _checkIn,
     warranty_approval_requests: approvals,
+    missingPartLineIds,
     ...rest
   } = order;
   return {
@@ -127,9 +130,10 @@ export function mapWorkshopOrderListRow(
     blocker:
       _checkIn === undefined
         ? undefined
-        : deriveWorkshopOrderBlocker(
-            order as unknown as WorkshopOrderBlockerInput,
-          ),
+        : deriveWorkshopOrderBlocker({
+            ...(order as unknown as WorkshopOrderBlockerInput),
+            missingPartLineIds,
+          }),
   };
 }
 
@@ -732,10 +736,14 @@ export async function executeFindAllWorkshopOrders(
     }),
   ]);
 
+  const rows = await withMissingPartLineIds(
+    prisma,
+    tenantId,
+    siteId,
+    data as WorkshopOrderWithRelations[],
+  );
   return {
-    data: data.map((order) =>
-      mapWorkshopOrderListRow(order as WorkshopOrderWithRelations),
-    ),
+    data: rows.map((order) => mapWorkshopOrderListRow(order)),
     meta: {
       total,
       page,

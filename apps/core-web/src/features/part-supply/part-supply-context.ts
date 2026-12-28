@@ -9,6 +9,8 @@ export type SupplyLine = Omit<PartSupplyLine, 'orders'> & { orders: SupplyOrder[
 
 export interface PartSupplyState {
   lines: ReadonlyMap<string, SupplyLine>
+  /** Open part lines the site cannot cover (AUT-4742); null while unknown (loading, failed, outdated). */
+  missingLineIds: ReadonlySet<string> | null
   isError: boolean
   retry: () => void
 }

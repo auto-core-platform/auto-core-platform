@@ -222,6 +222,7 @@ describe('Part supply on work orders and sales orders (AUT-3297, e2e)', () => {
           ],
         },
       ],
+      missingLineIds: [workshopLineId],
     });
   });
 

@@ -191,6 +191,7 @@ describe('PartSupplyService', () => {
           ],
         },
       ],
+      missingLineIds: [],
     });
   });
 
@@ -203,6 +204,7 @@ describe('PartSupplyService', () => {
 
     await expect(service.forWorkshopOrder('wo-1', NOW)).resolves.toEqual({
       lines: [],
+      missingLineIds: [],
     });
   });
 
@@ -218,7 +220,21 @@ describe('PartSupplyService', () => {
 
       await expect(service.forSalesOrder('so-1', NOW)).resolves.toEqual({
         lines: [],
+        missingLineIds: [],
       });
     },
   );
+
+  it('names a requested part as missing', async () => {
+    const workshop = workshopOrder({});
+    Object.assign(workshop.tasks[0].line_items[0], {
+      type: 'PART',
+      part_execution_status: 'REQUESTED',
+    });
+    const { service } = setup({ workshop });
+
+    await expect(service.forWorkshopOrder('wo-1', NOW)).resolves.toMatchObject({
+      missingLineIds: ['line-1'],
+    });
+  });
 });
