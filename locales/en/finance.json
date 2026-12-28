@@ -1847,9 +1847,12 @@
         "nameTooLong": "Name must be at most {{max}} characters",
         "accountNumberTooLong": "Account number must be at most {{max}} characters"
       },
-      "duplicateHint": "Vendor “{{name}}” already exists (creditor number {{accountNumber}}):",
-      "duplicateHintNoAccount": "Vendor “{{name}}” already exists:",
+      "duplicateHint": "Similar: {{name}} (creditor number {{accountNumber}}),",
+      "duplicateHintNoAccount": "Similar: {{name}},",
       "duplicateMatchName": "same name",
+      "duplicateMatchSimilarName": "similar name",
+      "duplicateMatchVatId": "same VAT ID",
+      "duplicateMatchIban": "same IBAN",
       "duplicateMatchEmail": "same email",
       "openExisting": "Open"
     }

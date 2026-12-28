@@ -1837,6 +1837,25 @@ describe('workshop-intake.helpers', () => {
         );
       });
 
+      it('lets a short VIN pass for a vehicle built before 1981 (AUT-3647)', async () => {
+        const { prisma } = build(golf);
+        const error = await executeRegisterIntake(
+          prisma,
+          'tenant-1',
+          intake({ vin: '8113456', year: 1968 }),
+        ).catch((e: unknown) => e);
+
+        // Past the VIN check: the intake reaches the existing-vehicle lookup.
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'VEHICLE_ALREADY_EXISTS',
+        });
+        expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenant_id: 'tenant-1', vin: '8113456' },
+          }),
+        );
+      });
+
       it.each(['VWZZZ1234567890', 'VWZZZ1234567890I1'])(
         'rejects the invalid VIN %s with VEHICLE_VIN_INVALID and writes nothing',
         async (vin) => {

@@ -182,6 +182,12 @@
       "invoicesLoadFailed": "Could not load more invoices.",
       "ordersLoadFailed": "Could not load more orders."
     },
+    "fetchData": "Fetch vehicle data",
+    "fetchDataTitle": "Fetch vehicle data?",
+    "fetchDataText": "Make, model, year and engine data are replaced by the provider data.",
+    "fetchDataConfirm": "Fetch",
+    "fetchDataDone": "Vehicle data fetched",
+    "fetchDataFailed": "Fetch failed",
     "dates": {
       "scheduled": "Appointment {{date}}",
       "created": "Created {{date}}"
@@ -355,6 +361,7 @@
     "windowDays": "{{count}} days",
     "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
+    "emptyFollowUpDue": "No follow-up due.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
     "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
@@ -430,6 +437,8 @@
     "vin": "VIN",
     "openExisting": "Open vehicle",
     "vinLength": "The VIN must have 17 characters.",
+    "vinLengthShort": "The VIN needs 5 to 17 characters.",
+    "vinShort": "Short chassis number, please check",
     "vinCharset": "VIN contains disallowed letters (I, O, Q).",
     "vinCount": "{{count}}/{{max}} characters",
     "engineCode": "Engine code",
@@ -786,6 +795,7 @@
     },
     "filter": {
       "ACTIVE": "Open and in progress",
+      "FOLLOW_UP_DUE": "Follow-up due",
       "OPEN": "Open",
       "IN_PROGRESS": "In progress",
       "DONE": "Done",
@@ -873,6 +883,25 @@
       "failed": "Could not delete"
     }
     },
+  "scan": {
+    "upload": "Photograph or upload registration",
+    "reading": "Reading…",
+    "input": "Registration certificate files",
+    "sides": "Front and back can be picked together",
+    "sidesLabel": "About the upload",
+    "failed": "Upload failed",
+    "unreadable": "Not readable. Please type it in.",
+    "tooManyFiles": "At most 2 files",
+    "resultTitle": "Recognised, please check",
+    "kept": "Your entry stays",
+    "unsaved": "Not saved",
+    "uncertain": "Uncertain",
+    "holder": "Holder"
+  },
+  "vinSuggestion": {
+    "text": "Suggested from VIN: {{value}}",
+    "apply": "Use"
+  },
   "technical": {
     "title": "Technical data",
     "vehicleType": "Vehicle type",

@@ -20,10 +20,21 @@ import {
   VEHICLE_IDENTITY_RESET,
   createIdentityInputFingerprint,
   normalizeVehicleIdentityValue,
+  normalizeVehicleVin,
   stripVehicleIdentityResolutionState,
 } from './vehicle-identity.util.js';
+import { isValidVinFormat } from '../import/vin.validation.js';
 
 const MAX_IDENTITY_TRANSACTION_ATTEMPTS = 2;
+
+/** AUT-3647: data providers only know 17-character VINs, not the short chassis numbers of old vehicles. */
+function assertProviderVin(vin: string | null): void {
+  if (normalizeVehicleVin(vin)?.length !== 17) {
+    throw new BadRequestException(
+      'Identity resolution needs a 17-character VIN',
+    );
+  }
+}
 
 @Injectable()
 export class VehicleIdentityService {
@@ -33,6 +44,22 @@ export class VehicleIdentityService {
     @Inject(VEHICLE_IDENTITY_PROVIDER)
     private readonly provider: VehicleIdentityProvider,
   ) {}
+
+  /** Make and year for a VIN that has no vehicle yet. Writes nothing. */
+  async lookupByVin(rawVin: string | undefined) {
+    const available = this.provider.isAvailable();
+    const vin = normalizeVehicleVin(rawVin);
+    if (!available || !vin || !isValidVinFormat(vin)) {
+      return { available, suggestion: null };
+    }
+    try {
+      const { make, year } = await this.provider.resolve({ vin, plate: null });
+      return { available, suggestion: { make, year: year ?? null } };
+    } catch {
+      // A suggestion is optional: the user types the fields as before.
+      return { available, suggestion: null };
+    }
+  }
 
   async resolveIdentity(vehicleId: string) {
     const tenantId = await this.tenantContext.getTenantId();
@@ -58,6 +85,8 @@ export class VehicleIdentityService {
         'Vehicle VIN is required for identity resolution',
       );
     }
+
+    assertProviderVin(originalVin);
 
     const originalPlate = vehicle.plate;
     const previousResolutionGeneration =

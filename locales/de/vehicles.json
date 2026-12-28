@@ -182,6 +182,12 @@
       "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
       "ordersLoadFailed": "Weitere Aufträge konnten nicht geladen werden."
     },
+    "fetchData": "Fahrzeugdaten abrufen",
+    "fetchDataTitle": "Fahrzeugdaten abrufen?",
+    "fetchDataText": "Marke, Modell, Baujahr und Motordaten werden durch die Anbieterdaten ersetzt.",
+    "fetchDataConfirm": "Abrufen",
+    "fetchDataDone": "Fahrzeugdaten abgerufen",
+    "fetchDataFailed": "Abruf fehlgeschlagen",
     "dates": {
       "scheduled": "Termin {{date}}",
       "created": "Angelegt {{date}}"
@@ -355,6 +361,7 @@
     "windowDays": "{{count}} Tage",
     "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
+    "emptyFollowUpDue": "Keine Wiedervorlage fällig.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
     "searchPlaceholder": "Fahrzeug, FIN, Kunde, Telefon",
     "columns": {
@@ -430,6 +437,8 @@
     "vin": "FIN",
     "openExisting": "Fahrzeug öffnen",
     "vinLength": "Die FIN muss 17 Zeichen haben.",
+    "vinLengthShort": "Die FIN braucht 5 bis 17 Zeichen.",
+    "vinShort": "Kurze Fahrgestellnummer, bitte prüfen",
     "vinCharset": "FIN enthält unerlaubte Buchstaben (I, O, Q).",
     "vinCount": "{{count}}/{{max}} Zeichen",
     "engineCode": "Motorcode",
@@ -786,6 +795,7 @@
     },
     "filter": {
       "ACTIVE": "Offen und in Bearbeitung",
+      "FOLLOW_UP_DUE": "Wiedervorlage fällig",
       "OPEN": "Offen",
       "IN_PROGRESS": "In Bearbeitung",
       "DONE": "Erledigt",
@@ -873,6 +883,25 @@
       "failed": "Löschen fehlgeschlagen"
     }
     },
+  "scan": {
+    "upload": "Zulassungsschein fotografieren oder hochladen",
+    "reading": "Wird gelesen…",
+    "input": "Zulassungsschein-Dateien",
+    "sides": "Vorder- und Rückseite zusammen wählbar",
+    "sidesLabel": "Info zum Upload",
+    "failed": "Upload fehlgeschlagen",
+    "unreadable": "Nicht lesbar. Bitte von Hand eintragen.",
+    "tooManyFiles": "Höchstens 2 Dateien",
+    "resultTitle": "Erkannt, bitte prüfen",
+    "kept": "Ihre Eingabe bleibt",
+    "unsaved": "Wird nicht gespeichert",
+    "uncertain": "Unsicher",
+    "holder": "Halter"
+  },
+  "vinSuggestion": {
+    "text": "Vorschlag laut FIN: {{value}}",
+    "apply": "Übernehmen"
+  },
   "technical": {
     "title": "Technische Daten",
     "vehicleType": "Fahrzeugart",

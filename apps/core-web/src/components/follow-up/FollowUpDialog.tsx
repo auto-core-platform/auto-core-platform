@@ -17,6 +17,7 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { isBeforeDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateTime, formatDateUtcMedium } from '@/lib/format'
+import { FollowUpDayQuickPicks } from './FollowUpDayQuickPicks'
 import { FollowUpHistory } from './FollowUpHistory'
 import { useFollowUpLabels } from './follow-up-labels'
 import { Textarea } from '@/components/ui/textarea'
@@ -110,6 +111,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
           </div>
           <div className="space-y-2">
             <Label htmlFor="follow-up-on">{t('vehicles:followUp.followUpOn')}</Label>
+            <FollowUpDayQuickPicks value={followUpOn} onChange={setFollowUpOn} />
             <DateField
               id="follow-up-on"
               minDate={today}

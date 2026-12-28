@@ -64,6 +64,7 @@ export const vehicleKeys = {
   cappedCount: (filters: CursorListQueryParams) =>
     [...vehicleKeys.all, 'capped-count', filters] as const,
   detail: (id: string) => [...vehicleKeys.all, 'detail', id] as const,
+  identityLookup: (vin: string) => [...vehicleKeys.all, 'identity-lookup', vin] as const,
   pickerlDue: (filters: string) => [...vehicleKeys.all, 'pickerlDue', { filters }] as const,
   pickerlDueAll: () => [...vehicleKeys.all, 'pickerlDue'] as const,
   pickerlContacts: (vehicleId: string) => [...vehicleKeys.all, 'pickerlContacts', vehicleId] as const,
@@ -219,6 +220,21 @@ export function useVehicle<TVehicle = Vehicle>(id: string, options?: { enabled?:
   return useQuery<TVehicle>({
     ...vehicleDetailQueryOptions<TVehicle>(id),
     enabled: !!id && (options?.enabled ?? true),
+  })
+}
+
+/** Whether a vehicle data provider answers, and what it knows about a VIN that has no vehicle yet (AUT-3644). */
+export function useVehicleIdentityLookup(vin: string, enabled: boolean) {
+  return useQuery({
+    queryKey: vehicleKeys.identityLookup(vin),
+    queryFn: async () => {
+      const query = vin ? `?vin=${encodeURIComponent(vin)}` : ''
+      const response = await fetchWithAuth(`/api/vehicles/identity-lookup${query}`)
+      if (!response.ok) await throwHttpError(response)
+      return response.json() as Promise<components['schemas']['VehicleIdentityLookupResponseDto']>
+    },
+    enabled,
+    staleTime: VEHICLE_DETAIL_STALE_MS,
   })
 }
 
