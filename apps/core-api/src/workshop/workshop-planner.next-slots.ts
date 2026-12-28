@@ -18,7 +18,7 @@ export type SlotPreference = {
   maxPerDay?: number;
 };
 
-function matchesPreference(
+export function matchesPreference(
   startAt: Date,
   timeZone: string,
   { timeOfDay, weekdays }: SlotPreference,
@@ -71,7 +71,21 @@ export function pickSlotProposals(
 }
 
 /** Weeks (7 days each) searched for free slots before giving up. */
-const SLOT_SEARCH_WEEKS = 8;
+export const SLOT_SEARCH_WEEKS = 8;
+
+/** One page of the proposals among `found`; `after` skips the proposals of earlier pages. */
+export function pageSlotProposals(
+  found: WorkshopSlotCandidate[],
+  timeZone: string,
+  limit: number,
+  preference: SlotPreference,
+  after?: Date,
+): { picked: WorkshopSlotCandidate[]; hasMore: boolean } {
+  const open = pickSlotProposals(found, timeZone, preference).filter(
+    (slot) => !after || slot.startAt > after,
+  );
+  return { picked: open.slice(0, limit), hasMore: open.length > limit };
+}
 
 /**
  * Searches week by week from `fromDate` until one proposal more than `limit` is known. `after` skips the
@@ -91,21 +105,21 @@ export async function collectSlotProposals(input: {
   const { timeZone, limit, preference, after } = input;
   const afterDay = after ? formatLocalDate(after, timeZone) : '';
   const found: WorkshopSlotCandidate[] = [];
-  let open: WorkshopSlotCandidate[] = [];
+  const page = () =>
+    pageSlotProposals(found, timeZone, limit, preference, after);
+  let proposals = page();
   let weekStart = input.fromDate;
   for (
     let week = 0;
-    week < SLOT_SEARCH_WEEKS && open.length <= limit;
+    week < SLOT_SEARCH_WEEKS && !proposals.hasMore;
     week += 1
   ) {
     const nextWeekStart = addIsoDays(weekStart, 7);
     if (nextWeekStart > afterDay) {
       found.push(...(await input.loadWeek(weekStart, nextWeekStart)));
-      open = pickSlotProposals(found, timeZone, preference).filter(
-        (slot) => !after || slot.startAt > after,
-      );
+      proposals = page();
     }
     weekStart = nextWeekStart;
   }
-  return { picked: open.slice(0, limit), hasMore: open.length > limit };
+  return proposals;
 }

@@ -51,6 +51,7 @@ export function toSlotSearch(draft: SlotDraft): FreeSlotSearch | null {
     bayId: draft.bayId === ANY_BAY ? undefined : draft.bayId,
     timeOfDay: draft.timeOfDay || undefined,
     weekdays: draft.weekdays.length ? [...draft.weekdays].sort().join(',') : undefined,
+    multiDay: true,
   }
 }
 

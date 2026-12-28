@@ -36,7 +36,7 @@ import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
-import { formatPlate, normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
 import {
   partyWriteContext,
@@ -71,11 +71,15 @@ import {
   batchMatchStatuses,
   findCustomerMatch,
   findVehicleByPlate,
-  splitName,
   candidateNames,
   toMatchResponse,
   vehicleOwnerName,
 } from './online-booking-match.js';
+import {
+  acceptedPlate,
+  newCustomerValues,
+  requesterWithCorrectedPhone,
+} from './online-booking-new-records.js';
 import {
   toOpenOrder,
   type PlateLiveOrder,
@@ -778,7 +782,10 @@ export class OnlineBookingDecisionService {
         });
       }
       // AUT-3778: a number the customer record lacks becomes the order's callback number.
-      const newPhone = newRequesterPhone(request, customer);
+      const newPhone = newRequesterPhone(
+        requesterWithCorrectedPhone(request, dto),
+        customer,
+      );
       createDto.callbackPhone = newPhone ?? undefined;
       if (dto.savePhoneToCustomer && newPhone && customer) {
         await this.saveCustomerPhone(tx, tenantId, customer, newPhone);
@@ -1195,23 +1202,23 @@ export class OnlineBookingDecisionService {
         throw customerCandidates(candidates);
       }
     }
-    const { first, last } = splitName(request.customer_name);
+    const values = newCustomerValues(request, dto.newCustomer);
     const company = dto.newCustomerCompany === true;
     assertCustomerNamePresent({
       type: company ? 'COMPANY' : 'PRIVATE',
-      company_name: company ? request.customer_name : null,
-      first_name: first,
-      last_name: last,
+      company_name: company ? values.companyName : null,
+      first_name: values.firstName,
+      last_name: values.lastName,
     });
     const created = await tx.customer.create({
       data: withPhoneDigits({
         tenant_id: tenantId,
         type: company ? 'COMPANY' : 'PRIVATE',
-        company_name: company ? request.customer_name.trim() : null,
-        first_name: company ? '' : first,
-        last_name: company ? '' : last,
-        email: request.email_normalized,
-        phone: request.phone,
+        company_name: company ? values.companyName : null,
+        first_name: company ? '' : values.firstName,
+        last_name: company ? '' : values.lastName,
+        email: values.email,
+        phone: values.phone,
         address_country: await resolveCompanyCountry(tx, tenantId),
       }),
       select: { id: true },
@@ -1229,10 +1236,11 @@ export class OnlineBookingDecisionService {
     if (dto.vehicleId) {
       return dto.vehicleId;
     }
+    const plate = acceptedPlate(request, dto);
     const own = await tx.vehicle.findFirst({
       where: {
         tenant_id: tenantId,
-        plate_normalized: request.plate_normalized,
+        plate_normalized: plate.key,
         OR: [{ customer_id: customerId }, { customer_id: null }],
       },
       select: { id: true },
@@ -1244,7 +1252,7 @@ export class OnlineBookingDecisionService {
     const foreign = await tx.vehicle.findFirst({
       where: {
         tenant_id: tenantId,
-        plate_normalized: request.plate_normalized,
+        plate_normalized: plate.key,
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
@@ -1273,8 +1281,8 @@ export class OnlineBookingDecisionService {
         make: '',
         model: '',
         year: UNKNOWN_VEHICLE_YEAR,
-        plate: formatPlate(request.plate),
-        plate_normalized: normalizePlate(request.plate),
+        plate: plate.plate,
+        plate_normalized: plate.stored,
       },
       select: { id: true },
     });

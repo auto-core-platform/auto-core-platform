@@ -29,10 +29,10 @@ import {
 } from '@prisma/client';
 
 // Salutation text ends up in documents and emails, so line breaks and invisible characters are refused.
-const SINGLE_LINE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
+export const SINGLE_LINE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
 
 // AUT-2672: names and address fields are single-line too; a refusal is the coded 400 with the field in `field_issues`.
-const SINGLE_LINE_OPTIONS = {
+export const SINGLE_LINE_OPTIONS = {
   message: '$property must be a single line without control characters',
   context: { summary: CUSTOMER_VALIDATION_FAILED, code: 'invalid_single_line' },
 };

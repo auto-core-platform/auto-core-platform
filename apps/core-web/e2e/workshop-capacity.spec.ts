@@ -1252,6 +1252,7 @@ const S = C.slots
 const FREE_SLOTS = {
   timezone: 'Europe/Vienna',
   durationMinutes: 180,
+  workdayMinutes: 570,
   slots: [
     { bayId: 'bay-demo-2', bayName: 'Bay 2', startAt: '2026-12-08T07:00:00.000Z', endAt: '2026-12-08T10:00:00.000Z' },
     { bayId: 'bay-demo-1', bayName: 'Bay 1', startAt: '2026-12-08T10:00:00.000Z', endAt: '2026-12-08T13:00:00.000Z' },
@@ -1440,6 +1441,41 @@ test.describe('AUT-1906 free slot search', () => {
       await page.getByRole('button', { name: S.more }).click()
       await expect.poll(() => requested.at(-1)).toContain('after=2026-12-09')
       expect(errors).toEqual([])
+    })
+
+    test('WHEN 10 h are searched and a multi-day proposal is tapped THEN the planner sheet holds both days', async ({ page }, testInfo) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+      })
+      page.on('response', (response) => {
+        if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+      })
+      const requested: string[] = []
+      await setupSlotRoutes(page, requested, {
+        ...FREE_SLOTS,
+        durationMinutes: 600,
+        slots: [
+          { bayId: 'bay-demo-1', bayName: 'Bay 1', startAt: '2026-12-07T06:30:00.000Z', endAt: '2026-12-08T07:00:00.000Z' },
+        ],
+      })
+      await setupPlannerRoutes(page)
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+      await page.getByLabel(S.hours).fill('10')
+      await page.getByRole('button', { name: S.search }).click()
+
+      const link = page.getByRole('link', { name: /7\. Dez.*07:30 bis .*8\. Dez.*08:00/ })
+      await expect(link).toBeVisible()
+      expect(requested[0]).toContain('multiDay=true')
+      await expectNoPageScroll(page)
+      await link.click()
+
+      const sheet = page.getByRole('dialog')
+      await expect(sheet.locator('#planner-start')).toHaveValue('07.12.2026')
+      await expect(sheet.locator('#planner-end')).toHaveValue('08.12.2026')
+      expect(errors).toEqual([])
+      await attach(page, testInfo, 'free-slots-multi-day-planner-de-375')
     })
   })
 })

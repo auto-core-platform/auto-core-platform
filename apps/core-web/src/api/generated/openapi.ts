@@ -7069,6 +7069,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/revoke-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_revokeDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/overrun/notify": {
         parameters: {
             query?: never;
@@ -25845,6 +25861,8 @@ export interface components {
             timezone: string;
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
+            /** @description Working minutes (without the break) of the longest day in the searched weeks; a longer duration fits no single day. */
+            workdayMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
             /** @description More proposals follow after the last one. */
             hasMore: boolean;
@@ -25974,6 +25992,8 @@ export interface components {
              * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
              */
             carriedOverFrom: string | null;
+            /** @description True while a moved appointment has not been told to the customer; absent otherwise. */
+            customerNotInformed?: boolean;
         };
         WorkshopCapacityCellDto: {
             /** Format: date */
@@ -28132,6 +28152,20 @@ export interface components {
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
         };
+        WorkshopEstimateRevokedApprovalDto: {
+            id: string;
+            /** @enum {string} */
+            channel: "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "EMAIL" | "AUTOSIGN";
+            /** @enum {string} */
+            decision: "APPROVED" | "DECLINED";
+            /** Format: date-time */
+            decided_at: string;
+            /** Format: date-time */
+            revoked_at: string;
+            revoked_by_name: string | null;
+            revoke_reason: string;
+            revoked_by_customer: boolean;
+        };
         WorkshopEstimateSentChangeDto: {
             /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
             current_total_gross: string;
@@ -28159,6 +28193,8 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            /** @description Withdrawn decisions, newest first. */
+            revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
         };
         WorkshopEstimateOverrunWarningDto: {
@@ -28217,7 +28253,7 @@ export interface components {
             /** @description Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_APPROVAL_REVOKED" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -28337,6 +28373,8 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            /** @description Withdrawn decisions, newest first. */
+            revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
             estimate_id: string;
             estimate_number: string;
@@ -28503,6 +28541,13 @@ export interface components {
              * @description When the customer decided, for example the time of the call. Defaults to now. Must lie between sending and now.
              */
             decided_at?: string;
+        };
+        RevokeWorkshopEstimateDecisionDto: {
+            /** @description The decision that is withdrawn. A decision changed meanwhile is a conflict. */
+            approval_id: string;
+            reason: string;
+            /** @description The customer withdraws it. Required for an approval the customer gave over a link. */
+            revoked_by_customer?: boolean;
         };
         RecordWorkshopOverrunNoticeDto: {
             /**
@@ -39282,6 +39327,18 @@ export interface components {
             /** @description Requests that lapsed since Monday 00:00 UTC. */
             expiredThisWeek: number;
         };
+        AcceptNewCustomerDto: {
+            firstName?: string;
+            lastName?: string;
+            companyName?: string;
+            /** @description Blank stores none. */
+            phone?: string;
+            /** @description Blank or null stores none. */
+            email?: string | null;
+        };
+        AcceptNewVehicleDto: {
+            plate?: string;
+        };
         AcceptBookingRequestDto: {
             /** @description AUT-4622: books a quarter hour that is already full. */
             allowBringOverLimit?: boolean;
@@ -39299,6 +39356,10 @@ export interface components {
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
             newCustomerCompany?: boolean;
+            /** @description AUT-3807: corrected values of a new customer; ignored when customerId is set or an existing customer matches. */
+            newCustomer?: components["schemas"]["AcceptNewCustomerDto"];
+            /** @description AUT-3807: corrected values of a new vehicle; ignored when vehicleId is set. */
+            newVehicle?: components["schemas"]["AcceptNewVehicleDto"];
             /** @description AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer. */
             savePhoneToCustomer?: boolean;
             /**
@@ -51469,6 +51530,8 @@ export interface operations {
                 limit?: number;
                 /** @description Most proposals per day. Without it a day is not capped. */
                 maxPerDay?: number;
+                /** @description Also propose windows over several working days when the duration exceeds the longest working day. */
+                multiDay?: "true" | "false";
                 /** @description Start before (morning) or from (afternoon) 12:00 site time. */
                 timeOfDay?: "morning" | "afternoon";
                 /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */
@@ -53382,6 +53445,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RecordWorkshopEstimateDecisionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateVersionDetailDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_revokeDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeWorkshopEstimateDecisionDto"];
             };
         };
         responses: {
