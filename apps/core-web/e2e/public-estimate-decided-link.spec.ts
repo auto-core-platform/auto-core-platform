@@ -69,4 +69,34 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
       contentType: 'image/png',
     })
   })
+
+  // AUT-3899: the server stores the approval, the response never reaches the phone.
+  test('approve with a lost response: the page reads the link again and shows the stored decision', async ({ page }, testInfo) => {
+    await open375(page)
+    let decided = false
+    await page.route('**/api/public/estimate-approvals/**', async (route) => {
+      if (route.request().method() === 'POST') {
+        decided = true
+        return route.abort()
+      }
+      const view = createMockPublicEstimateView(
+        decided ? { decision: { decision: 'APPROVED', decided_at: DECIDED_AT } } : {},
+      )
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view) })
+    })
+
+    await page.goto(`/approve/${TOKEN}`)
+    await page.getByRole('checkbox', { name: /Hinweise gelesen/ }).click()
+    await page.getByRole('checkbox', { name: /unverbindliche Erklärung/ }).click()
+    await page.getByLabel('Vollständiger Name').fill('Max Mustermann')
+    await page.getByRole('button', { name: 'Kostenvoranschlag annehmen' }).click()
+
+    await expect(page.getByTestId('recorded-decision')).toContainText('angenommen')
+    await expect(page.getByText(/konnte nicht geladen werden/)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toHaveCount(0)
+    await testInfo.attach('approval-lost-response-recovered-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

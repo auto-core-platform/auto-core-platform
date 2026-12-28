@@ -15,6 +15,7 @@ import {
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
+import { assertSentDespite } from '@/features/workshop/estimate-send-recovery'
 import { EstimateSentChangeAlert } from '@/components/workshop/EstimateSentChangeAlert'
 import { changedSentVersion } from '@/features/workshop/sent-estimate-change'
 import { EstimateSignatureSection } from '@/components/workshop/EstimateSignatureSection'
@@ -1206,20 +1207,26 @@ function useEstimateCardHandlers({
     const target = version.id === PENDING_REVISION_ID ? createdRevision.current : version
     if (!target) return
     const expectedTotalGross = estimate?.live_total_gross
-    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross })
+    const alreadySent = await sendVersion
+      .mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross })
+      .then(() => false)
+      .catch((error: unknown) => assertSentDespite(error, orderId, target.id))
     createdRevision.current = null
     setSendTarget(null)
-    if (channel === 'AUTOSIGN') {
+    if (alreadySent) {
+      toast.info(t('estimateCard.toast.alreadySent', { version: version.version }))
+    } else if (channel === 'AUTOSIGN') {
       toast.success(t('estimateCard.toast.sentWithSignature', { version: version.version }))
       return
+    } else {
+      toast.success(
+        notifyCustomerByEmail
+          ? t('estimateCard.toast.sentWithEmail', { version: version.version })
+          : t('estimateCard.toast.sent', { version: version.version }),
+      )
     }
-    toast.success(
-      notifyCustomerByEmail
-        ? t('estimateCard.toast.sentWithEmail', { version: version.version })
-        : t('estimateCard.toast.sent', { version: version.version }),
-    )
     // Counter hand-over: the version is frozen now, so the PDF opens in the same step.
-    if (!notifyCustomerByEmail) onDownloadSync({ ...target, status: 'SENT' })
+    if (channel === 'IN_PERSON') onDownloadSync({ ...target, status: 'SENT' })
   }
 
   const onNotifySync = useCallback(() => setNoticeOpen(true), [])
