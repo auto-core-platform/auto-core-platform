@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createDownPaymentRequestAction } from '@/features/actions/down-payment-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
@@ -70,7 +71,16 @@ type DownPaymentsCardProps = {
 }
 
 /** AUT-3338: the down payment invoices of an order, and the button that asks for one. */
-export function DownPaymentsCard({ source, canRequest, heldDeposit }: DownPaymentsCardProps) {
+export function DownPaymentsCard(props: DownPaymentsCardProps) {
+  // The card sits on pages whose routes do not load `sales` (AUT-4730), so it loads its own texts.
+  return (
+    <LazyNamespaceContentGate namespaces={['sales']}>
+      <DownPaymentsContent {...props} />
+    </LazyNamespaceContentGate>
+  )
+}
+
+function DownPaymentsContent({ source, canRequest, heldDeposit }: DownPaymentsCardProps) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const allowed = can(access, 'invoice.read')
