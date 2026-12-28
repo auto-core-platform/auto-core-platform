@@ -27,6 +27,12 @@ function formatMinutes(minutes: number) {
   return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, '0')}`
 }
 
+/** A missed appointment is not moved: the customer gets a new one. Reads the clock while the menu is open. */
+function MoveEntryLabel({ booking }: { booking: PlannerBooking }) {
+  const { t } = useTranslation('workshop')
+  return isNoShow(booking, useNowMinute()) ? t('noShow.newAppointment') : t('planner.bookingMenu.move')
+}
+
 /** "…" menu of a planner card: change mechanic without leaving the planner, or open the order. */
 export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   const { t } = useTranslation('workshop')
@@ -37,7 +43,6 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   const openRescheduleNotice = React.useContext(PlannerRescheduleNoticeContext)
   const openMove = React.useContext(PlannerMoveAppointmentContext)
   const assignBoard = useAssignBoard()
-  const nowMs = useNowMinute()
   const { data: resources } = useWorkshopResources()
   if (!context) return null
 
@@ -100,7 +105,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
             data-testid={`planner-move-appointment-${booking.orderId}`}
             onSelect={() => openMove(booking, context.timezone)}
           >
-            {isNoShow(booking, nowMs) ? t('noShow.newAppointment') : t('planner.bookingMenu.move')}
+            <MoveEntryLabel booking={booking} />
           </DropdownMenuItem>
         )}
         {canInformCustomer && (
