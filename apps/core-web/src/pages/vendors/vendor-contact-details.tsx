@@ -64,22 +64,23 @@ type ContactRowProps = {
   index: number
   row: VendorContact
   emailError: string | undefined
-  nameError: string | undefined
+  /** The row has input but neither name nor role. */
+  nameless: boolean
   onChange: (patch: Partial<VendorContact>) => void
   onRemove: () => void
 }
 
-function ContactRowFields({ index, row, emailError, nameError, onChange, onRemove }: ContactRowProps) {
+function ContactRowFields({ index, row, emailError, nameless, onChange, onRemove }: ContactRowProps) {
   const { t } = useTranslation('finance')
   const person = t('vendors.detail.contacts.personN', { n: index + 1 })
   const nameErrorId = `vendor-contact-name-error-${index}`
   const emailErrorId = `vendor-contact-email-error-${index}`
-  const nameProps = nameError ? { 'aria-invalid': true, 'aria-describedby': nameErrorId } : {}
+  const nameProps = nameless ? { 'aria-invalid': true, 'aria-describedby': nameErrorId } : {}
   return (
     <fieldset className='grid gap-2 rounded-md border p-3'>
       <legend className='sr-only'>{person}</legend>
       <Input aria-label={t('vendors.detail.contacts.name')} placeholder={t('vendors.detail.contacts.name')} maxLength={120} {...nameProps} value={row.name} onChange={(e) => onChange({ name: e.target.value })} />
-      {nameError && <p id={nameErrorId} role='alert' className='text-xs text-destructive'>{nameError}</p>}
+      {nameless && <p id={nameErrorId} role='alert' className='text-xs text-destructive'>{t('vendors.detail.contacts.nameOrRoleRequired')}</p>}
       <Input aria-label={t('vendors.detail.contacts.role')} placeholder={t('vendors.detail.contacts.rolePlaceholder')} maxLength={120} value={row.role ?? ''} onChange={(e) => onChange({ role: e.target.value })} />
       <Input aria-label={`${person}: ${t('vendors.detail.contacts.personPhone')}`} placeholder={t('vendors.detail.contacts.personPhone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => onChange({ phone: e.target.value })} />
       <Input aria-label={`${person}: ${t('vendors.detail.contacts.personEmail')}`} placeholder={t('vendors.detail.contacts.personEmail')} type='email' aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? emailErrorId : undefined} value={row.email ?? ''} onChange={(e) => onChange({ email: e.target.value })} />
@@ -222,7 +223,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
             index={index}
             row={row}
             emailError={rowEmailErrors[index]}
-            nameError={namelessRows.includes(index) ? t('vendors.detail.contacts.nameOrRoleRequired') : undefined}
+            nameless={namelessRows.includes(index)}
             onChange={(patch) => setRow(index, patch)}
             onRemove={() => removeRow(index)}
           />
