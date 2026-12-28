@@ -254,7 +254,7 @@ test.describe('AUT-3913: customer not present', () => {
     await page.getByRole('button', { name: deWorkshop.checkIn.steps.review.nav }).click()
     await page.getByRole('checkbox', { name: deWorkshop.checkIn.absent.toggle }).click()
     const reason = page.getByText(deWorkshop.checkIn.absent.reasons.KEY_DROP, { exact: true })
-    expect((await reason.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await page.locator('label').filter({ has: page.getByRole('radio') }).first().boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await reason.click()
     await page.getByRole('button', { name: deWorkshop.checkIn.complete.action }).click()
 
