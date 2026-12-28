@@ -56,14 +56,14 @@ export default function GewaehrleistungDueList() {
         <DueScopeLine name={scope.scopeName} />
       </PageHeader>
       <SiteFilter sites={scope.sites} activeSiteId={scope.activeSiteId} value={scope.siteFilter} onChange={scope.setSiteFilter} />
-      <WindowSelect value={windowDays} onChange={setWindowDays} />
+      <WindowSelect value={windowDays} stand={stand} onChange={setWindowDays} />
       <FollowUpStandFilter value={stand} onChange={setStand} />
       <DataTable
         columns={columns}
         data={pageRows}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_GEWAEHRLEISTUNG_DUE}
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
-        emptyStateMessage={t(dueEmptyKey(windowDays))}
+        emptyStateMessage={t(dueEmptyKey(windowDays, stand))}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
         rowBehaviour={rowBehaviour}
         {...tableState}

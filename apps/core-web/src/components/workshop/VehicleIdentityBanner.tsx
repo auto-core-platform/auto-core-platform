@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
+  canResolveVehicleIdentity,
   findOemConcernForMakeBrandId,
   formatIdentityKeys,
   getOemConcernLabel,
@@ -38,9 +39,17 @@ function IdentityStateBadge({ stale }: { stale: boolean }) {
   return <Badge variant='destructive'>{t('vehicleIdentity.staleBadge')}</Badge>
 }
 
-function IdentityDetailLine({ vehicle, hasVin }: { vehicle: Vehicle; hasVin: boolean }) {
+function IdentityDetailLine({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation('workshop')
-  if (!hasVin) {
+  const state = getVehicleIdentityDisplayState(vehicle)
+  if (state === 'unresolvable') {
+    return (
+      <p className='text-xs text-muted-foreground' data-testid='vehicle-identity-vin-unresolvable'>
+        {t('vehicleIdentity.vinNot17')}
+      </p>
+    )
+  }
+  if (state === 'no-vin') {
     return (
       <p className='text-xs text-warning' data-testid='vehicle-identity-vin-missing'>
         {t('vehicleIdentity.vinRequired')}
@@ -96,9 +105,7 @@ export function VehicleIdentityBanner({
     return null
   }
 
-  const identityState = getVehicleIdentityDisplayState(vehicle)
-  const identityStale = identityState === 'stale'
-  const hasVin = identityState !== 'no-vin'
+  const identityStale = getVehicleIdentityDisplayState(vehicle) === 'stale'
 
   return (
     <div
@@ -119,10 +126,10 @@ export function VehicleIdentityBanner({
               <Badge variant='outline'>{vehicle.make}</Badge>
             )}
           </div>
-          <IdentityDetailLine vehicle={vehicle} hasVin={hasVin} />
+          <IdentityDetailLine vehicle={vehicle} />
         </div>
 
-        {hasVin && (
+        {canResolveVehicleIdentity(vehicle) && (
           <Button
             type='button'
             variant={identityStale ? 'default' : 'outline'}

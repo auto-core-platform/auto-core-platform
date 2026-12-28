@@ -51,6 +51,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'tyre prepare list': '/workshop/tyre-storage/prepare',
   'tyre prepare print': '/workshop/tyre-storage/prepare/print',
   'loaner who had': '/workshop/loaner-vehicles/who-had',
+  'test drive protocol': '/vehicle-stock/test-drives/test-drive-a11y-1/print',
   'mechanic leave': '/mechanic/leave',
   'mechanic times': '/mechanic/times',
   'vehicle arrival check': '/vehicle-stock/arrival',

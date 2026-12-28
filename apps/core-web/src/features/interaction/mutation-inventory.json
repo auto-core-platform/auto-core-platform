@@ -778,6 +778,13 @@
       "serverConfirmedReason": "Purchase creation assigns the purchase number and cost basis and checks the fiscal lock date."
     },
     {
+      "operationId": "vehicle-stock.test-drive.create",
+      "owningHook": "useCreateVehicleTestDrive",
+      "sourceFile": "api/vehicle-test-drives.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks licence, period and availability and writes the record of who drove; the protocol only exists once it is stored."
+    },
+    {
       "operationId": "vehicle-stock.cost.create",
       "owningHook": "useCreateVehicleCost",
       "classification": "server-confirmed",

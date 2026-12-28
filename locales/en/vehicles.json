@@ -181,6 +181,12 @@
       "invoicesLoadFailed": "Could not load more invoices.",
       "ordersLoadFailed": "Could not load more orders."
     },
+    "fetchData": "Fetch vehicle data",
+    "fetchDataTitle": "Fetch vehicle data?",
+    "fetchDataText": "Make, model, year and engine data are replaced by the provider data.",
+    "fetchDataConfirm": "Fetch",
+    "fetchDataDone": "Vehicle data fetched",
+    "fetchDataFailed": "Fetch failed",
     "dates": {
       "scheduled": "Appointment {{date}}",
       "created": "Created {{date}}"
@@ -227,7 +233,7 @@
     "contactedNo": "Contacted: No",
     "contactedOlderThan": "More than N days ago",
     "contactedNoAnswer": "Not reached",
-    "contactedDeclined": "Declined",
+    "contactedDeclined": "Not interested",
     "contactedDaysAria": "Days since last contact",
     "noPhoneConsentHint": "No phone consent – do not call for marketing purposes",
     "noConsentBadge": "No consent",
@@ -263,8 +269,6 @@
     "contactDialog": {
       "title": "Log contact",
       "channel": "Channel",
-      "outcome": "Outcome",
-      "outcomeNone": "No outcome",
       "noConsentReason": "Reason (without phone consent)",
       "noConsentReasonPlaceholder": "Select reason",
       "marketingWithoutConsentWarning": "Warning: A marketing call without consent is logged in the audit log for administrators.",
@@ -282,12 +286,6 @@
         "IN_PERSON": "In person",
         "POST": "Post"
       },
-      "outcomes": {
-        "REACHED": "Reached",
-        "NO_ANSWER": "No answer",
-        "APPOINTMENT_BOOKED": "Appointment booked",
-        "DECLINED": "Declined"
-      },
       "reasons": {
         "CUSTOMER_CALLED": "Customer called / requested callback",
         "ACTIVE_ORDER": "Active order",
@@ -298,7 +296,8 @@
       "followUp": "Follow-up on",
       "followUpTomorrow": "Tomorrow",
       "followUpWeek": "In 1 week",
-      "followUpClear": "Clear"
+      "followUpClear": "Clear",
+      "noConsentReasonRequired": "Select a reason."
     },
     "unknownHint_one": "{{count}} vehicle without Pickerl data",
     "unknownHint_other": "{{count}} vehicles without Pickerl data",
@@ -354,6 +353,7 @@
     "windowDays": "{{count}} days",
     "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
+    "emptyFollowUpDue": "No follow-up due.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
     "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
@@ -429,6 +429,8 @@
     "vin": "VIN",
     "openExisting": "Open vehicle",
     "vinLength": "The VIN must have 17 characters.",
+    "vinLengthShort": "The VIN needs 5 to 17 characters.",
+    "vinShort": "Short chassis number, please check",
     "vinCharset": "VIN contains disallowed letters (I, O, Q).",
     "vinCount": "{{count}}/{{max}} characters",
     "engineCode": "Engine code",
@@ -785,6 +787,7 @@
     },
     "filter": {
       "ACTIVE": "Open and in progress",
+      "FOLLOW_UP_DUE": "Follow-up due",
       "OPEN": "Open",
       "IN_PROGRESS": "In progress",
       "DONE": "Done",
@@ -801,7 +804,8 @@
       "loading": "Loading history.",
       "error": "Could not load history.",
       "empty": "No entry yet."
-    }
+    },
+    "outcomeRequired": "Select a result."
   },
   "customerContact": {
     "noCall": "Do not call",
@@ -853,6 +857,25 @@
       "DEFECT_OR_OPEN_ORDER": "Reported defect or open order",
       "SAFETY_RECALL": "Safety recall"
     }
+    },
+  "scan": {
+    "upload": "Photograph or upload registration",
+    "reading": "Reading…",
+    "input": "Registration certificate files",
+    "sides": "Front and back can be picked together",
+    "sidesLabel": "About the upload",
+    "failed": "Upload failed",
+    "unreadable": "Not readable. Please type it in.",
+    "tooManyFiles": "At most 2 files",
+    "resultTitle": "Recognised, please check",
+    "kept": "Your entry stays",
+    "unsaved": "Not saved",
+    "uncertain": "Uncertain",
+    "holder": "Holder"
+  },
+  "vinSuggestion": {
+    "text": "Suggested from VIN: {{value}}",
+    "apply": "Use"
   },
   "technical": {
     "title": "Technical data",

@@ -24,6 +24,7 @@ import {
   createVehicleOrderListActions,
 } from '../vehicle-order-actions'
 import {
+  createTestDrivePrintAction,
   createVehicleCostActions,
   createVehiclePurchaseActions,
   createVehicleSaleActions,
@@ -70,6 +71,7 @@ export const registeredVehicleStockActions = () => [
   ...Object.values(createTradeInValueActions(tVehicleStock)),
   createVehicleStockDeleteDraftAction(tVehicleStock),
   ...Object.values(createVehicleStockDetailActions(tVehicleStock)),
+  createTestDrivePrintAction(tVehicleStock),
   ...Object.values(createVehicleStockListActions(tVehicleStock)),
   ...Object.values(createVehicleStockReservationActions(tVehicleStock)),
   ...listVehicleListingActions(tVehicleStock),

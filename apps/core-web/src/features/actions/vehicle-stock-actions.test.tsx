@@ -80,6 +80,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       { id: 'vehicleStock.back', disabled: false },
       { id: 'vehicleStock.listing', disabled: false },
       { id: 'vehicleStock.stockPrep', disabled: false },
+      { id: 'vehicleStock.testDrive', disabled: false },
       { id: 'vehicleStock.sell', disabled: false },
       { id: 'vehicleStock.costAdd', disabled: false },
     ])
@@ -96,6 +97,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       'vehicleStock.back',
       'vehicleStock.listing',
       'vehicleStock.stockPrep',
+      'vehicleStock.testDrive',
       'vehicleStock.sell',
       'vehicleStock.costAdd',
     ])
@@ -112,6 +114,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       { id: 'vehicleStock.back', disabled: false },
       { id: 'vehicleStock.listing', disabled: false },
       { id: 'vehicleStock.stockPrep', disabled: true },
+      { id: 'vehicleStock.testDrive', disabled: true },
       { id: 'vehicleStock.sell', disabled: true },
     ])
   })

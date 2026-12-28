@@ -181,6 +181,12 @@
       "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
       "ordersLoadFailed": "Weitere Aufträge konnten nicht geladen werden."
     },
+    "fetchData": "Fahrzeugdaten abrufen",
+    "fetchDataTitle": "Fahrzeugdaten abrufen?",
+    "fetchDataText": "Marke, Modell, Baujahr und Motordaten werden durch die Anbieterdaten ersetzt.",
+    "fetchDataConfirm": "Abrufen",
+    "fetchDataDone": "Fahrzeugdaten abgerufen",
+    "fetchDataFailed": "Abruf fehlgeschlagen",
     "dates": {
       "scheduled": "Termin {{date}}",
       "created": "Angelegt {{date}}"
@@ -227,7 +233,7 @@
     "contactedNo": "Kontaktiert: Nein",
     "contactedOlderThan": "Vor mehr als N Tagen",
     "contactedNoAnswer": "Nicht erreicht",
-    "contactedDeclined": "Abgelehnt",
+    "contactedDeclined": "Kein Interesse",
     "contactedDaysAria": "Tage seit letztem Kontakt",
     "noPhoneConsentHint": "Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen",
     "noConsentBadge": "Keine Einwilligung",
@@ -263,8 +269,6 @@
     "contactDialog": {
       "title": "Kontakt erfassen",
       "channel": "Kanal",
-      "outcome": "Ergebnis",
-      "outcomeNone": "Kein Ergebnis",
       "noConsentReason": "Grund (ohne Telefon-Einwilligung)",
       "noConsentReasonPlaceholder": "Grund auswählen",
       "marketingWithoutConsentWarning": "Achtung: Ein Werbeanruf ohne Einwilligung wird im Audit-Log für Administratoren protokolliert.",
@@ -282,12 +286,6 @@
         "IN_PERSON": "Vor Ort",
         "POST": "Post"
       },
-      "outcomes": {
-        "REACHED": "Erreicht",
-        "NO_ANSWER": "Keine Antwort",
-        "APPOINTMENT_BOOKED": "Termin vereinbart",
-        "DECLINED": "Abgelehnt"
-      },
       "reasons": {
         "CUSTOMER_CALLED": "Kunde hat angerufen / um Rückruf gebeten",
         "ACTIVE_ORDER": "Laufender Auftrag",
@@ -298,7 +296,8 @@
       "followUp": "Wiedervorlage am",
       "followUpTomorrow": "Morgen",
       "followUpWeek": "In 1 Woche",
-      "followUpClear": "Entfernen"
+      "followUpClear": "Entfernen",
+      "noConsentReasonRequired": "Bitte Grund auswählen."
     },
     "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
     "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
@@ -354,6 +353,7 @@
     "windowDays": "{{count}} Tage",
     "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
+    "emptyFollowUpDue": "Keine Wiedervorlage fällig.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
     "searchPlaceholder": "Fahrzeug, FIN, Kunde, Telefon",
     "columns": {
@@ -429,6 +429,8 @@
     "vin": "FIN",
     "openExisting": "Fahrzeug öffnen",
     "vinLength": "Die FIN muss 17 Zeichen haben.",
+    "vinLengthShort": "Die FIN braucht 5 bis 17 Zeichen.",
+    "vinShort": "Kurze Fahrgestellnummer, bitte prüfen",
     "vinCharset": "FIN enthält unerlaubte Buchstaben (I, O, Q).",
     "vinCount": "{{count}}/{{max}} Zeichen",
     "engineCode": "Motorcode",
@@ -785,6 +787,7 @@
     },
     "filter": {
       "ACTIVE": "Offen und in Bearbeitung",
+      "FOLLOW_UP_DUE": "Wiedervorlage fällig",
       "OPEN": "Offen",
       "IN_PROGRESS": "In Bearbeitung",
       "DONE": "Erledigt",
@@ -801,7 +804,8 @@
       "loading": "Verlauf wird geladen.",
       "error": "Verlauf konnte nicht geladen werden.",
       "empty": "Noch kein Eintrag."
-    }
+    },
+    "outcomeRequired": "Bitte Ergebnis wählen."
   },
   "customerContact": {
     "noCall": "Nicht anrufen",
@@ -853,6 +857,25 @@
       "DEFECT_OR_OPEN_ORDER": "Gemeldeter Mangel oder laufender Auftrag",
       "SAFETY_RECALL": "Sicherheitsrückruf"
     }
+    },
+  "scan": {
+    "upload": "Zulassungsschein fotografieren oder hochladen",
+    "reading": "Wird gelesen…",
+    "input": "Zulassungsschein-Dateien",
+    "sides": "Vorder- und Rückseite zusammen wählbar",
+    "sidesLabel": "Info zum Upload",
+    "failed": "Upload fehlgeschlagen",
+    "unreadable": "Nicht lesbar. Bitte von Hand eintragen.",
+    "tooManyFiles": "Höchstens 2 Dateien",
+    "resultTitle": "Erkannt, bitte prüfen",
+    "kept": "Ihre Eingabe bleibt",
+    "unsaved": "Wird nicht gespeichert",
+    "uncertain": "Unsicher",
+    "holder": "Halter"
+  },
+  "vinSuggestion": {
+    "text": "Vorschlag laut FIN: {{value}}",
+    "apply": "Übernehmen"
   },
   "technical": {
     "title": "Technische Daten",

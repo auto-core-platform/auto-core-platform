@@ -5,6 +5,7 @@ import { DE_COMMON } from './helpers/de-common'
 import { DE_VEHICLES } from './helpers/de-vehicles'
 import { e2eCappedCountBody } from './utils/cursor-list-mock'
 import { createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
+import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 import { VEHICLE_REGULATORY_FIELDS, VEHICLE_REGULATORY_SECTION } from '../src/components/vehicles/vehicle-regulatory-copy'
 
@@ -254,5 +255,49 @@ test.describe('Vehicle edit dialog, extra fields (AUT-1764)', () => {
     await expect(dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails })).toHaveAttribute('aria-expanded', 'false')
     await expect(dialog.getByLabel(FIELD.typenschein)).toBeHidden()
     await testInfo.attach('aut1764-edit-extra-empty-collapsed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('Vehicle create dialog, registration upload (AUT-3644)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  const field = (normalized: unknown) => ({ raw: null, normalized, uncertainty: 0.05 })
+  const intake = {
+    id: 'int-1',
+    state: 'AWAITING_REVIEW',
+    evidence: {
+      documentKind: 'AT_ZULASSUNGSSCHEIN',
+      warnings: [],
+      fields: {
+        plate: field('W-1234'),
+        vin: field('WVWZZZSYNTH000001'),
+        make: field('Synthetic'),
+        model: field('Demo'),
+        firstRegistration: field('2019-03-12'),
+        holder: field({ firstName: 'pilot', lastName: 'customer' }),
+      },
+    },
+  }
+
+  test('WHEN a certificate is picked on a phone THEN the fields are filled and listed without page scroll', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/registration-intakes/availability'), ok({ available: true }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/identity-lookup'), ok({ available: false, suggestion: null }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/registration-intakes'), ok(intake))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/registration-intakes/int-1'), (route) => route.fulfill({ status: 204 }))
+    const dialog = await openCreateDialog(page)
+
+    const chooser = page.waitForEvent('filechooser')
+    const upload = dialog.getByRole('button', { name: DE_VEHICLES.scan.upload })
+    await expect.poll(async () => Math.round((await upload.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await upload.click()
+    await (await chooser).setFiles({ name: 'schein.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic') })
+
+    await expect(dialog.getByTestId('vehicle-scan-result')).toBeVisible()
+    await expect(dialog.getByLabel(DE_VEHICLES.dialog.plate, { exact: false }).first()).toHaveValue('W-1234')
+    await dialog.getByTestId('vehicle-scan-result').scrollIntoViewIfNeeded()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut3644-vehicle-dialog-scan-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 })

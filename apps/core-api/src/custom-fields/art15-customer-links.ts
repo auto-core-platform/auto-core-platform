@@ -89,6 +89,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   },
   'VehicleSale.customer_id': { section: 'vehicle_sales' },
   'VehicleSaleFinancing.driver_customer_id': { section: 'vehicle_sales' },
+  'VehicleTestDrive.customer_id': { section: 'test_drives' },
   'WorkshopBookingRequest.customer_name': { section: 'booking_requests' },
   'WorkshopOrder.customer_id': { section: 'workshop_orders' },
   'WorkshopTask.payer_customer_id': {

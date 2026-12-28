@@ -15,6 +15,7 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/vehicle-stock/photos/VehiclePhotoPanel', () => ({ VehiclePhotoPanel: () => null }))
 vi.mock('./NovaStatusPanel', () => ({ NovaStatusPanel: () => null }))
+vi.mock('./test-drive/TestDrivePanel', () => ({ TestDrivePanel: ({ vehicleId }: { vehicleId: string }) => <p>test drives of {vehicleId}</p> }))
 vi.mock('@/components/CapabilityGate', () => ({ CapabilityGate: () => null }))
 
 const sale: VehicleSoldSale = {
@@ -58,6 +59,7 @@ describe('SoldStockDetail (AUT-3598)', () => {
     expect(within(notice).getByRole('link', { name: 'Rechnung RE-1' })).toHaveAttribute('href', '/sales/invoices/inv-1')
     expect(within(notice).getByRole('link', { name: deVehicleStock.stockDetail.sold.vehicleFile })).toHaveAttribute('href', '/vehicles/veh-1')
     expect(screen.getByText('Verkauft', { exact: true })).toBeInTheDocument()
+    expect(screen.getByText('test drives of veh-1')).toBeInTheDocument()
   })
 
   it('WHEN a draft stayed open on the sold car THEN it is still named and linked, without offering another', () => {

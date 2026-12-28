@@ -1343,5 +1343,25 @@
     "en": "A preparation is running. Finish it first.",
     "de": "Eine Aufbereitung läuft. Erst abschließen.",
     "public": true
+  },
+  "VEHICLE_TEST_DRIVE_LICENCE_UNCHECKED": {
+    "en": "Check the driving licence first.",
+    "de": "Bitte zuerst den Führerschein prüfen.",
+    "public": true
+  },
+  "VEHICLE_TEST_DRIVE_PERIOD_INVALID": {
+    "en": "The return must be after the start.",
+    "de": "Die Rückgabe muss nach dem Beginn liegen.",
+    "public": true
+  },
+  "VEHICLE_TEST_DRIVE_NOT_AVAILABLE": {
+    "en": "This car is not available for a test drive.",
+    "de": "Dieses Fahrzeug steht für keine Probefahrt bereit.",
+    "public": true
+  },
+  "VEHICLE_TEST_DRIVE_NOT_FOUND": {
+    "en": "Test drive not found. Reload the page.",
+    "de": "Die Probefahrt wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
   }
 }

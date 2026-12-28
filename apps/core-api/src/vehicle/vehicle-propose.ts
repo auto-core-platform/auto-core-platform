@@ -10,7 +10,7 @@ import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   isValidVinCheckDigit,
-  isValidVinFormat,
+  isAcceptedVehicleVin,
   normalizeVin,
 } from '../import/vin.validation.js';
 import {
@@ -68,25 +68,29 @@ type ProposalContext = {
   tenantId: string;
 };
 
+const SHORT_VIN_WARNING = 'Short chassis number; verify it manually';
 const MILEAGE_DECREASE_WARNING =
   'Mileage decreased compared to current recorded value';
 
 function validateAndNormalizeVin(
   rawVin: string | null | undefined,
+  year: number | null | undefined,
   warnings: string[],
 ): string | null | undefined {
   if (rawVin === undefined) return undefined;
   if (rawVin === null) return null;
   const vin = normalizeVin(rawVin);
   if (!vin) return null;
-  if (!isValidVinFormat(vin)) {
+  if (!isAcceptedVehicleVin(vin, year)) {
     throw new BadRequestException({
       code: VEHICLE_VIN_INVALID_CODE,
-      message: `${VEHICLE_VIN_INVALID_CODE}: vin must be 17 characters using ISO 3779 charset (no I, O, Q)`,
+      message: `${VEHICLE_VIN_INVALID_CODE}: vin must be 17 characters using ISO 3779 charset (no I, O, Q), 5 to 17 before build year 1981`,
       field: 'vin',
     });
   }
-  if (!isValidVinCheckDigit(vin)) {
+  if (vin.length < 17) {
+    warnings.push(SHORT_VIN_WARNING);
+  } else if (!isValidVinCheckDigit(vin)) {
     warnings.push(
       'VIN check digit does not validate (ISO 3779); verify VIN manually',
     );
@@ -222,13 +226,13 @@ export async function enrichVehicleCreateProposal(
 ): Promise<VehicleCreateProposalPayload> {
   const parsed = proposeVehicleCreateInputSchema.parse(input);
   const warnings: string[] = [];
-  const vin = validateAndNormalizeVin(parsed.vin, warnings);
   const plate =
     parsed.plate !== undefined ? formatPlate(parsed.plate) : undefined;
   const { isoDate, dateObj } = normalizeAndValidateFirstReg(
     parsed.first_registration_date,
   );
   const year = resolveVehicleYear(parsed.year, dateObj);
+  const vin = validateAndNormalizeVin(parsed.vin, year, warnings);
   if (parsed.owner_customer_id) {
     await assertCustomerExists(context, parsed.owner_customer_id);
   }
@@ -280,6 +284,7 @@ export async function enrichVehicleCreateProposal(
 
 function normalizeUpdateChanges(
   raw: Record<string, unknown>,
+  currentYear: number,
   warnings: string[],
 ): {
   changes: VehicleProposalFields;
@@ -290,7 +295,11 @@ function normalizeUpdateChanges(
     changes.owner_customer_id = raw.owner_customer_id as string | null;
   }
   if (raw.vin !== undefined) {
-    changes.vin = validateAndNormalizeVin(raw.vin as string | null, warnings);
+    changes.vin = validateAndNormalizeVin(
+      raw.vin as string | null,
+      (raw.year as number | undefined) ?? currentYear,
+      warnings,
+    );
   }
   if (raw.plate !== undefined) {
     changes.plate =
@@ -358,6 +367,7 @@ export async function enrichVehicleUpdateProposal(
   const warnings: string[] = [];
   const { changes: normalized, firstRegDateObj } = normalizeUpdateChanges(
     parsed.changes,
+    vehicle.year,
     warnings,
   );
   const changes = filterChangedFields(vehicle, normalized);

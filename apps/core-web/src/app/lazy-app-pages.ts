@@ -95,6 +95,7 @@ export const CustomerDetail = lazyWithRetry(() => import('@/pages/customers/Cust
 export const VehicleDetail = lazyWithRetry(() => import('@/pages/vehicles/VehicleDetail'))
 export const loadVehicleList = () => import('@/pages/vehicles/VehicleList')
 export const VehicleList = lazyWithRetry(loadVehicleList)
+export const TestDrivePrintPage = lazyWithRetry(() => import('@/pages/vehicle-stock/test-drive/TestDrivePrintPage'))
 export const loadVehicleStockList = () => import('@/pages/vehicle-stock/VehicleStockList')
 export const VehicleStockList = lazyWithRetry(loadVehicleStockList)
 export const VehicleStockReportsPage = lazyWithRetry(() => import('@/pages/vehicle-stock/VehicleStockReportsPage'))

@@ -41,7 +41,7 @@ function serveConflict(fields: string, theirs: Partial<Vendor>) {
       puts.push(JSON.parse(String(init.body)))
       return Promise.resolve(puts.length === 1 ? json(409, conflictBody(fields)) : json(200, stored))
     }
-    return Promise.resolve(json(200, String(input).endsWith('bank-history') ? [] : stored))
+    return Promise.resolve(json(200, /bank-history$|duplicates$/.test(String(input)) ? [] : stored))
   })
 }
 

@@ -2,6 +2,7 @@ import { Mail, MessageSquare, Phone, Send, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/lib/format'
 import { PhoneContactBadge, type PhoneContact } from '@/components/customers/phone-contact-badge'
+import { useFollowUpLabels } from '@/components/follow-up/follow-up-labels'
 
 export type PickerlContactOutcome = 'REACHED' | 'NO_ANSWER' | 'APPOINTMENT_BOOKED' | 'DECLINED'
 export type PickerlContactChannel = 'PHONE' | 'EMAIL' | 'SMS' | 'IN_PERSON' | 'POST'
@@ -40,6 +41,7 @@ export function PickerlContactCell({
   emDash: string
 }) {
   const { t } = useTranslation('vehicles')
+  const outcomeLabels = useFollowUpLabels()
   if (!contactedAt || !channel) {
     return <span>{emDash}</span>
   }
@@ -68,7 +70,7 @@ export function PickerlContactCell({
             data-testid="pickerl-contact-outcome"
             className="mt-1 block w-fit rounded-md border px-1.5 py-0.5 text-xs font-medium"
           >
-            {t(`pickerlDue.contactDialog.outcomes.${outcome}`)}
+            {outcomeLabels.outcome(outcome)}
           </span>
         )}
       </span>

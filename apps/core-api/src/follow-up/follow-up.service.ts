@@ -359,6 +359,7 @@ export class FollowUpService {
             { tenantId, siteIds, saleId: subject.id },
             input.outcome,
             now,
+            Boolean(input.follow_up_on),
           )
         : followUpStatusForOutcome(input.outcome);
     await tx.followUpEntry.updateMany({
