@@ -151,9 +151,14 @@ function build() {
       .fn()
       .mockResolvedValue('https://storage.example.test/signed/fl.jpg'),
   };
-  const estimateRealtime = {
-    emitVersion: jest.fn().mockResolvedValue(undefined),
+  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
+  const confirmations = {
+    queueInTx: jest
+      .fn()
+      .mockResolvedValue({ id: 'outbox-1', recipientEmail: 'max@example.at' }),
+    wakeUp: jest.fn().mockResolvedValue(undefined),
   };
+  const pdfs = { getPdf: jest.fn().mockResolvedValue({ filename: 'kv.pdf' }) };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -166,9 +171,13 @@ function build() {
     estimateDecidedConsumerWakeUps as never,
     mediaStorage as never,
     estimateRealtime as never,
+    confirmations as never,
+    pdfs as never,
   );
   return {
     service,
+    confirmations,
+    pdfs,
     estimateRealtime,
     tx,
     prisma,
@@ -446,6 +455,7 @@ describe('PublicEstimateApprovalService.decide', () => {
     expect(result).toEqual({
       decision: 'APPROVED',
       decided_at: NOW.toISOString(),
+      confirmation_email: 'max@example.at',
     });
     expect(tx.workshopEstimateApprovalToken.updateMany).toHaveBeenCalledWith({
       where: {
@@ -576,6 +586,7 @@ describe('PublicEstimateApprovalService.decide', () => {
     expect(result).toEqual({
       decision: 'APPROVED',
       decided_at: NOW.toISOString(),
+      confirmation_email: 'max@example.at',
     });
   });
 
@@ -967,4 +978,75 @@ describe('PublicEstimateApprovalService online order (AUT-3885)', () => {
       expect(tx.workshopEstimateApproval.create).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('PublicEstimateApprovalService confirmation and PDF (AUT-3882)', () => {
+  it('queues the confirmation in the decision transaction and wakes it after the commit', async () => {
+    const { service, confirmations, tx } = build();
+
+    await service.decide(TOKEN, approval(), REQUEST, NOW);
+
+    expect(confirmations.queueInTx).toHaveBeenCalledWith(tx, {
+      tenantId: 'tenant-1',
+      versionId: 'version-1',
+      approvalId: 'approval-1',
+      channel: 'LINK',
+      approvedAt: NOW,
+    });
+    expect(confirmations.wakeUp).toHaveBeenCalledWith('outbox-1', 'tenant-1');
+  });
+
+  it('names the address the confirmation goes to, and none without a mail', async () => {
+    const sent = build();
+    await expect(
+      sent.service.decide(TOKEN, approval(), REQUEST, NOW),
+    ).resolves.toMatchObject({ confirmation_email: 'max@example.at' });
+
+    const skipped = build();
+    skipped.confirmations.queueInTx.mockResolvedValue(null);
+    await expect(
+      skipped.service.decide(TOKEN, approval(), REQUEST, NOW),
+    ).resolves.toMatchObject({ confirmation_email: null });
+  });
+
+  it('queues no confirmation for a decline', async () => {
+    const { service, confirmations } = build();
+
+    await service.decide(
+      TOKEN,
+      approval({ decision: PublicEstimateDecision.DECLINE }),
+      REQUEST,
+      NOW,
+    );
+
+    expect(confirmations.queueInTx).not.toHaveBeenCalled();
+  });
+
+  it('serves the PDF of a version that was approved through the link', async () => {
+    const { service, pdfs, prisma, lookup } = build();
+    lookup.findByTokenHash.mockResolvedValue(tokenRow({ consumed_at: NOW }));
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: 'APPROVED' }),
+    );
+    prisma.workshopEstimateApproval.findFirst.mockResolvedValue({
+      decision: 'APPROVED',
+      decided_at: NOW,
+    });
+
+    await service.readPdf(TOKEN, NOW);
+
+    expect(pdfs.getPdf).toHaveBeenCalledWith(
+      { tenantId: 'tenant-1', siteId: 'site-1' },
+      'version-1',
+    );
+  });
+
+  it('refuses the PDF while the estimate has no decision', async () => {
+    const { service, pdfs } = build();
+
+    await expect(service.readPdf(TOKEN, NOW)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(pdfs.getPdf).not.toHaveBeenCalled();
+  });
 });

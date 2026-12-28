@@ -704,7 +704,7 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       deviates: true,
     });
 
-    await api()
+    const mismatch = await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(adminAuth())
       .send({
@@ -714,6 +714,10 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
         note: 'Zusatzarbeit zugestimmt',
       })
       .expect(422);
+    expect(mismatch.body).toMatchObject({
+      code: 'OVERRUN_AMOUNT_MISMATCH',
+      expected_amount_gross: '246.00',
+    });
     const notice = await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(adminAuth())

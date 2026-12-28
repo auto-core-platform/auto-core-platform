@@ -59,6 +59,8 @@ const EXCLUDED_PATH_PREFIXES = [
 const NO_PALETTE_PAGE_PATHS = new Set<string>([
   // Customer approves an estimate via a public link, without a login.
   'pages/public/PublicEstimateApprovalPage.tsx',
+  // Its block after the approval ("PDF speichern"), same public link.
+  'pages/public/EstimateApprovedNextSteps.tsx',
   // Login card: the user has no session yet.
   'pages/login/LoginSignInCard.tsx',
   // Landing demo screens run before any session exists.

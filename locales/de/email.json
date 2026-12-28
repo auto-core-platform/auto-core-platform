@@ -16,7 +16,7 @@
     },
     "estimateApprovalConfirmed": {
       "subject": "Bestätigung Ihrer Beauftragung: Kostenvoranschlag {{estimateNumber}}",
-      "thanks": "vielen Dank für Ihre Beauftragung zum Kostenvoranschlag {{estimateNumber}} am {{approvedAt}}.",
+      "thanks": "vielen Dank für Ihre Beauftragung zum Kostenvoranschlag {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
       "confirm": "Wir bestätigen Ihre Beauftragung hiermit. {{contactSentence}}"
     },
     "orderReady": {

@@ -299,7 +299,10 @@
   "OVERRUN_AMOUNT_MISMATCH": {
     "en": "The amount does not match the current job total.",
     "de": "Der Betrag stimmt nicht mit dem aktuellen Auftragsbetrag überein.",
-    "public": false
+    "public": true,
+    "params": [
+      "expected_amount_gross"
+    ]
   },
   "OVERRUN_NOT_DETECTED": {
     "en": "The job does not currently exceed the estimate.",

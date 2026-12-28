@@ -25,6 +25,8 @@ export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
     queryKey: workshopKeys.planner(from, to, bayId),
     queryFn: () => fetchWorkshopPlanner(from, to, bayId),
     enabled: Boolean(from && to),
+    // An online hold expires without any event: look again while one is shown (AUT-3812).
+    refetchInterval: (query) => (query.state.data?.onlineRequests?.length ? 60_000 : false),
   })
 }
 

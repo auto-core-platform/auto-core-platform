@@ -61,10 +61,11 @@ export type PublicEstimateView = {
     address_street: string | null;
     address_zip: string | null;
     address_city: string | null;
-    phone: string | null;
     country_iso: string;
     vat_id: string | null;
     tax_number: string | null;
+    /** AUT-3882: shown after the approval, to call the workshop. */
+    phone: string | null;
   };
   customer: {
     type: string;
@@ -182,10 +183,10 @@ export function projectPublicEstimate(
       address_street: seller.address_street ?? null,
       address_zip: seller.address_zip ?? null,
       address_city: seller.address_city ?? null,
-      phone: seller.phone ?? null,
       country_iso: seller.country_iso,
       vat_id: seller.vat_id ?? null,
       tax_number: seller.tax_number ?? null,
+      phone: seller.phone ?? null,
     },
     customer: {
       type: customer.type,

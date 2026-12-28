@@ -27,6 +27,7 @@ import {
   proposedName,
 } from './estimate-order'
 import { useEstimateDecision } from './use-estimate-decision'
+import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
 
 
 function loadErrorFallback() {
@@ -431,7 +432,7 @@ type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'view'; view: PublicEstimateView }
-  | { kind: 'decided'; result: PublicEstimateDecisionResult }
+  | { kind: 'decided'; result: PublicEstimateDecisionResult; view: PublicEstimateView }
 
 export interface PublicEstimateApprovalPageProps {
   token: string
@@ -511,13 +512,16 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
             </CardHeader>
             <CardContent className='space-y-5'>
               {state.view.decision && <RecordedDecision decision={state.view.decision} />}
+              {state.view.decision?.decision === 'APPROVED' && (
+                <EstimateApprovedNextSteps token={token} view={state.view} />
+              )}
               <EstimateSummary token={token} view={state.view} />
               {!state.view.decision && (
                 <>
                   <DecisionForm
                     token={token}
                     view={state.view}
-                    onDecided={(result) => setState({ kind: 'decided', result })}
+                    onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
                     onTerminalError={(message) => setState({ kind: 'error', message })}
                   />
                 </>
@@ -542,6 +546,12 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
                   ? t('publicEstimateApproval.approvedAt', { date: formatDateTime(state.result.decided_at) })
                   : t('publicEstimateApproval.decidedAt', { date: formatDateTime(state.result.decided_at) })}
               </p>
+              {state.result.confirmation_email && (
+                <p className='break-words'>
+                  {t('publicEstimateApproval.confirmationSent', { email: state.result.confirmation_email })}
+                </p>
+              )}
+              {state.result.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={state.view} />}
             </CardContent>
           </Card>
         )}

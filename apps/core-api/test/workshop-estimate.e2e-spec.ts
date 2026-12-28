@@ -354,6 +354,72 @@ describe('Workshop estimates (e2e)', () => {
     expect(after.body.total_gross).toBe('192.00');
   });
 
+  it('reports a change after send on the order and the list, and drops it when taken back (AUT-3878)', async () => {
+    const { orderId, taskId } = await createOrderWithLabor(2, 80);
+    const created = await createEstimate(orderId);
+    const versionId = created.body.versions[0].id as string;
+    await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .expect(200);
+
+    const setLine = (
+      expectedLineItemsVersion: number,
+      qty: number,
+      unitPrice: number,
+    ) =>
+      api()
+        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+        .set(adminAuth())
+        .send({
+          expectedLineItemsVersion,
+          items: [
+            {
+              type: 'LABOR',
+              itemNo: 'LAB-OIL',
+              description: 'Ölwechsel',
+              qty,
+              unitPrice,
+            },
+          ],
+        })
+        .expect(200);
+    const changeOnOrder = async () => {
+      const res = await api()
+        .get(`/api/workshop/orders/${orderId}/estimates`)
+        .set(adminAuth())
+        .expect(200);
+      return res.body.data[0].versions[0].changed_since_send;
+    };
+    const changeOnList = async () => {
+      const res = await api()
+        .get('/api/workshop/estimates')
+        .query({ orderId })
+        .set(adminAuth())
+        .expect(200);
+      return res.body.data[0].changed_since_send;
+    };
+
+    await expect(changeOnOrder()).resolves.toBeNull();
+    await expect(changeOnList()).resolves.toBe(false);
+
+    // Same total, other quantity and price.
+    await setLine(1, 1, 160);
+    await expect(changeOnOrder()).resolves.toEqual({
+      current_total_gross: '192.00',
+    });
+    await expect(changeOnList()).resolves.toBe(true);
+
+    await setLine(2, 3, 80);
+    await expect(changeOnOrder()).resolves.toEqual({
+      current_total_gross: '288.00',
+    });
+
+    await setLine(3, 2, 80);
+    await expect(changeOnOrder()).resolves.toBeNull();
+    await expect(changeOnList()).resolves.toBe(false);
+  });
+
   it('sends only when the expected gross total matches the stored lines, and names the live total (AUT-3874)', async () => {
     const { orderId, taskId } = await createOrderWithLabor(1, 100);
     const created = await createEstimate(orderId);

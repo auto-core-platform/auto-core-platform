@@ -95,6 +95,14 @@ export class BookingRequestListItemDto {
 
   @ApiProperty({
     nullable: true,
+    type: String,
+    description:
+      'Holder of the requested plate when it is not the matched customer.',
+  })
+  plateHolderName!: string | null;
+
+  @ApiProperty({
+    nullable: true,
     type: BookingRequestOpenOrderDto,
     description:
       'Live workshop order of the requested plate at this site, if any.',
@@ -393,6 +401,9 @@ export class BookingMatchVehicleDto {
 
   @ApiProperty({ nullable: true, type: String })
   customerId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  ownerName!: string | null;
 }
 
 export class BookingRequestMatchResponseDto {

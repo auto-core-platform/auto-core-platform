@@ -25,6 +25,9 @@ Only roles that can open **Online booking** see the settings. **Booking requests
   <Step title="Set the rules">
     Under **Rules**: **Lead time (h)**, **Horizon (days)**, **Max online bookings/day**, **Capacity share (%)**, **Reservation (h)**. Hint: *Apply at once to the slot list and booking. At a limit customers are asked to call the workshop.* **Save rules** (toast **Rules saved**).
   </Step>
+  <Step title="Link the privacy policy">
+    Under **Privacy policy (link)** enter the address of your privacy policy (`https://…`), **Save link** (toast **Privacy link saved**). The booking page links it in its privacy notice; empty means no link. The link applies per site.
+  </Step>
 </Steps>
 
 <Warning>
@@ -33,7 +36,7 @@ If you see **Email sending off – customers get no code**, online booking canno
 
 ## Public page
 
-Customers open `/book/` and the slug. Page title **Book appointment**.
+Customers open `/book/` and the slug. Page title **Book appointment**. Page and emails name the legal entity; the address comes from the site, else from the legal entity; the phone number from the legal entity.
 
 <Steps>
   <Step title="Type and time">
@@ -57,7 +60,7 @@ Sidebar → **Booking requests**. Hint: *Accepting creates a scheduled order. Cu
 
 <Steps>
   <Step title="Accept">
-    **Accept** opens **Accept request?** With no match, confirm **Accept** (toast **Request accepted**). When customers already match, **Select customer** appears (*Same phone number, or same name and plate*) and **Continue**. A blocked match is marked **Blocked**.
+    **Accept** opens **Accept request?** With no match, confirm **Accept** (toast **Request accepted**). When customers already match, **Select customer** appears (*Same phone number, same name or plate holder*) and **Continue**. Names are compared regardless of order, form of address, letter case and umlauts, companies by company name. The holder of the plate is always a match and is named on the card and at the vehicle (**Holder of …**); they are never assigned for the plate alone. A blocked match is marked **Blocked**.
   </Step>
   <Step title="Reject">
     **Reject** opens **Reject request?** with **Reason**: **No capacity**, **Service not offered**, **Please call us** or **Other**. Toast **Request rejected**.

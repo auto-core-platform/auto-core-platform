@@ -29,6 +29,14 @@ import { MechanicMediaStorage } from '../../mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { appendEstimateDecisionDomainEvent } from '../workshop-estimate-decision.helpers.js';
 import { runEstimateDecidedConsumerAfterCommit } from '../wake-estimate-decided-consumer.js';
+import {
+  WorkshopEstimatePdfService,
+  type WorkshopEstimatePdfStream,
+} from '../workshop-estimate-pdf.service.js';
+import {
+  WorkshopEstimateConfirmationService,
+  type QueuedConfirmation,
+} from '../workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from '../workshop-estimate-decided-consumer.service.js';
 import {
   isOrderClosedForDecision,
@@ -73,6 +81,8 @@ export type PublicApprovalRequestMeta = {
 export type PublicEstimateDecisionResult = {
   decision: 'APPROVED' | 'DECLINED';
   decided_at: string;
+  /** Where the confirmation mail goes, or null when none was written. */
+  confirmation_email: string | null;
 };
 
 type ResolvedApproval = {
@@ -123,6 +133,8 @@ export class PublicEstimateApprovalService {
     private readonly estimateDecidedConsumerWakeUps: DomainEventConsumerCloudTasksService,
     private readonly mediaStorage: MechanicMediaStorage,
     private readonly estimateRealtime: EstimateRealtimeService,
+    private readonly confirmations: WorkshopEstimateConfirmationService,
+    private readonly pdfs: WorkshopEstimatePdfService,
     @Optional()
     @Inject(WorkshopEstimateSignatureService)
     private readonly signatures?: WorkshopEstimateSignatureService,
@@ -185,6 +197,36 @@ export class PublicEstimateApprovalService {
     );
   }
 
+  /** The archived PDF of an estimate that was approved or declined through this link (AUT-3882). */
+  async readPdf(
+    rawToken: string,
+    now = new Date(),
+  ): Promise<WorkshopEstimatePdfStream> {
+    this.assertWellFormed(rawToken);
+    this.consumeTokenRate(
+      rawToken,
+      'read',
+      ESTIMATE_APPROVAL_TOKEN_READ_LIMIT,
+      now,
+    );
+    const approval = await this.resolve(rawToken, now, true);
+    if (!approval.decided) {
+      throw this.notDecidable();
+    }
+    await this.loadDecision(approval);
+    const version = await this.prisma.workshopEstimateVersion.findFirst({
+      where: { tenant_id: approval.tenantId, id: approval.versionId },
+      select: { estimate: { select: { site_id: true } } },
+    });
+    if (!version) {
+      throw this.notFound();
+    }
+    return this.pdfs.getPdf(
+      { tenantId: approval.tenantId, siteId: version.estimate.site_id },
+      approval.versionId,
+    );
+  }
+
   /** The frozen snapshot of a version that is sent, or was decided through this link. */
   private async loadReadableSnapshot(
     approval: ResolvedApproval,
@@ -244,7 +286,7 @@ export class PublicEstimateApprovalService {
     const input = decisionInput(dto);
     const approval = await this.resolve(rawToken, now);
     const version = await this.loadDecidableVersion(approval);
-    await this.prisma.$transaction(async (tx) => {
+    const confirmation = await this.prisma.$transaction(async (tx) => {
       const closed = await lockOrderAndCheckClosed(
         tx,
         approval.tenantId,
@@ -256,8 +298,9 @@ export class PublicEstimateApprovalService {
       if (input.approve) {
         await this.assertOnlineOrderAllowed(tx, approval, version);
       }
-      await this.recordDecision(tx, approval, version, input, request, now);
+      return this.recordDecision(tx, approval, version, input, request, now);
     });
+    await this.confirmations.wakeUp(confirmation?.id ?? null, approval.tenantId);
     await this.estimateRealtime.emitVersion(
       approval.tenantId,
       approval.versionId,
@@ -271,6 +314,7 @@ export class PublicEstimateApprovalService {
     return {
       decision: input.approve ? 'APPROVED' : 'DECLINED',
       decided_at: now.toISOString(),
+      confirmation_email: confirmation?.recipientEmail ?? null,
     };
   }
 
@@ -300,7 +344,7 @@ export class PublicEstimateApprovalService {
     input: DecisionInput,
     request: PublicApprovalRequestMeta,
     now: Date,
-  ): Promise<void> {
+  ): Promise<QueuedConfirmation | null> {
     await this.consumeToken(tx, approval, now);
     await this.moveVersion(tx, approval, input.approve);
     await this.signatures?.cancelDecidedInTx(tx, {
@@ -324,6 +368,14 @@ export class PublicEstimateApprovalService {
       created.id,
       now,
     );
+    if (!input.approve) return null;
+    return this.confirmations.queueInTx(tx, {
+      tenantId: approval.tenantId,
+      versionId: approval.versionId,
+      approvalId: created.id,
+      channel: EstimateApprovalChannel.LINK,
+      approvedAt: now,
+    });
   }
 
   private async loadDecidableVersion(

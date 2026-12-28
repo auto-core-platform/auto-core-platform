@@ -4789,8 +4789,10 @@
       "params": []
     },
     "OVERRUN_AMOUNT_MISMATCH": {
-      "public": false,
-      "params": []
+      "public": true,
+      "params": [
+        "expected_amount_gross"
+      ]
     },
     "OVERRUN_NOT_DETECTED": {
       "public": false,
@@ -9089,6 +9091,10 @@
       "params": []
     },
     "WORKSHOP_PICK_DESTINATION_NOT_TOTE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_ESTIMATE_DECLINED": {
       "public": true,
       "params": []
     },

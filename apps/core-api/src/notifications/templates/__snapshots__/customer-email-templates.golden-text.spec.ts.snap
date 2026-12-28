@@ -99,7 +99,7 @@ exports[`customer email templates golden text (AUT-588) renders approval confirm
   "templateVersion": 1,
   "text": "Sehr geehrte Damen und Herren,
 
-vielen Dank für Ihre Beauftragung zum Kostenvoranschlag KV-2026-0001 am 14.10.2026.
+vielen Dank für Ihre Beauftragung zum Kostenvoranschlag KV-2026-0001 (Version 2) über 264,00 € brutto am 14.10.2026, 00:30 Uhr.
 
 Wir bestätigen Ihre Beauftragung hiermit. Bei Fragen stehen wir Ihnen gerne zur Verfügung.
 
@@ -119,7 +119,7 @@ exports[`customer email templates golden text (AUT-588) renders approval confirm
   "templateVersion": 1,
   "text": "Dear Sir or Madam,
 
-thank you for your order on estimate KV-2026-0001 on 14.10.2026.
+thank you for your order on estimate KV-2026-0001 (version 2) for €264.00 gross on 14.10.2026, 00:30.
 
 We hereby confirm your order. If you have any questions, we will be happy to help.
 

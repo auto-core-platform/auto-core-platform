@@ -53,7 +53,7 @@ describe('Cancel mail for orders from an online booking (AUT-3784 e2e)', () => {
         site_id: siteId,
         status: 'HELD',
         appointment_type_id: typeId,
-        customer_name: 'Erika Beispiel',
+        customer_name: `Erika Beispiel ${slot}`,
         email,
         email_normalized: email,
         plate: `W ${slot} AB`,

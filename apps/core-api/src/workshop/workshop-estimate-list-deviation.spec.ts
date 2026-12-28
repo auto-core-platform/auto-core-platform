@@ -10,6 +10,12 @@ import {
   findDeviatingVersionIds,
   loadEstimateDeviations,
 } from './workshop-estimate-list-deviation.js';
+import {
+  buildWorkshopEstimateLines,
+  buildWorkshopEstimateTotals,
+  collectEstimateSourceLines,
+} from './workshop-estimate-lines.helpers.js';
+import type { SentEstimateContent } from './workshop-estimate-sent-change.js';
 import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.types.js';
 
 const D = (value: string) => new Prisma.Decimal(value);
@@ -55,6 +61,7 @@ describe('computeEstimateDeviation', () => {
       current_total_gross: '456.00',
       deviation_pct: '37.7',
       deviates: true,
+      changed_since_send: false,
       draft_preview_total_gross: null,
       draft_line_count: null,
     });
@@ -93,6 +100,7 @@ describe('computeEstimateDeviation', () => {
       current_total_gross: '360.00',
       deviation_pct: '8.7',
       deviates: false,
+      changed_since_send: false,
       draft_preview_total_gross: null,
       draft_line_count: null,
     });
@@ -110,6 +118,7 @@ describe('computeEstimateDeviation', () => {
       current_total_gross: '10.00',
       deviation_pct: null,
       deviates: false,
+      changed_since_send: false,
       draft_preview_total_gross: null,
       draft_line_count: null,
     });
@@ -235,6 +244,83 @@ describe('loadEstimateDeviations', () => {
     );
     expect(findMany).not.toHaveBeenCalled();
     expect(result.size).toBe(0);
+  });
+});
+
+describe('loadEstimateDeviations for sent versions (AUT-3878)', () => {
+  const orderLine = {
+    id: 'l1',
+    type: WorkshopLineItemType.LABOR,
+    item_no: 'AW',
+    description: 'Arbeit',
+    quantity: D('2'),
+    unit_price: D('100.00'),
+    part_execution_status: null,
+    package_version_id: null,
+  };
+  const sentSnapshot = (): SentEstimateContent => {
+    const lines = buildWorkshopEstimateLines(
+      collectEstimateSourceLines([{ line_items: [orderLine] } as never]),
+      atEstimatePricing(),
+    );
+    return {
+      lines,
+      totals: {
+        total_gross: buildWorkshopEstimateTotals(lines).total_gross,
+        document_amounts: true,
+      },
+    };
+  };
+  const load = async (
+    lineNow: object,
+    orderStatus: WorkshopOrderStatus = WorkshopOrderStatus.IN_PROGRESS,
+  ) => {
+    const versionsFindMany = jest
+      .fn()
+      .mockResolvedValue([{ id: 'b', snapshot: sentSnapshot() }]);
+    const result = await loadEstimateDeviations(
+      {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'order-b',
+            status: orderStatus,
+            tasks: [{ id: 't1', line_items: [lineNow] }],
+          },
+        ]),
+      } as never,
+      SCOPE,
+      [row('b', WorkshopEstimateStatus.SENT)],
+      '15',
+      atEstimatePricing(),
+      { findMany: versionsFindMany },
+    );
+    expect(versionsFindMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: { in: ['b'] } },
+      select: { id: true, snapshot: true },
+    });
+    return result.get('b');
+  };
+
+  it('marks a sent version whose order total changed', async () => {
+    await expect(
+      load({ ...orderLine, quantity: D('3') }),
+    ).resolves.toMatchObject({ changed_since_send: true, deviates: false });
+  });
+
+  it('marks changed quantity and price at the same total', async () => {
+    await expect(
+      load({ ...orderLine, quantity: D('1'), unit_price: D('200.00') }),
+    ).resolves.toMatchObject({ changed_since_send: true });
+  });
+
+  it('does not mark an order that matches again, even with a new line id', async () => {
+    await expect(load({ ...orderLine, id: 'l2' })).resolves.toBeUndefined();
+  });
+
+  it('does not mark an invoiced order', async () => {
+    await expect(
+      load({ ...orderLine, quantity: D('3') }, WorkshopOrderStatus.INVOICED),
+    ).resolves.toBeUndefined();
   });
 });
 
