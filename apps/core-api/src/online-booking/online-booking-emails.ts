@@ -3,6 +3,7 @@ import { createEmailTranslator } from '../common/i18n/email-i18n.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import { isSingleLineText } from '../notifications/email/header-text.js';
 import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
+import { formatPlate } from '../vehicle/vehicle-plate.util.js';
 
 export const ONLINE_BOOKING_EMAIL_TEMPLATE_VERSION = 1;
 
@@ -34,6 +35,12 @@ type WorkshopFacts = {
   replyToEmail: string | null;
 };
 
+/** AUT-3793: what the customer typed into the request, so they can tell which car a mail is about. */
+type RequesterFacts = {
+  name: string;
+  plate: string;
+};
+
 /** The request was added to an existing order instead of getting its own appointment. */
 export type AttachedOrderTimes = {
   /** The order's future appointment; `null` if it has none. */
@@ -46,6 +53,7 @@ export type OnlineBookingAcceptedEmailInput = {
   recipientEmail: string;
   locale: DisplayLanguage;
   workshop: WorkshopFacts;
+  customer: RequesterFacts;
   appointmentTypeName: string;
   timeZone: string;
 } & (
@@ -66,6 +74,11 @@ export type OnlineBookingRejectedEmailInput = {
   recipientEmail: string;
   locale: DisplayLanguage;
   workshop: WorkshopFacts;
+  customer: RequesterFacts;
+  appointmentTypeName: string;
+  /** The time the customer asked for; `null` if the request has none. */
+  requestedAt: Date | null;
+  timeZone: string;
   reason: OnlineBookingRejectionReason;
   /** Staff message to the customer (AUT-1888); trimmed, single block. */
   note?: string;
@@ -98,6 +111,28 @@ function singleLine(name: string, value: string): string {
   return trimmed;
 }
 
+/** Free text from the public form: line breaks and invisible characters become spaces (AUT-3793). */
+function typedText(value: string): string {
+  return Array.from(value, (char) => (isSingleLineText(char) ? char : ' '))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function greetingFor(locale: DisplayLanguage, name: string): string {
+  const t = createEmailTranslator(locale);
+  const shown = typedText(name);
+  return shown
+    ? t('onlineBooking.greeting', { name: shown })
+    : t('shared.defaultGreeting');
+}
+
+function plateLines(locale: DisplayLanguage, plate: string): string[] {
+  const t = createEmailTranslator(locale);
+  const shown = formatPlate(typedText(plate));
+  return shown ? [t('onlineBooking.plate', { plate: shown })] : [];
+}
+
 function formatWhen(
   locale: DisplayLanguage,
   startAt: Date,
@@ -122,6 +157,7 @@ function assemble(
   templateId: string,
   subject: string,
   paragraphs: string[],
+  customerName?: string,
 ): EmailDraft {
   const t = createEmailTranslator(input.locale);
   const senderName = singleLine('workshop', input.workshop.name);
@@ -132,7 +168,7 @@ function assemble(
     replyToEmail: replyTo && isPlainEmailAddress(replyTo) ? replyTo : null,
     subject,
     text: [
-      `${t('shared.defaultGreeting')},`,
+      `${greetingFor(input.locale, customerName ?? '')},`,
       ...paragraphs,
       `${t('shared.closing')}\n${senderName}`,
     ].join('\n\n'),
@@ -205,15 +241,22 @@ export function renderOnlineBookingAcceptedEmail(
     t('onlineBooking.accepted.type', {
       type: singleLine('appointmentType', input.appointmentTypeName),
     }),
+    ...plateLines(input.locale, input.customer.plate),
     ...contactLines(input.workshop, input.locale),
   ];
   const { subject, intro } = acceptedHeadline(input, workshop, when);
-  return assemble(input, ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted, subject, [
-    intro,
-    facts.join('\n'),
-    t('onlineBooking.accepted.cancel'),
-    t('onlineBooking.accepted.note'),
-  ]);
+  return assemble(
+    input,
+    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted,
+    subject,
+    [
+      intro,
+      facts.join('\n'),
+      t('onlineBooking.accepted.cancel'),
+      t('onlineBooking.accepted.note'),
+    ],
+    input.customer.name,
+  );
 }
 
 /**
@@ -238,6 +281,7 @@ function renderAttachedEmail(
   const dropped = appointmentAt?.getTime() !== wishAt.getTime();
   const facts = [
     ...(appointmentAt ? [] : [t('onlineBooking.accepted.type', { type })]),
+    ...plateLines(input.locale, input.customer.plate),
     ...contactLines(input.workshop, input.locale),
   ];
   return assemble(
@@ -254,7 +298,33 @@ function renderAttachedEmail(
       ...(facts.length > 0 ? [facts.join('\n')] : []),
       t('onlineBooking.accepted.cancel'),
     ],
+    input.customer.name,
   );
+}
+
+/**
+ * AUT-3793: which request was declined or ran out. The switch-off notice is one mail for all of a customer's
+ * requests, so it names none of them.
+ */
+function declinedFacts(input: OnlineBookingRejectedEmailInput): string[] {
+  if (input.reason === 'ONLINE_BOOKING_DISABLED') return [];
+  const t = createEmailTranslator(input.locale);
+  const { requestedAt, locale, timeZone } = input;
+  return [
+    [
+      ...(requestedAt
+        ? [
+            t('onlineBooking.rejected.when', {
+              when: formatWhen(locale, requestedAt, timeZone),
+            }),
+          ]
+        : []),
+      t('onlineBooking.accepted.type', {
+        type: singleLine('appointmentType', input.appointmentTypeName),
+      }),
+      ...plateLines(locale, input.customer.plate),
+    ].join('\n'),
+  ];
 }
 
 /** Neutral text per reason, plus the optional staff note (AUT-1888). */
@@ -271,6 +341,7 @@ export function renderOnlineBookingRejectedEmail(
     t('onlineBooking.rejected.subject', { workshop }),
     [
       t('onlineBooking.rejected.intro'),
+      ...declinedFacts(input),
       t(`onlineBooking.rejected.reason.${input.reason}`),
       ...(note ? [note] : []),
       phone
@@ -279,6 +350,7 @@ export function renderOnlineBookingRejectedEmail(
           })
         : t('onlineBooking.rejected.contactNoPhone'),
     ],
+    input.customer.name,
   );
 }
 

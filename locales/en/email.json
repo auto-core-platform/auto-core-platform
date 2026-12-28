@@ -88,6 +88,8 @@
     }
   },
   "onlineBooking": {
+    "greeting": "Hello {{name}}",
+    "plate": "Licence plate: {{plate}}",
     "accepted": {
       "subject": "Appointment confirmation {{when}}",
       "intro": "Your appointment at {{workshop}} is confirmed.",
@@ -105,6 +107,7 @@
       "wishDropped": "Your requested time on {{when}} no longer applies."
     },
     "rejected": {
+      "when": "Requested time: {{when}}",
       "subject": "Your appointment request at {{workshop}}",
       "intro": "we cannot confirm your appointment request.",
       "contact": "Please call us: {{phone}}",

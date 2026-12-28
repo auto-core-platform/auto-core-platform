@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { canUpdateWorkshopOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { canReportDelay } from '@/features/actions/work-order-contact-actions'
-import { CustomerContactContext } from './customer-contact-context'
+import { CustomerContactContext, type CustomerContactRequest } from './customer-contact-context'
 
 const keepFromDrag = (event: SyntheticEvent) => event.stopPropagation()
 const dragGuards = {
@@ -20,10 +20,16 @@ const dragGuards = {
 
 /** "⋯" on an unfinished card: report a delay (AUT-3756). */
 export function WorkshopOrderCardMenu({ order }: { order: BoardOrder }) {
+  const openContact = useContext(CustomerContactContext)
+  // Outside the board there is no dialog to open, so no permissions are loaded either.
+  if (!openContact || !canReportDelay({ orderStatus: order.status })) return null
+  return <DelayMenu order={order} openContact={openContact} />
+}
+
+function DelayMenu({ order, openContact }: { order: BoardOrder; openContact: (request: CustomerContactRequest) => void }) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
-  const openContact = useContext(CustomerContactContext)
-  if (!openContact || !canUpdateWorkshopOrder(access) || !canReportDelay({ orderStatus: order.status })) return null
+  if (!canUpdateWorkshopOrder(access)) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

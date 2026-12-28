@@ -88,6 +88,8 @@
     }
   },
   "onlineBooking": {
+    "greeting": "Guten Tag {{name}}",
+    "plate": "Kennzeichen: {{plate}}",
     "accepted": {
       "subject": "Terminbestätigung {{when}}",
       "intro": "Ihr Termin bei {{workshop}} ist bestätigt.",
@@ -105,6 +107,7 @@
       "wishDropped": "Ihr Wunschtermin am {{when}} entfällt."
     },
     "rejected": {
+      "when": "Angefragter Termin: {{when}}",
       "subject": "Ihre Terminanfrage bei {{workshop}}",
       "intro": "wir können Ihre Terminanfrage nicht bestätigen.",
       "contact": "Bitte rufen Sie uns an: {{phone}}",

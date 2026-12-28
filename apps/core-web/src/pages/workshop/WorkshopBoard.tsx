@@ -13,6 +13,7 @@ import { HorizontalScrollArea } from '@/components/ui/horizontal-scroll-area'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { WorkshopOrderCardOverlay } from '@/components/workshop/WorkshopOrderCard'
 import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
+import { BoardConnectionNotice } from '@/components/workshop/BoardConnectionNotice'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
@@ -75,7 +76,7 @@ export default function WorkshopBoard() {
   }, [viewMode])
 
   const boardDay = useBoardDay()
-  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
+  const { resourcesData, boardData, boardLoadedAt, reloadBoard, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
     boardDay.date,
     viewMode === 'status',
   )
@@ -156,6 +157,8 @@ export default function WorkshopBoard() {
         />
 
         <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
+
+        <BoardConnectionNotice loadedAt={boardLoadedAt} onReconnect={reloadBoard} />
 
         {isLoading ? (
           <WorkshopBoardLoading />

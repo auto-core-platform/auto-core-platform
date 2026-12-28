@@ -6,6 +6,7 @@ import {
   LeaveDayPart,
   WorkshopLineItemType,
   WorkshopOrderPriority,
+  WorkshopOrderPurpose,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -242,6 +243,27 @@ export class BoardOrderDto {
 
   @ApiProperty({ enum: WorkshopOrderStatus })
   status!: WorkshopOrderStatus;
+
+  @ApiProperty({
+    enum: WorkshopOrderPurpose,
+    required: false,
+    description: 'STOCK_PREP: internal preparation of an own car (AUT-3741).',
+  })
+  purpose?: WorkshopOrderPurpose;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Concern reported at intake (AUT-3741).',
+  })
+  reportedIssue?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'A task or line is paid by the warranty (AUT-3741).',
+  })
+  isWarranty?: boolean;
 
   @ApiProperty({
     type: () => BoardCustomerDto,

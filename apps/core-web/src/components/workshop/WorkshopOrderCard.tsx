@@ -31,6 +31,7 @@ import { WorkshopOrderCardMenu } from './WorkshopOrderCardMenu'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
+import { BadgesWithConcern, WarrantyMark } from './WorkshopOrderSummary'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
 import { OrderPriorityBadge } from './OrderPriorityBadge'
@@ -73,8 +74,10 @@ const partsStatusBorder: Record<PartsStatus, string> = {
   NO_PARTS: 'border-l-border',
 }
 
-function getCustomerName(order: BoardOrder, dealerStockLabel: string): string {
-  return order.customer ? formatCustomerName(order.customer) : dealerStockLabel
+/** AUT-3741: a preparation of an own car has no customer; the line says what it is. */
+function getCustomerName(order: BoardOrder, dealerStockLabel: string, stockPrepLabel: string): string {
+  if (order.customer) return formatCustomerName(order.customer)
+  return order.purpose === 'STOCK_PREP' ? stockPrepLabel : dealerStockLabel
 }
 
 // The mouse and touch sensors start a drag from any element inside the card, so the Assign
@@ -156,7 +159,7 @@ function OrderCustomerVehicle({ order }: { order: BoardOrder }) {
   return (
     <>
       <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
-        {getCustomerName(order, t('orderCard.dealerStock'))}
+        {getCustomerName(order, t('orderCard.dealerStock'), t('orderCard.stockPrepMark'))}
       </p>
       <p className="text-xs text-muted-foreground break-words mt-0.5">
         {joinLabelParts([formatVehicleLabel(order.vehicle), order.vehicle.plate])}
@@ -382,17 +385,20 @@ function OrderBadgesRow({
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
 }) {
+  const assignTargets = readOnly ? [] : targets
   return (
     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-      <OrderPriorityBadge priority={order.priority} />
-      <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
-      <PartsStatusBadge order={order} />
-      <EstimateStateBadge state={order.estimateState} orderId={order.id} />
-      <CarWithCustomerBadge show={order.carWithCustomer === true} />
+      <BadgesWithConcern order={order} besideButton={assignTargets.length > 0}>
+        <OrderPriorityBadge priority={order.priority} />
+        <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
+        <PartsStatusBadge order={order} />
+        <EstimateStateBadge state={order.estimateState} orderId={order.id} />
+        <CarWithCustomerBadge show={order.carWithCustomer === true} />
+      </BadgesWithConcern>
       <WorkshopOrderCardMenu order={order} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
-        targets={readOnly ? [] : targets}
+        targets={assignTargets}
         isMoving={isMoving}
         currentIds={order}
         onQuickAssign={onQuickAssign}
@@ -444,7 +450,7 @@ export function WorkshopOrderCardContent({
       />
 
       {/* Order number */}
-      <p className="text-xs font-mono mb-1">
+      <p className="flex flex-wrap items-center gap-x-1 pr-10 text-xs font-mono mb-1">
         <Link
           to={`/workshop/orders/${order.id}`}
           draggable={false}
@@ -454,6 +460,7 @@ export function WorkshopOrderCardContent({
         >
           {order.orderNumber}
         </Link>
+        <WarrantyMark order={order} />
       </p>
 
       <OrderCustomerVehicle order={order} />

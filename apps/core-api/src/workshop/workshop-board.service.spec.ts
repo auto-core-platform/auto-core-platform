@@ -94,6 +94,39 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
+  it('returns concern, purpose and warranty mark within the tenant/site scope (AUT-3741)', async () => {
+    const { service, findMany } = build(
+      jest.fn().mockResolvedValue([
+        {
+          ...baseOrder,
+          purpose: 'STOCK_PREP',
+          reported_issue: 'Geräusch vorne links',
+          tasks: [
+            {
+              id: 't1',
+              title: 'Ölservice',
+              status: 'NOT_STARTED',
+              cost_bearer: 'WARRANTY',
+              line_items: [],
+            },
+          ],
+        },
+      ]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data[0]).toMatchObject({
+      purpose: 'STOCK_PREP',
+      reportedIssue: 'Geräusch vorne links',
+      isWarranty: true,
+    });
+    expect(findMany.mock.calls[0][0]).toMatchObject({
+      where: { tenant_id: 'tenant-1', site_id: 'site-1' },
+      include: { tasks: { orderBy: { createdAt: 'asc' } } },
+    });
+  });
+
   it('adds the KVA state of the newest estimate version in the same query', async () => {
     const { service, findMany } = build(
       jest

@@ -156,6 +156,8 @@ export const useUpdateWorkshopOrder = () => {
       }),
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      // The user may be back on the board before the save answers.
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.boardActive() })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
       // The intake history lives under the detail key, and a corrected odometer is the new last known one.

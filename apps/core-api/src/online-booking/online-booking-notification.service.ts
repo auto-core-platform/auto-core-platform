@@ -36,6 +36,8 @@ const REQUEST_SELECT = {
   status: true,
   verified_at: true,
   email: true,
+  customer_name: true,
+  plate: true,
   locale: true,
   scheduled_start_at: true,
   requested_start_at: true,
@@ -70,6 +72,10 @@ export function joinAddress(parts: Array<string | null>): string | null {
   const place = [zip, city].filter(Boolean).join(' ');
   const line = [street, place].filter(Boolean).join(', ');
   return line === '' ? null : line;
+}
+
+function requesterFacts(row: RequestRow) {
+  return { name: row.customer_name, plate: row.plate };
 }
 
 function workshopFacts(row: RequestRow) {
@@ -127,6 +133,7 @@ export class OnlineBookingNotificationService {
           recipientEmail: recipient,
           locale,
           workshop: workshopFacts(row),
+          customer: requesterFacts(row),
           appointmentTypeName: row.appointment_type.name,
           timeZone: row.site.timezone,
         };
@@ -174,6 +181,10 @@ export class OnlineBookingNotificationService {
           recipientEmail: recipient,
           locale,
           workshop: workshopFacts(row),
+          customer: requesterFacts(row),
+          appointmentTypeName: row.appointment_type.name,
+          requestedAt: row.requested_start_at ?? row.scheduled_start_at,
+          timeZone: row.site.timezone,
           reason: input.reason,
           note: input.note,
         }),

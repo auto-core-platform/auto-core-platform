@@ -199,6 +199,7 @@
       "today": "Today",
       "next": "Next day"
     },
+    "connectionLost": "As of {{time}}, connection lost",
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
@@ -746,7 +747,8 @@
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",
-    "progress": "{{done}}/{{total}} tasks",
+    "warrantyMark": "Warranty",
+    "stockPrepMark": "Preparation",
     "progressAria": "{{done}} of {{total}} tasks done",
     "tasksToggle": "Show or hide tasks",
     "runningSince": "Running since {{time}} ({{name}})",
