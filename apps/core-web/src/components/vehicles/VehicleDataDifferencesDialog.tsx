@@ -72,8 +72,8 @@ function DifferencesDialog({ comparison, onClose }: { comparison: VehicleDataCom
           <ul className="space-y-2">
             {comparison.differences.map(({ field, current, suggested }) => (
               <li key={field}>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2">
-                  <Checkbox checked={selected.includes(field)} onCheckedChange={(checked) => toggle(field, checked === true)} />
+                <label htmlFor={`vehicle-data-${field}`} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2">
+                  <Checkbox id={`vehicle-data-${field}`} checked={selected.includes(field)} onCheckedChange={(checked) => toggle(field, checked === true)} />
                   <span className="min-w-0 space-y-0.5 break-words text-sm">
                     <span className="block font-medium">{t(LABEL_KEYS[field])}</span>
                     <span className="block text-muted-foreground">{t('dataDifferences.current', { value: text(field, current) })}</span>
