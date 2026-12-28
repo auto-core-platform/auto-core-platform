@@ -301,6 +301,13 @@ export class BoardOrderDto {
   @ApiProperty({ type: String, nullable: true, required: false })
   mechanicId?: string | null;
 
+  @ApiProperty({
+    required: false,
+    description:
+      'The mechanic has another appointment at the same time (AUT-3754).',
+  })
+  mechanicOverlap?: boolean;
+
   @ApiProperty({ type: String, nullable: true, required: false })
   bayId?: string | null;
 

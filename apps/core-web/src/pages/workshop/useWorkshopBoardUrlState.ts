@@ -2,12 +2,20 @@ import * as React from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import { parseWorkshopBoardViewMode, readWorkshopBoardViewMode } from './workshop-board-view-mode'
+import type { BoardToggle } from './workshop-board-search'
 
 const QUERY_MAX_LENGTH = 100
 
+const TOGGLE_PARAMS: Record<BoardToggle, { key: string; value: string }> = {
+  dueToday: { key: 'due', value: 'today' },
+  late: { key: 'overdue', value: '1' },
+  partsWaiting: { key: 'parts', value: 'waiting' },
+  customerWaiting: { key: 'customer', value: 'waiting' },
+}
+
 /**
- * Board view, search and filters live in the URL (`?view=`, `?q=`, `?parts=waiting`, `?overdue=1`), so reload, back
- * and a shared link keep them. Without `?view=` the last view from localStorage applies.
+ * Board view, search and filters live in the URL (`?view=`, `?q=`, `?due=today`, `?overdue=1` for late,
+ * `?parts=waiting`, `?customer=waiting`, `?mechanic=`), so reload, back and a shared link keep them. Without `?view=` the last view from localStorage applies.
  */
 export function useWorkshopBoardUrlState() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -36,22 +44,28 @@ export function useWorkshopBoardUrlState() {
     if (urlView === null) update('view', readWorkshopBoardViewMode(), true)
   }, [urlView, update])
 
+  const isOn = (toggle: BoardToggle) => searchParams.get(TOGGLE_PARAMS[toggle].key) === TOGGLE_PARAMS[toggle].value
+
   return {
     viewMode,
     query: (searchParams.get('q') ?? '').slice(0, QUERY_MAX_LENGTH),
-    partsWaiting: searchParams.get('parts') === 'waiting',
-    overdue: searchParams.get('overdue') === '1',
+    dueToday: isOn('dueToday'),
+    late: isOn('late'),
+    partsWaiting: isOn('partsWaiting'),
+    customerWaiting: isOn('customerWaiting'),
+    mechanicId: searchParams.get('mechanic'),
     setViewMode: (mode: BoardViewMode) => update('view', mode, false),
     setQuery: (value: string) => update('q', value || null, true),
-    setPartsWaiting: (on: boolean) => update('parts', on ? 'waiting' : null, false),
-    setOverdue: (on: boolean) => update('overdue', on ? '1' : null, false),
+    setToggle: (toggle: BoardToggle, on: boolean) =>
+      update(TOGGLE_PARAMS[toggle].key, on ? TOGGLE_PARAMS[toggle].value : null, false),
+    setMechanicId: (id: string | null) => update('mechanic', id, false),
     clearFilters: () =>
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
           next.delete('q')
-          next.delete('parts')
-          next.delete('overdue')
+          next.delete('mechanic')
+          for (const { key } of Object.values(TOGGLE_PARAMS)) next.delete(key)
           return next
         },
         { replace: false },

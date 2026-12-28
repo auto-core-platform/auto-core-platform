@@ -56345,6 +56345,48 @@
           "OTHER"
         ]
       },
+      "VendorAddressKind": {
+        "type": "string",
+        "enum": [
+          "RETURN",
+          "PICKUP"
+        ]
+      },
+      "VendorExtraAddressResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorAddressKind"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
       "VendorSearchMatchDto": {
         "type": "object",
         "properties": {
@@ -56498,6 +56540,26 @@
           "vat_id": {
             "type": "string",
             "nullable": true
+          },
+          "delivery_lead_days": {
+            "type": "number",
+            "nullable": true,
+            "description": "Usual delivery time in working days (AUT-3723)"
+          },
+          "order_cutoff_time": {
+            "type": "string",
+            "nullable": true,
+            "description": "Order cut-off HH:MM, time of the ordering site"
+          },
+          "order_portal_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "extra_addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorExtraAddressResponseDto"
+            }
           },
           "linked_records_count": {
             "type": "number",
@@ -63888,9 +63950,50 @@
           "confirmedOn"
         ]
       },
+      "VendorExtraAddressDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorAddressKind"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
       "VendorExpectedDto": {
         "type": "object",
         "properties": {
+          "extraAddresses": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
           "contacts": {
             "type": "array",
             "items": {
@@ -63919,6 +64022,12 @@
           },
           "bankConfirmation": {
             "$ref": "#/components/schemas/VendorBankConfirmationDto"
+          },
+          "extraAddresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorExtraAddressDto"
+            }
           },
           "expected": {
             "$ref": "#/components/schemas/VendorExpectedDto"
@@ -65242,6 +65351,32 @@
           "hasMore"
         ]
       },
+      "CustomerContactHintDto": {
+        "type": "object",
+        "properties": {
+          "block_level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockLevel"
+              }
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only filled for callers with customer.read."
+          },
+          "do_not_contact": {
+            "type": "boolean",
+            "description": "Processing restricted, privacy objection or advertising block: no advertising contact on any channel."
+          }
+        },
+        "required": [
+          "block_level",
+          "block_reason",
+          "do_not_contact"
+        ]
+      },
       "PickerlHideReason": {
         "type": "string",
         "enum": [
@@ -65559,6 +65694,15 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -81117,6 +81261,15 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
+          },
           "pickerl_hidden": {
             "nullable": true,
             "description": "Set when the vehicle is hidden from the Pickerl due list.",
@@ -81480,6 +81633,15 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
+          },
           "pickerl_hidden": {
             "nullable": true,
             "description": "Set when the vehicle is hidden from the Pickerl due list.",
@@ -81809,6 +81971,15 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -82543,6 +82714,10 @@
           "mechanicId": {
             "type": "string",
             "nullable": true
+          },
+          "mechanicOverlap": {
+            "type": "boolean",
+            "description": "The mechanic has another appointment at the same time (AUT-3754)."
           },
           "bayId": {
             "type": "string",
@@ -94608,6 +94783,15 @@
           "phone_consent_allowed": {
             "type": "boolean",
             "description": "False when the customer has no active phone consent or is contact-blocked: do not call."
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           }
         },
         "required": [
@@ -94626,7 +94810,8 @@
           "follow_up",
           "stand",
           "work_order",
-          "phone_consent_allowed"
+          "phone_consent_allowed",
+          "customer_hint"
         ]
       },
       "GewaehrleistungDueListResponseDto": {
@@ -105344,6 +105529,16 @@
               }
             ]
           },
+          "customer_hint": {
+            "nullable": true,
+            "description": "Customer block; recalls never carry the contact ban.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
+          },
           "open_order": {
             "nullable": true,
             "description": "Newest open workshop order of the vehicle at the active site, if any",
@@ -105385,6 +105580,7 @@
           "updatedAt",
           "vehicle",
           "customer",
+          "customer_hint",
           "open_order",
           "follow_up"
         ]
@@ -124030,7 +124226,7 @@
           },
           "createCustomer": {
             "type": "boolean",
-            "description": "Explicit choice to create a new customer although candidates exist; ignored when customerId is set."
+            "description": "Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set."
           },
           "newCustomerCompany": {
             "type": "boolean",

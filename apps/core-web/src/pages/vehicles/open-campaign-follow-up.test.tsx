@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -164,6 +164,16 @@ describe('open campaigns follow-up (AUT-3676)', () => {
     renderList()
     openDialog()
     expect(screen.getByText(deVehicles.followUp.history.error)).toBeInTheDocument()
+  })
+
+  it('shows the customer block in the follow-up dialog (AUT-3681)', () => {
+    mockList([row('a', { customer_hint: { block_level: 'ALL', block_reason: 'Zahlungsausfall', do_not_contact: false } })])
+    renderList()
+    openDialog()
+
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('Zahlungsausfall')).toBeTruthy()
+    expect(dialog.queryByText(deVehicles.customerContact.doNotContact)).toBeNull()
   })
 
   it('hides "Nachfassen" from roles that may not manage notices', () => {
