@@ -25,6 +25,7 @@ import {
 } from '../site/document-retarget.helpers.js';
 import { recomputeRequisitionStatus } from '../parts-requisition/parts-requisition.helpers.js';
 import { createPurchaseOrderWithAllocatedNumber } from './purchase-order-number.util.js';
+import { suggestedDeliveryData } from './purchase-order-delivery-suggestion.js';
 import {
   lockPurchaseOrderHeader,
   lockPurchaseOrderItems,
@@ -219,6 +220,11 @@ export async function executeCreatePurchaseOrder(
   return prisma.$transaction(async (tx) => {
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
 
+    const delivery = await suggestedDeliveryData(
+      tx,
+      { tenantId, siteId, vendorId },
+      vendor,
+    );
     const order = await createPurchaseOrderWithAllocatedNumber(
       tx,
       tenantId,
@@ -231,6 +237,7 @@ export async function executeCreatePurchaseOrder(
             vendor_id: vendorId,
             order_number: orderNumber,
             status: PurchaseOrderStatus.DRAFT,
+            ...delivery,
             items: {
               create: items.map((i, index) =>
                 toPurchaseOrderItemNestedCreateData(tenantId, i, index),
