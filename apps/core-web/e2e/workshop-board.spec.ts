@@ -1301,6 +1301,8 @@ test.describe('Blueprint: Workshop Board', () => {
         'workshop-order-card-o-none',
       ])
       expect(errors, 'no console or network errors').toEqual([])
+      // The no-show is the third card: below the fold without scrolling.
+      await page.getByTestId('workshop-order-card-o-planned').scrollIntoViewIfNeeded()
       await testInfo.attach('board-schedule-delay-de-desktop', {
         body: await page.screenshot(),
         contentType: 'image/png',
