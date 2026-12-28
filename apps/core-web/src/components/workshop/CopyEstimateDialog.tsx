@@ -8,10 +8,8 @@ import { useWorkshopEstimateQuoteTarget } from '@/api/workshop-estimates'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { Label } from '@/components/ui/label'
-import { EstimateCustomerPicker } from '@/components/workshop/EstimateCustomerPicker'
+import { EstimateTargetFields } from '@/components/workshop/EstimateTargetFields'
 import type { EstimateDialogTarget } from '@/components/workshop/DiscardEstimateDialog'
-import { NewEstimateVehicleSelect } from '@/components/workshop/NewEstimateVehicleSelect'
 import { useNewEstimateForm } from '@/components/workshop/use-new-estimate-form'
 import { newEstimateOrderPath } from '@/features/workshop/new-estimate-prefill'
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
@@ -87,21 +85,7 @@ function CopyForm({
   return (
     <>
       <div className="space-y-4">
-        <div className="space-y-1.5">
-          <Label>{t('estimateQuote.customer')}</Label>
-          <EstimateCustomerPicker
-            customerId={form.customerId}
-            customerName={form.customerName}
-            emptyLabel={t('estimateQuote.customerPick')}
-            onChange={form.pickCustomer}
-          />
-        </div>
-        <NewEstimateVehicleSelect
-          customerId={form.customerId}
-          vehicles={form.vehicles}
-          value={form.vehicleId}
-          onChange={form.pickVehicle}
-        />
+        <EstimateTargetFields form={form} />
         {copy.error ? (
           <p role="alert" className="text-sm text-destructive">
             {getErrorMessage(copy.error, t('estimateCopy.failed'))}

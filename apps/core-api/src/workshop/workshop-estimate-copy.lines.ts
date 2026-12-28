@@ -1,7 +1,11 @@
 import { PriceSource, Prisma, WorkshopLineItemType } from '@prisma/client';
 import { appliedFixedPrice } from '../labor/labor-resolve.helpers.js';
 import type { ReplaceWorkshopTaskLineItemDto } from './dto/replace-workshop-task-line-items.dto.js';
-import { collectEstimateSourceLines } from './workshop-estimate-lines.helpers.js';
+import {
+  collectEstimateSourceLines,
+  ESTIMATE_SHOP_SUPPLIES_LINE_ID,
+  type WorkshopEstimateLine,
+} from './workshop-estimate-lines.helpers.js';
 
 export const COPY_SOURCE_LINE_SELECT = {
   id: true,
@@ -43,11 +47,15 @@ export type CopySourceTask = {
 };
 
 /** A line of a sent version, as frozen in its snapshot. */
-export type SnapshotCopyLine = {
-  source_line_id: string;
-  quantity: string;
-  unit_price: string;
-};
+export type SnapshotCopyLine = Pick<
+  WorkshopEstimateLine,
+  | 'source_line_id'
+  | 'type'
+  | 'item_no'
+  | 'description'
+  | 'quantity'
+  | 'unit_price'
+>;
 
 /** Current prices, keyed by the id the line points to. */
 export type CurrentPrices = {
@@ -188,7 +196,7 @@ export function buildCopyTasks(
   const shown = new Set(
     sent ? sent.keys() : collectEstimateSourceLines(tasks).map((l) => l.id),
   );
-  return tasks
+  const copied = tasks
     .map((task) => ({
       title: task.title,
       lines: task.line_items
@@ -209,4 +217,36 @@ export function buildCopyTasks(
         }),
     }))
     .filter((task) => task.lines.length > 0);
+  const removed = removedSinceSending(tasks, snapshotLines ?? []);
+  return removed.length > 0
+    ? [...copied, { title: REMOVED_LINES_TASK_TITLE, lines: removed }]
+    : copied;
+}
+
+const REMOVED_LINES_TASK_TITLE = 'Kostenvoranschlag';
+
+/** Positions of the sent version that left the order afterwards: copied as they were sent. */
+function removedSinceSending(
+  tasks: CopySourceTask[],
+  snapshotLines: SnapshotCopyLine[],
+): CopyLine[] {
+  const onOrder = new Set(
+    tasks.flatMap((task) => task.line_items.map((line) => line.id)),
+  );
+  return snapshotLines
+    .filter(
+      (line) =>
+        line.source_line_id !== ESTIMATE_SHOP_SUPPLIES_LINE_ID &&
+        !onOrder.has(line.source_line_id),
+    )
+    .map((line) => ({
+      item: {
+        type: line.type,
+        itemNo: line.item_no,
+        description: line.description,
+        qty: Number(line.quantity),
+        unitPrice: Number(line.unit_price),
+      },
+      previous: new Prisma.Decimal(line.unit_price),
+    }));
 }
