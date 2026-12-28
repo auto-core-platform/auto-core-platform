@@ -287,6 +287,27 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
   })
 })
 
+describe('vehicle stock site change (AUT-3590)', () => {
+  const { moveSite } = createVehicleStockDetailActions(((key: string) => key) as never)
+  const record = { id: 'veh-1', stock_status: 'IN_PREP', mileage: null, year: 2020, make: 'Audi', model: 'A4' }
+
+  it('WHEN the user has another site THEN the action opens the move dialog, also during a preparation', () => {
+    const navigate = vi.fn()
+    expect(moveSite.isEnabled(record)).toBe(false)
+    expect(moveSite.isEnabled({ ...record, hasOtherSite: true })).toBe(true)
+    expect(moveSite.isEnabled({ ...record, hasOtherSite: true, stock_status: 'SOLD' })).toBe(false)
+
+    void moveSite.run(record, { navigate, startPrep: vi.fn() })
+
+    expect(navigate).toHaveBeenCalledWith('/vehicle-stock/veh-1?move=1')
+  })
+
+  it('WHEN the role may not move vehicles THEN the action is not allowed', () => {
+    expect(moveSite.isAllowed(accessForRole('TECH'))).toBe(false)
+    expect(moveSite.isAllowed(accessForRole('SALES'))).toBe(true)
+  })
+})
+
 describe('AUT-3585: Kaufvertrag without a contract date', () => {
   it.each([
     ['de', errorsDe],

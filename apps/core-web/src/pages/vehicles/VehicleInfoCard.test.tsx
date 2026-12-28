@@ -117,6 +117,16 @@ describe('VehicleInfoCard first registration date (AUT-1759)', () => {
   })
 })
 
+describe('VehicleInfoCard trailer (AUT-3639)', () => {
+  it('shows the type mark and no engine field', () => {
+    mocks.capabilities = null
+    renderCard({ ...vehicle, vehicle_type: 'TRAILER' })
+
+    expect(screen.getByTestId('vehicle-kind-badges')).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.detail.engine)).not.toBeInTheDocument()
+  })
+})
+
 describe('VehicleInfoCard short chassis number (AUT-3647)', () => {
   const editVin = (year: number, draft: string) => {
     renderCard({ ...vehicle, year, vin: null } as unknown as VehicleDetailResponse)

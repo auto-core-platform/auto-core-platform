@@ -151,6 +151,35 @@ for (const viewport of [{ width: 375, height: 844 }, { width: 1280, height: 800 
   })
 }
 
+test.describe('Stock detail site change (AUT-3590)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN "Standort wechseln" is opened on a phone THEN site and parking lot can be chosen without page scroll', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockApi(page, { listing: 'price' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      json(route, [
+        { id: 'site-wien', code: 'WIEN', name: 'Wien', legalEntityId: 'le-1' },
+        { id: 'site-graz', code: 'GRAZ', name: 'Graz', legalEntityId: 'le-1' },
+      ]),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/move-targets`), (route) =>
+      json(route, { sites: [{ id: 'site-graz', name: 'Graz', lots: [{ id: 'lot-graz', name: 'Hof Graz' }] }] }),
+    )
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await page.getByRole('button', { name: deVehicleStock.moveSite.action }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: deVehicleStock.moveSite.site }).selectOption('site-graz')
+    await dialog.getByRole('combobox', { name: deVehicleStock.moveSite.lot }).selectOption('lot-graz')
+
+    await expect(dialog.getByRole('button', { name: deVehicleStock.moveSite.submit })).toBeEnabled()
+    await expectNoPageScroll(page)
+    await shot(page, testInfo, 'stock-move-site-dialog-de-375')
+    expect(errors).toEqual([])
+  })
+})
+
 test.describe('Pickerl from purchase to sale (AUT-3604)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
 

@@ -16,6 +16,9 @@ import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSecti
 import { VIN_LENGTH, isShortVin, normalizeVin, vinMessageKey, vinProblem } from '@/components/vehicles/vehicle-vin'
 import { maxVehicleYear, VEHICLE_YEAR_MIN, vehicleYearProblem } from '@/components/vehicles/vehicle-year'
 import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
+import { hasEngine } from '@/components/vehicles/vehicle-technical'
+import { VehicleKindBadges } from '@/components/vehicles/VehicleKindBadges'
+import { VehicleTechnicalSection } from './VehicleTechnicalSection'
 import { PickerlAnnualField } from '@/components/vehicles/PickerlAnnualField'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
 import type { VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
@@ -72,7 +75,7 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
     (value) => vehicleYearProblem(value) === null,
     t('dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
   )
-  return [
+  const fields: EditableFieldConfig[] = [
     {
       field: 'year',
       schema: yearSchema,
@@ -132,6 +135,7 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
       wide: true,
     },
   ]
+  return hasEngine(vehicle.vehicle_type) ? fields : fields.filter(({ field }) => field !== 'engine_code')
 }
 
 export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
@@ -164,6 +168,7 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
         <CardTitle className='text-base font-semibold'>{t('detail.vehicleInfo')}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-3 text-sm'>
+        <VehicleKindBadges vehicle={vehicle} />
         <VehicleIncompleteNotice vehicle={vehicle} linkToVehicle={false} />
         <FieldSaveFailures
           failures={failures}
@@ -204,6 +209,8 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
           ))}
         </div>
         {plateSave.notice}
+
+        <VehicleTechnicalSection vehicle={vehicle} onSave={saveRegulatoryField} />
 
         <CapabilityGate capability="pickerl57a">
           <PickerlAnnualField

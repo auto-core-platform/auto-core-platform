@@ -1,4 +1,5 @@
 import type { VehicleRegulatoryValues } from './VehicleRegulatorySection'
+import { hasEngine, isPowerKwInput } from './vehicle-technical'
 
 type ExtraDetailFields = {
     engine_code?: string | null
@@ -9,6 +10,11 @@ type ExtraDetailFields = {
     nova_class?: string | null
     emission_class?: string | null
     pickerl_annual?: boolean | null
+    vehicle_type?: string | null
+    fuel_type?: string | null
+    power_kw?: number | null
+    color?: string | null
+    national_code?: string | null
 }
 
 /** True when a vehicle already carries a value in the fields hidden under "Weitere Angaben". */
@@ -17,6 +23,11 @@ export function hasVehicleExtraDetails(vehicle?: ExtraDetailFields): boolean {
     if (vehicle.pickerl_annual) return true
     return [
         vehicle.engine_code,
+        vehicle.vehicle_type,
+        vehicle.fuel_type,
+        vehicle.power_kw,
+        vehicle.color,
+        vehicle.national_code,
         vehicle.first_registration_date,
         vehicle.co2_wltp_g_km,
         vehicle.co2_nedc_g_km,
@@ -39,4 +50,19 @@ export function findCo2Errors(values: VehicleRegulatoryValues): Co2Errors {
         }
     }
     return errors
+}
+
+export type DetailErrors = Co2Errors & { power_kw?: true }
+
+/**
+ * Checks everything under "Weitere Angaben" on save. Field rules do not run while the section is closed,
+ * so an invalid power value would otherwise be sent as empty.
+ */
+export function findDetailErrors(
+  values: VehicleRegulatoryValues,
+  motor: { vehicle_type: string; power_kw: string },
+): DetailErrors {
+  const errors: DetailErrors = findCo2Errors(values)
+  if (hasEngine(motor.vehicle_type) && !isPowerKwInput(motor.power_kw)) errors.power_kw = true
+  return errors
 }

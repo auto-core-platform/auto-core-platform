@@ -4502,6 +4502,8 @@ model Vehicle {
   identity_resolved_at            DateTime?                       @map("identity_resolved_at")
   identity_resolution_generation  String?                         @map("identity_resolution_generation")
   identity_resolution_token       String?                         @map("identity_resolution_token")
+  /// AUT-3639: CAR, LIGHT_TRUCK, MOTORCYCLE or TRAILER; null when not recorded.
+  vehicle_type                    String?                         @map("vehicle_type")
   fuel_type                       String?                         @map("fuel_type")
   power_kw                        Int?                            @map("power_kw")
   customer_id                     String?
