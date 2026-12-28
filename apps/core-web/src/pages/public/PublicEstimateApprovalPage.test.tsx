@@ -355,6 +355,27 @@ describe('PublicEstimateApprovalPage', () => {
       expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
     })
 
+    it('scrolls to and focuses the recovered decision, but not on a normal page load', async () => {
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+      render(<PublicEstimateApprovalPage token='tok-1' />)
+      await screen.findByTestId('recorded-decision')
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      cleanup()
+
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+      tickAndName()
+      approve()
+
+      const banner = await screen.findByTestId('recorded-decision')
+      await waitFor(() => expect(document.activeElement).toBe(banner))
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
     it('says the answer may have arrived when the server cannot be reached, then shows it on the next tap', async () => {
       await renderLoaded()
       asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))

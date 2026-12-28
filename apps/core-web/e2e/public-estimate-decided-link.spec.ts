@@ -73,6 +73,8 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
   // AUT-3899: the server stores the approval, the response never reaches the phone.
   test('approve with a lost response: the page reads the link again and shows the stored decision', async ({ page }, testInfo) => {
     await open375(page)
+    // A common phone height: the tap happens far below the place where the result appears.
+    await page.setViewportSize({ width: 375, height: 667 })
     let decided = false
     await page.route('**/api/public/estimate-approvals/**', async (route) => {
       if (route.request().method() === 'POST') {
@@ -92,6 +94,7 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
     await page.getByRole('button', { name: 'Kostenvoranschlag annehmen' }).click()
 
     await expect(page.getByTestId('recorded-decision')).toContainText('angenommen')
+    await expect(page.getByTestId('recorded-decision')).toBeInViewport({ ratio: 1 })
     await expect(page.getByText(/konnte nicht geladen werden/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toHaveCount(0)
     await testInfo.attach('approval-lost-response-recovered-de-375', {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -204,12 +204,33 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
   )
 }
 
-/** The answer this link already recorded. The estimate below stays readable; no form follows. */
+/** Brings a result that replaced the form into view; the customer tapped at the bottom of the page. */
+function useRevealWhen(reveal: boolean) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!reveal) return
+    ref.current?.scrollIntoView?.({ block: 'start' })
+    ref.current?.focus({ preventScroll: true })
+  }, [reveal])
+  return ref
+}
+
+/**
+ * The answer this link already recorded. The estimate below stays readable; no form follows.
+ * `keptEarlier` is only set when the answer was found after a failed decision.
+ */
 function RecordedDecision({ decision, keptEarlier }: { decision: PublicEstimateDecisionResult; keptEarlier?: boolean }) {
   const { t, i18n: instance } = useTranslation('workshop')
   const date = formatDateTimeInLanguage(decision.decided_at, instance.language)
+  const ref = useRevealWhen(keptEarlier !== undefined)
   return (
-    <section className='rounded-md border bg-slate-50 p-3 text-sm' role='status' data-testid='recorded-decision'>
+    <section
+      ref={ref}
+      tabIndex={-1}
+      className='scroll-mt-4 rounded-md border bg-slate-50 p-3 text-sm'
+      role='status'
+      data-testid='recorded-decision'
+    >
       <p className='font-medium'>
         {decision.decision === 'APPROVED'
           ? t('publicEstimateApproval.decidedApproved', { date })
