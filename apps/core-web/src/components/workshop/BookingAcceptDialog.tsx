@@ -34,6 +34,7 @@ import {
   vehicleOptions,
   type ChoiceCopy,
 } from '@/features/booking-requests/accept-options'
+import type { NewRecordIssue } from '@/features/booking-requests/new-record-fields'
 import type { OwnerConflictVehicle } from '@/features/booking-requests/owner-conflict'
 import { AttachForm } from '@/components/workshop/BookingRequestOpenOrder'
 import { useInitialFocus } from '@/features/booking-requests/use-initial-focus'
@@ -143,21 +144,32 @@ function SavePhoneOption({ phone, checked, onChange }: { phone: string; checked:
 
 type SlotProps = { request: BookingRequestItem; reschedule: boolean; slot: RescheduleSlot | null; onSlot: (slot: RescheduleSlot | null) => void }
 
+/** The one line under the confirm button: an open choice comes before an invalid new value. */
+function disabledReasonKey(selection: AcceptSelection, issue: NewRecordIssue | null) {
+  if (!isSelectionComplete(selection)) return 'bookingRequests.selectionMissing' as const
+  return issue ? (`bookingRequests.newRecord.${issue}` as const) : null
+}
+
 /** An open choice or an invalid new value disables the confirm button, which says why directly under it. */
 function AcceptFooter({
-  reason,
-  reschedule,
-  blocked,
+  selection,
+  issue,
+  pending,
+  slotProps,
   onCancel,
   onConfirm,
 }: {
-  reason: string | null
-  reschedule: boolean
-  blocked: boolean
+  selection: AcceptSelection
+  issue: NewRecordIssue | null
+  pending: boolean
+  slotProps: SlotProps
   onCancel: () => void
   onConfirm: () => void
 }) {
   const { t } = useTranslation('workshop')
+  const { reschedule } = slotProps
+  const reason = disabledReasonKey(selection, issue)
+  const blocked = pending || reason !== null || (reschedule && slotProps.slot === null)
   return (
     <DialogFooter className="gap-2">
       <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
@@ -167,13 +179,13 @@ function AcceptFooter({
         <Button
           data-accept-confirm=""
           className="max-md:min-h-11"
-          disabled={blocked || reason !== null}
+          disabled={blocked}
           aria-describedby={disabledReasonDescribedBy('booking-accept-incomplete', reason)}
           onClick={onConfirm}
         >
           {t(reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
         </Button>
-        <DisabledReason id="booking-accept-incomplete" reason={reason} />
+        <DisabledReason id="booking-accept-incomplete" reason={reason && t(reason)} />
       </div>
     </DialogFooter>
   )
@@ -220,7 +232,6 @@ function SelectionForm({
       setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch }))
     },
   }
-  const incomplete = isSelectionComplete(selection) ? null : t('bookingRequests.selectionMissing')
   return (
     <div ref={formRef} className="space-y-4">
       <div className="space-y-4">
@@ -239,9 +250,10 @@ function SelectionForm({
         ) : null}
       </div>
       <AcceptFooter
-        reason={incomplete ?? (records.issue ? t(`bookingRequests.newRecord.${records.issue}`) : null)}
-        reschedule={slotProps.reschedule}
-        blocked={pending || (slotProps.reschedule && slotProps.slot === null)}
+        selection={selection}
+        issue={records.issue}
+        pending={pending}
+        slotProps={slotProps}
         onCancel={onCancel}
         onConfirm={() => onConfirm({ ...buildAcceptPayload(selection, match, phoneSaveOffered), ...records.payload })}
       />
@@ -370,7 +382,7 @@ export function BookingAcceptDialog({
           </p>
         </DialogHeader>
         {/* Keyed by request: the selection never carries over from another request. */}
-        {attachTo ? <AttachForm key={target?.id} order={attachTo} wishSlotStartAt={target?.slotStartAt ?? ''} requesterName={target?.customerName ?? ''} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {target && attachTo ? <AttachForm key={target.id} order={attachTo} wishSlotStartAt={target.slotStartAt} requesterName={target.customerName} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
         {ownerConflict ? <OwnerConflictNotice vehicle={ownerConflict} pending={pending} onUse={onUseVehicle} /> : null}
         {target && !attachTo ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} onEdited={onEdited} /> : null}
       </DialogContent>
