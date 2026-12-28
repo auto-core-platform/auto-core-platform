@@ -13,6 +13,8 @@ export type FreeSlotSearch = {
   timeOfDay?: 'morning' | 'afternoon'
   /** "3,5": 1 = Monday to 7 = Sunday. */
   weekdays?: string
+  /** Also propose windows over several days for work longer than a day. */
+  multiDay?: boolean
 }
 
 async function fetchFreeSlots(search: FreeSlotSearch & { maxPerDay?: number }, after?: string): Promise<FreeSlotsResult> {

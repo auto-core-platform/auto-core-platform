@@ -26,6 +26,21 @@ export function formatSlotParts(slot: SlotTimes, timezone: string) {
   return { day, time: `${start}–${end}` }
 }
 
+/** "Mo. … 07:30" and "Di. … 08:00" for a window over several days; null when it ends on its start day. */
+export function formatMultiDayParts(slot: SlotTimes, timezone: string) {
+  const startDay = formatLocalDate(new Date(slot.startAt), timezone)
+  const endDay = formatLocalDate(new Date(slot.endAt), timezone)
+  if (startDay === endDay) return null
+  const stamp = (day: string, iso: string) => `${formatDateLabel(day, timezone)} ${formatTimeInZone(iso, timezone)}`
+  return { from: stamp(startDay, slot.startAt), to: stamp(endDay, slot.endAt) }
+}
+
+/** Planner link to the create sheet for a multi-day appointment entered by hand. */
+export function buildMultiDayPlanHref(bayId?: string): string {
+  const params = new URLSearchParams({ action: 'create', ...(bayId ? { bayId } : {}) })
+  return `${APP_ROUTE_PATHS.workshopPlanner}?${params.toString()}`
+}
+
 /** Planner link that opens the create sheet with bay and time prefilled on the slot day. */
 export function buildSlotCreateHref(slot: SlotTimes & { bayId: string }, timezone: string): string {
   const params = new URLSearchParams({

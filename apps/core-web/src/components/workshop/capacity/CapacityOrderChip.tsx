@@ -10,6 +10,7 @@ import { formatChipTime, formatHours, isFinishedCapacityOrder } from '@/features
 import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 import { formatIsoDateOnly } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { CapacityNotInformed } from './CapacityNotInformed'
 
 type CapacityOrderChipProps = {
   order: WorkshopCapacityOrder
@@ -106,6 +107,7 @@ function CapacityBookingChip({ order, timezone, action }: CapacityOrderChipProps
           {content}
         </Link>
       )}
+      <CapacityNotInformed order={order} />
       <div className="flex justify-end">
         <CapacityChipDetails order={order} startsAt={startsAt} />
         {action}

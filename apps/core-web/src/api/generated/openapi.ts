@@ -25877,6 +25877,8 @@ export interface components {
             timezone: string;
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
+            /** @description Working minutes (without the break) of the longest day in the searched weeks; a longer duration fits no single day. */
+            workdayMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
             /** @description More proposals follow after the last one. */
             hasMore: boolean;
@@ -26006,6 +26008,8 @@ export interface components {
              * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
              */
             carriedOverFrom: string | null;
+            /** @description True while a moved appointment has not been told to the customer; absent otherwise. */
+            customerNotInformed?: boolean;
         };
         WorkshopCapacityCellDto: {
             /** Format: date */
@@ -39329,6 +39333,18 @@ export interface components {
             /** @description Requests that lapsed since Monday 00:00 UTC. */
             expiredThisWeek: number;
         };
+        AcceptNewCustomerDto: {
+            firstName?: string;
+            lastName?: string;
+            companyName?: string;
+            /** @description Blank stores none. */
+            phone?: string;
+            /** @description Blank or null stores none. */
+            email?: string | null;
+        };
+        AcceptNewVehicleDto: {
+            plate?: string;
+        };
         AcceptBookingRequestDto: {
             /** @description AUT-4622: books a quarter hour that is already full. */
             allowBringOverLimit?: boolean;
@@ -39346,6 +39362,10 @@ export interface components {
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
             newCustomerCompany?: boolean;
+            /** @description AUT-3807: corrected values of a new customer; ignored when customerId is set or an existing customer matches. */
+            newCustomer?: components["schemas"]["AcceptNewCustomerDto"];
+            /** @description AUT-3807: corrected values of a new vehicle; ignored when vehicleId is set. */
+            newVehicle?: components["schemas"]["AcceptNewVehicleDto"];
             /** @description AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer. */
             savePhoneToCustomer?: boolean;
             /**
@@ -51516,6 +51536,8 @@ export interface operations {
                 limit?: number;
                 /** @description Most proposals per day. Without it a day is not capped. */
                 maxPerDay?: number;
+                /** @description Also propose windows over several working days when the duration exceeds the longest working day. */
+                multiDay?: "true" | "false";
                 /** @description Start before (morning) or from (afternoon) 12:00 site time. */
                 timeOfDay?: "morning" | "afternoon";
                 /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */

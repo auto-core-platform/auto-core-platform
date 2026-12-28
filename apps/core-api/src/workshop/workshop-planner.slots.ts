@@ -6,13 +6,7 @@ import type {
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
 import { floorOccupancy } from './workshop-floor-occupancy.js';
 import { effectiveHours } from './workshop-planner.hours.js';
-import {
-  eachLocalDate,
-  formatLocalDate,
-  parseHhMm,
-  parseLocalDate,
-  zonedWallClockToUtc,
-} from './workshop-planner.time.js';
+import { eachLocalDate, formatLocalDate } from './workshop-planner.time.js';
 import {
   breakWindow,
   syntheticWindow,
@@ -56,6 +50,17 @@ const BAY_KIND_RANK: Record<BayKind, number> = {
   WASH: 2,
 };
 
+/** Preferred bay first; within one rank the settings order stays. */
+export function baysByPreference(
+  bays: FindWorkshopSlotsInput['bays'],
+): FindWorkshopSlotsInput['bays'] {
+  return [...bays].sort(
+    (a, b) =>
+      BAY_KIND_RANK[a.kind] - BAY_KIND_RANK[b.kind] ||
+      a.sort_order - b.sort_order,
+  );
+}
+
 /** Half-open overlap: touching endpoints do not overlap. */
 export function halfOpenOverlaps(a: TimeWindow, b: TimeWindow): boolean {
   return a.start < b.end && a.end > b.start;
@@ -87,7 +92,7 @@ function occupancyForOrder(
     : occupancy.window;
 }
 
-function openingWindowForDay(
+export function openingWindowForDay(
   timeZone: string,
   isoDate: string,
   holidays: WorkshopHoliday[],
@@ -100,27 +105,7 @@ function openingWindowForDay(
   if (!hours.openTime || !hours.closeTime) {
     return null;
   }
-  const { year, month, day } = parseLocalDate(isoDate);
-  const open = parseHhMm(hours.openTime);
-  const close = parseHhMm(hours.closeTime);
-  return {
-    start: zonedWallClockToUtc(
-      timeZone,
-      year,
-      month,
-      day,
-      open.hour,
-      open.minute,
-    ),
-    end: zonedWallClockToUtc(
-      timeZone,
-      year,
-      month,
-      day,
-      close.hour,
-      close.minute,
-    ),
-  };
+  return syntheticWindow(timeZone, isoDate, hours);
 }
 
 /** First opening-grid slot start at or after the searchable window lower bound. */
@@ -186,20 +171,10 @@ function staffedDates(input: FindWorkshopSlotsInput): string[] {
     : dates;
 }
 
-/**
- * Lists free bay windows of at least `durationMinutes` of work inside site opening hours (the break is not work),
- * aligned to `slotMinutes`, using the same occupancy rules as the planner grid. Slots are sorted by start; at the
- * same start the preferred bay comes first.
- */
-export function findWorkshopSlots(
+/** Booked orders and online holds as the time windows that block each bay. */
+export function bayOccupancies(
   input: FindWorkshopSlotsInput,
-): WorkshopSlotCandidate[] {
-  const durationMs = input.durationMinutes * 60_000;
-  const stepMs = input.slotMinutes * 60_000;
-  if (durationMs <= 0 || stepMs <= 0) {
-    return [];
-  }
-
+): Map<string, TimeWindow[]> {
   const todayLocal = formatLocalDate(input.now, input.timeZone);
   const todayHours = effectiveHours(
     todayLocal,
@@ -223,15 +198,29 @@ export function findWorkshopSlots(
   }
 
   addHoldOccupancies(occupanciesByBay, input.holds);
+  return occupanciesByBay;
+}
+
+/**
+ * Lists free bay windows of at least `durationMinutes` of work inside site opening hours (the break is not work),
+ * aligned to `slotMinutes`, using the same occupancy rules as the planner grid. Slots are sorted by start; at the
+ * same start the preferred bay comes first.
+ */
+export function findWorkshopSlots(
+  input: FindWorkshopSlotsInput,
+): WorkshopSlotCandidate[] {
+  const durationMs = input.durationMinutes * 60_000;
+  const stepMs = input.slotMinutes * 60_000;
+  if (durationMs <= 0 || stepMs <= 0) {
+    return [];
+  }
+
+  const occupanciesByBay = bayOccupancies(input);
 
   const localDates = staffedDates(input);
   const slots: WorkshopSlotCandidate[] = [];
 
-  const sortedBays = [...input.bays].sort(
-    (a, b) =>
-      BAY_KIND_RANK[a.kind] - BAY_KIND_RANK[b.kind] ||
-      a.sort_order - b.sort_order,
-  );
+  const sortedBays = baysByPreference(input.bays);
 
   for (const bay of sortedBays) {
     const occupancies = occupanciesByBay.get(bay.id) ?? [];
