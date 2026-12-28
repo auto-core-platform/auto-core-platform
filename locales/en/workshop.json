@@ -2440,6 +2440,14 @@
     "reResolveShort": "Re-resolve"
   },
   "communicationTimeline": {
+    "confirmationEmail": {
+      "QUEUED": "The confirmation for {{dative}} is being emailed",
+      "SENT": "The confirmation for {{dative}} was emailed",
+      "FAILED": "The confirmation for {{dative}} could not be sent",
+      "SUPPRESSED": "The confirmation for {{dative}} was not sent",
+      "default": "Confirmation for {{dative}} by email"
+    },
+    "confirmationSkipped": "No confirmation email for {{dative}}: no confirmed email address",
     "title": "Customer communication",
     "loading": "Loading communication …",
     "loadErrorTitle": "Could not load communication.",
@@ -3806,6 +3814,11 @@
     }
   },
   "publicEstimateApproval": {
+    "nextStep": "We will contact you about the appointment.",
+    "approvedAmount": "Amount: {{amount}}",
+    "call": "Call: {{phone}}",
+    "savePdf": "Save PDF",
+    "pdfFailed": "PDF not available right now. Please try again later.",
     "lineFixedPrice": "Fixed price",
     "lineFreeOfCharge": "Free of charge",
     "pageTitle": "Estimate",
