@@ -60,7 +60,7 @@ function addressList(value: unknown): string {
   const rows = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
   return JSON.stringify(
     rows.map((row) =>
-      ['kind', 'name', 'street', 'zip', 'city', 'country'].map((key) =>
+      ['kind', 'label', 'street', 'zip', 'city', 'country'].map((key) =>
         text(row[key]),
       ),
     ),

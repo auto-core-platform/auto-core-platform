@@ -18446,7 +18446,7 @@ export interface components {
         VendorAddressKind: "RETURN" | "PICKUP";
         VendorExtraAddressResponseDto: {
             kind: components["schemas"]["VendorAddressKind"];
-            name?: string | null;
+            label?: string | null;
             street?: string | null;
             zip?: string | null;
             city?: string | null;
@@ -20696,7 +20696,7 @@ export interface components {
         };
         VendorExtraAddressDto: {
             kind: components["schemas"]["VendorAddressKind"];
-            name?: string | null;
+            label?: string | null;
             street?: string | null;
             zip?: string | null;
             city?: string | null;

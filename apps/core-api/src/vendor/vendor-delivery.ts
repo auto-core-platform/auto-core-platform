@@ -15,7 +15,7 @@ export const PORTAL_URL_PATTERN = /^$|^https?:\/\/\S+$/i;
 
 export interface VendorExtraAddressInput {
   kind: VendorAddressKind;
-  name?: string | null;
+  label?: string | null;
   street?: string | null;
   zip?: string | null;
   city?: string | null;
@@ -36,7 +36,7 @@ const text = (value: unknown): string | null =>
 function toStoredAddress(address: VendorExtraAddressInput) {
   return {
     kind: address.kind,
-    name: text(address.name),
+    label: text(address.label),
     street: text(address.street),
     zip: text(address.zip),
     city: text(address.city),
@@ -80,7 +80,7 @@ export function returnAddressLines(stored: unknown): string[] {
     .filter((row) => row.kind === 'RETURN')
     .map((row) =>
       [
-        row.name,
+        row.label,
         row.street,
         [row.zip, row.city].filter(Boolean).join(' '),
         row.country,

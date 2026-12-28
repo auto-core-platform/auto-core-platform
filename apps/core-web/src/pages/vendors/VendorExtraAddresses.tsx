@@ -11,7 +11,7 @@ import {
   type AddressPart,
 } from './vendor-ordering'
 
-const MAX_LENGTH: Record<AddressPart, number> = { name: 120, street: 200, zip: 20, city: 100, country: 2 }
+const MAX_LENGTH: Record<AddressPart, number> = { label: 120, street: 200, zip: 20, city: 100, country: 2 }
 const KINDS = ['RETURN', 'PICKUP'] as const
 
 type Props = {

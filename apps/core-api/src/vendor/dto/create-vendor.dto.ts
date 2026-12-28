@@ -64,7 +64,7 @@ export class VendorExtraAddressDto {
   @IsString()
   @MaxLength(120)
   @IsOptional()
-  name?: string | null;
+  label?: string | null;
 
   @ApiProperty({ type: String, nullable: true, required: false })
   @IsString()

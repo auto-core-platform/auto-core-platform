@@ -38,7 +38,7 @@ describe('supplier delivery data (AUT-3723)', () => {
       extra_addresses: [
         {
           kind: 'RETURN',
-          name: null,
+          label: null,
           street: 'Ring 1',
           zip: null,
           city: null,
@@ -54,7 +54,7 @@ describe('supplier delivery data (AUT-3723)', () => {
         { kind: 'PICKUP', street: 'Yard 2' },
         {
           kind: 'RETURN',
-          name: 'Returns',
+          label: 'Returns',
           street: 'Dock 3',
           zip: '4020',
           city: 'Linz',

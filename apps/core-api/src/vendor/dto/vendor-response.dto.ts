@@ -41,7 +41,7 @@ export class VendorExtraAddressResponseDto {
   kind!: VendorAddressKind;
 
   @ApiProperty({ type: String, nullable: true, required: false })
-  name?: string | null;
+  label?: string | null;
 
   @ApiProperty({ type: String, nullable: true, required: false })
   street?: string | null;

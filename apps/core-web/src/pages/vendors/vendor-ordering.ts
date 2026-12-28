@@ -5,7 +5,7 @@ import type { Vendor } from '@/api/types'
 export type VendorExtraAddress = NonNullable<Vendor['extra_addresses']>[number]
 export type VendorAddressKind = VendorExtraAddress['kind']
 
-export const ADDRESS_PARTS = ['name', 'street', 'zip', 'city', 'country'] as const
+export const ADDRESS_PARTS = ['label', 'street', 'zip', 'city', 'country'] as const
 export type AddressPart = (typeof ADDRESS_PARTS)[number]
 export type AddressDraftRow = { kind: VendorAddressKind } & Record<AddressPart, string>
 
@@ -38,7 +38,7 @@ export const FIELD_BY_PAYLOAD_KEY: Record<keyof VendorOrderingPayload, keyof Ven
 }
 
 export function emptyAddress(kind: VendorAddressKind): AddressDraftRow {
-  return { kind, name: '', street: '', zip: '', city: '', country: '' }
+  return { kind, label: '', street: '', zip: '', city: '', country: '' }
 }
 
 export function parseAddressRows(json: string): AddressDraftRow[] {
@@ -63,9 +63,9 @@ export function toOrderingDraft(vendor: Vendor): VendorOrderingDraft {
 /** Trimmed; blank parts are null like the stored form, and rows without any text are dropped. */
 function toAddresses(json: string): VendorExtraAddress[] {
   return parseAddressRows(json).flatMap((row) => {
-    const [name, street, zip, city, country] = ADDRESS_PARTS.map((part) => row[part].trim() || null)
-    if (!(name || street || zip || city || country)) return []
-    return [{ kind: row.kind, name, street, zip, city, country: country?.toUpperCase() ?? null }]
+    const [label, street, zip, city, country] = ADDRESS_PARTS.map((part) => row[part].trim() || null)
+    if (!(label || street || zip || city || country)) return []
+    return [{ kind: row.kind, label, street, zip, city, country: country?.toUpperCase() ?? null }]
   })
 }
 
@@ -93,5 +93,5 @@ export function invalidOrderingField(draft: VendorOrderingDraft): VendorOrdering
 
 export function addressText(address: VendorExtraAddress): string {
   const town = [address.zip, address.city].filter(Boolean).join(' ')
-  return [address.name, address.street, town, address.country].filter(Boolean).join(', ')
+  return [address.label, address.street, town, address.country].filter(Boolean).join(', ')
 }

@@ -96,6 +96,7 @@ class VendorExpectedDto {
   phone?: string | null;
 
   @IsInt()
+  @Max(VENDOR_MAX_LEAD_DAYS)
   @IsOptional()
   deliveryLeadDays?: number | null;
 

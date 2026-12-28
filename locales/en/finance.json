@@ -1832,7 +1832,7 @@
           "PICKUP": "Pickup address"
         },
         "parts": {
-          "name": "Label",
+          "label": "Label",
           "street": "Street",
           "zip": "Postcode",
           "city": "City",

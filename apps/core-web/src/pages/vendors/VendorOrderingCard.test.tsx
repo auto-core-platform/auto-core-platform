@@ -61,7 +61,7 @@ describe('VendorOrderingCard (AUT-3723)', () => {
       deliveryLeadDays: 2,
       orderCutoffTime: '14:30',
       orderPortalUrl: 'https://portal.example',
-      extraAddresses: [{ kind: 'RETURN', street: 'Dock 3', country: 'AT', name: null }],
+      extraAddresses: [{ kind: 'RETURN', street: 'Dock 3', country: 'AT', label: null }],
       expected: { deliveryLeadDays: null, orderCutoffTime: '', orderPortalUrl: '', extraAddresses: [] },
     })
   })

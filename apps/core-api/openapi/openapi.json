@@ -56171,7 +56171,7 @@
               }
             ]
           },
-          "name": {
+          "label": {
             "type": "string",
             "nullable": true
           },
@@ -63762,7 +63762,7 @@
               }
             ]
           },
-          "name": {
+          "label": {
             "type": "string",
             "nullable": true
           },
