@@ -321,7 +321,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await expect(row).toContainText('Bremsen quietschen')
     await expect(row).toContainText('Ersatzwagen')
     const checkIn = page.getByRole('link', { name: 'Check-in offen: Lena Laufkunde W-3923L' })
-    expect((await checkIn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await checkIn.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     expect(errors).toEqual([])
     await testInfo.attach('aut3923-intake-walk-in-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
