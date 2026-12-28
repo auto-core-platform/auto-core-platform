@@ -68,11 +68,12 @@ describe('formatGrossAmountInput (AUT-3881)', () => {
 })
 
 describe('estimate dialog blockers (AUT-3881)', () => {
-  const decision = { channel: 'PHONE', amountMatches: true, note: 'Telefonisch', noteOptional: false, counterUsable: true } as const
+  const decision = { decision: 'APPROVED', channel: 'PHONE', amountMatches: true, note: 'Telefonisch', noteOptional: false, counterUsable: true } as const
   const notice = { channel: 'PHONE', reaction: 'AGREED', amountMatches: true, note: 'Telefonisch' } as const
 
   it('names the first thing that keeps the decision from being saved', () => {
     expect(decisionBlocker(decision)).toBeNull()
+    expect(decisionBlocker({ ...decision, decision: '' })).toBe('decision')
     expect(decisionBlocker({ ...decision, channel: '' })).toBe('channel')
     expect(decisionBlocker({ ...decision, amountMatches: false })).toBe('amount')
     expect(decisionBlocker({ ...decision, counterUsable: false })).toBe('counter')

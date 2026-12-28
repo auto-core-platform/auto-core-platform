@@ -130,6 +130,33 @@ export class WorkshopEstimateApprovalDto {
   customer_name!: string | null;
 }
 
+/** A decision that staff withdrew (AUT-3892). It stays in the history of the version. */
+export class WorkshopEstimateRevokedApprovalDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: EstimateApprovalChannel })
+  channel!: EstimateApprovalChannel;
+
+  @ApiProperty({ enum: EstimateApprovalDecision })
+  decision!: EstimateApprovalDecision;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  decided_at!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  revoked_at!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  revoked_by_name!: string | null;
+
+  @ApiProperty()
+  revoke_reason!: string;
+
+  @ApiProperty()
+  revoked_by_customer!: boolean;
+}
+
 export class WorkshopEstimateSentChangeDto {
   @ApiProperty({
     type: String,
@@ -197,6 +224,11 @@ export class WorkshopEstimateVersionSummaryDto {
   @ApiProperty({ type: WorkshopEstimateApprovalDto, nullable: true })
   approval!: WorkshopEstimateApprovalDto | null;
 
+  @ApiProperty({
+    type: [WorkshopEstimateRevokedApprovalDto],
+    description: 'Withdrawn decisions, newest first.',
+  })
+  revoked_approvals!: WorkshopEstimateRevokedApprovalDto[];
   /** AUT-3878: only on the sent version waiting for the customer, when the order no longer matches it. */
   @ApiPropertyOptional({ type: WorkshopEstimateSentChangeDto, nullable: true })
   changed_since_send?: WorkshopEstimateSentChangeDto | null;

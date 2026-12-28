@@ -650,6 +650,11 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       .send(validDecision)
       .expect(403);
     await api()
+      .post(`/api/workshop/estimates/${versionId}/revoke-decision`)
+      .set(tech)
+      .send({ approval_id: randomUUID(), reason: 'Irrtum' })
+      .expect(403);
+    await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(tech)
       .send({

@@ -176,6 +176,41 @@ describe('loadPickApprovals with approval limits (AUT-3875)', () => {
     expect(reads.site).not.toHaveBeenCalled();
   });
 
+  it('ignores a withdrawn decision next to the active one (AUT-3892)', async () => {
+    const rows = [
+      {
+        decided_at: new Date('2026-01-10T10:00:00.000Z'),
+        revoked_at: new Date('2026-01-10T10:05:00.000Z'),
+      },
+      { decided_at: new Date('2026-01-10T09:00:00.000Z'), revoked_at: null },
+    ];
+    const order = limited(
+      'redecided',
+      {
+        payer: {
+          limit: 20000,
+          recordedAt: new Date('2026-01-10T09:30:00.000Z'),
+        },
+      },
+      DECLINED,
+    );
+    const { prisma, reads } = limitPrisma([]);
+    // Answers like the database: only the rows the query's filter lets through.
+    reads.estimates.mockImplementation(({ select }) => {
+      const { where } = select.versions.select.approvals;
+      const approvals = rows.filter(
+        (row) => !where || row.revoked_at === where.revoked_at,
+      );
+      return Promise.resolve([
+        { ...order, versions: [{ status: DECLINED, approvals }] },
+      ]);
+    });
+
+    await expect(
+      loadPickApprovals(prisma, 'tenant-1', 'site-1'),
+    ).resolves.toEqual(new Map());
+  });
+
   it('uses the same number of queries for 1 and 25 limited orders', async () => {
     const queriesFor = async (count: number) => {
       const { prisma, queryCount } = limitPrisma(

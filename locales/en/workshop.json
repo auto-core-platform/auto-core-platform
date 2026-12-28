@@ -2448,6 +2448,13 @@
         "OVERRUN_AMOUNT_MISMATCH": "The amount does not match the current job total.",
         "WORKSHOP_ORDER_CLOSED": "A closed job does not need another notice.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
+      },
+      "revoke": {
+        "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": "The customer approved this over a link. Mark it as withdrawn by the customer.",
+        "ESTIMATE_DECISION_CHANGED": "Someone else just changed this decision. Reload the order.",
+        "ESTIMATE_DECISION_NOT_LATEST": "There is a newer version of this estimate. The old decision can no longer be changed.",
+        "ESTIMATE_DECISION_ORDER_COMPLETED": "The order is completed. The decision can no longer be changed.",
+        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
       }
     },
     "blocked": {
@@ -2456,10 +2463,11 @@
       "amount": "Check the amount",
       "counter": "Add name and confirmation",
       "noteMissing": "Add a note (min. 3 characters)",
-      "noteTooLong": "Note: 500 characters at most"
+      "noteTooLong": "Note: 500 characters at most",
+      "decision": "Choose a decision"
     },
     "record": {
-      "title": "Record confirmation · Version {{version}} · {{total}}",
+      "title": "Record the customer's decision · Version {{version}} · {{total}}",
       "decision": "Decision",
       "decisionApproved": "Approved",
       "decisionDeclined": "Declined",
@@ -2480,7 +2488,8 @@
       "counterNamePlaceholder": "First and last name",
       "noteOptional": "Note (optional)",
       "counterConfirmApproved": "Customer agrees to the amount and confirms here",
-      "counterConfirmDeclined": "Customer declines the estimate and confirms here"
+      "counterConfirmDeclined": "Customer declines the estimate and confirms here",
+      "decisionPlaceholder": "Please choose"
     },
     "overrun": {
       "title": "Customer notified about overrun",
@@ -2497,6 +2506,23 @@
       "cancel": "Cancel",
       "submit": "Save notice",
       "submitFailed": "Could not record customer notice."
+    },
+    "change": {
+      "title": "Change decision · Version {{version}}",
+      "effect": "The version awaits approval again afterwards.",
+      "hintLabel": "About changing the decision",
+      "reason": "Reason (required)",
+      "byCustomer": "Withdrawn by customer",
+      "submit": "Withdraw",
+      "cancel": "Cancel",
+      "submitFailed": "Could not change the decision.",
+      "blockedReason": "Enter a reason",
+      "blockedCustomer": "Tick \"Withdrawn by customer\""
+    },
+    "revoked": {
+      "line": "Withdrawn on {{at}}{{by}}: {{reason}}",
+      "by": " by {{name}}",
+      "byCustomer": " · Withdrawn by customer"
     }
   },
   "vehicleIdentity": {
@@ -2553,7 +2579,9 @@
       "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
       "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
       "counterApproved": "Customer {{name}} approved {{accusative}} on device",
-      "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
+      "counterDeclined": "Customer {{name}} declined {{accusative}} on device",
+      "revoked": "The decision on {{dative}} was withdrawn",
+      "revokedBy": "{{actor}} withdrew the decision on {{dative}}"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
     "overrunNotice": "Customer notified about overrun vs {{dative}}{{channel}}",
@@ -3217,6 +3245,8 @@
       "total": "Job changed since sending: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Not sent yet",
+    "versionSentSublineOpen": "Sent {{sent}}",
+    "versionSentSublineOpenChannel": "Sent {{sent}} ({{channel}})",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
     "sentChannel": {
@@ -3267,7 +3297,8 @@
       "sent": "Version {{version}} finalized",
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed",
-      "sentWithSignature": "Version {{version}} sent for signature."
+      "sentWithSignature": "Version {{version}} sent for signature.",
+      "decisionRevoked": "Decision withdrawn, version {{version}} awaits approval"
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
     "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
@@ -3279,7 +3310,8 @@
     "orderClosedNote": {
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"
-    }
+    },
+    "changeDecision": "Change decision"
   },
   "invoiceOverrun": {
     "title": "Invoice exceeds approved estimate",

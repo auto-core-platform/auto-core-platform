@@ -258,7 +258,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     })
   })
 
-  test('a sent estimate offers "Freigabe erfassen", which opens "Bestätigung erfassen"', async ({ page }, testInfo) => {
+  test('a sent estimate offers "Freigabe erfassen", which opens "Entscheidung des Kunden erfassen"', async ({ page }, testInfo) => {
     await mockOrder(page, 'COMPLETED', 'SENT')
     await mockDraftInvoice(page)
     await openInvoiceDraftWarning(page)
@@ -271,7 +271,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     })
     await dialog.getByRole('button', { name: 'Freigabe erfassen' }).click()
 
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Entscheidung des Kunden erfassen' })).toBeVisible()
     await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
     await testInfo.attach('aut-2533-record-decision-focus-de-desktop', {
       body: await page.screenshot(),
@@ -286,7 +286,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await openInvoiceDraftWarning(page)
     await page.getByRole('dialog').getByRole('button', { name: 'Freigabe erfassen' }).click()
 
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Entscheidung des Kunden erfassen' })).toBeVisible()
     await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
     await testInfo.attach('aut-2533-record-decision-focus-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -300,7 +300,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Freigabe erfassen' }).click()
 
       const dialog = page.getByRole('dialog')
-      await expect(dialog.getByRole('heading', { name: /Bestätigung erfassen · Version \d+ · / })).toBeVisible()
+      await expect(dialog.getByRole('heading', { name: /Entscheidung des Kunden erfassen · Version \d+ · / })).toBeVisible()
       await expect(dialog.getByText('Der Kunde hat dem Kostenvoranschlag')).toHaveCount(0)
       await expect(dialog.getByText('Muss dem Gesamtbetrag der Version entsprechen.')).toHaveCount(0)
       await expect(dialog.getByText('Leer lassen, wenn die Entscheidung gerade eben gefallen ist.')).toHaveCount(0)

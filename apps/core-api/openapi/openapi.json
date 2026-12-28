@@ -22392,6 +22392,46 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/revoke-decision": {
+      "post": {
+        "operationId": "WorkshopEstimateController_revokeDecision",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeWorkshopEstimateDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateVersionDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/overrun/notify": {
       "post": {
         "operationId": "WorkshopEstimateController_recordOverrunNotice",
@@ -87977,6 +88017,60 @@
           "customer_name"
         ]
       },
+      "WorkshopEstimateRevokedApprovalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "LINK",
+              "ADVISOR_RECORDED",
+              "PHONE",
+              "IN_PERSON",
+              "EMAIL",
+              "AUTOSIGN"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "DECLINED"
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revoked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revoked_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "revoke_reason": {
+            "type": "string"
+          },
+          "revoked_by_customer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "decision",
+          "decided_at",
+          "revoked_at",
+          "revoked_by_name",
+          "revoke_reason",
+          "revoked_by_customer"
+        ]
+      },
       "WorkshopEstimateSentChangeDto": {
         "type": "object",
         "properties": {
@@ -88075,6 +88169,13 @@
               }
             ]
           },
+          "revoked_approvals": {
+            "description": "Withdrawn decisions, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateRevokedApprovalDto"
+            }
+          },
           "changed_since_send": {
             "nullable": true,
             "type": "object",
@@ -88102,7 +88203,8 @@
           "legal_hold",
           "pdf_generated_at",
           "pdf_generation_error",
-          "approval"
+          "approval",
+          "revoked_approvals"
         ]
       },
       "WorkshopEstimateOverrunWarningDto": {
@@ -88327,6 +88429,7 @@
               "RESCHEDULE_NOT_NEEDED",
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
+              "ESTIMATE_APPROVAL_REVOKED",
               "ESTIMATE_CONFIRMATION_EMAIL",
               "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
@@ -88740,6 +88843,13 @@
               }
             ]
           },
+          "revoked_approvals": {
+            "description": "Withdrawn decisions, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateRevokedApprovalDto"
+            }
+          },
           "changed_since_send": {
             "nullable": true,
             "type": "object",
@@ -88795,6 +88905,7 @@
           "pdf_generated_at",
           "pdf_generation_error",
           "approval",
+          "revoked_approvals",
           "estimate_id",
           "estimate_number",
           "workshop_order_id"
@@ -89306,6 +89417,28 @@
           "decision",
           "channel",
           "amount_quoted_gross"
+        ]
+      },
+      "RevokeWorkshopEstimateDecisionDto": {
+        "type": "object",
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "description": "The decision that is withdrawn. A decision changed meanwhile is a conflict."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "revoked_by_customer": {
+            "type": "boolean",
+            "description": "The customer withdraws it. Required for an approval the customer gave over a link."
+          }
+        },
+        "required": [
+          "approval_id",
+          "reason"
         ]
       },
       "RecordWorkshopOverrunNoticeDto": {
