@@ -119,7 +119,13 @@ describe('workshop pick list (AUT-2051)', () => {
       await executePickList(prisma, 'tenant-1', 'site-1', { sortField });
       const where = { tenant_id: 'tenant-1', status: { not: 'CANCELLED' } };
       expect(findMany.mock.calls.at(-1)?.[0]).toMatchObject({
-        include: { tasks: { include: { line_items: { include: { parts_reservations: { where } } } } } },
+        include: {
+          tasks: {
+            include: {
+              line_items: { include: { parts_reservations: { where } } },
+            },
+          },
+        },
       });
     },
   );
@@ -223,6 +229,20 @@ describe('workshop pick list (AUT-2051)', () => {
       expect(json).toContain('"in":["declined-1"]');
       expect(json).toContain('"quantity_staged":{"gt":0}');
     }
+  });
+
+  it('asks back any staged part of a declined order, picked or received (AUT-3875)', () => {
+    const where = buildPickListWhere(
+      'tenant-1',
+      'site-1',
+      window,
+      {},
+      new Map([['declined-1', 'DECLINED'] as const]),
+    );
+    const [queueRows] = where.AND as Array<{ OR: unknown[] }>;
+    const declinedRows = JSON.stringify(queueRows.OR.at(-1));
+    expect(declinedRows).toContain('"quantity_staged":{"gt":0}');
+    expect(declinedRows).not.toContain('"kind"');
   });
 
   it.each([

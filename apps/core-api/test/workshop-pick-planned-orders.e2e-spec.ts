@@ -352,7 +352,9 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
 
   it('removes a declined order from the list and refuses to pick it (AUT-3875)', async () => {
     const fixture = await createPlannedOrder(tomorrow());
-    await (await draftEstimate(fixture.orderId))('DECLINED');
+    await (
+      await draftEstimate(fixture.orderId)
+    )('DECLINED');
 
     expect(await listRow(fixture.orderId)).toBeUndefined();
     const res = await pick(fixture).expect(422);
@@ -376,5 +378,37 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
     });
     await returnStaged(fixture);
     expect(await listRow(fixture.orderId)).toBeUndefined();
+  });
+
+  it('asks for received purchase order parts to go back after the decline (AUT-3875)', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    const setStatus = await draftEstimate(fixture.orderId);
+    // The state goods receipt leaves: an ordered part staged into the order's tote, the line staged.
+    await prisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: fixture.lineId,
+        kind: 'REQUISITION',
+        status: 'STAGED',
+        quantity: 1,
+        quantity_received: 1,
+        quantity_staged: 1,
+        location_id: fixture.toteId,
+      },
+    });
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { id: fixture.lineId, tenant_id: tenantId },
+      data: { part_execution_status: 'STAGED' },
+    });
+    await prisma.workshopOrder.updateMany({
+      where: { id: fixture.orderId, tenant_id: tenantId },
+      data: { staging_location_id: fixture.toteId },
+    });
+    await setStatus('DECLINED');
+
+    expect(await listRow(fixture.orderId)).toMatchObject({
+      pick_stage: 'RETURN',
+      pick_approval: 'DECLINED',
+    });
   });
 });

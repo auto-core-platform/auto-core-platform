@@ -1,4 +1,4 @@
-import { PartsReservationKind, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildLineReservationsInclude,
@@ -107,7 +107,7 @@ function approvalPickableWhere(
   return hidden.length > 0 ? { id: { notIn: hidden } } : {};
 }
 
-/** AUT-3875: parts already picked for a declined estimate have to go back. */
+/** AUT-3875: parts staged for a declined estimate, picked or received for a purchase order, have to go back. */
 function declinedReturnWhere(
   tenantId: string,
   declinedIds: string[],
@@ -124,7 +124,6 @@ function declinedReturnWhere(
             parts_reservations: {
               some: {
                 tenant_id: tenantId,
-                kind: PartsReservationKind.ON_HAND,
                 quantity_staged: { gt: 0 },
               },
             },
