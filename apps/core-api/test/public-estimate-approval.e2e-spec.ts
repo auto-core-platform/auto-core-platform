@@ -908,7 +908,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       const { versionId, approval } = await declinedByAdvisor();
       await prisma.workshopEstimateVersion.update({
         where: { id: versionId },
-        data: { valid_until: new Date('2020-01-01T00:00:00.000Z') },
+        data: { valid_until: new Date(Date.now() - 60_000) },
       });
 
       const changed = await revoke(versionId, {
