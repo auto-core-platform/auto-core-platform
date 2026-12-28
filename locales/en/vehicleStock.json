@@ -60,6 +60,22 @@
     "saleDraftFilter": "Sale in progress",
     "tradeInPending": "Trade-in not booked in"
   },
+  "moveSite": {
+    "action": "Change site",
+    "title": "Change site",
+    "site": "Site",
+    "lot": "Parking lot",
+    "choose": "Please choose",
+    "submit": "Move",
+    "submitWithDraft": "Move with draft",
+    "pickBoth": "Choose site and parking lot.",
+    "noLots": "This site has no vehicle lot.",
+    "noSites": "No other site available.",
+    "loadFailed": "Could not load sites.",
+    "failed": "Could not change the site.",
+    "done": "Site changed",
+    "invoiceAt": "Issue the invoice at {{site}}."
+  },
   "stockDetail": {
     "sold": {
       "line": "Sold on {{date}} to {{name}}",

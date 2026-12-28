@@ -7388,6 +7388,12 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MOVE_DRAFT_HAS_TRADE_IN": {
+      "public": true,
+      "params": [
+        "saleNumber"
+      ]
+    },
     "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": {
       "public": true,
       "params": []
@@ -7397,6 +7403,16 @@
       "params": []
     },
     "VEHICLE_MOVE_MEMBERSHIP_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MOVE_OPEN_SALE_DRAFT": {
+      "public": true,
+      "params": [
+        "saleNumber"
+      ]
+    },
+    "VEHICLE_MOVE_PREP_OPEN": {
       "public": true,
       "params": []
     },

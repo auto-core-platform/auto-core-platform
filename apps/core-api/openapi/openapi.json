@@ -28200,6 +28200,36 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/move-targets": {
+      "get": {
+        "operationId": "VehicleStockController_moveTargets",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleMoveTargetsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/move-site": {
       "post": {
         "operationId": "VehicleStockController_moveSite",
@@ -94745,6 +94775,57 @@
           }
         }
       },
+      "VehicleMoveTargetLotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "VehicleMoveTargetSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleMoveTargetLotDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lots"
+        ]
+      },
+      "VehicleMoveTargetsDto": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleMoveTargetSiteDto"
+            }
+          }
+        },
+        "required": [
+          "sites"
+        ]
+      },
       "MoveVehicleSiteDto": {
         "type": "object",
         "properties": {
@@ -94756,6 +94837,10 @@
           },
           "expectedLocationId": {
             "type": "string"
+          },
+          "moveDraftSales": {
+            "type": "boolean",
+            "description": "Confirms that open draft sales move with the vehicle."
           }
         },
         "required": [

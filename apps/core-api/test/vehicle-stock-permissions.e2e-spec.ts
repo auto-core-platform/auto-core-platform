@@ -147,6 +147,12 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
       success: 200,
     },
     {
+      name: 'move targets',
+      method: 'get',
+      url: () => `${STOCK}/${vehicleId}/move-targets`,
+      success: 200,
+    },
+    {
       name: 'patch',
       method: 'patch',
       url: () => `${STOCK}/${vehicleId}`,
@@ -170,6 +176,8 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
         toSiteId: target.siteId,
         toLocationId: target.lotId,
         expectedLocationId: vehicle.location_id,
+        // The vehicle has a sale draft, which moves along (AUT-3590).
+        moveDraftSales: true,
       };
     },
     success: 201,

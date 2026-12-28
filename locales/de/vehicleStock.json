@@ -60,6 +60,22 @@
     "saleDraftFilter": "Verkauf in Arbeit",
     "tradeInPending": "Inzahlungnahme offen"
   },
+  "moveSite": {
+    "action": "Standort wechseln",
+    "title": "Standort wechseln",
+    "site": "Filiale",
+    "lot": "Stellplatz",
+    "choose": "Bitte wählen",
+    "submit": "Wechseln",
+    "submitWithDraft": "Mit Entwurf wechseln",
+    "pickBoth": "Filiale und Stellplatz wählen.",
+    "noLots": "Diese Filiale hat keinen Fahrzeugstellplatz.",
+    "noSites": "Keine andere Filiale verfügbar.",
+    "loadFailed": "Filialen konnten nicht geladen werden.",
+    "failed": "Standortwechsel fehlgeschlagen.",
+    "done": "Standort gewechselt",
+    "invoiceAt": "Rechnung in Filiale {{site}} ausstellen."
+  },
   "stockDetail": {
     "sold": {
       "line": "Verkauft am {{date}} an {{name}}",
