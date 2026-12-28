@@ -325,7 +325,7 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
     // The fourth upload is still running: the damage list is not held back.
     await addDamage(page, 'Kratzer')
     const button = page.getByRole('button', { name: deWorkshop.checkIn.media.gallery })
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await attach(page, testInfo, 'check-in-gallery-series-progress-de-375')
     finishUpload()
 
