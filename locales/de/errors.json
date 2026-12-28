@@ -1996,6 +1996,7 @@
     "WORKSHOP_BOARD_BAY_NOT_FOUND": "Auftrag {{orderNumber}}: Arbeitsplatz nicht gefunden. Board aktualisiert.",
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": "Der Auftrag ist schon begonnen. Bitte die Übergabe bestätigen.",
     "WORKSHOP_BOARD_MECHANIC_INACTIVE": "Auftrag {{orderNumber}}: Mechaniker ist inaktiv. Board aktualisiert.",
+    "WORKSHOP_BOARD_MECHANIC_NOT_ABSENT": "Umverteilen geht nur bei ganztägiger Abwesenheit.",
     "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": "Dieser Mechaniker arbeitet an einem anderen Standort.",
     "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": "Auftrag {{orderNumber}}: Mechaniker nicht gefunden. Board aktualisiert.",
     "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": "Auftrag {{orderNumber}}: Mitarbeiter ist nicht planbar. Board aktualisiert.",

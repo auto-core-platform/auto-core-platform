@@ -39,6 +39,7 @@ import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
 import { BoardBayRemovalDialog } from './BoardBayRemovalDialog'
+import { boardReassignAction } from './board-reassign-action'
 
 function WorkshopBoardDragPreview({ order }: { order: BoardOrder | null }) {
   if (!order) return null
@@ -221,6 +222,7 @@ export default function WorkshopBoard() {
                   canAssign={lanesAssignable}
                   targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
                   loadOrders={mechanicLoadOrders(orders, col.id)}
+                  headerAction={boardReassignAction(col, lanesAssignable, boardDay.date)}
                 />
               ))}
               <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />

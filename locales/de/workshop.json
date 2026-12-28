@@ -229,6 +229,30 @@
     "loadError": {
       "title": "Board konnte nicht geladen werden"
     },
+    "bulkReassign": {
+      "action_one": "{{count}} Auftrag umverteilen",
+      "action_other": "{{count}} Aufträge umverteilen",
+      "paletteAction_one": "{{count}} Auftrag von {{name}} umverteilen",
+      "paletteAction_other": "{{count}} Aufträge von {{name}} umverteilen",
+      "title": "Aufträge von {{name}}",
+      "absentUntil": "Abwesend bis {{date}}",
+      "empty": "Keine Aufträge im Zeitraum.",
+      "targetAria": "Mechaniker für {{orderNumber}}",
+      "keep": "Nicht umverteilen",
+      "optionFree": "{{name}} · {{hours}} h frei",
+      "optionAbsent": "{{name}} · nicht da",
+      "hours": "{{hours}} h",
+      "runningTime": "Laufende Zeit wird beendet",
+      "noneChosen": "Keinen Mechaniker gewählt.",
+      "confirm_one": "{{count}} umverteilen",
+      "confirm_other": "{{count}} umverteilen",
+      "rowError": "{{orderNumber}}: {{message}}",
+      "nothingSaved": "Nichts gespeichert.",
+      "done_one": "{{count}} Auftrag umverteilt",
+      "done_other": "{{count}} Aufträge umverteilt",
+      "undone": "Umverteilung rückgängig",
+      "loadError": "Umverteilen nicht geladen · Erneut"
+    },
     "reassign": {
       "title": "Neu zuweisen",
       "hintAria": "Hinweis zu „Neu zuweisen“",
