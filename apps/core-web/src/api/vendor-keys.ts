@@ -24,5 +24,5 @@ export const vendorKeys = {
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
     openOrders: (vendorId: string, page: number, siteId: string | null, scope: 'open' | 'all') =>
         [...vendorKeys.all, 'open-orders', vendorId, page, siteId, scope] as const,
-    bankHistory: (vendorId: string) => [...vendorKeys.all, 'bank-history', vendorId] as const,
+    history: (vendorId: string) => [...vendorKeys.all, 'history', vendorId] as const,
 }

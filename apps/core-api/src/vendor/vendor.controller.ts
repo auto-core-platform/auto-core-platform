@@ -33,7 +33,7 @@ import {
 import { CreateVendorDto } from './dto/create-vendor.dto.js';
 import { UpdateVendorDto } from './dto/update-vendor.dto.js';
 import {
-  VendorBankChangeResponseDto,
+  VendorHistoryEntryResponseDto,
   VendorCursorPageResponseDto,
   VendorDuplicateCandidateDto,
   VendorPaginatedResponseDto,
@@ -391,9 +391,13 @@ export class VendorController {
   }
 
   @Get(':id/bank-history')
-  @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
+  @ApiOperation({
+    summary: 'Creation and master data changes of one supplier (AUT-3726)',
+    operationId: 'VendorController_getBankHistory',
+  })
+  @ApiOkResponse({ type: [VendorHistoryEntryResponseDto] })
   async getBankHistory(@Param('id', ResourceIdPipe) id: string) {
-    return this.vendorService.getBankHistory(id);
+    return this.vendorService.getHistory(id);
   }
 
   @Delete(':id')

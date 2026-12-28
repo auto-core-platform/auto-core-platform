@@ -22,7 +22,7 @@ vi.mock('@/api/vendors', () => ({
   useUpdateVendor: vi.fn(),
   useDeleteVendor: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useVendorArticles: vi.fn(),
-  useVendorBankHistory: vi.fn(),
+  useVendorHistory: vi.fn(),
   useVendorOpenOrders: vi.fn(),
 }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
@@ -186,7 +186,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     })
     mockOpenOrders([], 0)
     ;(sitesApi.useMySites as ReturnType<typeof vi.fn>).mockReturnValue({ data: [vienna, graz] })
-    ;(vendorsApi.useVendorBankHistory as ReturnType<typeof vi.fn>).mockReturnValue({
+    ;(vendorsApi.useVendorHistory as ReturnType<typeof vi.fn>).mockReturnValue({
       data: [],
       isLoading: false,
       isError: false,

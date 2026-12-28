@@ -2760,6 +2760,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Creation and master data changes of one supplier (AUT-3726) */
         get: operations["VendorController_getBankHistory"];
         put?: never;
         post?: never;
@@ -20779,21 +20780,29 @@ export interface components {
             data: components["schemas"]["VendorOpenOrderResponseDto"][];
             meta: components["schemas"]["VendorOpenOrdersMetaDto"];
         };
+        VendorHistoryChangeResponseDto: {
+            /** @enum {string} */
+            field: "iban" | "bic" | "accountNumber" | "ownCustomerNumber" | "paymentTermDays" | "skontoDays" | "skontoPercent" | "defaultCostType" | "isActive" | "address" | "vatId" | "name" | "email" | "phone" | "contacts";
+            /** @description False: only the changed field is logged */
+            hasValues: boolean;
+            /** @description IBAN and BIC masked */
+            oldValue: string | null;
+            /** @description IBAN and BIC masked */
+            newValue: string | null;
+        };
         VendorBankConfirmationResponseDto: {
             contactName: string;
             /** @description Day of the phone call, YYYY-MM-DD */
             confirmedOn: string;
         };
-        VendorBankChangeResponseDto: {
+        VendorHistoryEntryResponseDto: {
             /** @enum {string} */
-            field: "iban" | "bic";
-            /** @description Masked value */
-            oldValue: string | null;
-            /** @description Masked value */
-            newValue: string | null;
+            action: "CREATE" | "UPDATE";
+            actorName: string | null;
             actorEmail: string | null;
             /** Format: date-time */
             occurredAt: string;
+            changes: components["schemas"]["VendorHistoryChangeResponseDto"][];
             confirmation: components["schemas"]["VendorBankConfirmationResponseDto"] | null;
         };
         /**
@@ -45000,7 +45009,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VendorBankChangeResponseDto"][];
+                    "application/json": components["schemas"]["VendorHistoryEntryResponseDto"][];
                 };
             };
         };

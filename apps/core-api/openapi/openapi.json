@@ -7996,13 +7996,14 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/VendorBankChangeResponseDto"
+                    "$ref": "#/components/schemas/VendorHistoryEntryResponseDto"
                   }
                 }
               }
             }
           }
         },
+        "summary": "Creation and master data changes of one supplier (AUT-3726)",
         "tags": [
           "Vendor"
         ]
@@ -64034,6 +64035,51 @@
           "meta"
         ]
       },
+      "VendorHistoryChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "iban",
+              "bic",
+              "accountNumber",
+              "ownCustomerNumber",
+              "paymentTermDays",
+              "skontoDays",
+              "skontoPercent",
+              "defaultCostType",
+              "isActive",
+              "address",
+              "vatId",
+              "name",
+              "email",
+              "phone",
+              "contacts"
+            ]
+          },
+          "hasValues": {
+            "type": "boolean",
+            "description": "False: only the changed field is logged"
+          },
+          "oldValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "IBAN and BIC masked"
+          },
+          "newValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "IBAN and BIC masked"
+          }
+        },
+        "required": [
+          "field",
+          "hasValues",
+          "oldValue",
+          "newValue"
+        ]
+      },
       "VendorBankConfirmationResponseDto": {
         "type": "object",
         "properties": {
@@ -64050,25 +64096,19 @@
           "confirmedOn"
         ]
       },
-      "VendorBankChangeResponseDto": {
+      "VendorHistoryEntryResponseDto": {
         "type": "object",
         "properties": {
-          "field": {
+          "action": {
             "type": "string",
             "enum": [
-              "iban",
-              "bic"
+              "CREATE",
+              "UPDATE"
             ]
           },
-          "oldValue": {
+          "actorName": {
             "type": "string",
-            "nullable": true,
-            "description": "Masked value"
-          },
-          "newValue": {
-            "type": "string",
-            "nullable": true,
-            "description": "Masked value"
+            "nullable": true
           },
           "actorEmail": {
             "type": "string",
@@ -64077,6 +64117,12 @@
           "occurredAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorHistoryChangeResponseDto"
+            }
           },
           "confirmation": {
             "nullable": true,
@@ -64089,11 +64135,11 @@
           }
         },
         "required": [
-          "field",
-          "oldValue",
-          "newValue",
+          "action",
+          "actorName",
           "actorEmail",
           "occurredAt",
+          "changes",
           "confirmation"
         ]
       },
