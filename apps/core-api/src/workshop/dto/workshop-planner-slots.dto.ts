@@ -83,7 +83,21 @@ export class PlannerSlotsQueryDto {
   })
   @IsOptional()
   @IsISO8601({ strict: true })
+  // A calendar date-time only: week and ordinal dates are ISO 8601 too, but `Date` cannot read them.
+  @Matches(/^\d{4}-\d{2}-\d{2}T/, { message: 'after must be a date-time' })
   after?: string;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: PLANNER_SLOTS_MAX_LIMIT,
+    description: 'Most proposals per day. Without it a day is not capped.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(PLANNER_SLOTS_MAX_LIMIT)
+  maxPerDay?: number;
 }
 
 export class PlannerFreeSlotDto {

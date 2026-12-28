@@ -32,6 +32,15 @@ export function readSlotDraft(params: URLSearchParams): SlotDraft {
   }
 }
 
+/** A bay of another site (the URL survives a site switch) is dropped: the search then covers all bays. */
+export function withKnownBay(params: URLSearchParams, bayIds: string[]): URLSearchParams {
+  const bayId = params.get(PARAMS.bayId)
+  if (!bayId || bayIds.includes(bayId)) return params
+  const next = new URLSearchParams(params)
+  next.delete(PARAMS.bayId)
+  return next
+}
+
 /** The API search of a draft; null when the duration is invalid. */
 function toSlotSearch(draft: SlotDraft): FreeSlotSearch | null {
   const durationMinutes = hoursToMinutes(draft.hours)

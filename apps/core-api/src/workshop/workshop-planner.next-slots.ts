@@ -8,14 +8,14 @@ import {
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 
-/** Most proposals on one day, so the first answer spreads over several days. */
-const SLOT_PROPOSALS_PER_DAY = 2;
 const AFTERNOON_START_HOUR = 12;
 
 export type SlotPreference = {
   timeOfDay?: PlannerSlotsTimeOfDay;
   /** "3,5": 1 = Monday to 7 = Sunday. */
   weekdays?: string;
+  /** Spreads the answer over several days; a day is not capped without it. */
+  maxPerDay?: number;
 };
 
 function matchesPreference(
@@ -44,7 +44,7 @@ function matchesPreference(
 
 /**
  * Picks the proposals for a phone call: matching slots sorted by start, each one starting after the previous
- * proposal ends and at most two per day, so the list offers distinct choices (08:00, 11:00, next day).
+ * proposal ends, so the list offers distinct choices (08:00, 11:00, next day).
  */
 export function pickSlotProposals(
   slots: WorkshopSlotCandidate[],
@@ -65,7 +65,7 @@ export function pickSlotProposals(
     const count = perDay.get(day) ?? 0;
     const last = picked[picked.length - 1];
     const overlaps = last && slot.startAt.getTime() < last.endAt.getTime();
-    if (count < SLOT_PROPOSALS_PER_DAY && !overlaps) {
+    if (count < (preference.maxPerDay ?? Infinity) && !overlaps) {
       picked.push(slot);
       perDay.set(day, count + 1);
     }

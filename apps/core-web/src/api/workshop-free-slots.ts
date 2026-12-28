@@ -15,7 +15,7 @@ export type FreeSlotSearch = {
   weekdays?: string
 }
 
-async function fetchFreeSlots(search: FreeSlotSearch, after?: string): Promise<FreeSlotsResult> {
+async function fetchFreeSlots(search: FreeSlotSearch & { maxPerDay?: number }, after?: string): Promise<FreeSlotsResult> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries({ ...search, after })) {
     if (value !== undefined) params.set(key, String(value))
@@ -34,12 +34,15 @@ export function useWorkshopFreeSlots(search: FreeSlotSearch | null) {
   })
 }
 
+/** Proposals per day in the paged search, so the first page spreads over several days. */
+const PAGED_SLOTS_PER_DAY = 2
+
 /** The same search in pages: each next page starts after the last slot shown. */
 export function useWorkshopFreeSlotPages(search: FreeSlotSearch) {
   return useInfiniteQuery({
     queryKey: workshopKeys.freeSlotPages(search),
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => fetchFreeSlots(search, pageParam),
+    queryFn: ({ pageParam }) => fetchFreeSlots({ ...search, maxPerDay: PAGED_SLOTS_PER_DAY }, pageParam),
     getNextPageParam: (last) => (last.hasMore ? last.slots.at(-1)?.startAt : undefined),
   })
 }

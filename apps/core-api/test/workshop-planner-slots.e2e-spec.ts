@@ -206,15 +206,18 @@ describe('Workshop planner next free slots (e2e)', () => {
     );
   });
 
-  it.each(['timeOfDay=evening', 'weekdays=8', 'after=yesterday'])(
-    'rejects %s with 400',
-    async (query) => {
-      await request(app.getHttpServer())
-        .get(`/api/workshop/planner/slots?durationMinutes=60&${query}`)
-        .set('Authorization', `Bearer ${salesToken}`)
-        .expect(400);
-    },
-  );
+  it.each([
+    'timeOfDay=evening',
+    'weekdays=8',
+    'after=yesterday',
+    'after=2026-W50-3',
+    'maxPerDay=0',
+  ])('rejects %s with 400', async (query) => {
+    await request(app.getHttpServer())
+      .get(`/api/workshop/planner/slots?durationMinutes=60&${query}`)
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(400);
+  });
 
   it('does not expose a bay of another tenant', async () => {
     await request(app.getHttpServer())

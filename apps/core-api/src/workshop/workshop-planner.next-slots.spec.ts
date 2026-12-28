@@ -32,18 +32,12 @@ describe('pickSlotProposals', () => {
     ]);
   });
 
-  it('takes at most two proposals per site day', () => {
-    const picked = pickSlotProposals(
-      [7, 8, 9, 10].map((h) =>
-        slot(
-          'b1',
-          `2026-12-08T0${h % 10}:00:00Z`,
-          `2026-12-08T0${h % 10}:30:00Z`,
-        ),
-      ),
-      VIENNA,
+  it('caps the proposals per site day only when asked to', () => {
+    const free = [7, 8, 9].map((h) =>
+      slot('b1', `2026-12-08T0${h}:00:00Z`, `2026-12-08T0${h}:30:00Z`),
     );
-    expect(picked).toHaveLength(2);
+    expect(pickSlotProposals(free, VIENNA, { maxPerDay: 2 })).toHaveLength(2);
+    expect(pickSlotProposals(free, VIENNA)).toHaveLength(3);
     expect(pickSlotProposals([], VIENNA)).toEqual([]);
   });
 
@@ -88,7 +82,7 @@ describe('collectSlotProposals', () => {
   const base = {
     fromDate: '2026-12-07',
     timeZone: VIENNA,
-    preference: {},
+    preference: { maxPerDay: 2 },
   };
 
   it('reports more proposals and continues after the last one', async () => {

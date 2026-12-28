@@ -51087,6 +51087,8 @@ export interface operations {
                 /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
                 fromDate?: string;
                 limit?: number;
+                /** @description Most proposals per day. Without it a day is not capped. */
+                maxPerDay?: number;
                 /** @description Start before (morning) or from (afternoon) 12:00 site time. */
                 timeOfDay?: "morning" | "afternoon";
                 /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */

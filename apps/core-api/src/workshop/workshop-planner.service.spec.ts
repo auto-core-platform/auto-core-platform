@@ -691,8 +691,8 @@ describe('WorkshopPlannerService', () => {
         endAt: '2026-12-08T09:30:00.000Z',
       });
       expect(result.slots[1].startAt).toBe('2026-12-08T09:30:00.000Z');
-      // At most two per day: the third proposal is on the next day.
-      expect(result.slots[2].startAt.slice(0, 10)).toBe('2026-12-09');
+      // Not capped: the reschedule dialog keeps every distinct time of a day.
+      expect(result.slots[2].startAt.slice(0, 10)).toBe('2026-12-08');
       expect(result.hasMore).toBe(true);
       for (const query of [
         mockPrisma.bay.findMany,
@@ -709,6 +709,21 @@ describe('WorkshopPlannerService', () => {
         TENANT_ID,
         SITE_ID,
       );
+    });
+
+    it('puts the third proposal on the next day with at most two per day', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 180,
+        maxPerDay: 2,
+      });
+
+      expect(result.slots.map((slot) => slot.startAt.slice(0, 10))).toEqual([
+        '2026-12-08',
+        '2026-12-08',
+        '2026-12-09',
+        '2026-12-09',
+        '2026-12-10',
+      ]);
     });
 
     it('skips a booked bay window and never returns slots in the past', async () => {

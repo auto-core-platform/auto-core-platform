@@ -99,6 +99,13 @@ describe('FreeSlotSearch', () => {
     expect(urlParams().get('week')).toBe('2026-12-07')
   })
 
+  it('searches all bays when the bay in the URL is not one of this site', () => {
+    mockSlots(page([SLOT]))
+    renderSearch('/workshop/capacity?slotHours=2&slotBay=bay-of-another-site')
+    expect(lastSearch()).toEqual({ durationMinutes: 120 })
+    expect(screen.getByLabelText(t.bay)).toHaveTextContent(t.anyBay)
+  })
+
   it('applies weekday and time of day with one click each while results are shown', () => {
     mockSlots(page([SLOT]))
     renderSearch()

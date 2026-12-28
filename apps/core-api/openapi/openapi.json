@@ -18594,6 +18594,17 @@
             }
           },
           {
+            "name": "maxPerDay",
+            "required": false,
+            "in": "query",
+            "description": "Most proposals per day. Without it a day is not capped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "type": "number"
+            }
+          },
+          {
             "name": "timeOfDay",
             "required": false,
             "in": "query",

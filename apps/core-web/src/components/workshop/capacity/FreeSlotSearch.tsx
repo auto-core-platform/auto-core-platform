@@ -22,7 +22,8 @@ type FreeSlotSearchProps = { bays: PlannerBayLike[] }
 
 export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
   const { t } = useTranslation('workshop')
-  const { draft, search, invalid, edit, filter, submit } = useFreeSlotForm()
+  const bookableBays = bookablePlannerBays(bays)
+  const { draft, search, invalid, edit, filter, submit } = useFreeSlotForm(bookableBays.map((bay) => bay.id))
 
   return (
     <section aria-labelledby="free-slot-search-title" className="space-y-3 rounded-xl border p-4">
@@ -59,7 +60,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY_BAY}>{t('capacity.slots.anyBay')}</SelectItem>
-              {bookablePlannerBays(bays).map((bay) => (
+              {bookableBays.map((bay) => (
                 <SelectItem key={bay.id} value={bay.id}>
                   {bay.name}
                 </SelectItem>
