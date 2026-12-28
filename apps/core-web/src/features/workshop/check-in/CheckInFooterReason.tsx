@@ -4,7 +4,12 @@ import { CheckInRegistryButton } from './CheckInRegistryButton'
 import type { CheckInDraftSnapshot } from './check-in-draft'
 import type { UploadRefusal } from './check-in-offline-photo-queue'
 import type { CheckInPhotoBlock } from './check-in-review-photos'
-import { checkInFooterReason, checkInMissingFields, type CheckInFooterReason } from './check-in-complete-blocker'
+import {
+  checkInFooterReason,
+  checkInMissingFields,
+  type CheckInAbsenceInput,
+  type CheckInFooterReason,
+} from './check-in-complete-blocker'
 
 type GateInput = {
   draft: CheckInDraftSnapshot
@@ -18,6 +23,7 @@ type GateInput = {
   odometerPending: boolean
   photoBlock: CheckInPhotoBlock | null
   uploadRefusal?: UploadRefusal | null
+  absence?: CheckInAbsenceInput
 }
 
 /** What still blocks "Weiter" / "Annahme abschließen". */

@@ -7493,6 +7493,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/check-in/complete-without-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopCheckInController_completeWithoutCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
         parameters: {
             query?: never;
@@ -28953,6 +28969,8 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @enum {string} */
+        WorkshopCheckInAbsenceReason: "KEY_DROP" | "TOWING" | "DRIVER";
         WorkshopCheckInResponseDto: {
             /** Format: uuid */
             id: string;
@@ -28981,6 +28999,8 @@ export interface components {
             signed_at?: string | null;
             /** Format: uuid */
             signature_media_id?: string | null;
+            customer_absent_reason?: components["schemas"]["WorkshopCheckInAbsenceReason"] | null;
+            recorded_by_name?: string | null;
             created_at: string;
             updated_at: string;
         };
@@ -29055,6 +29075,14 @@ export interface components {
             /** @enum {string} */
             acknowledgement_locale: "de" | "en";
             acknowledged: boolean;
+        };
+        CompleteWorkshopCheckInWithoutCustomerDto: {
+            expected_revision: number;
+            reason: components["schemas"]["WorkshopCheckInAbsenceReason"];
+            /** @example check-in-customer-absent-v1 */
+            acknowledgement_version: string;
+            /** @enum {string} */
+            acknowledgement_locale: "de" | "en";
         };
         WorkshopCheckInProtocolEmailResponseDto: {
             sentTo: string;
@@ -54611,6 +54639,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CompleteWorkshopCheckInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInController_completeWithoutCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteWorkshopCheckInWithoutCustomerDto"];
             };
         };
         responses: {

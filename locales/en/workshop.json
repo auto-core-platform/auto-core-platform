@@ -3735,6 +3735,20 @@
     "photoLoading": "Loading photo …"
   },
   "checkIn": {
+    "absent": {
+      "toggle": "Customer not present",
+      "reasonLabel": "Reason",
+      "reasons": {
+        "KEY_DROP": "Key drop box",
+        "TOWING": "Towing service",
+        "DRIVER": "Driver"
+      },
+      "reasonRequired": "Choose a reason.",
+      "noticeAria": "About completing without the customer",
+      "notice": "Customer not present. Vehicle condition and handed-over items were recorded without the customer. This is not approval of repairs or a cost estimate.",
+      "recordedBy": "Recorded by {{name}}",
+      "changed": "The check-in changed. Please check it again."
+    },
     "odometer": {
       "lastUnavailable": "Last reading unavailable",
       "confirm": "Confirm reading",
@@ -3904,6 +3918,7 @@
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
+        "absenceReason": "Reason",
         "checklist": "checks",
         "vehicle": "odometer and fuel level",
         "acknowledged": "acknowledgement",

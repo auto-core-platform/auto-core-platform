@@ -237,7 +237,7 @@ describe('check-in signature time (AUT-4469)', () => {
       .toBuffer();
     const order = buildWorkshopPdfFixtureOrderWithCheckIn();
     order.check_in!.embedded.signatureDataUrl = `data:image/png;base64,${picture.toString('base64')}`;
-    order.check_in!.snapshot.signature.signed_at = at;
+    order.check_in!.snapshot.signature!.signed_at = at;
     order.check_in!.time_zone = timeZone;
     return textOf(order);
   };

@@ -9292,6 +9292,12 @@ enum WorkshopCheckInStatus {
   COMPLETED
 }
 
+enum WorkshopCheckInAbsenceReason {
+  KEY_DROP
+  TOWING
+  DRIVER
+}
+
 enum WorkshopMediaPurpose {
   GENERAL
   CHECK_IN
@@ -9681,6 +9687,8 @@ model WorkshopCheckIn {
   acknowledgement_text    String?               @db.Text
   device_hash             String?               @db.Char(64)
   ip_hash                 String?               @db.Char(64)
+  /// AUT-3913: set when staff completed without the customer; the signature columns then stay null.
+  customer_absent_reason  WorkshopCheckInAbsenceReason?
   media                   WorkshopMedia[]
   createdAt               DateTime              @default(now())
   updatedAt               DateTime              @updatedAt

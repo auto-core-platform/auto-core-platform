@@ -3735,6 +3735,20 @@
     "photoLoading": "Foto wird geladen …"
   },
   "checkIn": {
+    "absent": {
+      "toggle": "Kunde nicht anwesend",
+      "reasonLabel": "Grund",
+      "reasons": {
+        "KEY_DROP": "Schlüsseleinwurf",
+        "TOWING": "Abschleppdienst",
+        "DRIVER": "Fahrer"
+      },
+      "reasonRequired": "Bitte Grund wählen.",
+      "noticeAria": "Hinweis zum Abschluss ohne Kunde",
+      "notice": "Kunde nicht anwesend. Fahrzeugzustand und übergebene Gegenstände wurden ohne den Kunden aufgenommen. Dies ist keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
+      "recordedBy": "Aufgenommen von {{name}}",
+      "changed": "Die Annahme wurde geändert. Bitte erneut prüfen."
+    },
     "odometer": {
       "lastUnavailable": "Letzter Stand nicht verfügbar",
       "confirm": "Stand bestätigen",
@@ -3904,6 +3918,7 @@
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {
+        "absenceReason": "Grund",
         "checklist": "Prüfpunkte",
         "vehicle": "Kilometerstand und Tankfüllung",
         "acknowledged": "Bestätigung",
