@@ -10935,6 +10935,8 @@ model WorkshopOnlineBookingSettings {
   min_lead_hours       Int      @default(24)
   /// Booking horizon in days.
   max_days_ahead       Int      @default(42)
+  /// AUT-3794: link to the workshop's privacy notice (ADR-0041 §9.1), shown on the booking page.
+  privacy_notice_url   String?  @db.VarChar(500)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 

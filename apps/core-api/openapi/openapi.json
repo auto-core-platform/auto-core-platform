@@ -124130,6 +124130,11 @@
                 "$ref": "#/components/schemas/OnlineBookingRulesDto"
               }
             ]
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Privacy notice link of the booking page of the active site"
           }
         },
         "required": [
@@ -124141,7 +124146,8 @@
           "siteName",
           "sites",
           "emailDeliveryAvailable",
-          "rules"
+          "rules",
+          "privacyNoticeUrl"
         ]
       },
       "UpdateOnlineBookingSettingsDto": {
@@ -124157,6 +124163,12 @@
           "createLink": {
             "type": "boolean",
             "description": "Creates the booking link of the active site if it has none"
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "http(s) link to the privacy notice of the active site; empty or null removes it"
           },
           "minLeadHours": {
             "type": "number",
@@ -124860,7 +124872,16 @@
         "properties": {
           "workshopName": {
             "type": "string",
-            "description": "Workshop display name (the site name)"
+            "description": "Legal entity name, the sender of the booking mails"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Name of the booked site"
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Privacy notice of the workshop; null when none is maintained"
           },
           "addressStreet": {
             "type": "string",
@@ -124915,6 +124936,8 @@
         },
         "required": [
           "workshopName",
+          "siteName",
+          "privacyNoticeUrl",
           "addressStreet",
           "addressZip",
           "addressCity",
