@@ -20,6 +20,8 @@ import {
   hasStartedWork,
   loadActiveSiteOrderForCancel,
 } from './workshop-order-cancel.helpers.js';
+import { syncLinkedCoreLines } from './workshop-core-lines.js';
+import { parseAppointmentSlot } from './workshop-schedule.service.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 
 type Block = NonNullable<WorkshopIntakeUndoStatusDto['block']>;
@@ -140,10 +142,11 @@ export async function executeGetIntakeUndoStatus(
 function slotOverride(dto: UndoWorkshopIntakeDto, snapshot: IntakeSnapshot) {
   if (!dto.slot) return {};
   const previous = snapshot.order.scheduled_start_at;
+  const { start, end } = parseAppointmentSlot(dto.slot.startAt, dto.slot.endAt);
   return {
     bay_id: dto.slot.bayId,
-    scheduled_start_at: new Date(dto.slot.startAt),
-    scheduled_end_at: new Date(dto.slot.endAt),
+    scheduled_start_at: start,
+    scheduled_end_at: end,
     bring_at: null,
     bring_at_manual: false,
     reschedule_notice_from_start_at:
@@ -153,7 +156,7 @@ function slotOverride(dto: UndoWorkshopIntakeDto, snapshot: IntakeSnapshot) {
 
 /**
  * Parts that intake reserved go back to waiting for the car. Picked or ordered parts stay: the appointment
- * still needs them.
+ * still needs them. Releasing zeroes and cancels a line, so each released line gets its planned values back.
  */
 async function releaseIntakeReservations(
   services: WorkshopIntakeServices,
@@ -161,13 +164,15 @@ async function releaseIntakeReservations(
   tenantId: string,
   snapshot: IntakeSnapshot,
 ): Promise<void> {
-  if (snapshot.deferredLineIds.length === 0) return;
+  if (snapshot.deferredLines.length === 0) return;
   const reservations = await tx.partsReservation.findMany({
     where: {
       tenant_id: tenantId,
       status: PartsReservationStatus.OPEN,
       quantity_staged: { equals: 0 },
-      workshop_task_line_item_id: { in: snapshot.deferredLineIds },
+      workshop_task_line_item_id: {
+        in: snapshot.deferredLines.map((line) => line.id),
+      },
     },
     select: { id: true, workshop_task_line_item_id: true },
   });
@@ -178,15 +183,27 @@ async function releaseIntakeReservations(
       tx,
     );
   }
-  await tx.workshopTaskLineItem.updateMany({
-    where: {
-      tenant_id: tenantId,
-      id: {
-        in: reservations.map((row) => row.workshop_task_line_item_id),
+  const releasedIds = new Set(
+    reservations.map((row) => row.workshop_task_line_item_id),
+  );
+  const released = snapshot.deferredLines.filter((line) =>
+    releasedIds.has(line.id),
+  );
+  for (const line of released) {
+    await tx.workshopTaskLineItem.updateMany({
+      where: { id: line.id, tenant_id: tenantId },
+      data: {
+        quantity: line.quantity,
+        part_execution_status: line.part_execution_status,
+        line_discount_value: line.line_discount_value,
+        deferred_part_reservation: true,
       },
-    },
-    data: { deferred_part_reservation: true },
-  });
+    });
+  }
+  // Core charge and deposit lines follow their part back.
+  for (const taskId of new Set(released.map((line) => line.workshop_task_id))) {
+    await syncLinkedCoreLines(tx, tenantId, taskId);
+  }
 }
 
 /** The reading typed at intake belongs to the wrong car; later readings are left alone. */

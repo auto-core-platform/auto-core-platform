@@ -40,7 +40,7 @@ vi.mock('@/access/use-access', async () => {
   return { useAccess: () => accessForRole('ADMIN') }
 })
 
-const order = { id: 'wo-1', status: 'INTAKE', tasks: [], intake_snapshot: {} } as unknown as WorkshopOrder
+const order = { id: 'wo-1', status: 'INTAKE', tasks: [], intakeUndoOffered: true } as unknown as WorkshopOrder
 
 const bayTaken = Object.assign(new Error('taken'), { status: 409, data: { code: 'WORKSHOP_BAY_OCCUPIED' } })
 
@@ -83,7 +83,7 @@ describe('taking back an intake (AUT-3915)', () => {
   })
 
   it('offers nothing for a walk-in order', async () => {
-    await openMenu({ ...order, intake_snapshot: null })
+    await openMenu({ ...order, intakeUndoOffered: false })
 
     expect(screen.queryByTestId(UNDO_ITEM)).not.toBeInTheDocument()
   })

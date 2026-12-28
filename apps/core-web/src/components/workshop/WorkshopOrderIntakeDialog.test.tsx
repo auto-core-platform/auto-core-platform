@@ -1178,7 +1178,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     it('WHEN an appointment is accepted THEN the toast takes it back with one click (AUT-3915)', async () => {
       mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
-      const mutateAsync = create().mockResolvedValue({ id: 'wo-1', order_number: 'WO-2026-0001', intake_snapshot: {} })
+      const mutateAsync = create().mockResolvedValue({ id: 'wo-1', order_number: 'WO-2026-0001', intakeUndoOffered: true })
       undoIntake.mockResolvedValue(undefined)
       pickVehicle()
       fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))

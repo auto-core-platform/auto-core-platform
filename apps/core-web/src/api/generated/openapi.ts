@@ -27356,6 +27356,8 @@ export interface components {
             payer_approval_date?: string | null;
             payer_approval_name?: string | null;
             payer_approval_document_name?: string | null;
+            /** @description AUT-3915: the order came from an accepted appointment that can be put back. */
+            intakeUndoOffered?: boolean;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             /** @description AUT-1884: set when the order came from an accepted online booking request. */

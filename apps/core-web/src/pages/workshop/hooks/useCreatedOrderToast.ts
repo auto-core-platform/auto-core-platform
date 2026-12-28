@@ -22,7 +22,7 @@ export function useCreatedOrderToast(stayOnPage: boolean) {
 
   return {
     remember: (order: object) => {
-      accepted.current = 'intake_snapshot' in order && Boolean(order.intake_snapshot)
+      accepted.current = 'intakeUndoOffered' in order && order.intakeUndoOffered === true
     },
     show: ({ orderId, orderNumber, message, later }: CreatedOrderToast) => {
       const numbered = later && orderNumber ? t('orderIntake.successCheckInLater', { orderNumber }) : undefined

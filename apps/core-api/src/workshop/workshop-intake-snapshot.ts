@@ -1,4 +1,8 @@
-import { type Prisma, WorkshopOrderStatus } from '@prisma/client';
+import {
+  type Prisma,
+  type WorkshopPartLineExecutionStatus,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 
 /** AUT-3915: order columns the intake of an appointment may change and taking it back restores. */
 const RESTORED_COLUMNS = {
@@ -47,8 +51,14 @@ export type IntakeSnapshot = {
       : RestoredColumns[K];
   };
   vehicleMileage: number | null;
-  /** Part lines that were still waiting for the car; intake reserves them. */
-  deferredLineIds: string[];
+  /** Part lines that were still waiting for the car, as planned; intake reserves them. */
+  deferredLines: {
+    id: string;
+    workshop_task_id: string;
+    quantity: string;
+    part_execution_status: WorkshopPartLineExecutionStatus | null;
+    line_discount_value: string | null;
+  }[];
 };
 
 /** Reads the appointment as it is, before the intake writes anything. */
@@ -82,14 +92,20 @@ export async function captureIntakeSnapshot(
       deferred_part_reservation: true,
       workshop_task: { workshop_order_id: orderId },
     },
-    select: { id: true },
+    select: {
+      id: true,
+      workshop_task_id: true,
+      quantity: true,
+      part_execution_status: true,
+      line_discount_value: true,
+    },
   });
   return JSON.parse(
     JSON.stringify({
       takenAt: new Date().toISOString(),
       order,
       vehicleMileage: vehicle?.mileage ?? null,
-      deferredLineIds: deferred.map((line) => line.id),
+      deferredLines: deferred,
     }),
   ) as Prisma.InputJsonValue;
 }

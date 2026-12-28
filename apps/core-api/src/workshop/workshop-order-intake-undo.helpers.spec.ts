@@ -5,8 +5,11 @@ import {
 } from './workshop-order-intake-undo.helpers.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
 
-const START = '2026-12-23T08:00:00.000Z';
-const END = '2026-12-23T10:00:00.000Z';
+const HOUR = 3_600_000;
+const inDays = (days: number) =>
+  new Date(Date.now() + days * 24 * HOUR).toISOString();
+const START = inDays(2);
+const END = new Date(Date.parse(START) + 2 * HOUR).toISOString();
 
 const SNAPSHOT = {
   takenAt: '2026-12-20T07:00:00.000Z',
@@ -20,7 +23,15 @@ const SNAPSHOT = {
     reschedule_notice_from_start_at: null,
   },
   vehicleMileage: 1000,
-  deferredLineIds: ['line-1'],
+  deferredLines: [
+    {
+      id: 'line-1',
+      workshop_task_id: 'task-1',
+      quantity: '2',
+      part_execution_status: null,
+      line_discount_value: null,
+    },
+  ],
 };
 
 const found = (row: unknown) => jest.fn().mockResolvedValue(row);
@@ -58,7 +69,10 @@ function build(overrides: Record<string, unknown> = {}) {
     partsReservation: {
       findMany: found([{ id: 'r-1', workshop_task_line_item_id: 'line-1' }]),
     },
-    workshopTaskLineItem: { updateMany: found({ count: 1 }) },
+    workshopTaskLineItem: {
+      updateMany: found({ count: 1 }),
+      findMany: found([]),
+    },
     vehicle: { updateMany: found({ count: 1 }) },
   };
   const services = {
@@ -105,6 +119,15 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
     expect(
       services.partsRequisitionService.releaseReservation,
     ).toHaveBeenCalledWith('r-1', {}, db);
+    expect(db.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { id: 'line-1', tenant_id: 't-1' },
+      data: {
+        quantity: '2',
+        part_execution_status: null,
+        line_discount_value: null,
+        deferred_part_reservation: true,
+      },
+    });
     expect(db.vehicle.updateMany).toHaveBeenCalledWith({
       where: { id: 'v-1', tenant_id: 't-1', mileage: 5000 },
       data: { mileage: 1000 },
@@ -114,20 +137,36 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
   it('takes a new time and keeps the old one for the customer notice', async () => {
     const { db, services } = build();
 
+    const startAt = inDays(3);
+    const endAt = new Date(Date.parse(startAt) + 2 * HOUR).toISOString();
+
     await executeUndoIntake(services, 'wo-1', {
-      slot: {
-        bayId: 'bay-3',
-        startAt: '2026-12-24T08:00:00Z',
-        endAt: '2026-12-24T10:00:00Z',
-      },
+      slot: { bayId: 'bay-3', startAt, endAt },
     });
 
     expect(db.workshopOrder.updateMany.mock.calls[0][0].data).toMatchObject({
       bay_id: 'bay-3',
-      scheduled_start_at: new Date('2026-12-24T08:00:00Z'),
+      scheduled_start_at: new Date(startAt),
       reschedule_notice_from_start_at: START,
     });
   });
+
+  it.each([
+    ['an end before the start', inDays(3), inDays(2), 400],
+    ['a start in the past', inDays(-2), inDays(-1), 422],
+  ])(
+    'writes nothing for a new time with %s',
+    async (_case, startAt, endAt, status) => {
+      const { db, services } = build();
+
+      await expect(
+        executeUndoIntake(services, 'wo-1', {
+          slot: { bayId: 'bay-3', startAt, endAt },
+        }),
+      ).rejects.toMatchObject({ status });
+      expect(db.workshopOrder.updateMany).not.toHaveBeenCalled();
+    },
+  );
 
   it('passes on a taken bay so nothing is restored', async () => {
     const { services } = build();

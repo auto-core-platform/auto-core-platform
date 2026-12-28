@@ -111,6 +111,8 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
     const res = await undo(appointment.order.id).expect(200);
 
     expect(res.body.status).toBe('SCHEDULED');
+    expect(res.body).not.toHaveProperty('intake_snapshot');
+    expect(res.body.intakeUndoOffered).toBe(false);
     const after = await reload(appointment.order.id);
     expect(after).toMatchObject({
       status: 'SCHEDULED',
@@ -127,6 +129,83 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
       where: { id: appointment.vehicle.id, tenant_id: tenant.tenantId },
     });
     expect(vehicle.mileage).toBe(1000);
+  });
+
+  it('keeps a planned part through take-back and reserves it again', async () => {
+    const appointment = await newAppointment();
+    const { tenantId, prisma } = tenant;
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: 'AUT3915-BIN',
+        name: 'AUT3915-BIN',
+        type: 'bin',
+      },
+    });
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: 'AUT3915-PART',
+        name: 'Synthetic part',
+        cost_price: 4.5,
+        retail_price: 9.9,
+      },
+    });
+    const stock = await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: item.id,
+        location_id: bin.id,
+        quantity_on_hand: 5,
+      },
+    });
+    const task = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: appointment.order.id,
+        title: 'Brakes',
+      },
+    });
+    const line = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: 'PART',
+        item_no: item.sku,
+        description: item.name,
+        catalog_item_id: item.id,
+        quantity: 2,
+        unit_price: 9.9,
+        deferred_part_reservation: true,
+      },
+    });
+    const state = async () => ({
+      line: await prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: line.id, tenant_id: tenantId },
+      }),
+      reserved: Number(
+        (
+          await prisma.inventoryStock.findFirstOrThrow({
+            where: { id: stock.id, tenant_id: tenantId },
+          })
+        ).quantity_reserved,
+      ),
+    });
+
+    await accept(appointment);
+    expect((await state()).reserved).toBe(2);
+
+    await undo(appointment.order.id).expect(200);
+    const back = await state();
+    expect(back.reserved).toBe(0);
+    expect(Number(back.line.quantity)).toBe(2);
+    expect(back.line.part_execution_status).toBe(line.part_execution_status);
+    expect(back.line.deferred_part_reservation).toBe(true);
+
+    await accept(appointment);
+    expect((await state()).reserved).toBe(2);
   });
 
   it('names a taken bay, keeps the order accepted and takes a new time', async () => {

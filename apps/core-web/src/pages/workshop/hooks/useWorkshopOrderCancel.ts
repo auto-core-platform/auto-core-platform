@@ -54,7 +54,7 @@ function useCancelCustomerNotice(email: string | undefined) {
 }
 
 type AcceptedAppointment = {
-  order: { status: string; intake_snapshot?: unknown }
+  order: { status: string; intakeUndoOffered?: boolean }
   run: () => Promise<boolean>
 }
 

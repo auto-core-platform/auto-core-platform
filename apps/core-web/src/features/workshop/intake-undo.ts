@@ -1,8 +1,8 @@
 import { getErrorCode } from '@/lib/error-utils'
 
 /** An accepted appointment keeps what it was before intake; only such an order offers the way back. */
-export function isIntakeUndoOffered(order: { status: string; intake_snapshot?: unknown }): boolean {
-  return Boolean(order.intake_snapshot) && (order.status === 'INTAKE' || order.status === 'IN_PROGRESS')
+export function isIntakeUndoOffered(order: { status: string; intakeUndoOffered?: boolean }): boolean {
+  return Boolean(order.intakeUndoOffered) && (order.status === 'INTAKE' || order.status === 'IN_PROGRESS')
 }
 
 /** The old time is booked or held by now, so another one has to be picked. */

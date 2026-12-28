@@ -704,6 +704,23 @@ describe('work order page actions in the palette (AUT-703)', () => {
     expect(byId(ENTITY_ACTION_IDS.loanerBookingReturn)).toBeUndefined()
   })
 
+  it.each([
+    ['an accepted appointment', true],
+    ['a walk-in', false],
+  ])('offers taking back the intake from Cmd+K for %s: %s (AUT-3915)', (_case, intakeUndoOffered) => {
+    const order: WorkshopOrder = { ...completedOrder, status: 'INTAKE', intakeUndoOffered }
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: order.id },
+      accessForRole('SALES'),
+      '',
+      { order },
+      translations,
+      { workshop: { navigate: vi.fn(), generatePdf: {} as never, t: translations.workshop } } as unknown as Parameters<typeof buildPaletteContextSection>[5],
+    )
+
+    expect(section?.items.some((item) => item.id === ENTITY_ACTION_IDS.workOrderIntakeUndo)).toBe(intakeUndoOffered)
+  })
+
   // WHEN an advisor opens Cmd+K on an order without loaner THEN "book loaner" opens the order with its action id (AUT-2015).
   it('offers booking a loaner on an order without one and opens the order page dialog', () => {
     const navigate = vi.fn()

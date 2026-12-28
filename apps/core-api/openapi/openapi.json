@@ -85513,6 +85513,10 @@
             "type": "string",
             "nullable": true
           },
+          "intakeUndoOffered": {
+            "type": "boolean",
+            "description": "AUT-3915: the order came from an accepted appointment that can be put back."
+          },
           "vehicle": {
             "$ref": "#/components/schemas/WorkshopVehicleSummaryDto"
           },

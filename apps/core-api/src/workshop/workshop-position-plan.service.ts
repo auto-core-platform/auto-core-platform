@@ -22,6 +22,7 @@ import {
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
+  PartsReservationStatus,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { AtpService } from '../inventory/atp.service.js';
@@ -425,7 +426,12 @@ export class WorkshopPositionPlanService {
         id: true,
         catalog_item_id: true,
         quantity: true,
-        parts_reservations: { select: { id: true }, take: 1 },
+        // A released slice stays as CANCELLED (e.g. after AUT-3915 take-back) and does not count.
+        parts_reservations: {
+          where: { status: { not: PartsReservationStatus.CANCELLED } },
+          select: { id: true },
+          take: 1,
+        },
       },
     });
     const catalogIds = lines
