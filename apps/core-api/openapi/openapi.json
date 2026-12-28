@@ -122661,6 +122661,11 @@
           "lastName": {
             "type": "string"
           },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Company name of a business customer."
+          },
           "email": {
             "type": "string",
             "nullable": true
@@ -122677,6 +122682,7 @@
           "id",
           "firstName",
           "lastName",
+          "companyName",
           "email",
           "phone",
           "blockLevel"

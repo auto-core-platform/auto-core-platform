@@ -38593,6 +38593,8 @@ export interface components {
             id: string;
             firstName: string;
             lastName: string;
+            /** @description Company name of a business customer. */
+            companyName: string | null;
             email: string | null;
             phone: string | null;
             blockLevel: string;

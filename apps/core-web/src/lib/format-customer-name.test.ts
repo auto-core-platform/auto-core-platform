@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
-import { formatCustomerName } from './format-customer-name'
+import { customerContactName, formatCustomerName, formatCustomerNameWithContact } from './format-customer-name'
 
 describe('formatCustomerName', () => {
   it('formats the same customer identically from REST and board DTO shapes', () => {
@@ -34,5 +34,25 @@ describe('formatCustomerName', () => {
     const noCompany = { type: 'COMPANY' as const, company_name: null, first_name: 'Max', last_name: 'Muster' }
     expect(getCustomerDisplayName(noCompany)).toBe(formatCustomerName(noCompany))
     expect(getCustomerDisplayName(noCompany)).toBe('Max Muster')
+  })
+})
+
+describe('formatCustomerNameWithContact (AUT-3687)', () => {
+  it('puts the contact person behind the company name in both DTO shapes', () => {
+    const rest = { type: 'COMPANY', company_name: 'Leitner Bau GmbH', first_name: 'Karin', last_name: 'Leitner' }
+    const board = { type: 'COMPANY', companyName: 'Leitner Bau GmbH', firstName: 'Karin', lastName: 'Leitner' }
+    expect(formatCustomerNameWithContact(rest)).toBe('Leitner Bau GmbH (Karin Leitner)')
+    expect(formatCustomerNameWithContact(board)).toBe('Leitner Bau GmbH (Karin Leitner)')
+  })
+
+  it('shows the company name alone without a contact person or when it only repeats the company', () => {
+    expect(formatCustomerNameWithContact({ type: 'COMPANY', company_name: 'Taxi Blitz GmbH', first_name: '', last_name: '' })).toBe('Taxi Blitz GmbH')
+    expect(formatCustomerNameWithContact({ type: 'COMPANY', company_name: 'Taxi Blitz GmbH', first_name: '', last_name: 'Taxi Blitz GmbH' })).toBe('Taxi Blitz GmbH')
+  })
+
+  it('names no contact for a private customer or without a customer', () => {
+    expect(formatCustomerNameWithContact({ type: 'PRIVATE', company_name: 'Alt', first_name: 'Max', last_name: 'Muster' })).toBe('Max Muster')
+    expect(customerContactName(null)).toBe('')
+    expect(formatCustomerNameWithContact(undefined)).toBe('')
   })
 })
