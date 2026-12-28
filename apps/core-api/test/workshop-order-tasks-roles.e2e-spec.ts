@@ -358,6 +358,20 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     );
   });
 
+  describe('PATCH /api/workshop/orders/:orderId/tasks/:taskId mechanic (AUT-4739)', () => {
+    it('refuses a session without workshop.board.assign with 403, other task edits stay allowed', async () => {
+      const { orderId, taskId } = await createTestOrderAndTask();
+      const patch = (body: object) =>
+        api()
+          .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+          .set('Authorization', `Bearer ${demoToken}`)
+          .send(body);
+
+      await patch({ mechanicId: null }).expect(403);
+      await patch({ title: 'Ölwechsel und Filter' }).expect(200);
+    });
+  });
+
   describe('POST /api/workshop/orders/:id/tasks/:taskId/lines/from-catalog', () => {
     it('lets the DEMO session past the role check on catalog line adds (invalid token reaches token validation)', async () => {
       const { orderId, taskId } = await createTestOrderAndTask('Catalog Task');
