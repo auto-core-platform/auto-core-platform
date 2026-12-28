@@ -143,6 +143,13 @@ function WorkshopBoardColumnHeader({
   )
 }
 
+/** Drop target of a column: "Neu zuweisen" never takes a card, a status lane only while its step is permitted. */
+function useColumnDrop(id: string, blockedText: string | undefined) {
+  const isBlocked = blockedText !== undefined
+  const droppable = useDroppable({ id, disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID || isBlocked })
+  return { ...droppable, isBlocked, ariaDisabled: isBlocked || undefined }
+}
+
 /** Why the dragged card cannot go to this column (status view). */
 function BlockedColumnReason({ text }: { text?: string }) {
   if (!text) return null
@@ -207,10 +214,7 @@ export function WorkshopBoardColumn({
   /** Set while the dragged card may not be dropped here. */
   blockedText?: string
 }) {
-  const { isOver, setNodeRef } = useDroppable({
-    id,
-    disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID || blockedText !== undefined,
-  })
+  const { isOver, setNodeRef, isBlocked, ariaDisabled } = useColumnDrop(id, blockedText)
 
   const isDragging = activeId !== null
   const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
@@ -223,9 +227,9 @@ export function WorkshopBoardColumn({
     <div
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
-      aria-disabled={blockedText ? true : undefined}
+      aria-disabled={ariaDisabled}
       data-testid={`board-column-${boardColumnTestId(id)}`}
-      className={boardColumnClassName({ isUnassigned, isReassign, isOver, onLeave, isBlocked: blockedText !== undefined })}
+      className={boardColumnClassName({ isUnassigned, isReassign, isOver, onLeave, isBlocked })}
     >
       <WorkshopBoardColumnHeader
         label={label}

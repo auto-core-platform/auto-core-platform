@@ -13,8 +13,6 @@ import { HorizontalScrollArea } from '@/components/ui/horizontal-scroll-area'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { WorkshopOrderCardOverlay } from '@/components/workshop/WorkshopOrderCard'
 import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
-import { useDndSensors } from '@/hooks/useDndSensors'
-import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { mechanicLoadOrders } from './workshop-board-load'
 import { WorkshopBoardCompletedSection } from './WorkshopBoardCompletedSection'
@@ -22,7 +20,6 @@ import { WorkshopBoardNoMatchLinks } from './WorkshopBoardNoMatchLinks'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { workshopBoardAutoScroll, workshopBoardCollisionDetection } from './workshop-board-collision'
-import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets } from './workshop-board-model'
 import { workshopBoardScrollerClassName } from './workshop-board-column-styles'
 import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
@@ -37,8 +34,11 @@ import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
 import { BoardBayRemovalDialog } from './BoardBayRemovalDialog'
 import { BoardStepContext } from './board-step-context'
-import { useWorkshopBoardNextStep } from './useWorkshopBoardNextStep'
+import { useWorkshopBoardDrag } from './useWorkshopBoardDrag'
 import { BoardAcceptDialog } from './BoardAcceptDialog'
+
+/** The assignment a card hints at: the one that is not the view's column axis. */
+const ASSIGNMENT_HINT_KIND = { mechanic: 'bay', bay: 'mechanic', status: null } as const
 
 function WorkshopBoardDragPreview({ order }: { order: BoardOrder | null }) {
   if (!order) return null
@@ -65,7 +65,6 @@ export default function WorkshopBoard() {
   const { t } = useTranslation('workshop')
   const urlState = useWorkshopBoardUrlState()
   const { viewMode, setViewMode } = urlState
-  const [activeId, setActiveId] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     try {
@@ -80,7 +79,6 @@ export default function WorkshopBoard() {
     boardDay.date,
     viewMode === 'status',
   )
-  const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
 
   const quickAssignTargets = React.useMemo(
@@ -126,29 +124,17 @@ export default function WorkshopBoard() {
     urlState.partsWaiting,
   )
 
-  const accessibility = React.useMemo(
-    () => ({ announcements: createWorkshopBoardAnnouncements(orders, columns, viewMode, t) }),
-    [orders, columns, viewMode, t],
-  )
-
   const { matchingIds, visibleCompleted, matchCount, readyCount } = useWorkshopBoardMatches(
     orders,
     completedOrders,
     urlState,
   )
 
-  const activeOrder = activeId ? orders.find((order) => order.id === activeId) ?? null : null
-
-  const columnLabels = React.useMemo(
-    () => new Map(columns.map((column) => [column.id, column.label])),
-    [columns],
-  )
-  const nextStep = useWorkshopBoardNextStep(viewMode, orders)
-  const { onStatusDrop } = nextStep
-  const dragHandlers = React.useMemo(
-    () =>
-      createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, performBoardAssign, columnLabels, onStatusDrop),
-    [viewMode, orders, performBoardAssign, columnLabels, onStatusDrop],
+  const { sensors, accessibility, activeId, activeOrder, dragHandlers, nextStep } = useWorkshopBoardDrag(
+    viewMode,
+    orders,
+    columns,
+    performBoardAssign,
   )
 
   return (
@@ -209,7 +195,7 @@ export default function WorkshopBoard() {
                     activeId={activeId}
                     matchingIds={matchingIds}
                     quickAssignTargets={quickAssignTargets}
-                    assignmentHintKind={viewMode === 'mechanic' ? 'bay' : viewMode === 'bay' ? 'mechanic' : null}
+                    assignmentHintKind={ASSIGNMENT_HINT_KIND[viewMode]}
                     pendingMoves={pendingMoves}
                     mechanicNameById={mechanicNameById}
                     onQuickAssign={performBoardAssign}
