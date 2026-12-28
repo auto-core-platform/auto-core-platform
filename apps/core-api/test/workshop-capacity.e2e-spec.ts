@@ -597,6 +597,45 @@ describe('Workshop capacity week (e2e)', () => {
     });
   });
 
+  it('AUT-3844: marks only the order whose moved appointment the customer has not been told about', async () => {
+    // A week of its own, so the totals of the other tests stay as they are.
+    const pending = await createOrder({
+      orderNumber: 'WO-CAP-NOTICE',
+      bayId: bayOneId,
+      status: WorkshopOrderStatus.SCHEDULED,
+      scheduledStartAt: '2026-11-03T07:00:00.000Z',
+      laborHours: ['1'],
+    });
+    const informed = await createOrder({
+      orderNumber: 'WO-CAP-INFORMED',
+      bayId: bayTwoId,
+      status: WorkshopOrderStatus.SCHEDULED,
+      scheduledStartAt: '2026-11-03T07:00:00.000Z',
+      laborHours: ['1'],
+    });
+    await prisma.workshopOrder.update({
+      where: { id: pending.id },
+      data: {
+        reschedule_notice_from_start_at: new Date('2026-11-02T07:00:00.000Z'),
+      },
+    });
+    try {
+      const week = await getWeek('?weekStart=2026-11-02');
+
+      expect(cell(week, 'Bay 1', '2026-11-03').orders[0]).toMatchObject({
+        orderNumber: 'WO-CAP-NOTICE',
+        customerNotInformed: true,
+      });
+      expect(cell(week, 'Bay 2', '2026-11-03').orders[0]).not.toHaveProperty(
+        'customerNotInformed',
+      );
+    } finally {
+      await prisma.workshopOrder.deleteMany({
+        where: { tenant_id: tenantId, id: { in: [pending.id, informed.id] } },
+      });
+    }
+  });
+
   it('flags a cell as overbooked when planned hours exceed the open window', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 
