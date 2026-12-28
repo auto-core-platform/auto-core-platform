@@ -20,6 +20,7 @@ import {
   WorkshopEstimateStatus,
   type WorkshopOrderStatus,
 } from '@prisma/client';
+import type { DisplayLanguage } from '../../common/i18n/display-language.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { DomainEventStoreService } from '../../domain-event-store/domain-event-store.service.js';
@@ -396,6 +397,7 @@ export class PublicEstimateApprovalService {
         pdf_sha256: version.pdf_sha256,
         legal_text_version: version.legal_text_version,
         legal_text_sha256: version.legal_text_sha256,
+        ...legalLanguageEvidence(version.snapshot, input.legalLanguage),
         recipient_email: version.snapshot.customer.email ?? null,
         typed_full_name: input.approve ? input.typedFullName : null,
         legal_blocks_accepted: input.approve,
@@ -621,7 +623,27 @@ function truncate(value: string | null, max: number): string | null {
   return value.slice(0, max);
 }
 
-type DecisionInput = { approve: boolean; typedFullName: string };
+type DecisionInput = {
+  approve: boolean;
+  typedFullName: string;
+  legalLanguage: DisplayLanguage | null;
+};
+
+/**
+ * Which language version of the legal texts was confirmed, plus the version and checksum of the
+ * translation next to the German ones (AUT-3884). Without a frozen translation the page shows German.
+ */
+function legalLanguageEvidence(
+  snapshot: WorkshopEstimateSnapshot,
+  shown: DisplayLanguage | null,
+) {
+  const translation = snapshot.legal_en;
+  return {
+    legal_language: shown && (translation ? shown : 'de'),
+    legal_translation_version: translation?.text_version ?? null,
+    legal_translation_sha256: translation?.text_sha256 ?? null,
+  };
+}
 
 /** The version as the decision needs it, read once the link has been resolved and the version is SENT. */
 type DecidableVersion = {
@@ -647,7 +669,7 @@ function decisionInput(dto: PublicEstimateDecisionDto): DecisionInput {
   ) {
     throw new UnprocessableEntityException(ESTIMATE_APPROVAL_ERRORS.incomplete);
   }
-  return { approve, typedFullName };
+  return { approve, typedFullName, legalLanguage: dto.legal_language ?? null };
 }
 
 function decisionOf(input: DecisionInput): EstimateApprovalDecision {

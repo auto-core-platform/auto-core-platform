@@ -15,7 +15,7 @@ we have prepared estimate KV-2026-0001 for your vehicle VW Golf.
 
 You can view the estimate at the following link: https://portal.example.at/approve/demo-token
 
-The estimate is valid until 27.10.2026, 10:00. Please review it at your convenience. If you have any questions, we will be happy to help.
+The estimate is valid until 27 October 2026, 10:00 (Vienna time). Please review it at your convenience. If you have any questions, we will be happy to help.
 
 Kind regards
 Werkstatt Muster",
@@ -119,7 +119,7 @@ exports[`customer email templates golden text (AUT-588) renders approval confirm
   "templateVersion": 1,
   "text": "Dear Sir or Madam,
 
-thank you for approving estimate KV-2026-0001 on 14.10.2026.
+thank you for approving estimate KV-2026-0001 on 14 October 2026.
 
 We hereby confirm your approval. If you have any questions, we will be happy to help.
 

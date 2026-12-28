@@ -130,7 +130,7 @@ describe('customer email templates golden text (AUT-588)', () => {
       `am ${formatWorkshopEstimateDate(APPROVED_AT)}.`,
     );
     expect(enDraft.text).toContain(
-      `on ${formatWorkshopEstimateDate(APPROVED_AT)}.`,
+      `on ${formatWorkshopEstimateDate(APPROVED_AT, 'en')}.`,
     );
     expect(deDraft).toMatchSnapshot();
     expect(enDraft).toMatchSnapshot();

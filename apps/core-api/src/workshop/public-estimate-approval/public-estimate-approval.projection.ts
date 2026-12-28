@@ -7,6 +7,7 @@ import type {
   TyreWheelPosition,
   TyreWinterMarking,
 } from '@prisma/client';
+import type { DisplayLanguage } from '../../common/i18n/display-language.js';
 import type { TyreEvaluation } from '../../tyre-measurement/tyre-evaluation.js';
 import type {
   WorkshopEstimateSnapshot,
@@ -47,6 +48,8 @@ export type PublicTyreReportView = {
  */
 export type PublicEstimateView = {
   document: {
+    /** AUT-3884: the customer's preferred language, frozen at send. The page starts in it. */
+    language: DisplayLanguage;
     estimate_number: string;
     version: number;
     issued_at: string;
@@ -104,6 +107,8 @@ export type PublicEstimateView = {
   }>;
   totals: WorkshopEstimateSnapshot['totals'];
   legal: WorkshopEstimateSnapshot['legal'];
+  /** English translation of `legal`; null for versions sent before it existed. */
+  legal_en: WorkshopEstimateSnapshot['legal'] | null;
   tyre_report: PublicTyreReportView | null;
 };
 
@@ -167,6 +172,7 @@ export function projectPublicEstimate(
   } = snapshot;
   return {
     document: {
+      language: snapshot.document_locale === 'en' ? 'en' : 'de',
       estimate_number: document.estimate_number,
       version: document.version,
       issued_at: document.issued_at,
@@ -221,6 +227,7 @@ export function projectPublicEstimate(
     })),
     totals,
     legal,
+    legal_en: snapshot.legal_en ?? null,
     tyre_report: projectTyreReport(tyre_report),
   };
 }

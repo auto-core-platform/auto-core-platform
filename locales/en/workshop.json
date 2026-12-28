@@ -3806,6 +3806,9 @@
     }
   },
   "publicEstimateApproval": {
+    "languageSwitchAria": "Language",
+    "showGermanOriginal": "German original (this version applies)",
+    "englishUnavailable": "No approved English translation is available for this legal text. The German version is included.",
     "lineFixedPrice": "Fixed price",
     "lineFreeOfCharge": "Free of charge",
     "pageTitle": "Estimate",

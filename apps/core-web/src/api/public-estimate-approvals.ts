@@ -17,6 +17,8 @@ export interface PublicEstimateTaxBucket {
 
 export interface PublicEstimateView {
   document: {
+    /** AUT-3884: the customer's preferred language, frozen at send. */
+    language?: 'de' | 'en'
     estimate_number: string
     version: number
     issued_at: string
@@ -83,6 +85,8 @@ export interface PublicEstimateView {
     text_sha256: string
     paragraphs: string[]
   }
+  /** English translation of `legal`; null or absent for estimates sent before AUT-3884. */
+  legal_en?: PublicEstimateView['legal'] | null
   tyre_report: PublicTyreReportView | null
   /** Null while the estimate can still be decided; otherwise the recorded answer of this link. */
   decision: PublicEstimateDecisionResult | null

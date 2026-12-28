@@ -25450,6 +25450,11 @@ export interface components {
             legal_blocks_accepted: boolean;
             /** @description The customer has accepted the B2C non-binding declaration (KSchG § 5 Abs 2). Must be true to approve. */
             b2c_declaration_accepted: boolean;
+            /**
+             * @description The language version of the legal texts the customer saw when deciding. Kept as evidence.
+             * @enum {string}
+             */
+            legal_language?: "de" | "en";
         };
         /** @enum {string} */
         WorkshopHolidaySource: "MANUAL" | "IMPORTED";
