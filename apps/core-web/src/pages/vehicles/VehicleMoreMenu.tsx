@@ -13,13 +13,9 @@ import { auditHistoryTarget, createAuditHistoryAction } from '@/features/actions
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
-import { cn } from '@/lib/utils'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 
-/**
- * Secondary actions behind one "..." button. On phones it holds all of them, so only the primary action takes a
- * full-width row; on wider screens it only holds retiring and deleting (AUT-3642).
- */
+/** Phone only: the secondary actions behind one "..." button, so only the primary action takes a full-width row. */
 export function VehicleMoreMenu({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const { t } = useTranslation('vehicles')
   const { t: tc } = useTranslation('common')
@@ -39,7 +35,7 @@ export function VehicleMoreMenu({ vehicle }: { vehicle: VehicleDetailResponse })
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className={cn('size-11 shrink-0', lifecycle.length === 0 && 'sm:hidden')} aria-label={t('detail.moreActions')} data-action-exempt="ui-state">
+        <Button variant="outline" size="icon" className="size-11 shrink-0 sm:hidden" aria-label={t('detail.moreActions')} data-action-exempt="ui-state">
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
@@ -48,14 +44,14 @@ export function VehicleMoreMenu({ vehicle }: { vehicle: VehicleDetailResponse })
           <DropdownMenuItem
             key={action.id}
             data-action-id={action.id}
-            className="min-h-11 sm:hidden"
+            className="min-h-11"
             onSelect={() => executeEntityAction(action, vehicle, runContext)}
           >
             {action.label}
           </DropdownMenuItem>
         ))}
         {showAudit ? (
-          <DropdownMenuItem asChild className="min-h-11 sm:hidden">
+          <DropdownMenuItem asChild className="min-h-11">
             <Link to={auditHistoryTarget('vehicle', vehicle.id)} data-action-id={audit.id} data-testid="audit-history-menu-link">
               {audit.label}
             </Link>

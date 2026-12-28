@@ -97,6 +97,8 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
             <RegistryActionButton variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
             <RegistryActionButton action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
             <AuditHistoryLink record='vehicle' id={vehicle.id} />
+            <RegistryActionButton variant='outline' action={actions.decommission} record={vehicle} runContext={actionNavigation} access={access} />
+            <RegistryActionButton variant='outline' action={actions.delete} record={vehicle} runContext={actionNavigation} access={access} />
           </div>
           <VehicleMoreMenu vehicle={vehicle} />
         </div>
