@@ -133,6 +133,7 @@ async function openCompletedPickerlOrder(
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/communications`), json({ data: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/mechanic-findings`), json({ data: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), json({ mechanics: [], bays: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/identity-lookup'), json({ available: false, suggestion: null }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}/inspection-records`), json(records))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}/pickerl-open-order`), json(null))
   if (vehicleDetail) {

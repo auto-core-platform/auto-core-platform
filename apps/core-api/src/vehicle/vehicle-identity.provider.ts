@@ -31,9 +31,12 @@ export interface VehicleIdentityProvider {
 
 @Injectable()
 export class SandboxVehicleIdentityProvider implements VehicleIdentityProvider {
-  /** Sandbox data is made up, so it is never offered in production. */
+  /** Sandbox data is made up: it must be switched on explicitly and is never offered in production. */
   isAvailable(): boolean {
-    return process.env.NODE_ENV !== 'production';
+    return (
+      process.env.VEHICLE_IDENTITY_SANDBOX_ENABLED === 'true' &&
+      process.env.NODE_ENV !== 'production'
+    );
   }
 
   resolve(

@@ -6,6 +6,7 @@ import { useAccess } from '@/access/use-access'
 import { IntakeWriteGate } from './IntakeWriteGate'
 import { IntakeSearchResults } from './IntakeSearchResults'
 import { IntakeNoResults } from './IntakeNoResults'
+import { IntakeSuggestions } from './IntakeSuggestions'
 import { IntakeTodayList } from './IntakeTodayList'
 import { useIntakeSearchKeys } from './use-intake-search-keys'
 import { useIntakeDashboardPrefill } from './use-intake-dashboard-prefill'
@@ -83,6 +84,16 @@ export function IntakeDashboard() {
           activeVehicleId={activeId}
         />
       )}
+
+      <IntakeSuggestions
+        results={data?.data.suggestions}
+        canRegister={canRegister}
+        canCreateOrder={canCreateOrder}
+        canAssignOwner={canAssignOwner}
+        onAssignOwner={openAssign}
+        onAddVehicle={openRegister}
+        onService={setSelectedVehicle}
+      />
 
       <IntakeNoResults
         results={data?.data}

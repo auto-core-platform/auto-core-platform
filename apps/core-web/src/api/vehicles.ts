@@ -25,6 +25,7 @@ export type OpenPickerlWorkshopOrder = components['schemas']['OpenPickerlOrderDt
 
 type CreateVehicleDto = components['schemas']['CreateVehicleDto']
 type UpdateVehicleDto = components['schemas']['UpdateVehicleDto']
+export type VehicleIdentityDifference = components['schemas']['VehicleIdentityDifferenceDto']
 type VehiclePartiesResponse = components['schemas']['VehiclePartiesResponseDto']
 export type VehiclePartyResponse = components['schemas']['VehiclePartyResponseDto']
 export type VehicleOpenDueDate = components['schemas']['VehicleOpenDueDateDto']
@@ -273,7 +274,7 @@ export function useResolveVehicleIdentity() {
       if (!response.ok) {
         await throwHttpError(response, i18n.t('common:apiErrors.vehicles.resolveIdentityFailed'))
       }
-      return response.json() as Promise<Vehicle>
+      return response.json() as Promise<Vehicle & { differences: VehicleIdentityDifference[] }>
     },
     onSuccess: (vehicle) => {
       queryClient.setQueryData(vehicleKeys.detail(vehicle.id), vehicle)

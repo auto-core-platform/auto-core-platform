@@ -54,6 +54,7 @@ import {
   VehicleValuationResponseDto,
 } from './dto/vehicle-valuation.dto.js';
 import { VehicleIdentityLookupResponseDto } from './dto/vehicle-identity-lookup.dto.js';
+import { VehicleIdentityResolveResponseDto } from './dto/vehicle-identity-resolve.dto.js';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto.js';
 import { CreateVehicleDto } from './dto/create-vehicle.dto.js';
 import {
@@ -198,7 +199,7 @@ export class VehicleController {
 
   @Post(':id/resolve-identity')
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: VehicleResponseDto })
+  @ApiOkResponse({ type: VehicleIdentityResolveResponseDto })
   resolveIdentity(@Param('id', ResourceIdPipe) id: string) {
     return this.vehicleIdentityService.resolveIdentity(id);
   }
