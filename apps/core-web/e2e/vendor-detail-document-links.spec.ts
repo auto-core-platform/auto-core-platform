@@ -54,6 +54,7 @@ test.describe('AUT-1840: Lieferanten-Detail verlinkt Rechnungen und Bestellungen
               },
             ],
             meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 },
+            total_amount_sum: '120.00',
           },
         }),
       )
@@ -119,7 +120,10 @@ test.describe('AUT-1840: Lieferanten-Detail verlinkt Rechnungen und Bestellungen
       await testInfo.attach(`vendor-detail-invoice-opened-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       // Order row: click the date cell, not the number.
+      // Back returns to the tab the bill was opened from (AUT-3728).
       await page.goBack()
+      await expect(invoicesTab).toHaveAttribute('data-state', 'active')
+      await page.getByRole('tab', { name: /^Offene Bestellungen$/ }).click()
       await clickCell(page, /PO-2026-0004/, 'Gesendet')
       await expect(page).toHaveURL(/\/purchase-orders\/po-1$/)
     })

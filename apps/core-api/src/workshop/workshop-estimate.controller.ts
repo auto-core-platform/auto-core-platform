@@ -41,6 +41,8 @@ import {
   WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
 } from './dto/list-workshop-estimates-query.dto.js';
 import { toInlinePdf } from '../common/pdf/index.js';
+import { RevokeWorkshopEstimateDecisionDto } from './dto/revoke-workshop-estimate-decision.dto.js';
+import { WorkshopEstimateRevocationService } from './workshop-estimate-revocation.service.js';
 import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopEstimateListPageResponseDto } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
@@ -118,6 +120,7 @@ export class WorkshopEstimateController {
     private readonly quotes: WorkshopEstimateQuoteService,
     private readonly pdfService: WorkshopEstimatePdfService,
     private readonly approvals: WorkshopEstimateApprovalService,
+    private readonly revocations: WorkshopEstimateRevocationService,
     private readonly overrunNotices: WorkshopOverrunNoticeService,
     private readonly mechanicFindings: WorkshopMechanicFindingService,
     private readonly siteVersionList: WorkshopEstimateSiteVersionListService,
@@ -322,6 +325,16 @@ export class WorkshopEstimateController {
     @Body() body: RecordWorkshopEstimateDecisionDto,
   ) {
     return this.approvals.recordAdvisorDecision(versionId, body);
+  }
+
+  /** AUT-3892: withdraw the decision of a version; it waits for an answer again. */
+  @Post('estimates/:versionId/revoke-decision')
+  @ApiCreatedResponse({ type: WorkshopEstimateVersionDetailDto })
+  revokeDecision(
+    @Param('versionId', ResourceIdPipe) versionId: string,
+    @Body() body: RevokeWorkshopEstimateDecisionDto,
+  ) {
+    return this.revocations.revoke(versionId, body);
   }
 
   /** The advisor informed the customer about the overrun of the approved baseline (AUT-355, ADR-0025 §1). */

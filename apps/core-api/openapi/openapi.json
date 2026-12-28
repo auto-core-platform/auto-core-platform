@@ -7818,6 +7818,15 @@
         "operationId": "VendorController_getInvoices",
         "parameters": [
           {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First bill date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -7847,6 +7856,24 @@
             "in": "query",
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Contains match on bill number and internal number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last bill date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -18775,6 +18802,19 @@
             }
           },
           {
+            "name": "multiDay",
+            "required": false,
+            "in": "query",
+            "description": "Also propose windows over several working days when the duration exceeds the longest working day.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "timeOfDay",
             "required": false,
             "in": "query",
@@ -22358,6 +22398,46 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RecordWorkshopEstimateDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateVersionDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/estimates/{versionId}/revoke-decision": {
+      "post": {
+        "operationId": "WorkshopEstimateController_revokeDecision",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeWorkshopEstimateDecisionDto"
               }
             }
           }
@@ -64455,11 +64535,16 @@
           },
           "meta": {
             "$ref": "#/components/schemas/PaginationMetaDto"
+          },
+          "total_amount_sum": {
+            "type": "string",
+            "description": "Gross sum of the booked bills of all pages of the filtered list"
           }
         },
         "required": [
           "data",
-          "meta"
+          "meta",
+          "total_amount_sum"
         ]
       },
       "VendorArticleCatalogItemDto": {
@@ -80776,6 +80861,10 @@
             "type": "number",
             "description": "Searched length after rounding to the slot grid."
           },
+          "workdayMinutes": {
+            "type": "number",
+            "description": "Working minutes (without the break) of the longest day in the searched weeks; a longer duration fits no single day."
+          },
           "slots": {
             "type": "array",
             "items": {
@@ -80790,6 +80879,7 @@
         "required": [
           "timezone",
           "durationMinutes",
+          "workdayMinutes",
           "slots",
           "hasMore"
         ]
@@ -81040,6 +81130,10 @@
             "format": "date",
             "nullable": true,
             "description": "Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor)."
+          },
+          "customerNotInformed": {
+            "type": "boolean",
+            "description": "True while a moved appointment has not been told to the customer; absent otherwise."
           }
         },
         "required": [
@@ -84290,6 +84384,11 @@
           "done": {
             "type": "boolean"
           },
+          "mechanic_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4739: own mechanic of the task; null = the mechanic of the order."
+          },
           "cost_bearer": {
             "type": "string",
             "enum": [
@@ -86574,6 +86673,12 @@
             "nullable": true,
             "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
           },
+          "mechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "AUT-4739: own mechanic of the task; null = the mechanic of the order. Needs workshop.board.assign. Running time of another mechanic is refused with 409 WORKSHOP_TASK_LABOR_RUNNING unless endOpenLabor is true."
+          },
           "costBearer": {
             "type": "string",
             "enum": [
@@ -86615,7 +86720,7 @@
           },
           "endOpenLabor": {
             "type": "boolean",
-            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
+            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
           }
         }
       },
@@ -87937,6 +88042,60 @@
           "recorded_by_user_id"
         ]
       },
+      "WorkshopEstimateRevokedApprovalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "LINK",
+              "ADVISOR_RECORDED",
+              "PHONE",
+              "IN_PERSON",
+              "EMAIL",
+              "AUTOSIGN"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "DECLINED"
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revoked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revoked_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "revoke_reason": {
+            "type": "string"
+          },
+          "revoked_by_customer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "decision",
+          "decided_at",
+          "revoked_at",
+          "revoked_by_name",
+          "revoke_reason",
+          "revoked_by_customer"
+        ]
+      },
       "WorkshopEstimateSentChangeDto": {
         "type": "object",
         "properties": {
@@ -88035,6 +88194,13 @@
               }
             ]
           },
+          "revoked_approvals": {
+            "description": "Withdrawn decisions, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateRevokedApprovalDto"
+            }
+          },
           "changed_since_send": {
             "nullable": true,
             "type": "object",
@@ -88062,7 +88228,8 @@
           "legal_hold",
           "pdf_generated_at",
           "pdf_generation_error",
-          "approval"
+          "approval",
+          "revoked_approvals"
         ]
       },
       "WorkshopEstimateOverrunWarningDto": {
@@ -88297,6 +88464,7 @@
               "RESCHEDULE_NOT_NEEDED",
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
+              "ESTIMATE_APPROVAL_REVOKED",
               "ESTIMATE_CONFIRMATION_EMAIL",
               "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
@@ -88710,6 +88878,13 @@
               }
             ]
           },
+          "revoked_approvals": {
+            "description": "Withdrawn decisions, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateRevokedApprovalDto"
+            }
+          },
           "changed_since_send": {
             "nullable": true,
             "type": "object",
@@ -88765,6 +88940,7 @@
           "pdf_generated_at",
           "pdf_generation_error",
           "approval",
+          "revoked_approvals",
           "estimate_id",
           "estimate_number",
           "workshop_order_id"
@@ -89290,6 +89466,28 @@
           "decision",
           "channel",
           "amount_quoted_gross"
+        ]
+      },
+      "RevokeWorkshopEstimateDecisionDto": {
+        "type": "object",
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "description": "The decision that is withdrawn. A decision changed meanwhile is a conflict."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "revoked_by_customer": {
+            "type": "boolean",
+            "description": "The customer withdraws it. Required for an approval the customer gave over a link."
+          }
+        },
+        "required": [
+          "approval_id",
+          "reason"
         ]
       },
       "RecordWorkshopOverrunNoticeDto": {
@@ -124962,6 +125160,43 @@
           "expiredThisWeek"
         ]
       },
+      "AcceptNewCustomerDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "companyName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Blank stores none."
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254,
+            "description": "Blank or null stores none."
+          }
+        }
+      },
+      "AcceptNewVehicleDto": {
+        "type": "object",
+        "properties": {
+          "plate": {
+            "type": "string",
+            "maxLength": 15
+          }
+        }
+      },
       "AcceptBookingRequestDto": {
         "type": "object",
         "properties": {
@@ -124996,6 +125231,22 @@
           "newCustomerCompany": {
             "type": "boolean",
             "description": "A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set."
+          },
+          "newCustomer": {
+            "description": "AUT-3807: corrected values of a new customer; ignored when customerId is set or an existing customer matches.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AcceptNewCustomerDto"
+              }
+            ]
+          },
+          "newVehicle": {
+            "description": "AUT-3807: corrected values of a new vehicle; ignored when vehicleId is set.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AcceptNewVehicleDto"
+              }
+            ]
           },
           "savePhoneToCustomer": {
             "type": "boolean",

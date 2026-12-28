@@ -1,6 +1,10 @@
 import * as React from 'react'
 import { toast } from 'sonner'
-import type { PlannerMove, SavedTimes } from '@/components/workshop/planner/planner-reschedule-notice'
+import {
+  createPlannerMove,
+  type PlannerMove,
+  type SavedTimes,
+} from '@/components/workshop/planner/planner-reschedule-notice'
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
@@ -21,43 +25,6 @@ type RescheduleContext = {
 }
 
 type Slot = { bayId: string; startIso: string; endIso: string }
-
-/** How long the "moved" toast offers "Rückgängig" (AUT-4120). */
-export const PLANNER_MOVE_UNDO_MS = 10_000
-
-/** Ties the toast and the dialog to one undo: once the move is taken back, neither offers it again. */
-function plannerMove(input: {
-  message: string
-  undoLabel: string
-  previousLabel: string
-  nextLabel: string
-  revert: () => Promise<string | null>
-}): PlannerMove {
-  let toastId: string | number | undefined
-  let undone = false
-  let announced = false
-  const undo = async () => {
-    const failure = await input.revert()
-    if (failure === null) {
-      undone = true
-      if (toastId !== undefined) toast.dismiss(toastId)
-    }
-    return failure
-  }
-  const announce = () => {
-    // Closing while a choice is still saving calls this twice; one toast is enough.
-    if (undone || announced) return
-    announced = true
-    toastId = toast.success(input.message, {
-      duration: PLANNER_MOVE_UNDO_MS,
-      action: {
-        label: input.undoLabel,
-        onClick: () => void undo().then((failure) => failure && toast.error(failure)),
-      },
-    })
-  }
-  return { previousLabel: input.previousLabel, nextLabel: input.nextLabel, undo, announce }
-}
 
 /** AUT-4622: "Rückgängig" puts the bring time back as it was, without the rule or a question. */
 function bringBeforeMove(booking: PlannerBooking) {
@@ -146,7 +113,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
           if (!before || !previous) {
             toast.success(message)
           } else {
-            const move = plannerMove({
+            const move = createPlannerMove({
               message,
               undoLabel: t('planner.page.undo'),
               previousLabel: slotLabel(previous, context),

@@ -125,7 +125,8 @@ export class WorkshopEstimateConfirmationService {
     const enqueued = await this.outbox.enqueueInTx(tx, {
       tenantId: input.tenantId,
       eventType: NotificationEventType.CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED,
-      occurrenceId: input.versionId,
+      // Per decision: a version can be approved again after a withdrawal (AUT-3892).
+      occurrenceId: input.approvalId,
       channel: NotificationChannel.EMAIL,
       recipientKind: NotificationRecipientKind.CUSTOMER,
       recipientKey: `customer:${recipient.customer.id}`,
