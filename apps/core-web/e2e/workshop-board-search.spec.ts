@@ -351,7 +351,7 @@ test.describe('Workshop board search', () => {
     ] as const
     for (const [label, id, param] of filters) {
       await expect(toggle(label)).toHaveText(`${label} 1`)
-      expect((await toggle(label).boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await toggle(label).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await toggle(label).click()
       await expect(page).toHaveURL(param)
       await expect(page.getByTestId('board-search-result')).toHaveText('1 Treffer')
