@@ -8609,13 +8609,15 @@
       "public": true,
       "params": [
         "orderNumber",
-        "assignee"
+        "assignee",
+        "orderId"
       ]
     },
     "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
       "public": true,
       "params": [
-        "orderNumber"
+        "orderNumber",
+        "orderId"
       ]
     },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
@@ -8628,11 +8630,17 @@
     },
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_MECHANIC_INACTIVE": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_MECHANIC_NOT_ABSENT": {
       "public": true,
@@ -8640,23 +8648,38 @@
     },
     "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_ORDER_NOT_FOUND": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BREAK_OUTSIDE_HOURS": {
       "public": true,

@@ -107,7 +107,8 @@ describe('Workshop Board Reassign (e2e)', () => {
     ).mechanic_id;
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    // The real filter: it forwards only the body fields the catalog lists for a code.
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
     const basePrisma = app.get<PrismaService>(PrismaService);
     tenant = await createTestTenant(basePrisma, 'board-reassign');
     tenantId = tenant.tenantId;
@@ -255,7 +256,10 @@ describe('Workshop Board Reassign (e2e)', () => {
   it('does not move an order of another site', async () => {
     const graz = await createOrder({ site: otherSiteId });
     const { body } = await reassign([move(graz.id)]).expect(404);
-    expect(body.code).toBe('WORKSHOP_BOARD_ORDER_NOT_FOUND');
+    expect(body).toMatchObject({
+      code: 'WORKSHOP_BOARD_ORDER_NOT_FOUND',
+      orderId: graz.id,
+    });
     expect(await mechanicOf(graz.id)).toBe(sickId);
   });
 
@@ -279,9 +283,11 @@ describe('Workshop Board Reassign (e2e)', () => {
     });
 
     const refused = await reassign([move(order.id)]).expect(409);
-    expect(refused.body.code).toBe(
-      'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
-    );
+    expect(refused.body).toMatchObject({
+      code: 'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
+      orderId: order.id,
+      orderNumber: order.order_number,
+    });
     expect(await mechanicOf(order.id)).toBe(sickId);
 
     await reassign([{ ...move(order.id), endRunningTime: true }]).expect(201);
