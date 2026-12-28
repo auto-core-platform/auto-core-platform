@@ -1176,7 +1176,9 @@ test.describe('AUT-1904 capacity by mechanic', () => {
 
     await expect(page.getByTestId('capacity-mechanic-grid')).toBeVisible()
     // Only the two views this page has: bay first, then mechanic.
-    await expect(page.getByRole('radio')).toHaveText([
+    // By name: the slot search has radios of its own (morning, afternoon).
+    const viewModes = new RegExp(`^(${Object.values(DE_WORKSHOP.board.viewMode).join('|')})$`)
+    await expect(page.getByRole('radio', { name: viewModes })).toHaveText([
       DE_WORKSHOP.board.viewMode.byBay,
       DE_WORKSHOP.board.viewMode.byMechanic,
     ])
@@ -1321,17 +1323,54 @@ test.describe('AUT-1906 free slot search', () => {
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 667 } })
 
-    test('WHEN searched on a phone THEN results fit the screen with 44px targets', async ({ page }, testInfo) => {
-      await setupSlotRoutes(page, [])
+    test('WHEN a filtered search is left and reloaded on a phone THEN it is still there and fits the screen', async ({ page }, testInfo) => {
+      const errors = collectAllFlowErrors(page)
+      const requested: string[] = []
+      await setupShellRoutes(page)
+      await setupSlotRoutes(page, requested, { ...FREE_SLOTS, hasMore: true })
+      await setupPlannerRoutes(page)
       await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      // Wednesday morning, 2 h: two chips and "search".
+      await page.getByLabel(S.hours).fill('2')
+      await page.getByRole('button', { name: S.weekday['3'], exact: true }).click()
+      await page.getByRole('radio', { name: S.morning }).click()
       await page.getByRole('button', { name: S.search }).click()
 
       const link = page.getByRole('link', { name: /8\. Dez.*08:00–11:00/ })
       await expect(link).toBeVisible()
-      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      expect((await page.getByRole('button', { name: S.search }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      expect(requested[0]).toContain('durationMinutes=120')
+      expect(requested[0]).toContain('timeOfDay=morning')
+      expect(requested[0]).toContain('weekdays=3')
+
+      await link.click()
+      await expect(page).toHaveURL(/\/workshop\/planner/)
+      await page.goBack()
+      await expect(link).toBeVisible()
+      await page.reload()
+      await expect(link).toBeVisible()
+      await expect(page.getByLabel(S.hours)).toHaveValue('2')
+      await expect(page.getByRole('radio', { name: S.morning })).toBeChecked()
+
+      for (const target of [
+        link,
+        page.getByRole('button', { name: S.search }),
+        page.getByRole('radio', { name: S.morning }),
+        page.getByRole('button', { name: S.weekday['3'], exact: true }),
+        page.getByRole('button', { name: S.more }),
+      ]) {
+        const box = (await target.boundingBox())!
+        expect(box.height).toBeGreaterThanOrEqual(44)
+        expect(box.width).toBeGreaterThanOrEqual(44)
+      }
       await expectNoPageScroll(page)
-      await attach(page, testInfo, 'free-slots-results-de-375')
+      // The shot shows the chips together with the restored hits.
+      await page.getByRole('radio', { name: S.morning }).evaluate((chip) => chip.scrollIntoView({ block: 'center' }))
+      await attach(page, testInfo, 'free-slots-filtered-restored-de-375')
+
+      await page.getByRole('button', { name: S.more }).click()
+      await expect.poll(() => requested.at(-1)).toContain('after=2026-12-09')
+      expect(errors).toEqual([])
     })
   })
 })

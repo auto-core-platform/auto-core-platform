@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as slotsApi from '@/api/workshop-free-slots'
 import { deWorkshop } from '@/test/de-workshop'
@@ -13,16 +13,27 @@ const bays = [
   { id: 'bay-2', name: 'Bay 2' },
 ]
 
-function mockSlots(value: Partial<ReturnType<typeof slotsApi.useWorkshopFreeSlots>>) {
-  vi.mocked(slotsApi.useWorkshopFreeSlots).mockReturnValue(
-    value as ReturnType<typeof slotsApi.useWorkshopFreeSlots>,
+function mockSlots(value: Partial<ReturnType<typeof slotsApi.useWorkshopFreeSlotPages>>) {
+  vi.mocked(slotsApi.useWorkshopFreeSlotPages).mockReturnValue(
+    value as ReturnType<typeof slotsApi.useWorkshopFreeSlotPages>,
   )
 }
+
+const page = (slots: unknown[]) => ({
+  data: { pages: [{ timezone: 'Europe/Vienna', durationMinutes: 180, slots, hasMore: false }] },
+}) as never
+
+function Location() {
+  return <output data-testid="location">{useLocation().search}</output>
+}
+
+const urlParams = () => new URLSearchParams(screen.getByTestId('location').textContent ?? '')
 
 function renderSearch(url = '/workshop/capacity') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <FreeSlotSearch bays={bays} />
+      <Location />
     </MemoryRouter>,
   )
 }
@@ -32,21 +43,18 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+const SLOT = { bayId: 'bay-2', bayName: 'Bay 2', startAt: '2026-12-08T07:00:00.000Z', endAt: '2026-12-08T10:00:00.000Z' }
+const lastSearch = () => vi.mocked(slotsApi.useWorkshopFreeSlotPages).mock.lastCall?.[0]
+
 describe('FreeSlotSearch', () => {
   it('searches for the typed duration and links each slot to the prefilled planner sheet', () => {
-    mockSlots({
-      data: {
-        timezone: 'Europe/Vienna',
-        durationMinutes: 180,
-        slots: [{ bayId: 'bay-2', bayName: 'Bay 2', startAt: '2026-12-08T07:00:00.000Z', endAt: '2026-12-08T10:00:00.000Z' }],
-      },
-    })
+    mockSlots(page([SLOT]))
     renderSearch()
 
     fireEvent.change(screen.getByLabelText(t.hours), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: t.search }))
 
-    expect(slotsApi.useWorkshopFreeSlots).toHaveBeenLastCalledWith({
+    expect(slotsApi.useWorkshopFreeSlotPages).toHaveBeenLastCalledWith({
       durationMinutes: 180,
       fromDate: undefined,
       bayId: undefined,
@@ -60,11 +68,11 @@ describe('FreeSlotSearch', () => {
   })
 
   it('accepts a decimal duration', () => {
-    mockSlots({ data: { timezone: 'Europe/Vienna', durationMinutes: 150, slots: [] } })
+    mockSlots(page([]))
     renderSearch()
     fireEvent.change(screen.getByLabelText(t.hours), { target: { value: '2.5' } })
     fireEvent.click(screen.getByRole('button', { name: t.search }))
-    expect(slotsApi.useWorkshopFreeSlots).toHaveBeenLastCalledWith({
+    expect(slotsApi.useWorkshopFreeSlotPages).toHaveBeenLastCalledWith({
       durationMinutes: 150,
       fromDate: undefined,
       bayId: undefined,
@@ -77,6 +85,65 @@ describe('FreeSlotSearch', () => {
     fireEvent.change(screen.getByLabelText(t.hours), { target: { value: '40' } })
     fireEvent.click(screen.getByRole('button', { name: t.search }))
     expect(screen.getByRole('alert')).toHaveTextContent('0,25 bis 12 Stunden eingeben.')
-    expect(slotsApi.useWorkshopFreeSlots).not.toHaveBeenCalled()
+    expect(slotsApi.useWorkshopFreeSlotPages).not.toHaveBeenCalled()
+  })
+
+  it('keeps the submitted search in the URL and restores form and results from it', () => {
+    mockSlots(page([SLOT]))
+    renderSearch('/workshop/capacity?week=2026-12-07&slotHours=2&slotTime=morning&slotDays=3&slotBay=bay-1')
+
+    expect(screen.getByLabelText(t.hours)).toHaveValue(2)
+    expect(screen.getByRole('radio', { name: t.morning })).toBeChecked()
+    expect(screen.getByRole('button', { name: t.weekday['3'] })).toHaveAttribute('aria-pressed', 'true')
+    expect(lastSearch()).toEqual({ durationMinutes: 120, bayId: 'bay-1', timeOfDay: 'morning', weekdays: '3' })
+    expect(urlParams().get('week')).toBe('2026-12-07')
+  })
+
+  it('applies weekday and time of day with one click each while results are shown', () => {
+    mockSlots(page([SLOT]))
+    renderSearch()
+    fireEvent.click(screen.getByRole('button', { name: t.search }))
+
+    fireEvent.click(screen.getByRole('button', { name: t.weekday['5'] }))
+    fireEvent.click(screen.getByRole('button', { name: t.weekday['3'] }))
+    fireEvent.click(screen.getByRole('radio', { name: t.afternoon }))
+
+    expect(lastSearch()).toMatchObject({ weekdays: '3,5', timeOfDay: 'afternoon' })
+    expect(urlParams().get('slotDays')).toBe('3,5')
+    expect(urlParams().get('slotTime')).toBe('afternoon')
+
+    fireEvent.click(screen.getByRole('radio', { name: t.afternoon }))
+    expect(urlParams().has('slotTime')).toBe(false)
+  })
+
+  it('does not search when a filter is picked before the first search', () => {
+    mockSlots({})
+    renderSearch()
+    fireEvent.click(screen.getByRole('radio', { name: t.morning }))
+    expect(slotsApi.useWorkshopFreeSlotPages).not.toHaveBeenCalled()
+  })
+
+  it('runs the search of the Cmd+K link and drops the action from the URL', () => {
+    mockSlots(page([SLOT]))
+    renderSearch('/workshop/capacity?action=find-slot&hours=4')
+    expect(lastSearch()).toMatchObject({ durationMinutes: 240 })
+    expect(screen.getByLabelText(t.hours)).toHaveValue(4)
+    expect(urlParams().has('action')).toBe(false)
+    expect(urlParams().get('slotHours')).toBe('4')
+  })
+
+  it('loads the next proposals with "more slots"', () => {
+    const fetchNextPage = vi.fn()
+    mockSlots({ ...(page([SLOT]) as object), hasNextPage: true, fetchNextPage } as never)
+    renderSearch('/workshop/capacity?slotHours=3')
+    fireEvent.click(screen.getByRole('button', { name: t.more }))
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the shown slots when loading more fails', () => {
+    mockSlots({ ...(page([SLOT]) as object), isError: true, hasNextPage: true } as never)
+    renderSearch('/workshop/capacity?slotHours=3')
+    expect(screen.getByRole('alert')).toHaveTextContent(t.error)
+    expect(screen.getByRole('link', { name: /08:00–11:00/ })).toBeInTheDocument()
   })
 })

@@ -25725,6 +25725,8 @@ export interface components {
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
+            /** @description More proposals follow after the last one. */
+            hasMore: boolean;
         };
         WorkshopCapacityAbsentMechanicDto: {
             name: string;
@@ -51077,12 +51079,18 @@ export interface operations {
     WorkshopPlannerController_listNextSlots: {
         parameters: {
             query: {
+                /** @description Only proposals that start after this one (next page). */
+                after?: string;
                 bayId?: string;
                 /** @description Wanted slot length. Rounded up to the site slot grid. */
                 durationMinutes: number;
                 /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
                 fromDate?: string;
                 limit?: number;
+                /** @description Start before (morning) or from (afternoon) 12:00 site time. */
+                timeOfDay?: "morning" | "afternoon";
+                /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */
+                weekdays?: string;
             };
             header?: never;
             path?: never;

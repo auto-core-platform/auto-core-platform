@@ -182,6 +182,40 @@ describe('Workshop planner next free slots (e2e)', () => {
     },
   );
 
+  it('filters by time of day and weekday and pages on with `after`', async () => {
+    const list = async (query: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(
+            `/api/workshop/planner/slots?durationMinutes=60&limit=2&${query}`,
+          )
+          .set('Authorization', `Bearer ${salesToken}`)
+          .expect(200)
+      ).body as { slots: { startAt: string }[]; hasMore: boolean };
+
+    const first = await list('timeOfDay=morning&weekdays=1,2,3,4,5');
+    expect(first.slots.length).toBeGreaterThan(0);
+    expect(first.hasMore).toBe(true);
+
+    const last = first.slots[first.slots.length - 1].startAt;
+    const next = await list(
+      `timeOfDay=morning&weekdays=1,2,3,4,5&after=${last}`,
+    );
+    expect(new Date(next.slots[0].startAt).getTime()).toBeGreaterThan(
+      new Date(last).getTime(),
+    );
+  });
+
+  it.each(['timeOfDay=evening', 'weekdays=8', 'after=yesterday'])(
+    'rejects %s with 400',
+    async (query) => {
+      await request(app.getHttpServer())
+        .get(`/api/workshop/planner/slots?durationMinutes=60&${query}`)
+        .set('Authorization', `Bearer ${salesToken}`)
+        .expect(400);
+    },
+  );
+
   it('does not expose a bay of another tenant', async () => {
     await request(app.getHttpServer())
       .get(`/api/workshop/planner/slots?durationMinutes=60&bayId=${otherBayId}`)
