@@ -82322,6 +82322,16 @@
             "nullable": true,
             "description": "Pickup time promised to the customer (AUT-3739)."
           },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true,
+            "description": "Order priority set by the office (AUT-3740); null when unset."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"

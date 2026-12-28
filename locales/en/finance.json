@@ -1762,6 +1762,7 @@
         "name": "Name",
         "role": "Role",
         "rolePlaceholder": "Role, e.g. field sales",
+        "nameOrRoleRequired": "Enter a name or a role",
         "add": "Add contact person",
         "remove": "Remove",
         "saved": "Contact details saved",

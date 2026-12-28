@@ -9,7 +9,7 @@ import {
   type BoardOrder,
   useAssignBoard,
 } from '@/api/workshop'
-import { toastSuccessWithUndo } from '@/lib/toast-actions'
+import { toastSuccessWithUndo, toastWarningWithUndo } from '@/lib/toast-actions'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
@@ -121,6 +121,7 @@ function showBoardMovedToast({
   clearKind,
   viewMode,
   previous,
+  undoable,
   presence,
   updated,
   undo,
@@ -130,30 +131,33 @@ function showBoardMovedToast({
   payload: AssignBoardPayload
   clearKind: BoardAssignmentKind | undefined
   viewMode: BoardViewMode
-  /** The order before the move; undefined when the move cannot be undone. */
+  /** The order before the move. */
   previous: BoardOrder | undefined
+  /** False for the move that "Rückgängig" itself makes. */
+  undoable: boolean
   presence: BoardPresence | undefined
   updated: BoardMoveAnswer | undefined
   undo: (previous: BoardOrder) => void
 }) {
   const overlapHint = mechanicOverlapHint(t, updated)
-  const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence)
-  if (absentMessage && !overlapHint) {
-    toast.warning(absentMessage)
+  const movable = undoable ? previous : undefined
+  const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence, previous)
+  if (absentMessage) {
+    const warningUndo = movable && !payload.handover ? { label: t('board.undoMove'), onClick: () => undo(movable) } : undefined
+    toastWarningWithUndo(absentMessage, warningUndo, overlapHint)
     return
   }
   const successMessage = t(getBoardAssignSuccessKey(target, viewMode, clearKind))
-  const overlapDescription = overlapHint && [overlapHint, absentMessage].filter(Boolean).join(' · ')
-  const movedMessage = previous
-    ? getBoardMovedMessage(t, previous, target, payload, clearKind, viewMode) ?? (payload.handover ? null : successMessage)
+  const movedMessage = movable
+    ? getBoardMovedMessage(t, movable, target, payload, clearKind, viewMode) ?? (payload.handover ? null : successMessage)
     : null
-  if (!previous || movedMessage === null) {
-    if (overlapDescription) toast.success(successMessage, { description: overlapDescription })
+  if (!movable || movedMessage === null) {
+    if (overlapHint) toast.success(successMessage, { description: overlapHint })
     else toast.success(successMessage)
     return
   }
-  const description = overlapDescription ?? bayBookedHint(t, target, updated)
-  toastSuccessWithUndo(movedMessage, t('board.undoMove'), () => undo(previous), undefined, undefined, description)
+  const description = overlapHint ?? bayBookedHint(t, target, updated)
+  toastSuccessWithUndo(movedMessage, t('board.undoMove'), () => undo(movable), undefined, undefined, description)
 }
 
 export function useWorkshopBoardAssignment(
@@ -229,7 +233,8 @@ export function useWorkshopBoardAssignment(
             payload,
             clearKind,
             viewMode,
-            previous: undoable ? orders.find((candidate) => candidate.id === orderId) : undefined,
+            previous: orders.find((candidate) => candidate.id === orderId),
+            undoable,
             presence,
             updated,
             undo: (previous) => undoMove(previous, payload),

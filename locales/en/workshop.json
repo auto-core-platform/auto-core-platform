@@ -280,6 +280,7 @@
       "all": "Hand over all"
     },
     "load": {
+      "free": "{{hours}} h free",
       "ratio": "{{planned}} / {{target}} h",
       "plannedOnly": "{{planned}} h",
       "over": "Overload +{{hours}} h",
