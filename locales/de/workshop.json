@@ -2124,7 +2124,9 @@
       "noTargets": "Kein freier Platz",
       "done": "Auftrag verschoben",
       "failed": "Verschieben fehlgeschlagen",
-      "occupied": "Arbeitsplatz zu dieser Zeit belegt"
+      "occupied": "Arbeitsplatz zu dieser Zeit belegt",
+      "laterTarget": "{{target}} · erst ab {{time}} Uhr",
+      "heldOnline": "Arbeitsplatz von {{range}} Uhr online reserviert"
     },
     "switchAndPlan": {
       "title": "Zu {{site}} wechseln und planen?",

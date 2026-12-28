@@ -2124,7 +2124,9 @@
       "noTargets": "No free room",
       "done": "Order moved",
       "failed": "Move failed",
-      "occupied": "Bay is taken at that time"
+      "occupied": "Bay is taken at that time",
+      "laterTarget": "{{target}} · from {{time}}",
+      "heldOnline": "Bay reserved online from {{range}}"
     },
     "switchAndPlan": {
       "title": "Switch to {{site}} and plan?",

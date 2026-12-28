@@ -25933,6 +25933,15 @@ export interface components {
             dayCount: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
+            /** Format: date-time */
+            scheduledEndAt: string | null;
+            /**
+             * Format: date-time
+             * @description From here until `blocksUntil` the booking check refuses other orders on this bay; null when the order blocks nothing (finished).
+             */
+            blocksFrom: string | null;
+            /** Format: date-time */
+            blocksUntil: string | null;
             /**
              * Format: date
              * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).

@@ -13,6 +13,7 @@ type DemoOrder = {
   plate: string
   hours: number
   start: string
+  end?: string
   dayIndex?: number
   dayCount?: number
   carriedOverFrom?: string
@@ -78,6 +79,13 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
 
 type DemoOrders = typeof DEMO_ORDERS
 
+/** The appointment the API sends: it ends at `end` (default: start plus hours) and blocks the bay while open. */
+function bookedWindow(order: DemoOrder) {
+  const scheduledEndAt = order.end ?? new Date(Date.parse(order.start) + order.hours * 3_600_000).toISOString()
+  const blocks = order.status !== 'COMPLETED' && order.status !== 'INVOICED'
+  return { scheduledEndAt, blocksFrom: blocks ? order.start : null, blocksUntil: blocks ? scheduledEndAt : null }
+}
+
 /** `orderDate` looks up the demo orders by weekday position, so shifted weeks show the same orders on their own dates. */
 function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate = day.date, source: DemoOrders = DEMO_ORDERS) {
   const orders = source[bayName]?.[orderDate] ?? []
@@ -105,6 +113,7 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate =
       dayCount: order.dayCount ?? 1,
       scheduledStartAt: order.start,
       carriedOverFrom: order.carriedOverFrom ?? null,
+      ...bookedWindow(order),
     })),
   }
 }
