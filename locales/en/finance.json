@@ -3900,5 +3900,26 @@
       "removeWrong": "Remove wrong part {{number}}",
       "addWrong": "Add wrong part"
     }
+  },
+  "vendorArticles": {
+    "actions": "Actions",
+    "assign": "Assign article",
+    "edit": "Edit article",
+    "editNamed": "Edit {{name}}",
+    "remove": "Remove assignment",
+    "removeNamed": "Remove {{name}}",
+    "removeConfirm": "Remove",
+    "save": "Save",
+    "part": "Part",
+    "partSearch": "Search part",
+    "changePart": "Other part",
+    "noPart": "No part found",
+    "cost": "Net cost",
+    "choosePart": "Choose a part",
+    "invalidCost": "Invalid cost, e.g. 12.50",
+    "empty": "Empty. Book a goods receipt or assign an article.",
+    "requestFailed": "Saving failed",
+    "hintNumber": "Supplier no. {{number}}",
+    "hintCost": "Last cost {{price}}"
   }
 }

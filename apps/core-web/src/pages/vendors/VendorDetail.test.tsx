@@ -320,7 +320,7 @@ describe('VendorDetail Price List & Articles integration', () => {
 
     fireEvent.click(tabTrigger)
 
-    expect(screen.getByText('ST-98765')).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'ST-98765' })).toBeInTheDocument()
     expect(screen.getByText('Bremsbelagsatz')).toBeInTheDocument()
     expect(screen.getByText('(0204114532)')).toBeInTheDocument()
   })

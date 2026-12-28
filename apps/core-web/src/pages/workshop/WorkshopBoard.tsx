@@ -36,6 +36,7 @@ import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
 import { BoardBayRemovalDialog } from './BoardBayRemovalDialog'
+import { boardReassignAction } from './board-reassign-action'
 import { BoardStepContext } from './board-step-context'
 import { useWorkshopBoardDrag } from './useWorkshopBoardDrag'
 import { BoardAcceptDialog } from './BoardAcceptDialog'
@@ -199,10 +200,7 @@ export default function WorkshopBoard() {
                 {columns.map((col) => (
                   <WorkshopBoardColumn
                     key={col.id}
-                    id={col.id}
-                    label={col.label}
-                    presence={col.presence}
-                    orders={col.orders}
+                    column={col}
                     activeId={activeId}
                     matchingIds={matchingIds}
                     quickAssignTargets={quickAssignTargets}
@@ -214,6 +212,7 @@ export default function WorkshopBoard() {
                     canAssign={lanesAssignable}
                     targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
                     loadOrders={mechanicLoadOrders(orders, col.id)}
+                    headerAction={boardReassignAction(col, lanesAssignable, boardDay.date)}
                     blockedText={nextStep.dropBlockText(activeOrder, col.id)}
                   />
                 ))}

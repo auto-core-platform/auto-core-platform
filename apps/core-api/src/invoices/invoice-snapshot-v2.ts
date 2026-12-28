@@ -412,6 +412,41 @@ export type StandardInvoiceTotals = {
   roundingAmount: Prisma.Decimal;
 };
 
+/**
+ * The rounding row of an invoice. With down payment deductions it is what keeps the total at the invoice's own
+ * total less the money already asked for, down to 0.00 (AUT-4724).
+ */
+function computeInvoiceRounding(
+  lines: readonly InvoiceBilledLineInput[],
+  netForLine: (id: string) => Prisma.Decimal | undefined,
+): Prisma.Decimal {
+  const deductions = lines.filter((line) => line.discountExempt);
+  // Without the gross a deduction asked for there is nothing to settle against.
+  if (!deductions.length || deductions.some((line) => !line.grossUnitPrice)) {
+    return computeGrossPriceRounding(lines, netForLine);
+  }
+  const billed = lines.filter((line) => !line.discountExempt);
+  const grossOf = (subset: readonly InvoiceBilledLineInput[]) =>
+    buildTaxBreakdown(
+      subset.map((line) => ({
+        taxRate: line.taxRate,
+        net: (netForLine(line.id) ?? new Prisma.Decimal(0)).toDecimalPlaces(
+          2,
+          Prisma.Decimal.ROUND_HALF_UP,
+        ),
+        coreTax: coreTax(line.coreValueNet, line.taxRate),
+      })),
+    ).reduce((sum, bucket) => sum.add(bucket.gross), new Prisma.Decimal(0));
+  const asked = deductions.reduce(
+    (sum, line) => sum.sub(line.quantity.mul(line.grossUnitPrice!)),
+    new Prisma.Decimal(0),
+  );
+  return grossOf(billed)
+    .add(computeGrossPriceRounding(billed, netForLine))
+    .sub(asked)
+    .sub(grossOf(lines));
+}
+
 function computeGrossPriceRounding(
   lines: readonly InvoiceBilledLineInput[],
   netForLine: (id: string) => Prisma.Decimal | undefined,
@@ -564,7 +599,7 @@ export function computeStandardInvoiceTotals(
     totalNet = totalNet.add(toMoney(bucket.net));
     totalTax = totalTax.add(toMoney(bucket.tax));
   }
-  const roundingAmount = computeGrossPriceRounding(
+  const roundingAmount = computeInvoiceRounding(
     lines,
     (id) => amounts.get(id)?.net,
   );
@@ -763,6 +798,64 @@ function buildOrderingCustomerSnapshot(customer: Customer | null | undefined): {
   };
 }
 
+/**
+ * How far rounding can put the net of a down payment and of its invoice apart: half a cent per line, and per unit
+ * on a gross-priced line, whose net is rounded per unit before it is multiplied.
+ */
+function roundingReach(
+  lines: readonly InvoiceBilledLineInput[],
+): Prisma.Decimal {
+  return lines
+    .reduce(
+      (sum, line) =>
+        sum.add(
+          line.grossUnitPrice ? Prisma.Decimal.max(line.quantity.abs(), 1) : 1,
+        ),
+      new Prisma.Decimal(0),
+    )
+    .mul('0.005');
+}
+
+/**
+ * AUT-4724: with nothing left to pay, no net stays behind from rounding a down payment's net: the last deduction of
+ * the rate takes it, so lines, VAT, rounding and totals all read 0.00. Larger amounts are a real difference and
+ * stay.
+ */
+function withoutLeftoverCents(
+  invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
+  lines: readonly InvoiceBilledLineInput[],
+  netByLine: Map<string, Prisma.Decimal>,
+): Map<string, Prisma.Decimal> {
+  const settles =
+    invoice.tax_mode !== InvoiceTaxMode.MARGIN_SCHEME &&
+    lines.some((line) => line.discountExempt) &&
+    invoice.total_gross.isZero();
+  if (!settles) return netByLine;
+  const settled = new Map(netByLine);
+  // In cents per line, as the lines are frozen: 0.25 h at 89.90 is 22.48 on the invoice, not 22.475.
+  const netOf = (line: InvoiceBilledLineInput) =>
+    toMoney(netByLine.get(line.id) ?? 0).toDecimalPlaces(
+      2,
+      Prisma.Decimal.ROUND_HALF_UP,
+    );
+  const last = new Map(
+    lines
+      .filter((line) => line.discountExempt && !netOf(line).isZero())
+      .map((line) => [moneyString(line.taxRate), line]),
+  );
+  for (const [rate, line] of last) {
+    const rated = lines.filter((other) => moneyString(other.taxRate) === rate);
+    const left = rated.reduce(
+      (sum, other) => sum.add(netOf(other)),
+      new Prisma.Decimal(0),
+    );
+    if (!left.isZero() && left.abs().lte(roundingReach(rated))) {
+      settled.set(line.id, netOf(line).sub(left));
+    }
+  }
+  return settled;
+}
+
 function buildSnapshotAmounts(
   invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
   items: InvoiceSnapshotV2Item[],
@@ -802,7 +895,7 @@ function buildSnapshotAmounts(
     (sum, bucket) => sum.add(toMoney(bucket.tax)),
     new Prisma.Decimal(0),
   );
-  const roundingAmount = computeGrossPriceRounding(lineAllocations, (id) =>
+  const roundingAmount = computeInvoiceRounding(lineAllocations, (id) =>
     netByLine.get(id),
   );
   return {
@@ -932,14 +1025,16 @@ export function buildInvoiceSnapshotV2(
   }
   const committedAt = input.committedAt ?? new Date();
   const deductions = new Set(input.downPayments?.map((part) => part.line_id));
-  const netByLine = allocateGlobalDiscount(
-    lineAllocations.map((line) => ({
-      ...line,
-      discountExempt: deductions.has(line.id),
-    })),
+  const discountable = lineAllocations.map((line) => ({
+    ...line,
+    discountExempt: deductions.has(line.id),
+  }));
+  const allocated = allocateGlobalDiscount(
+    discountable,
     invoice.global_discount_type,
     invoice.global_discount_value,
   );
+  const netByLine = withoutLeftoverCents(invoice, discountable, allocated);
 
   const snapshotItems: InvoiceSnapshotV2Item[] = lineAllocations.map(
     (line, index) => {
@@ -968,7 +1063,12 @@ export function buildInvoiceSnapshotV2(
         net: moneyString(net),
         tax: moneyString(tax),
         gross: moneyString(gross),
-        ...invoiceDiscountFields(line, net, isMarginScheme),
+        // Against the net before settling: a settled cent is not an invoice discount.
+        ...invoiceDiscountFields(
+          line,
+          allocated.get(line.id) ?? net,
+          isMarginScheme,
+        ),
         revenue_group_name: line.revenueGroupName,
         accounting_allocation: line.accountingAllocation,
         ...(line.nonRevenue ? { non_revenue: line.nonRevenue } : {}),
@@ -1030,7 +1130,7 @@ export function buildInvoiceSnapshotV2(
       ),
     },
     items: snapshotItems,
-    ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),
+    ...buildSnapshotAmounts(invoice, snapshotItems, discountable, netByLine),
     ...buildTaxTreatmentSnapshot(margin, input.taxCase),
     ...buildInKindOffsetSnapshot(input.inKindOffset),
     ...buildDepositPaidSnapshot(input.depositPaid),

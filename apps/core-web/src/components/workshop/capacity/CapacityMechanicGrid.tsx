@@ -18,7 +18,7 @@ export function CapacityMechanicGrid({ week }: { week: WorkshopCapacityWeek }) {
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       <Table fixed className="min-w-[980px] border-separate border-spacing-0" data-testid="capacity-mechanic-grid">
         <TableCaption className="sr-only">{t('capacity.weekGrid.captionMechanic')}</TableCaption>
-        <CapacityGridHeader week={week} firstColumn={t('capacity.weekGrid.mechanic')} />
+        <CapacityGridHeader week={week} firstColumn={t('capacity.weekGrid.mechanic')} view="mechanic" />
         <TableBody>
           {week.mechanics.map((mechanic) => (
             <TableRow key={mechanic.id} className="border-0 hover:bg-transparent">

@@ -9,7 +9,7 @@ import { VendorOrderingTab } from './VendorOrderingTab'
 export function orderingTab(vendor: Vendor, access: Access, searchParams: URLSearchParams, label: string) {
   const requested = searchParams.get('tab')
   const show = canReadPurchaseOrder(access)
-  const linkable = requested === 'brands' || (requested === 'ordering' && show)
+  const linkable = requested === 'brands' || requested === 'articles' || (requested === 'ordering' && show)
   return {
     initialTab: linkable ? requested : 'orders',
     /** Remounts the tabs when the address asks for another one, or for a new entry. */

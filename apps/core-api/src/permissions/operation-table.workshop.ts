@@ -97,6 +97,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'WorkshopController.getReassignPreview': op(
+    'workshop.board.assign',
+    BACK_OFFICE,
+    'site',
+  ),
+  'WorkshopController.reassignBoard': op(
+    'workshop.board.assign',
+    BACK_OFFICE,
+    'site',
+  ),
   'WorkshopController.assignBoard': op(
     'workshop.board.assign',
     BACK_OFFICE,

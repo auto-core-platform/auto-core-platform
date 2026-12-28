@@ -7873,6 +7873,16 @@
         "operationId": "VendorController_getArticles",
         "parameters": [
           {
+            "name": "catalogItemId",
+            "required": false,
+            "in": "query",
+            "description": "Only links of this part.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -7898,6 +7908,44 @@
         },
         "tags": [
           "Vendor"
+        ]
+      },
+      "post": {
+        "operationId": "VendorArticleController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVendorArticleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorArticleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VendorArticle"
         ]
       }
     },
@@ -8000,6 +8048,83 @@
         "summary": "Creation and master data changes of one supplier (AUT-3726)",
         "tags": [
           "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/articles/{articleId}": {
+      "patch": {
+        "operationId": "VendorArticleController_update",
+        "parameters": [
+          {
+            "name": "articleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVendorArticleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorArticleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VendorArticle"
+        ]
+      },
+      "delete": {
+        "operationId": "VendorArticleController_remove",
+        "parameters": [
+          {
+            "name": "articleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "VendorArticle"
         ]
       }
     },
@@ -18816,6 +18941,75 @@
         "responses": {
           "200": {
             "description": "Updated workshop order assignment."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/board/reassign": {
+      "get": {
+        "operationId": "WorkshopController_getReassignPreview",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Board day (YYYY-MM-DD), default today",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mechanicId",
+            "required": true,
+            "in": "query",
+            "description": "Absent mechanic (employee) ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignBoardPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopController_reassignBoard",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignBoardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignBoardResponseDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -64186,6 +64380,11 @@
             "nullable": true,
             "example": 45.5
           },
+          "last_cost_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "last_rrp": {
             "type": "number",
             "nullable": true,
@@ -64448,6 +64647,41 @@
           "changes",
           "confirmation"
         ]
+      },
+      "CreateVendorArticleDto": {
+        "type": "object",
+        "properties": {
+          "vendorArticleNo": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "lastCost": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "catalogItemId"
+        ]
+      },
+      "UpdateVendorArticleDto": {
+        "type": "object",
+        "properties": {
+          "vendorArticleNo": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "lastCost": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0
+          }
+        }
       },
       "PriceSource": {
         "type": "string",
@@ -77544,6 +77778,12 @@
           "tax_rate": {
             "type": "number"
           },
+          "gross_unit_price": {
+            "type": "string",
+            "nullable": true,
+            "example": "35.00",
+            "description": "Set on a line that is billed at a gross price (loaner fee); totals must add up this price."
+          },
           "below_cost": {
             "type": "boolean",
             "description": "The net value of the line is under the cost of the part. The cost itself needs stock.cost.read."
@@ -82967,6 +83207,153 @@
         },
         "required": [
           "orderId"
+        ]
+      },
+      "ReassignPreviewOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "hours": {
+            "type": "number",
+            "description": "Open hours that move with the order"
+          },
+          "runningTime": {
+            "type": "boolean",
+            "description": "Labor time is running; moving the order ends it"
+          },
+          "suggestedMechanicId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "plate",
+          "scheduledStartAt",
+          "hours",
+          "runningTime",
+          "suggestedMechanicId"
+        ]
+      },
+      "ReassignPreviewCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "present": {
+            "type": "boolean",
+            "description": "Present on the board day"
+          },
+          "freeHours": {
+            "type": "number",
+            "nullable": true,
+            "description": "Free hours on the board day"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "present",
+          "freeHours"
+        ]
+      },
+      "ReassignBoardPreviewDto": {
+        "type": "object",
+        "properties": {
+          "mechanicName": {
+            "type": "string"
+          },
+          "leaveUntil": {
+            "type": "string",
+            "description": "Last day of the booked absence (YYYY-MM-DD)"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignPreviewOrderDto"
+            }
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignPreviewCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "mechanicName",
+          "leaveUntil",
+          "orders",
+          "candidates"
+        ]
+      },
+      "ReassignBoardMoveDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "expectedMechanicId": {
+            "type": "string",
+            "description": "Mechanic the caller saw on the order; if it has another one now, nothing is saved"
+          },
+          "mechanicId": {
+            "type": "string",
+            "description": "Mechanic who takes the order over"
+          },
+          "endRunningTime": {
+            "type": "boolean",
+            "description": "Confirms that open labor time on the order ends"
+          }
+        },
+        "required": [
+          "orderId",
+          "expectedMechanicId",
+          "mechanicId"
+        ]
+      },
+      "ReassignBoardDto": {
+        "type": "object",
+        "properties": {
+          "moves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignBoardMoveDto"
+            }
+          }
+        },
+        "required": [
+          "moves"
+        ]
+      },
+      "ReassignBoardResponseDto": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "moved"
         ]
       },
       "WorkshopOrderPurpose": {

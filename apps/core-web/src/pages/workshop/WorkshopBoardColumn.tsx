@@ -5,6 +5,7 @@ import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
+import type { WorkshopBoardColumnModel } from './workshop-board-model'
 import { WorkshopBoardLoadMeter } from '@/components/workshop/WorkshopBoardLoadMeter'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -176,10 +177,7 @@ function EmptyColumnBody({ isDropTarget }: { isDropTarget: boolean }) {
 }
 
 export function WorkshopBoardColumn({
-  id,
-  label,
-  presence,
-  orders,
+  column,
   activeId,
   matchingIds,
   quickAssignTargets,
@@ -192,11 +190,9 @@ export function WorkshopBoardColumn({
   targetHours,
   loadOrders,
   blockedText,
+  headerAction,
 }: {
-  id: string
-  label: string
-  presence?: BoardPresence
-  orders: BoardOrder[]
+  column: WorkshopBoardColumnModel
   activeId: string | null
   /** Ids of cards that match the board search/filters; `null` = no filter, every card is shown. */
   matchingIds: ReadonlySet<string> | null
@@ -213,10 +209,11 @@ export function WorkshopBoardColumn({
   loadOrders: Pick<BoardOrder, 'plannedLaborHoursOnDay'>[]
   /** Set while the dragged card may not be dropped here. */
   blockedText?: string
+  headerAction?: React.ReactNode
 }) {
+  const { id, label, presence, orders } = column
   const { isOver, setNodeRef, isBlocked, ariaDisabled } = useColumnDrop(id, blockedText)
 
-  const isDragging = activeId !== null
   const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
   const isUnassigned = id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
   const onLeave = presence?.presenceStatus === 'ON_LEAVE'
@@ -240,6 +237,7 @@ export function WorkshopBoardColumn({
         isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
+      {headerAction}
       <BlockedColumnReason text={blockedText} />
       <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} orders={loadOrders} targetHours={targetHours} />
 
@@ -257,7 +255,7 @@ export function WorkshopBoardColumn({
           onQuickAssign={onQuickAssign}
           onQuickUnassign={onQuickUnassign}
         />
-        {shownCount === 0 && <EmptyColumnBody isDropTarget={isDragging && isOver} />}
+        {shownCount === 0 && <EmptyColumnBody isDropTarget={isOver} />}
       </div>
     </div>
   )

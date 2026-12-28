@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 
 import { createOrderBillToAction } from '../bill-to-actions'
+import { createBoardReassignAction } from '../workshop-board-actions'
 import { createBookingRequestActions } from '../booking-request-actions'
 import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions } from '../mechanic-finding-actions'
 import { createWorkOrderCreateAction } from '../page-control-actions'
@@ -32,6 +33,7 @@ export const registeredWorkshopActions = () => [
   createMechanicFindingAdoptAction('Adopt'),
   ...createMechanicFindingAnswerActions({ accept: 'Accept finding', reject: 'Reject finding' }),
   createOrderBillToAction(tWorkshop),
+  createBoardReassignAction('Reassign orders', 'Reassign orders of a mechanic'),
   ...createPayerApprovalActions(tWorkshop),
   ...createPlannerNavActions(tWorkshop),
   createCoreLinesAction('Core / deposit'),

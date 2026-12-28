@@ -1131,6 +1131,37 @@ test.describe('AUT-1904 capacity by mechanic', () => {
     })
   }
 
+  test('AUT-3833 WHEN a mechanic is overbooked THEN the day header says so and leads to that day in the mechanic view (375px)', async ({ page }, testInfo) => {
+    const errors = errorsOf(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockHolidays(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+      const week = buildWeek('2026-10-12', true, '2026-10-12')
+      const thursday = week.mechanics[0]!.days[3]!
+      Object.assign(thursday, { capacityHours: 6, bookedHours: 11, freeHours: 0, isOverbooked: true, overloadHours: 5 })
+      thursday.orders = [{ ...MECHANIC_ORDER, plannedLaborHours: 11 }]
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+    })
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?week=2026-10-12')
+
+    const dayView = page.getByTestId('capacity-day-view')
+    await dayView.getByRole('button', { name: /15\. Okt/ }).click()
+    const hint = dayView.getByRole('link', { name: C.conflicts.mechanicsOverbooked_one.replace('{{count}}', '1') })
+    await expect.poll(async () => Math.round((await hint.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await hint.click()
+
+    await expect(page).toHaveURL(/week=2026-10-12&view=mechanic&day=2026-10-15/)
+    await expect(page.locator('th[data-target-day]')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText('11 h / 6 h', { exact: true })).toBeInViewport()
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+
+    await testInfo.attach('capacity-overbooked-mechanic-target-day-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('AUT-3748 WHEN an order is split between mechanics THEN each row shows its own hours and task', async ({ page }, testInfo) => {
     const errors = errorsOf(page)
     await setupCapacityRoutes(page, [])
