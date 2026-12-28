@@ -56345,6 +56345,48 @@
           "OTHER"
         ]
       },
+      "VendorAddressKind": {
+        "type": "string",
+        "enum": [
+          "RETURN",
+          "PICKUP"
+        ]
+      },
+      "VendorExtraAddressResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorAddressKind"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
       "VendorSearchMatchDto": {
         "type": "object",
         "properties": {
@@ -56498,6 +56540,26 @@
           "vat_id": {
             "type": "string",
             "nullable": true
+          },
+          "delivery_lead_days": {
+            "type": "number",
+            "nullable": true,
+            "description": "Usual delivery time in working days (AUT-3723)"
+          },
+          "order_cutoff_time": {
+            "type": "string",
+            "nullable": true,
+            "description": "Order cut-off HH:MM, time of the ordering site"
+          },
+          "order_portal_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "extra_addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorExtraAddressResponseDto"
+            }
           },
           "linked_records_count": {
             "type": "number",
@@ -63888,9 +63950,50 @@
           "confirmedOn"
         ]
       },
+      "VendorExtraAddressDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorAddressKind"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
       "VendorExpectedDto": {
         "type": "object",
         "properties": {
+          "extraAddresses": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
           "contacts": {
             "type": "array",
             "items": {
@@ -63919,6 +64022,12 @@
           },
           "bankConfirmation": {
             "$ref": "#/components/schemas/VendorBankConfirmationDto"
+          },
+          "extraAddresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorExtraAddressDto"
+            }
           },
           "expected": {
             "$ref": "#/components/schemas/VendorExpectedDto"
@@ -124072,7 +124181,7 @@
           },
           "createCustomer": {
             "type": "boolean",
-            "description": "Explicit choice to create a new customer although candidates exist; ignored when customerId is set."
+            "description": "Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set."
           },
           "newCustomerCompany": {
             "type": "boolean",

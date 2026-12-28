@@ -5,6 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { assertVendorPhones } from './vendor-phone.validation.js';
+import {
+  toDeliveryColumns,
+  type VendorDeliveryInput,
+  type VendorExtraAddressInput,
+} from './vendor-delivery.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Vendor, Prisma, PurchaseCostType } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -94,8 +99,18 @@ const STALE_WRITE_ATTEMPTS = 3;
 
 /** Values the client had loaded for the fields it sends (AUT-3701). */
 type VendorExpectedInput = Partial<
-  Record<Exclude<VendorGuardedField, 'contacts'>, string | null>
-> & { contacts?: VendorContactInput[] };
+  Record<
+    Exclude<
+      VendorGuardedField,
+      'contacts' | 'deliveryLeadDays' | 'extraAddresses'
+    >,
+    string | null
+  >
+> & {
+  contacts?: VendorContactInput[];
+  deliveryLeadDays?: number | null;
+  extraAddresses?: VendorExtraAddressInput[];
+};
 
 type VendorCreateInput = {
   name: string;
@@ -113,12 +128,13 @@ type VendorCreateInput = {
   isActive?: boolean;
 } & VendorAddressInput;
 
-type VendorUpdateInput = Partial<VendorCreateInput> & {
-  /** AUT-3274: null clears the preset. */
-  defaultCostType?: PurchaseCostType | null;
-  expected?: VendorExpectedInput;
-  bankConfirmation?: VendorBankConfirmationInput;
-};
+type VendorUpdateInput = Partial<VendorCreateInput> &
+  VendorDeliveryInput & {
+    /** AUT-3274: null clears the preset. */
+    defaultCostType?: PurchaseCostType | null;
+    expected?: VendorExpectedInput;
+    bankConfirmation?: VendorBankConfirmationInput;
+  };
 
 function assertValidPaymentTerms(terms: VendorPaymentTerms) {
   const problem = paymentTermsProblem(terms);
@@ -657,6 +673,7 @@ export class VendorService {
         skonto_days: data.skontoDays,
         skonto_percent: data.skontoPercent,
         default_cost_type: data.defaultCostType,
+        ...toDeliveryColumns(data),
         is_active: data.isActive,
         ...address,
         supportedBrands: data.brandIds

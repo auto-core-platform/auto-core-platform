@@ -14,6 +14,7 @@ function requestRow(overrides: Record<string, unknown> = {}) {
     locale: 'de',
     scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
     requested_start_at: null,
+    hold_expires_at: new Date('2026-12-11T13:30:00Z'),
     appointment_type: { name: 'Inspection' },
     site: {
       timezone: 'Europe/Vienna',
@@ -194,6 +195,41 @@ describe('OnlineBookingNotificationService', () => {
       expect(text).toMatch(
         /Angefragter Termin: .*14\. Dezember 2026 um 09:00\nArt: Inspection\nKennzeichen: W 123 AB/,
       );
+    },
+  );
+
+  it('AUT-3803: WHEN a request is HELD THEN one received mail is keyed by the request', async () => {
+    tx.workshopBookingRequest.findFirst.mockResolvedValue(
+      requestRow({ status: 'HELD' }),
+    );
+    await expect(
+      service.enqueueReceivedInTx(tx as never, IDS),
+    ).resolves.toMatchObject({ status: 'queued' });
+    const input = outbox.enqueueInTx.mock.calls[0][1];
+    expect(input.eventType).toBe('ONLINE_BOOKING_RECEIVED');
+    expect(input.tenantId).toBe('t-1');
+    expect(input.occurrenceId).toBe('r-1');
+    expect(input.email.subject).toContain('noch nicht bestätigt');
+  });
+
+  it.each([
+    ['not verified yet', { status: 'HELD', verified_at: null }, 'NOT_VERIFIED'],
+    ['already accepted', { status: 'ACCEPTED' }, 'WRONG_STATUS'],
+    [
+      'without a hold',
+      { status: 'HELD', hold_expires_at: null },
+      'NOT_BUILDABLE',
+    ],
+  ])(
+    'AUT-3803: writes no received mail for a request %s',
+    async (_name, overrides, reason) => {
+      tx.workshopBookingRequest.findFirst.mockResolvedValue(
+        requestRow(overrides),
+      );
+      await expect(
+        service.enqueueReceivedInTx(tx as never, IDS),
+      ).resolves.toEqual({ status: 'skipped', reason });
+      expect(outbox.enqueueInTx).not.toHaveBeenCalled();
     },
   );
 

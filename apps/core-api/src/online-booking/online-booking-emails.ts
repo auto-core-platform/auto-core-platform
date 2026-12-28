@@ -12,6 +12,7 @@ export const ONLINE_BOOKING_EMAIL_TEMPLATE_IDS = {
   rejected: 'online_booking.rejected',
   cancelled: 'online_booking.cancelled',
   otp: 'online_booking.otp',
+  received: 'online_booking.received',
 } as const;
 
 /** Why a request got the notice (ADR-0041 §8). Staff choose the first four; the other two come from the system. */
@@ -93,6 +94,19 @@ export type OnlineBookingCancelledEmailInput = {
   timeZone: string;
   /** Staff message to the customer (AUT-3784). */
   note?: string;
+};
+
+export type OnlineBookingReceivedEmailInput = {
+  recipientEmail: string;
+  locale: DisplayLanguage;
+  workshop: WorkshopFacts;
+  customer: RequesterFacts;
+  appointmentTypeName: string;
+  /** The time the customer chose; it is held, not confirmed. */
+  requestedAt: Date;
+  /** The workshop answers by then, otherwise the hold expires. */
+  answerBy: Date;
+  timeZone: string;
 };
 
 export type OnlineBookingOtpEmailInput = {
@@ -382,6 +396,36 @@ export function renderOnlineBookingCancelledEmail(
           })
         : t('onlineBooking.rejected.contactNoPhone'),
     ],
+  );
+}
+
+/** AUT-3803: proof that the request arrived. Says that it is not confirmed and by when the workshop answers. */
+export function renderOnlineBookingReceivedEmail(
+  input: OnlineBookingReceivedEmailInput,
+): EmailDraft {
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  const format = (date: Date) => formatWhen(input.locale, date, input.timeZone);
+  const when = format(input.requestedAt);
+  const facts = [
+    t('onlineBooking.rejected.when', { when }),
+    t('onlineBooking.accepted.type', {
+      type: singleLine('appointmentType', input.appointmentTypeName),
+    }),
+    ...plateLines(input.locale, input.customer.plate),
+    ...contactLines(input.workshop, input.locale),
+  ];
+  return assemble(
+    input,
+    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.received,
+    t('onlineBooking.received.subject', { when }),
+    [
+      t('onlineBooking.received.intro', { workshop }),
+      facts.join('\n'),
+      t('onlineBooking.received.hearBy', { when: format(input.answerBy) }),
+      t('onlineBooking.accepted.cancel'),
+    ],
+    input.customer.name,
   );
 }
 

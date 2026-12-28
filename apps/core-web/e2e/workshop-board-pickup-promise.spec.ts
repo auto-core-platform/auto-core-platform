@@ -74,7 +74,7 @@ test.describe('Workshop board promised pickup (AUT-3739)', () => {
       await finished.scrollIntoViewIfNeeded()
       await testInfo.attach(`board-pickup-promise-finished-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await page.getByRole('button', { name: 'Überfällig', exact: true }).click()
+      await page.getByRole('button', { name: new RegExp(`^${DE_WORKSHOP.board.search.overdue} \\d+$`) }).click()
       await expect(late).toBeVisible()
       await expect(ahead).toHaveCount(0)
       await expect(page.getByTestId('workshop-order-card-none')).toHaveCount(0)
@@ -90,7 +90,7 @@ test.describe('Workshop board promised pickup (AUT-3739)', () => {
     await expect(page.getByTestId('workshop-order-card-none')).toBeVisible()
     await expect(page.getByTestId('order-pickup-promise')).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Überfällig', exact: true }).click()
+    await page.getByRole('button', { name: new RegExp(`^${DE_WORKSHOP.board.search.overdue} \\d+$`) }).click()
 
     await expect(page.getByTestId('workshop-order-card-none')).toHaveCount(0)
     await testInfo.attach('board-pickup-promise-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
