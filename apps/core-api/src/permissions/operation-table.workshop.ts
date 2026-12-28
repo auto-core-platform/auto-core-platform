@@ -1372,6 +1372,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['employee_identity', 'task_assignment'],
   ),
+  'MechanicController.getTaskCheckIn': op(
+    'mechanic.task.read',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
   'MechanicController.getTaskChecklist': op(
     'mechanic.task.checklist.read',
     TECH_ONLY,

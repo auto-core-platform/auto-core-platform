@@ -94,6 +94,17 @@ export class AutoCorePage {
             })
           : route.fallback(),
     );
+    // AUT-3936: the mechanic task page asks for the check-in; specs not about it see none.
+    await this.page.context().route(
+      /\/api\/mechanic\/tasks\/[^/]+\/check-in(\?.*)?$/,
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+              contentType: "application/json",
+              body: JSON.stringify({ checkIn: null }),
+            })
+          : route.fallback(),
+    );
     // AUT-3401: legal entity settings ask whether the footer text is outdated; specs not about it see a current one.
     await this.page.context().route(
       /\/api\/legal-entities\/[^/]+\/document-branding\/footer-status(\?.*)?$/,

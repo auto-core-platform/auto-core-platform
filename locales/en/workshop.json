@@ -755,6 +755,19 @@
         },
         "notices": "Notices",
         "noticesFailed": "Notices not loaded"
+      },
+      "checkIn": {
+        "line": "At check-in: {{summary}}",
+        "odometer": "Mileage",
+        "odometerUnreadable": "not readable",
+        "warningLights": "Warning lights",
+        "noWarningLights": "None",
+        "keys": "Keys",
+        "damages": "Damage",
+        "noDamages": "No damage recorded",
+        "photo": "Photo {{number}}: {{zone}}",
+        "loadFailed": "Check-in not loaded",
+        "retry": "Reload"
       }
     }
   },

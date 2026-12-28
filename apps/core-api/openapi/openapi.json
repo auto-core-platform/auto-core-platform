@@ -31302,6 +31302,37 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/check-in": {
+      "get": {
+        "operationId": "MechanicController_getTaskCheckIn",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicCheckInResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vehicle state recorded at check-in (no signature or customer data)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/checklist": {
       "get": {
         "operationId": "MechanicController_getTaskChecklist",
@@ -101003,6 +101034,87 @@
           "fuelType",
           "powerKw",
           "visits"
+        ]
+      },
+      "MechanicCheckInDamageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "example": "BONNET"
+          },
+          "type": {
+            "type": "string",
+            "example": "SCRATCH"
+          },
+          "note": {
+            "type": "string"
+          },
+          "photoUrls": {
+            "description": "Short-lived signed read URLs of the damage photos.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "zoneId",
+          "type",
+          "note",
+          "photoUrls"
+        ]
+      },
+      "MechanicCheckInDto": {
+        "type": "object",
+        "properties": {
+          "warningLights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keyCount": {
+            "type": "number"
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "damages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicCheckInDamageDto"
+            }
+          }
+        },
+        "required": [
+          "warningLights",
+          "keyCount",
+          "odometer",
+          "damages"
+        ]
+      },
+      "MechanicCheckInResponseDto": {
+        "type": "object",
+        "properties": {
+          "checkIn": {
+            "nullable": true,
+            "description": "Null until the check-in is completed.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicCheckInDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "checkIn"
         ]
       },
       "StartTaskDto": {

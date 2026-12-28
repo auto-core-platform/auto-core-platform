@@ -10091,6 +10091,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vehicle state recorded at check-in (no signature or customer data) */
+        get: operations["MechanicController_getTaskCheckIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/checklist": {
         parameters: {
             query?: never;
@@ -31876,6 +31893,26 @@ export interface components {
             powerKw: number | null;
             /** @description The last five finished visits at the own sites, newest first. */
             visits: components["schemas"]["MechanicVehicleVisitDto"][];
+        };
+        MechanicCheckInDamageDto: {
+            id: string;
+            /** @example BONNET */
+            zoneId: string;
+            /** @example SCRATCH */
+            type: string;
+            note: string;
+            /** @description Short-lived signed read URLs of the damage photos. */
+            photoUrls: string[];
+        };
+        MechanicCheckInDto: {
+            warningLights: string[];
+            keyCount: number;
+            odometer: number | null;
+            damages: components["schemas"]["MechanicCheckInDamageDto"][];
+        };
+        MechanicCheckInResponseDto: {
+            /** @description Null until the check-in is completed. */
+            checkIn: components["schemas"]["MechanicCheckInDto"] | null;
         };
         StartTaskDto: {
             /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
@@ -59562,6 +59599,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MechanicVehicleFileDto"];
+                };
+            };
+        };
+    };
+    MechanicController_getTaskCheckIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicCheckInResponseDto"];
                 };
             };
         };
