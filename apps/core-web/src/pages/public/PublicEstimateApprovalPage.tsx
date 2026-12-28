@@ -409,6 +409,29 @@ export interface PublicEstimateApprovalPageProps {
   errorLanguage?: UiLanguage
 }
 
+/** Loads the estimate of the link and switches to the matching language before anything is shown. */
+function useEstimatePageState(token: string, errorLanguage: UiLanguage | undefined, textsReady: boolean) {
+  const [state, setState] = useState<PageState>({ kind: 'loading' })
+
+  useEffect(() => {
+    if (!textsReady) return
+    const controller = new AbortController()
+    const show = async (language: UiLanguage | undefined, next: PageState) => {
+      if (controller.signal.aborted) return
+      await showPageLanguage(language)
+      if (!controller.signal.aborted) setState(next)
+    }
+    setState({ kind: 'loading' })
+    fetchPublicEstimate(token, controller.signal).then(
+      (view) => show(view.document.language, { kind: 'view', view }),
+      (error: unknown) => show(errorLanguage, { kind: 'error', error }),
+    )
+    return () => controller.abort()
+  }, [token, errorLanguage, textsReady])
+
+  return [state, setState] as const
+}
+
 /**
  * Public approval page for a sent Kostenvoranschlag. It renders outside AuthProvider and the app shell and
  * has no link into the app. The token is read once per mount, and the page never refetches after a decision.
@@ -418,7 +441,7 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
   const [workshopLocaleReady, setWorkshopLocaleReady] = useState(() =>
     i18n.hasResourceBundle(i18n.language, 'workshop'),
   )
-  const [state, setState] = useState<PageState>({ kind: 'loading' })
+  const [state, setState] = useEstimatePageState(token, errorLanguage, workshopLocaleReady)
 
   useEffect(() => {
     if (workshopLocaleReady) return
@@ -437,25 +460,6 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
       removeReferrer()
     }
   }, [t, workshopLocaleReady])
-
-  useEffect(() => {
-    if (!workshopLocaleReady) return
-    const controller = new AbortController()
-    setState({ kind: 'loading' })
-    fetchPublicEstimate(token, controller.signal).then(
-      async (view) => {
-        if (controller.signal.aborted) return
-        await showPageLanguage(view.document.language)
-        if (!controller.signal.aborted) setState({ kind: 'view', view })
-      },
-      async (error: unknown) => {
-        if (controller.signal.aborted) return
-        await showPageLanguage(errorLanguage)
-        if (!controller.signal.aborted) setState({ kind: 'error', error })
-      },
-    )
-    return () => controller.abort()
-  }, [token, errorLanguage, workshopLocaleReady])
 
   if (!workshopLocaleReady) {
     return <PageLoader />
