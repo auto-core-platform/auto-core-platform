@@ -17,6 +17,7 @@ import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDial
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateVersionDraftActions } from '@/components/workshop/EstimateVersionDraftActions'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
+import type { IntakeChannel } from '@/components/workshop/EstimateIntakeQuestion'
 import { assertSentDespite } from '@/features/workshop/estimate-send-recovery'
 import { EstimateSentChangeAlert } from '@/components/workshop/EstimateSentChangeAlert'
 import { changedSentVersion } from '@/features/workshop/sent-estimate-change'
@@ -1253,6 +1254,7 @@ function useEstimateCardHandlers({
     version: WorkshopEstimateVersionSummary,
     channel: EstimateSendChannel,
     signature?: SignatureInput,
+    intakeChannel?: IntakeChannel,
   ) => {
     const notifyCustomerByEmail = channel === 'EMAIL'
     if (version.id === PENDING_REVISION_ID && !createdRevision.current) {
@@ -1262,7 +1264,7 @@ function useEstimateCardHandlers({
     if (!target) return
     const expectedTotalGross = estimate?.live_total_gross
     const alreadySent = await sendVersion
-      .mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross })
+      .mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross, intakeChannel })
       .then(() => false)
       .catch((error: unknown) => assertSentDespite(error, orderId, target.id))
     createdRevision.current = null
@@ -1501,6 +1503,8 @@ export function WorkshopEstimateCard({
         isSending={isSending}
         totalGross={estimate?.live_total_gross}
         totalRefreshing={estimateQuery.isFetching}
+        intakeQuestionRequired={estimate?.intake_question_required}
+        remoteLinkBlocked={estimate?.remote_link_blocked}
         onSend={handleSend}
         onClose={() => setSendTarget(null)}
       />

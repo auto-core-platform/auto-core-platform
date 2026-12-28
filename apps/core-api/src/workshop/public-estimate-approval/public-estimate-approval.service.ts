@@ -35,12 +35,20 @@ import {
   WorkshopEstimatePdfService,
   type WorkshopEstimatePdfStream,
 } from '../workshop-estimate-pdf.service.js';
-import { WorkshopEstimateConfirmationService } from '../workshop-estimate-confirmation.service.js';
+import {
+  WorkshopEstimateConfirmationService,
+  type QueuedConfirmation,
+} from '../workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from '../workshop-estimate-decided-consumer.service.js';
 import {
   isOrderClosedForDecision,
   lockOrderAndCheckClosed,
 } from '../workshop-estimate-order-closed.js';
+import {
+  ONLINE_ORDER_FACTS_SELECT,
+  isOnlineOrderAllowed,
+  type OnlineOrderFacts,
+} from '../workshop-estimate-online-order.js';
 import { hashApprovalToken } from '../workshop-estimate-approval-token.helpers.js';
 import type { WorkshopEstimateSnapshot } from '../workshop-estimate-snapshot.js';
 import {
@@ -77,6 +85,8 @@ export type PublicApprovalRequestMeta = {
 export type PublicEstimateDecisionResult = {
   decision: 'APPROVED' | 'DECLINED';
   decided_at: string;
+  /** Where the confirmation mail goes, or null when none was written. */
+  confirmation_email: string | null;
 };
 
 type ResolvedApproval = {
@@ -85,6 +95,8 @@ type ResolvedApproval = {
   versionId: string;
   /** The customer already answered: the link only reads, and a decision is refused. */
   decided: boolean;
+  /** Read live on every request, so a car that arrives after the send unlocks the same link (AUT-3885). */
+  order: OnlineOrderFacts;
   /** The phone of the company that runs the site, for "Werkstatt anrufen" (AUT-3887). */
   workshopPhone: string | null;
 };
@@ -99,6 +111,8 @@ export type PublicEstimateRecordedDecision = {
 };
 
 export type PublicEstimateReadResult = PublicEstimateView & {
+  /** False for a private customer who was never in the shop: the page then asks to call or come by (AUT-3885). */
+  online_order_available: boolean;
   /** Null while the estimate can still be decided. */
   decision: PublicEstimateRecordedDecision | null;
   workshop_phone: string | null;
@@ -151,6 +165,10 @@ export class PublicEstimateApprovalService {
     const snapshot = await this.loadReadableSnapshot(approval);
     return {
       ...projectPublicEstimate(snapshot),
+      online_order_available: isOnlineOrderAllowed(
+        snapshot.customer.type,
+        approval.order,
+      ),
       decision: approval.decided ? await this.loadDecision(approval) : null,
       workshop_phone: approval.workshopPhone,
     };
@@ -348,7 +366,7 @@ export class PublicEstimateApprovalService {
     const input = decisionInput(dto);
     const approval = await this.resolve(rawToken, now);
     const version = await this.loadDecidableVersion(approval);
-    const confirmationId = await this.prisma.$transaction(async (tx) => {
+    const confirmation = await this.prisma.$transaction(async (tx) => {
       const closed = await lockOrderAndCheckClosed(
         tx,
         approval.tenantId,
@@ -357,9 +375,15 @@ export class PublicEstimateApprovalService {
       if (closed) {
         throw this.orderClosed();
       }
+      if (input.approve) {
+        await this.assertOnlineOrderAllowed(tx, approval, version);
+      }
       return this.recordDecision(tx, approval, version, input, request, now);
     });
-    await this.confirmations.wakeUp(confirmationId, approval.tenantId);
+    await this.confirmations.wakeUp(
+      confirmation?.id ?? null,
+      approval.tenantId,
+    );
     await this.estimateRealtime.emitVersion(
       approval.tenantId,
       approval.versionId,
@@ -373,7 +397,23 @@ export class PublicEstimateApprovalService {
     return {
       decision: input.approve ? 'APPROVED' : 'DECLINED',
       decided_at: now.toISOString(),
+      confirmation_email: confirmation?.recipientEmail ?? null,
     };
+  }
+
+  /** Checked again under the order lock: the page's answer may be older than the order. */
+  private async assertOnlineOrderAllowed(
+    tx: Prisma.TransactionClient,
+    approval: ResolvedApproval,
+    version: DecidableVersion,
+  ): Promise<void> {
+    const order = await tx.workshopOrder.findFirstOrThrow({
+      where: { id: version.workshop_order_id, tenant_id: approval.tenantId },
+      select: ONLINE_ORDER_FACTS_SELECT,
+    });
+    if (!isOnlineOrderAllowed(version.snapshot.customer.type, order)) {
+      throw new ConflictException(ESTIMATE_APPROVAL_ERRORS.remoteOnly);
+    }
   }
 
   /**
@@ -387,7 +427,7 @@ export class PublicEstimateApprovalService {
     input: DecisionInput,
     request: PublicApprovalRequestMeta,
     now: Date,
-  ): Promise<string | null> {
+  ): Promise<QueuedConfirmation | null> {
     await this.consumeToken(tx, approval, now);
     await this.moveVersion(tx, approval, input.approve);
     await this.signatures?.cancelDecidedInTx(tx, {
@@ -617,7 +657,7 @@ export class PublicEstimateApprovalService {
         valid_until: true,
         estimate: {
           select: {
-            workshop_order: { select: { status: true } },
+            workshop_order: { select: ONLINE_ORDER_FACTS_SELECT },
             site: { select: { legal_entity: { select: { phone: true } } } },
           },
         },
@@ -632,6 +672,7 @@ export class PublicEstimateApprovalService {
       tokenId: row.id,
       tenantId: row.tenant_id,
       versionId: row.workshop_estimate_version_id,
+      order: version.estimate.workshop_order,
       workshopPhone: phoneOrNull(version.estimate.site.legal_entity.phone),
     };
     // A decided link ends with the token, at the version's valid_until (ADR-0025 §7).
@@ -801,6 +842,11 @@ type DecidableVersion = {
   site_id: string;
 };
 
+/** Vorname and Nachname (AUT-3885); a single word such as "xx" is no proof of who ordered. */
+function isFirstAndLastName(name: string): boolean {
+  return name.split(/\s+/).filter((part) => part.length >= 2).length >= 2;
+}
+
 /** The customer's answer. Approval needs both confirmations and a typed name (ADR-0025 §7). */
 function decisionInput(dto: PublicEstimateDecisionDto): DecisionInput {
   const approve = dto.decision === PublicEstimateDecision.APPROVE;
@@ -809,7 +855,7 @@ function decisionInput(dto: PublicEstimateDecisionDto): DecisionInput {
     approve &&
     (!dto.legal_blocks_accepted ||
       !dto.b2c_declaration_accepted ||
-      typedFullName.length < 2)
+      !isFirstAndLastName(typedFullName))
   ) {
     throw new UnprocessableEntityException(ESTIMATE_APPROVAL_ERRORS.incomplete);
   }

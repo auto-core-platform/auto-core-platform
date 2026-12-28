@@ -178,7 +178,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     await page.getByRole('checkbox', { name: checkboxName }).click()
 
     const items = page.getByRole('alertdialog').getByTestId('finish-order-open-items')
-    await expect(items.getByText('KVA KV-2026-0004 nicht freigegeben.')).toBeVisible()
+    await expect(items.getByText('KVA KV-2026-0004 nicht beauftragt.')).toBeVisible()
     await expect(page.getByRole('alertdialog').getByTestId('part-blocker-l-1')).toContainText('Batterie 12 V')
     await testInfo.attach('aut-2026-finish-dialog-open-items-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -317,7 +317,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     const dialog = page.getByRole('alertdialog')
     const reason = dialog.getByRole('textbox', { name: /Grund/ })
     await expect(reason).toBeFocused()
-    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('KVA KV-2026-0004 nicht freigegeben.')
+    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('KVA KV-2026-0004 nicht beauftragt.')
     const confirm = dialog.getByRole('button', { name: 'Fertigmelden' })
     await expect(confirm).toBeDisabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund erforderlich')

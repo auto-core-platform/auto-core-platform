@@ -28488,6 +28488,10 @@ export interface components {
             overrun_warning: components["schemas"]["WorkshopEstimateOverrunWarningDto"] | null;
             /** @description False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false. */
             send_enabled: boolean;
+            /** @description The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885). */
+            intake_question_required: boolean;
+            /** @description AUT-3885: a private customer who was never in the shop, so no signing link may be created. */
+            remote_link_blocked: boolean;
             overrun_threshold_pct: string;
             /** @description Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874). */
             live_total_gross: string;
@@ -28732,12 +28736,15 @@ export interface components {
             /** @description Address for `LINK_EMAIL`. Without it the confirmed email address of the customer is used. */
             recipientEmail?: string;
         };
+        /** @enum {string} */
+        WorkshopIntakeChannel: "IN_PERSON" | "REMOTE_ONLY";
         SendWorkshopEstimateVersionDto: {
             /** @default false */
             notifyCustomerByEmail: boolean;
             /** @example 300.00 */
             expectedTotalGross?: string;
             signature?: components["schemas"]["EstimateSignatureInputDto"];
+            intakeChannel?: components["schemas"]["WorkshopIntakeChannel"];
         };
         AutosignClientDto: {
             /** Format: uuid */

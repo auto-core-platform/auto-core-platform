@@ -113,7 +113,7 @@ describe('describeApproval (AUT-3895)', () => {
 
   it('names the customer and the time of a link decision, never as digitally signed', () => {
     const text = describeApproval(approval({ channel: 'LINK', customer_name: 'Lena Moser', recorded_by_name: null }))
-    expect(text).toBe(`Online freigegeben am ${at} von Lena Moser`)
+    expect(text).toBe(`Online beauftragt am ${at} von Lena Moser`)
     expect(text).not.toMatch(/signiert/i)
     expect(describeApproval(approval({ channel: 'LINK', decision: 'DECLINED', recorded_by_name: null }))).toBe(
       `Online abgelehnt am ${at}`,
@@ -122,35 +122,35 @@ describe('describeApproval (AUT-3895)', () => {
 
   it('names channel, decision time and recorder of an advisor decision', () => {
     expect(describeApproval(approval({ channel: 'PHONE' }))).toBe(
-      `Telefonisch freigegeben am ${at} · aufgenommen von Anna Berger`,
+      `Telefonisch beauftragt am ${at} · aufgenommen von Anna Berger`,
     )
     expect(describeApproval(approval({ channel: 'EMAIL', decision: 'DECLINED' }))).toBe(
       `Per E-Mail abgelehnt am ${at} · aufgenommen von Anna Berger`,
     )
     expect(describeApproval(approval({ channel: 'IN_PERSON', customer_name: 'Lena Moser' }))).toBe(
-      `Persönlich freigegeben am ${at} von Lena Moser · aufgenommen von Anna Berger`,
+      `Persönlich beauftragt am ${at} von Lena Moser · aufgenommen von Anna Berger`,
     )
   })
 
   it('shows the recording time apart from the decision time when entered later', () => {
     const recorded_at = '2026-10-12T09:40:00.000Z'
     expect(describeApproval(approval({ recorded_at }))).toBe(
-      `Telefonisch freigegeben am ${at} · aufgenommen am ${formatDateTime(recorded_at)} von Anna Berger`,
+      `Telefonisch beauftragt am ${at} · aufgenommen am ${formatDateTime(recorded_at)} von Anna Berger`,
     )
     expect(describeApproval(approval({ recorded_at, recorded_by_name: null }))).toBe(
-      `Telefonisch freigegeben am ${at} · aufgenommen am ${formatDateTime(recorded_at)}`,
+      `Telefonisch beauftragt am ${at} · aufgenommen am ${formatDateTime(recorded_at)}`,
     )
   })
 
   it('leaves the recorder out when nobody is known', () => {
-    expect(describeApproval(approval({ recorded_by_name: null }))).toBe(`Telefonisch freigegeben am ${at}`)
+    expect(describeApproval(approval({ recorded_by_name: null }))).toBe(`Telefonisch beauftragt am ${at}`)
   })
 })
 
 describe('estimateBadgeLabel', () => {
   it('shows the customer side of a sent estimate and its final state', () => {
     expect(estimateBadgeLabel('SENT')).toBe('Kunde ausstehend')
-    expect(estimateBadgeLabel('APPROVED')).toBe('Freigegeben')
+    expect(estimateBadgeLabel('APPROVED')).toBe('Beauftragt')
     expect(estimateBadgeLabel('SUPERSEDED')).toBe('Ersetzt')
   })
 })

@@ -1047,6 +1047,8 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    intake_question_required: false,
+    remote_link_blocked: false,
   }
 
   function buildOrderSection(

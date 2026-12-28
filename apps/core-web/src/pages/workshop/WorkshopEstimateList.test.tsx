@@ -196,7 +196,7 @@ describe('WorkshopEstimateList', () => {
     renderList('/workshop/estimates?status=ALL')
 
     expect(screen.getAllByText('Gesendet')).toHaveLength(2) // filter chip + row badge
-    expect(screen.getAllByText('Freigegeben')).toHaveLength(2) // filter chip + row badge
+    expect(screen.getAllByText('Beauftragt')).toHaveLength(2) // filter chip + row badge
   })
 
   it('opens the work order at the estimate version when a row is clicked', () => {

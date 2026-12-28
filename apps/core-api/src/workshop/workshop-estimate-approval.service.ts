@@ -45,7 +45,10 @@ import {
   lockOrderAndCheckClosed,
 } from './workshop-estimate-order-closed.js';
 import { runEstimateDecidedConsumerAfterCommit } from './wake-estimate-decided-consumer.js';
-import { WorkshopEstimateConfirmationService } from './workshop-estimate-confirmation.service.js';
+import {
+  WorkshopEstimateConfirmationService,
+  type QueuedConfirmation,
+} from './workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import {
   resolveActorUserId,
@@ -117,12 +120,12 @@ export class WorkshopEstimateApprovalService {
     });
     await this.expireIfPastValidity(scope, versionId, new Date());
 
-    const confirmationId = await this.prisma
+    const confirmation = await this.prisma
       .$transaction((tx) =>
         this.writeDecision(tx, scope, versionId, dto, actorUserId),
       )
       .catch(mapDecisionWriteError);
-    await this.confirmations.wakeUp(confirmationId, scope.tenantId);
+    await this.confirmations.wakeUp(confirmation?.id ?? null, scope.tenantId);
 
     await this.estimateRealtime.emitVersion(scope.tenantId, versionId);
 
@@ -141,7 +144,7 @@ export class WorkshopEstimateApprovalService {
     versionId: string,
     dto: RecordWorkshopEstimateDecisionDto,
     actorUserId: string,
-  ): Promise<string | null> {
+  ): Promise<QueuedConfirmation | null> {
     const now = new Date();
     const version = await this.loadVersion(tx, scope, versionId);
     await assertOrderOpenForDecision(

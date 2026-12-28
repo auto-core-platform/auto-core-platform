@@ -35,7 +35,7 @@ for (const viewport of VIEWPORTS) {
       )
       await page.goto(`/approve/${TOKEN}`)
 
-      const approve = page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })
+      const approve = page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })
       await expect(approve).toBeVisible()
       await approve.scrollIntoViewIfNeeded()
       await expect(approve).toBeInViewport()

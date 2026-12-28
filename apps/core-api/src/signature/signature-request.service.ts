@@ -18,6 +18,7 @@ import {
   canonicalFolderId,
   isTerminalSignatureStatus,
 } from './signature-status.js';
+import { SignatureSubjectHandlerRegistry } from './signature-subject-handler.js';
 import {
   SignatureConcurrentChangeError,
   SignatureTransitionService,
@@ -95,6 +96,7 @@ export class SignatureRequestService {
     private readonly prisma: PrismaService,
     private readonly transitions: SignatureTransitionService,
     private readonly tasks: SignatureDispatchTaskService,
+    private readonly handlers: SignatureSubjectHandlerRegistry,
   ) {}
 
   /** Inside the caller's transaction (the user's action). Call `enqueueDispatch` after it committed. */
@@ -104,6 +106,7 @@ export class SignatureRequestService {
     now = new Date(),
   ): Promise<SignatureRequest> {
     await this.assertCustomerNotErased(tx, input.tenantId, input.customerId);
+    await this.handlers.find(input.kind)?.assertMayCreate?.(tx, input);
     const id = randomUUID().toLowerCase();
     const request = await tx.signatureRequest.create({
       data: {

@@ -1,10 +1,11 @@
 import type { Prisma } from '@prisma/client';
+import { ONLINE_ORDER_FACTS_SELECT } from './workshop-estimate-online-order.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export const ORDER_FOR_ESTIMATE_SELECT = {
   id: true,
   site_id: true,
-  status: true,
+  ...ONLINE_ORDER_FACTS_SELECT,
   order_number: true,
   odometer: true,
   customer: true,

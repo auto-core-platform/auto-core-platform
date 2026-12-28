@@ -89016,6 +89016,14 @@
             "type": "boolean",
             "description": "False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false."
           },
+          "intake_question_required": {
+            "type": "boolean",
+            "description": "The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885)."
+          },
+          "remote_link_blocked": {
+            "type": "boolean",
+            "description": "AUT-3885: a private customer who was never in the shop, so no signing link may be created."
+          },
           "overrun_threshold_pct": {
             "type": "string"
           },
@@ -89054,6 +89062,8 @@
           "versions",
           "overrun_warning",
           "send_enabled",
+          "intake_question_required",
+          "remote_link_blocked",
           "overrun_threshold_pct",
           "live_total_gross",
           "current_total_gross",
@@ -89947,6 +89957,13 @@
           "channel"
         ]
       },
+      "WorkshopIntakeChannel": {
+        "type": "string",
+        "enum": [
+          "IN_PERSON",
+          "REMOTE_ONLY"
+        ]
+      },
       "SendWorkshopEstimateVersionDto": {
         "type": "object",
         "properties": {
@@ -89960,6 +89977,13 @@
           },
           "signature": {
             "$ref": "#/components/schemas/EstimateSignatureInputDto"
+          },
+          "intakeChannel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopIntakeChannel"
+              }
+            ]
           }
         }
       },
