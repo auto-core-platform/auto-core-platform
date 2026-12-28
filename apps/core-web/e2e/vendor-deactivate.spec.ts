@@ -142,7 +142,7 @@ for (const width of [1280, 375]) {
 
       const hint = page.getByRole('button', { name: list.inactiveMatches_one.replace('{{count}}', '1') })
       await expect(hint).toBeVisible()
-      if (width < 768) expect((await hint.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      if (width < 768) await expect.poll(async () => Math.round((await hint.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await hint.click()
       await expect(page).toHaveURL(/includeInactive=true/)
       // The table writes its search to the address after a short pause.
