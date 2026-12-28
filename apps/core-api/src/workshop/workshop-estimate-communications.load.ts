@@ -11,6 +11,7 @@ import {
   READY_PHONE_AUDIT_ENTITY,
   READY_PHONE_AUDIT_SOURCE,
 } from './workshop-order-ready.constants.js';
+import { loadEstimateConfirmations } from './workshop-estimate-confirmation.load.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
 import {
@@ -188,6 +189,12 @@ export async function loadWorkshopOrderCommunications(
       },
     }),
   ]);
+  const confirmations = await loadEstimateConfirmations(
+    prisma,
+    scope.tenantId,
+    orderId,
+    approvals.map((approval) => approval.id),
+  );
   const actorIds = [
     ...new Set(
       [...phoneAudits, ...rescheduleAudits].flatMap((row) =>
@@ -255,6 +262,7 @@ export async function loadWorkshopOrderCommunications(
       rescheduleEmails,
       rescheduleDecisions,
       approvals,
+      confirmations,
       overrunRecords,
       versionNumbers,
     }),

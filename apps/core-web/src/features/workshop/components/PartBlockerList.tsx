@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   useCancelWorkshopPartRequest,
@@ -8,9 +7,9 @@ import {
 } from '@/api/workshop-part-lines'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { runPartLineAction } from '../run-part-line-action'
 import { partBlockerAction, partBlockerLabel, type PartBlockerLine } from '../part-blockers'
+import { PartPickStep } from './PartPickStep'
 import { ReturnStagedLineDialog } from './ReturnStagedLineDialog'
 
 interface PartBlockerListProps {
@@ -57,11 +56,7 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
                   </Button>
                 )}
                 {action === 'PICK' ? (
-                  <Button asChild variant='outline' className='min-h-11'>
-                    <Link to={APP_ROUTE_PATHS.workshopPickList} onClick={onNavigate}>
-                      {t('partBlockers.pick')}
-                    </Link>
-                  </Button>
+                  <PartPickStep orderId={orderId} onNavigate={onNavigate} />
                 ) : (
                   <Button
                     variant='outline'

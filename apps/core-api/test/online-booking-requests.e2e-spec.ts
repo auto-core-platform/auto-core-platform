@@ -102,7 +102,8 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
         tenant_id: tenantId,
         site_id: siteId,
         appointment_type_id: appointmentTypeId,
-        customer_name: 'Max Muster',
+        // Unique: a same name would be a candidate on accept (AUT-3780).
+        customer_name: `Max Muster ${id.slice(0, 8)}`,
         email,
         email_normalized: email.trim().toLowerCase(),
         plate,
@@ -586,6 +587,37 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     });
     expect(held.bay_id).toBe(rig.id);
     expect(held.bay_id).not.toBe(bayId);
+  });
+
+  it('AUT-3842: WHEN the type requires no bay kind THEN the hold takes a lift before an earlier listed wash bay', async () => {
+    const extra = (name: string, kind: 'LIFT' | 'WASH', sort_order: number) =>
+      prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          name,
+          kind,
+          sort_order,
+        },
+      });
+    const wash = await extra('Wash 3842', 'WASH', 0);
+    const lift = await extra('Lift 3842', 'LIFT', 9);
+    try {
+      const id = await pendingRequest('lift3842@example.com', 'W 603 AA');
+
+      await verify(id, slotAt(16, 10)).expect(200);
+
+      const held = await prisma.workshopBookingRequest.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+      });
+      expect(held.bay_id).toBe(lift.id);
+    } finally {
+      // The hold points at the lift, so both bays are switched off instead of deleted.
+      await prisma.bay.updateMany({
+        where: { tenant_id: tenantId, id: { in: [wash.id, lift.id] } },
+        data: { is_active: false },
+      });
+    }
   });
 
   describe('AUT-3781: accepted requests count through their order', () => {

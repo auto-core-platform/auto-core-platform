@@ -74,6 +74,7 @@ import {
   splitName,
   candidateNames,
   toMatchResponse,
+  vehicleOwnerName,
 } from './online-booking-match.js';
 import {
   toOpenOrder,
@@ -205,19 +206,6 @@ function customerCandidates(
       blockLevel: c.block_level,
     })),
   });
-}
-
-/** Company customers keep their name in company_name and empty first/last names. */
-function vehicleOwnerName(
-  customer: {
-    first_name: string;
-    last_name: string;
-    company_name: string | null;
-  } | null,
-): string | null {
-  if (!customer) return null;
-  const person = `${customer.first_name} ${customer.last_name}`.trim();
-  return customer.company_name?.trim() || person || null;
 }
 
 /** AUT-2330: the conflict names the vehicle and its owner so staff can decide in the dialog. */
@@ -490,6 +478,7 @@ export class OnlineBookingDecisionService {
       items: held.map((row, index) => ({
         customerStatus: statuses[index].customerStatus,
         vehicleStatus: statuses[index].vehicleStatus,
+        plateHolderName: statuses[index].plateHolderName,
         id: row.id,
         customerName: row.customer_name,
         email: row.email,

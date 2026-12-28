@@ -32,6 +32,7 @@ export const ONLINE_BOOKING_RULE_LIMITS = {
   holdTtlHours: { min: 2, max: 72 },
 } as const;
 
+export const MAX_PRIVACY_NOTICE_URL_LENGTH = 500;
 export const MAX_PUBLIC_SLUG_LENGTH = 48;
 export const PUBLIC_SLUG_PATTERN = /^[a-z0-9-]{3,48}$/;
 

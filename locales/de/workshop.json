@@ -1,4 +1,11 @@
 {
+  "noShow": {
+    "menuAria": "Termin von {{orderNumber}} klären",
+    "newAppointment": "Neuer Termin",
+    "arrived": "Doch noch gekommen",
+    "cancel": "Stornieren",
+    "loadFailed": "Auftrag nicht geladen"
+  },
   "orderPriorityBadge": {
     "URGENT": "Dringend",
     "HIGH": "Hoch"
@@ -776,6 +783,7 @@
     "promiseOverdueHours": "Zusage seit {{count}} Std. überschritten",
     "promiseOverdueDays": "Zusage seit {{count}} Tg. überschritten",
     "scheduleStartMissed": "Start verpasst",
+    "noShow": "Nicht erschienen",
     "scheduleWindowAria": "Termin {{window}}",
     "laborHours": "{{hours}} h Vorgabe",
     "warrantyMark": "Garantie",
@@ -840,7 +848,7 @@
     },
     "onlineRequest": {
       "region": "Online-Anfragen",
-      "label": "Online-Anfrage ({{name}})",
+      "label": "Online-Anfrage · {{name}}",
       "open": "Anfrage öffnen"
     },
     "grid": {
@@ -1112,7 +1120,8 @@
         "neededFrom": "Benötigt ab",
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
-        "staging": "Kommissionierung"
+        "staging": "Kommissionierung",
+        "approval": "Freigabe"
       },
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
@@ -1137,6 +1146,10 @@
         "confirmReturnFor": "Zurückgelegt: {{orderNo}}",
         "returned": "Behälter ist wieder frei",
         "returnFailed": "Bestätigen fehlgeschlagen"
+      },
+      "approval": {
+        "waiting": "Wartet auf Freigabe",
+        "declined": "KVA abgelehnt"
       }
     },
     "drawer": {
@@ -1203,7 +1216,9 @@
       "reason": {
         "noStock": "kein Bestand",
         "partialStock": "Bestand reicht nicht"
-      }
+      },
+      "waitingApproval": "KVA noch nicht freigegeben.",
+      "declined": "KVA abgelehnt: nicht kommissionieren."
     },
     "requests": {
       "title": "Teileanforderungen",
@@ -2124,7 +2139,9 @@
       "noTargets": "Kein freier Platz",
       "done": "Auftrag verschoben",
       "failed": "Verschieben fehlgeschlagen",
-      "occupied": "Arbeitsplatz zu dieser Zeit belegt"
+      "occupied": "Arbeitsplatz zu dieser Zeit belegt",
+      "laterTarget": "{{target}} · erst ab {{time}} Uhr",
+      "heldOnline": "Arbeitsplatz von {{range}} Uhr online reserviert"
     },
     "switchAndPlan": {
       "title": "Zu {{site}} wechseln und planen?",
@@ -2386,6 +2403,14 @@
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
       }
     },
+    "blocked": {
+      "channel": "Kanal wählen",
+      "reaction": "Reaktion wählen",
+      "amount": "Betrag prüfen",
+      "counter": "Name und Bestätigung ergänzen",
+      "noteMissing": "Notiz ergänzen (mind. 3 Zeichen)",
+      "noteTooLong": "Notiz: höchstens 500 Zeichen"
+    },
     "record": {
       "title": "Bestätigung erfassen · Version {{version}} · {{total}}",
       "decision": "Entscheidung",
@@ -2394,6 +2419,7 @@
       "channel": "Kanal",
       "channelPlaceholder": "Kanal wählen",
       "amount": "Betrag brutto (EUR)",
+      "amountExpected": "Gesendet wurden {{total}}.",
       "reaction": "Reaktion des Kunden (optional)",
       "reactionPlaceholder": "Keine Angabe",
       "decidedAt": "Zeitpunkt der Entscheidung (optional)",
@@ -2418,6 +2444,7 @@
       "reactionPlaceholder": "Reaktion wählen",
       "amount": "Betrag brutto (EUR)",
       "amountHint": "Muss dem aktuellen Auftragsbetrag entsprechen.",
+      "amountExpected": "Aktuell sind es {{total}}.",
       "note": "Notiz (Pflicht)",
       "notePlaceholder": "Was dem Kunden mitgeteilt wurde und wie er reagiert hat",
       "cancel": "Abbrechen",
@@ -2440,6 +2467,14 @@
     "reResolveShort": "Erneut auflösen"
   },
   "communicationTimeline": {
+    "confirmationEmail": {
+      "QUEUED": "Die Bestätigung zu {{dative}} wird per E-Mail versendet",
+      "SENT": "Die Bestätigung zu {{dative}} wurde per E-Mail gesendet",
+      "FAILED": "Die Bestätigung zu {{dative}} konnte nicht gesendet werden",
+      "SUPPRESSED": "Die Bestätigung zu {{dative}} wurde nicht gesendet",
+      "default": "Bestätigung zu {{dative}} per E-Mail"
+    },
+    "confirmationSkipped": "Keine Bestätigungs-Mail zu {{dative}}: keine bestätigte E-Mail-Adresse",
     "title": "Kommunikation mit dem Kunden",
     "loading": "Kommunikation wird geladen …",
     "loadErrorTitle": "Kommunikation konnte nicht geladen werden.",
@@ -3806,6 +3841,11 @@
     }
   },
   "publicEstimateApproval": {
+    "nextStep": "Wir melden uns wegen des Termins.",
+    "approvedAmount": "Betrag: {{amount}}",
+    "call": "Anrufen: {{phone}}",
+    "savePdf": "PDF speichern",
+    "pdfFailed": "PDF derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "lineFixedPrice": "Festpreis",
     "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
@@ -4111,7 +4151,8 @@
       "controller": "Verantwortlich: {{name}}{{address}}.",
       "purpose": "Zweck: Terminanfrage bearbeiten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.",
       "retention": "Wir speichern Ihre Anfrage nur so lange wie nötig. Bestätigen Sie die Anfrage nicht, löschen wir sie {{unverifiedDays}} Tage nach Ablauf. Sonst entfernen wir Ihre Daten aus der Anfrage {{decidedDays}} Tage nach der Entscheidung. Wird daraus ein Auftrag, gelten dafür die Fristen des Auftrags.",
-      "noMarketing": "Kein Marketing."
+      "noMarketing": "Kein Marketing.",
+      "link": "Datenschutzerklärung"
     },
     "validation": {
       "type": "Bitte Terminart wählen.",
@@ -4195,7 +4236,7 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
-    "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "candidatesHint": "Gleiche Telefonnummer, gleicher Name oder Halter:",
     "savePhone": "Neue Nummer beim Kunden speichern",
     "newCustomerCompany": "Neukunde ist eine Firma",
     "candidateBlocked": "Gesperrt",
@@ -4267,6 +4308,7 @@
     "vehicleSearchPlaceholder": "Kennzeichen, Marke, Modell",
     "searchLoading": "Lädt …",
     "searchEmpty": "Keine Treffer",
+    "plateHolder": "Halter von {{plate}}: {{owner}}",
     "ownerOther": "Anderer Halter",
     "ownerConflict": "{{plate}} gehört {{owner}}.",
     "ownerConflictUnknown": "{{plate}} gehört einem anderen Kunden.",

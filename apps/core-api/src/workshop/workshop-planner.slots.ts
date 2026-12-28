@@ -1,4 +1,8 @@
-import type { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
+import type {
+  BayKind,
+  WorkshopHoliday,
+  WorkshopOpeningHour,
+} from '@prisma/client';
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
 import { floorOccupancy } from './workshop-floor-occupancy.js';
 import { effectiveHours } from './workshop-planner.hours.js';
@@ -29,7 +33,8 @@ export type FindWorkshopSlotsInput = {
   slotMinutes: number;
   range: PlannerRange;
   durationMinutes: number;
-  bays: { id: string; sort_order: number }[];
+  /** In the settings order (`sort_order`, then name), which decides between bays of the same rank. */
+  bays: { id: string; kind: BayKind; sort_order: number }[];
   holidays: WorkshopHoliday[];
   openingHours: WorkshopOpeningHour[];
   orders: PlannerBookableOrder[];
@@ -41,6 +46,14 @@ export type FindWorkshopSlotsInput = {
    */
   mechanicFreeMinutes?: ReadonlyMap<string, number>;
   now: Date;
+};
+
+/** At the same start a lift is offered first; the alignment rig and the wash bay come last (AUT-3842). */
+const BAY_KIND_RANK: Record<BayKind, number> = {
+  LIFT: 0,
+  OTHER: 1,
+  ALIGNMENT: 2,
+  WASH: 2,
 };
 
 /** Half-open overlap: touching endpoints do not overlap. */
@@ -175,7 +188,8 @@ function staffedDates(input: FindWorkshopSlotsInput): string[] {
 
 /**
  * Lists free bay windows of at least `durationMinutes` of work inside site opening hours (the break is not work),
- * aligned to `slotMinutes`, using the same occupancy rules as the planner grid.
+ * aligned to `slotMinutes`, using the same occupancy rules as the planner grid. Slots are sorted by start; at the
+ * same start the preferred bay comes first.
  */
 export function findWorkshopSlots(
   input: FindWorkshopSlotsInput,
@@ -214,7 +228,9 @@ export function findWorkshopSlots(
   const slots: WorkshopSlotCandidate[] = [];
 
   const sortedBays = [...input.bays].sort(
-    (a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id),
+    (a, b) =>
+      BAY_KIND_RANK[a.kind] - BAY_KIND_RANK[b.kind] ||
+      a.sort_order - b.sort_order,
   );
 
   for (const bay of sortedBays) {
@@ -257,10 +273,7 @@ export function findWorkshopSlots(
     }
   }
 
-  slots.sort(
-    (a, b) =>
-      a.startAt.getTime() - b.startAt.getTime() ||
-      a.bayId.localeCompare(b.bayId),
-  );
+  // Stable: slots with the same start keep the bay preference order.
+  slots.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   return slots;
 }

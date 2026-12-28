@@ -382,6 +382,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
         'handed_over_at',
         'id',
         'phone_consent_allowed',
+        'phone_contact',
         'presumption_ends_on',
         'sale_number',
         'site',

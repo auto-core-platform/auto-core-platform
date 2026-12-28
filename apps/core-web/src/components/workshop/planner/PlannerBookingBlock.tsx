@@ -21,6 +21,8 @@ import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
+import { isNoShow } from '@/features/workshop/no-show/no-show'
+import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { isPlannerDragReschedulable } from '@/features/workshop/planner/planner-drag-reschedule'
 import { awayDayKey } from '@/features/workshop/planner/planner-away'
 import { bookingDayPart } from '@/features/workshop/planner/planner-multiday'
@@ -46,8 +48,9 @@ interface PlannerBookingBlockProps {
 }
 
 /** Week cards: two letters next to the dot so the status is readable without colour (AUT-2086). */
-function StatusAbbreviation({ status }: { status: string }) {
-  const label = useStatusLabel(status)
+function StatusAbbreviation({ status, label: override }: { status: string; label?: string }) {
+  const statusLabel = useStatusLabel(status)
+  const label = override ?? statusLabel
   return (
     <span aria-hidden="true" data-testid="planner-status-abbr" className="ml-auto text-xs font-semibold leading-none">
       {label.slice(0, 2)}
@@ -64,10 +67,14 @@ function BookingStatus({
   compact: boolean
   showMenu: boolean
 }) {
+  const { t } = useTranslation('workshop')
+  const noShow = isNoShow(booking, useNowMinute())
+  const status = noShow ? 'NO_SHOW' : booking.status
+  const label = noShow ? t('orderCard.noShow') : undefined
   return (
     <div className="flex items-center justify-between gap-1">
-      {compact && <StatusAbbreviation status={booking.status} />}
-      <StatusBadge status={booking.status} compact={compact} className={compact ? undefined : 'px-1.5'} />
+      {compact && <StatusAbbreviation status={status} label={label} />}
+      <StatusBadge status={status} label={label} compact={compact} className={compact ? undefined : 'px-1.5'} />
       {showMenu && !compact && (
         // Day cards: bottom-right corner, away from the card centre (a touch tap there must still open the order).
         <div className="absolute right-3 bottom-3">

@@ -208,6 +208,11 @@
       scroll-padding-bottom: 6rem;
     }
   }
+
+  /* The supplier file's save bar (and the phone navigation below it) cover the bottom edge (AUT-3710). */
+  html:has([data-vendor-save-bar]) {
+    scroll-padding-bottom: calc(var(--sticky-bottom-chrome-h) + var(--phone-nav-h) + 1rem);
+  }
 }
 
 @layer utilities {
