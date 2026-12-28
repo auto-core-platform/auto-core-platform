@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockVendor } from './utils/mock-factories'
+import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { pageOverflow } from './utils/phone-layout'
@@ -61,7 +61,13 @@ async function mockVendor(page: Page, opts: { empty?: boolean; failInvoices?: bo
       : openOnly
         ? [bill(2)]
         : [bill(2), bill(3, { status: 'PAID', open_amount: '0.00', is_overdue: false, due_date: day(-60) })]
-    return route.fulfill(json({ data: rows, meta: { total: rows.length, page: Number(url.searchParams.get('page') ?? 1), pageSize: 10, pageCount: opts.pages ?? 1 } }))
+    return route.fulfill(
+      json({
+        data: rows,
+        meta: { total: rows.length, page: Number(url.searchParams.get('page') ?? 1), pageSize: 10, pageCount: opts.pages ?? 1 },
+        total_amount_sum: (rows.length * 763.2).toFixed(2),
+      }),
+    )
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) =>
     route.fulfill(json({ ...vendor, purchase_orders: [], purchase_invoices: [] })),
@@ -73,24 +79,116 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
 
-/** The invoices panel only, scrolled clear of the bottom navigation; narrow screens also get a capture of the right columns. */
-async function shotPanel(page: Page, testInfo: TestInfo, name: string, rightColumns = false) {
+/** The invoices panel only, scrolled clear of the bottom navigation. */
+async function shotPanel(page: Page, testInfo: TestInfo, name: string) {
   const panel = page.getByRole('tabpanel')
   await panel.evaluate((el) => el.scrollIntoView({ block: 'start' }))
   await testInfo.attach(name, { body: await panel.screenshot(), contentType: 'image/png' })
-  if (!rightColumns) return
-  await panel.locator('table').evaluate((table) => {
-    let node: HTMLElement | null = table.parentElement
-    while (node && node.scrollWidth <= node.clientWidth) node = node.parentElement
-    if (node) node.scrollLeft = node.scrollWidth
-  })
-  await testInfo.attach(`${name}-right-columns`, { body: await panel.screenshot(), contentType: 'image/png' })
 }
 
 async function openInvoices(page: Page) {
   await page.goto(`/vendors/${VENDOR_ID}`)
   await page.getByRole('tab', { name: 'Rechnungen', exact: true }).click()
 }
+
+/** AUT-3728: 600 bills, answered like the API does (number search, period, pages of 10, sum over all matches). */
+async function mockSixHundredBills(page: Page) {
+  const bills = Array.from({ length: 600 }, (_, index) => {
+    const n = index + 1
+    return bill(n, {
+      invoice_number: `ER-${String(n).padStart(5, '0')}`,
+      vendor_invoice_number: `RE-${4000 + n}`,
+      invoice_date: day(-n),
+      due_date: day(14 - n),
+      total_amount: '100.00',
+      open_amount: '100.00',
+      is_overdue: n > 14,
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/invoices`), (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const [search, from, to] = ['search', 'from', 'to'].map((key) => query.get(key) ?? '')
+    const current = Number(query.get('page') ?? 1)
+    const matches = bills.filter(
+      (row) =>
+        String(row.vendor_invoice_number).includes(search) &&
+        (!from || row.invoice_date.slice(0, 10) >= from) &&
+        (!to || row.invoice_date.slice(0, 10) <= to),
+    )
+    return route.fulfill(
+      json({
+        data: matches.slice((current - 1) * 10, current * 10),
+        meta: { total: matches.length, page: current, pageSize: 10, pageCount: Math.ceil(matches.length / 10) },
+        total_amount_sum: (matches.length * 100).toFixed(2),
+      }),
+    )
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/bill-11'), (route) =>
+    route.fulfill(
+      json({
+        ...createMockPurchaseBill({ id: 'bill-11', vendor_invoice_number: 'RE-4011', status: 'POSTED', total_amount: '100.00' }),
+        paid_amount: '0.00',
+        open_amount: '100.00',
+        payments: [],
+      }),
+    ),
+  )
+}
+
+/** `TT.MM.JJJJ` of a `YYYY-MM-DD...` stamp, as the date fields show and take it. */
+const germanDay = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.')
+
+test.describe('Vendor bills with 600 entries (AUT-3728)', () => {
+  for (const width of [375, 1280]) {
+    test(`WHEN page, search and period are set THEN Back and reload restore them (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectFlowErrors(page)
+      await mockVendor(page)
+      await mockSixHundredBills(page)
+      await openInvoices(page)
+
+      await expect(page.getByText('Seite 1 von 60')).toBeVisible()
+      await expect(page.getByTestId('vendor-invoices-sum')).toContainText('60.000,00')
+      await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+      await expect(page.getByText('Seite 2 von 60')).toBeVisible()
+      await page.getByRole('link', { name: 'Eingangsrechnung ER-00011 öffnen' }).click()
+      await expect(page).toHaveURL(/\/purchase-bills\/bill-11/)
+      await page.goBack()
+      await expect(page.getByRole('tab', { name: 'Rechnungen', exact: true })).toHaveAttribute('data-state', 'active')
+      await expect(page.getByText('Seite 2 von 60')).toBeVisible()
+
+      // RE-4500 lies far behind page 1: the search covers every page.
+      const search = page.getByRole('searchbox', { name: 'Rechnungsnummer' })
+      await search.fill('RE-4500')
+      await expect(page.getByRole('link', { name: 'Eingangsrechnung ER-00500 öffnen' })).toBeVisible()
+      await expect(page.getByTestId('vendor-invoices-sum')).toContainText('100,00')
+      await search.fill('')
+      await page.getByRole('textbox', { name: 'Von' }).fill(germanDay(day(-30)))
+      await page.getByRole('textbox', { name: 'Bis' }).fill(germanDay(day(-1)))
+      await expect(page.getByText('Seite 1 von 3')).toBeVisible()
+      await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+      await expect(page.getByText('Seite 2 von 3')).toBeVisible()
+
+      await page.reload()
+      await expect(page.getByText('Seite 2 von 3')).toBeVisible()
+      await expect(page.getByRole('textbox', { name: 'Von' })).toHaveValue(germanDay(day(-30)))
+      await expect(page.getByTestId('vendor-invoices-sum')).toContainText('3.000,00')
+      await expect(page.getByRole('link', { name: 'Alle in Eingangsrechnungen öffnen' })).toHaveAttribute(
+        'href',
+        `/purchase-bills?filter_vendorId=${VENDOR_ID}`,
+      )
+
+      // Number, due date and amount are reachable without sideways scrolling.
+      const table = page.getByRole('tabpanel').locator('table')
+      if (width < 600) {
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+        expect(await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(0)
+      }
+      await shotPanel(page, testInfo, `vendor-bills-600-filtered-de-${width}`)
+      expect(errors).toEqual([])
+    })
+  }
+})
 
 test.describe('Vendor payables (AUT-1841)', () => {
   for (const width of [375, 1280]) {
@@ -103,17 +201,18 @@ test.describe('Vendor payables (AUT-1841)', () => {
       await expect(page.getByTestId('vendor-payables-open')).toContainText('763,20')
       await expect(page.getByTestId('vendor-payables-overdue')).toContainText('davon überfällig')
       await expect(page.getByRole('columnheader', { name: 'Fällig am' })).toBeVisible()
-      await expect(page.getByRole('columnheader', { name: 'Offen' })).toBeVisible()
+      // A phone shows number, due date and amount only; the desktop keeps the open column.
+      await expect(page.getByRole('columnheader', { name: 'Offen' })).toHaveCount(width < 600 ? 0 : 1)
       await expect(page.getByRole('row')).toHaveCount(3)
       await expect(page.getByText('Überfällig', { exact: true })).toBeVisible()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await shot(page, testInfo, `vendor-payables-balance-de-${width}`)
-      await shotPanel(page, testInfo, `vendor-payables-history-de-${width}`, width < 600)
+      await shotPanel(page, testInfo, `vendor-payables-history-de-${width}`)
 
       await page.getByRole('button', { name: 'Nur offene' }).click()
       await expect(page.getByRole('row')).toHaveCount(2)
       expect(mocked.invoiceUrls.at(-1)).toContain('openOnly=true')
-      await shotPanel(page, testInfo, `vendor-payables-open-only-de-${width}`, width < 600)
+      await shotPanel(page, testInfo, `vendor-payables-open-only-de-${width}`)
       expect(errors).toEqual([])
     })
   }

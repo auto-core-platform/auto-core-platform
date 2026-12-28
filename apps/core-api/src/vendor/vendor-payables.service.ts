@@ -9,6 +9,10 @@ import {
   openAmount,
 } from '../purchase/purchase-invoice-payment.helpers.js';
 import { remainingCredit } from '../purchase/vendor-credit-note.helpers.js';
+import {
+  vendorInvoiceFilterWhere,
+  type VendorInvoiceFilters,
+} from './vendor-invoice-filters.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -197,10 +201,17 @@ export class VendorPayablesService {
     );
   }
 
-  /** Paged bill history of one supplier; `openOnly` keeps the posted bills with an open amount. */
+  /**
+   * Paged bill history of one supplier; `openOnly` keeps the posted bills with an open amount. The sum covers
+   * every page of the filtered bills that are booked (no drafts, no cancelled ones; a counter-entry nets out).
+   */
   async listInvoices(
     vendorId: string,
-    query: { page?: number; pageSize?: number; openOnly?: boolean },
+    query: VendorInvoiceFilters & {
+      page?: number;
+      pageSize?: number;
+      openOnly?: boolean;
+    },
     now = new Date(),
   ) {
     const tenantId = await this.tenantIdOfVendor(vendorId);
@@ -213,8 +224,9 @@ export class VendorPayablesService {
       tenant_id: tenantId,
       vendor_id: vendorId,
       ...(query.openOnly ? { status: 'POSTED', ...NOT_REVERSED_WHERE } : {}),
+      ...vendorInvoiceFilterWhere(query),
     };
-    const [rows, total] = await Promise.all([
+    const [rows, total, booked] = await Promise.all([
       this.prisma.purchaseInvoice.findMany({
         where,
         orderBy: [{ due_date: query.openOnly ? 'asc' : 'desc' }, { id: 'asc' }],
@@ -238,6 +250,10 @@ export class VendorPayablesService {
         },
       }),
       this.prisma.purchaseInvoice.count({ where }),
+      this.prisma.purchaseInvoice.aggregate({
+        where: { AND: [where, { status: { in: ['POSTED', 'PAID'] } }] },
+        _sum: { total_amount: true },
+      }),
     ]);
     return {
       data: rows.map((row) => {
@@ -257,6 +273,7 @@ export class VendorPayablesService {
         };
       }),
       meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
+      total_amount_sum: new Decimal(booked._sum.total_amount ?? 0).toFixed(2),
     };
   }
 }
