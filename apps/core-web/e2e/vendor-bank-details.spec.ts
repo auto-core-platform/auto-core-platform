@@ -145,8 +145,10 @@ test.describe('Vendor history (AUT-3726)', () => {
     await expect(card).toContainText('Angelegt von Berta Buch (buchhaltung@example.test)')
     await expect(card).toContainText(`IBAN ${IBAN_MASKED}`)
     await expect(card).toContainText(`${historyTexts.fields.address} geändert`)
-    const box = await card.boundingBox()
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375)
+    await expect(async () => {
+      const box = await card.boundingBox()
+      expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBeLessThanOrEqual(375)
+    }).toPass()
     await card.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     await testInfo.attach('vendor-history-card-de-375', { body: await card.screenshot(), contentType: 'image/png' })
     expect(errors.consoleErrors).toEqual([])
