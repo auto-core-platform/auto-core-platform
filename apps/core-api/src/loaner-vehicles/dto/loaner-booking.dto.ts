@@ -1,5 +1,8 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -10,6 +13,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -19,6 +23,11 @@ import {
   LoanerVehicleStatus,
 } from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
+import {
+  LoanerDriverResponseDto,
+  LoanerHandOverDriverDto,
+} from './loaner-driver.dto.js';
+import { MAX_LOANER_DRIVERS } from '../loaner.constants.js';
 import {
   MAX_LOANER_FEE_CENTS,
   MAX_LOANER_ODOMETER_KM,
@@ -151,6 +160,29 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @IsOptional()
   @IsString()
   damageNotesOut?: string;
+
+  @ApiProperty({
+    type: () => [LoanerHandOverDriverDto],
+    description: 'The first entry takes the car, further ones may drive it.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LOANER_DRIVERS)
+  @ValidateNested({ each: true })
+  @Type(() => LoanerHandOverDriverDto)
+  drivers!: LoanerHandOverDriverDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  abroadAllowed?: boolean;
+
+  @ApiPropertyOptional({ maxLength: 200 })
+  @IsOptional()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  @MaxLength(200)
+  abroadCountries?: string;
 }
 
 export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
@@ -551,6 +583,18 @@ export class LoanerBookingResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   notes?: string | null;
+
+  @ApiPropertyOptional()
+  abroadAllowed?: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  abroadCountries?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => [LoanerDriverResponseDto],
+    description: 'Only on the detail, with loaner.booking.update.',
+  })
+  drivers?: LoanerDriverResponseDto[];
 
   @ApiProperty()
   createdAt!: Date;

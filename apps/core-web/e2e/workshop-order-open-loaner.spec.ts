@@ -184,6 +184,7 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
       await page.getByLabel('Kilometerstand').fill('15000')
       await page.getByRole('radio', { name: '¼' }).click()
       await page.getByLabel('Führerschein geprüft').check()
+      await page.getByLabel('Ohne Ablaufdatum').check()
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
       await expect(page.getByRole('dialog')).toBeHidden()
       await expect(fact).not.toContainText('Reserviert')
@@ -220,6 +221,7 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
       await trigger.click()
       await fillReturn(page)
       if (handover) await page.getByLabel('Führerschein geprüft').check()
+      if (handover) await page.getByLabel('Ohne Ablaufdatum').check()
       await page.getByRole('button', { name: 'Dach' }).click()
       await page.getByLabel('Beschreibung').fill('Delle')
 

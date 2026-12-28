@@ -1,4 +1,7 @@
-import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import {
+  callerHoldsPermission,
+  canReadCustomerData,
+} from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import {
   buildLoanerBookingListWhere,
@@ -50,6 +53,10 @@ import {
 import { getLoanerNow } from './loaner-clock.js';
 import { findOrCreateStorageFeeTask } from '../tyre-storage/tyre-storage-fee.helpers.js';
 import { fleetListHolderFilter } from './loaner-fleet-holder.js';
+import {
+  buildLoanerDriverRows,
+  loanerAbroadColumns,
+} from './loaner-drivers.js';
 import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   findLoanerDamagePhoto,
@@ -174,10 +181,14 @@ function bookingListInclude(canReadCustomer: boolean) {
   };
 }
 
-function bookingDetailInclude(canReadCustomer: boolean) {
+function bookingDetailInclude(
+  canReadCustomer: boolean,
+  canReadDrivers: boolean,
+) {
   const detail = LOANER_BOOKING_DETAIL_INCLUDE;
   return {
     ...detail,
+    drivers: canReadDrivers ? { orderBy: { position: 'asc' as const } } : false,
     customer: {
       select: {
         ...detail.customer.select,
@@ -545,13 +556,21 @@ export class LoanerVehiclesService {
       this.siteContext.getSiteId(),
     ]);
     const canReadCustomer = await this.canReadCustomer();
+    // Licence data is only for who may edit loaner bookings (AUT-3990).
+    const canReadDrivers =
+      canReadCustomer &&
+      (await callerHoldsPermission(
+        this.tenantContext,
+        this.permissionResolver,
+        'loaner.booking.update',
+      ));
     const row = await this.findBookingOrThrow(
       tenantId,
       siteId,
       id,
-      bookingDetailInclude(canReadCustomer),
+      bookingDetailInclude(canReadCustomer, canReadDrivers),
     );
-    return mapLoanerBooking(row, canReadCustomer);
+    return mapLoanerBooking(row, canReadCustomer, canReadDrivers);
   }
 
   async getBookingDamages(id: string) {
@@ -1009,6 +1028,8 @@ export class LoanerVehiclesService {
     const now = getLoanerNow();
     const handedOverAt = resolveLoanerActualTime(dto.handedOverAt, now);
     assertLoanerTimeReason(handedOverAt, now, dto.timeReason);
+    const drivers = buildLoanerDriverRows(dto.drivers, handedOverAt);
+    const abroad = loanerAbroadColumns(dto);
     const enteredById = await this.resolveActorUserId(tenantId);
     const early = isEarlyLoanerHandover(existing.planned_from, now);
     if (early && !dto.confirmEarlyHandover) {
@@ -1060,6 +1081,7 @@ export class LoanerVehiclesService {
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,
             licence_checked_by_id: licenceCheckedById,
+            ...abroad,
             damage_notes_out: dto.damageNotesOut ?? null,
           },
         });
@@ -1080,6 +1102,14 @@ export class LoanerVehiclesService {
           }
           throw loanerInvalidHandoverStateException();
         }
+
+        await tx.loanerBookingDriver.createMany({
+          data: drivers.map((driver) => ({
+            ...driver,
+            tenant_id: tenantId,
+            booking_id: id,
+          })),
+        });
 
         const booking = await tx.loanerBooking.findFirstOrThrow({
           where: { tenant_id: tenantId, id },

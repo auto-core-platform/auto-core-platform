@@ -4229,6 +4229,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_ABROAD_COUNTRIES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_ALREADY_RETURNED": {
       "public": true,
       "params": []
@@ -4256,6 +4260,10 @@
       "params": []
     },
     "LOANER_DAILY_RATE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_DRIVER_DETAILS_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -4294,6 +4302,16 @@
       "params": []
     },
     "LOANER_INVALID_HANDOVER_STATE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_LICENCE_EXPIRED": {
+      "public": true,
+      "params": [
+        "validUntil"
+      ]
+    },
+    "LOANER_LICENCE_VALIDITY_REQUIRED": {
       "public": true,
       "params": []
     },

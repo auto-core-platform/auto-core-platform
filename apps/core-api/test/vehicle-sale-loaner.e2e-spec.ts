@@ -55,6 +55,7 @@ describe('Vehicle sale of a loaner car (e2e)', () => {
       odometerOut: 100,
       fuelOut: 50,
       driverLicenceChecked: true,
+      drivers: [{ isCustomer: true, licenceNoExpiry: true }],
     });
 
   async function draftSale(vehicleId: string) {

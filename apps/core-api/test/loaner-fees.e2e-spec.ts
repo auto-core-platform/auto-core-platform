@@ -148,7 +148,12 @@ describe('Open loaner cost (e2e)', () => {
       'post',
       `/api/workshop/loaner-bookings/${booking.body.id}/hand-over`,
     )
-      .send({ odometerOut: 1000, fuelOut: 80, driverLicenceChecked: true })
+      .send({
+        odometerOut: 1000,
+        fuelOut: 80,
+        driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+      })
       .expect(201);
     return booking.body.id as string;
   }

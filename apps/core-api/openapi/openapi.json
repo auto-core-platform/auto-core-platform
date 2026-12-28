@@ -92321,6 +92321,57 @@
           "recordedAt"
         ]
       },
+      "LoanerDriverResponseDto": {
+        "type": "object",
+        "properties": {
+          "isCustomer": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCountry": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceClass": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "licenceNoExpiry": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isCustomer",
+          "name",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "addressCountry",
+          "licenceClass",
+          "licenceValidUntil",
+          "licenceNoExpiry"
+        ]
+      },
       "LoanerFeeCorrectionDto": {
         "type": "object",
         "properties": {
@@ -92626,6 +92677,20 @@
             "type": "string",
             "nullable": true
           },
+          "abroadAllowed": {
+            "type": "boolean"
+          },
+          "abroadCountries": {
+            "type": "string",
+            "nullable": true
+          },
+          "drivers": {
+            "description": "Only on the detail, with loaner.booking.update.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDriverResponseDto"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -92913,6 +92978,47 @@
           "note"
         ]
       },
+      "LoanerHandOverDriverDto": {
+        "type": "object",
+        "properties": {
+          "isCustomer": {
+            "type": "boolean",
+            "description": "The booking customer takes the car; only allowed for the first entry, name and address are then known."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "addressStreet": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "addressZip": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "addressCity": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "addressCountry": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "licenceClass": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "licenceValidUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "licenceNoExpiry": {
+            "type": "boolean",
+            "description": "Old licences without an expiry date."
+          }
+        }
+      },
       "HandOverLoanerBookingDto": {
         "type": "object",
         "properties": {
@@ -92961,12 +93067,27 @@
           },
           "damageNotesOut": {
             "type": "string"
+          },
+          "drivers": {
+            "description": "The first entry takes the car, further ones may drive it.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerHandOverDriverDto"
+            }
+          },
+          "abroadAllowed": {
+            "type": "boolean"
+          },
+          "abroadCountries": {
+            "type": "string",
+            "maxLength": 200
           }
         },
         "required": [
           "odometerOut",
           "fuelOut",
-          "driverLicenceChecked"
+          "driverLicenceChecked",
+          "drivers"
         ]
       },
       "LoanerReturnCostPreviewDto": {

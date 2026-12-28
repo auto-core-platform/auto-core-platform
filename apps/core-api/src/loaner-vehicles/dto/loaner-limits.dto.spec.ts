@@ -19,6 +19,7 @@ const HANDOVER_BASE: Body = {
   odometerOut: 100,
   fuelOut: 50,
   driverLicenceChecked: true,
+  drivers: [{ isCustomer: true, licenceNoExpiry: true }],
 };
 
 async function run(cls: Ctor, body: Body): Promise<BadRequestException | null> {
