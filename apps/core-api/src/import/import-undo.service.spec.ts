@@ -1640,7 +1640,12 @@ describe('ImportUndoService', () => {
         last_cost: 25,
       };
       expect(vendorArticle.updateMany.mock.calls).toEqual([
-        [{ where: { ...where, vendor_article_no: 'KNOWN' }, data: before }],
+        [
+          {
+            where: { ...where, vendor_article_no: 'KNOWN' },
+            data: { ...before, last_cost_at: null },
+          },
+        ],
       ]);
       expect(vendorArticle.deleteMany.mock.calls).toEqual([
         [{ where: { ...where, vendor_article_no: 'NEW' } }],
@@ -1668,7 +1673,7 @@ describe('ImportUndoService', () => {
           catalog_item_id: 'item-1',
           last_cost: { in: [25] },
         },
-        data: { last_cost: null, last_rrp: null },
+        data: { last_cost: null, last_rrp: null, last_cost_at: null },
       });
     });
 

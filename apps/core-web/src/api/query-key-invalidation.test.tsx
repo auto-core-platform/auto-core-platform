@@ -3,6 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { inventoryKeys } from './inventory'
+import { useCreateDirectReceipt } from './direct-receipt'
+import { purchasePartCostKeys } from './purchase-part-costs'
+import { useVendorArticleMutations } from './vendor-articles'
+import { vendorKeys } from './vendor-keys'
 import { useCreateDraftInvoice, useIssueInvoice, useUpdateInvoiceDiscount } from './invoices'
 import { useReceiveGoods } from './purchase-orders'
 import { purchaseInvoiceKeys } from './usePurchaseInvoices'
@@ -224,6 +228,9 @@ describe('query-key factory invalidation', () => {
       data: { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } },
     },
     { name: 'unbilled receipts', key: purchaseInvoiceKeys.unbilled('vendor-1'), data: [] },
+    { name: 'supplier articles', key: vendorKeys.articles('vendor-1'), data: [] },
+    { name: 'order line supplier hints', key: [...vendorKeys.articles('vendor-1'), 'part-1'], data: [] },
+    { name: 'part costs', key: purchasePartCostKeys.list('order', 'part-1'), data: [] },
   ])('refreshes $name after receiving PO goods', async ({ key, data }) => {
     const queryClient = createQueryClient()
     queryClient.setQueryData(key, data)
@@ -235,6 +242,43 @@ describe('query-key factory invalidation', () => {
       orderId: 'po-1',
       items: [{ itemId: 'item-1', quantity: 2 }],
     })
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+    })
+  })
+
+  const priceCaches = [
+    { name: 'supplier articles', key: vendorKeys.articles('vendor-1'), data: [] },
+    { name: 'inventory lists', key: inventoryKeys.list({ page: 1 }), data: { data: [] } },
+    { name: 'part costs', key: purchasePartCostKeys.list('order', 'part-1'), data: [] },
+  ]
+
+  it.each(priceCaches)('refreshes $name after a direct receipt', async ({ key, data }) => {
+    const queryClient = createQueryClient()
+    queryClient.setQueryData(key, data)
+    mocks.fetchWithAuth.mockResolvedValue(jsonOk({ orders: [] }))
+
+    const { result } = renderHook(() => useCreateDirectReceipt(), { wrapper: createWrapper(queryClient) })
+
+    await result.current.mutateAsync({
+      payload: { vendorId: 'vendor-1', deliveryNoteNumber: 'LS-1', receivedOn: '2020-03-04', lines: [] },
+      idempotencyKey: 'key-1',
+    })
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+    })
+  })
+
+  it.each(priceCaches)('refreshes $name after a supplier article is changed by hand', async ({ key, data }) => {
+    const queryClient = createQueryClient()
+    queryClient.setQueryData(key, data)
+    mocks.fetchWithAuth.mockResolvedValue(jsonOk({}))
+
+    const { result } = renderHook(() => useVendorArticleMutations('vendor-1'), { wrapper: createWrapper(queryClient) })
+
+    await result.current.update.mutateAsync({ id: 'link-1', body: { lastCost: 12.5 } })
 
     await waitFor(() => {
       expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)

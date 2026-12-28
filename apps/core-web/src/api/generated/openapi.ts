@@ -2730,7 +2730,7 @@ export interface paths {
         };
         get: operations["VendorController_getArticles"];
         put?: never;
-        post?: never;
+        post: operations["VendorArticleController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2768,6 +2768,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{id}/articles/{articleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["VendorArticleController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["VendorArticleController_update"];
         trace?: never;
     };
     "/api/sales/invoices": {
@@ -6090,6 +6106,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["WorkshopController_assignBoard"];
+        trace?: never;
+    };
+    "/api/workshop/board/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getReassignPreview"];
+        put?: never;
+        post: operations["WorkshopController_reassignBoard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/workshop/orders": {
@@ -20883,6 +20915,8 @@ export interface components {
             vendor_article_no: string;
             /** @example 45.5 */
             last_cost?: number | null;
+            /** Format: date-time */
+            last_cost_at?: string | null;
             /** @example 89.9 */
             last_rrp?: number | null;
             catalog_item?: components["schemas"]["VendorArticleCatalogItemDto"];
@@ -20947,6 +20981,16 @@ export interface components {
             occurredAt: string;
             changes: components["schemas"]["VendorHistoryChangeResponseDto"][];
             confirmation: components["schemas"]["VendorBankConfirmationResponseDto"] | null;
+        };
+        CreateVendorArticleDto: {
+            vendorArticleNo?: string;
+            lastCost?: number | null;
+            /** Format: uuid */
+            catalogItemId: string;
+        };
+        UpdateVendorArticleDto: {
+            vendorArticleNo?: string;
+            lastCost?: number | null;
         };
         /**
          * @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.
@@ -24917,6 +24961,11 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /**
+             * @description Set on a line that is billed at a gross price (loaner fee); totals must add up this price.
+             * @example 35.00
+             */
+            gross_unit_price?: string | null;
             /** @description The net value of the line is under the cost of the part. The cost itself needs stock.cost.read. */
             below_cost?: boolean;
             replaces_item_no?: string | null;
@@ -26584,6 +26633,48 @@ export interface components {
             expectedMechanicId?: string | null;
             /** @description Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
             expectedBayId?: string | null;
+        };
+        ReassignPreviewOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            plate: string | null;
+            /** Format: date-time */
+            scheduledStartAt: string | null;
+            /** @description Open hours that move with the order */
+            hours: number;
+            /** @description Labor time is running; moving the order ends it */
+            runningTime: boolean;
+            suggestedMechanicId: string | null;
+        };
+        ReassignPreviewCandidateDto: {
+            id: string;
+            name: string;
+            /** @description Present on the board day */
+            present: boolean;
+            /** @description Free hours on the board day */
+            freeHours: number | null;
+        };
+        ReassignBoardPreviewDto: {
+            mechanicName: string;
+            /** @description Last day of the booked absence (YYYY-MM-DD) */
+            leaveUntil: string;
+            orders: components["schemas"]["ReassignPreviewOrderDto"][];
+            candidates: components["schemas"]["ReassignPreviewCandidateDto"][];
+        };
+        ReassignBoardMoveDto: {
+            orderId: string;
+            /** @description Mechanic the caller saw on the order; if it has another one now, nothing is saved */
+            expectedMechanicId: string;
+            /** @description Mechanic who takes the order over */
+            mechanicId: string;
+            /** @description Confirms that open labor time on the order ends */
+            endRunningTime?: boolean;
+        };
+        ReassignBoardDto: {
+            moves: components["schemas"]["ReassignBoardMoveDto"][];
+        };
+        ReassignBoardResponseDto: {
+            moved: number;
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
@@ -45201,7 +45292,10 @@ export interface operations {
     };
     VendorController_getArticles: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only links of this part. */
+                catalogItemId?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -45216,6 +45310,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorArticleResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorArticleController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVendorArticleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorArticleResponseDto"];
                 };
             };
         };
@@ -45263,6 +45382,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorHistoryEntryResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorArticleController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                articleId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VendorArticleController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                articleId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVendorArticleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorArticleResponseDto"];
                 };
             };
         };
@@ -51312,6 +51477,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getReassignPreview: {
+        parameters: {
+            query: {
+                /** @description Board day (YYYY-MM-DD), default today */
+                date?: string;
+                /** @description Absent mechanic (employee) ID */
+                mechanicId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignBoardPreviewDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reassignBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReassignBoardDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignBoardResponseDto"];
+                };
             };
         };
     };

@@ -1,3 +1,5 @@
+import { vendorKeys } from './vendor-keys'
+import { purchasePartCostKeys } from './purchase-part-costs'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -43,6 +45,8 @@ export function useCreateDirectReceipt() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: vendorKeys.allArticles() }),
+        queryClient.invalidateQueries({ queryKey: purchasePartCostKeys.all }),
         queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
         queryClient.invalidateQueries({ queryKey: counterPartKeys.all }),
       ]),

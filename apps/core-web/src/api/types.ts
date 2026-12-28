@@ -190,6 +190,7 @@ export interface VendorArticle {
   catalog_item_id: string
   vendor_article_no: string
   last_cost?: number | string | null
+  last_cost_at?: string | null
   last_rrp?: number | string | null
   catalog_item?: {
     id: string
