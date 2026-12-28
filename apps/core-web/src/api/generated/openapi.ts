@@ -26410,6 +26410,15 @@ export interface components {
             orderNumber: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            /**
+             * @description STOCK_PREP: internal preparation of an own car (AUT-3741).
+             * @enum {string}
+             */
+            purpose?: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /** @description Concern reported at intake (AUT-3741). */
+            reportedIssue?: string | null;
+            /** @description A task or line is paid by the warranty (AUT-3741). */
+            isWarranty?: boolean;
             customer?: components["schemas"]["BoardCustomerDto"] | null;
             vehicle: components["schemas"]["BoardVehicleDto"];
             mechanicId?: string | null;
