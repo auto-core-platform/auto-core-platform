@@ -179,7 +179,7 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
               )}
             </div>
           ))}
-          {canEdit && <VendorDuplicateHint iban={draft.iban} excludeId={vendor.id} />}
+          <VendorDuplicateHint enabled={canEdit} iban={draft.iban} excludeId={vendor.id} />
           {conflicts.conflict && (
             <VendorConflictNotice
               actor={conflicts.conflict.actor}

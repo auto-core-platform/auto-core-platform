@@ -144,7 +144,7 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
             autoCapitalize='characters'
             inputClassName='uppercase'
           />
-          {canEdit && <VendorDuplicateHint vatId={draft.vatId} excludeId={vendor.id} />}
+          <VendorDuplicateHint enabled={canEdit} vatId={draft.vatId} excludeId={vendor.id} />
           {conflicts.conflict && (
             <VendorConflictNotice
               actor={conflicts.conflict.actor}

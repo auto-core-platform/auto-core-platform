@@ -40,7 +40,11 @@ function useDebounced(value: string) {
 }
 
 /** Hint in the create dialog and on the vendor page: look-alike vendors, each with reason and link. Saving stays possible. */
-export function VendorDuplicateHint({ name = '', email = '', vatId = '', iban = '', excludeId }: VendorDuplicateProbe) {
+export function VendorDuplicateHint({ enabled = true, ...probe }: VendorDuplicateProbe & { enabled?: boolean }) {
+    return enabled ? <DuplicateCandidates {...probe} /> : null
+}
+
+function DuplicateCandidates({ name = '', email = '', vatId = '', iban = '', excludeId }: VendorDuplicateProbe) {
     const { t } = useTranslation('finance')
     const query = useVendorDuplicates({
         name: useDebounced(name),

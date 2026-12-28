@@ -1,8 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
@@ -12,7 +9,8 @@ import {
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import { teardownTestSuite } from './helpers/role-session.js';
 
 jest.setTimeout(60000);
 
@@ -43,13 +41,7 @@ describe('Vendor duplicates (AUT-3707 e2e)', () => {
   };
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
+    app = await createE2eApp();
     basePrisma = app.get(PrismaService);
     const authService = app.get(AuthService);
     tenant = await createTestTenant(basePrisma, 'aut3707');
@@ -74,12 +66,11 @@ describe('Vendor duplicates (AUT-3707 e2e)', () => {
   });
 
   afterAll(async () => {
-    await cleanupTestTenantGraph(prisma, tenant.tenantId);
     await cleanupTestTenantGraph(
       createTenantAwarePrisma(basePrisma, other.tenantId),
       other.tenantId,
     );
-    await teardownTestApp(app);
+    await teardownTestSuite(app, prisma, tenant);
   });
 
   it.each([
