@@ -29,6 +29,8 @@ export const INTAKE_CUSTOMER_TYPES = ['PRIVATE', 'COMPANY'] as const;
 type RegisterIntakeContext = {
   customerId?: string;
   customerType?: string;
+  firstName?: unknown;
+  lastName?: unknown;
   vin?: unknown;
   plate?: unknown;
 };
@@ -46,6 +48,16 @@ const isNewCompany = (o: RegisterIntakeContext) =>
   !o.customerId && o.customerType === 'COMPANY';
 const optionalText = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || undefined : value;
+// A company's contact person is optional: a blank form field means "none".
+const contactText = ({
+  value,
+  obj,
+}: {
+  value: unknown;
+  obj: RegisterIntakeContext;
+}) => (obj.customerType === 'COMPANY' ? optionalText({ value }) : value);
+const needsName = (o: RegisterIntakeContext, name: unknown) =>
+  isNewPrivate(o) || (isNewCompany(o) && name !== undefined);
 const vinNeedsCheck = (o: RegisterIntakeContext) =>
   isPresent(o.vin) || isBlank(o.plate);
 const plateNeedsCheck = (o: RegisterIntakeContext) =>
@@ -109,26 +121,14 @@ export class RegisterIntakeDto {
   @ApiPropertyOptional({
     description: 'Required for a private customer; a company’s contact person',
   })
-  @Transform(
-    ({ value, obj }: { value: unknown; obj: RegisterIntakeContext }) =>
-      obj.customerType === 'COMPANY' ? optionalText({ value }) : value,
-  )
-  @ValidateIf(
-    (o: RegisterIntakeContext & { firstName?: unknown }) =>
-      isNewPrivate(o) || (isNewCompany(o) && o.firstName !== undefined),
-  )
+  @Transform(contactText)
+  @ValidateIf((o: RegisterIntakeContext) => needsName(o, o.firstName))
   @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   firstName?: string;
 
   @ApiPropertyOptional()
-  @Transform(
-    ({ value, obj }: { value: unknown; obj: RegisterIntakeContext }) =>
-      obj.customerType === 'COMPANY' ? optionalText({ value }) : value,
-  )
-  @ValidateIf(
-    (o: RegisterIntakeContext & { lastName?: unknown }) =>
-      isNewPrivate(o) || (isNewCompany(o) && o.lastName !== undefined),
-  )
+  @Transform(contactText)
+  @ValidateIf((o: RegisterIntakeContext) => needsName(o, o.lastName))
   @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   lastName?: string;
 
