@@ -12,6 +12,7 @@ export interface ExistingVehicleIdentity {
   id: string;
   vin: string | null;
   plate: string | null;
+  year?: number;
   identity_resolution_generation?: string | null;
   identity_resolution_token?: string | null;
 }

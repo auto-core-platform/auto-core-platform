@@ -3367,6 +3367,7 @@
           "DOWNSTREAM_VEHICLE_SALE": "Mit Fahrzeugverkauf verknüpft",
           "DOWNSTREAM_VEHICLE_ORDER": "Mit Fahrzeugbestellung verknüpft",
           "DOWNSTREAM_VEHICLE_PURCHASE": "Mit Fahrzeugankauf verknüpft",
+          "DOWNSTREAM_TEST_DRIVE": "Mit Probefahrt verknüpft",
           "DOWNSTREAM_LOANER_BOOKING": "Mit Ersatzfahrzeug-Buchung verknüpft",
           "DOWNSTREAM_CUSTOMER_CONSENT": "Mit Datenschutzeinwilligung verknüpft",
           "DOWNSTREAM_CUSTOMER_CONTACT_POINT": "Mit Kontaktpunkt verknüpft",

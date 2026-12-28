@@ -12,6 +12,10 @@ import VehicleStockDetail from './VehicleStockDetail'
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/vehicle-test-drives', () => ({
+  useVehicleTestDrives: () => ({ data: { data: [] }, isError: false }),
+  useCreateVehicleTestDrive: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 const mySites = vi.hoisted(() => ({ data: [{ id: 'site-wien' }] as Array<{ id: string }> }))
 vi.mock('@/api/sites', () => ({ useMySites: () => mySites }))
 vi.mock('@/api/vehicle-stock-move', () => ({

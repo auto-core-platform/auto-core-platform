@@ -9,6 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FollowUpOutcomeField } from '@/components/follow-up/FollowUpOutcomeField'
+import { useRequiredFields } from '@/components/follow-up/required-fields'
 import { NoConsentReasonField } from './NoConsentReasonField'
 import { PickerlContactHistory } from './PickerlContactHistory'
 import { PickerlFollowUpFields } from './PickerlFollowUpFields'
@@ -35,7 +37,6 @@ type Channel = RecordPickerlContactInput['channel']
 type Outcome = NonNullable<RecordPickerlContactInput['outcome']>
 type NoConsentReason = NonNullable<RecordPickerlContactInput['no_consent_reason']>
 
-const OUTCOME_NONE = 'NONE'
 const CONTACT_BAN_REASON_ID = 'pickerl-contact-ban-reason'
 const PHONE_CONSENT_TEXT_VERSION = 'pickerl-phone-v1'
 
@@ -43,21 +44,11 @@ function requiresConsentReason(channel: Channel, hasConsent: boolean): boolean {
   return channel === 'PHONE' && !hasConsent
 }
 
-/** What the form asks for and whether it may be saved; a contact ban (`banReason`) rules out all of it. */
-function contactGate(p: {
-  banReason: string | null
-  channel: Channel
-  phoneConsentAllowed: boolean
-  grantConsent: boolean
-  noConsentReason: NoConsentReason | ''
-  isPending: boolean
-}) {
-  const allowed = !p.banReason
-  const needsConsentReason = allowed && requiresConsentReason(p.channel, p.phoneConsentAllowed || p.grantConsent)
+/** What the form asks for; a contact ban rules out both the consent reason and a new consent. */
+function contactGate(p: { banned: boolean; channel: Channel; phoneConsentAllowed: boolean; grantConsent: boolean }) {
   return {
-    needsConsentReason,
-    offerGrant: allowed && !p.phoneConsentAllowed,
-    canSubmit: allowed && !p.isPending && (!needsConsentReason || Boolean(p.noConsentReason)),
+    needsConsentReason: !p.banned && requiresConsentReason(p.channel, p.phoneConsentAllowed || p.grantConsent),
+    offerGrant: !p.banned && !p.phoneConsentAllowed,
   }
 }
 
@@ -116,7 +107,7 @@ type RecordPickerlContactDialogProps = {
   customerHint?: CustomerContactHint | null
   open: boolean
   /** A successful save closes the dialog and passes the chosen result along; cancelling passes none. */
-  onOpenChange: (open: boolean, savedOutcome?: Outcome | typeof OUTCOME_NONE) => void
+  onOpenChange: (open: boolean, savedOutcome?: Outcome) => void
 }
 
 function RevokeConsentField({
@@ -152,26 +143,27 @@ function RevokeConsentField({
 }
 
 function contactChoiceFields(p: {
-  outcome: Outcome | typeof OUTCOME_NONE
+  outcome: Outcome
   needsConsentReason: boolean
   noConsentReason: NoConsentReason | ''
   revokeConsent: boolean
 }) {
   return {
-    outcome: p.outcome === OUTCOME_NONE ? undefined : p.outcome,
+    outcome: p.outcome,
     no_consent_reason: p.needsConsentReason && p.noConsentReason ? p.noConsentReason : undefined,
     revoke_phone_consent: p.revokeConsent || undefined,
   }
 }
 
-function SaveButton({ pending, disabled, banReason }: { pending: boolean; disabled: boolean; banReason: string | null }) {
+/** A contact ban (`banReason`) disables saving and says why. */
+function SaveButton({ pending, banReason }: { pending: boolean; banReason: string | null }) {
   const { t } = useTranslation('common')
   return (
     <div className="flex flex-col gap-1 sm:items-end">
       <Button
         type="submit"
         className="max-sm:min-h-11"
-        disabled={disabled}
+        disabled={pending || Boolean(banReason)}
         aria-describedby={disabledReasonDescribedBy(CONTACT_BAN_REASON_ID, banReason)}
       >
         {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -192,27 +184,31 @@ export function RecordPickerlContactDialog({
 }: RecordPickerlContactDialogProps) {
   const { t, i18n } = useTranslation(['vehicles', 'common'])
   const [channel, setChannel] = useState<Channel>('PHONE')
-  const [outcome, setOutcome] = useState<Outcome | typeof OUTCOME_NONE>(OUTCOME_NONE)
+  const [outcome, setOutcome] = useState<Outcome | ''>('')
   const [noConsentReason, setNoConsentReason] = useState<NoConsentReason | ''>('')
   const [revokeConsent, setRevokeConsent] = useState(false)
   const [grantConsent, setGrantConsent] = useState(false)
   const history = usePickerlContacts(vehicleId)
   const followUp = useFollowUpDraft(history.data)
+  const required = useRequiredFields()
 
   const recordMutation = useRecordPickerlContact()
   const banReason = customerHint?.do_not_contact ? t('vehicles:pickerlDue.contactDialog.contactBanned') : null
-  const { needsConsentReason, offerGrant, canSubmit } = contactGate({
-    banReason,
+  const { needsConsentReason, offerGrant } = contactGate({
+    banned: Boolean(banReason),
     channel,
     phoneConsentAllowed,
     grantConsent,
-    noConsentReason,
-    isPending: recordMutation.isPending,
   })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!canSubmit) return
+    if (recordMutation.isPending || banReason) return
+    const complete = required.check([
+      { id: 'pickerl-contact-outcome', missing: !outcome },
+      { id: 'pickerl-contact-no-consent-reason', missing: needsConsentReason && !noConsentReason },
+    ])
+    if (!complete || !outcome) return
     try {
       await recordMutation.mutateAsync({
         vehicleId,
@@ -261,41 +257,21 @@ export function RecordPickerlContactDialog({
               </Select>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="pickerl-contact-outcome">
-                {t('vehicles:pickerlDue.contactDialog.outcome')}
-              </Label>
-              <Select
-                value={outcome}
-                onValueChange={(v) => setOutcome(v as Outcome | typeof OUTCOME_NONE)}
-              >
-                <SelectTrigger id="pickerl-contact-outcome" className="max-sm:min-h-11">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={OUTCOME_NONE}>
-                    {t('vehicles:pickerlDue.contactDialog.outcomeNone')}
-                  </SelectItem>
-                  <SelectItem value="REACHED">
-                    {t('vehicles:pickerlDue.contactDialog.outcomes.REACHED')}
-                  </SelectItem>
-                  <SelectItem value="NO_ANSWER">
-                    {t('vehicles:pickerlDue.contactDialog.outcomes.NO_ANSWER')}
-                  </SelectItem>
-                  <SelectItem value="APPOINTMENT_BOOKED">
-                    {t('vehicles:pickerlDue.contactDialog.outcomes.APPOINTMENT_BOOKED')}
-                  </SelectItem>
-                  <SelectItem value="DECLINED">
-                    {t('vehicles:pickerlDue.contactDialog.outcomes.DECLINED')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <FollowUpOutcomeField
+              id="pickerl-contact-outcome"
+              value={outcome}
+              onChange={setOutcome}
+              attempted={required.attempted}
+            />
 
             <PickerlFollowUpFields draft={followUp} />
 
             {needsConsentReason && (
-              <NoConsentReasonField value={noConsentReason} onChange={setNoConsentReason} />
+              <NoConsentReasonField
+                value={noConsentReason}
+                onChange={setNoConsentReason}
+                attempted={required.attempted}
+              />
             )}
 
             <GrantConsentField
@@ -323,7 +299,7 @@ export function RecordPickerlContactDialog({
             >
               {t('common:actions.cancel')}
             </Button>
-            <SaveButton pending={recordMutation.isPending} disabled={!canSubmit} banReason={banReason} />
+            <SaveButton pending={recordMutation.isPending} banReason={banReason} />
           </DialogFooter>
         </form>
       </DialogContent>

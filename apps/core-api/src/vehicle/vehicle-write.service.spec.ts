@@ -145,6 +145,37 @@ describe('VehicleWriteService', () => {
     });
   });
 
+  describe('short chassis numbers (AUT-3647)', () => {
+    const oldtimer = {
+      id: vehicleId,
+      vin: null,
+      plate: null,
+      year: 1968,
+    };
+
+    it('stores a short VIN of a vehicle built before 1981', async () => {
+      await expect(
+        service.prepareCreate(
+          { make: 'Porsche', model: '911', year: 1968, vin: '8113456' },
+          tenantId,
+        ),
+      ).resolves.toMatchObject({ vin: '8113456', tenant_id: tenantId });
+    });
+
+    it('judges a new VIN by the stored build year, or by the one in the same update', async () => {
+      await expect(
+        service.prepareUpdate(oldtimer, { vin: '8113456' }, tenantId),
+      ).resolves.toMatchObject({ vin: '8113456' });
+      await expect(
+        service.prepareUpdate(
+          oldtimer,
+          { vin: '8113456', year: 2019 },
+          tenantId,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
   describe('prepareUpdate', () => {
     const existingVehicle = {
       id: vehicleId,

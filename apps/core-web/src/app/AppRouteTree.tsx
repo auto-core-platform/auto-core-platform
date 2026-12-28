@@ -173,6 +173,10 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.vehicleStockListing} element={<RequirePermission anyOf={['vehicle_stock.listing.read']}><Lazy.VehicleListingEditorPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockDetail} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockDetail /></RequirePermission>} />
               </Route>
+              {/* The signature block reused from the loaner protocol reads `workshop` texts. */}
+              <Route element={<LazyNamespaceLayout namespaces={['vehicleStock', 'vehicles', 'workshop']} />}>
+                <Route path={APP_ROUTE_PATHS.vehicleTestDrivePrint} element={<RequirePermission anyOf={['vehicle_sale.read']}><LightDocumentRoute><Lazy.TestDrivePrintPage /></LightDocumentRoute></RequirePermission>} />
+              </Route>
               <Route element={<LazyNamespaceLayout namespaces={['reports']} />}>
                 <Route path={APP_ROUTE_PATHS.workshopKpiReports} element={<RequirePermission anyOf={['report.workshop_kpi.read']}><Lazy.WorkshopKpiReportsPage /></RequirePermission>} />
               </Route>

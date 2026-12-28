@@ -586,9 +586,10 @@ describe("PickerlDueList", () => {
     expect(
       await screen.findByText(deVehicles.pickerlDue.contactDialog.noConsentReason),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: deCommon.actions.save }));
     expect(
-      screen.getByRole("button", { name: deCommon.actions.save }),
-    ).toBeDisabled();
+      screen.getByText(deVehicles.pickerlDue.contactDialog.noConsentReasonRequired),
+    ).toBeInTheDocument();
   });
 
   it("shows a blocked customer in the desktop list and hands the block to the contact dialog (AUT-3681)", async () => {

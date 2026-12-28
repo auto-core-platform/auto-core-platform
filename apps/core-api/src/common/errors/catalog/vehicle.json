@@ -326,8 +326,8 @@
     "note": "AUT-3636: recording a lower reading in the vehicle file."
   },
   "VEHICLE_VIN_INVALID": {
-    "en": "The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).",
-    "de": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",
+    "en": "The VIN must have 17 characters, 5 to 17 if built before 1981 (A–Z without I, O, Q, and 0–9).",
+    "de": "Die FIN muss 17 Zeichen haben, vor Baujahr 1981 5 bis 17 (A–Z ohne I, O, Q und 0–9).",
     "public": true
   },
   "VEHICLE_YEAR_OUT_OF_RANGE": {

@@ -2,6 +2,7 @@ import vehiclesDe from '../../../../locales/de/vehicles.json' with { type: 'json
 
 /** German vehicles copy for Playwright locators (default UI locale). */
 export const DE_VEHICLES = {
+  scan: { upload: vehiclesDe.scan.upload },
   list: {
     title: vehiclesDe.list.title,
     addVehicle: vehiclesDe.list.addVehicle,

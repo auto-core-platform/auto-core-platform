@@ -2,7 +2,7 @@ import type { GewaehrleistungDueWindow, GewaehrleistungFollowUpStand } from '@/a
 
 /** The URL values of the warranty-due list; the dashboard widget reads the same ones. */
 export const DUE_WINDOWS: readonly GewaehrleistungDueWindow[] = [30, 60, 90, 'expired']
-export const DUE_STANDS: readonly GewaehrleistungFollowUpStand[] = ['ACTIVE', 'OPEN', 'IN_PROGRESS', 'DONE', 'ALL']
+export const DUE_STANDS: readonly GewaehrleistungFollowUpStand[] = ['ACTIVE', 'FOLLOW_UP_DUE', 'OPEN', 'IN_PROGRESS', 'DONE', 'ALL']
 
 export const DEFAULT_DUE_WINDOW: GewaehrleistungDueWindow = 30
 export const DEFAULT_DUE_STAND: GewaehrleistungFollowUpStand = 'ACTIVE'

@@ -36,7 +36,7 @@ const VEHICLE_IDENTITY_FIELDS_CLEARED = {
 };
 
 const SUCCESSFUL_UNKNOWN_MAKE = 'Created Unknown Sandbox Motors';
-const SUCCESSFUL_UNKNOWN_VIN = 'UNKNOWNCREATEAUT23100001';
+const SUCCESSFUL_UNKNOWN_VIN = 'UNKNOWNAUT2310009';
 
 async function snapshotVehicleIdentityRows(
   prisma: PrismaService,
@@ -85,11 +85,12 @@ describe('Vehicle identity resolution (e2e)', () => {
   beforeAll(async () => {
     const sandboxProvider = new SandboxVehicleIdentityProvider();
     const testProvider: VehicleIdentityProvider = {
+      isAvailable: () => true,
       resolve: async (input) => {
         providerInputs.push({ ...input });
         const resolved = await sandboxProvider.resolve(input);
 
-        if (input.vin === 'WVWROLLBACK123') {
+        if (input.vin === 'WVWROLLBACK123000') {
           return {
             ...resolved,
             make: 'Rollback Sandbox Motors',
@@ -98,15 +99,15 @@ describe('Vehicle identity resolution (e2e)', () => {
         }
 
         if (
-          input.vin === 'VF1AUT231000002A' ||
-          input.vin === 'VF1AUT231000002B'
+          input.vin === 'VF1AUT2310000002A' ||
+          input.vin === 'VF1AUT2310000002B'
         ) {
           return { ...resolved, make: 'Peugeot SA' };
         }
 
         if (
-          input.vin === 'VF1AUT231000002C' ||
-          input.vin === 'VF1AUT231000002D'
+          input.vin === 'VF1AUT2310000002C' ||
+          input.vin === 'VF1AUT2310000002D'
         ) {
           return { ...resolved, make: 'Peugeot' };
         }
@@ -192,6 +193,30 @@ describe('Vehicle identity resolution (e2e)', () => {
     }
   });
 
+  it('looks up make and year for a VIN without writing', async () => {
+    const before = await snapshotVehicleIdentityRows(prisma, tenantId);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/vehicles/identity-lookup?vin=VF1AUT23100000009')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(response.body).toEqual({
+      available: true,
+      suggestion: { make: 'Peugeot', year: 2024 },
+    });
+    expect(await snapshotVehicleIdentityRows(prisma, tenantId)).toEqual(before);
+  });
+
+  it('refuses the VIN lookup for TECH with 403', async () => {
+    await request(app.getHttpServer())
+      .get('/api/vehicles/identity-lookup?vin=VF1AUT23100000009')
+      .set('Authorization', `Bearer ${techAuthToken}`)
+      .expect(403);
+
+    expect(providerInputs).toHaveLength(0);
+  });
+
   it('resolves a VF VIN through sandbox and persists identity metadata', async () => {
     const vehicle = await prisma.vehicle.create({
       data: {
@@ -199,7 +224,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Before resolution',
         model: 'Before resolution',
         year: 2020,
-        vin: 'VF1AUT231000001',
+        vin: 'VF1AUT23100000001',
         plate: ' w-231-aut ',
       },
     });
@@ -214,16 +239,16 @@ describe('Vehicle identity resolution (e2e)', () => {
       make: 'Peugeot',
       model: 'Sandbox Model',
       year: 2024,
-      identity_keys: { vin: 'VF1AUT231000001' },
+      identity_keys: { vin: 'VF1AUT23100000001' },
     });
     expect(response.body.make_brand_id).toEqual(expect.any(Number));
     expect(response.body.identity_input_fingerprint).toBe(
-      createIdentityInputFingerprint(' vf1aut231000001 ', ' w-231-aut '),
+      createIdentityInputFingerprint(' vf1aut23100000001 ', ' w-231-aut '),
     );
     expect(response.body.identity_input_fingerprint).toMatch(/^[a-f0-9]{64}$/);
     expect(response.body.identity_resolved_at).toEqual(expect.any(String));
     expect(providerInputs).toContainEqual({
-      vin: 'VF1AUT231000001',
+      vin: 'VF1AUT23100000001',
       plate: 'W-231-AUT',
     });
 
@@ -234,7 +259,7 @@ describe('Vehicle identity resolution (e2e)', () => {
       id: vehicle.id,
       make: 'Peugeot',
       model: 'Sandbox Model',
-      identity_keys: { vin: 'VF1AUT231000001' },
+      identity_keys: { vin: 'VF1AUT23100000001' },
       identity_input_fingerprint: response.body.identity_input_fingerprint,
     });
     expect(persisted?.make_brand_id).toBe(response.body.make_brand_id);
@@ -343,7 +368,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Pending make',
         model: 'Pending model',
         year: 2020,
-        vin: 'VF1AUT231000002A',
+        vin: 'VF1AUT2310000002A',
       },
     });
     const otherVehicle = await otherPrisma.vehicle.create({
@@ -352,7 +377,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Pending make',
         model: 'Pending model',
         year: 2020,
-        vin: 'VF1AUT231000002B',
+        vin: 'VF1AUT2310000002B',
       },
     });
 
@@ -532,7 +557,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Pending make',
         model: 'Pending model',
         year: 2020,
-        vin: 'VF1AUT231000002C',
+        vin: 'VF1AUT2310000002C',
       },
     });
     const tenantBVehicle = await otherPrisma.vehicle.create({
@@ -541,7 +566,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Pending make',
         model: 'Pending model',
         year: 2020,
-        vin: 'VF1AUT231000002D',
+        vin: 'VF1AUT2310000002D',
       },
     });
 
@@ -705,12 +730,12 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Resolved make',
         model: 'Resolved model',
         year: 2024,
-        vin: 'PATCHAUT23100001',
+        vin: 'PATCHAUT231000001',
         plate: 'OLD-PLATE',
         make_brand_id: brand.id,
         hsn: '1234',
         tsn: '567',
-        identity_keys: { vin: 'PATCHAUT23100001' },
+        identity_keys: { vin: 'PATCHAUT231000001' },
         identity_input_fingerprint: 'a'.repeat(64),
         identity_resolved_at: resolvedAt,
       },
@@ -754,7 +779,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Pending make',
         model: 'Pending model',
         year: 2020,
-        vin: ' vf1aut231000006 ',
+        vin: ' vf1aut23100000006 ',
         plate: 'VIN-CHANGE-PLATE',
       },
     });
@@ -766,7 +791,7 @@ describe('Vehicle identity resolution (e2e)', () => {
 
     expect(resolved.body).toMatchObject({
       make_brand_id: expect.any(Number),
-      identity_keys: { vin: 'VF1AUT231000006' },
+      identity_keys: { vin: 'VF1AUT23100000006' },
       identity_input_fingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
       identity_resolved_at: expect.any(String),
     });
@@ -811,12 +836,12 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Stale make',
         model: 'Stale model',
         year: 2023,
-        vin: 'FAILAUT231000003',
+        vin: 'FAILAUT2310000003',
         plate: 'FAIL-PLATE',
         make_brand_id: brand.id,
         hsn: 'STALE-HSN',
         tsn: 'STALE-TSN',
-        identity_keys: { vin: 'FAILAUT231000003' },
+        identity_keys: { vin: 'FAILAUT2310000003' },
         identity_input_fingerprint: 'c'.repeat(64),
         identity_resolved_at: resolvedAt,
       },
@@ -858,7 +883,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Tenant A make',
         model: 'Tenant A model',
         year: 2020,
-        vin: 'VF1AUT231000004',
+        vin: 'VF1AUT23100000004',
       },
     });
     const tenantBVehicle = await otherPrisma.vehicle.create({
@@ -867,7 +892,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Tenant B make',
         model: 'Tenant B model',
         year: 2020,
-        vin: 'WVW AUT231000005'.replace(' ', ''),
+        vin: 'WVW AUT23100000005'.replace(' ', ''),
       },
     });
     const tenantASnapshotBefore = await snapshotVehicleIdentityRows(
@@ -1001,7 +1026,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Pending make',
         model: 'Pending model',
         year: 2020,
-        vin: 'UNKNOWNAUT23100001',
+        vin: 'UNKNOWNAUT2310001',
       },
     });
     const secondVehicle = await prisma.vehicle.create({
@@ -1010,7 +1035,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Pending make',
         model: 'Pending model',
         year: 2020,
-        vin: 'UNKNOWNAUT23100002',
+        vin: 'UNKNOWNAUT2310002',
       },
     });
     const otherVehicle = await otherPrisma.vehicle.create({
@@ -1019,7 +1044,7 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Pending make',
         model: 'Pending model',
         year: 2020,
-        vin: 'UNKNOWNB23100001',
+        vin: 'UNKNOWNB231000001',
       },
     });
 
@@ -1127,13 +1152,13 @@ describe('Vehicle identity resolution (e2e)', () => {
         make: 'Original rollback make',
         model: 'Original rollback model',
         year: 2019,
-        vin: 'WVWROLLBACK123',
+        vin: 'WVWROLLBACK123000',
         plate: 'ROLLBACK-PLATE',
         engine_code: 'ORIGINAL-ENGINE',
         make_brand_id: originalBrand.id,
         hsn: 'ORIGINAL-HSN',
         tsn: 'ORIGINAL-TSN',
-        identity_keys: { vin: 'WVWROLLBACK123', source: 'original' },
+        identity_keys: { vin: 'WVWROLLBACK123000', source: 'original' },
         identity_input_fingerprint: 'b'.repeat(64),
         identity_resolved_at: resolvedAt,
         fuel_type: 'DIESEL',
@@ -1148,7 +1173,7 @@ describe('Vehicle identity resolution (e2e)', () => {
       model: 'Original rollback model',
       year: 2019,
       engine_code: 'ORIGINAL-ENGINE',
-      vin: 'WVWROLLBACK123',
+      vin: 'WVWROLLBACK123000',
       plate: 'ROLLBACK-PLATE',
       fuel_type: 'DIESEL',
       power_kw: 88,

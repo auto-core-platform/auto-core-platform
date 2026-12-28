@@ -357,6 +357,12 @@ function customerRefChecks(
         }),
     ),
     byCustomer(
+      'vehicleTestDrive',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_TEST_DRIVE,
+      (ids) =>
+        client.vehicleTestDrive.findMany({ where: customerWhere(ids), select }),
+    ),
+    byCustomer(
       'vehicleOrder',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_ORDER,
       (ids) =>
@@ -463,6 +469,12 @@ function vehicleRefChecks(
       UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_SALE,
       (ids) =>
         client.vehicleSale.findMany({ where: vehicleWhere(ids), select }),
+    ),
+    byVehicle(
+      'vehicleTestDrive',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_TEST_DRIVE,
+      (ids) =>
+        client.vehicleTestDrive.findMany({ where: vehicleWhere(ids), select }),
     ),
     byVehicle(
       'vehiclePurchase',

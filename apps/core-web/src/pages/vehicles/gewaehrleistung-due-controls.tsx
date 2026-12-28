@@ -52,13 +52,24 @@ function windowOptionLabel(t: TFunction<'vehicles'>, window: DueWindow) {
   return window === 'expired' ? t('gewaehrleistungDue.windowExpired') : t('gewaehrleistungDue.windowDays', { count: window })
 }
 
-/** Empty-state text of the chosen window. */
-export function dueEmptyKey(window: DueWindow) {
+/** Empty-state text of the chosen window, or of the due resubmissions. */
+export function dueEmptyKey(window: DueWindow, stand?: GewaehrleistungFollowUpStand) {
+  if (stand === 'FOLLOW_UP_DUE') return 'gewaehrleistungDue.emptyFollowUpDue'
   return window === 'expired' ? 'gewaehrleistungDue.emptyExpired' : 'gewaehrleistungDue.empty'
 }
 
-export function WindowSelect({ value, onChange }: { value: DueWindow; onChange: (value: DueWindow) => void }) {
+/** Period of the list. Due resubmissions are listed whatever their end day, so it does not apply to them. */
+export function WindowSelect({
+  value,
+  stand,
+  onChange,
+}: {
+  value: DueWindow
+  stand: GewaehrleistungFollowUpStand
+  onChange: (value: DueWindow) => void
+}) {
   const { t } = useTranslation('vehicles')
+  if (stand === 'FOLLOW_UP_DUE') return null
   return (
     <label className="block max-w-xs space-y-1 text-sm">
       <span>{t('gewaehrleistungDue.windowLabel')}</span>

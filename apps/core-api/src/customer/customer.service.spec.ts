@@ -144,6 +144,7 @@ describe('CustomerService', () => {
     workshopTask: { count: jest.fn() },
     vehicleOrder: { count: jest.fn().mockResolvedValue(0) },
     vehicleSaleFinancing: { count: jest.fn().mockResolvedValue(0) },
+    vehicleTestDrive: { count: jest.fn().mockResolvedValue(0) },
     customerContactPoint: { count: jest.fn() },
     customerConsent: { count: jest.fn() },
     vehicleParty: { count: jest.fn() },

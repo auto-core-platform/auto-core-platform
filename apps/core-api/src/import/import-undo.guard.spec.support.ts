@@ -12,6 +12,7 @@ export const GUARD_MODELS = [
   'salesOrder',
   'vehicleSale',
   'vehicleSaleFinancing',
+  'vehicleTestDrive',
   'vehiclePurchase',
   'vehicleOrder',
   'vehicleOrderCustomerChange',

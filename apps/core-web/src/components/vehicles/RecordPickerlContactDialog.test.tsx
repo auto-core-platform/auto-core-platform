@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { deVehicles } from '@/test/de-vehicles'
 import { followUpInDays } from './pickerl-follow-up'
 import { RecordPickerlContactDialog } from './RecordPickerlContactDialog'
 
@@ -37,6 +38,52 @@ function renderDialog(phoneConsentAllowed: boolean) {
   )
 }
 
+function chooseOutcome(outcome: string) {
+  fireEvent.click(screen.getByRole('combobox', { name: /Ergebnis/ }))
+  fireEvent.click(screen.getByRole('option', { name: outcome }))
+}
+
+describe('RecordPickerlContactDialog required fields (AUT-3699)', () => {
+  afterEach(() => {
+    cleanup()
+    mutateAsync.mockReset()
+  })
+
+  it('does not save without a result, names it at the field and focuses it', () => {
+    renderDialog(true)
+    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement
+    expect(save.disabled).toBe(false)
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(save)
+    const field = screen.getByRole('combobox', { name: /Ergebnis/ })
+    expect(screen.getByRole('alert').textContent).toBe(deVehicles.followUp.outcomeRequired)
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(field.getAttribute('aria-required')).toBe('true')
+    expect(field.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
+    expect(document.activeElement).toBe(field)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('names the missing reason and focuses it once the result is chosen', () => {
+    renderDialog(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getAllByRole('alert')).toHaveLength(2)
+    chooseOutcome('Erreicht')
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getByRole('alert').textContent).toBe(deVehicles.pickerlDue.contactDialog.noConsentReasonRequired)
+    expect(document.activeElement?.id).toBe('pickerl-contact-no-consent-reason')
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('offers the same results as the warranty dialog and no "no result" entry', () => {
+    renderDialog(true)
+    fireEvent.click(screen.getByRole('combobox', { name: /Ergebnis/ }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(
+      Object.values(deVehicles.followUp.outcomes),
+    )
+  })
+})
+
 describe('RecordPickerlContactDialog consent grant', () => {
   afterEach(() => {
     cleanup()
@@ -59,11 +106,9 @@ describe('RecordPickerlContactDialog consent grant', () => {
   it('sends the grant with wording and no reason, replacing the reason requirement', async () => {
     mutateAsync.mockResolvedValue({})
     renderDialog(false)
-    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement
-    expect(save.disabled).toBe(true)
+    chooseOutcome('Erreicht')
     fireEvent.click(screen.getByLabelText(GRANT_LABEL))
-    expect(save.disabled).toBe(false)
-    fireEvent.click(save)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
     expect(mutateAsync.mock.calls[0][0]).toMatchObject({
       vehicleId: 'v-1',
@@ -124,8 +169,7 @@ describe('RecordPickerlContactDialog appointment result (AUT-3662)', () => {
     render(
       <RecordPickerlContactDialog vehicleId='v-1' plate='W-1' phoneConsentAllowed open onOpenChange={onOpenChange} />,
     )
-    fireEvent.click(screen.getByRole('combobox', { name: 'Ergebnis' }))
-    fireEvent.click(screen.getByRole('option', { name: outcome }))
+    chooseOutcome(outcome)
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
     return onOpenChange
@@ -139,7 +183,7 @@ describe('RecordPickerlContactDialog appointment result (AUT-3662)', () => {
 
   it('passes the chosen result of other saves', async () => {
     mutateAsync.mockResolvedValue({})
-    const closed = await save('Keine Antwort')
+    const closed = await save('Nicht erreicht')
     await waitFor(() => expect(closed).toHaveBeenCalledWith(false, 'NO_ANSWER'))
   })
 
@@ -175,6 +219,7 @@ describe('RecordPickerlContactDialog history and open follow-up (AUT-3671)', () 
 
   async function submit() {
     mutateAsync.mockResolvedValue({})
+    chooseOutcome('Erreicht')
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
     return mutateAsync.mock.calls[0][0]
