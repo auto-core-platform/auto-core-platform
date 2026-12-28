@@ -397,6 +397,58 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
     expect(mailer.sent).toHaveLength(0);
   });
 
+  it('AUT-3927: WHEN signed in English by a customer without a language THEN the whole protocol is English', async () => {
+    const englishOrderId = (await createOrder('WO-AUT3927')).id;
+    const url = `/api/workshop/orders/${englishOrderId}/check-in`;
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ id: '39270000-0000-4000-8000-000000000001' })
+      .expect(201);
+    const signatureId = '39270000-0000-4000-8000-000000000002';
+    await request(app.getHttpServer())
+      .post(`${url}/media`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', '1')
+      .attach('file', photoBytes, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const draft = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`${url}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expected_revision: draft.body.revision,
+        signature_media_id: signatureId,
+        signed_by_name: 'Pilot Customer',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'en',
+        acknowledged: true,
+      })
+      .expect(200);
+
+    const text = (await downloadPdf(englishOrderId)).toLowerCase();
+
+    for (const expected of [
+      'Check-in record',
+      'Customer acknowledgement',
+      'I confirm the vehicle condition',
+      'Signed at',
+    ]) {
+      expect(text).toContain(lettersAndDigits(expected).toLowerCase());
+    }
+    for (const forbidden of ['Annahmeprotokoll', 'Kundenbestätigung', 'UTC']) {
+      expect(text).not.toContain(lettersAndDigits(forbidden).toLowerCase());
+    }
+  });
+
   describe('when the customer is not present (AUT-3913)', () => {
     let absentOrderId: string;
     let url: string;
@@ -625,11 +677,12 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
     it('rejects an empty text and a half-given damage or signature', async () => {
       const id = '39160000-0000-4000-8000-000000000003';
       await add({ id, text: '' }).expect(400);
-      for (const fields of [
+      const rejected: Record<string, string>[] = [
         { id, text: '   ' },
         { id, text: 'Delle', zone_id: 'BOOT' },
         { id, text: 'Delle', signed_by_name: 'Pilot Customer' },
-      ]) {
+      ];
+      for (const fields of rejected) {
         const res = await add(fields).expect(422);
         expect(res.body.code).toBe('CHECK_IN_ADDENDUM_INVALID');
       }

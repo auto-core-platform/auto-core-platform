@@ -29,6 +29,7 @@ import {
   photoRows,
   subtitle,
 } from './workshop-pdf-check-in.document.js';
+import { workshopOdometerText } from './workshop-pdf.content.js';
 
 export type WorkshopCheckInProtocolInput = {
   tenantId: string;
@@ -144,7 +145,7 @@ function conditionBlocks({
       value:
         snapshot.odometer === null
           ? copy.notReadable
-          : `${new Intl.NumberFormat('de-AT').format(snapshot.odometer)} km`,
+          : workshopOdometerText(snapshot.odometer),
     },
     {
       label: copy.fuelLevelLabel,
