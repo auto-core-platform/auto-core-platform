@@ -124072,7 +124072,7 @@
           },
           "createCustomer": {
             "type": "boolean",
-            "description": "Explicit choice to create a new customer although candidates exist; ignored when customerId is set."
+            "description": "Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set."
           },
           "newCustomerCompany": {
             "type": "boolean",
