@@ -24,12 +24,15 @@ const PROVIDER_TIMEOUT_MS = 2500;
 
 class SearchProviderTimeoutError extends Error {}
 
-/** Active-site hits first, then by score; the sort is stable so provider order breaks ties. */
+/** Active-site hits first, deactivated records last, then by score; the sort is stable so provider order breaks ties. */
 function compareResults(activeSiteId: string | null) {
   const siteRank = (result: SearchResult) =>
     activeSiteId && result.siteId && result.siteId !== activeSiteId ? 1 : 0;
+  const inactiveRank = (result: SearchResult) => (result.inactive ? 1 : 0);
   return (a: SearchResult, b: SearchResult) =>
-    siteRank(a) - siteRank(b) || b.score - a.score;
+    siteRank(a) - siteRank(b) ||
+    inactiveRank(a) - inactiveRank(b) ||
+    b.score - a.score;
 }
 
 @Injectable()

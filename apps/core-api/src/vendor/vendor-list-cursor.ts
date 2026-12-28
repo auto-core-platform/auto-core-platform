@@ -37,6 +37,14 @@ export function parseIncludeInactive(value?: string): boolean {
   return value === 'true';
 }
 
+/** The deactivated rows of an offset query that already carries search and brand restriction. */
+export function inactiveVendorsOnly<Q extends { where?: object }>(query: Q) {
+  return {
+    ...query,
+    where: { AND: [query.where ?? {}, { is_active: false }] },
+  };
+}
+
 /** Positive integer brand ids of a comma-joined query value; anything else is dropped. */
 export function parseVendorBrandIds(value?: string): number[] {
   const ids = (value ?? '')

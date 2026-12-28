@@ -1627,6 +1627,8 @@
       "deleted": "Lieferant gelöscht",
       "deleteFailed": "Lieferant konnte nicht gelöscht werden",
       "showInactive": "Inaktive anzeigen",
+      "inactiveMatches_one": "{{count}} inaktiver Lieferant passt – anzeigen",
+      "inactiveMatches_other": "{{count}} inaktive Lieferanten passen – anzeigen",
       "match": {
         "contact": "Ansprechpartner",
         "phone": "Telefon",

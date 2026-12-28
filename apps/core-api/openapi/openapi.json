@@ -7445,6 +7445,15 @@
             }
           },
           {
+            "name": "onlyInactive",
+            "required": false,
+            "in": "query",
+            "description": "Offset mode only. Deactivated suppliers among the includeInactive=true matches.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -122529,6 +122538,10 @@
           "discontinued": {
             "type": "boolean",
             "description": "Parts only: deactivated part with stock left"
+          },
+          "inactive": {
+            "type": "boolean",
+            "description": "Vendors only: deactivated vendor, after the active hits"
           },
           "binLocation": {
             "type": "string",

@@ -1627,6 +1627,8 @@
       "deleted": "Vendor deleted",
       "deleteFailed": "Failed to delete vendor",
       "showInactive": "Show inactive",
+      "inactiveMatches_one": "{{count}} inactive vendor matches – show",
+      "inactiveMatches_other": "{{count}} inactive vendors match – show",
       "match": {
         "contact": "Contact",
         "phone": "Phone",
