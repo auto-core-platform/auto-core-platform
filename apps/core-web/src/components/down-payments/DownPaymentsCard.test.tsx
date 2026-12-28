@@ -1,12 +1,16 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
 import errors from '../../../../../locales/de/errors.json'
 import de from '../../../../../locales/de/sales.json'
+import en from '../../../../../locales/en/sales.json'
 import { useCancelSalesOrder } from '@/api/sales-orders'
 import { useCancelVehicleSale, useVehicleSale } from '@/api/vehicle-stock'
+import { useDownPaymentCancel } from './down-payment-cancel'
 import { DownPaymentsCard } from './DownPaymentsCard'
 
 registerGermanUiForTests()
@@ -219,5 +223,55 @@ describe('DownPaymentsCard (AUT-3338)', () => {
 
     expect(screen.queryByTestId('down-payments')).not.toBeInTheDocument()
     expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+})
+
+function CancelField() {
+  return <>{useDownPaymentCancel({ vehicleSaleId: 'sale-1' }).field}</>
+}
+
+describe.each([
+  ['de', de.downPayments],
+  ['en', en.downPayments],
+] as const)('down payment texts on a route without the sales namespace (AUT-4730, %s)', (language, texts) => {
+  beforeEach(async () => {
+    await changeUiLanguage(language)
+    stripLazyNamespacesForTest()
+  })
+
+  afterEach(async () => {
+    await ensureNamespaceLoaded('sales')
+    await changeUiLanguage('de')
+  })
+
+  it('shows the card and the request dialog with their texts, never a raw key', async () => {
+    serve([])
+    renderCard()
+
+    expect(document.body.textContent).not.toContain('downPayments.')
+    expect(await screen.findByText(texts.title)).toBeInTheDocument()
+    expect(await screen.findByText(texts.empty)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: texts.request }))
+    const dialog = await screen.findByRole('dialog', { name: texts.request })
+
+    expect(within(dialog).getByLabelText(texts.amount)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(texts.percent)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: texts.create })).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('downPayments.')
+  })
+
+  it('shows the decision of the cancel dialog with its texts', async () => {
+    serve([payment({ status: 'PAID', received: '1500.00' })])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <CancelField />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByLabelText(texts.cancel.options.PAY_BACK)).toBeInTheDocument()
+    expect(screen.getByLabelText(texts.cancel.options.KEEP_AS_CREDIT)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('downPayments.')
   })
 })

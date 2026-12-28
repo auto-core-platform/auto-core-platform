@@ -8,6 +8,7 @@ import WorkshopBoard from './WorkshopBoard'
 import * as workshopApi from '@/api/workshop'
 import { fetchWithAuth } from '@/api/client'
 import { deWorkshop } from '@/test/de-workshop'
+import enWorkshop from '../../../../../locales/en/workshop.json'
 import { formatLocalDateInZone } from '@/lib/format/timezone'
 
 const accessMock = vi.hoisted(() => ({ current: null as unknown as Access }))
@@ -241,5 +242,54 @@ describe('WorkshopBoard search and filters', () => {
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(allOrdersLink()).toBeNull()
     expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+
+  const button = (label: string, count: number) => screen.getByRole('button', { name: `${label} ${count}` })
+
+  it('shows four counted buttons and writes each filter to the URL', () => {
+    renderBoard('/workshop/board?view=bay')
+    button(search.dueToday, 0)
+    button(search.customerWaiting, 0)
+    button(search.partsWaiting, 1)
+    const late = button(search.overdue, 1)
+    fireEvent.click(late)
+    expect(screen.getByTestId('location')).toHaveTextContent('overdue=1')
+    expect(resultLine()).toHaveTextContent(/^1 Treffer$/)
+    fireEvent.click(button(search.dueToday, 0))
+    expect(screen.getByTestId('location')).toHaveTextContent('due=today')
+    expect(resultLine()).toHaveTextContent(search.noMatches)
+    fireEvent.click(screen.getByRole('button', { name: search.clear }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\?view=bay$/)
+  })
+
+  it('restores due today and customer from the URL', () => {
+    renderBoard('/workshop/board?due=today&customer=waiting')
+    expect(button(search.dueToday, 0)).toHaveAttribute('aria-pressed', 'true')
+    expect(button(search.customerWaiting, 0)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it.each(['bay', 'status'])('offers and applies the mechanic picker in the %s view', (view) => {
+    renderBoard(`/workshop/board?view=${view}&mechanic=mech-1`)
+    expect(screen.getByRole('combobox', { name: search.mechanic })).toHaveTextContent('EmployeeMech')
+    expect(resultLine()).toHaveTextContent(search.noMatches)
+  })
+
+  it('has no mechanic picker in the mechanic view and does not filter by it there', () => {
+    renderBoard('/workshop/board?view=mechanic&mechanic=mech-1')
+    expect(screen.queryByRole('combobox', { name: search.mechanic })).toBeNull()
+    expect(resultLine()).toBeEmptyDOMElement()
+  })
+
+  it('ignores an unknown mechanic in the URL', () => {
+    renderBoard('/workshop/board?view=bay&mechanic=gone')
+    expect(screen.getByRole('combobox', { name: search.mechanic })).toHaveTextContent(search.allMechanics)
+    expect(resultLine()).toBeEmptyDOMElement()
+  })
+
+  it('labels the filters in English and German', () => {
+    const labels = ({ dueToday, overdue, partsWaiting, customerWaiting, mechanic, allMechanics }: typeof search) =>
+      [dueToday, overdue, partsWaiting, customerWaiting, mechanic, allMechanics]
+    expect(labels(search)).toEqual(['Heute fällig', 'Verspätet', 'Teile', 'Kunde', 'Mechaniker', 'Alle Mechaniker'])
+    expect(labels(enWorkshop.board.search)).toEqual(['Due today', 'Late', 'Parts', 'Customer', 'Mechanic', 'All mechanics'])
   })
 })

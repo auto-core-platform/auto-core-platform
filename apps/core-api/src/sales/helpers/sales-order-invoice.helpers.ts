@@ -66,18 +66,26 @@ export function salesOrderTotals(
   items: TotalledItem[],
   loanerFeeCents: number | null | undefined,
 ) {
-  const grossPrices = loanerFeeGrossUnitPrices(items, loanerFeeCents);
   return computeStandardInvoiceTotals(
-    items.map((item, index) => ({
-      id: item.id,
-      quantity: item.quantity,
-      unitPrice: item.unit_price,
-      grossUnitPrice: grossPrices[index],
-      taxRate: item.tax_rate,
-      lineDiscountType: item.line_discount_type,
-      lineDiscountValue: item.line_discount_value,
-    })),
+    salesOrderBilledLines(items, loanerFeeCents),
   );
+}
+
+/** The lines of the order as the invoice bills them. */
+export function salesOrderBilledLines(
+  items: TotalledItem[],
+  loanerFeeCents: number | null | undefined,
+) {
+  const grossPrices = loanerFeeGrossUnitPrices(items, loanerFeeCents);
+  return items.map((item, index) => ({
+    id: item.id,
+    quantity: item.quantity,
+    unitPrice: item.unit_price,
+    grossUnitPrice: grossPrices[index],
+    taxRate: item.tax_rate,
+    lineDiscountType: item.line_discount_type,
+    lineDiscountValue: item.line_discount_value,
+  }));
 }
 
 /** Catalog group, else the default of the line's kind (labor, AUT-4369) or for manual lines. */

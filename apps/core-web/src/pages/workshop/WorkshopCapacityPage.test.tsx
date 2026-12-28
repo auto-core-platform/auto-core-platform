@@ -1084,3 +1084,107 @@ describe('WorkshopCapacityPage', () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe('AUT-3833: overbooked and absent mechanics show in the day header', () => {
+  const order = buildBays()[0].days[0].orders[0]
+
+  /** Tue: Lukas 11 h of 6 h, Florian on leave with an order. Past Monday: Lukas overbooked too. */
+  function conflictWeek(today = '2026-10-13'): WorkshopCapacityWeek {
+    const week = buildWeek(buildBays(), today)
+    const mechanicDays = (patch: Record<string, object>) =>
+      dayDefinitions.map((day) => ({
+        ...emptyCell(day.date, 6),
+        absence: null,
+        absenceDayPart: null,
+        ...patch[day.date],
+      }))
+    const overbooked = { bookedHours: 11, freeHours: 0, isOverbooked: true, overloadHours: 5, orders: [order] }
+    week.mechanics = [
+      { id: 'm-1', name: 'Lukas Hofer', days: mechanicDays({ '2026-10-12': overbooked, '2026-10-13': overbooked }) },
+      {
+        id: 'm-2',
+        name: 'Florian Brandl',
+        days: mechanicDays({
+          '2026-10-13': { capacityHours: 0, absence: 'LEAVE', absenceDayPart: 'FULL', orders: [order] },
+          '2026-10-14': { capacityHours: 0, absence: 'LEAVE', absenceDayPart: 'FULL' },
+        }),
+      },
+    ]
+    return week
+  }
+
+  const overbookedText = '1 Mechaniker überbucht'
+  const awayText = '1 Mechaniker abwesend mit Aufträgen'
+  const search = () => screen.getByTestId('location-search')
+
+  beforeEach(() => {
+    vi.mocked(sitesApi.useMySites).mockReturnValue({ data: [], isLoading: false } as unknown as ReturnType<
+      typeof sitesApi.useMySites
+    >)
+    mockHolidays(1)
+  })
+
+  afterEach(() => {
+    window.innerWidth = 1024
+    cleanup()
+  })
+
+  it('WHEN a mechanic is overbooked or absent with orders THEN the bay view names both in the day header, past days not', () => {
+    mockCapacity({ data: conflictWeek() })
+    renderPage()
+
+    expect(screen.getAllByTestId('capacity-day-conflicts')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: overbookedText })).toBeVisible()
+    expect(screen.getByRole('link', { name: awayText })).toBeVisible()
+  })
+
+  it('WHEN the hint is clicked THEN the mechanic view opens at that day and the week stays', () => {
+    mockCapacity({ data: conflictWeek() })
+    renderPage('/workshop/capacity?week=2026-10-12')
+
+    fireEvent.click(screen.getByRole('link', { name: overbookedText }))
+
+    expect(search()).toHaveTextContent('?week=2026-10-12&view=mechanic&day=2026-10-13')
+    expect(screen.getByTestId('capacity-mechanic-grid').querySelector('th[data-target-day]')).toHaveTextContent('13. Okt.')
+  })
+
+  it('WHEN a bay is overbooked THEN the mechanic view says so and leads back to the bay view', () => {
+    mockCapacity({ data: conflictWeek() })
+    renderPage('/workshop/capacity?week=2026-10-12&view=mechanic')
+
+    // Tuesday (bay 2) and the closed Sunday with an order.
+    const links = screen.getAllByRole('link', { name: '1 Arbeitsplatz überbucht' })
+    expect(links).toHaveLength(2)
+    fireEvent.click(links[0])
+
+    expect(search()).toHaveTextContent('?week=2026-10-12&day=2026-10-13')
+    expect(screen.queryByTestId('capacity-mechanic-grid')).not.toBeInTheDocument()
+  })
+
+  it('WHEN nothing is overbooked or absent with orders THEN no hint shows', () => {
+    mockCapacity({ data: buildWeek() })
+    renderPage()
+
+    expect(screen.queryByTestId('capacity-day-conflicts')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a phone opens the bay view on a linked day THEN that day is picked and shows the hints', () => {
+    window.innerWidth = 375
+    mockCapacity({ data: conflictWeek('2026-10-12') })
+    renderPage('/workshop/capacity?day=2026-10-13')
+
+    const dayView = screen.getByTestId('capacity-day-view')
+    expect(within(dayView).getByRole('button', { pressed: true })).toHaveTextContent('13')
+    expect(within(dayView).getByRole('link', { name: overbookedText })).toBeVisible()
+    expect(within(dayView).getByRole('link', { name: awayText })).toBeVisible()
+  })
+
+  it('WHEN the view is toggled by hand THEN the linked day is dropped', () => {
+    mockCapacity({ data: conflictWeek() })
+    renderPage('/workshop/capacity?view=mechanic&day=2026-10-13')
+
+    fireEvent.click(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byBay }))
+
+    expect(search()).toBeEmptyDOMElement()
+  })
+})

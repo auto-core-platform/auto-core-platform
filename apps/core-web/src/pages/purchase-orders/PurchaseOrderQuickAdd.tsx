@@ -16,6 +16,7 @@ import { fieldInvalidProps } from "@/components/ui/field-error";
 import { QuantityErrorMessage } from "./QuantityError";
 import { OtherBrandDialog } from "@/features/vendor-brand/OtherBrandDialog";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
+import { SupplierArticleHint } from "./SupplierArticleHint";
 import type { OtherBrandSuggestion } from "./usePartSuggestions";
 import type { InventoryItem, OnOrderSource, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
 import { formatUnitPrice } from "@/lib/unit-price";
@@ -252,6 +253,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
         </Button>
       </div>
       <QuantityErrorMessage id="po-quick-add-qty-error" error={qtyError} className="text-right" />
+      {stagedItem && <SupplierArticleHint vendorId={vendorId} catalogItemId={stagedItem.id} />}
       {stagedItem && <AlreadyOrderedHint sources={stagedItem.onOrderSources} />}
       <OtherBrandDialog brand={otherBrand} actionId={ENTITY_ACTION_IDS.purchaseOrderQuickAdd} />
     </div>

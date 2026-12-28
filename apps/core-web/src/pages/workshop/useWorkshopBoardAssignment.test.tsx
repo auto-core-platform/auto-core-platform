@@ -235,3 +235,48 @@ describe('useWorkshopBoardAssignment absence warning (AUT-3752)', () => {
     await waitFor(() => expect(mocks.warning).toHaveBeenCalledTimes(1))
   })
 })
+
+describe('useWorkshopBoardAssignment mechanic double booking (AUT-3754)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const overlap = { orderNumber: 'WO-2026-0076', startAt: '2031-03-03T08:00:00.000Z', endAt: '2031-03-03T14:00:00.000Z' }
+  const hint = 'Überschneidet sich mit WO-2026-0076 (03.03. 09:00–15:00 Uhr)'
+
+  it('names the other order and time, keeps the assignment and offers Rückgängig', async () => {
+    mocks.mutateAsync.mockResolvedValue({ mechanicOverlaps: [overlap] })
+    const { result } = setup('mechanic')
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('WO-1 → Ben B')
+    expect(mocks.success.mock.calls[0][1]).toMatchObject({ description: hint })
+    expect(lastToast().action?.label).toBe('Rückgängig')
+    expect(mocks.error).not.toHaveBeenCalled()
+
+    act(() => lastToast().action?.onClick())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a', expectedMechanicId: 'mech-b' })
+  })
+
+  it('shows no hint when nothing overlaps', async () => {
+    mocks.mutateAsync.mockResolvedValue({ mechanicOverlaps: [] })
+    const { result } = setup('mechanic')
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect((mocks.success.mock.calls[0][1] as { description?: string }).description).toBeUndefined()
+  })
+
+  it('puts the hint on the absence warning, which keeps Rückgängig', async () => {
+    mocks.mutateAsync.mockResolvedValue({ mechanicOverlaps: [overlap] })
+    const presenceByMechanicId = new Map([['mech-b', { presenceStatus: 'ON_LEAVE' as const, presentSince: null, leaveUntil: null }]])
+    const { result } = renderHook(() =>
+      useWorkshopBoardAssignment('mechanic', { orders: [order], mechanicNameById, presenceByMechanicId }),
+    )
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledTimes(1))
+    const [message, options] = mocks.warning.mock.calls[0] as [string, { description: string; action: { label: string } }]
+    expect(message).toContain('Ben B')
+    expect(options.description).toBe(hint)
+    expect(options.action.label).toBe('Rückgängig')
+    expect(mocks.success).not.toHaveBeenCalled()
+  })
+})

@@ -13,14 +13,15 @@ import {
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/RescheduleSlotPicker'
 import type { RescheduleSlot } from '@/features/workshop/booking-requests/reschedule-slot'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   buildAcceptPayload,
+  customerHitsKey,
   initialSelection,
   isSelectionComplete,
   offersPhoneSave,
@@ -33,7 +34,6 @@ import {
   vehicleOptions,
   type ChoiceCopy,
 } from '@/features/booking-requests/accept-options'
-import type { NewRecordIssue } from '@/features/booking-requests/new-record-fields'
 import type { OwnerConflictVehicle } from '@/features/booking-requests/owner-conflict'
 import { AttachForm } from '@/components/workshop/BookingRequestOpenOrder'
 import { useInitialFocus } from '@/features/booking-requests/use-initial-focus'
@@ -47,12 +47,13 @@ type SectionProps = {
   selection: AcceptSelection
   copy: ChoiceCopy
   records: ReturnType<typeof useNewRecords>
+  requester: BookingRequestItem
   onChange: (patch: Partial<AcceptSelection>) => void
 }
 
-function CustomerSection({ match, selection, copy, records, onChange }: SectionProps) {
+function CustomerSection({ match, selection, copy, records, requester, onChange }: SectionProps) {
   const { t } = useTranslation('workshop')
-  const options = customerOptions(match, selection, copy)
+  const options = customerOptions(match, selection, copy, requester)
   return (
     <div className="space-y-2">
       <BookingAcceptChoice
@@ -142,22 +143,21 @@ function SavePhoneOption({ phone, checked, onChange }: { phone: string; checked:
 
 type SlotProps = { request: BookingRequestItem; reschedule: boolean; slot: RescheduleSlot | null; onSlot: (slot: RescheduleSlot | null) => void }
 
-/** An invalid new value disables the confirm button and says why directly under it (AUT-3807). */
+/** An open choice or an invalid new value disables the confirm button, which says why directly under it. */
 function AcceptFooter({
-  reason: issue,
+  reason,
   reschedule,
   blocked,
   onCancel,
   onConfirm,
 }: {
-  reason: NewRecordIssue | null
+  reason: string | null
   reschedule: boolean
   blocked: boolean
   onCancel: () => void
   onConfirm: () => void
 }) {
   const { t } = useTranslation('workshop')
-  const reason = issue ? t(`bookingRequests.newRecord.${issue}`) : null
   return (
     <DialogFooter className="gap-2">
       <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
@@ -168,12 +168,12 @@ function AcceptFooter({
           data-accept-confirm=""
           className="max-md:min-h-11"
           disabled={blocked || reason !== null}
-          aria-describedby={disabledReasonDescribedBy('booking-request-accept-reason', reason)}
+          aria-describedby={disabledReasonDescribedBy('booking-accept-incomplete', reason)}
           onClick={onConfirm}
         >
           {t(reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
         </Button>
-        <DisabledReason id="booking-request-accept-reason" reason={reason} />
+        <DisabledReason id="booking-accept-incomplete" reason={reason} />
       </div>
     </DialogFooter>
   )
@@ -193,11 +193,12 @@ function SelectionForm({
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
   const { t } = useTranslation('workshop')
-  const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match))
+  const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match, slotProps.request))
   const copy = {
     blocked: t('bookingRequests.candidateBlocked'),
     ownerOther: t('bookingRequests.ownerOther'),
     createNew: t('bookingRequests.createNew'),
+    nameDiffers: t('bookingRequests.nameDiffers', { name: slotProps.request.customerName }),
   }
   const access = useAccess()
   const phone = slotProps.request.phone
@@ -209,10 +210,12 @@ function SelectionForm({
     selection,
     copy,
     records,
+    requester: slotProps.request,
     // A tick belongs to the customer it was made for.
     onChange: (patch: Partial<AcceptSelection>) =>
       setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch })),
   }
+  const incomplete = isSelectionComplete(selection) ? null : t('bookingRequests.selectionMissing')
   return (
     <div ref={formRef} className="space-y-4">
       <div className="space-y-4">
@@ -231,11 +234,11 @@ function SelectionForm({
         ) : null}
       </div>
       <AcceptFooter
-        reason={records.issue}
+        reason={incomplete ?? (records.issue ? t(`bookingRequests.newRecord.${records.issue}`) : null)}
         reschedule={slotProps.reschedule}
-        blocked={pending || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)}
+        blocked={pending || (slotProps.reschedule && slotProps.slot === null)}
         onCancel={onCancel}
-        onConfirm={() => onConfirm({ ...buildAcceptPayload(selection, phoneSaveOffered), ...records.payload })}
+        onConfirm={() => onConfirm({ ...buildAcceptPayload(selection, match, phoneSaveOffered), ...records.payload })}
       />
     </div>
   )
@@ -274,7 +277,7 @@ function MatchLoader({
 }) {
   const { t } = useTranslation('workshop')
   const match = useBookingRequestMatch(slotProps.request.id)
-  if (match.data) return <SelectionForm match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
+  if (match.data) return <SelectionForm key={customerHitsKey(match.data)} match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
   if (match.isError) return <MatchError onCancel={onCancel} onRetry={() => void match.refetch()} />
   return <Skeleton className="h-32 w-full" aria-label={t('bookingRequests.matchLoading')} />
 }

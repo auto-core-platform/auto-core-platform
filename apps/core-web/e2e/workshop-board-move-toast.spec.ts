@@ -135,3 +135,69 @@ test.describe('AUT-2462: workshop board move toast names the target', () => {
     await testInfo.attach('board-move-toast-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
+
+/** AUT-3754: a mechanic may take two appointments at once, but the board says so. */
+test.describe('AUT-3754: workshop board mechanic double booking', () => {
+  const slot = (from: number, to: number) => ({
+    scheduledStartAt: `2031-03-03T${String(from).padStart(2, '0')}:00:00.000Z`,
+    scheduledEndAt: `2031-03-03T${String(to).padStart(2, '0')}:00:00.000Z`,
+  })
+
+  async function setupAppointments(page: Page, second: { from: number; to: number }, overlapping: boolean) {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const first = { ...makeOrder(MECHANIC_ID, null), id: 'o1', orderNumber: 'WO-2026-0076', status: 'SCHEDULED', ...slot(8, 14) }
+    const next = { ...makeOrder(null, null), id: 'o2', orderNumber: 'WO-2026-0077', status: 'SCHEDULED', ...slot(second.from, second.to) }
+    await setupBoard(page, 'mechanic', first)
+    let assigned = false
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            { ...first, mechanicOverlap: assigned && overlapping },
+            { ...next, mechanicId: assigned ? MECHANIC_ID : null, mechanicOverlap: assigned && overlapping },
+          ],
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), (route) => {
+      assigned = true
+      const mechanicOverlaps = overlapping
+        ? [{ orderNumber: first.orderNumber, startAt: first.scheduledStartAt, endAt: first.scheduledEndAt }]
+        : []
+      return route.fulfill({ json: { id: 'o2', mechanicId: MECHANIC_ID, mechanicOverlaps } })
+    })
+    await page.reload()
+    const card = page.getByTestId('workshop-order-card-o2')
+    await card.getByRole('button', { name: /WO-2026-0077.*zuweisen|zuweisen.*WO-2026-0077/i }).click()
+    await page.getByTestId(`assign-mechanic-${MECHANIC_ID}`).click()
+    await expect(page.getByTestId(`board-column-${MECHANIC_ID}`).getByTestId('workshop-order-card-o2')).toBeVisible()
+  }
+
+  test('WHEN two overlapping appointments get one mechanic THEN the toast names the other one and both cards are marked', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setupAppointments(page, { from: 8, to: 13 }, true)
+
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toContainText('Überschneidet sich mit WO-2026-0076 (03.03. 09:00–15:00 Uhr)')
+    await expect(toast.getByRole('button', { name: 'Rückgängig' })).toBeVisible()
+    await expect(page.getByTestId('workshop-order-card-o1')).toContainText('Zeit doppelt')
+    await expect(page.getByTestId('workshop-order-card-o2')).toContainText('Zeit doppelt')
+    await page.getByTestId('workshop-order-card-o2').scrollIntoViewIfNeeded()
+    await expectToastFullyShown(toast)
+    await testInfo.attach('board-double-booking-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN two back-to-back appointments get one mechanic THEN neither toast nor card mentions an overlap', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setupAppointments(page, { from: 14, to: 16 }, false)
+
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toContainText('WO-2026-0077 → Florian Brandl')
+    await expect(toast).not.toContainText('Überschneidet')
+    await expect(page.getByText('Zeit doppelt')).toHaveCount(0)
+    await expectToastFullyShown(toast)
+    await testInfo.attach('board-back-to-back-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+})

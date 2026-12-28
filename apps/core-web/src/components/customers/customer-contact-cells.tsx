@@ -58,9 +58,10 @@ export function CustomerPhoneCell({
   )
 }
 
-/** E-mail of a customer as a `mailto:` link. */
-export function CustomerEmailCell({ email, emDash }: { email: string | null; emDash: string }) {
+/** E-mail of a customer as a `mailto:` link; plain text when the customer must not be contacted. */
+export function CustomerEmailCell({ email, linked = true, emDash }: { email: string | null; linked?: boolean; emDash: string }) {
   if (!email) return <span>{emDash}</span>
+  if (!linked) return <span className="break-all text-muted-foreground">{email}</span>
   return (
     <a href={`mailto:${email}`} className={LINK_CLASS} onClick={(event) => event.stopPropagation()}>
       <Mail className="h-3.5 w-3.5 shrink-0" />

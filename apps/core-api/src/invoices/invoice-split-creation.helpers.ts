@@ -561,6 +561,7 @@ export async function previewCostBearerTotals(
       costBearer: group.costBearer,
       payerCustomerId: group.payer?.payerCustomerId ?? null,
       payerMissing,
+      lines,
       totals: calculateInvoiceTotals(lines),
     };
   });

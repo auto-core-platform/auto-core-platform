@@ -3,6 +3,7 @@ import {
   renderOnlineBookingAcceptedEmail,
   renderOnlineBookingCancelledEmail,
   renderOnlineBookingOtpEmail,
+  renderOnlineBookingReceivedEmail,
   renderOnlineBookingRejectedEmail,
 } from './online-booking-emails.js';
 
@@ -408,6 +409,39 @@ describe('online booking cancellation email (AUT-3784)', () => {
       expect(draft.text).toContain(time);
       expect(draft.text).toContain('Lift defect.');
       expect(draft.text).toContain('+43 1 234567');
+      expectNoMarketing(draft.text);
+    },
+  );
+});
+
+describe('online booking request-received email (AUT-3803)', () => {
+  it.each([
+    ['de', 'noch nicht bestätigt', 'Sie hören bis', 'Kennzeichen: W 123 AB'],
+    [
+      'en',
+      'not yet confirmed',
+      'You will hear from us by',
+      'Licence plate: W 123 AB',
+    ],
+  ] as const)(
+    'says in %s that it is not confirmed and names time, type, plate, address and the answer deadline',
+    (locale, notConfirmed, hearBy, plate) => {
+      const draft = renderOnlineBookingReceivedEmail({
+        ...REQUEST,
+        recipientEmail: 'kunde@example.com',
+        locale,
+        workshop: WORKSHOP,
+        answerBy: new Date('2026-12-11T13:30:00.000Z'),
+      });
+      expect(draft.templateId).toBe('online_booking.received');
+      expect(draft.documentLocale).toBe(locale);
+      expect(draft.subject).toContain(notConfirmed);
+      expect(draft.subject).toContain('09:00');
+      expect(draft.text).toContain('Inspection');
+      expect(draft.text).toContain(plate);
+      expect(draft.text).toContain('Hauptstraße 1, 1010 Wien');
+      expect(draft.text).toContain(hearBy);
+      expect(draft.text).toContain('14:30');
       expectNoMarketing(draft.text);
     },
   );

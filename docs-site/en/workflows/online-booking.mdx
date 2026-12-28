@@ -43,7 +43,7 @@ Customers open `/book/` and the slug. Page title **Book appointment**.
     **3. Your details**: **Name**, **Email**, **Licence plate**, optional **Phone (optional)**, **Vehicle (optional)** and **Message (optional)**. **Privacy** explains how the details are used. **Continue** sends the code (label **Checking …**).
   </Step>
   <Step title="Reserve">
-    **Confirm email**: **Code from the email**, text **Code sent to …**. **Reserve appointment**. Then **Appointment reserved**, the chosen slot and **Held until** with the date. *The workshop confirms by email.*
+    **Confirm email**: **Code from the email**, text **Code sent to …**. **Reserve appointment**. Then **Request received – not yet confirmed** with time, type, licence plate, address and **You will hear from us by …** *The workshop confirms by email.* The customer also receives an email **Request received – not yet confirmed: …** with the same details.
   </Step>
 </Steps>
 
@@ -64,13 +64,15 @@ Sidebar → **Booking requests**. Hint: *Accepting creates a scheduled order. Cu
   </Step>
 </Steps>
 
-A different email does not silently create a second customer. When the phone matches, or the name and plate match, pick the customer in the dialog.
+A different email does not silently create a second customer. When the phone matches, or the name and plate match, pick the customer in the dialog. If the email matches but the name does not, the match shows **Name differs** and nothing is preselected. **Create new** is always possible; the new customer gets the email of the request.
 
 <Warning>
 If the plate already belongs to another customer, **Accept** stops: **This plate belongs to another customer. Check the holder in the vehicle record.** The request is not treated as a duplicate of that other customer.
 </Warning>
 
 After **Accept**, the customer receives **Appointment confirmation …** with name, time, type, licence plate, address and phone, including *This confirms an appointment, not a repair order.* A rejection or an expired reservation is **Your appointment request at …** with name, requested time, type, licence plate and reason.
+
+A hold that would end outside the opening hours (closed days and holidays included) lasts until two hours after the next opening, but never past the appointment start.
 
 When the hold expires, the customer receives **The reservation has expired.** The job that releases expired requests is listed under [Scheduled core API jobs](/en/operations/core-api-scheduled-jobs).
 

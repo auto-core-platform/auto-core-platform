@@ -19,6 +19,12 @@ function row(type: VehicleNoticeType, customerId: string | null = 'cust-1') {
   return { type, vehicle: { customer_id: customerId } };
 }
 
+const hint = {
+  block_level: 'ALL',
+  block_reason: 'Zahlungsausfall',
+  do_not_contact: true,
+};
+
 function build(state?: PhoneContactState, customers: object[] = [customer]) {
   const findMany = jest
     .fn<(args: object) => Promise<object[]>>()
@@ -36,6 +42,10 @@ function build(state?: PhoneContactState, customers: object[] = [customer]) {
     { customer: { findMany } } as never,
     { getTenantId: () => Promise.resolve(tenantId) } as never,
     { loadPhoneContactStateByCustomerIds: loadStates } as never,
+    {
+      loadHints: (_tenant: string, rows: unknown[]) =>
+        Promise.resolve(rows.map(() => hint)),
+    } as never,
   );
   return { service, findMany, loadStates };
 }
@@ -76,6 +86,23 @@ describe('VehicleNoticeContactService', () => {
       const [result] = await service.withContact([row(type)], 'site-1');
 
       expect(result.customer?.phone_consent_allowed).toBe(allowed);
+    },
+  );
+
+  it.each<[VehicleNoticeType, boolean]>([
+    [VehicleNoticeType.RECALL, false],
+    [VehicleNoticeType.CAMPAIGN, true],
+  ])(
+    '%s of a blocked customer: contact banned %s, block still shown',
+    async (type, banned) => {
+      const { service } = build('BLOCKED');
+
+      const [result] = await service.withContact([row(type)], 'site-1');
+
+      expect(result.customer_hint).toEqual({
+        ...hint,
+        do_not_contact: banned,
+      });
     },
   );
 

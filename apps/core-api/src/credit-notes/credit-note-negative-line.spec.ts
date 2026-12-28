@@ -106,7 +106,9 @@ describe('credit notes on invoices with a negative line (AUT-2943)', () => {
     expect(negative.net.toFixed(2)).toBe('50.00');
     expect(originalLineSigns(invoice.items[1]).money).toBe(-1);
     expect(originalLineSigns(invoice.items[0]).money).toBe(1);
-    expect(originalLineSigns({ net: '-10.00', quantity: '-1.000' })).toEqual({
+    expect(
+      originalLineSigns({ net: '-10.00', gross: '-12.00', quantity: '-1.000' }),
+    ).toEqual({
       money: -1,
       quantity: -1,
     });
