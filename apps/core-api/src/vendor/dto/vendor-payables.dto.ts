@@ -66,4 +66,10 @@ export class VendorInvoicePageDto {
 
   @ApiProperty({ type: PaginationMetaDto })
   meta!: PaginationMetaDto;
+
+  @ApiProperty({
+    description:
+      'Gross sum of the booked bills of all pages of the filtered list',
+  })
+  total_amount_sum!: string;
 }

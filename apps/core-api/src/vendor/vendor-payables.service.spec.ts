@@ -31,7 +31,9 @@ function bill(
 describe('isOverdue Vienna day cut-off (AUT-2165)', () => {
   it('WHEN it is 00:30 Vienna THEN a bill due yesterday is overdue, a bill due today is not', () => {
     const justAfterViennaMidnight = new Date('2026-12-09T23:30:00.000Z');
-    const dueYesterday = bill({ due_date: new Date('2026-12-09T12:00:00.000Z') });
+    const dueYesterday = bill({
+      due_date: new Date('2026-12-09T12:00:00.000Z'),
+    });
     const dueToday = bill({ due_date: new Date('2026-12-10T12:00:00.000Z') });
 
     expect(isOverdue(dueYesterday, justAfterViennaMidnight)).toBe(true);
@@ -43,7 +45,11 @@ describe('VendorPayablesService (AUT-1841)', () => {
   let service: VendorPayablesService;
   const prisma = {
     vendor: { findFirst: jest.fn() },
-    purchaseInvoice: { findMany: jest.fn(), count: jest.fn() },
+    purchaseInvoice: {
+      findMany: jest.fn(),
+      count: jest.fn(),
+      aggregate: jest.fn(),
+    },
     vendorCreditNote: { findMany: jest.fn() },
   };
 
@@ -62,6 +68,9 @@ describe('VendorPayablesService (AUT-1841)', () => {
     service = module.get(VendorPayablesService);
     prisma.vendor.findFirst.mockResolvedValue({ id: 'v1' });
     prisma.vendorCreditNote.findMany.mockResolvedValue([]);
+    prisma.purchaseInvoice.aggregate.mockResolvedValue({
+      _sum: { total_amount: null },
+    });
   });
 
   it('subtracts the open supplier credit and lists a vendor that only has credit (AUT-2779)', async () => {
@@ -236,6 +245,66 @@ describe('VendorPayablesService (AUT-1841)', () => {
         status: 'POSTED',
         reverses_invoice_id: null,
         reversals: { none: { status: { not: 'CANCELLED' } } },
+      });
+    });
+
+    it('applies number search and period to page, count and sum, and returns the sum', async () => {
+      prisma.purchaseInvoice.findMany.mockResolvedValue([]);
+      prisma.purchaseInvoice.count.mockResolvedValue(2);
+      prisma.purchaseInvoice.aggregate.mockResolvedValue({
+        _sum: { total_amount: '1234.5' },
+      });
+      const page = await service.listInvoices(
+        'v1',
+        { search: ' RE-47 ', from: '2026-03-01', to: '2026-03-31' },
+        NOW,
+      );
+      expect(page.total_amount_sum).toBe('1234.50');
+      const where = {
+        tenant_id: 't1',
+        vendor_id: 'v1',
+        AND: [
+          {
+            OR: [
+              {
+                vendor_invoice_number: {
+                  contains: 'RE-47',
+                  mode: 'insensitive',
+                },
+              },
+              { invoice_number: { contains: 'RE-47', mode: 'insensitive' } },
+              { number_search: { contains: 'RE47', mode: 'insensitive' } },
+            ],
+          },
+        ],
+        invoice_date: {
+          gte: new Date('2026-03-01T00:00:00.000Z'),
+          lt: new Date('2026-04-01T00:00:00.000Z'),
+        },
+      };
+      expect(prisma.purchaseInvoice.findMany.mock.calls[0][0].where).toEqual(
+        where,
+      );
+      expect(prisma.purchaseInvoice.count.mock.calls[0][0].where).toEqual(
+        where,
+      );
+      expect(prisma.purchaseInvoice.aggregate.mock.calls[0][0].where).toEqual({
+        AND: [where, { status: { in: ['POSTED', 'PAID'] } }],
+      });
+    });
+
+    it('ignores a value that is no date and returns a zero sum for no match', async () => {
+      prisma.purchaseInvoice.findMany.mockResolvedValue([]);
+      prisma.purchaseInvoice.count.mockResolvedValue(0);
+      const page = await service.listInvoices(
+        'v1',
+        { search: '  ', from: '2026-02-31', to: 'x' },
+        NOW,
+      );
+      expect(page.total_amount_sum).toBe('0.00');
+      expect(prisma.purchaseInvoice.count.mock.calls[0][0].where).toEqual({
+        tenant_id: 't1',
+        vendor_id: 'v1',
       });
     });
   });

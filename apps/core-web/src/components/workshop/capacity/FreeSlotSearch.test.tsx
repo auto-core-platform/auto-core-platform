@@ -80,6 +80,7 @@ describe('FreeSlotSearch', () => {
       durationMinutes: 180,
       fromDate: undefined,
       bayId: undefined,
+      multiDay: true,
     })
     const link = screen.getByRole('link', { name: /08:00–11:00/ })
     const url = new URL(link.getAttribute('href') ?? '', 'https://app.test')
@@ -98,6 +99,7 @@ describe('FreeSlotSearch', () => {
       durationMinutes: 150,
       fromDate: undefined,
       bayId: undefined,
+      multiDay: true,
     })
   })
 
@@ -108,6 +110,66 @@ describe('FreeSlotSearch', () => {
     fireEvent.click(screen.getByRole('button', { name: t.search }))
     expect(screen.getByRole('alert')).toHaveTextContent('0,25 bis 12 Stunden eingeben.')
     expect(slotsApi.useWorkshopFreeSlotPages).not.toHaveBeenCalled()
+  })
+
+  function search(hours: string) {
+    renderSearch()
+    fireEvent.change(screen.getByLabelText(t.hours), { target: { value: hours } })
+    fireEvent.click(screen.getByRole('button', { name: t.search }))
+  }
+
+  const result = (durationMinutes: number, slots: Array<{ startAt: string; endAt: string }> = []) => ({
+    data: {
+      pages: [
+        {
+          timezone: 'Europe/Vienna',
+          durationMinutes,
+          workdayMinutes: 570,
+          hasMore: false,
+          slots: slots.map((slot) => ({ bayId: 'bay-1', bayName: 'Bay 1', ...slot })),
+        },
+      ],
+    },
+  }) as never
+
+  it('shows a multi-day proposal with both days, linked to the prefilled planner sheet', () => {
+    mockSlots(result(600, [{ startAt: '2026-12-07T06:30:00.000Z', endAt: '2026-12-08T07:00:00.000Z' }]))
+    search('10')
+
+    const link = screen.getByRole('link', { name: /7\. Dez.*07:30 bis .*8\. Dez.*08:00/ })
+    expect(link).toHaveTextContent('Bay 1')
+    const url = new URL(link.getAttribute('href') ?? '', 'https://app.test')
+    expect(url.searchParams.get('start')).toBe('2026-12-07T06:30:00.000Z')
+    expect(url.searchParams.get('end')).toBe('2026-12-08T07:00:00.000Z')
+    expect(screen.getByText('Länger als ein Arbeitstag (9,5 h).')).toBeInTheDocument()
+    expect(screen.queryByText(t.empty)).not.toBeInTheDocument()
+  })
+
+  it('says the work is longer than a day, not booked out, and links to a multi-day appointment', () => {
+    mockSlots(result(600))
+    search('10')
+
+    expect(screen.getByText('Länger als ein Arbeitstag (9,5 h).')).toBeInTheDocument()
+    expect(screen.queryByText(t.empty)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t.planMultiDay })).toHaveAttribute('href', '/workshop/planner?action=create')
+  })
+
+  it('keeps the booked-out message for work that fits one day', () => {
+    mockSlots(result(570))
+    search('9.5')
+
+    expect(screen.getByText(t.empty)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t.planMultiDay })).not.toBeInTheDocument()
+  })
+
+  it('greys out an outdated multi-day proposal so it cannot be opened', () => {
+    vi.useFakeTimers()
+    mockSlots(result(600, [{ startAt: '2026-12-07T06:30:00.000Z', endAt: '2026-12-08T07:00:00.000Z' }]))
+    search('10')
+    typeHours('11')
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByTestId('free-slot-results').querySelector('[aria-disabled="true"]')).toHaveTextContent('Bay 1')
   })
 
   it('greys out old slots without a link and searches again after a pause when the duration changes', () => {
@@ -203,14 +265,14 @@ describe('FreeSlotSearch', () => {
     expect(screen.getByLabelText(t.hours)).toHaveValue(2)
     expect(screen.getByRole('radio', { name: t.morning })).toBeChecked()
     expect(screen.getByRole('button', { name: t.weekday['3'] })).toHaveAttribute('aria-pressed', 'true')
-    expect(lastSearch()).toEqual({ durationMinutes: 120, bayId: 'bay-1', timeOfDay: 'morning', weekdays: '3' })
+    expect(lastSearch()).toEqual({ durationMinutes: 120, bayId: 'bay-1', timeOfDay: 'morning', weekdays: '3', multiDay: true })
     expect(urlParams().get('week')).toBe('2026-12-07')
   })
 
   it('searches all bays when the bay in the URL is not one of this site', () => {
     mockSlots(page([SLOT]))
     renderSearch('/workshop/capacity?slotHours=2&slotBay=bay-of-another-site')
-    expect(lastSearch()).toEqual({ durationMinutes: 120 })
+    expect(lastSearch()).toEqual({ durationMinutes: 120, multiDay: true })
     expect(screen.getByLabelText(t.bay)).toHaveTextContent(t.anyBay)
   })
 

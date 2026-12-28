@@ -28,6 +28,8 @@ import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
+import { TaskMechanicControl } from '@/components/workshop/TaskMechanicControl'
+import { TaskMechanicPaletteActions } from '@/components/workshop/TaskMechanicPaletteActions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   sanitizeActionIdSegment,
@@ -145,6 +147,7 @@ export function TaskList({
         tasks={sections.tasks}
         readOnly={sections.isLocked}
       />
+      <TaskMechanicPaletteActions order={sections.order} tasks={sections.tasks} />
       <ReportedIssueCard
         order={sections.order}
         isLocked={sections.isLocked}
@@ -210,14 +213,20 @@ function RepairTasksCard({
       header: t('taskList.columns.task'),
       mobileArea: 'title',
       cell: (task, state) => (
-        <TaskTitleCell
-          task={task}
-          isLocked={isLocked}
-          expanded={state.expanded}
-          detailId={state.detailId}
-          onToggleExpanded={state.toggle}
-          onToggleTask={actions.onToggleTask}
-        />
+        <div className='min-w-0'>
+          <TaskTitleCell
+            task={task}
+            isLocked={isLocked}
+            expanded={state.expanded}
+            detailId={state.detailId}
+            onToggleExpanded={state.toggle}
+            onToggleTask={actions.onToggleTask}
+          />
+          {/* A small indent only: on a phone the full width is needed for the name. */}
+          <div className='pl-3 sm:pl-6'>
+            <TaskMechanicControl order={order} task={task} />
+          </div>
+        </div>
       ),
     },
     {
