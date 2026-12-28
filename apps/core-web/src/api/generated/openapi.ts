@@ -26324,6 +26324,8 @@ export interface components {
             customer?: components["schemas"]["BoardCustomerDto"] | null;
             vehicle: components["schemas"]["BoardVehicleDto"];
             mechanicId?: string | null;
+            /** @description The mechanic has another appointment at the same time (AUT-3754). */
+            mechanicOverlap?: boolean;
             bayId?: string | null;
             stagingLocationId?: string | null;
             /** @enum {string} */
