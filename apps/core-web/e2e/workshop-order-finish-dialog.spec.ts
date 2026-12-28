@@ -385,8 +385,11 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
       await expect(done.getByTestId(`workshop-order-card-${ORDER_ID}`)).toBeVisible()
       await done.scrollIntoViewIfNeeded()
       await expect(page.getByTestId('board-connection-notice')).toBeVisible()
-      const notice = (await page.getByTestId('board-connection-notice').boundingBox())!
-      expect(notice.x + notice.width).toBeLessThanOrEqual(375)
+      const noticeRight = async () => {
+        const box = await page.getByTestId('board-connection-notice').boundingBox()
+        return Math.round((box?.x ?? Number.NaN) + (box?.width ?? Number.NaN))
+      }
+      await expect.poll(noticeRight).toBeLessThanOrEqual(375)
       expect(problems).toEqual([])
       await testInfo.attach('aut-3760-board-finished-offline-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
