@@ -53,6 +53,7 @@ import { isPlannedIntake, offersCheckIn, plannedOrderPayload } from '@/features/
 import { IntakeCustomerCompletion } from './IntakeCustomerCompletion'
 import { useIntakeCustomerIdentity } from './use-intake-customer-identity'
 import { IntakeCommitmentFields, useIntakeCommitments } from './IntakeCommitmentFields'
+import { newCustomerCallbackDefault } from '@/features/workshop/intake-commitments'
 import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { IntakeLoanerSection } from './IntakeLoanerSection'
 import { ScheduledOrderChoiceField } from './ScheduledOrderChoiceField'
@@ -161,11 +162,12 @@ export function WorkshopOrderIntakeDialog({
   // The vehicle the order is created for without registering one: picked, or confirmed from the Zulassungsschein.
   const orderVehicle = activeTab === 'registration-document' ? registration.vehicle : selectedVehicle
   const ownerAssign = useIntakeOwnerAssign(selectedVehicle, setSelectedVehicle)
-  // The callback number is prefilled from the customer the order will belong to (AUT-1962).
+  // The callback number is prefilled from the customer the order will belong to (AUT-1962), also a new one (AUT-3928).
   const commitmentCustomerId = pickerlMode
     ? ''
     : ((activeTab !== 'new-vehicle' ? orderVehicle?.customer?.id : customerMode === 'existing' ? selectedCustomer?.id : undefined) ?? '')
-  const commitments = useIntakeCommitments(commitmentCustomerId)
+  const typedPhone = newCustomerCallbackDefault(activeTab, customerMode, newCustomer.phone)
+  const commitments = useIntakeCommitments(commitmentCustomerId, typedPhone)
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab !== 'new-vehicle' ? (orderVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)

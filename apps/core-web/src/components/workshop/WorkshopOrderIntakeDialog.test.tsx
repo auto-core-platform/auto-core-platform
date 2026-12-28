@@ -395,6 +395,56 @@ describe('WorkshopOrderIntakeDialog', () => {
     })
   })
 
+  function openNewCustomer() {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
+  }
+
+  const typePhone = (value: string) => fireEvent.change(screen.getByPlaceholderText(oi.phone), { target: { value } })
+
+  it('lets the callback number follow the phone of a new customer and sends it (AUT-3928)', async () => {
+    const register = vi.fn().mockResolvedValue({ id: 'vehicle-9', customer: { id: 'customer-9' } })
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-9' })
+    vi.mocked(workshopApi.useRegisterIntake).mockReturnValue({ mutateAsync: register, isPending: false } as never)
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    openNewCustomer()
+    expect(screen.getByLabelText(ss.callbackPhone)).toHaveValue('')
+
+    typePhone('+43 660 33')
+    expect(screen.getByLabelText(ss.callbackPhone)).toHaveValue('+43 660 33')
+    typePhone('+43 660 3333333')
+    expect(screen.getByLabelText(ss.callbackPhone)).toHaveValue('+43 660 3333333')
+
+    fireEvent.change(screen.getByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fillNewCustomer()
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    expect(createOrder.mock.calls[0][0]).toMatchObject({ callbackPhone: '+43 660 3333333' })
+  })
+
+  it.each([['+43 660 4444444'], ['']])('keeps the callback number "%s" once edited, whatever the phone becomes (AUT-3928)', (edited) => {
+    openNewCustomer()
+    typePhone('+43 660 3333333')
+    fireEvent.change(screen.getByLabelText(ss.callbackPhone), { target: { value: edited } })
+    typePhone('+43 660 5555555')
+
+    expect(screen.getByLabelText(ss.callbackPhone)).toHaveValue(edited)
+  })
+
+  it('does not take the typed new-customer phone once an existing customer is chosen instead (AUT-3928)', () => {
+    openNewCustomer()
+    typePhone('+43 660 3333333')
+    fireEvent.click(screen.getByRole('button', { name: oi.selectExisting }))
+
+    expect(screen.getByLabelText(ss.callbackPhone)).toHaveValue('')
+  })
+
   it('sends the optional appointment as a start/end pair (AUT-2407)', async () => {
     const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
     vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)

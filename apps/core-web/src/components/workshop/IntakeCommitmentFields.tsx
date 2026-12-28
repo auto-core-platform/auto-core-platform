@@ -24,7 +24,8 @@ export interface IntakeCommitmentPayload {
 type CommitmentError = 'pickupPast' | 'pickupInvalid' | 'appointmentInvalid' | 'limitInvalid'
 
 /** Pickup promise, callback number (prefilled from the customer) and approval limit of the intake dialog. */
-export function useIntakeCommitments(customerId: string) {
+// `typedPhone` is the number of a customer who does not exist yet (AUT-3928).
+export function useIntakeCommitments(customerId: string, typedPhone = '') {
   const customer = useCustomer<{ phone?: string | null }>(customerId)
   const [pickup, setPickup] = useState('')
   const [appointment, setAppointment] = useState('')
@@ -37,7 +38,7 @@ export function useIntakeCommitments(customerId: string) {
   // The date or time text of the pickup is half typed or not real: the last valid pickup must not be sent instead.
   const [pickupTextInvalid, setPickupTextInvalid] = useState(false)
   const [appointmentTextInvalid, setAppointmentTextInvalid] = useState(false)
-  const phone = phoneInput ?? customer.data?.phone ?? ''
+  const phone = phoneInput ?? customer.data?.phone ?? typedPhone
 
   /** Validated payload, or null (and an error shown) when a field is invalid. */
   const build = (now = new Date()): IntakeCommitmentPayload | null => {
