@@ -78,6 +78,7 @@ test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
     await dialog.getByLabel(oi.lastName, { exact: true }).fill('Customer')
     await expect(create).toBeEnabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    expect(problems, 'console, page and network errors after the whole flow').toEqual([])
     await testInfo.attach(`quick-intake-both-names-enabled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 

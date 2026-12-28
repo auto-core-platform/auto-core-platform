@@ -588,7 +588,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     // Only a preselected vehicle may load one; the shared mock would otherwise switch every dialog to it.
     if (!('initialVehicleId' in props)) vi.mocked(vehiclesApi.useVehicle).mockReturnValue({ data: undefined } as never)
     render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} {...props} />)
-    if ('initialTab' in props) expect(screen.getByPlaceholderText(oi.vinPlaceholder)).toHaveValue(props.initialSearch)
+    if ('initialTab' in props) expect(screen.getByLabelText(oi.vinPlaceholder)).toHaveValue(props.initialSearch)
 
     CLOSE_PATHS.escape()
 
@@ -603,7 +603,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     const onOpenChange = vi.fn()
     vi.mocked(vehiclesApi.useVehicle).mockReturnValue({ data: undefined } as never)
     render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} initialTab="new-vehicle" />)
-    const field = label === oi.vinPlaceholder ? screen.getByPlaceholderText(label) : screen.getByLabelText(label)
+    const field = screen.getByLabelText(label)
 
     fireEvent.change(field, { target: { value: 'A' } })
     CLOSE_PATHS.escape()
