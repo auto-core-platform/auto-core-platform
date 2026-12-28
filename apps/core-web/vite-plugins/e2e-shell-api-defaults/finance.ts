@@ -12,6 +12,9 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
 
   '/api/finance/dashboard-revenue': { siteCount: 1, current: NO_REVENUE, previous: NO_REVENUE },
 
+  // AUT-3911: the intake dialog, opened from many pages, asks whether invoicing is split: it is not.
+  '/api/finance/settings': { split_invoicing_enabled: false },
+
   // The same hint as `overdue-flags` for one picked customer (order dialog, planner, sales order).
   '/api/finance/legacy-open-items/customers/:id/overdue-flag': { customer_id: '', has_overdue: false, as_of: null },
 
