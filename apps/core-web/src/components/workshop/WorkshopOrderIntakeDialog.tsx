@@ -38,7 +38,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { IntakeDialogFooter } from './IntakeDialogFooter'
-import { intakeSubmitReasonText } from './intake-reason-text'
+import { intakeReasonJump, intakeSubmitReasonText } from './intake-reason-text'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { useRegistrationOrderTarget } from './use-registration-order-target'
 import { IntakeExistingVehiclePanel, IntakeNewVehiclePanel, IntakeOrderFields } from './workshop-order-intake-panels'
@@ -570,6 +570,7 @@ export function WorkshopOrderIntakeDialog({
           pending={pending}
           submitDisabled={submitDisabled}
           submitReason={submitReason}
+          onReasonClick={intakeReasonJump(submitInput, pending)}
           submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm, decision.takesOver))}
           onCancel={() => handleDialogOpenChange(false)}
           onCreate={() => handleCreateOrder(undefined, false, false)}

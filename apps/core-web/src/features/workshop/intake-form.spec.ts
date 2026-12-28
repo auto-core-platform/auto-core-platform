@@ -71,7 +71,7 @@ describe('intake form helpers', () => {
       fuelLevel: '',
     }
     expect(intakeSubmitReason({ ...base, tab: 'registration-document' })).toBe('registration')
-    expect(intakeSubmitReason({ ...base, newVehicle: emptyVehicleForm() })).toBe('vehicleData')
+    expect(intakeSubmitReason({ ...base, newVehicle: emptyVehicleForm() })).toBe('vehicleId')
     expect(intakeSubmitReason(base)).toBe('names')
     const onlyFirst = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot' } }
     expect(intakeSubmitReason(onlyFirst)).toBe('names')

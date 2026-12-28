@@ -592,14 +592,52 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(fuel).toHaveValue(100)
   })
 
+  it('labels every Schnellanlage field and jumps to the first missing one from the reason line (AUT-3932)', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    fireEvent.click(await screen.findByRole('button', { name: oi.createNew }))
+
+    for (const label of [oi.vinPlaceholder, oi.platePlaceholder, oi.makePlaceholder, oi.modelPlaceholder, oi.yearPlaceholder, oi.firstName, oi.lastName, oi.email, oi.phone, oi.street, oi.zip, oi.city, oi.internalNote]) {
+      expect(screen.getByLabelText(label)).toBeVisible()
+    }
+    for (const label of [oi.vinPlaceholder, oi.platePlaceholder, oi.makePlaceholder, oi.modelPlaceholder]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-required', 'true')
+    }
+    const jumpsTo = (reason: string, label: string) => {
+      fireEvent.click(within(screen.getByTestId('disabled-reason')).getByRole('button', { name: reason }))
+      expect(screen.getByLabelText(label)).toHaveFocus()
+    }
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+    jumpsTo(oi.reason.vehicleId, oi.vinPlaceholder)
+    type(oi.platePlaceholder, 'W-1')
+    expect(screen.getByLabelText(oi.vinPlaceholder)).not.toHaveAttribute('aria-required')
+    jumpsTo(oi.reason.make, oi.makePlaceholder)
+    type(oi.makePlaceholder, 'VW')
+    jumpsTo(oi.reason.model, oi.modelPlaceholder)
+    type(oi.modelPlaceholder, 'Golf')
+    type(oi.yearPlaceholder, '1700')
+    jumpsTo(oi.reason.year, oi.yearPlaceholder)
+    type(oi.yearPlaceholder, '')
+    type(oi.firstName, 'Pilot')
+    fireEvent.click(within(screen.getByTestId('disabled-reason')).getByRole('button'))
+    expect(screen.getByLabelText(oi.lastName)).toHaveFocus()
+  })
+
+  it('labels the customer search of the Schnellanlage (AUT-3932)', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    expect(await screen.findByLabelText(oi.searchCustomersLabel)).toBeVisible()
+  })
+
   it('asks for first and last name of a new private customer and names the missing field', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
-    fireEvent.change(await screen.findByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.change(await screen.findByLabelText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+    fireEvent.change(screen.getByLabelText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByLabelText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByLabelText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
     fillIntakeValues()
     fireEvent.change(screen.getByLabelText(oi.firstName), { target: { value: 'Pilot' } })
@@ -832,11 +870,11 @@ describe('WorkshopOrderIntakeDialog', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} />)
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
-    fireEvent.change(await screen.findByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.change(await screen.findByLabelText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+    fireEvent.change(screen.getByLabelText(oi.platePlaceholder), { target: { value: 'W-1' } })
+    fireEvent.change(screen.getByLabelText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByLabelText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByLabelText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
     fillNewCustomer({ firstName: 'Pilot', lastName: 'Customer' })
     fillIntakeValues()
@@ -861,11 +899,11 @@ describe('WorkshopOrderIntakeDialog', () => {
     const { rerender } = render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
-    fireEvent.change(await screen.findByPlaceholderText(oi.vinPlaceholder), { target: { value: 'VWZZZ12345678901' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.change(await screen.findByLabelText(oi.vinPlaceholder), { target: { value: 'VWZZZ12345678901' } })
+    fireEvent.change(screen.getByLabelText(oi.platePlaceholder), { target: { value: 'W-1' } })
+    fireEvent.change(screen.getByLabelText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByLabelText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByLabelText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
     fillNewCustomer({ firstName: 'Pilot', lastName: 'Customer' })
     fillIntakeValues()
@@ -1007,11 +1045,11 @@ describe('WorkshopOrderIntakeDialog', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
-    fireEvent.change(screen.getByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ9W000001' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.change(screen.getByLabelText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ9W000001' } })
+    fireEvent.change(screen.getByLabelText(oi.platePlaceholder), { target: { value: 'W-1' } })
+    fireEvent.change(screen.getByLabelText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
+    fireEvent.change(screen.getByLabelText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
+    fireEvent.change(screen.getByLabelText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: /Max Mustermann/i }))
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
@@ -1066,17 +1104,17 @@ describe('WorkshopOrderIntakeDialog', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
-    fireEvent.change(screen.getByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ9W000001' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.change(screen.getByLabelText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ9W000001' } })
+    fireEvent.change(screen.getByLabelText(oi.platePlaceholder), { target: { value: 'W-1' } })
+    fireEvent.change(screen.getByLabelText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
+    fireEvent.change(screen.getByLabelText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
+    fireEvent.change(screen.getByLabelText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: /Max Mustermann/i }))
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByRole('button', { name: openWo20260007 })).toBeInTheDocument()
 
-    fireEvent.change(screen.getByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ9W000002' } })
+    fireEvent.change(screen.getByLabelText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ9W000002' } })
 
     expect(screen.queryByRole('button', { name: openWo20260007 })).not.toBeInTheDocument()
   })
@@ -1263,11 +1301,11 @@ describe('WorkshopOrderIntakeDialog', () => {
     function openNewCustomerForm() {
       render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
       fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
-      fireEvent.change(screen.getByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
-      fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
-      fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
-      fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
-      fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+      fireEvent.change(screen.getByLabelText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+      fireEvent.change(screen.getByLabelText(oi.platePlaceholder), { target: { value: 'W-1' } })
+      fireEvent.change(screen.getByLabelText(oi.makePlaceholder), { target: { value: 'VW' } })
+      fireEvent.change(screen.getByLabelText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+      fireEvent.change(screen.getByLabelText(oi.yearPlaceholder), { target: { value: '2018' } })
       fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
       fillIntakeValues()
     }

@@ -11,12 +11,13 @@ type Props = {
   /** Visible line under the create button while it is disabled for a user-fixable reason. */
   submitReason: string | null
   submitLabel: string
+  onReasonClick?: () => void
   onCancel: () => void
   onCreate: () => void
   onCheckInLater: () => void
 }
 
-export function IntakeDialogFooter({ offerCheckIn, pending, submitDisabled, submitReason, submitLabel, onCancel, onCreate, onCheckInLater }: Props) {
+export function IntakeDialogFooter({ offerCheckIn, pending, submitDisabled, submitReason, submitLabel, onReasonClick, onCancel, onCreate, onCheckInLater }: Props) {
   const { t } = useTranslation('workshop')
   return (
     <DialogFooter className="shrink-0 max-sm:gap-2">
@@ -37,7 +38,7 @@ export function IntakeDialogFooter({ offerCheckIn, pending, submitDisabled, subm
           describedBy={disabledReasonDescribedBy('intake-submit-reason', submitReason)}
           onClick={onCreate}
         />
-        <DisabledReason id="intake-submit-reason" reason={submitReason} />
+        <DisabledReason id="intake-submit-reason" reason={submitReason} onClick={onReasonClick} />
       </div>
     </DialogFooter>
   )
