@@ -369,6 +369,11 @@ function CarWithCustomerBadge({ show }: { show: boolean }) {
   return show ? <Badge variant="outline">{t('carAway.markShort')}</Badge> : null
 }
 
+function MechanicOverlapBadge({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  return show ? <Badge variant="outline" className="border-warning">{t('board.overlapBadge')}</Badge> : null
+}
+
 function OrderBadgesRow({
   order,
   targets = [],
@@ -393,6 +398,7 @@ function OrderBadgesRow({
         <PartsStatusBadge order={order} />
         <EstimateStateBadge state={order.estimateState} orderId={order.id} />
         <CarWithCustomerBadge show={order.carWithCustomer === true} />
+        <MechanicOverlapBadge show={order.mechanicOverlap === true} />
       </BadgesWithConcern>
       <QuickAssignMenu
         orderNumber={order.orderNumber}

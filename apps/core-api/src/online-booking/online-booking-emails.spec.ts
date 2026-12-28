@@ -13,6 +13,13 @@ const WORKSHOP = {
   replyToEmail: 'office@werkstatt.example',
 };
 const START = new Date('2026-12-14T08:00:00.000Z');
+const CUSTOMER = { name: 'Max Mustermann', plate: 'w 123 ab' };
+const REQUEST = {
+  customer: CUSTOMER,
+  appointmentTypeName: 'Inspection',
+  requestedAt: START,
+  timeZone: 'Europe/Vienna',
+};
 
 /** Marketing phrases and upsell links that must never appear in a booking mail (AUT-1155 anti-criterion). */
 const DENYLIST = [
@@ -34,6 +41,7 @@ describe('online booking emails', () => {
       recipientEmail: 'kunde@example.com',
       locale,
       workshop: WORKSHOP,
+      customer: CUSTOMER,
       appointmentTypeName: 'Inspection',
       startAt: START,
       timeZone: 'Europe/Vienna',
@@ -42,7 +50,7 @@ describe('online booking emails', () => {
   it('renders the German confirmation with the appointment facts in the site time zone', () => {
     const draft = accepted('de');
     expect(draft.documentLocale).toBe('de');
-    expect(draft.text).toContain('Sehr geehrte Damen und Herren');
+    expect(draft.text).toContain('Guten Tag Max Mustermann,');
     expect(draft.text).toContain('Werkstatt Muster');
     expect(draft.text).toContain('09:00');
     expect(draft.text).toContain('Inspection');
@@ -62,6 +70,7 @@ describe('online booking emails', () => {
         recipientEmail: 'kunde@example.com',
         locale,
         workshop: WORKSHOP,
+        customer: CUSTOMER,
         appointmentTypeName: 'Inspection',
         startAt: new Date('2026-12-15T06:30:00.000Z'),
         requestedStartAt: START,
@@ -83,10 +92,10 @@ describe('online booking emails', () => {
   it('renders the English confirmation when the customer language is English', () => {
     const draft = accepted('en');
     expect(draft.documentLocale).toBe('en');
-    expect(draft.text).toContain('Dear Sir or Madam');
+    expect(draft.text).toContain('Hello Max Mustermann,');
     expect(draft.text).toContain('is confirmed');
     expect(draft.text).toContain('Phone: +43 1 234567');
-    expect(draft.text).not.toContain('Sehr geehrte');
+    expect(draft.text).not.toContain('Guten Tag');
   });
 
   const WISH = new Date('2027-01-12T08:00:00.000Z');
@@ -101,6 +110,7 @@ describe('online booking emails', () => {
       recipientEmail: 'kunde@example.com',
       locale,
       workshop,
+      customer: CUSTOMER,
       appointmentTypeName: 'Reifenwechsel',
       attached: { appointmentAt, wishAt: WISH },
       timeZone: 'Europe/Vienna',
@@ -163,6 +173,7 @@ describe('online booking emails', () => {
       recipientEmail: 'kunde@example.com',
       locale: 'en',
       workshop: { ...WORKSHOP, address: null, phone: null },
+      customer: CUSTOMER,
       appointmentTypeName: 'Inspection',
       startAt: START,
       timeZone: 'Europe/Vienna',
@@ -187,6 +198,7 @@ describe('online booking emails', () => {
     'notice for %s in %s is neutral and has no raw key or marketing',
     (reason, locale) => {
       const draft = renderOnlineBookingRejectedEmail({
+        ...REQUEST,
         recipientEmail: 'kunde@example.com',
         locale,
         workshop: WORKSHOP,
@@ -203,6 +215,7 @@ describe('online booking emails', () => {
     'AUT-1888: writes the trimmed staff note after the reason in %s',
     (locale) => {
       const draft = renderOnlineBookingRejectedEmail({
+        ...REQUEST,
         recipientEmail: 'kunde@example.com',
         locale,
         workshop: WORKSHOP,
@@ -216,6 +229,7 @@ describe('online booking emails', () => {
 
   it('AUT-1888: adds no extra paragraph without a note', () => {
     const base = {
+      ...REQUEST,
       recipientEmail: 'kunde@example.com',
       locale: 'de' as const,
       workshop: WORKSHOP,
@@ -228,6 +242,7 @@ describe('online booking emails', () => {
 
   it('asks the customer to get in touch without a phone number', () => {
     const draft = renderOnlineBookingRejectedEmail({
+      ...REQUEST,
       recipientEmail: 'kunde@example.com',
       locale: 'de',
       workshop: { ...WORKSHOP, phone: null },
@@ -239,12 +254,135 @@ describe('online booking emails', () => {
   it('refuses a multi-line workshop name instead of writing it into a header', () => {
     expect(() =>
       renderOnlineBookingRejectedEmail({
+        ...REQUEST,
         recipientEmail: 'kunde@example.com',
         locale: 'de',
         workshop: { ...WORKSHOP, name: 'A\nBcc: x@example.com' },
         reason: 'OTHER',
       }),
     ).toThrow();
+  });
+});
+
+describe('online booking emails name the request (AUT-3793)', () => {
+  const base = {
+    ...REQUEST,
+    recipientEmail: 'kunde@example.com',
+    workshop: WORKSHOP,
+  };
+  const acceptedFor = (customer: typeof CUSTOMER) =>
+    renderOnlineBookingAcceptedEmail({
+      ...base,
+      locale: 'de',
+      customer,
+      startAt: START,
+    });
+  const declined = (
+    locale: 'de' | 'en',
+    reason: 'NO_CAPACITY' | 'EXPIRED' | 'ONLINE_BOOKING_DISABLED',
+  ) => renderOnlineBookingRejectedEmail({ ...base, locale, reason });
+
+  it('writes the whole German confirmation', () => {
+    expect(acceptedFor(CUSTOMER).text).toBe(
+      [
+        'Guten Tag Max Mustermann,',
+        'Ihr Termin bei Werkstatt Muster ist bestätigt.',
+        'Termin: Montag, 14. Dezember 2026 um 09:00\nArt: Inspection\nKennzeichen: W 123 AB\nAdresse: Hauptstraße 1, 1010 Wien\nTelefon: +43 1 234567',
+        'Zum Absagen oder Ändern rufen Sie uns an oder antworten Sie auf diese E-Mail.',
+        'Dies ist eine Terminbestätigung, keine Auftragserteilung.',
+        'Mit freundlichen Grüßen\nWerkstatt Muster',
+      ].join('\n\n'),
+    );
+  });
+
+  it.each(['NO_CAPACITY', 'EXPIRED'] as const)(
+    'writes the whole German notice for %s',
+    (reason) => {
+      expect(declined('de', reason).text).toBe(
+        [
+          'Guten Tag Max Mustermann,',
+          'wir können Ihre Terminanfrage nicht bestätigen.',
+          'Angefragter Termin: Montag, 14. Dezember 2026 um 09:00\nArt: Inspection\nKennzeichen: W 123 AB',
+          reason === 'EXPIRED'
+            ? 'Die Reservierung ist abgelaufen.'
+            : 'Zu diesem Zeitpunkt ist kein Platz frei.',
+          'Bitte rufen Sie uns an: +43 1 234567',
+          'Mit freundlichen Grüßen\nWerkstatt Muster',
+        ].join('\n\n'),
+      );
+    },
+  );
+
+  it('names the same facts in English', () => {
+    expect(declined('en', 'EXPIRED').text).toContain(
+      'Requested time: Monday, 14 December 2026 at 09:00\nType: Inspection\nLicence plate: W 123 AB',
+    );
+  });
+
+  it('names name and plate when the request was added to an order', () => {
+    const draft = renderOnlineBookingAcceptedEmail({
+      ...base,
+      locale: 'de',
+      attached: { appointmentAt: null, wishAt: START },
+    });
+    expect(draft.text).toContain('Guten Tag Max Mustermann,');
+    expect(draft.text).toContain('Art: Inspection\nKennzeichen: W 123 AB');
+    expect(draft.text).toContain('14. Dezember 2026 um 09:00 entfällt');
+  });
+
+  it('leaves the time out when the request has none', () => {
+    const draft = renderOnlineBookingRejectedEmail({
+      ...base,
+      locale: 'de',
+      reason: 'OTHER',
+      requestedAt: null,
+    });
+    expect(draft.text).not.toContain('Angefragter Termin');
+    expect(draft.text).toContain('Art: Inspection\nKennzeichen: W 123 AB');
+  });
+
+  it('names no single request in the switch-off notice, which covers all of them', () => {
+    const { text } = declined('de', 'ONLINE_BOOKING_DISABLED');
+    expect(text).toContain('Guten Tag Max Mustermann,');
+    expect(text).not.toContain('Kennzeichen');
+    expect(text).not.toContain('Inspection');
+  });
+
+  it('keeps line breaks and invisible characters in name and plate out of subject and text', () => {
+    const draft = acceptedFor({
+      name: 'Max\r\nBcc: x@example.com\u2028\u202eMustermann',
+      plate: 'w 1\n23 ab',
+    });
+    expect(draft.subject).toBe(acceptedFor(CUSTOMER).subject);
+    expect(draft.text).toContain(
+      'Guten Tag Max Bcc: x@example.com Mustermann,\n\n',
+    );
+    expect(draft.text).toContain('Kennzeichen: W 1 23 AB\n');
+  });
+
+  it('writes typed placeholders and markup as they are', () => {
+    const name = '$t(shared.closing) {{workshop}} <b>';
+    expect(acceptedFor({ ...CUSTOMER, name }).text).toContain(
+      `Guten Tag ${name},`,
+    );
+  });
+
+  it('falls back to the neutral greeting and no plate line when both are blank', () => {
+    const { text } = acceptedFor({ name: ' \n ', plate: '' });
+    expect(text).toContain('Sehr geehrte Damen und Herren,');
+    expect(text).not.toContain('Kennzeichen');
+  });
+
+  it('keeps name and plate out of the code mail', () => {
+    const { text, subject } = renderOnlineBookingOtpEmail({
+      recipientEmail: 'kunde@example.com',
+      locale: 'de',
+      workshop: WORKSHOP,
+      code: '042137',
+      validityMinutes: 10,
+    });
+    expect(text).toContain('Sehr geehrte Damen und Herren,');
+    expect(`${subject}\n${text}`).not.toMatch(/Mustermann|Kennzeichen/);
   });
 });
 

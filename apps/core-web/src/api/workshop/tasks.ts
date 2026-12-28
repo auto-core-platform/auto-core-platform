@@ -107,6 +107,8 @@ export const useUpdateWorkshopTask = () => {
     },
     onSuccess: (_order, variables) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      // Finishing the last task finishes the order; the user may be back on the board before the save answers.
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.boardActive() })
       if (variables.costBearer !== undefined || variables.payerCustomerId !== undefined) {
         queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
         // AUT-4587: both change who is billed how much (the detail above holds the payer options).

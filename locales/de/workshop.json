@@ -199,6 +199,7 @@
       "today": "Heute",
       "next": "Nächster Tag"
     },
+    "connectionLost": "Stand {{time}}, Verbindung unterbrochen",
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
@@ -244,6 +245,9 @@
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Arbeitsplatz zugewiesen",
     "bayBookedFrom": "{{bay}} ist ab {{time}} vergeben",
+    "overlapOrder": "{{orderNumber}} ({{window}} Uhr)",
+    "overlapHint": "Überschneidet sich mit {{orders}}",
+    "overlapBadge": "Zeit doppelt",
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",

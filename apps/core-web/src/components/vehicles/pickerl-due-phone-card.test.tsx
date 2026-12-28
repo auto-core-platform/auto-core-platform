@@ -50,6 +50,19 @@ describe('Pickerl phone card (AUT-3660)', () => {
     expect(screen.queryByRole('link')).toBeNull()
   })
 
+  it('marks a blocked customer and offers no tel: link (AUT-3681)', () => {
+    renderCard({
+      ...row,
+      phoneConsentAllowed: false,
+      customerHint: { block_level: 'ALL', block_reason: 'Zahlungsausfall', do_not_contact: true },
+    })
+    screen.getByText('Vollsperre')
+    screen.getByText('Zahlungsausfall')
+    screen.getByText('Nicht kontaktieren')
+    expect(screen.getByTestId('pickerl-card-phone').textContent).toBe('+43660111222')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
   it('offers "show again" for a hidden vehicle and names the other site of an open order', () => {
     const onUnhide = renderCard({
       ...row,

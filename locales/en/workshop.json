@@ -199,6 +199,7 @@
       "today": "Today",
       "next": "Next day"
     },
+    "connectionLost": "As of {{time}}, connection lost",
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
@@ -244,6 +245,9 @@
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
     "bayBookedFrom": "{{bay}} is booked from {{time}}",
+    "overlapOrder": "{{orderNumber}} ({{window}})",
+    "overlapHint": "Overlaps with {{orders}}",
+    "overlapBadge": "Double-booked",
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
