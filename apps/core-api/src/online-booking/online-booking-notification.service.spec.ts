@@ -9,6 +9,8 @@ function requestRow(overrides: Record<string, unknown> = {}) {
     status: 'ACCEPTED',
     verified_at: new Date('2026-12-10T08:00:00Z'),
     email: 'kunde@example.com',
+    customer_name: 'Max Mustermann',
+    plate: 'W 123 AB',
     locale: 'de',
     scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
     requested_start_at: null,
@@ -176,6 +178,33 @@ describe('OnlineBookingNotificationService', () => {
       });
     },
   );
+
+  it.each([
+    ['REJECTED', 'NO_CAPACITY'],
+    ['EXPIRED', 'EXPIRED'],
+  ] as const)(
+    'AUT-3793: WHEN a request is %s THEN the notice names the customer, type, requested time and plate',
+    async (status, reason) => {
+      tx.workshopBookingRequest.findFirst.mockResolvedValue(
+        requestRow({ status }),
+      );
+      await reject(reason);
+      const { text } = outbox.enqueueInTx.mock.calls[0][1].email;
+      expect(text).toContain('Guten Tag Max Mustermann,');
+      expect(text).toMatch(
+        /Angefragter Termin: .*14\. Dezember 2026 um 09:00\nArt: Inspection\nKennzeichen: W 123 AB/,
+      );
+    },
+  );
+
+  it('AUT-3793: reads the request inside the tenant and site of the caller', async () => {
+    await accept();
+    expect(tx.workshopBookingRequest.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'r-1', tenant_id: 't-1', site_id: 's-1' },
+      }),
+    );
+  });
 
   it('writes no notice for a HELD request', async () => {
     tx.workshopBookingRequest.findFirst.mockResolvedValue(

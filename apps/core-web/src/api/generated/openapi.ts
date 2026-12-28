@@ -21207,6 +21207,13 @@ export interface components {
             pageCount: number;
             hasMore: boolean;
         };
+        CustomerContactHintDto: {
+            block_level: components["schemas"]["CustomerBlockLevel"];
+            /** @description Only filled for callers with customer.read. */
+            block_reason: string | null;
+            /** @description Processing restricted, privacy objection or advertising block: no advertising contact on any channel. */
+            do_not_contact: boolean;
+        };
         /** @enum {string} */
         PickerlHideReason: "DEREGISTERED" | "SOLD_OR_OTHER_KEEPER" | "OTHER_WORKSHOP" | "CUSTOMER_DECLINED";
         PickerlHiddenDto: {
@@ -21299,6 +21306,7 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
@@ -26064,6 +26072,7 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
@@ -26169,6 +26178,7 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
@@ -26262,6 +26272,7 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
@@ -26438,6 +26449,15 @@ export interface components {
             orderNumber: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            /**
+             * @description STOCK_PREP: internal preparation of an own car (AUT-3741).
+             * @enum {string}
+             */
+            purpose?: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /** @description Concern reported at intake (AUT-3741). */
+            reportedIssue?: string | null;
+            /** @description A task or line is paid by the warranty (AUT-3741). */
+            isWarranty?: boolean;
             customer?: components["schemas"]["BoardCustomerDto"] | null;
             vehicle: components["schemas"]["BoardVehicleDto"];
             mechanicId?: string | null;
@@ -30056,6 +30076,7 @@ export interface components {
             work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
             /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
             phone_consent_allowed: boolean;
+            customer_hint: components["schemas"]["CustomerContactHintDto"] | null;
         };
         GewaehrleistungDueListResponseDto: {
             data: components["schemas"]["GewaehrleistungDueListItemDto"][];
@@ -33156,6 +33177,8 @@ export interface components {
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
             /** @description Customer of the vehicle; null for stock or unassigned ones. */
             customer: components["schemas"]["OpenVehicleNoticeCustomerDto"] | null;
+            /** @description Customer block; recalls never carry the contact ban. */
+            customer_hint: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Newest open workshop order of the vehicle at the active site, if any */
             open_order: components["schemas"]["OpenVehicleNoticeOrderDto"] | null;
             /** @description Latest follow-up entry of this case; null without contact. */

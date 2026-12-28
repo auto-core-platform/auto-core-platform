@@ -199,6 +199,7 @@
       "today": "Heute",
       "next": "Nächster Tag"
     },
+    "connectionLost": "Stand {{time}}, Verbindung unterbrochen",
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
@@ -746,7 +747,8 @@
     "scheduleStartMissed": "Start verpasst",
     "scheduleWindowAria": "Termin {{window}}",
     "laborHours": "{{hours}} h Vorgabe",
-    "progress": "{{done}}/{{total}} Aufgaben",
+    "warrantyMark": "Garantie",
+    "stockPrepMark": "Aufbereitung",
     "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
     "tasksToggle": "Aufgaben ein-/ausklappen",
     "runningSince": "Läuft seit {{time}} ({{name}})",
