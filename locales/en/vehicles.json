@@ -354,6 +354,7 @@
     "windowDays": "{{count}} days",
     "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
+    "emptyFollowUpDue": "No follow-up due.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
     "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
@@ -787,6 +788,7 @@
     },
     "filter": {
       "ACTIVE": "Open and in progress",
+      "FOLLOW_UP_DUE": "Follow-up due",
       "OPEN": "Open",
       "IN_PROGRESS": "In progress",
       "DONE": "Done",

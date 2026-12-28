@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { FOLLOW_UP_DUE_FILTER } from '../../follow-up/follow-up.status.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung-due-sites.js';
 import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
@@ -56,7 +57,9 @@ export class GewaehrleistungDueListReadService {
         ...gewaehrleistungDueWhere(
           tenantId,
           siteIds,
-          { windowStart, windowEnd },
+          query.followUpStand === FOLLOW_UP_DUE_FILTER
+            ? null
+            : { windowStart, windowEnd },
           standWhere,
         ),
         tenant_id: tenantId,

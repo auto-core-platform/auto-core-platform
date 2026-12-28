@@ -354,6 +354,7 @@
     "windowDays": "{{count}} Tage",
     "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
+    "emptyFollowUpDue": "Keine Wiedervorlage fällig.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
     "searchPlaceholder": "Fahrzeug, FIN, Kunde, Telefon",
     "columns": {
@@ -787,6 +788,7 @@
     },
     "filter": {
       "ACTIVE": "Offen und in Bearbeitung",
+      "FOLLOW_UP_DUE": "Wiedervorlage fällig",
       "OPEN": "Offen",
       "IN_PROGRESS": "In Bearbeitung",
       "DONE": "Erledigt",
