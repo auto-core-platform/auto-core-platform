@@ -4,7 +4,7 @@ import type { BookingRequestMatch } from '@/api/online-booking'
 import { customerOptions, NEW_KEY, selectedKey, vehicleOptions } from './accept-options'
 
 const copy = { blocked: 'Gesperrt', ownerOther: 'Anderer Halter', createNew: 'Neu anlegen' }
-const susi = { id: 'c-2', firstName: 'Susi', lastName: 'Sorglos', email: 's@x.at', phone: null, blockLevel: 'ALL' }
+const susi = { id: 'c-2', firstName: 'Susi', lastName: 'Sorglos', companyName: null, email: 's@x.at', phone: null, blockLevel: 'ALL' }
 const base: BookingRequestMatch = {
   customerStatus: 'CANDIDATES',
   customer: null,
@@ -44,5 +44,17 @@ describe('accept options (AUT-1881)', () => {
     expect(options.map((o) => o.key)).toEqual([NEW_KEY])
     expect(selectedKey({ kind: 'new' })).toBe(NEW_KEY)
     expect(selectedKey(null)).toBeNull()
+  })
+})
+
+describe('accept options for companies (AUT-3687)', () => {
+  it.each([
+    ['with a contact person', { firstName: 'Karin', lastName: 'Leitner', companyName: 'Leitner Bau GmbH' }, 'Leitner Bau GmbH (Karin Leitner)'],
+    // The API puts the company name into lastName when there is no contact person.
+    ['without a contact person', { firstName: '', lastName: 'Taxi Blitz GmbH', companyName: 'Taxi Blitz GmbH' }, 'Taxi Blitz GmbH'],
+    ['of a private customer', { firstName: 'Susi', lastName: 'Sorglos', companyName: null }, 'Susi Sorglos'],
+  ])('labels a candidate %s', (_case, names, label) => {
+    const match: BookingRequestMatch = { ...base, candidates: [{ ...susi, ...names }] }
+    expect(customerOptions(match, { customer: null, vehicle: null }, copy)[0].label).toBe(label)
   })
 })

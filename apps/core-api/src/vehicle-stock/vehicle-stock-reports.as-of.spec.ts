@@ -24,6 +24,7 @@ function car(id: string, site_id: string, cost: number) {
         id: `p-${id}`,
         status: 'RECEIVED',
         acquisition_kind: 'PURCHASE',
+        purchase_price: new Prisma.Decimal(cost),
         received_at: at('2025-11-01'),
         payable_cancelled_at: null,
         updatedAt: at('2025-11-01'),
@@ -43,7 +44,11 @@ function car(id: string, site_id: string, cost: number) {
   };
 }
 
-async function report(legalEntityId?: string) {
+async function report(
+  legalEntityId?: string,
+  cars = [car('1', 'wien', 8000), car('2', 'graz', 5000)],
+  extra: { missing_cost?: 'true'; sort?: string } = {},
+) {
   const prisma = {
     legalEntity: {
       findMany: jest.fn().mockResolvedValue([
@@ -52,9 +57,7 @@ async function report(legalEntityId?: string) {
       ]),
     },
     vehicle: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([car('1', 'wien', 8000), car('2', 'graz', 5000)]),
+      findMany: jest.fn().mockResolvedValue(cars),
     },
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
@@ -71,6 +74,7 @@ async function report(legalEntityId?: string) {
     asOf: '2025-12-31',
     dealerRoles: ['USED'],
     window: { page: 1, limit: 25, skip: 0 },
+    ...extra,
   });
 }
 
@@ -96,5 +100,47 @@ describe('vehicle stock at a past day: companies', () => {
     expect(result.summary.by_company?.map((c) => c.legal_entity_id)).toEqual([
       'b',
     ]);
+  });
+});
+
+/** An imported car whose price nobody has entered yet (AUT-3620). */
+function unpriced(id: string) {
+  const base = car(id, 'wien', 0);
+  return {
+    ...base,
+    purchases: [{ ...base.purchases[0], acquisition_kind: 'OPENING_BALANCE' }],
+    ledger_entries: [],
+  };
+}
+
+describe('vehicle stock at a past day: missing cost basis (AUT-3620)', () => {
+  const cars = [
+    unpriced('open'),
+    car('free', 'wien', 0),
+    car('paid', 'graz', 5000),
+  ];
+
+  it('reports the missing cost as null, keeps a recorded 0 and sorts missing last', async () => {
+    for (const sort of ['cost_basis:asc', 'cost_basis:desc']) {
+      const result = await report(undefined, cars, { sort });
+      expect(result.data.at(-1)).toMatchObject({
+        id: 'open',
+        cost_basis: null,
+      });
+      expect(result.data.find((row) => row.id === 'free')?.cost_basis).toBe(
+        '0.00',
+      );
+      expect(result.summary.totals).toMatchObject({
+        count: 3,
+        cost_basis: '5000.00',
+        missing_cost_count: 1,
+      });
+    }
+  });
+
+  it('lists only the cars without a cost basis on request', async () => {
+    const result = await report(undefined, cars, { missing_cost: 'true' });
+    expect(result.data.map((row) => row.id)).toEqual(['open']);
+    expect(result.total).toBe(1);
   });
 });

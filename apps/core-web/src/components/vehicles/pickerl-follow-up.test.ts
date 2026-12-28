@@ -1,6 +1,7 @@
+import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { buildPickerlDueQueryParams, mapPickerlDueRow } from './pickerl-due-columns'
-import { followUpInDays } from './pickerl-follow-up'
+import { followUpInDays, useFollowUpDraft } from './pickerl-follow-up'
 
 describe('followUpInDays', () => {
   it('returns the Vienna calendar day offset from today', () => {
@@ -16,6 +17,22 @@ describe('followUpInDays', () => {
 
   it('rolls over month and year ends', () => {
     expect(followUpInDays(7, new Date('2026-12-28T09:00:00Z'))).toBe('2027-01-04')
+  })
+})
+
+describe('useFollowUpDraft before the history has loaded', () => {
+  it('does not treat clearing a picked day as removing the open follow-up', () => {
+    const open = followUpInDays(5)
+    const { result, rerender } = renderHook(
+      ({ history }: { history?: { open_follow_up_on: string | null } }) => useFollowUpDraft(history),
+      { initialProps: {} },
+    )
+    act(() => result.current.setFollowUpOn(followUpInDays(1)))
+    act(() => result.current.setFollowUpOn(''))
+    rerender({ history: { open_follow_up_on: open } })
+
+    expect(result.current.followUpOn).toBe(open)
+    expect(result.current.fields.follow_up_on).toBeUndefined()
   })
 })
 

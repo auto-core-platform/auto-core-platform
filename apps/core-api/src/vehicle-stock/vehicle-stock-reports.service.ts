@@ -55,6 +55,10 @@ import {
   type ReportSort,
 } from './vehicle-stock-reports.sort.js';
 import {
+  knownCostBasis,
+  missingCostWhere,
+} from './vehicle-stock-reports.missing-cost.js';
+import {
   creditEntryMargin,
   marginCreditNoteSelect,
   sumCreditEntries,
@@ -239,12 +243,6 @@ function ageOrderBy(
   sort?: ReportSort<AgeReportSortField>,
 ): Prisma.VehicleOrderByWithRelationInput[] {
   const tieBreak = { id: 'asc' as const };
-  if (sort?.field === 'cost_basis') {
-    return [
-      { stock_cost_basis: { sort: sort.direction, nulls: 'last' } },
-      tieBreak,
-    ];
-  }
   // Longer in stock means an earlier stock-in date, so the direction flips.
   const receivedDirection = sort?.direction === 'asc' ? 'desc' : 'asc';
   return [
@@ -381,6 +379,8 @@ function currentListingSelect(tenantId: string, siteId: SiteFilter) {
     take: 1,
     select: {
       tax_basis: true,
+      acquisition_kind: true,
+      purchase_price: true,
       listings: {
         where: {
           tenant_id: tenantId,
@@ -487,6 +487,51 @@ export class VehicleStockReportsService {
     );
   }
 
+  /** Page ids ordered by the known cost basis; vehicles without one sort last. */
+  private async costBasisPageIds(
+    where: Prisma.VehicleWhereInput,
+    siteId: SiteFilter,
+    sort: ReportSort<AgeReportSortField>,
+    skip: number,
+    limit: number,
+  ): Promise<string[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vehicles = await this.prisma.vehicle.findMany({
+      where,
+      select: {
+        id: true,
+        stock_cost_basis: true,
+        purchases: currentListingSelect(tenantId, siteId),
+      },
+    });
+    return pageIdsByValue(
+      vehicles.map((vehicle) => ({
+        id: vehicle.id,
+        value: knownCostBasis(vehicle),
+      })),
+      sort.direction,
+      skip,
+      limit,
+    );
+  }
+
+  /** Ids of the requested page for the sorts the database cannot order by. */
+  private async computedSortPageIds(
+    where: Prisma.VehicleWhereInput,
+    siteId: SiteFilter,
+    sort: ReportSort<AgeReportSortField> | undefined,
+    skip: number,
+    limit: number,
+  ): Promise<string[] | undefined> {
+    if (sort?.field === 'asking_price') {
+      return this.askingPricePageIds(where, siteId, sort, skip, limit);
+    }
+    if (sort?.field === 'cost_basis') {
+      return this.costBasisPageIds(where, siteId, sort, skip, limit);
+    }
+    return undefined;
+  }
+
   /**
    * Row ids of one page over the sales and the credit minus rows, ordered by date or gross margin;
    * unknown values sort last. Sales use their sale id, credit rows their credit note id.
@@ -561,6 +606,7 @@ export class VehicleStockReportsService {
       bucket: params.bucket,
       sort: params.sort,
       q: params.q,
+      missing_cost: params.missing_cost,
       window,
     });
     return {
@@ -599,7 +645,7 @@ export class VehicleStockReportsService {
       site_id: siteId,
       inventory_role: { in: [...DEALER_ROLES] },
     });
-    const baseWhere: Prisma.VehicleWhereInput = {
+    const filterWhere: Prisma.VehicleWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
       inventory_role: { in: [...DEALER_ROLES] },
@@ -611,6 +657,11 @@ export class VehicleStockReportsService {
       ...stockReceivedWindow(params.stockReceivedFrom, params.stockReceivedTo),
       ...stockVehicleSearchWhere(params.q, searchValues),
     };
+    const missingCost = missingCostWhere(tenantId);
+    // Nested, not spread: the search has its own AND.
+    const baseWhere: Prisma.VehicleWhereInput = params.missing_cost
+      ? { tenant_id: tenantId, AND: [filterWhere, missingCost] }
+      : filterWhere;
     const where: Prisma.VehicleWhereInput = {
       ...baseWhere,
       ...stockDateFilter(params.bucket),
@@ -628,10 +679,13 @@ export class VehicleStockReportsService {
       'missing_date',
     ] as const;
     const sort = parseReportSort(params.sort, AGE_REPORT_SORT_FIELDS);
-    const pageIds =
-      sort?.field === 'asking_price'
-        ? await this.askingPricePageIds(where, siteId, sort, skip, limit)
-        : undefined;
+    const pageIds = await this.computedSortPageIds(
+      where,
+      siteId,
+      sort,
+      skip,
+      limit,
+    );
     const [
       foundVehicles,
       total,
@@ -640,6 +694,7 @@ export class VehicleStockReportsService {
       totalsAggregate,
       totalsOver90,
       totalsDates,
+      missingCostCount,
     ] = await Promise.all([
       this.prisma.vehicle.findMany({
         where: pageIds ? { AND: [where, { id: { in: pageIds } }] } : where,
@@ -698,6 +753,7 @@ export class VehicleStockReportsService {
           stock_cost_basis: true,
         },
       }),
+      this.prisma.vehicle.count({ where: { AND: [where, missingCost] } }),
     ]);
     const vehicles = pageIds
       ? reorderByIds(foundVehicles, pageIds)
@@ -713,8 +769,9 @@ export class VehicleStockReportsService {
     const siteCompanies = companies.list(reportSiteIds);
     const data = vehicles.map((vehicle) => {
       const age = daysInStock(vehicle.stock_received_at, asOf);
+      const costBasis = knownCostBasis(vehicle);
       const { asking, profit } = askingFigures(
-        vehicle,
+        { ...vehicle, stock_cost_basis: costBasis },
         vatRates.get(vehicle.site_id),
       );
       if (profit) profitTotal = profitTotal.add(profit);
@@ -731,7 +788,7 @@ export class VehicleStockReportsService {
         missing_stock_in_date: vehicle.stock_received_at === null,
         stock_in_date: vehicle.stock_received_at?.toISOString() ?? null,
         age_bucket: stockAgeBucket(age),
-        cost_basis: asDecimal(vehicle.stock_cost_basis).toFixed(2),
+        cost_basis: costBasis?.toFixed(2) ?? null,
         asking_price: asking?.price.toFixed(2) ?? null,
         asking_price_source: asking?.source ?? null,
         calculated_profit: profit?.toFixed(2) ?? null,
@@ -762,6 +819,7 @@ export class VehicleStockReportsService {
           cost_basis: asDecimal(totalsAggregate._sum.stock_cost_basis).toFixed(
             2,
           ),
+          missing_cost_count: missingCostCount,
           average_days_in_stock: averageDaysInStock(
             totalsDates.map((row) => row.stock_received_at),
             asOf,

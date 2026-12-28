@@ -23,6 +23,8 @@ function createMockPrisma() {
     customerNote: { findMany: jest.fn().mockResolvedValue([]) },
     staffTask: { findMany: jest.fn().mockResolvedValue([]) },
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    pickerlContactLog: { findMany: jest.fn().mockResolvedValue([]) },
+    followUpEntry: { findMany: jest.fn().mockResolvedValue([]) },
   };
 }
 
@@ -449,4 +451,101 @@ describe('CustomerActivityService', () => {
       expect(where.includes('shared@example.com')).toBe(byAddress);
     },
   );
+
+  describe('contacts (AUT-3671)', () => {
+    const types = 'pickerl_contact,warranty_follow_up';
+    const member = {
+      user: { firstName: 'Max', lastName: 'Berater', email: 'm@test.local' },
+    };
+    const vehicle = { id: 'veh-1', make: 'VW', model: 'Golf', plate: 'W-1' };
+
+    function setup(role = 'SALES') {
+      const prisma = createMockPrisma();
+      prisma.customer.findFirst.mockResolvedValue({ id: 'cust-1', email: null });
+      return { prisma, service: createService(prisma, role) };
+    }
+
+    it('shows Pickerl contacts and warranty follow-ups with note, person and link', async () => {
+      const { prisma, service } = setup();
+      prisma.pickerlContactLog.findMany.mockResolvedValue([
+        {
+          id: 'log-1',
+          contacted_at: new Date('2026-10-02T08:00:00.000Z'),
+          channel: 'PHONE',
+          outcome: 'APPOINTMENT_BOOKED',
+          note: 'Kommt am 8.1.',
+          follow_up_on: new Date('2026-10-20T00:00:00.000Z'),
+          actor_member: member,
+          vehicle,
+        },
+      ]);
+      prisma.followUpEntry.findMany.mockResolvedValue([
+        {
+          id: 'fu-1',
+          created_at: new Date('2026-10-01T08:00:00.000Z'),
+          outcome: 'NO_ANSWER',
+          note: null,
+          follow_up_on: null,
+          actor_member: null,
+          vehicle_sale: { id: 'sale-1', vehicle },
+        },
+      ]);
+
+      const result = await service.getActivity('cust-1', { types });
+
+      expect(result.data).toEqual([
+        {
+          id: 'log-1',
+          type: 'pickerl_contact',
+          occurred_at: '2026-10-02T08:00:00.000Z',
+          title: 'VW Golf (W-1)',
+          ref_id: 'veh-1',
+          ref_link: '/vehicles/veh-1',
+          summary: {
+            channel: 'PHONE',
+            outcome: 'APPOINTMENT_BOOKED',
+            note: 'Kommt am 8.1.',
+            follow_up_on: '2026-10-20',
+            actor_name: 'Max Berater',
+          },
+        },
+        expect.objectContaining({
+          type: 'warranty_follow_up',
+          ref_link: '/vehicle-stock/sales/sale-1',
+        }),
+      ]);
+      // Keeper and buyer of the time: a later keeper's history does not match these rows.
+      expect(prisma.pickerlContactLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', customer_id: 'cust-1' },
+        }),
+      );
+      expect(prisma.followUpEntry.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            subject_type: 'GEWAEHRLEISTUNG_SALE',
+            vehicle_sale: { customer_id: 'cust-1', site_id: { in: ['site-1'] } },
+          },
+        }),
+      );
+    });
+
+    it('returns an empty history without contacts', async () => {
+      const { service } = setup();
+
+      const result = await service.getActivity('cust-1', { types });
+
+      expect(result.data).toEqual([]);
+    });
+
+    it('does not read contacts for a role without the permission', async () => {
+      const { prisma, service } = setup('TECH');
+
+      await service.getActivity('cust-1', { types });
+
+      expect(prisma.pickerlContactLog.findMany).not.toHaveBeenCalled();
+      expect(prisma.followUpEntry.findMany).not.toHaveBeenCalled();
+    });
+  });
 });

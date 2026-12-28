@@ -1,5 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
-import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { plateSearchKey } from '../vehicle/vehicle-plate.util.js';
 import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
 import { dryRunRowNoForSlice } from './import-dry-run-plan-budget.js';
 import { ImportFileCache } from './import-file-cache.js';
@@ -24,7 +24,7 @@ function createPlateCollector(
     repeated,
     add(slice: ParsedCsv): void {
       slice.rows.forEach((cells, index) => {
-        const plate = normalizePlate(
+        const plate = plateSearchKey(
           rowToRecord(slice.headers, cells)[column]?.trim(),
         );
         if (!plate) {
@@ -146,7 +146,7 @@ export function addPlateWarnings(
   if (typeof plate !== 'string' || !writesPlate(result, context, options)) {
     return result;
   }
-  const compact = normalizePlate(plate) ?? '';
+  const compact = plateSearchKey(plate) ?? '';
   const warnings = [...result.warnings];
 
   const holderId = context.plateHolders

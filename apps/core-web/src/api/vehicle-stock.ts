@@ -9,6 +9,12 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { buildDataTableUrl, resolveListSearch } from './data-table-query'
+import {
+  VEHICLE_STOCK_FILTER_PARAMS,
+  vehicleStockEpisodeKey,
+  vehicleStockFilterParams,
+  withUsableVehicleStockFilters,
+} from './vehicle-stock-filters'
 import type { components } from './generated/openapi'
 import { vehicleKeys } from './vehicles'
 import type { VehicleSaleFinancing } from './vehicle-sale-financing'
@@ -59,6 +65,7 @@ export const vehicleStockKeys = {
   cappedCount: (filters: VehicleStockCursorFilters) =>
     [...vehicleStockKeys.all, 'capped-count', filters] as const,
   detail: (id: string) => [...vehicleStockKeys.all, 'detail', id] as const,
+  moveTargets: (id: string) => [...vehicleStockKeys.all, 'move-targets', id] as const,
   purchases: () => [...vehicleStockKeys.all, 'purchases'] as const,
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
   purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
@@ -129,6 +136,8 @@ export type VehicleStockAgeReportFilters = {
   /** Stichtag (`YYYY-MM-DD`); omitted = today. */
   asOf?: string
   bucket?: VehicleStockAgeBucket
+  /** Only vehicles without a recorded cost basis. */
+  missing_cost?: string
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
   /** Only one company (legal entity). */
@@ -213,12 +222,17 @@ async function fetchAllReportRows<Row>(
   return { rows: rows.slice(0, maxRows), capped }
 }
 
-export function fetchAllVehicleStockAgeRows(filters: Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>, maxRows: number) {
-  return fetchAllReportRows<VehicleStockAgeReportRow>(async (page, limit) => {
+/** All rows of the age report plus its stock value over every matching car; no value when cost is hidden. */
+export async function fetchAllVehicleStockAgeRows(filters: Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>, maxRows: number): Promise<{ rows: VehicleStockAgeReportRow[]; capped: boolean; costBasisTotal?: string }> {
+  let costBasisTotal: string | undefined
+  const result = await fetchAllReportRows<VehicleStockAgeReportRow>(async (page, limit) => {
     const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age?${reportQuery({ ...filters, page, limit })}`)
     if (!response.ok) throw new Error('Failed to fetch stock age report')
-    return response.json()
+    const body: VehicleStockAgeReportResponse = await response.json()
+    costBasisTotal = body.summary?.totals?.cost_basis
+    return body
   }, maxRows)
+  return { ...result, costBasisTotal }
 }
 
 export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>, maxRows: number) {
@@ -700,9 +714,9 @@ export function useVehicleStock(
     enabled: options?.enabled ?? true,
     ...(options?.fresh ? { staleTime: 0 } : {}),
     queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(offsetEpisodeKey, queryParams?.page, async () => {
-      const url = buildDataTableUrl('/api/vehicle-stock', queryParams, {
+      const url = buildDataTableUrl('/api/vehicle-stock', withUsableVehicleStockFilters(queryParams), {
         searchFallbackFilterFields: VEHICLE_STOCK_SEARCH_FILTER_FIELDS,
-        exactFilterMap: { stock_status: 'stock_status' },
+        exactFilterMap: { stock_status: 'stock_status', ...VEHICLE_STOCK_FILTER_PARAMS },
       })
       const response = await fetchWithAuth(url, withScopeContextHeader())
       if (!response.ok) throw new Error('Failed to fetch vehicle stock')
@@ -711,27 +725,19 @@ export function useVehicleStock(
   })
 }
 
-function vehicleStockCursorEpisodeKey(params: Record<string, string | undefined>) {
-  return JSON.stringify({
-    search: params.search ?? '',
-    stock_status: params.stock_status ?? '',
-    sortField: params.sortField ?? '',
-    sortDirection: params.sortDirection ?? '',
-  })
-}
-
 /** Infinite dealer-stock list (cap 2,000 rows) with its capped count; idle while the offset list is in charge. */
 export function useVehicleStockCursorList(queryParams: DataTableQueryParams, enabled: boolean) {
   const filters = {
     search: resolveListSearch(queryParams, VEHICLE_STOCK_SEARCH_FILTER_FIELDS),
     stock_status: queryParams.filters.find((filter) => filter.field === 'stock_status')?.value,
+    ...vehicleStockFilterParams(queryParams),
   }
   const params = { ...filters, sortField: queryParams.sortField, sortDirection: queryParams.sortDirection }
   return useCursorList<VehicleStockRow>({
     enabled,
     path: '/api/vehicle-stock',
     countPath: '/api/vehicle-stock/capped-count',
-    semanticEpisodeKey: vehicleStockCursorEpisodeKey(params),
+    semanticEpisodeKey: vehicleStockEpisodeKey(params),
     listKey: vehicleStockKeys.cursorList(params),
     countKey: vehicleStockKeys.cappedCount(filters),
     params,

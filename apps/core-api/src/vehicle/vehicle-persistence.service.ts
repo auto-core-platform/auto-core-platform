@@ -436,7 +436,7 @@ export class VehiclePersistenceService {
     outcome: 'NO_ANSWER' | 'DECLINED',
   ): Promise<{ vehicleId: string; dueMonth: string | null }[]> {
     const withOutcome = await this.prisma.pickerlContactLog.findMany({
-      where: { tenant_id: tenantId, outcome },
+      where: { tenant_id: tenantId, outcome, former_keeper: false },
       distinct: ['vehicle_id'],
       select: { vehicle_id: true },
     });
@@ -447,6 +447,7 @@ export class VehiclePersistenceService {
       where: {
         tenant_id: tenantId,
         vehicle_id: { in: withOutcome.map((row) => row.vehicle_id) },
+        former_keeper: false,
       },
       orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
       distinct: ['vehicle_id', 'due_month'],
@@ -491,7 +492,11 @@ export class VehiclePersistenceService {
   ): Promise<{ vehicleId: string; dueMonth: string | null }[]> {
     const dueUntil = new Date(`${day}T00:00:00.000Z`);
     const withFollowUp = await this.prisma.pickerlContactLog.findMany({
-      where: { tenant_id: tenantId, follow_up_on: { lte: dueUntil } },
+      where: {
+        tenant_id: tenantId,
+        follow_up_on: { lte: dueUntil },
+        former_keeper: false,
+      },
       distinct: ['vehicle_id'],
       select: { vehicle_id: true },
     });
@@ -502,6 +507,7 @@ export class VehiclePersistenceService {
       where: {
         tenant_id: tenantId,
         vehicle_id: { in: withFollowUp.map((row) => row.vehicle_id) },
+        former_keeper: false,
       },
       orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
       distinct: ['vehicle_id', 'due_month'],

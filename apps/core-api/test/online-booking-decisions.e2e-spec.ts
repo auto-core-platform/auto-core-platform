@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { WorkshopOrderStatus } from '@prisma/client';
 import request from 'supertest';
 import { withPhoneDigits } from '../src/customer/customer-phone.util.js';
+import { bookingPlateKey } from '../src/online-booking/online-booking-normalize.js';
+import { withPlateNormalized } from '../src/vehicle/vehicle-plate.util.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { OnlineBookingNotificationService } from '../src/online-booking/online-booking-notification.service.js';
 import { OnlineBookingRequestExpiryService } from '../src/online-booking/online-booking-request-expiry.service.js';
@@ -1046,6 +1048,42 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       .get(`/api/online-booking/requests/${id}/match`)
       .set(headers(token));
 
+  it('AUT-3640: WHEN a request with an en-dash plate is accepted THEN the stored vehicle is used and none is created', async () => {
+    const { id } = await heldRequest({
+      plateNormalized: bookingPlateKey('B–12345'),
+    });
+    const requester = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Erika',
+        last_name: 'Beispiel',
+        email: `hold-${id}@example.com`,
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: requester.id,
+        ...withPlateNormalized({ plate: 'B-12345' }),
+        make: 'VW',
+        model: 'Golf',
+        year: 2018,
+      },
+    });
+    const vehicles = () =>
+      prisma.vehicle.count({ where: { tenant_id: tenantId } });
+    const before = await vehicles();
+
+    await post(salesToken, `${id}/accept`).expect(200);
+
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+      select: { order: { select: { vehicle_id: true } } },
+    });
+    expect(stored.order?.vehicle_id).toBe(vehicle.id);
+    expect(await vehicles()).toBe(before);
+  });
+
   it('AUT-1881: WHEN the e-mail matches a customer and the vehicle is theirs THEN match previews both without writing', async () => {
     const { id, makeVehicle, makeCustomer, plateCount } = await plateScenario();
     const requester = await makeCustomer(`hold-${id}@example.com`, 'Beispiel');
@@ -1105,6 +1143,31 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       },
     });
     expect(order.customer_id).not.toBe(existing.id);
+  });
+
+  it('AUT-3687: WHEN a company with a contact person matches THEN match names the company', async () => {
+    const phone = `+43 676 ${Math.floor(1000000 + Math.random() * 8999999)}`;
+    const { id } = await heldRequest({ phone });
+    const company = await prisma.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        type: 'COMPANY',
+        company_name: 'Leitner Bau GmbH',
+        first_name: 'Karin',
+        last_name: 'Leitner',
+        phone,
+      }),
+    });
+
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({
+        id: company.id,
+        firstName: 'Karin',
+        lastName: 'Leitner',
+        companyName: 'Leitner Bau GmbH',
+      }),
+    ]);
   });
 
   it('AUT-1881: WHEN nothing matches THEN match says NEW for customer and vehicle', async () => {

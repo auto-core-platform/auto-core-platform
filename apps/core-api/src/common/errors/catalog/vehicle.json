@@ -255,6 +255,11 @@
     "public": true,
     "note": "Vehicle party endpoints and the customer delete gate. The party and customer screens map these codes."
   },
+  "VEHICLE_POWER_KW_OUT_OF_RANGE": {
+    "en": "Power must be a whole number from 0 to 2000 kW.",
+    "de": "Die Leistung muss eine ganze Zahl von 0 bis 2000 kW sein.",
+    "public": true
+  },
   "VEHICLE_PLATE_INVALID": {
     "en": "The plate needs a letter or digit.",
     "de": "Das Kennzeichen braucht einen Buchstaben oder eine Ziffer.",
@@ -278,6 +283,11 @@
       "field_issues"
     ],
     "note": "AUT-2359: blank vehicle make/model (field_issues of VEHICLE_VALIDATION_FAILED)."
+  },
+  "VEHICLE_TYPE_INVALID": {
+    "en": "Unknown vehicle type.",
+    "de": "Unbekannte Fahrzeugart.",
+    "public": true
   },
   "VEHICLE_VIN_DUPLICATE": {
     "en": "This VIN belongs to {{existingVehicleLabel}}.",

@@ -1,8 +1,8 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { AuthService } from '../../src/auth/auth.service.js';
 import { SCOPE_CONTEXT_HEADER } from '../../src/auth/scope-context/scope-context.constants.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createE2eApp } from '../helpers/e2e-suite.js';
+import { startBuiltApi } from './built-api.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -32,7 +32,6 @@ export async function startPurchaseOrderSearchBenchmark() {
   const tenant = await createTestTenant(basePrisma, 'po-search-bench');
   const prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
   const headers: Record<string, string> = {};
-  let server: ChildProcess;
 
   async function seed() {
     const tenantId = tenant.tenantId;
@@ -104,28 +103,8 @@ export async function startPurchaseOrderSearchBenchmark() {
     });
   }
 
-  async function startServer() {
-    execFileSync('npm', ['run', 'build'], { stdio: 'inherit' });
-    server = spawn(process.execPath, ['dist/main.js'], {
-      env: {
-        ...process.env,
-        NODE_ENV: 'test',
-        PORT: String(PORT),
-        NOTIFICATION_EMAIL_MODE: 'fake',
-      },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    const deadline = Date.now() + 120_000;
-    while (Date.now() < deadline && server.exitCode === null) {
-      const health = await fetch(`${API}/health`).catch(() => null);
-      if (health?.ok) return;
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-    throw new Error('The built API did not start');
-  }
-
   async function stop() {
-    server?.kill();
+    server.kill();
     // In chunks: one delete of everything outlives the audit transaction.
     const where = { tenant_id: tenant.tenantId };
     for (const model of [
@@ -156,7 +135,7 @@ export async function startPurchaseOrderSearchBenchmark() {
   }
 
   await seed();
-  await startServer();
+  const server = await startBuiltApi(PORT);
   const token = createTestAuthToken(app.get(AuthService), tenant);
   headers.Authorization = `Bearer ${token}`;
   const handshake = await fetch(`${API}/auth/scope-context`, {
