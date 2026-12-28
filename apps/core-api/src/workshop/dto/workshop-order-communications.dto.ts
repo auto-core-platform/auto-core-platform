@@ -106,9 +106,14 @@ export class WorkshopOrderCommunicationDto {
     type: String,
     nullable: true,
     description:
-      'Name the customer typed on the device at the counter. Set for an in-person approval only.',
+      'Who decided: the name typed on the device at the counter, or recorded with a phone approval.',
   })
   customer_name?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Agreed on a version that was never sent (AUT-4737).',
+  })
+  without_send?: boolean;
 }
 
 export class WorkshopOrderCommunicationsResponseDto {

@@ -2045,7 +2045,9 @@
       "taskDone": "The task is already done",
       "linesBlocked": "Lines cannot be added here",
       "acceptChoice": "Accept finding: {{task}}",
-      "rejectChoice": "Reject finding: {{task}}"
+      "rejectChoice": "Reject finding: {{task}}",
+      "phoneAnswer": "Answer by phone",
+      "phoneChoice": "Answer by phone: {{task}}"
     },
     "heading": "Open findings",
     "loadFailed": "Findings not checked. Please reload."
@@ -2432,7 +2434,8 @@
       "recordedBy": "recorded by {{name}}",
       "recordedLater": "recorded on {{at}}",
       "recordedLaterBy": "recorded on {{at}} by {{name}}",
-      "autosign": "Ordered – signed electronically (autosign), {{at}}"
+      "autosign": "Ordered – signed electronically (autosign), {{at}}",
+      "notSent": "not sent"
     },
     "errors": {
       "record": {
@@ -2519,6 +2522,7 @@
     },
     "change": {
       "title": "Change decision · Version {{version}}",
+      "effectUnsent": "The version is replaced and a new draft is created.",
       "effect": "The version awaits approval again afterwards.",
       "hintLabel": "About changing the decision",
       "reason": "Reason (required)",
@@ -2631,6 +2635,7 @@
       "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
       "counterApproved": "Customer {{name}} ordered {{accusative}} on device",
       "counterDeclined": "Customer {{name}} declined {{accusative}} on device",
+      "phoneApproved": "{{name}} agreed {{channel}}, without sending {{genitive}}",
       "revoked": "The decision on {{dative}} was withdrawn",
       "revokedBy": "{{actor}} withdrew the decision on {{dative}}"
     },
@@ -3310,6 +3315,7 @@
       "total": "Job changed since sending: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Not sent yet",
+    "versionNotSentSubline": "Not sent",
     "versionSentSublineOpen": "Sent {{sent}}",
     "versionSentSublineOpenChannel": "Sent {{sent}} ({{channel}})",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
@@ -3364,6 +3370,7 @@
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed",
       "sentWithSignature": "Version {{version}} sent for signature.",
+      "decisionRevokedUnsent": "Decision on version {{version}} withdrawn, new draft created",
       "decisionRevoked": "Decision withdrawn, version {{version}} awaits approval"
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
@@ -5253,6 +5260,46 @@
     "cancel": "Cancel",
     "closed": "Order closed without invoice",
     "closeFailed": "Closing failed"
+  },
+  "phoneAnswer": {
+    "title": "Record the answer",
+    "answer": "Answer",
+    "answers": {
+      "YES": "Yes",
+      "NO": "No",
+      "NOT_REACHED": "Not reached"
+    },
+    "loading": "Calculating amounts…",
+    "photo": "Photo of the finding",
+    "noPhone": "No phone number",
+    "extra": "Extra (gross)",
+    "oldTotal": "So far (gross)",
+    "newTotal": "New total (gross)",
+    "name": "Name",
+    "time": "Time",
+    "channel": "Channel",
+    "amount": "Amount (gross)",
+    "approvalNumber": "Approval number",
+    "note": "Note (optional)",
+    "resume": "Continue the task",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saveCallback": "Add callback",
+    "saved": "Approval saved",
+    "declined": "Finding declined",
+    "callbackSaved": "Callback in “My tasks”",
+    "declinedReason": "Declined by phone by {{name}} on {{at}}.",
+    "callbackText": "Call back {{name}}: {{finding}}",
+    "failed": "Answer not saved",
+    "linesChanged": "Lines changed. Nothing saved. Check the new amounts.",
+    "totalChanged": "Amount changed: now €{{total}}. Nothing saved.",
+    "blocked": {
+      "answer": "Choose an answer",
+      "name": "Name is missing",
+      "amount": "Amount is below the new total",
+      "approvalNumber": "Approval number is missing",
+      "preview": "Amounts not calculated yet"
+    }
   },
   "orderDiscount": {
     "label": "Discount on all lines",

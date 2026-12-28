@@ -1017,6 +1017,13 @@
       "serverConfirmedReason": "The approval is a document of the payer with an uploaded PDF; the server checks the order status and the file."
     },
     {
+      "operationId": "workshop.finding.phone-approve",
+      "owningHook": "useApproveFindingByPhone",
+      "sourceFile": "api/workshop-finding-phone.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server freezes and approves the estimate version and refuses a changed total; the approval is evidence and queues a mail."
+    },
+    {
       "operationId": "workshop.order.supplementary-billing",
       "owningHook": "useStartSupplementaryBilling",
       "sourceFile": "api/invoices.ts",

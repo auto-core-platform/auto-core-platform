@@ -43,6 +43,7 @@ export const WORKSHOP_ESTIMATE_APPROVAL_SELECT = {
   typed_full_name: true,
   createdAt: true,
   tenant_id: true,
+  without_send: true,
   revoked_at: true,
   revoke_reason: true,
   revoked_by_customer: true,
@@ -129,6 +130,7 @@ function toWorkshopEstimateApprovalDto(
       : null,
     recorded_at: approval.createdAt.toISOString(),
     customer_name: approval.typed_full_name,
+    without_send: approval.without_send,
     decline_reason: approval.decline_reason,
     decline_comment: approval.decline_comment,
   };

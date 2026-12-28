@@ -8,6 +8,7 @@ import {
   describeApproval,
   estimateBadgeLabel,
   estimateStatusTone,
+  formatEstimateMoney,
   isCounterChannel,
   isCustomerNameValid,
   isNoteAcceptable,
@@ -37,6 +38,7 @@ const approval = (overrides: Partial<Parameters<typeof describeApproval>[0]>) =>
   recorded_by_name: 'Anna Berger',
   recorded_at: '2026-10-12T08:00:00.400Z',
   customer_name: null,
+  without_send: false,
   ...overrides,
 })
 
@@ -110,6 +112,12 @@ describe('isRecordableNote', () => {
 
 describe('describeApproval (AUT-3895)', () => {
   const at = formatDateTime('2026-10-12T08:00:00.000Z')
+
+  it('names customer, amount and recorder of a phone approval that was never sent', () => {
+    expect(describeApproval(approval({ without_send: true, customer_name: 'Erika Muster', amount_quoted_gross: '216.00' }))).toBe(
+      `Telefonisch beauftragt am ${at} von Erika Muster · ${formatEstimateMoney('216.00')} · aufgenommen von Anna Berger · nicht versendet`,
+    )
+  })
 
   it('names the customer and the time of a link decision, never as digitally signed', () => {
     const text = describeApproval(approval({ channel: 'LINK', customer_name: 'Lena Moser', recorded_by_name: null }))

@@ -409,6 +409,7 @@
     "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen.",
     "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": "Der Freigabe-Link kann derzeit nicht erstellt werden. Bitte versuchen Sie es später erneut.",
     "ESTIMATE_APPROVAL_NOT_FOUND": "Dieser Link ist ungültig.",
+    "ESTIMATE_APPROVAL_NUMBER_REQUIRED": "Bitte tragen Sie die Freigabenummer des Zahlers ein.",
     "ESTIMATE_APPROVAL_RATE_LIMITED": "Zu viele Anfragen – bitte versuchen Sie es später erneut.",
     "ESTIMATE_APPROVAL_SUPERSEDED": "Dieser Kostenvoranschlag wurde durch eine neue Version ersetzt. Bitte verwenden Sie den Link in der neuen E-Mail.",
     "ESTIMATE_APPROVAL_UNAVAILABLE": "Dieser Link ist abgelaufen oder wurde schon verwendet.",

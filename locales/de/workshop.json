@@ -2045,7 +2045,9 @@
       "taskDone": "Aufgabe ist schon erledigt",
       "linesBlocked": "Positionen hier nicht übernehmbar",
       "acceptChoice": "Befund übernehmen: {{task}}",
-      "rejectChoice": "Befund ablehnen: {{task}}"
+      "rejectChoice": "Befund ablehnen: {{task}}",
+      "phoneAnswer": "Telefonisch klären",
+      "phoneChoice": "Telefonisch klären: {{task}}"
     },
     "heading": "Offene Befunde",
     "loadFailed": "Befunde nicht geprüft. Bitte neu laden."
@@ -2432,7 +2434,8 @@
       "recordedBy": "aufgenommen von {{name}}",
       "recordedLater": "aufgenommen am {{at}}",
       "recordedLaterBy": "aufgenommen am {{at}} von {{name}}",
-      "autosign": "Beauftragt – elektronisch unterschrieben (autosign), {{at}}"
+      "autosign": "Beauftragt – elektronisch unterschrieben (autosign), {{at}}",
+      "notSent": "nicht versendet"
     },
     "errors": {
       "record": {
@@ -2519,6 +2522,7 @@
     },
     "change": {
       "title": "Entscheidung ändern · Version {{version}}",
+      "effectUnsent": "Die Version wird ersetzt und ein neuer Entwurf angelegt.",
       "effect": "Die Version wartet danach wieder auf Freigabe.",
       "hintLabel": "Hinweis zum Ändern",
       "reason": "Grund (Pflicht)",
@@ -2631,6 +2635,7 @@
       "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
       "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät beauftragt",
       "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt",
+      "phoneApproved": "{{name}} hat {{channel}} zugestimmt, ohne Versand {{genitive}}",
       "revoked": "Die Entscheidung zu {{dative}} wurde zurückgenommen",
       "revokedBy": "{{actor}} hat die Entscheidung zu {{dative}} zurückgenommen"
     },
@@ -3310,6 +3315,7 @@
       "total": "Auftrag seit dem Versand geändert: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Noch nicht gesendet",
+    "versionNotSentSubline": "Nicht versendet",
     "versionSentSublineOpen": "Gesendet {{sent}}",
     "versionSentSublineOpenChannel": "Gesendet {{sent}} ({{channel}})",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
@@ -3364,6 +3370,7 @@
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen",
       "sentWithSignature": "Version {{version}} zur Unterschrift gesendet.",
+      "decisionRevokedUnsent": "Entscheidung zu Version {{version}} zurückgenommen, neuer Entwurf angelegt",
       "decisionRevoked": "Entscheidung zurückgenommen, Version {{version}} wartet auf Freigabe"
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
@@ -5253,6 +5260,46 @@
     "cancel": "Abbrechen",
     "closed": "Auftrag ohne Rechnung abgeschlossen",
     "closeFailed": "Abschluss fehlgeschlagen"
+  },
+  "phoneAnswer": {
+    "title": "Antwort erfassen",
+    "answer": "Antwort",
+    "answers": {
+      "YES": "Ja",
+      "NO": "Nein",
+      "NOT_REACHED": "Nicht erreicht"
+    },
+    "loading": "Beträge werden berechnet…",
+    "photo": "Foto zum Befund",
+    "noPhone": "Keine Telefonnummer",
+    "extra": "Mehrbetrag (brutto)",
+    "oldTotal": "Bisher (brutto)",
+    "newTotal": "Neu (brutto)",
+    "name": "Name",
+    "time": "Zeitpunkt",
+    "channel": "Kanal",
+    "amount": "Betrag (brutto)",
+    "approvalNumber": "Freigabenummer",
+    "note": "Notiz (optional)",
+    "resume": "Aufgabe weiterarbeiten",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "saveCallback": "Rückruf anlegen",
+    "saved": "Freigabe gespeichert",
+    "declined": "Befund abgelehnt",
+    "callbackSaved": "Rückruf in „Meine Aufgaben“",
+    "declinedReason": "Telefonisch abgelehnt von {{name}} am {{at}}.",
+    "callbackText": "Rückruf {{name}}: {{finding}}",
+    "failed": "Antwort nicht gespeichert",
+    "linesChanged": "Positionen geändert. Nichts gespeichert. Neue Beträge prüfen.",
+    "totalChanged": "Betrag geändert: jetzt {{total}} €. Nichts gespeichert.",
+    "blocked": {
+      "answer": "Antwort wählen",
+      "name": "Name fehlt",
+      "amount": "Betrag unter dem neuen Gesamtbetrag",
+      "approvalNumber": "Freigabenummer fehlt",
+      "preview": "Beträge noch nicht berechnet"
+    }
   },
   "orderDiscount": {
     "label": "Rabatt auf alle Positionen",

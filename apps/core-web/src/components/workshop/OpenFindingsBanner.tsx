@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Phone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -16,10 +16,13 @@ import {
   type WorkshopMechanicFinding,
 } from '@/components/workshop/MechanicFindingAdvisorPanel'
 import { MechanicFindingLines } from '@/components/workshop/MechanicFindingLines'
+import { PhoneAnswerDialog } from '@/components/workshop/PhoneAnswerDialog'
 import { RejectFindingDialog } from '@/components/workshop/RejectFindingDialog'
 import { useAnswerFinding } from '@/components/workshop/useAnswerFinding'
 import {
   createMechanicFindingAnswerActions,
+  createMechanicFindingPhoneAction,
+  type MechanicFindingPhoneContext,
   type MechanicFindingAnswerContext,
   type MechanicFindingAnswerRecord,
 } from '@/features/actions/mechanic-finding-actions'
@@ -62,6 +65,7 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
   const answer = useAnswerFinding(order.id, order.tasks, showEstimate)
   const { accept, setRejectingId } = answer
   const canEditLines = can(access, 'workshop.task.lines.edit')
+  const phoneAnswer = usePhoneFindingDialog(order, open)
 
   const labels = useMemo(
     () => ({ accept: t('openFindings.banner.accept'), reject: t('openFindings.banner.reject') }),
@@ -83,13 +87,14 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
     (finding: WorkshopMechanicFinding) => order.tasks?.find((task) => task.id === finding.workshop_task_id)?.title,
     [order.tasks],
   )
-  const choicesFor = (key: 'acceptChoice' | 'rejectChoice') =>
+  const choicesFor = (key: 'acceptChoice' | 'rejectChoice' | 'phoneChoice') =>
     open.map((finding) => ({
       proposalId: finding.proposal_id,
       label: t(`openFindings.banner.${key}`, { task: taskTitle(finding) ?? finding.finding_text }),
       blocked: acceptBlockedKey(finding, order, canEditLines) !== null,
     }))
   usePaletteAnswers(labels, choicesFor('acceptChoice'), choicesFor('rejectChoice'), runContext)
+  usePalettePhone(phoneAnswer.label, choicesFor('phoneChoice'), phoneAnswer.context)
 
   if (open.length === 0) return null
   const phone = (order.callback_phone || order.customer?.phone || '').trim()
@@ -140,14 +145,19 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
                   />
                   <DisabledReason id={reasonId} reason={reason} />
                 </div>
-                {hasPhoneDigits(phone) && (
-                  <Button variant='outline' className='min-h-11' asChild>
-                    <a href={contactHref('phone', phone)}>
-                      <Phone className='mr-2 h-4 w-4' aria-hidden='true' />
-                      {t('openFindings.banner.call')}
-                    </a>
-                  </Button>
-                )}
+                <RegistryActionButton
+                  action={phoneAnswer.action}
+                  record={record}
+                  runContext={phoneAnswer.context}
+                  access={access}
+                  disabled={answer.isPending}
+                  whenUnavailable='disable'
+                  variant='outline'
+                  className='min-h-11'
+                  aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+                  data-testid={`finding-phone-${finding.proposal_id}`}
+                />
+                <CallCustomerButton phone={phone} />
                 <RegistryActionButton
                   action={rejectAction}
                   record={record}
@@ -163,6 +173,7 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
           )
         })}
       </CardContent>
+      {phoneAnswer.dialog}
       {answer.rejectingId && (
         <RejectFindingDialog
           key={answer.rejectingId}
@@ -175,7 +186,57 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
   )
 }
 
+function CallCustomerButton({ phone }: { phone: string }) {
+  const { t } = useTranslation('workshop')
+  if (!hasPhoneDigits(phone)) return null
+  return (
+    <Button variant='outline' className='min-h-11' asChild>
+      <a href={contactHref('phone', phone)}>
+        <Phone className='mr-2 h-4 w-4' aria-hidden='true' />
+        {t('openFindings.banner.call')}
+      </a>
+    </Button>
+  )
+}
+
+/** The per-finding "answer by phone" action and the dialog it opens. */
+function usePhoneFindingDialog(order: WorkshopOrder, open: WorkshopMechanicFinding[]) {
+  const { t } = useTranslation('workshop')
+  const [findingId, setFindingId] = useState<string | null>(null)
+  const label = t('openFindings.banner.phoneAnswer')
+  const action = useMemo(() => createMechanicFindingPhoneAction(label), [label])
+  const context = useMemo<MechanicFindingPhoneContext>(() => ({ phone: setFindingId }), [])
+  const finding = open.find((entry) => entry.proposal_id === findingId)
+  const dialog = finding ? (
+    <PhoneAnswerDialog
+      key={finding.proposal_id}
+      orderId={order.id}
+      finding={finding}
+      task={order.tasks?.find((task) => task.id === finding.workshop_task_id)}
+      onClose={() => setFindingId(null)}
+    />
+  ) : null
+  return { label, action, context, dialog }
+}
+
 type Choices = MechanicFindingAnswerRecord['choices']
+
+/** Cmd+K entry of the phone answer: one open finding opens directly, several are offered one by one. */
+function usePalettePhone(label: string, choices: Choices, runContext: MechanicFindingPhoneContext) {
+  const access = useAccess()
+  const key = JSON.stringify(choices)
+  const entry = useMemo(() => {
+    const parsed = JSON.parse(key) as Choices
+    const record: MechanicFindingAnswerRecord = {
+      proposalId: parsed[0]?.proposalId ?? '',
+      blocked: parsed.every((choice) => choice.blocked),
+      choices: parsed,
+    }
+    const action = createMechanicFindingPhoneAction(label, parsed.length > 1)
+    return { record, definitions: parsed.length > 0 ? [action] : [] }
+  }, [key, label])
+  usePublishPageActions(entry.definitions, entry.record, runContext, access)
+}
 
 /** Cmd+K: one open finding runs directly, several are offered one by one. */
 function usePaletteAnswers(

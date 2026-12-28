@@ -40,12 +40,10 @@ describe('workshop estimate retention', () => {
           }),
         },
         workshopEstimateVersion: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              { sent_at: new Date('2026-06-01T10:00:00.000Z') },
-              { sent_at: new Date('2026-09-01T10:00:00.000Z') },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            { id: 'v1', sent_at: new Date('2026-06-01T10:00:00.000Z') },
+            { id: 'v2', sent_at: new Date('2026-09-01T10:00:00.000Z') },
+          ]),
           updateMany,
         },
       } as unknown as Prisma.TransactionClient;
@@ -64,13 +62,43 @@ describe('workshop estimate retention', () => {
       });
       expect(call.where.tenant_id).toBe('tenant-1');
       expect(call.where.estimate_id).toBe('estimate-1');
-      expect(call.where.status).toEqual({ not: 'DRAFT' });
+      expect(call.where.id).toEqual({ in: ['v1', 'v2'] });
       expect(call.where.OR).toEqual([
         { retain_until: null },
         { retain_until: { lt: endOfDecemberRetention(2026, years) } },
       ]);
     },
   );
+
+  it('counts a never sent, frozen version by the day it was frozen (AUT-4737)', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'by-phone',
+        sent_at: null,
+        valid_from: new Date('2026-06-01T10:00:00.000Z'),
+      },
+    ]);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      workshopEstimate: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'estimate-1',
+          site: { legal_entity: { country_iso: 'AT' } },
+        }),
+      },
+      workshopEstimateVersion: { findMany, updateMany },
+    } as unknown as Prisma.TransactionClient;
+
+    await extendEstimateRetentionForInvoicedOrder(tx, 'tenant-1', 'order-1');
+
+    expect(findMany.mock.calls[0][0].where.OR).toEqual([
+      { sent_at: { not: null } },
+      { valid_from: { not: null } },
+    ]);
+    expect(updateMany.mock.calls[0][0].data).toEqual({
+      retain_until: endOfDecemberRetention(2026, 7),
+    });
+  });
 
   it('does nothing when the order has no estimate', async () => {
     const updateMany = jest.fn();

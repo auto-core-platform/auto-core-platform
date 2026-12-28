@@ -108,7 +108,10 @@ export function describeApproval(approval: EstimateApprovalSummary): string {
     ? approvalT('byCustomer', { headline, name: approval.customer_name })
     : headline
   if (approval.channel === 'LINK') return decided
-  return [decided, describeRecording(approval)].filter(Boolean).join(' · ')
+  // AUT-4737: a version approved without ever being sent says so, with the amount agreed.
+  const amount = approval.without_send ? formatEstimateMoney(approval.amount_quoted_gross) : ''
+  const notSent = approval.without_send ? approvalT('notSent', {}) : ''
+  return [decided, amount, describeRecording(approval), notSent].filter(Boolean).join(' · ')
 }
 
 /** A link or signature approval came from the customer, so only the customer can withdraw it (AUT-3892). */

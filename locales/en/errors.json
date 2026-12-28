@@ -409,6 +409,7 @@
     "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired.",
     "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": "Approval link cannot be created right now. Try again later.",
     "ESTIMATE_APPROVAL_NOT_FOUND": "Dieser Link ist nicht gültig.",
+    "ESTIMATE_APPROVAL_NUMBER_REQUIRED": "Enter the approval number of the payer.",
     "ESTIMATE_APPROVAL_RATE_LIMITED": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
     "ESTIMATE_APPROVAL_SUPERSEDED": "This estimate was replaced by a new version. Please use the link in the new email.",
     "ESTIMATE_APPROVAL_UNAVAILABLE": "Dieser Link ist abgelaufen oder wurde bereits verwendet.",

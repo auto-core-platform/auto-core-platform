@@ -268,6 +268,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     MechanicMcpModule,
     McpWorkshopOrderDetailReadService,
     WorkshopEstimateService,
+    WorkshopEstimateApprovalService,
     WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,
