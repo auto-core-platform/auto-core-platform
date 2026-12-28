@@ -516,6 +516,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopEstimateController.revokeDecision': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopEstimateController.recordOverrunNotice': op(
     'workshop.overrun.notify',
     BACK_OFFICE,

@@ -2437,6 +2437,13 @@
         "OVERRUN_AMOUNT_MISMATCH": "Der Betrag stimmt nicht mit dem aktuellen Auftragsbetrag überein.",
         "WORKSHOP_ORDER_CLOSED": "Ein abgerechneter Auftrag braucht keine Mitteilung mehr.",
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
+      },
+      "revoke": {
+        "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": "Der Kunde hat selbst über den Link freigegeben. Bitte „Widerruf durch Kunde“ ankreuzen.",
+        "ESTIMATE_DECISION_CHANGED": "Die Entscheidung wurde gerade von jemand anderem geändert. Bitte den Auftrag neu laden.",
+        "ESTIMATE_DECISION_NOT_LATEST": "Es gibt eine neuere Version dieses Kostenvoranschlags. Die alte Entscheidung kann nicht mehr geändert werden.",
+        "ESTIMATE_DECISION_ORDER_COMPLETED": "Der Auftrag ist abgeschlossen. Die Entscheidung kann nicht mehr geändert werden.",
+        "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
       }
     },
     "blocked": {
@@ -2445,10 +2452,11 @@
       "amount": "Betrag prüfen",
       "counter": "Name und Bestätigung ergänzen",
       "noteMissing": "Notiz ergänzen (mind. 3 Zeichen)",
-      "noteTooLong": "Notiz: höchstens 500 Zeichen"
+      "noteTooLong": "Notiz: höchstens 500 Zeichen",
+      "decision": "Entscheidung wählen"
     },
     "record": {
-      "title": "Bestätigung erfassen · Version {{version}} · {{total}}",
+      "title": "Entscheidung des Kunden erfassen · Version {{version}} · {{total}}",
       "decision": "Entscheidung",
       "decisionApproved": "Angenommen",
       "decisionDeclined": "Abgelehnt",
@@ -2469,7 +2477,8 @@
       "counterNamePlaceholder": "Vor- und Nachname",
       "noteOptional": "Notiz (optional)",
       "counterConfirmApproved": "Der Kunde stimmt dem Betrag zu und bestätigt hier",
-      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier"
+      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier",
+      "decisionPlaceholder": "Bitte wählen"
     },
     "overrun": {
       "title": "Kunden über Mehrbedarf informiert",
@@ -2486,6 +2495,23 @@
       "cancel": "Abbrechen",
       "submit": "Mitteilung speichern",
       "submitFailed": "Mitteilung an den Kunden konnte nicht erfasst werden."
+    },
+    "change": {
+      "title": "Entscheidung ändern · Version {{version}}",
+      "effect": "Die Version wartet danach wieder auf Freigabe.",
+      "hintLabel": "Hinweis zum Ändern",
+      "reason": "Grund (Pflicht)",
+      "byCustomer": "Widerruf durch Kunde",
+      "submit": "Zurücknehmen",
+      "cancel": "Abbrechen",
+      "submitFailed": "Entscheidung konnte nicht geändert werden.",
+      "blockedReason": "Grund eingeben",
+      "blockedCustomer": "„Widerruf durch Kunde“ ankreuzen"
+    },
+    "revoked": {
+      "line": "Zurückgenommen am {{at}}{{by}}: {{reason}}",
+      "by": " von {{name}}",
+      "byCustomer": " · Widerruf durch Kunde"
     }
   },
   "vehicleIdentity": {
@@ -2583,7 +2609,9 @@
       "advisorApproved": "Die Freigabe {{genitive}} wurde vom Berater erfasst{{channel}}",
       "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
       "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät freigegeben",
-      "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt"
+      "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt",
+      "revoked": "Die Entscheidung zu {{dative}} wurde zurückgenommen",
+      "revokedBy": "{{actor}} hat die Entscheidung zu {{dative}} zurückgenommen"
     },
     "overrunDetected": "Mehrbedarf gegenüber {{dative}} festgestellt",
     "overrunNotice": "Der Kunde wurde über den Mehrbedarf gegenüber {{dative}} informiert{{channel}}",
@@ -3247,6 +3275,8 @@
       "total": "Auftrag seit dem Versand geändert: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Noch nicht gesendet",
+    "versionSentSublineOpen": "Gesendet {{sent}}",
+    "versionSentSublineOpenChannel": "Gesendet {{sent}} ({{channel}})",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
     "sentChannel": {
@@ -3297,7 +3327,8 @@
       "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen",
-      "sentWithSignature": "Version {{version}} zur Unterschrift gesendet."
+      "sentWithSignature": "Version {{version}} zur Unterschrift gesendet.",
+      "decisionRevoked": "Entscheidung zurückgenommen, Version {{version}} wartet auf Freigabe"
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
     "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
@@ -3309,7 +3340,8 @@
     "orderClosedNote": {
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
-    }
+    },
+    "changeDecision": "Entscheidung ändern"
   },
   "invoiceOverrun": {
     "title": "Rechnung weicht vom freigegebenen Kostenvoranschlag ab",

@@ -35,6 +35,7 @@ export const ESTIMATE_VERSION_SITE_LIST_SELECT = {
     select: { notified_at: true, notified_amount_gross: true },
   },
   approvals: {
+    where: { revoked_at: null },
     orderBy: [{ decided_at: 'desc' }],
     take: 1,
     select: {

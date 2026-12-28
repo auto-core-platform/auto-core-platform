@@ -78,6 +78,9 @@ export interface EstimateApprovalRecord {
   decided_at: Date;
   /** Name the customer typed on the device at the counter (AUT-1931). */
   typed_full_name?: string | null;
+  /** Set when staff withdrew the decision (AUT-3892). */
+  revoked_at?: Date | null;
+  revoked_by_name?: string | null;
 }
 
 /**
@@ -132,6 +135,31 @@ interface TimedEntry {
   id: string;
   at: Date;
   dto: WorkshopOrderCommunicationDto;
+}
+
+/** The withdrawal of a decision (AUT-3892); the decision keeps its own entry. */
+function revocationEntries(
+  row: EstimateApprovalRecord,
+  versionNumbers: ReadonlyMap<string, number>,
+): TimedEntry[] {
+  if (!row.revoked_at) return [];
+  const id = `${row.id}:revoked`;
+  return [
+    {
+      id,
+      at: row.revoked_at,
+      dto: {
+        id,
+        kind: 'ESTIMATE_APPROVAL_REVOKED',
+        channel: null,
+        version: versionNumbers.get(row.workshop_estimate_version_id) ?? null,
+        occurred_at: row.revoked_at.toISOString(),
+        status: null,
+        decision: row.decision,
+        actor_name: row.revoked_by_name ?? null,
+      },
+    },
+  ];
 }
 
 /** The entries of one overrun record: when it was found, and when the customer was told (if they were). */
@@ -366,6 +394,7 @@ export function buildWorkshopOrderCommunications({
       },
     })),
     ...overrunRecords.flatMap((row) => overrunEntries(row, versionNumbers)),
+    ...approvals.flatMap((row) => revocationEntries(row, versionNumbers)),
     ...confirmations.map((row) => confirmationEntry(row, versionNumbers)),
     ...approvals.map((row): TimedEntry => ({
       id: row.id,

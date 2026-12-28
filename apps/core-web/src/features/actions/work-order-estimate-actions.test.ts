@@ -24,6 +24,7 @@ function makeVersion(
   return {
     id: 'v1',
     approval: null,
+    revoked_approvals: [],
     version: 1,
     status: 'DRAFT',
     sent_at: null,
@@ -189,6 +190,25 @@ describe('work order estimate registry actions', () => {
       ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate,
       ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf,
     ])
+  })
+
+  it('offers to change a recorded decision until the order is completed (AUT-3892)', () => {
+    const approval = { id: 'ap-1' } as WorkshopEstimateVersionSummary['approval']
+    const decided = makeRecord({ estimate: makeEstimate([makeVersion({ status: 'DECLINED', approval })]) })
+    const id = ENTITY_ACTION_IDS.workOrderChangeEstimateDecision
+    expect(visibleIds('SALES', decided)).toContain(id)
+    expect(visibleIds('TECH', decided)).not.toContain(id)
+    for (const orderStatus of ['COMPLETED', 'INVOICED', 'CANCELLED']) {
+      expect(visibleIds('OWNER', { ...decided, orderStatus })).not.toContain(id)
+    }
+    expect(visibleIds('OWNER', { ...decided, isLocked: true })).not.toContain(id)
+    const open = makeRecord({ estimate: makeEstimate([makeVersion({ status: 'SENT' })]) })
+    expect(visibleIds('SALES', open)).not.toContain(id)
+
+    const changeEstimateDecision = vi.fn()
+    const context = { navigate: vi.fn(), page: { changeEstimateDecision } }
+    findEntityActionById(definitions, id, decided, context)?.run(decided, context)
+    expect(changeEstimateDecision).toHaveBeenCalledTimes(1)
   })
 
   it('offers previewEstimate only for a draft, never for a sent version', () => {
