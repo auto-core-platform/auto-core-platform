@@ -45,6 +45,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
     ...actual,
     useQueryClient: () => ({
       invalidateQueries: mockInvalidateQueries,
+      getQueryData: () => undefined,
     }),
   }
 })
@@ -804,7 +805,7 @@ describe('useWorkshopTaskLineItems', () => {
         useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => tasks }),
       )
 
-      let saves: Promise<void>[] = []
+      let saves: Promise<unknown>[] = []
       await act(async () => {
         saves = [result.current.handleTaskLineItemsChange('task-1', first)]
       })

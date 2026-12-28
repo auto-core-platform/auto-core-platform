@@ -6,7 +6,7 @@ import * as standardFeesApi from '@/api/standard-fees'
 import { initI18n } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
 import { renderWithQueryClient } from '@/test/render-with-query-client'
-import { TaskLineItemEditor } from './TaskLineItemEditor'
+import { TaskLineItemEditorOnPage as TaskLineItemEditor } from '@/test/task-line-editor-on-page'
 
 const tle = deWorkshop.taskLineEditor
 

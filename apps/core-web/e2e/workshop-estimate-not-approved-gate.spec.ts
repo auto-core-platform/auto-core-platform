@@ -189,6 +189,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     const problems = watchErrors(page)
 
     await openAndCompleteLastTask(page)
+    await expect(page.getByRole('alertdialog').getByRole('textbox', { name: /Grund/ })).toBeFocused()
     await page.keyboard.type('Kunde telefonisch einverstanden')
     await testInfo.attach('aut-2624-finish-reason-filled-de-desktop', {
       body: await page.screenshot(),

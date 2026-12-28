@@ -1726,7 +1726,7 @@
     "fieldLabels": {
       "workshopNote": "Note to the workshop",
       "notes": "Internal notes",
-      "reportedIssue": "Reported issue",
+      "reportedIssue": "Customer request",
       "priority": "Priority",
       "pickupPromisedAt": "Pickup promised",
       "mechanicNotes": "Mechanic notes"
@@ -1744,12 +1744,12 @@
       "notesSaveFailed": "Failed to save notes",
       "notesUndoSuccess": "Internal notes restored",
       "notesUndoFailed": "Undo unavailable",
-      "reportedIssueSaved": "Reported issue saved",
+      "reportedIssueSaved": "Customer request saved",
       "workshopNoteSaved": "Note saved",
       "workshopNoteSaveFailed": "Note was not saved",
       "prioritySaved": "Priority saved",
       "prioritySaveFailed": "Failed to save priority",
-      "reportedIssueSaveFailed": "Failed to save reported issue",
+      "reportedIssueSaveFailed": "Failed to save customer request",
       "taskCreated": "Task created",
       "taskCreateFailed": "Failed to create task",
       "taskStatusUpdated": "Task status updated",
@@ -3098,15 +3098,15 @@
       "runningBody": "{{name}} is working on it now. End the time and change the mechanic?",
       "runningConfirm": "End time"
     },
-    "reportedIssuePlaceholder": "Customer reported issue...",
-    "reportedIssueEmpty": "Add reported issue",
+    "reportedIssuePlaceholder": "What does the customer want?",
+    "reportedIssueEmpty": "Add customer request",
     "priorityAria": "Priority",
     "priority": {
       "NORMAL": "Normal",
       "HIGH": "High priority",
       "URGENT": "Urgent"
     },
-    "reportedIssueAria": "Workshop order reported issue",
+    "reportedIssueAria": "Customer request of the work order",
     "repairTasks": "Repair tasks",
     "newTaskLabel": "New task",
     "newTaskPlaceholder": "Add a new task (Enter)",
@@ -3284,7 +3284,12 @@
       "asPart": "As a part",
       "show": "Choose",
       "dismiss": "Discard {{text}}",
-      "list": "Still to be assigned"
+      "list": "Still to be assigned",
+      "unsaved": "{{text}}: not saved",
+      "locked": "{{text}}: not added, order is locked",
+      "taskGone": "{{text}}: not added, task was deleted",
+      "open_one": "{{count}} scan open",
+      "open_other": "{{count}} scans open"
     },
     "colState": "Status / actual",
     "hoursUnit": "h",
@@ -5299,7 +5304,19 @@
       "finish": "Mark finished"
     },
     "finish": {
-      "saveFailed": "A line is not saved. Please check it first."
+      "saveFailed": "A line is not saved. Please check it first.",
+      "openScan": "Scan still open: {{text}}",
+      "picked": "A line is picked but not added."
+    },
+    "scanLeave": {
+      "title": "Scans still open",
+      "body": "Leaving loses the scans.",
+      "discard": "Discard scans"
+    },
+    "bothLeave": {
+      "title": "Discount and scans not saved",
+      "body": "Leaving loses both.",
+      "discard": "Discard both"
     },
     "side": {
       "more": "More details",

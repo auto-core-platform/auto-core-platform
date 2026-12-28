@@ -1,12 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { MutationObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { MutationObserver, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { workshopKeys } from '@/api/workshop'
 import { askFinishOrder } from '@/features/workshop/finish-order-gate'
 import { useReportInvalidLineField } from '@/features/workshop/invalid-line-fields'
+import { registerLineEntryPage } from '@/features/workshop/settle-line-entries'
 import { deWorkshop } from '@/test/de-workshop'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { useFinishWorkshopOrder } from './useFinishWorkshopOrder'
@@ -21,11 +21,11 @@ const taskActions = { changeTaskStatus: vi.fn(async () => undefined), sendTaskSt
 const task = (id: string, status: WorkshopTask['status']) => ({ id, title: id, status }) as WorkshopTask
 
 let client: QueryClient
+let leavePage: () => void
 
 async function finish(tasks: WorkshopTask[]) {
-  const { result } = renderHook(
-    () => useFinishWorkshopOrder({ order: { id: 'wo-1', tasks } as unknown as WorkshopOrder, tasks, taskActions: taskActions as never }),
-    { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> },
+  const { result } = renderHook(() =>
+    useFinishWorkshopOrder({ order: { id: 'wo-1', tasks } as unknown as WorkshopOrder, tasks, taskActions: taskActions as never }),
   )
   act(() => result.current.run())
   expect(result.current.running).toBe(true)
@@ -38,8 +38,10 @@ describe('useFinishWorkshopOrder', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     client = new QueryClient()
+    leavePage = registerLineEntryPage('wo-1', { queryClient: client, hasScans: () => false, isSearching: () => false, showOpen: () => false })
     taskActions.sendTaskStatus.mockResolvedValue(true)
   })
+  afterEach(() => leavePage())
 
   it('sets a single open task to done the usual way, which asks by itself', async () => {
     await finish([task('a', 'DONE'), task('b', 'IN_PROGRESS')])

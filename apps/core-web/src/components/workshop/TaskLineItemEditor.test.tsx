@@ -10,7 +10,7 @@ import { chooseFromMoreMenu, openMoreMenu } from '@/test/more-menu'
 import { renderWithQueryClient } from '@/test/render-with-query-client'
 
 const tle = deWorkshop.taskLineEditor
-import { TaskLineItemEditor } from './TaskLineItemEditor'
+import { TaskLineItemEditorOnPage as TaskLineItemEditor } from '@/test/task-line-editor-on-page'
 import { markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 
 vi.mock('@/api/workshop')

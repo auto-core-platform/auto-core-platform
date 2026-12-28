@@ -1,5 +1,5 @@
 import { useId, type RefObject } from 'react'
-import { Loader2, Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { PriceNote } from '@/components/parts/PriceNote'
 import { Button } from '@/components/ui/button'
@@ -11,9 +11,9 @@ import { LaborTimeChoice } from './LaborTimeChoice'
 import { LineSuggestions, suggestionId } from './LineSuggestions'
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { QuickEntryPrice } from './QuickEntryPrice'
+import { PartScanList } from './PartScanList'
 import { StagedLaborHint } from './StagedLaborHint'
 import type { TaskLineDraft } from './task-line-draft'
-import type { PartScan } from './usePartScans'
 import { useTaskLineEntry } from './useTaskLineEntry'
 
 /** 44 px on touch, a compact field with a mouse. */
@@ -75,67 +75,19 @@ function StagedLine({ entry, qtyRef, priceRef, staged }: { entry: Entry; qtyRef:
   )
 }
 
-const SCAN_ACTION = { none: 'asPart', choose: 'show', failed: 'retry' } as const
-
-function ScanRow({ scan, entry }: { scan: PartScan; entry: Entry }) {
-  const { t } = useTranslation('workshop')
-  const { state, text } = scan
-  if (state === 'searching') {
-    return (
-      <li className="flex min-h-9 items-center gap-2 text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-        {t('taskLineEditor.scan.searching', { text })}
-      </li>
-    )
-  }
-  const action = SCAN_ACTION[state]
-  return (
-    <li className="flex min-h-11 flex-wrap items-center gap-2">
-      <span className={cn('min-w-0 [overflow-wrap:anywhere]', state === 'failed' ? 'text-destructive' : 'text-warning')}>
-        {t(`taskLineEditor.scan.${state}`, { text })}
-      </span>
-      <Button
-        type="button"
-        variant="outline"
-        className={ENTRY_FIELD}
-        data-action-exempt="ui-state"
-        aria-label={`${action === 'retry' ? t('taskLineEditor.searchRetry') : t(`taskLineEditor.scan.${action}`)}: ${text}`}
-        onClick={() => (state === 'failed' ? entry.scans.retry(scan) : entry.takeScan(scan))}
-      >
-        {action === 'retry' ? t('taskLineEditor.searchRetry') : t(`taskLineEditor.scan.${action}`)}
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-11 pointer-fine:size-9"
-        data-action-exempt="ui-state"
-        aria-label={t('taskLineEditor.scan.dismiss', { text })}
-        onClick={() => entry.scans.drop(scan.id)}
-      >
-        <X className="size-4" aria-hidden="true" />
-      </Button>
-    </li>
-  )
-}
-
 /** Last row of the list: type or scan, Enter, next. With a mouse it stays above the totals bar. */
 export function TaskLineEntry(props: Parameters<typeof useTaskLineEntry>[0]) {
   const { t } = useTranslation('workshop')
   const listId = useId()
   const [entry, searchRef, qtyRef, priceRef] = useTaskLineEntry(props)
-  const { search, staged, scans } = entry
+  const { search, staged } = entry
   const active = search.options[search.activeIndex]
   return (
     <div
       data-sticky-entry=""
       className="border-t bg-card px-3 py-1.5 text-sm pointer-fine:md:sticky pointer-fine:md:bottom-[var(--sticky-bottom-chrome-exact-h,0px)] pointer-fine:md:z-10"
     >
-      {scans.scans.length > 0 && (
-        <ul aria-label={t('taskLineEditor.scan.list')} aria-live="polite" className="pb-1">
-          {scans.scans.map((scan) => <ScanRow key={scan.id} scan={scan} entry={entry} />)}
-        </ul>
-      )}
+      <PartScanList taskId={props.taskId} onTake={entry.takeScan} />
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 grow basis-64">
           <Plus className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

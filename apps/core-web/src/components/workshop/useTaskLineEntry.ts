@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { AvailableStandardFee } from '@/api/standard-fees'
@@ -14,13 +14,12 @@ import {
   type LaborTimeCandidate,
 } from './labor-resolution'
 import { activeOptionIndex, lineOptions, partMeant, wasReplaced, type LineOption } from './line-suggestion-options'
+import { useLineEntries, type EntryRow, type PartScan } from './line-entries-context'
 import type { LineSearchState } from './LineSuggestions'
 import { standardFeeDraft, useStandardFeeSuggestions } from './standard-fee-lines'
-import { draftToLine, laborDraft, partDraft, priceDraft, type TaskLineDraft } from './task-line-draft'
+import { laborDraft, partDraft, priceDraft, type TaskLineDraft } from './task-line-draft'
 import { buildFreeTextDraft } from './task-line-item-edits'
-import type { TaskLineItem } from './TaskLineItemEditor'
 import { useFreeTextPrice } from './useFreeTextPrice'
-import { usePartScans, type PartScan } from './usePartScans'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { useStagedLabor } from './useStagedLaborResolution'
 
@@ -30,12 +29,12 @@ const SEARCH_DEBOUNCE_MS = 300
 const MIN_SEARCH_LENGTH = 2
 
 interface TaskLineEntryInput {
+  taskId: string
   workshopOrderId: string
   laborContext: LaborResolveContext | undefined
   taskCostBearer: CostBearer | undefined
-  /** Unique id for the next line. */
-  nextLineId: () => string
-  addLine: (line: TaskLineItem) => void
+  /** An added quantity went to this line. */
+  onMerged: (lineId: string) => void
 }
 
 function addBlockedReason(loading: boolean, staged: TaskLineDraft | null, missingRate: boolean, t: TFunction<'workshop'>): string | null {
@@ -86,14 +85,31 @@ function useLineSearch(text: string, workshopOrderId: string, active: boolean) {
   return { open, state, options, activeIndex, meant, move, retry: () => void refetch() }
 }
 
-/** The entry row at the end of a task's lines: search, scan queue, and the picked position until it is added. */
-export function useTaskLineEntry({ workshopOrderId, laborContext, taskCostBearer, nextLineId, addLine }: TaskLineEntryInput) {
+/** Lets the page reach this entry row while it is on screen. */
+function useAttachedRow(taskId: string, row: EntryRow) {
+  const { attach } = useLineEntries()
+  const latest = useRef(row)
+  useLayoutEffect(() => {
+    latest.current = row
+  })
+  useEffect(
+    () =>
+      attach(taskId, {
+        takeBack: (text) => latest.current.takeBack(text),
+        focusPicked: () => latest.current.focusPicked(),
+        added: (label, mergedId) => latest.current.added(label, mergedId),
+      }),
+    [attach, taskId],
+  )
+}
+
+/** The entry row at the end of a task's lines: search, and the picked position until it is added. */
+export function useTaskLineEntry({ taskId, workshopOrderId, laborContext, taskCostBearer, onMerged }: TaskLineEntryInput) {
   const { t } = useTranslation('workshop')
   const [text, setText] = useState('')
   const [staged, setStaged] = useState<TaskLineDraft | null>(null)
   const [added, setAdded] = useState('')
   const [closed, setClosed] = useState(false)
-  const returned = useRef<string | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const qtyRef = useRef<HTMLInputElement | null>(null)
   const typed = text.trim()
@@ -101,35 +117,48 @@ export function useTaskLineEntry({ workshopOrderId, laborContext, taskCostBearer
   const [price, priceRef] = useFreeTextPrice(staged, laborContext, text)
   const search = useLineSearch(typed, workshopOrderId, !staged && !closed)
   const labor = useStagedLabor(laborContext, staged, setStaged, qty.setNewQty)
-  const scans = usePartScans({ workshopOrderId, addPart, returnText })
+  const entries = useLineEntries()
+  /** The scan the field was filled from; it stays open until its line is added or its text is deleted. */
+  const held = entries.scans.find((scan) => scan.taskId === taskId && scan.inField)
   const reason = staged ? addBlockedReason(isStagedLaborLoading(staged, labor.isFetchingOperation), staged, price.missingRate, t) : null
 
-  /** One piece at the customer's price; the price is there before the line can be merged into another. */
-  async function addPart(part: CatalogPartSearchItem) {
-    const draft = await priceDraft(partDraft(part), laborContext, taskCostBearer)
-    addLine(draftToLine(nextLineId(), draft, { qty: 1, unitPrice: draft.unitPrice }))
-    setAdded(t('taskLineEditor.addedPart', { part: draft.label }))
-  }
-
-  function returnText(value: string): boolean {
+  function takeBack(value: string): boolean {
     if (searchRef.current?.value !== '') return false
-    returned.current = value
     setClosed(false)
     setText(value)
     if (document.activeElement === searchRef.current) focusAndSelect(searchRef.current)
     return true
   }
 
+  function focusPicked(): boolean {
+    if (!staged) return false
+    focusAndSelect(qtyRef.current)
+    return true
+  }
+
+  useAttachedRow(taskId, {
+    takeBack,
+    focusPicked,
+    added: (part, mergedId) => {
+      setAdded(t('taskLineEditor.addedPart', { part }))
+      if (mergedId) onMerged(mergedId)
+    },
+  })
+
+  function dropHeld() {
+    if (held) entries.drop(held.id)
+  }
+
   function type(value: string) {
-    if (wasReplaced(returned.current, value)) scans.keep(returned.current)
-    returned.current = null
+    if (held && wasReplaced(text, value)) entries.setInField(held.id, false)
+    else if (value === '') dropHeld()
     setClosed(false)
     setStaged(null)
     setText(value)
   }
 
   function clear() {
-    returned.current = null
+    dropHeld()
     setStaged(null)
     setText('')
     qty.resetQty()
@@ -137,7 +166,6 @@ export function useTaskLineEntry({ workshopOrderId, laborContext, taskCostBearer
   }
 
   function stage(draft: TaskLineDraft, qtyText?: string) {
-    returned.current = null
     setStaged(draft)
     setText(draft.label)
     qty.resetQty(qtyText)
@@ -169,8 +197,8 @@ export function useTaskLineEntry({ workshopOrderId, laborContext, taskCostBearer
   }
 
   function send(known?: CatalogPartSearchItem) {
-    scans.enqueue(typed, known)
-    returned.current = null
+    dropHeld()
+    entries.enqueue(taskId, typed, known)
     setText('')
   }
 
@@ -190,8 +218,7 @@ export function useTaskLineEntry({ workshopOrderId, laborContext, taskCostBearer
     if (amount === null) return
     const unitPrice = price.resolve(staged)
     if (unitPrice === null) return
-    addLine(draftToLine(nextLineId(), staged, { qty: amount, unitPrice, internalCostRate: labor.internalCostRate }))
-    setAdded(t('taskLineEditor.addedPart', { part: staged.label }))
+    entries.addLine(taskId, staged, { qty: amount, unitPrice, internalCostRate: labor.internalCostRate })
     clear()
   }
 
@@ -218,13 +245,16 @@ export function useTaskLineEntry({ workshopOrderId, laborContext, taskCostBearer
 
   /** A scan that is still to be assigned goes back into the field, or becomes a part without stock. */
   function takeScan(scan: PartScan) {
-    scans.drop(scan.id)
+    if (held) entries.setInField(held.id, false)
+    entries.setInField(scan.id, true)
     if (scan.state === 'none') return stageFreeText('PART', scan.text)
-    type(scan.text)
+    setClosed(false)
+    setStaged(null)
+    setText(scan.text)
     searchRef.current?.focus()
   }
 
-  const entry = { text, staged, reason, added, qty, price, search, scans, type, pick, confirm, chooseTime, searchKeyDown, takeScan }
+  const entry = { text, staged, reason, added, qty, price, search, type, pick, confirm, chooseTime, searchKeyDown, takeScan }
   // Refs stand apart, so the rest can be read while rendering.
   return [entry, searchRef, qtyRef, priceRef] as const
 }

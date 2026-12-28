@@ -1,41 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import { workshopKeys } from '@/api/workshop'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
-import { focusInvalidLineField, hasInvalidLineField } from '@/features/workshop/invalid-line-fields'
 import { askFinishOrder } from '@/features/workshop/finish-order-gate'
+import { settleLineEntries } from '@/features/workshop/settle-line-entries'
 import type { useWorkshopTaskActions } from './useWorkshopTaskActions'
-
-const POLL_MS = 60
-const GIVE_UP_MS = 20_000
-/** Pressing the button leaves the field before the click arrives, so its save may even have failed by then. */
-const CLICK_MS = 1_000
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-/** Leaves the open field, so it saves, and waits for all line saves. False when one failed, takes too long or a field is invalid. */
-async function saveOpenEdits(queryClient: QueryClient): Promise<boolean> {
-  const startedAt = Date.now()
-  const mutationKey = workshopKeys.taskLineItemsSave()
-  const cache = queryClient.getMutationCache()
-  const underway = new Set(cache.findAll({ mutationKey, status: 'pending' }))
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-  await wait(POLL_MS)
-  // An invalid value is never sent, so no save would fail for it.
-  if (hasInvalidLineField()) {
-    focusInvalidLineField()
-    return false
-  }
-  while (queryClient.isMutating({ mutationKey }) > 0) {
-    if (Date.now() - startedAt > GIVE_UP_MS) return false
-    await wait(POLL_MS)
-  }
-  return !cache
-    .findAll({ mutationKey, status: 'error' })
-    .some((save) => underway.has(save) || save.state.submittedAt >= startedAt - CLICK_MS)
-}
 
 const isOpen = (task: WorkshopTask) => task.status !== 'DONE'
 
@@ -49,8 +16,6 @@ export function useFinishWorkshopOrder({
   tasks: WorkshopTask[]
   taskActions: Pick<ReturnType<typeof useWorkshopTaskActions>, 'changeTaskStatus' | 'sendTaskStatus'>
 }) {
-  const { t } = useTranslation('workshop')
-  const queryClient = useQueryClient()
   const [running, setRunning] = useState(false)
   // The saves before change the tasks while this runs.
   const latest = useRef({ order, tasks, taskActions })
@@ -83,12 +48,7 @@ export function useFinishWorkshopOrder({
     if (running) return
     setRunning(true)
     try {
-      if (!(await saveOpenEdits(queryClient))) {
-        toast.error(t('orderPage.finish.saveFailed'))
-        return
-      }
-      // The answers of the saves reach the page with its next render.
-      await wait(0)
+      if (!(await settleLineEntries(order.id))) return
       const open = latest.current.tasks.filter(isOpen)
       if (open.length === 1) await latest.current.taskActions.changeTaskStatus(open[0].id, 'DONE')
       else if (open.length > 1) await completeAll()

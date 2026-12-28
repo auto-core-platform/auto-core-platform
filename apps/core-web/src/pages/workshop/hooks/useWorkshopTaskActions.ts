@@ -1,5 +1,5 @@
 import { useFocusTaskPositionSearch } from './useFocusTaskPositionSearch'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -13,6 +13,7 @@ import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
 import type { SafetyDefectAnswer } from '@/features/workshop/safety-defect/safety-answer'
 import { askFinishOrder, askTaskPartsBlocked, completesOrder, needsPartsBlockedDialog } from '@/features/workshop/finish-order-gate'
+import { settleLineEntries } from '@/features/workshop/settle-line-entries'
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { askStockPrepFeeCosts } from '@/features/workshop/stock-prep-fee-costs'
 import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
@@ -73,6 +74,12 @@ export function useWorkshopTaskActions({
   const [taskPendingDelete, setTaskPendingDelete] = useState<WorkshopTask | null>(null)
   const [isAddingTask, setIsAddingTask] = useState(false)
   const isAddingRef = useRef(false)
+
+  // The saves before a finish change the tasks while it waits for them.
+  const latest = useRef({ order, tasks })
+  useLayoutEffect(() => {
+    latest.current = { order, tasks }
+  })
 
   const canDeleteTasks = !isLocked && !hasIssuedInvoice
 
@@ -158,9 +165,12 @@ export function useWorkshopTaskActions({
       await sendTaskStatus(taskId, status)
       return
     }
-    const decision = await askFinishOrder({ ...order, tasks }, taskId)
+    if (!(await settleLineEntries(order.id))) return
+    const { order: current, tasks: among } = latest.current
+    const decision = await askFinishOrder({ ...current, tasks: among }, taskId)
     if (!decision) return
     await sendTaskStatus(taskId, status, {
+      among,
       reason: decision.estimateOverrideReason,
       notifyCustomer: decision.notifyCustomer ? true : undefined,
       safetyDefectAnswer: decision.safetyDefectAnswer,

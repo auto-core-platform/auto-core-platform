@@ -1,8 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { settledBoxes } from './utils/settled-boxes'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
-import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'order-aut2036'
 
@@ -28,7 +29,18 @@ function collectBrowserErrors(page: Page) {
 const TEST_BENCH = { id: 'src-1', device_model: 'Prüfstand', device_serial: 'SN-1' }
 const STORED_SET = { id: 'set-1', label: 'Winter 205/55 R16', status: 'IN_STORAGE', customerId: 'cus-1', locationCode: 'A1', binLabel: null, plannedSwapOn: null }
 
-async function openOrder(page: Page, { tyreSets = [], deviceSources = [] }: { tyreSets?: unknown[]; deviceSources?: unknown[] } = {}) {
+const PHONE = '+43 1 5550100'
+/** A usual day: the car is here, the customer waits for a time, and three tasks are open. */
+const BUSY_ORDER = {
+  status: 'IN_PROGRESS',
+  pickup_promised_at: '2026-06-12T14:30:00.000Z',
+  customer: createMockCustomer({ phone: PHONE }),
+  tasks: ['Bremsen vorne erneuern', 'Service mit Ölwechsel', 'Klimaanlage prüfen'].map((title, index) => ({
+    id: `TASK-${index + 1}`, title, status: 'IN_PROGRESS', done: false, lineItems: [], mechanicNotes: '',
+  })),
+}
+
+async function openOrder(page: Page, { tyreSets = [], deviceSources = [], order = {} }: { tyreSets?: unknown[]; deviceSources?: unknown[]; order?: object } = {}) {
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   const emptyPaths = [
     '/api/saved-views',
@@ -57,7 +69,7 @@ async function openOrder(page: Page, { tyreSets = [], deviceSources = [] }: { ty
   )
   await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
-    route.fulfill(json({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0003' }), status: 'COMPLETED', loanerBooking: null })),
+    route.fulfill(json({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0003' }), status: 'COMPLETED', loanerBooking: null, ...order })),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/mechanic-findings`), (route) => route.fulfill(json([])))
   for (const sub of ['estimates', 'communications']) {
@@ -73,12 +85,27 @@ async function documentTop(locator: Locator) {
   return locator.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
 }
 
+/** Status, pickup time, phone and three tasks are on screen without scrolling, above the totals bar. */
+async function expectOverviewOnScreen(page: Page) {
+  const { totals, ...facts } = await settledBoxes(page, {
+    totals: page.getByTestId('document-totals'),
+    status: page.getByRole('button', { name: /^Status: / }),
+    ready: page.getByText(deWorkshop.orderPage.facts.ready, { exact: true }),
+    call: page.getByTestId('order-call-customer-link'),
+    thirdTask: page.locator('[data-workshop-task-row]').nth(2),
+  })
+  for (const [name, box] of Object.entries(facts)) {
+    expect(box.y, name).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height, name).toBeLessThanOrEqual(totals.y)
+  }
+}
+
 test.describe('Workshop order: tasks before empty optional sections (AUT-2036)', () => {
   for (const viewport of VIEWPORTS) {
     test(`repair tasks come first at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
       const errors = collectBrowserErrors(page)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
-      await openOrder(page)
+      await openOrder(page, viewport.name === 'desktop' ? { order: BUSY_ORDER } : {})
 
       const tasksTop = await documentTop(page.getByRole('region', { name: deWorkshop.taskList.repairTasks }))
       expect(tasksTop).toBeLessThan(viewport.height)
@@ -98,6 +125,7 @@ test.describe('Workshop order: tasks before empty optional sections (AUT-2036)',
       await testInfo.attach(`order-vehicle-rows-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
       await page.evaluate(() => window.scrollTo(0, 0))
+      if (viewport.name === 'desktop') await expectOverviewOnScreen(page)
       await testInfo.attach(`order-tasks-first-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }

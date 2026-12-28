@@ -20,6 +20,8 @@ import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
+import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
+import { OpenScansMark } from '@/components/workshop/PartScanList'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
@@ -40,6 +42,7 @@ import {
   WORKSHOP_TASK_STATUSES,
 } from '@/features/actions/work-order-row-actions'
 import type { TaskTotals } from '../hooks/useWorkshopCalculations'
+import { revealOpenScan } from '../hooks/revealTaskRow'
 import { WorkshopTaskInspectionChecklist } from '@/components/workshop/WorkshopTaskInspectionChecklist'
 import {
   WorkOrderDetailActionButton,
@@ -101,6 +104,11 @@ export interface TaskListProps {
   onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
   onExpandedTaskIdChange: (taskId: string | null) => void
   onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
+  /** Changes the lines a task has at this moment; false when they could not be saved. */
+  onUpdateTaskLines: (
+    taskId: string,
+    update: (lineItems: WorkshopTask['lineItems']) => TaskLineItem[],
+  ) => Promise<boolean>
   onTaskMechanicNotesChange: (taskId: string, notes: string, knownValue?: string) => Promise<void> | void
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean
@@ -123,6 +131,7 @@ export function TaskList({
   onTaskStatusChange,
   onExpandedTaskIdChange,
   onTaskLineItemsChange,
+  onUpdateTaskLines,
   onTaskMechanicNotesChange,
   onTaskDelete,
   onOpenFitmentSearch,
@@ -154,7 +163,19 @@ export function TaskList({
       />
       <LineTaxRatesContext.Provider value={sections.order.allowedTaxRates}>
         <CoreLineSettingsContext.Provider value={sections.order.coreLineSettings}>
-          <RepairTasksCard {...sections} actions={actions} />
+          <LineEntriesProvider
+            workshopOrderId={sections.order.id}
+            laborContext={laborContextOf(sections.order)}
+            tasks={sections.tasks}
+            isLocked={sections.isLocked}
+            updateLines={(taskId, update) => onUpdateTaskLines(taskId, (lineItems) => update(toTaskLineItems({ id: taskId, lineItems })))}
+            showScans={(taskId) => {
+              onExpandedTaskIdChange(taskId)
+              revealOpenScan(taskId)
+            }}
+          >
+            <RepairTasksCard {...sections} actions={actions} />
+          </LineEntriesProvider>
         </CoreLineSettingsContext.Provider>
       </LineTaxRatesContext.Provider>
       {afterTasks}
@@ -174,8 +195,17 @@ type TaskRowActions = Pick<
 
 type RepairTasksCardProps = Omit<
   TaskListProps,
-  'onSaveReportedIssue' | 'onSavePriority' | 'afterTasks' | keyof TaskRowActions
+  'onSaveReportedIssue' | 'onSavePriority' | 'afterTasks' | 'onUpdateTaskLines' | keyof TaskRowActions
 > & { actions: TaskRowActions }
+
+function laborContextOf(order: WorkshopOrder): LaborResolveContext {
+  return {
+    vehicleId: order.vehicle_id,
+    customerId: order.customer_id,
+    billToCustomerId: order.bill_to_customer_id,
+    date: serviceDateOf(order.scheduled_start_at ?? order.scheduledStartAt),
+  }
+}
 
 function RepairTasksCard({
   order,
@@ -195,12 +225,7 @@ function RepairTasksCard({
   newTaskInputRef,
 }: RepairTasksCardProps) {
   const { t } = useTranslation('workshop')
-  const laborContext = {
-    vehicleId: order.vehicle_id,
-    customerId: order.customer_id,
-    billToCustomerId: order.bill_to_customer_id,
-    date: serviceDateOf(order.scheduled_start_at ?? order.scheduledStartAt),
-  }
+  const laborContext = laborContextOf(order)
   const totalsOf = (task: WorkshopTask) => rawTaskTotals.get(task.id) ?? EMPTY_TASK_TOTALS
 
   const unsafeTasks = new Set((order.openSafetyDefects ?? []).map((defect) => defect.workshop_task_id))
@@ -345,7 +370,8 @@ function TaskTitleCell({
           aria-hidden='true'
         />
         <span className='min-w-0 break-words text-sm font-medium'>
-          {task.title}
+          {task.title}{' '}
+          {expanded ? null : <OpenScansMark taskId={task.id} />}
         </span>
         {unsafe ? <Badge variant='destructive' className='ml-1 shrink-0'>{t('taskList.safetyDefect')}</Badge> : null}
         <TaskNoteMark notes={task.mechanicNotes} />
@@ -651,7 +677,7 @@ const EMPTY_TASK_TOTALS = {
   hasLaborCostData: false,
 }
 
-export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
+export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): TaskLineItem[] {
   return (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,

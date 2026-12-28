@@ -1802,7 +1802,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       setTaskStatus("DONE");
       fireEvent.click(
-        await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
+        within(await screen.findByRole("alertdialog")).getByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
       );
 
       await waitFor(() => {
@@ -1872,7 +1872,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
       setTaskStatus("DONE");
       fireEvent.click(
-        await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
+        within(await screen.findByRole("alertdialog")).getByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
       );
 
       expect(
@@ -3080,7 +3080,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
         editInline("Strange noise from engine", deWorkshop.taskList.reportedIssueAria, "Rattle");
 
-        const saveFailed = () => screen.queryAllByRole("alert").filter((alert) => alert.textContent?.includes("WO-001: Gemeldetes Problem nicht gespeichert"));
+        const saveFailed = () => screen.queryAllByRole("alert").filter((alert) => alert.textContent?.includes("WO-001: Kundenwunsch nicht gespeichert"));
         await waitFor(() => expect(saveFailed()).toHaveLength(1));
         const marker = saveFailed()[0]!;
         fireEvent.click(within(marker).getByRole("button", { name: "Erneut laden" }));
@@ -3132,7 +3132,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
         setTaskStatus("DONE");
         fireEvent.click(
-          await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
+          within(await screen.findByRole("alertdialog")).getByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
         );
 
         await waitFor(() =>

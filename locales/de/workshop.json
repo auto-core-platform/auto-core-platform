@@ -1726,7 +1726,7 @@
     "fieldLabels": {
       "workshopNote": "Hinweis an die Werkstatt",
       "notes": "Interne Notizen",
-      "reportedIssue": "Gemeldetes Problem",
+      "reportedIssue": "Kundenwunsch",
       "priority": "Priorität",
       "pickupPromisedAt": "Abholung zugesagt",
       "mechanicNotes": "Mechaniker-Notizen"
@@ -1744,12 +1744,12 @@
       "notesSaveFailed": "Notizen konnten nicht gespeichert werden",
       "notesUndoSuccess": "Interne Notizen zurückgesetzt",
       "notesUndoFailed": "Rückgängig nicht möglich",
-      "reportedIssueSaved": "Gemeldetes Problem gespeichert",
+      "reportedIssueSaved": "Kundenwunsch gespeichert",
       "workshopNoteSaved": "Hinweis gespeichert",
       "workshopNoteSaveFailed": "Hinweis konnte nicht gespeichert werden",
       "prioritySaved": "Priorität gespeichert",
       "prioritySaveFailed": "Priorität konnte nicht gespeichert werden",
-      "reportedIssueSaveFailed": "Gemeldetes Problem konnte nicht gespeichert werden",
+      "reportedIssueSaveFailed": "Kundenwunsch konnte nicht gespeichert werden",
       "taskCreated": "Aufgabe erstellt",
       "taskCreateFailed": "Aufgabe konnte nicht erstellt werden",
       "taskStatusUpdated": "Aufgabenstatus aktualisiert",
@@ -3098,15 +3098,15 @@
       "runningBody": "{{name}} arbeitet gerade daran. Zeit beenden und Mechaniker ändern?",
       "runningConfirm": "Zeit beenden"
     },
-    "reportedIssuePlaceholder": "Vom Kunden gemeldetes Problem…",
-    "reportedIssueEmpty": "Gemeldetes Problem hinzufügen",
+    "reportedIssuePlaceholder": "Was wünscht der Kunde?",
+    "reportedIssueEmpty": "Kundenwunsch hinzufügen",
     "priorityAria": "Priorität",
     "priority": {
       "NORMAL": "Normal",
       "HIGH": "Hohe Priorität",
       "URGENT": "Dringend"
     },
-    "reportedIssueAria": "Gemeldetes Problem des Werkstattauftrags",
+    "reportedIssueAria": "Kundenwunsch des Werkstattauftrags",
     "repairTasks": "Reparaturaufgaben",
     "newTaskLabel": "Neue Aufgabe",
     "newTaskPlaceholder": "Neue Aufgabe hinzufügen (Enter)",
@@ -3284,7 +3284,12 @@
       "asPart": "Als Teil",
       "show": "Auswählen",
       "dismiss": "{{text}} verwerfen",
-      "list": "Noch zuzuordnen"
+      "list": "Noch zuzuordnen",
+      "unsaved": "{{text}}: nicht gespeichert",
+      "locked": "{{text}}: nicht hinzugefügt, Auftrag gesperrt",
+      "taskGone": "{{text}}: nicht hinzugefügt, Aufgabe gelöscht",
+      "open_one": "{{count}} Scan offen",
+      "open_other": "{{count}} Scans offen"
     },
     "colState": "Status / Ist",
     "hoursUnit": "Std.",
@@ -5299,7 +5304,19 @@
       "finish": "Fertigmelden"
     },
     "finish": {
-      "saveFailed": "Eine Position ist nicht gespeichert. Bitte zuerst prüfen."
+      "saveFailed": "Eine Position ist nicht gespeichert. Bitte zuerst prüfen.",
+      "openScan": "Scan noch offen: {{text}}",
+      "picked": "Eine Position ist gewählt, aber nicht hinzugefügt."
+    },
+    "scanLeave": {
+      "title": "Scans noch offen",
+      "body": "Beim Verlassen gehen die Scans verloren.",
+      "discard": "Scans verwerfen"
+    },
+    "bothLeave": {
+      "title": "Rabatt und Scans nicht gespeichert",
+      "body": "Beim Verlassen gehen beide verloren.",
+      "discard": "Beide verwerfen"
     },
     "side": {
       "more": "Weitere Angaben",

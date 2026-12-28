@@ -1,16 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import type { components } from '@/api/generated/openapi'
 import type { CostBearer, WorkshopLineItemType } from '@/api/types'
 import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
-import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatCurrency } from '@/lib/utils'
 import type { LaborResolveContext, LaborStandardTimeSource } from './labor-resolution'
+import { PartScanList } from './PartScanList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
-import { mergeLineItem, sumLineItems } from './task-line-item-edits'
+import { sumLineItems } from './task-line-item-edits'
 import { TaskLineEntry } from './TaskLineEntry'
 import { TaskLineHeader, TaskLineRow, type TaskLineUpdates } from './TaskLineRow'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
@@ -135,41 +134,6 @@ function Subtotals({ lines }: { lines: TaskLineItem[] }) {
   )
 }
 
-/** Adds a line to the task, or its quantity to the line that already has the same item. */
-function useAddLine({
-  taskId,
-  taskCostBearer,
-  lineItems,
-  readOnly,
-  onLineItemsChange,
-}: Pick<TaskLineItemEditorProps, 'taskId' | 'taskCostBearer' | 'lineItems' | 'readOnly' | 'onLineItemsChange'>) {
-  const { t } = useTranslation('workshop')
-  const [mergedId, flash] = useMergeFlash()
-  // Scans finish after the render they were typed in: they add to the lines as they are then.
-  const latest = useRef({ lineItems, readOnly, onLineItemsChange })
-  useLayoutEffect(() => {
-    latest.current = { lineItems, readOnly, onLineItemsChange }
-  })
-  const lineSeq = useRef(0)
-
-  function nextLineId() {
-    lineSeq.current += 1
-    return `li-${taskId}-${latest.current.lineItems.length + 1}-${lineSeq.current}`
-  }
-
-  function addLine(next: TaskLineItem) {
-    if (latest.current.readOnly) return
-    const { items, mergedId: target, mergedQty } = mergeLineItem(latest.current.lineItems, next, taskCostBearer)
-    latest.current.lineItems = items
-    latest.current.onLineItemsChange(items)
-    if (!target) return
-    flash(target)
-    toast.success(t('taskLineEditor.mergedQty', { qty: formatNumber(mergedQty) }))
-  }
-
-  return { nextLineId, addLine, mergedId }
-}
-
 /** What a row may change, and the questions asked before a staged or ordered part is removed. */
 function useLineUpdates({ lineItems, readOnly, onLineItemsChange }: Pick<TaskLineItemEditorProps, 'lineItems' | 'readOnly' | 'onLineItemsChange'>) {
   const edits = useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
@@ -215,7 +179,7 @@ export function TaskLineItemEditor({
   useEffect(() => {
     void ensureNamespaceLoaded('workshop')
   }, [])
-  const { nextLineId, addLine, mergedId } = useAddLine({ taskId, taskCostBearer, lineItems, readOnly, onLineItemsChange })
+  const [mergedId, flash] = useMergeFlash()
   const { updates, removeDialogs } = useLineUpdates({ lineItems, readOnly, onLineItemsChange })
   const lines = withoutCancelledLineItems(lineItems)
   const mixedVat = hasMixedVat(lines)
@@ -241,13 +205,17 @@ export function TaskLineItemEditor({
           ))}
         </div>
         {lines.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground">{t('taskLineEditor.empty')}</p>}
-        {!readOnly && (
+        {readOnly ? (
+          <div className="border-t px-3 text-sm empty:hidden">
+            <PartScanList taskId={taskId} />
+          </div>
+        ) : (
           <TaskLineEntry
+            taskId={taskId}
             workshopOrderId={workshopOrderId}
             laborContext={laborContext}
             taskCostBearer={taskCostBearer}
-            nextLineId={nextLineId}
-            addLine={addLine}
+            onMerged={flash}
           />
         )}
         <div className="flex flex-wrap items-center gap-x-1 rounded-b-lg border-t bg-muted/30 px-1 py-1 not-has-[*]:hidden">

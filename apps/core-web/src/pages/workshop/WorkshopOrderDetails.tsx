@@ -131,6 +131,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
   const {
     taskLineItemOverrides,
     handleTaskLineItemsChange,
+    updateTaskLineItems,
     clearTaskLineItemOverrides,
   } = useWorkshopTaskLineItems({
     orderId: order.id,
@@ -186,7 +187,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
   });
 
   return {
-    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, checkout, pickerl, orderActions,
+    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
     cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
   };
 }
@@ -194,7 +195,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
 function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation("workshop");
   const {
-    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, checkout, pickerl, orderActions,
+    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
     cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
   } = useWorkshopOrderPage(order);
 
@@ -275,6 +276,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
           onExpandedTaskIdChange={setExpandedTaskId}
           onTaskLineItemsChange={(taskId, items, options) => void handleTaskLineItemsChange(taskId, items, options)}
+          onUpdateTaskLines={updateTaskLineItems}
           onTaskMechanicNotesChange={orderActions.saveTaskNotes}
           onTaskDelete={taskActions.requestDeleteTask}
           canDeleteTask={taskActions.canDeleteTasks}

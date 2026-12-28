@@ -68,9 +68,10 @@ function useLinkEntries(order: WorkshopOrder, checkInHref: string | null): MenuE
     [navigate],
   )
   const entries: MenuEntry[] = []
-  // Always reachable from here, except while it is the main action of the page.
-  const isMainAction = order.status === 'INTAKE' && isSuccess && checkIn?.status !== 'COMPLETED' && !order.car_with_customer_since
-  if (checkInHref && !isPending && !isMainAction && canCheckInWorkshopOrder(access)) {
+  // Always reachable from here, except while the main action or the notice of the page offers it.
+  const isOffered = order.status === 'IN_PROGRESS' || (order.status === 'INTAKE' && !order.car_with_customer_since)
+  const isShownElsewhere = isOffered && isSuccess && checkIn?.status !== 'COMPLETED'
+  if (checkInHref && !isPending && !isShownElsewhere && canCheckInWorkshopOrder(access)) {
     entries.push(link(ENTITY_ACTION_IDS.workOrderCheckIn, t('orderHeader.startCheckIn'), ClipboardCheck, checkInHref))
   }
   // AUT-4595: a part fetched with only a delivery note, received and reserved for this job.
