@@ -31,6 +31,7 @@ import { describeWorkshopCheckInError, resolveWorkshopCheckInErrorCode } from '.
 import { CheckInSaveIndicator } from './CheckInSaveIndicator'
 import { CheckInVehicleStep } from './CheckInVehicleStep'
 import { CheckInConditionStep } from './CheckInConditionStep'
+import { useCheckInPhotoCapture } from './useCheckInPhotoCapture'
 import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSection'
 import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasurementForm'
 import { CheckInReviewStep } from './CheckInReviewStep'
@@ -455,7 +456,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onPhotoRejected,
     onCompletedRemotely,
   })
-  const { waitingPhotoIds, rejectedPhotos, rejectedPhotoIds } = useMemo(
+  const { waitingPhotoIds, failedPhotoIds, rejectedPhotos, rejectedPhotoIds } = useMemo(
     () => splitQueuedPhotos(offline.queuedPhotos),
     [offline.queuedPhotos],
   )
@@ -471,6 +472,17 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     (item) => item.is_required === true && item.passed === null,
   ).length
   const { localPreviewUrls, registerPreview, onEnqueuePhoto: handleEnqueueTyrePhoto } = useCheckInTyrePhotos(offline.enqueuePhoto)
+  const photoCapture = useCheckInPhotoCapture({
+    readOnly,
+    onRegisterPreview: registerPreview,
+    onQueuePhoto: offline.enqueuePhoto,
+    onQueued: (item) => {
+      setSessionMedia((previous) =>
+        previous.some((entry) => entry.id === item.id) ? previous : [...previous, item],
+      )
+      void checkInQuery.refetch()
+    },
+  })
   useEffect(() => {
     refetchCheckInRef.current = checkInQuery.refetch
   }, [checkInQuery.refetch])
@@ -556,7 +568,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sessionQuery.data,
   ])
 
-  const photos = checkInPhotoState(offline.queuedPhotos, mediaQuery)
+  const photos = checkInPhotoState(offline.queuedPhotos, mediaQuery, photoCapture.preparingIds)
 
   const stepIndex = STEPS.indexOf(step)
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
@@ -874,21 +886,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             localPreviewUrls={gallery.previewUrls}
             onRemovePhoto={photoRemoval.remove}
             removingPhotoIds={photoRemoval.removingIds}
-            onRegisterPreview={registerPreview}
-            onMediaUploaded={(item) =>
-              setSessionMedia((previous) =>
-                previous.some((entry) => entry.id === item.id)
-                  ? previous
-                  : [...previous, item],
-              )
-            }
+            capture={photoCapture}
+            failedUploadIds={failedPhotoIds}
             onPatch={patchDraft}
-            onRevisionBump={() => {
-              void checkInQuery.refetch()
-            }}
-            onQueuePhoto={async (file, clientUploadId) => {
-              await offline.enqueuePhoto(file, clientUploadId)
-            }}
             pendingUploadIds={waitingPhotoIds}
             onRetryUploads={offline.retryFailedUploads}
             rejected={{ photos: rejectedPhotos, onRemove: () => void removeRejectedPhotos() }}
