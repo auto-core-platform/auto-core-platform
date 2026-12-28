@@ -124938,6 +124938,43 @@
           "expiredThisWeek"
         ]
       },
+      "AcceptNewCustomerDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "companyName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Blank stores none."
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254,
+            "description": "Blank or null stores none."
+          }
+        }
+      },
+      "AcceptNewVehicleDto": {
+        "type": "object",
+        "properties": {
+          "plate": {
+            "type": "string",
+            "maxLength": 15
+          }
+        }
+      },
       "AcceptBookingRequestDto": {
         "type": "object",
         "properties": {
@@ -124972,6 +125009,22 @@
           "newCustomerCompany": {
             "type": "boolean",
             "description": "A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set."
+          },
+          "newCustomer": {
+            "description": "AUT-3807: corrected values of a new customer; ignored when customerId is set or an existing customer matches.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AcceptNewCustomerDto"
+              }
+            ]
+          },
+          "newVehicle": {
+            "description": "AUT-3807: corrected values of a new vehicle; ignored when vehicleId is set.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AcceptNewVehicleDto"
+              }
+            ]
           },
           "savePhoneToCustomer": {
             "type": "boolean",

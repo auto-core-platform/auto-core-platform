@@ -9,6 +9,7 @@ import {
   getErrorBody,
   getErrorCode,
   getErrorMessage,
+  getErrorStatus,
   ONLINE_BOOKING_REQUEST_ACCEPTED_CODE,
   VEHICLE_HAS_ACTIVE_ORDER_CODE,
 } from '@/lib/error-utils'
@@ -99,6 +100,8 @@ export function useAcceptFlow() {
         getErrorMessage(error, t('bookingRequests.acceptFailed')),
         activeOrderToastOptions(error, t('bookingRequests.openOrderAction'), navigate),
       )
+      // AUT-3807: a refused value keeps the dialog and the typed corrections.
+      if (getErrorStatus(error) === 400) return
     }
     close()
   }
@@ -117,6 +120,8 @@ export function useAcceptFlow() {
     pending: accept.isPending,
     ownerConflict: ownerConflict?.vehicle ?? null,
     useConflictVehicle,
+    // AUT-3807: the conflict holds the payload of the failed accept; after an edit only "accept" may send.
+    clearOwnerConflict: () => setOwnerConflict(null),
     setSlot,
     openAccept: (id: string) => open(id),
     openSeparate: (id: string) => open(id, { separate: true }),

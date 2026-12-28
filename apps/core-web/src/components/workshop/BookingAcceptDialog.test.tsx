@@ -17,7 +17,7 @@ function acceptAs(customerName: string, toggle = false) {
   const onConfirm = vi.fn()
   render(
     <BookingAcceptDialog
-      target={{ id: 'req-1', customerName, email: 'office@example.com', phone: null, openOrder: null } as BookingRequestItem}
+      target={{ id: 'req-1', customerName, email: 'office@example.com', plate: 'W 1 AB', phone: null, openOrder: null } as BookingRequestItem}
       label={customerName}
       reschedule={false}
       slot={null}
@@ -25,6 +25,7 @@ function acceptAs(customerName: string, toggle = false) {
       pending={false}
       ownerConflict={null}
       onUseVehicle={vi.fn()}
+      onEdited={vi.fn()}
       onCancel={vi.fn()}
       onConfirm={onConfirm}
     />,

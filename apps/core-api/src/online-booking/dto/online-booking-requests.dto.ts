@@ -17,7 +17,12 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import {
+  AcceptNewCustomerDto,
+  AcceptNewVehicleDto,
+} from './online-booking-accept-records.dto.js';
 
 /** The reasons staff may pick (ADR-0041 §8). `EXPIRED` and `ONLINE_BOOKING_DISABLED` are system reasons. */
 export const STAFF_REJECT_REASONS = [
@@ -307,6 +312,26 @@ export class AcceptBookingRequestDto {
   @IsOptional()
   @IsBoolean()
   newCustomerCompany?: boolean;
+
+  @ApiPropertyOptional({
+    type: AcceptNewCustomerDto,
+    description:
+      'AUT-3807: corrected values of a new customer; ignored when customerId is set or an existing customer matches.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AcceptNewCustomerDto)
+  newCustomer?: AcceptNewCustomerDto;
+
+  @ApiPropertyOptional({
+    type: AcceptNewVehicleDto,
+    description:
+      'AUT-3807: corrected values of a new vehicle; ignored when vehicleId is set.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AcceptNewVehicleDto)
+  newVehicle?: AcceptNewVehicleDto;
 
   @ApiPropertyOptional({
     description:

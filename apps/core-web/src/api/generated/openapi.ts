@@ -39278,6 +39278,18 @@ export interface components {
             /** @description Requests that lapsed since Monday 00:00 UTC. */
             expiredThisWeek: number;
         };
+        AcceptNewCustomerDto: {
+            firstName?: string;
+            lastName?: string;
+            companyName?: string;
+            /** @description Blank stores none. */
+            phone?: string;
+            /** @description Blank or null stores none. */
+            email?: string | null;
+        };
+        AcceptNewVehicleDto: {
+            plate?: string;
+        };
         AcceptBookingRequestDto: {
             /** @description AUT-4622: books a quarter hour that is already full. */
             allowBringOverLimit?: boolean;
@@ -39295,6 +39307,10 @@ export interface components {
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
             newCustomerCompany?: boolean;
+            /** @description AUT-3807: corrected values of a new customer; ignored when customerId is set or an existing customer matches. */
+            newCustomer?: components["schemas"]["AcceptNewCustomerDto"];
+            /** @description AUT-3807: corrected values of a new vehicle; ignored when vehicleId is set. */
+            newVehicle?: components["schemas"]["AcceptNewVehicleDto"];
             /** @description AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer. */
             savePhoneToCustomer?: boolean;
             /**
