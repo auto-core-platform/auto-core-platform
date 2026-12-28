@@ -32,6 +32,15 @@ export interface EstimateEmailRecord {
   source_entity_id: string | null;
 }
 
+/** A confirmation mail of an approval, or the record that none was written (AUT-3882). */
+export interface ConfirmationRecord {
+  id: string;
+  /** Null when no mail was written. */
+  status: NotificationOutboxStatus | null;
+  occurred_at: Date;
+  version_id: string | null;
+}
+
 export interface ReadyEmailRecord {
   id: string;
   status: NotificationOutboxStatus;
@@ -102,6 +111,8 @@ export interface WorkshopCommunicationsInput {
   /** Phone and not-needed decisions about a moved appointment. */
   rescheduleDecisions?: ReschedulePhoneRecord[];
   approvals: EstimateApprovalRecord[];
+  /** Confirmation mails and skipped confirmations of this order's approvals. */
+  confirmations?: ConfirmationRecord[];
   /** Overrun records of this order. Empty when the order has none. */
   overrunRecords?: OverrunRecord[];
   /** Version number by version id, for the versions of this order. */
@@ -181,6 +192,32 @@ function overrunEntries(
   ];
 }
 
+function confirmationEntry(
+  row: ConfirmationRecord,
+  versionNumbers: ReadonlyMap<string, number>,
+): TimedEntry {
+  return {
+    id: row.id,
+    at: row.occurred_at,
+    dto: {
+      id: row.id,
+      kind:
+        row.status === null
+          ? 'ESTIMATE_CONFIRMATION_SKIPPED'
+          : 'ESTIMATE_CONFIRMATION_EMAIL',
+      channel: row.status === null ? null : 'EMAIL',
+      version:
+        row.version_id === null
+          ? null
+          : (versionNumbers.get(row.version_id) ?? null),
+      occurred_at: row.occurred_at.toISOString(),
+      status: row.status === null ? null : EMAIL_STATUS[row.status],
+      decision: null,
+      actor_name: null,
+    },
+  };
+}
+
 /**
  * The customer side of one order as a single list (runbook §2d): the estimate emails, the decisions taken on them and
  * the overrun entries, newest first. Each entry is built from the fields listed here only, so no address, body,
@@ -195,6 +232,7 @@ export function buildWorkshopOrderCommunications({
   rescheduleEmails = [],
   rescheduleDecisions = [],
   approvals,
+  confirmations = [],
   overrunRecords = [],
   versionNumbers,
 }: WorkshopCommunicationsInput): WorkshopOrderCommunicationDto[] {
@@ -312,6 +350,7 @@ export function buildWorkshopOrderCommunications({
     })),
     ...overrunRecords.flatMap((row) => overrunEntries(row, versionNumbers)),
     ...approvals.flatMap((row) => revocationEntries(row, versionNumbers)),
+    ...confirmations.map((row) => confirmationEntry(row, versionNumbers)),
     ...approvals.map((row): TimedEntry => ({
       id: row.id,
       at: row.decided_at,

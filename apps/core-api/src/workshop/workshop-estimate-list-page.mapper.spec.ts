@@ -45,6 +45,7 @@ describe('toEstimateListRowDto', () => {
         current_total_gross: '456.00',
         deviation_pct: '37.7',
         deviates: true,
+        changed_since_send: false,
         draft_preview_total_gross: null,
         draft_line_count: null,
       }),
@@ -75,6 +76,7 @@ describe('toEstimateListRowDto', () => {
       current_total_gross: null,
       deviation_pct: null,
       deviates: false,
+      changed_since_send: false,
       draft_preview_total_gross: null,
       draft_line_count: null,
     });
@@ -107,6 +109,7 @@ describe('toEstimateListRowDto', () => {
       current_total_gross: null,
       deviation_pct: null,
       deviates: false,
+      changed_since_send: false,
       draft_preview_total_gross: null,
       draft_line_count: null,
       sent_at: null,

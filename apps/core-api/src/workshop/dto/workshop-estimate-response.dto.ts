@@ -133,6 +133,15 @@ export class WorkshopEstimateRevokedApprovalDto {
   revoked_by_customer!: boolean;
 }
 
+export class WorkshopEstimateSentChangeDto {
+  @ApiProperty({
+    type: String,
+    description:
+      'Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed.',
+  })
+  current_total_gross!: string;
+}
+
 export class WorkshopEstimateVersionSummaryDto {
   @ApiProperty()
   id!: string;
@@ -196,6 +205,9 @@ export class WorkshopEstimateVersionSummaryDto {
     description: 'Withdrawn decisions, newest first.',
   })
   revoked_approvals!: WorkshopEstimateRevokedApprovalDto[];
+  /** AUT-3878: only on the sent version waiting for the customer, when the order no longer matches it. */
+  @ApiPropertyOptional({ type: WorkshopEstimateSentChangeDto, nullable: true })
+  changed_since_send?: WorkshopEstimateSentChangeDto | null;
 }
 
 export class WorkshopEstimateResponseDto {

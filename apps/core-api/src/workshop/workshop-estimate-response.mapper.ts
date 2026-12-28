@@ -175,6 +175,11 @@ export function toWorkshopEstimateDto(params: {
     versions: WorkshopEstimateVersionSummaryRow[];
   };
   overrun: WorkshopEstimateOverrunView | null;
+  /** AUT-3878: set when the order differs from the sent version waiting for the customer. */
+  changedSinceSend?: {
+    versionId: string;
+    current_total_gross: string;
+  } | null;
   sendEnabled: boolean;
   thresholdPct: string;
   liveTotalGross: string;
@@ -190,7 +195,15 @@ export function toWorkshopEstimateDto(params: {
     estimate_number: params.estimate.estimate_number,
     year: params.estimate.year,
     created_at: params.estimate.createdAt.toISOString(),
-    versions: params.estimate.versions.map(toWorkshopEstimateVersionSummaryDto),
+    versions: params.estimate.versions.map((row) => ({
+      ...toWorkshopEstimateVersionSummaryDto(row),
+      changed_since_send:
+        params.changedSinceSend?.versionId === row.id
+          ? {
+              current_total_gross: params.changedSinceSend.current_total_gross,
+            }
+          : null,
+    })),
     overrun_warning: toWorkshopEstimateOverrunDto(params.overrun),
     send_enabled: params.sendEnabled,
     overrun_threshold_pct: params.thresholdPct,

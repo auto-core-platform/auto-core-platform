@@ -1120,7 +1120,8 @@
         "neededFrom": "Benötigt ab",
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
-        "staging": "Kommissionierung"
+        "staging": "Kommissionierung",
+        "approval": "Freigabe"
       },
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
@@ -1145,6 +1146,10 @@
         "confirmReturnFor": "Zurückgelegt: {{orderNo}}",
         "returned": "Behälter ist wieder frei",
         "returnFailed": "Bestätigen fehlgeschlagen"
+      },
+      "approval": {
+        "waiting": "Wartet auf Freigabe",
+        "declined": "KVA abgelehnt"
       }
     },
     "drawer": {
@@ -1211,7 +1216,9 @@
       "reason": {
         "noStock": "kein Bestand",
         "partialStock": "Bestand reicht nicht"
-      }
+      },
+      "waitingApproval": "KVA noch nicht freigegeben.",
+      "declined": "KVA abgelehnt: nicht kommissionieren."
     },
     "requests": {
       "title": "Teileanforderungen",
@@ -2455,7 +2462,8 @@
     },
     "change": {
       "title": "Entscheidung ändern · Version {{version}}",
-      "description": "Die Version wartet danach wieder auf Freigabe.",
+      "effect": "Die Version wartet danach wieder auf Freigabe.",
+      "hintLabel": "Hinweis zum Ändern",
       "reason": "Grund (Pflicht)",
       "byCustomer": "Widerruf durch Kunde",
       "submit": "Zurücknehmen",
@@ -2485,6 +2493,14 @@
     "reResolveShort": "Erneut auflösen"
   },
   "communicationTimeline": {
+    "confirmationEmail": {
+      "QUEUED": "Die Bestätigung zu {{dative}} wird per E-Mail versendet",
+      "SENT": "Die Bestätigung zu {{dative}} wurde per E-Mail gesendet",
+      "FAILED": "Die Bestätigung zu {{dative}} konnte nicht gesendet werden",
+      "SUPPRESSED": "Die Bestätigung zu {{dative}} wurde nicht gesendet",
+      "default": "Bestätigung zu {{dative}} per E-Mail"
+    },
+    "confirmationSkipped": "Keine Bestätigungs-Mail zu {{dative}}: keine bestätigte E-Mail-Adresse",
     "title": "Kommunikation mit dem Kunden",
     "loading": "Kommunikation wird geladen …",
     "loadErrorTitle": "Kommunikation konnte nicht geladen werden.",
@@ -3176,6 +3192,11 @@
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
+    "sentChange": {
+      "sameTotal": "Positionen seit dem Versand geändert, Summe {{sent}}",
+      "sendNewVersion": "Neue Version senden",
+      "total": "Auftrag seit dem Versand geändert: {{sent}} → {{current}}"
+    },
     "versionDraftSubline": "Noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
@@ -3855,6 +3876,11 @@
     }
   },
   "publicEstimateApproval": {
+    "nextStep": "Wir melden uns wegen des Termins.",
+    "approvedAmount": "Betrag: {{amount}}",
+    "call": "Anrufen: {{phone}}",
+    "savePdf": "PDF speichern",
+    "pdfFailed": "PDF derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "lineFixedPrice": "Festpreis",
     "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
@@ -3911,6 +3937,7 @@
     "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
   },
   "estimateList": {
+    "changedSinceSend": "Auftrag geändert",
     "title": "Kostenvoranschläge",
     "description": "Alle Kostenvoranschläge des Standorts. Ein Klick öffnet den Auftrag mit der Version.",
     "searchPlaceholder": "Nr., Kunde, Kennzeichen",

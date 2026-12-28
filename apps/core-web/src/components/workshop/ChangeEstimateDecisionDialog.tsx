@@ -5,8 +5,9 @@ import { useRevokeWorkshopEstimateDecision, type WorkshopEstimateVersionSummary 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -33,7 +34,7 @@ export function ChangeEstimateDecisionDialog({
 }) {
   return (
     <Dialog open={version !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
         {version?.approval && (
           <ChangeForm key={version.approval.id} orderId={orderId} version={version} approval={version.approval} onClose={onClose} />
         )}
@@ -92,8 +93,10 @@ function ChangeForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{t('estimateDecision.change.description')}</DialogDescription>
+        <div className="flex items-center gap-2">
+          <DialogTitle>{title}</DialogTitle>
+          <InfoHint label={t('estimateDecision.change.hintLabel')}>{t('estimateDecision.change.effect')}</InfoHint>
+        </div>
       </DialogHeader>
       <p className="text-sm">{describeApproval(approval)}</p>
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EstimateSentChangeAlert } from '@/components/workshop/EstimateSentChangeAlert'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -145,6 +146,8 @@ function DecisionForm({
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription className="sr-only">{title}</DialogDescription>
       </DialogHeader>
+
+      <EstimateSentChangeAlert version={version} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">

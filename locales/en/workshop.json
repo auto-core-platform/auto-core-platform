@@ -1120,7 +1120,8 @@
         "neededFrom": "Needed from",
         "mechanic": "Mechanic",
         "progress": "Open / lines",
-        "staging": "Picking"
+        "staging": "Picking",
+        "approval": "Approval"
       },
       "progress": {
         "quantity": "{{picked}} of {{required}} staged",
@@ -1145,6 +1146,10 @@
         "confirmReturnFor": "Put back: {{orderNo}}",
         "returned": "Box is free again",
         "returnFailed": "Confirmation failed"
+      },
+      "approval": {
+        "waiting": "Awaiting approval",
+        "declined": "Estimate declined"
       }
     },
     "drawer": {
@@ -1211,7 +1216,9 @@
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"
-      }
+      },
+      "waitingApproval": "Estimate not approved yet.",
+      "declined": "Estimate declined: do not pick."
     },
     "requests": {
       "title": "Part requests",
@@ -2455,7 +2462,8 @@
     },
     "change": {
       "title": "Change decision · Version {{version}}",
-      "description": "The version awaits approval again afterwards.",
+      "effect": "The version awaits approval again afterwards.",
+      "hintLabel": "About changing the decision",
       "reason": "Reason (required)",
       "byCustomer": "Withdrawn by customer",
       "submit": "Withdraw",
@@ -2485,6 +2493,14 @@
     "reResolveShort": "Re-resolve"
   },
   "communicationTimeline": {
+    "confirmationEmail": {
+      "QUEUED": "The confirmation for {{dative}} is being emailed",
+      "SENT": "The confirmation for {{dative}} was emailed",
+      "FAILED": "The confirmation for {{dative}} could not be sent",
+      "SUPPRESSED": "The confirmation for {{dative}} was not sent",
+      "default": "Confirmation for {{dative}} by email"
+    },
+    "confirmationSkipped": "No confirmation email for {{dative}}: no confirmed email address",
     "title": "Customer communication",
     "loading": "Loading communication …",
     "loadErrorTitle": "Could not load communication.",
@@ -3176,6 +3192,11 @@
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
+    "sentChange": {
+      "sameTotal": "Lines changed since sending, total {{sent}}",
+      "sendNewVersion": "Send new version",
+      "total": "Job changed since sending: {{sent}} → {{current}}"
+    },
     "versionDraftSubline": "Not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
@@ -3855,6 +3876,11 @@
     }
   },
   "publicEstimateApproval": {
+    "nextStep": "We will contact you about the appointment.",
+    "approvedAmount": "Amount: {{amount}}",
+    "call": "Call: {{phone}}",
+    "savePdf": "Save PDF",
+    "pdfFailed": "PDF not available right now. Please try again later.",
     "lineFixedPrice": "Fixed price",
     "lineFreeOfCharge": "Free of charge",
     "pageTitle": "Estimate",
@@ -3911,6 +3937,7 @@
     "decidedDeclined": "You declined this estimate on {{date}}."
   },
   "estimateList": {
+    "changedSinceSend": "Job changed",
     "title": "Estimates",
     "description": "All estimates of the site. A click opens the work order at that version.",
     "searchPlaceholder": "No., customer, plate",

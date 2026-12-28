@@ -17,6 +17,7 @@ import type {
   WorkshopEstimateOverrunWarning,
   WorkshopEstimateVersionSummary,
 } from '@/api/workshop-estimates'
+import { changedSentVersion } from '@/features/workshop/sent-estimate-change'
 import { isWorkshopEstimateOrderOpen } from '@/features/workshop/workshop-estimate-permissions'
 import { canOpenEstimate } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -104,6 +105,12 @@ export function pendingVersionCoveringOverrun(
   const latest = latestEstimateVersion(estimate)
   if (!overrun || latest?.status !== 'SENT' || latest.total_gross === null) return null
   return Number(latest.total_gross) === Number(overrun.current_total_gross) ? latest : null
+}
+
+/** An overrun not yet covered by a sent version, or a sent version the order no longer matches (AUT-3878). */
+function needsRevisedSend(estimate: WorkshopEstimate | null): boolean {
+  if (changedSentVersion(estimate)) return true
+  return hasOverrunBanner(estimate?.overrun_warning ?? null) && pendingVersionCoveringOverrun(estimate) === null
 }
 
 function canReviseEstimate(record: WorkOrderEstimateActionRecord): boolean {
@@ -196,8 +203,7 @@ export function createWorkOrderEstimateActions(
       icon: Send,
       isAllowed: canOpenEstimate,
       isEnabled: (record) =>
-        hasOverrunBanner(record.estimate?.overrun_warning ?? null) &&
-        pendingVersionCoveringOverrun(record.estimate) === null &&
+        needsRevisedSend(record.estimate) &&
         canReviseEstimate(record) &&
         isEstimateSendEnabled(record.estimate),
       run: pageOrLink(

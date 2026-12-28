@@ -264,6 +264,12 @@
       "serverConfirmedReason": "Advisor decision records contractual approval state on the server."
     },
     {
+      "operationId": "workshop.estimate.revoke-decision",
+      "owningHook": "useRevokeWorkshopEstimateDecision",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Withdrawing a decision changes contractual approval state on the server, which may refuse it."
+    },
+    {
       "operationId": "workshop.estimate.overrun-notify",
       "owningHook": "useRecordWorkshopOverrunNotice",
       "classification": "server-confirmed",

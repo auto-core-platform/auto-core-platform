@@ -317,6 +317,7 @@ export type RevokeWorkshopEstimateDecisionBody = components['schemas']['RevokeWo
 export function useRevokeWorkshopEstimateDecision() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...workshopEstimateKeys.all, 'revoke-decision'],
     mutationFn: async ({
       versionId,
       body,
