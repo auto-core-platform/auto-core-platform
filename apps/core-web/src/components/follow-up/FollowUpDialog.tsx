@@ -39,6 +39,8 @@ type FollowUpDialogProps = {
   extra?: React.ReactNode
   /** Phone consent of the case's customer; set, the dialog records giving or withdrawing it (AUT-3688). */
   phoneConsentAllowed?: boolean
+  /** The customer must not be contacted: giving consent is not offered. */
+  contactBanned?: boolean
   /** Further cases that the same result is recorded for. */
   alsoSubjectIds?: string[]
 }
@@ -96,13 +98,13 @@ function FollowUpFooter({ pending, onCancel }: { pending: boolean; onCancel: () 
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, open, onOpenChange, extra, phoneConsentAllowed, alsoSubjectIds }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, open, onOpenChange, extra, phoneConsentAllowed, contactBanned, alsoSubjectIds }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const required = useRequiredFields()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
   const [note, setNote] = useState('')
   const day = useResubmissionDay()
-  const consent = useFollowUpConsent(phoneConsentAllowed)
+  const consent = useFollowUpConsent(phoneConsentAllowed, contactBanned)
   const record = useRecordFollowUp()
   const history = useFollowUpHistory(subjectType, subjectId, open)
 

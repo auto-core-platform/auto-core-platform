@@ -868,7 +868,7 @@
       "DEFECT_OR_OPEN_ORDER": "Gemeldeter Mangel oder laufender Auftrag",
       "SAFETY_RECALL": "Sicherheitsrückruf"
     }
-    },
+  },
   "lifecycle": {
     "reason": "Grund",
     "banner": "Stillgelegt: {{reason}} · {{date}}",

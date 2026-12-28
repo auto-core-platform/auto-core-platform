@@ -21,11 +21,12 @@ vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSi
 const access = vi.hoisted(() => ({ role: 'SALES' as 'SALES' | 'DEMO' | 'ACCOUNTING' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 const callReason = vi.hoisted(() => ({ mutateAsync: vi.fn(), toastError: vi.fn() }))
+const followUp = vi.hoisted(() => ({ mutateAsync: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: callReason.toastError } }))
 vi.mock('@/api/follow-up', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/follow-up')>()),
   useFollowUpHistory: () => ({ data: { data: [] }, isLoading: false, isError: false }),
-  useRecordFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRecordFollowUp: () => ({ mutateAsync: followUp.mutateAsync, isPending: false }),
   useRecordCallReason: () => ({ mutateAsync: callReason.mutateAsync, isPending: false }),
 }))
 
@@ -645,6 +646,24 @@ describe('GewaehrleistungDueList calls without consent (AUT-3688)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
     await waitFor(() => expect(link()).toHaveAttribute('href', `tel:${PHONE}`))
+  })
+
+  it.each([
+    [true, 'no grant', 0],
+    [false, 'the grant', 1],
+  ])('"Nachfassen" with a contact ban %s offers %s and saves the result', async (banned, _words, boxes) => {
+    followUp.mutateAsync.mockResolvedValue({})
+    show('UNKNOWN', banned)
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.followUp.action }))
+    const grant = deVehicles.pickerlDue.contactDialog.grantConsent
+    expect(screen.queryAllByRole('checkbox', { name: grant })).toHaveLength(boxes)
+
+    fireEvent.click(screen.getByRole('combobox', { name: deVehicles.followUp.outcome }))
+    fireEvent.click(await screen.findByRole('option', { name: deVehicles.followUp.outcomes.REACHED }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(followUp.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'REACHED' })))
+    expect(followUp.mutateAsync.mock.calls.at(-1)?.[0]).not.toHaveProperty('grant_phone_consent')
   })
 
   it('offers exactly the three allowed reasons and needs one before saving', async () => {

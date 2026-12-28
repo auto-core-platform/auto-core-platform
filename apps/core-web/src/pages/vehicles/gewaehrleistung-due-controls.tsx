@@ -100,6 +100,7 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
       subjectId={row.id}
       caseLabel={`${row.vehicle} · ${row.vehicleDetail}`}
       phoneConsentAllowed={row.phoneConsentAllowed}
+      contactBanned={row.customerHint?.do_not_contact}
       summary={
         <>
           <CustomerContactHintBadges hint={row.customerHint} />
