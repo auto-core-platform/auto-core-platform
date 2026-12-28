@@ -24,9 +24,41 @@ const dto = (extra: Partial<RegisterIntakeDto> = {}) =>
     ...extra,
   });
 
-function fakePrisma(rows: unknown[] = []) {
+type Row = Record<string, string | null>;
+type Where = {
+  type?: string;
+  email?: { equals: string };
+  company_name?: { in: string[] };
+  vat_id?: unknown;
+  phone?: unknown;
+};
+
+const lower = (value: string | null) => (value ?? '').toLowerCase();
+
+/** Answers each lookup by its `where`, so the order of the checks shows. */
+function rowsFor(rows: Row[], where: Where): Row[] {
+  if (where.email) {
+    const email = where.email.equals.toLowerCase();
+    return rows.filter((row) => lower(row.email) === email);
+  }
+  if (where.company_name) {
+    const names = where.company_name.in.map((name) => name.toLowerCase());
+    return rows.filter(
+      (row) =>
+        row.type === where.type && names.includes(lower(row.company_name)),
+    );
+  }
+  if (where.vat_id) {
+    return rows.filter((row) => row.vat_id);
+  }
+  return rows.filter((row) => row.phone);
+}
+
+function fakePrisma(rows: Row[] = []) {
   const customer = {
-    findMany: jest.fn().mockResolvedValue(rows),
+    findMany: jest.fn(({ where }: { where: Where }) =>
+      Promise.resolve(rowsFor(rows, where)),
+    ),
     create: jest.fn().mockResolvedValue({ id: 'c-new' }),
   };
   const site = {
@@ -110,15 +142,90 @@ describe('quick registration of a company (AUT-3925)', () => {
     });
   });
 
-  it('never reuses the driver’s private record that holds the typed email', async () => {
-    const driver = {
-      ...company,
-      id: 'c-driver',
-      type: 'PRIVATE',
-      company_name: null,
-      first_name: 'Karin',
-      last_name: 'Leitner',
-    };
+  const driver = {
+    ...company,
+    id: 'c-driver',
+    type: 'PRIVATE',
+    company_name: null,
+    vat_id: null,
+    first_name: 'Karin',
+    last_name: 'Leitner',
+    email: 'karin@example.at',
+  };
+  const firm = { ...company, email: null };
+  const firmWithEmail = { ...company, email: 'karin@example.at' };
+
+  it.each([
+    [
+      'the driver holds the email, a company has the UID',
+      [driver, firm],
+      { companyName: 'Anders AG', vatId: 'ATU12345678' },
+      false,
+    ],
+    [
+      'the driver holds the email, a company has the name',
+      [driver, firm],
+      {},
+      false,
+    ],
+    [
+      'the same email and name but another UID',
+      [firmWithEmail],
+      { companyName: 'Müller Bau GmbH', vatId: 'ATU87654321' },
+      true,
+    ],
+    [
+      'the same email and name but a UID in no valid format',
+      [firmWithEmail],
+      { companyName: 'Müller Bau GmbH', vatId: 'ATU1' },
+      true,
+    ],
+  ])(
+    'names the company when %s',
+    async (_case, rows, extra, candidateEmailMatch) => {
+      const { prisma, customer } = fakePrisma(rows);
+
+      const body = await conflictOf(
+        computeCustomerId(
+          prisma,
+          't-1',
+          dto({ email: 'karin@example.at', ...extra }),
+        ),
+      );
+
+      expect(body).toMatchObject({ candidateCustomerId: 'c-firm' });
+      expect(Object.hasOwn(body as object, 'candidateEmailMatch')).toBe(
+        candidateEmailMatch,
+      );
+      expect(customer.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['no UID typed', {}],
+    ['the stored UID typed', { vatId: 'atu12345678' }],
+  ])(
+    'reuses the company that holds the email and name with %s',
+    async (_case, extra) => {
+      const older = { ...firm, id: 'c-older' };
+      const { prisma, customer } = fakePrisma([older, firmWithEmail]);
+
+      await expect(
+        computeCustomerId(
+          prisma,
+          't-1',
+          dto({
+            companyName: 'Müller Bau GmbH',
+            email: 'karin@example.at',
+            ...extra,
+          }),
+        ),
+      ).resolves.toBe('c-firm');
+      expect(customer.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('offers the email holder when no company has the UID or name', async () => {
     const { prisma, customer } = fakePrisma([driver]);
 
     await expect(

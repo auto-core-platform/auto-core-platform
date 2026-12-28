@@ -22,7 +22,9 @@ import {
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { normalizeMatchVatId } from '../customer/customer-match.util.js';
 import {
+  findCompanyIdentityMatch,
   findIntakeCustomerMatch,
   intakeCustomerName,
 } from './workshop-intake-customer-match.helpers.js';
@@ -247,6 +249,17 @@ interface EmailMatchCandidate {
   last_name: string;
   company_name: string | null;
   phone: string | null;
+  email?: string | null;
+  vat_id?: string | null;
+}
+
+/** A typed UID that differs from the stored one must never be dropped silently (AUT-3925). */
+function keepsTypedVatId(
+  customer: EmailMatchCandidate,
+  dto: RegisterIntakeDto,
+): boolean {
+  const typed = normalizeMatchVatId(dto.vatId);
+  return typed === null || typed === normalizeMatchVatId(customer.vat_id);
 }
 
 function sameText(a: string | null | undefined, b: string | null | undefined) {
@@ -261,7 +274,8 @@ function isSameCustomerName(
   if (dto.customerType === 'COMPANY') {
     return (
       customer.type === 'COMPANY' &&
-      sameText(customer.company_name, dto.companyName)
+      sameText(customer.company_name, dto.companyName) &&
+      keepsTypedVatId(customer, dto)
     );
   }
   return (
@@ -313,6 +327,30 @@ async function resolveEmailOwner(
   return undefined;
 }
 
+/**
+ * AUT-3925: a company that exists by UID or name is named before whoever holds the typed email. It is reused without
+ * asking only when it holds that email itself and name and UID agree.
+ */
+async function resolveCompanyOwner(
+  prisma: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+  dto: RegisterIntakeDto,
+): Promise<string | undefined> {
+  if (dto.customerType !== 'COMPANY' || dto.createNewCustomer) {
+    return undefined;
+  }
+  const match = await findCompanyIdentityMatch(prisma, tenantId, dto);
+  if (!match) {
+    return undefined;
+  }
+  const holdsEmail =
+    Boolean(dto.email) && sameText(match.email, dto.email ?? '');
+  if (holdsEmail && isSameCustomerName(match, dto)) {
+    return match.id;
+  }
+  throw matchConflict(match, holdsEmail);
+}
+
 export async function computeCustomerId(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
@@ -330,9 +368,11 @@ export async function computeCustomerId(
     return dto.customerId;
   }
 
-  const emailOwnerId = await resolveEmailOwner(prisma, tenantId, dto);
-  if (emailOwnerId) {
-    return emailOwnerId;
+  const existingId =
+    (await resolveCompanyOwner(prisma, tenantId, dto)) ??
+    (await resolveEmailOwner(prisma, tenantId, dto));
+  if (existingId) {
+    return existingId;
   }
   if (!dto.createNewCustomer) {
     const match = await findIntakeCustomerMatch(prisma, tenantId, dto);

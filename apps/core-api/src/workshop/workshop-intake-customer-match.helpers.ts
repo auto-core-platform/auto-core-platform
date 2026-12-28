@@ -7,6 +7,7 @@ import {
   buildNameVariants,
   foldMatchName,
   isSameCustomerName,
+  normalizeMatchEmail,
   normalizeMatchPhone,
   normalizeMatchVatId,
 } from '../customer/customer-match.util.js';
@@ -112,35 +113,53 @@ async function findNameMatch(
   );
 }
 
-async function findVatIdMatch(
+type CompanyRow = IntakeCustomerMatch & { email: string | null };
+
+const COMPANY_MATCH_SELECT = {
+  ...MATCH_SELECT,
+  email: true,
+  vat_id: true,
+} as const;
+
+/** Of several equal matches the one that holds the typed email is meant, else the oldest. */
+function preferEmailHolder(
+  rows: CompanyRow[],
+  email: string | undefined,
+): CompanyRow | null {
+  const typed = normalizeMatchEmail(email);
+  const holder = typed
+    ? rows.find((row) => normalizeMatchEmail(row.email) === typed)
+    : undefined;
+  return holder ?? rows[0] ?? null;
+}
+
+async function findVatIdMatches(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
   vatId: string | undefined,
-): Promise<IntakeCustomerMatch | null> {
+): Promise<CompanyRow[]> {
   const where = buildVatIdCandidateWhere(tenantId, vatId);
   if (!where) {
-    return null;
+    return [];
   }
   const rows = await prisma.customer.findMany({
     where,
     take: PROBE_LIMIT,
     orderBy: { createdAt: 'asc' },
-    select: { ...MATCH_SELECT, vat_id: true },
+    select: COMPANY_MATCH_SELECT,
   });
   const normalized = normalizeMatchVatId(vatId);
-  return (
-    rows.find((row) => normalizeMatchVatId(row.vat_id) === normalized) ?? null
-  );
+  return rows.filter((row) => normalizeMatchVatId(row.vat_id) === normalized);
 }
 
-async function findCompanyNameMatch(
+async function findCompanyNameMatches(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
   companyName: string | undefined,
-): Promise<IntakeCustomerMatch | null> {
+): Promise<CompanyRow[]> {
   const variants = buildNameVariants(companyName);
   if (variants.length === 0) {
-    return null;
+    return [];
   }
   const rows = await prisma.customer.findMany({
     where: {
@@ -150,31 +169,38 @@ async function findCompanyNameMatch(
     },
     take: PROBE_LIMIT,
     orderBy: { createdAt: 'asc' },
-    select: MATCH_SELECT,
+    select: COMPANY_MATCH_SELECT,
   });
   const folded = foldMatchName(companyName);
-  return rows.find((row) => foldMatchName(row.company_name) === folded) ?? null;
+  return rows.filter((row) => foldMatchName(row.company_name) === folded);
+}
+
+/** AUT-3925: the existing customer with a company's UID, else with its name; checked before email and phone. */
+export async function findCompanyIdentityMatch(
+  prisma: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+  probe: MatchProbe & { email?: string },
+): Promise<(CompanyRow & { vat_id?: string | null }) | null> {
+  const byVatId = await findVatIdMatches(prisma, tenantId, probe.vatId);
+  const rows = byVatId.length
+    ? byVatId
+    : await findCompanyNameMatches(prisma, tenantId, probe.companyName);
+  return preferEmailHolder(rows, probe.email);
 }
 
 /**
  * The tenant customer a quick registration may already exist as (AUT-1945):
  * the same phone number in any spelling (+43 664… / 0664…) wins, then the same name.
- * A company (AUT-3925) is matched by UID, then company name, then phone; its contact person does not identify it.
+ * A company is matched by phone only here: its contact person does not identify it (UID and name: see above).
  */
 export async function findIntakeCustomerMatch(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
   probe: MatchProbe,
 ): Promise<IntakeCustomerMatch | null> {
-  if (probe.customerType === 'COMPANY') {
-    return (
-      (await findVatIdMatch(prisma, tenantId, probe.vatId)) ??
-      (await findCompanyNameMatch(prisma, tenantId, probe.companyName)) ??
-      (await findPhoneMatch(prisma, tenantId, probe.phone))
-    );
+  const byPhone = await findPhoneMatch(prisma, tenantId, probe.phone);
+  if (byPhone || probe.customerType === 'COMPANY') {
+    return byPhone;
   }
-  return (
-    (await findPhoneMatch(prisma, tenantId, probe.phone)) ??
-    (await findNameMatch(prisma, tenantId, probe))
-  );
+  return findNameMatch(prisma, tenantId, probe);
 }
