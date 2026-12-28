@@ -704,6 +704,7 @@ describe('PublicEstimateApprovalPage contact, question and decline reason (AUT-3
         decision: 'DECLINE',
         legal_blocks_accepted: false,
         b2c_declaration_accepted: false,
+        legal_language: 'de',
         decline_reason: 'TOO_EXPENSIVE',
         decline_comment: '<b>zu viel</b>',
       }),
@@ -722,6 +723,7 @@ describe('PublicEstimateApprovalPage contact, question and decline reason (AUT-3
         decision: 'DECLINE',
         legal_blocks_accepted: false,
         b2c_declaration_accepted: false,
+        legal_language: 'de',
       }),
     )
   })
