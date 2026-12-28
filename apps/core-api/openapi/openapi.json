@@ -55951,6 +55951,29 @@
           "OTHER"
         ]
       },
+      "VendorSearchMatchDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "phone",
+              "ownCustomerNumber",
+              "vatId",
+              "address",
+              "iban"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "value"
+        ]
+      },
       "BrandResponseDto": {
         "type": "object",
         "properties": {
@@ -56085,6 +56108,16 @@
           "linked_records_count": {
             "type": "number",
             "description": "Orders, bills, vehicle purchases and article mappings that block deleting the vendor"
+          },
+          "search_match": {
+            "nullable": true,
+            "description": "List search only: why the row matches when the name does not explain it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorSearchMatchDto"
+              }
+            ]
           },
           "supportedBrands": {
             "type": "array",

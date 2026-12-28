@@ -18358,6 +18358,11 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseCostType: "PARTS" | "FREIGHT" | "PACKAGING" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
+        VendorSearchMatchDto: {
+            /** @enum {string} */
+            field: "contact" | "phone" | "ownCustomerNumber" | "vatId" | "address" | "iban";
+            value: string;
+        };
         BrandResponseDto: {
             id: number;
             name: string;
@@ -18397,6 +18402,8 @@ export interface components {
             vat_id?: string | null;
             /** @description Orders, bills, vehicle purchases and article mappings that block deleting the vendor */
             linked_records_count?: number;
+            /** @description List search only: why the row matches when the name does not explain it */
+            search_match?: components["schemas"]["VendorSearchMatchDto"] | null;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;

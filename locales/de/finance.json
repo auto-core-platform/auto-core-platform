@@ -1611,6 +1611,14 @@
       "deleted": "Lieferant gelöscht",
       "deleteFailed": "Lieferant konnte nicht gelöscht werden",
       "showInactive": "Inaktive anzeigen",
+      "match": {
+        "contact": "Ansprechpartner",
+        "phone": "Telefon",
+        "ownCustomerNumber": "Unsere Kundennr.",
+        "vatId": "UID",
+        "address": "Adresse",
+        "iban": "IBAN"
+      },
       "statusInactive": "Inaktiv",
       "deactivateInstead": "Stattdessen deaktivieren",
       "deactivated": "Lieferant deaktiviert",
