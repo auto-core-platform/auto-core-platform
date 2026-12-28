@@ -4,8 +4,8 @@ import { pickEmailHolder } from '../customer/customer-shared-email.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
 import { withoutErasedCustomers } from '../customer/customer-erased.js';
 import {
+  findRequesterNameIds,
   isSameRequesterName,
-  requesterNameWhere,
 } from './online-booking-name-match.js';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -73,6 +73,14 @@ function holdsPlate(
   return customer.vehicles.some((v) => v.plate_normalized === plateNormalized);
 }
 
+function hasSamePhone(
+  customer: Pick<SuggestionRow, 'phone_digits'>,
+  request: MatchRequestFields,
+): boolean {
+  const phone = normalizePhone(request.phone);
+  return !!phone && customer.phone_digits === phone;
+}
+
 /** The same phone number or the same name (AUT-3780). */
 function hasSameContact(
   customer: Pick<
@@ -81,19 +89,25 @@ function hasSameContact(
   >,
   request: MatchRequestFields,
 ): boolean {
-  const phone = normalizePhone(request.phone);
   return (
-    (!!phone && customer.phone_digits === phone) ||
+    hasSamePhone(customer, request) ||
     isSameRequesterName(request.customer_name, customer)
   );
 }
 
-function contactClauses(
+async function contactClauses(
+  client: Client,
+  tenantId: string,
   request: MatchRequestFields,
-): Prisma.CustomerWhereInput[] {
+): Promise<Prisma.CustomerWhereInput[]> {
   const phone = normalizePhone(request.phone);
-  const name = requesterNameWhere(request.customer_name);
-  return [...(phone ? [{ phone_digits: phone }] : []), ...(name ? [name] : [])];
+  const ids = await findRequesterNameIds(client, tenantId, [
+    request.customer_name,
+  ]);
+  return [
+    ...(phone ? [{ phone_digits: phone }] : []),
+    ...(ids.length ? [{ id: { in: ids } }] : []),
+  ];
 }
 
 /** The holders of the requested plate first; with `byContact` also customers with the same phone or name. */
@@ -112,7 +126,7 @@ async function findSuggestions(
       tenant_id: tenantId,
       OR: [
         { vehicles: { some: plate } },
-        ...(byContact ? contactClauses(request) : []),
+        ...(byContact ? await contactClauses(client, tenantId, request) : []),
       ],
     },
     select: {
@@ -127,7 +141,10 @@ async function findSuggestions(
   const others = byContact
     ? known.filter((c) => !holders.includes(c) && hasSameContact(c, request))
     : [];
-  return [...holders, ...others].slice(0, 10);
+  // The cap drops name matches first, then phone matches, never a plate holder.
+  const byPhone = others.filter((c) => hasSamePhone(c, request));
+  const byName = others.filter((c) => !byPhone.includes(c));
+  return [...holders, ...byPhone, ...byName].slice(0, 10);
 }
 
 /**
@@ -313,9 +330,11 @@ export async function batchMatchStatuses(
         .filter((p): p is string => !!p),
     ),
   ];
-  const names = requests
-    .map((r) => requesterNameWhere(r.customer_name))
-    .filter((where) => where !== null);
+  const nameIds = await findRequesterNameIds(
+    client,
+    tenantId,
+    requests.map((r) => r.customer_name),
+  );
   const [found, vehicles] = await Promise.all([
     client.customer.findMany({
       where: {
@@ -323,7 +342,7 @@ export async function batchMatchStatuses(
         OR: [
           { email: { in: emails, mode: 'insensitive' } },
           ...(phones.length ? [{ phone_digits: { in: phones } }] : []),
-          ...names,
+          ...(nameIds.length ? [{ id: { in: nameIds } }] : []),
           {
             vehicles: {
               some: { tenant_id: tenantId, plate_normalized: { in: plates } },

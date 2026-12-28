@@ -69,7 +69,7 @@ describe('plate holder and name variants (AUT-3780)', () => {
     phone: null,
     plate_normalized: 'W12345AB',
   });
-  /** First call: e-mail holders, second call: suggestions. */
+  /** First call: e-mail holders, later calls: name lookup and suggestions. */
   const client = (suggested: unknown[], emailHolders: unknown[] = []) => {
     const findMany = jest
       .fn()
@@ -117,6 +117,46 @@ describe('plate holder and name variants (AUT-3780)', () => {
     expect(result.candidates.map((row) => row.id)).toEqual([
       'c-holder',
       'c-same',
+    ]);
+  });
+
+  it('reads name matches only by the ids of the capped lookup', async () => {
+    const { db, findMany } = client([]);
+    findMany
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'c-named' }])
+      .mockResolvedValue([]);
+
+    await findCustomerMatch(db, 't-1', request('E'));
+
+    expect(findMany.mock.calls[1][0]).toMatchObject({ take: 50 });
+    expect(JSON.stringify(findMany.mock.calls[1][0])).not.toContain('contains');
+    expect(findMany.mock.calls[2][0].where.OR).toEqual([
+      expect.objectContaining({ vehicles: expect.anything() }),
+      { id: { in: ['c-named'] } },
+    ]);
+  });
+
+  it('never drops a plate holder or a phone match for name matches', async () => {
+    const named = Array.from({ length: 12 }, (_, i) =>
+      person(`c-name-${i}`, 'Max', 'Mustermann'),
+    );
+    const byPhone = person('c-phone', 'Eva', 'Beispiel', {
+      phone_digits: '06641234567',
+    });
+    const holder = person('c-holder', 'Ida', 'Halter', own);
+
+    const result = await findCustomerMatch(
+      client([...named, byPhone, holder]).db,
+      't-1',
+      { ...request('Max Mustermann'), phone: '0664 1234567' },
+    );
+
+    expect(result.candidates).toHaveLength(10);
+    expect(result.candidates.slice(0, 2).map((row) => row.id)).toEqual([
+      'c-holder',
+      'c-phone',
     ]);
   });
 
