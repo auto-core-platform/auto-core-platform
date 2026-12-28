@@ -336,6 +336,18 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
   })
 
+  it('offers copy and discard on a draft, and only copy on a sent version (AUT-3893)', () => {
+    store.versions = [DRAFT_V1]
+    const view = renderCard()
+    expect(screen.getByRole('button', { name: 'Für anderes Fahrzeug kopieren' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Entwurf verwerfen' })).toBeTruthy()
+
+    store.versions = [sentVersion('v1', 1)]
+    rerenderCard(view)
+    expect(screen.getByRole('button', { name: 'Für anderes Fahrzeug kopieren' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Entwurf verwerfen' })).toBeNull()
+  })
+
   // AUT-2023: after invoicing, the open draft is not sendable and the card says so instead of a misleading tooltip.
   it('says the order is invoiced and offers no send button for an unsent draft', () => {
     store.versions = [DRAFT_V1]

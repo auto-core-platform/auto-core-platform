@@ -38,6 +38,17 @@ export class UpdateWorkshopTaskDto {
   expectedMechanicNotes?: string | null;
 
   @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description:
+      'AUT-4739: own mechanic of the task; null = the mechanic of the order. Needs workshop.board.assign. Running time of another mechanic is refused with 409 WORKSHOP_TASK_LABOR_RUNNING unless endOpenLabor is true.',
+  })
+  @IsUUID()
+  @IsOptional()
+  mechanicId?: string | null;
+
+  @ApiPropertyOptional({
     enum: CostBearer,
     description:
       'Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing.',
@@ -97,7 +108,7 @@ export class UpdateWorkshopTaskDto {
 
   @ApiPropertyOptional({
     description:
-      'AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING.',
+      'AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING.',
   })
   @IsBoolean()
   @IsOptional()

@@ -61,6 +61,16 @@
     "de": "Der Kostenvoranschlag wurde beim Speichern geändert. Laden Sie ihn neu und versuchen Sie es erneut.",
     "public": true
   },
+  "ESTIMATE_COPY_NO_LINES": {
+    "en": "This estimate has no positions to copy.",
+    "de": "Dieser Kostenvoranschlag hat keine Positionen zum Kopieren.",
+    "public": true
+  },
+  "ESTIMATE_COPY_TARGET_IN_USE": {
+    "en": "The open order of this vehicle already has work or an estimate.",
+    "de": "Der offene Auftrag dieses Fahrzeugs hat bereits Arbeiten oder einen Kostenvoranschlag.",
+    "public": true
+  },
   "ESTIMATE_CUSTOMER_EMAIL_INVALID": {
     "en": "Customer email is invalid.",
     "de": "Die E-Mail-Adresse des Kunden ist ungültig.",
@@ -178,6 +188,11 @@
     "de": "Über diesen Kostenvoranschlag kann nicht mehr entschieden werden (Annahme oder Ablehnung).",
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_NOT_DISCARDABLE": {
+    "en": "Only a draft that was never sent can be discarded.",
+    "de": "Nur ein nie gesendeter Entwurf kann verworfen werden.",
+    "public": true
   },
   "ESTIMATE_NOT_DRAFT": {
     "en": "This version is no longer a draft and cannot be sent.",

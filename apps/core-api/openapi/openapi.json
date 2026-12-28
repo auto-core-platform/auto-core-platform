@@ -7818,6 +7818,15 @@
         "operationId": "VendorController_getInvoices",
         "parameters": [
           {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First bill date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -7847,6 +7856,24 @@
             "in": "query",
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Contains match on bill number and internal number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last bill date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -21583,6 +21610,114 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/discard": {
+      "get": {
+        "operationId": "WorkshopEstimateController_discardPreview",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateDiscardPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopEstimateController_discard",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscardWorkshopEstimateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscardWorkshopEstimateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/estimates/{versionId}/copy": {
+      "post": {
+        "operationId": "WorkshopEstimateController_copy",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyWorkshopEstimateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyWorkshopEstimateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/mechanic-findings": {
       "get": {
         "operationId": "WorkshopEstimateController_listMechanicFindings",
@@ -22698,6 +22833,90 @@
         "responses": {
           "204": {
             "description": "Phone notification recorded in the timeline."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/customer-contact": {
+      "get": {
+        "operationId": "WorkshopOrderCustomerContactController_load",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCustomerContactDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopOrderCustomerContactController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCustomerContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Call outcome recorded."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/customer-contact/email": {
+      "post": {
+        "operationId": "WorkshopOrderCustomerContactController_sendEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Email queued."
           }
         },
         "tags": [
@@ -64604,11 +64823,16 @@
           },
           "meta": {
             "$ref": "#/components/schemas/PaginationMetaDto"
+          },
+          "total_amount_sum": {
+            "type": "string",
+            "description": "Gross sum of the booked bills of all pages of the filtered list"
           }
         },
         "required": [
           "data",
-          "meta"
+          "meta",
+          "total_amount_sum"
         ]
       },
       "VendorArticleCatalogItemDto": {
@@ -83494,6 +83718,12 @@
             "type": "string",
             "nullable": true,
             "description": "Pickup time promised to the customer (AUT-3739)."
+          },
+          "informedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the customer was last told that the car is ready (AUT-3756); null while not informed."
           }
         },
         "required": [
@@ -83502,7 +83732,8 @@
           "vehicle",
           "status",
           "invoiceState",
-          "completedAt"
+          "completedAt",
+          "informedAt"
         ]
       },
       "BoardActiveResponseDto": {
@@ -84447,6 +84678,11 @@
           },
           "done": {
             "type": "boolean"
+          },
+          "mechanic_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4739: own mechanic of the task; null = the mechanic of the order."
           },
           "cost_bearer": {
             "type": "string",
@@ -86732,6 +86968,12 @@
             "nullable": true,
             "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
           },
+          "mechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "AUT-4739: own mechanic of the task; null = the mechanic of the order. Needs workshop.board.assign. Running time of another mechanic is refused with 409 WORKSHOP_TASK_LABOR_RUNNING unless endOpenLabor is true."
+          },
           "costBearer": {
             "type": "string",
             "enum": [
@@ -86773,7 +87015,7 @@
           },
           "endOpenLabor": {
             "type": "boolean",
-            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
+            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
           }
         }
       },
@@ -87715,6 +87957,162 @@
           }
         }
       },
+      "WorkshopEstimateDiscardPreviewDto": {
+        "type": "object",
+        "properties": {
+          "orderCancellable": {
+            "type": "boolean",
+            "description": "The order is empty and was only created for this estimate, so it can be cancelled with it."
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderCancellable",
+          "orderNumber"
+        ]
+      },
+      "DiscardWorkshopEstimateDto": {
+        "type": "object",
+        "properties": {
+          "cancelEmptyOrder": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DiscardWorkshopEstimateResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderCancelled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderCancelled"
+        ]
+      },
+      "CopyWorkshopEstimateDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requested_by_customer": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "customerId",
+          "vehicleId"
+        ]
+      },
+      "WorkshopEstimatePriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "previousUnitPrice": {
+            "type": "string",
+            "description": "Net unit price after discount, two decimals."
+          },
+          "unitPrice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "previousUnitPrice",
+          "unitPrice"
+        ]
+      },
+      "CopyWorkshopEstimateResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "estimateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "estimateNumber": {
+            "type": "string",
+            "example": "KV-2026-0011"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658)."
+          },
+          "version": {
+            "type": "number",
+            "description": "Number of the newest estimate version (anchor target).",
+            "example": 1
+          },
+          "reused": {
+            "type": "boolean",
+            "description": "True when the vehicle already had an open order (and estimate) that was reused."
+          },
+          "estimateCreated": {
+            "type": "boolean",
+            "description": "False when the open order already had an estimate, which is returned unchanged (AUT-2843)."
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).",
+            "example": [],
+            "items": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER_NOT_VEHICLE_HOLDER"
+              ]
+            }
+          },
+          "priceChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimatePriceChangeDto"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "estimateId",
+          "estimateNumber",
+          "versionId",
+          "version",
+          "reused",
+          "estimateCreated",
+          "warnings",
+          "priceChanges"
+        ]
+      },
       "WorkshopMechanicFindingMediaDto": {
         "type": "object",
         "properties": {
@@ -88527,7 +88925,10 @@
               "ESTIMATE_CONFIRMATION_EMAIL",
               "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
-              "OVERRUN_NOTIFICATION"
+              "OVERRUN_NOTIFICATION",
+              "CUSTOMER_REACHED",
+              "CUSTOMER_NOT_REACHED",
+              "PICKUP_DELAY_EMAIL"
             ]
           },
           "channel": {
@@ -89761,6 +90162,49 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "WorkshopCustomerContactDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The confirmed address, only when an email may be sent right now."
+          },
+          "emailKind": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "READY",
+              "PICKUP_DELAY"
+            ],
+            "description": "Which email would be sent; null when none is offered."
+          }
+        },
+        "required": [
+          "phone",
+          "email",
+          "emailKind"
+        ]
+      },
+      "RecordCustomerContactDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NOT_REACHED"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "HandOverVehicleDto": {

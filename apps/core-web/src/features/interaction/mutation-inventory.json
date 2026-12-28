@@ -2685,6 +2685,20 @@
       "sourceFile": "api/document-branding.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server decides from the change log which footer values are outdated and writes the text every new document prints."
+    },
+    {
+      "operationId": "workshop.estimate.discard",
+      "owningHook": "useDiscardEstimate",
+      "sourceFile": "api/workshop-estimate-draft.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses a version that was sent meanwhile and may cancel the order; nothing may look discarded before it is."
+    },
+    {
+      "operationId": "workshop.estimate.copy",
+      "owningHook": "useCopyEstimate",
+      "sourceFile": "api/workshop-estimate-draft.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates the order, assigns the estimate number and sets the current prices."
     }
   ]
 }

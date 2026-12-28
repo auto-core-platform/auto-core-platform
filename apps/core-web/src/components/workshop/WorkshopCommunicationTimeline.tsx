@@ -1,4 +1,4 @@
-import { AlertTriangle, BellOff, CheckCircle2, Handshake, Mail, Phone, XCircle, Undo2 } from 'lucide-react'
+import { AlertTriangle, BellOff, CheckCircle2, Handshake, Mail, Phone, PhoneOff, XCircle, Undo2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrderCommunications } from '@/api/workshop-communications'
@@ -59,6 +59,18 @@ function describeRescheduleEmail(entry: WorkshopOrderCommunication, t: TFunction
       return t(`communicationTimeline.rescheduleEmail.${entry.status}`)
     default:
       return t('communicationTimeline.rescheduleEmail.default')
+  }
+}
+
+function describePickupDelayEmail(entry: WorkshopOrderCommunication, t: TFunction<'workshop'>): string {
+  switch (entry.status) {
+    case 'QUEUED':
+    case 'SENT':
+    case 'FAILED':
+    case 'SUPPRESSED':
+      return t(`communicationTimeline.pickupDelayEmail.${entry.status}`)
+    default:
+      return t('communicationTimeline.pickupDelayEmail.default')
   }
 }
 
@@ -161,6 +173,16 @@ function describeConfirmationEmail(
   return t('communicationTimeline.confirmationEmail.default', { dative: wording.dative })
 }
 
+function describeByActor(
+  entry: WorkshopOrderCommunication,
+  key: 'readyPhone' | 'customerReached' | 'customerNotReached' | 'reschedulePhone' | 'rescheduleNotNeeded',
+  t: TFunction<'workshop'>,
+): string {
+  return entry.actor_name
+    ? t(`communicationTimeline.${key}.by`, { actor: entry.actor_name })
+    : t(`communicationTimeline.${key}.plain`)
+}
+
 /** One line per timeline entry, in the advisor's voice. */
 export function describeCommunication(entry: WorkshopOrderCommunication): string {
   const t = i18n.getFixedT(i18n.language, 'workshop')
@@ -171,19 +193,19 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
     case 'APPOINTMENT_CONFIRMATION_EMAIL':
       return describeAppointmentEmail(entry, t)
     case 'READY_PHONE':
-      return entry.actor_name
-        ? t('communicationTimeline.readyPhone.by', { actor: entry.actor_name })
-        : t('communicationTimeline.readyPhone.plain')
+      return describeByActor(entry, 'readyPhone', t)
+    case 'CUSTOMER_REACHED':
+      return describeByActor(entry, 'customerReached', t)
+    case 'CUSTOMER_NOT_REACHED':
+      return describeByActor(entry, 'customerNotReached', t)
+    case 'PICKUP_DELAY_EMAIL':
+      return describePickupDelayEmail(entry, t)
     case 'RESCHEDULE_EMAIL':
       return describeRescheduleEmail(entry, t)
     case 'RESCHEDULE_PHONE':
-      return entry.actor_name
-        ? t('communicationTimeline.reschedulePhone.by', { actor: entry.actor_name })
-        : t('communicationTimeline.reschedulePhone.plain')
+      return describeByActor(entry, 'reschedulePhone', t)
     case 'RESCHEDULE_NOT_NEEDED':
-      return entry.actor_name
-        ? t('communicationTimeline.rescheduleNotNeeded.by', { actor: entry.actor_name })
-        : t('communicationTimeline.rescheduleNotNeeded.plain')
+      return describeByActor(entry, 'rescheduleNotNeeded', t)
     case 'ESTIMATE_EMAIL':
       return describeEstimateEmail(entry, wording, t)
     case 'ESTIMATE_HANDOVER':
@@ -214,6 +236,9 @@ const KIND_ICONS: Partial<Record<WorkshopOrderCommunication['kind'], { Icon: Luc
   RESCHEDULE_NOT_NEEDED: { Icon: BellOff, className: MUTED_ICON_CLASS },
   READY_PHONE: { Icon: Phone, className: MUTED_ICON_CLASS },
   RESCHEDULE_PHONE: { Icon: Phone, className: MUTED_ICON_CLASS },
+  CUSTOMER_REACHED: { Icon: Phone, className: MUTED_ICON_CLASS },
+  CUSTOMER_NOT_REACHED: { Icon: PhoneOff, className: MUTED_ICON_CLASS },
+  PICKUP_DELAY_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   ESTIMATE_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   READY_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   APPOINTMENT_CONFIRMATION_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
@@ -240,7 +265,7 @@ export function WorkshopCommunicationTimeline({ orderId }: { orderId: string }) 
   const query = useWorkshopOrderCommunications(orderId)
 
   return (
-    <Card>
+    <Card data-testid="workshop-communication-timeline">
       <CardHeader>
         <CardTitle className="text-base font-semibold">{t('communicationTimeline.title')}</CardTitle>
       </CardHeader>
