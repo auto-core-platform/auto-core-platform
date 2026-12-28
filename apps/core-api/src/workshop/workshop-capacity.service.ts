@@ -162,6 +162,7 @@ export class WorkshopCapacityService {
           scheduled_start_at: true,
           scheduled_end_at: true,
           car_with_customer_since: true,
+          reschedule_notice_from_start_at: true,
           vehicle: { select: { plate: true, make: true, model: true } },
           customer: {
             select: { first_name: true, last_name: true, company_name: true },

@@ -19,6 +19,7 @@ const copy = (deWorkshop as unknown as {
   }
 })
   .bookingRequests
+const recordCopy = (deWorkshop as unknown as { bookingRequests: { newRecord: Record<string, string> } }).bookingRequests.newRecord
 
 const accessRole = vi.hoisted(() => ({ current: 'OWNER' as 'OWNER' | 'TECH' }))
 
@@ -369,6 +370,79 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { createCustomer: true, vehicleId: 'v-1' } }))
   })
 
+  it('AUT-3807: shows every stored value of the new records and sends the corrected ones', async () => {
+    mockMatch(newMatch)
+    mockList({ data: [{ ...request, customerName: 'Erika Mustr', phone: '0660 111111' }] })
+    const { accept } = mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const value = (label: string) => (within(dialog).getByLabelText(label) as HTMLInputElement).value
+    expect(value(recordCopy.firstName)).toBe('Erika')
+    expect(value(recordCopy.lastName)).toBe('Mustr')
+    expect(value(recordCopy.phone)).toBe('0660 111111')
+    expect(value(recordCopy.email)).toBe('erika@example.com')
+    expect(value(recordCopy.plate)).toBe('W 123 AB')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster' } })
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.plate), { target: { value: 'W 124 AB' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() =>
+      expect(accept).toHaveBeenCalledWith({
+        id: 'req-1',
+        data: { newCustomer: { lastName: 'Muster' }, newVehicle: { plate: 'W 124 AB' } },
+      }),
+    )
+  })
+
+  it('AUT-3807: an invalid value disables accept and names the reason under the button', () => {
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: copy.acceptConfirm }) as HTMLButtonElement
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.firstName), { target: { value: '' } })
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: '' } })
+    expect(confirm.disabled).toBe(true)
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(recordCopy.nameMissing)
+    expect(confirm.getAttribute('aria-describedby')).toBe(within(dialog).getByTestId('disabled-reason').id)
+  })
+
+  it('AUT-3807: offers no value fields for existing records and focuses accept', () => {
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByLabelText(recordCopy.lastName)).toBeNull()
+    expect(within(dialog).queryByLabelText(recordCopy.plate)).toBeNull()
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+  })
+
+  it('AUT-3807: focuses the first open choice', () => {
+    mockMatch(candidateMatch)
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const picker = within(screen.getByRole('dialog')).getByTestId('booking-request-candidates')
+    expect(document.activeElement).toBe(within(picker).getAllByRole('radio')[0])
+  })
+
+  it('AUT-3807: a refused value keeps the dialog and the corrections', async () => {
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations(vi.fn().mockRejectedValue({ response: { status: 400, data: { code: 'CUSTOMER_VALIDATION_FAILED' } } }))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster-Berger' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect((within(screen.getByRole('dialog')).getByLabelText(recordCopy.lastName) as HTMLInputElement).value).toBe('Muster-Berger')
+  })
+
   it('requires a choice among candidates and a vehicle of another owner before accepting', async () => {
     mockMatch(candidateMatch)
     mockList({ data: [request] })
@@ -410,6 +484,56 @@ describe('BookingRequestsPage', () => {
     fireEvent.click(within(notice).getByRole('button', { name: copy.useVehicle }))
     await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-1', data: expect.objectContaining({ vehicleId: 'v-9' }) }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('AUT-2330/AUT-3807: an edit after the owner conflict drops the stored retry, so the corrected values are sent', async () => {
+    const mismatch = {
+      response: {
+        status: 409,
+        data: {
+          code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
+          vehicle: { id: 'v-9', plate: 'G 1 XY', label: 'VW Golf', ownerName: 'Max Mustermann' },
+        },
+      },
+    }
+    mockMatch(newMatch)
+    mockList({ data: [{ ...request, customerName: 'Erika Mustr' }] })
+    const { accept } = mockMutations(
+      vi.fn().mockRejectedValueOnce(mismatch).mockRejectedValueOnce(mismatch).mockResolvedValue({ orderId: 'order-1', orderNumber: 'WO-2026-0010' }),
+    )
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.plate), { target: { value: 'G 1 XY' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await screen.findByTestId('booking-request-owner-conflict')
+
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster' } })
+    expect(screen.queryByTestId('booking-request-owner-conflict')).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    const notice = await screen.findByTestId('booking-request-owner-conflict')
+    fireEvent.click(within(notice).getByRole('button', { name: copy.useVehicle }))
+    await waitFor(() =>
+      expect(accept).toHaveBeenLastCalledWith({
+        id: 'req-1',
+        data: { newCustomer: { lastName: 'Muster' }, newVehicle: { plate: 'G 1 XY' }, vehicleId: 'v-9' },
+      }),
+    )
+  })
+
+  it('AUT-3807: a new choice after the owner conflict also drops the stored retry', async () => {
+    const mismatch = { response: { status: 409, data: { code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH', vehicle: { id: 'v-9', plate: 'W 123 AB' } } } }
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations(vi.fn().mockRejectedValue(mismatch))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await screen.findByTestId('booking-request-owner-conflict')
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: copy.newCustomerCompany }))
+    expect(screen.queryByTestId('booking-request-owner-conflict')).toBeNull()
   })
 
   it('shows a retry when the match preview fails and blocks accepting', () => {

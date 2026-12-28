@@ -796,9 +796,41 @@ describe('WorkshopPlannerService', () => {
       ).resolves.toEqual({
         timezone: 'Europe/Vienna',
         durationMinutes: 60,
+        workdayMinutes: expect.any(Number) as number,
         slots: [],
         hasMore: false,
       });
+    });
+
+    it('reports the workday length and offers no single-day slot for longer work', async () => {
+      const result = await service.findNextSlots({ durationMinutes: 720 });
+
+      expect(result.durationMinutes).toBeGreaterThan(result.workdayMinutes);
+      expect(result.slots).toEqual([]);
+    });
+
+    it('proposes windows over several days for longer work when asked', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 720,
+        multiDay: 'true',
+        limit: 1,
+      });
+
+      const [slot] = result.slots;
+      expect(slot.endAt.slice(0, 10) > slot.startAt.slice(0, 10)).toBe(true);
+      expect(slot.bayName).toBe('Bay 1');
+    });
+
+    it('rejects an unknown bay in the multi-day search', async () => {
+      mockPrisma.bay.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.findNextSlots({
+          durationMinutes: 720,
+          multiDay: 'true',
+          bayId: 'bay-9',
+        }),
+      ).rejects.toThrow('Bay bay-9 not found');
     });
 
     it('returns only the wanted weekday and time of day, after the given start', async () => {
@@ -811,6 +843,20 @@ describe('WorkshopPlannerService', () => {
 
       // 09.12.2026 is a Wednesday, so the next one is 16.12.
       expect(result.slots[0].startAt.slice(0, 10)).toBe('2026-12-16');
+    });
+
+    it('keeps the wished time of day and weekday for multi-day windows', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 720,
+        multiDay: 'true',
+        weekdays: '3',
+        timeOfDay: 'afternoon',
+        limit: 1,
+      });
+
+      // 09.12.2026 is a Wednesday; 12:00 in Vienna is 11:00 UTC.
+      expect(result.slots[0].startAt).toBe('2026-12-09T11:00:00.000Z');
+      expect(result.hasMore).toBe(true);
     });
 
     it('rejects an impossible fromDate', async () => {
