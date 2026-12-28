@@ -143,7 +143,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
     <>
       <DocumentFactsBar
         facts={facts}
-        className={cn(BAR, 'md:py-1.5')}
+        className={cn(BAR, 'md:py-1 md:[&>dl]:gap-y-0.5')}
         label={t('orders.detail.partiesAria')}
         action={
           field ? (

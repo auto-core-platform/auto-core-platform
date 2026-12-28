@@ -3,11 +3,20 @@ import { roundQuantity } from './sales-order-stock'
 
 type CounterLine = CounterOrderStatus['lines'][number]
 
+/** On the way from a supplier. */
+interface Ordered {
+  kind: 'ordered'
+  /** Day of the last delivery; null when one has no day. */
+  expected: string | null
+  /** First day that has passed without the delivery; null while nothing is late. */
+  overdueSince: string | null
+}
+
 /** The one statement about the part of an order line (AUT-4741). */
 export type LineState =
   | { kind: 'none' | 'unknown' | 'collected' | 'ready' | 'prepared' | 'waiting' }
   | { kind: 'missing'; missing: number }
-  | { kind: 'ordered'; expected: string | null; late: boolean }
+  | Ordered
   | { kind: 'partly'; picked: number }
 
 export interface LineStateInput {
@@ -27,17 +36,23 @@ export interface LineStateInput {
 }
 
 /** The last delivery counts; one without a day leaves the arrival open. */
-function arrival(orders: NonNullable<LineStateInput['orders']>): string | null {
+function arrival(orders: ReadonlyArray<{ expectedDate: string | null }>): string | null {
   const days = orders.map((order) => order.expectedDate)
   if (days.includes(null)) return null
   return (days as string[]).sort().at(-1) ?? null
 }
 
+const firstDay = (days: ReadonlyArray<string | null>) => days.filter((day) => day !== null).sort()[0] ?? null
+
 /** What a supplier order says about the line, if there is one that still brings something. */
 function supplierState({ counter, orders = [] }: LineStateInput): LineState | null {
   if (counter?.state === 'PREPARED') return { kind: 'prepared' }
   if (counter?.state !== 'ORDERED') return null
-  return { kind: 'ordered', expected: arrival(orders), late: orders.some((order) => order.overdue) }
+  return {
+    kind: 'ordered',
+    expected: arrival(orders),
+    overdueSince: firstDay(orders.filter((order) => order.overdue).map((order) => order.expectedDate)),
+  }
 }
 
 /**
@@ -58,7 +73,7 @@ export function lineState(input: LineStateInput): LineState {
 
 export type OrderSupply =
   | { kind: 'loading' | 'unknown' | 'missing' | 'prepared' | 'available' }
-  | { kind: 'ordered'; expected: string | null; late: boolean }
+  | Ordered
 
 /** The order as a whole: what stands furthest from the counter decides. */
 export function orderSupply(states: readonly LineState[]): OrderSupply {
@@ -69,7 +84,7 @@ export function orderSupply(states: readonly LineState[]): OrderSupply {
   if (ordered.length === 0) return { kind: 'available' }
   return {
     kind: 'ordered',
-    expected: arrival(ordered.map((state) => ({ expectedDate: state.expected, overdue: state.late }))),
-    late: ordered.some((state) => state.late),
+    expected: arrival(ordered.map((state) => ({ expectedDate: state.expected }))),
+    overdueSince: firstDay(ordered.map((state) => state.overdueSince)),
   }
 }

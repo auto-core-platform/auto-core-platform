@@ -1,5 +1,3 @@
-import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
 import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder, createMockVehicle } from './utils/mock-factories'
@@ -88,15 +86,10 @@ async function openOrder(page: Page, order: Order, { viewport = DESK, stock = {}
   await expect(page.getByTestId('document-totals')).toBeVisible()
 }
 
-/** Attaches a picture; with `SHOT_DIR` it is written there too, for the pull request. */
 async function shot(page: Page, testInfo: TestInfo, name: string) {
   await page.mouse.move(0, 0)
   const body = await page.screenshot({ animations: 'disabled' })
   await testInfo.attach(name, { body, contentType: 'image/png' })
-  const dir = process.env.SHOT_DIR
-  if (!dir) return
-  await mkdir(dir, { recursive: true })
-  await page.screenshot({ animations: 'disabled', path: join(dir, `${name}.png`) })
 }
 
 const bar = (page: Page) => page.getByTestId('document-totals')
@@ -138,14 +131,13 @@ test('WHEN a line is reached with the keyboard THEN it does not hide behind the 
   await shot(page, testInfo, 'sales-order-keyboard-line-1440')
 })
 
-// Customer, vehicle with its VIN and the payer's address need a second row.
-for (const { name, stock, demand, top, action, extra } of [
-  { name: 'without a notice', stock: {}, demand: [], top: 300, action: detail.createInvoice, extra: { vehicle: null } },
-  { name: 'with a notice', stock: { 'part-0': '0' }, demand: ['n0'], top: 350, action: deSales.counterParts.order, extra: { vehicle: null } },
-  { name: 'with a VIN', stock: {}, demand: [], top: 320, action: detail.createInvoice, extra: {} },
+// The usual order: customer, vehicle with its VIN and the payer's address take two rows.
+for (const { name, stock, demand, top, action } of [
+  { name: 'without a notice', stock: {}, demand: [], top: 300, action: detail.createInvoice },
+  { name: 'with a notice', stock: { 'part-0': '0' }, demand: ['n0'], top: 350, action: deSales.counterParts.order },
 ]) {
   test(`WHEN an order ${name} opens at 1440x900 THEN its first line starts at ${top}px at the latest`, async ({ page }, testInfo) => {
-    await openOrder(page, orderOf(5, extra), { stock, demand })
+    await openOrder(page, orderOf(5), { stock, demand })
     await expect(page.getByTestId('document-notices')).toHaveCount(name === 'with a notice' ? 1 : 0)
     await expect.poll(async () => (await page.locator('#line-0-description').boundingBox())?.y ?? 9999).toBeLessThanOrEqual(top)
     await expect(filled(page)).toHaveText([action])
@@ -176,7 +168,8 @@ test('WHEN one line has another VAT rate THEN every line shows its rate and the 
 test('WHEN the order has an invoice draft THEN the lines are read-only and the one filled button opens the draft', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
   await openOrder(page, orderOf(3, { invoice: { id: 'inv-1', invoice_number: null, draft_number: 'RE-D-30', status: 'DRAFT' } }))
-  await expect(page.getByTestId('sales-order-locked-notice')).toBeVisible()
+  await expect(page.getByTestId('sales-order-locked-notice')).toContainText(detail.lockedDraftTitle)
+  await expect(page.getByText(detail.lockedTitle)).toHaveCount(0)
   await expect(page.locator('#line-0-price')).toHaveCount(0)
   await expect(page.getByRole('button', { name: deSales.orders.create.addLine })).toHaveCount(0)
   await expect(filled(page)).toHaveText([detail.openInvoiceDraft])

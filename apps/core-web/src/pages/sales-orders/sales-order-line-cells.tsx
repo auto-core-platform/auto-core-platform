@@ -69,7 +69,7 @@ function useStateText(state: LineState, quantity: number): string {
     case 'partly':
       return t('orders.detail.lineState.partly', { picked: format(state.picked), quantity: format(quantity) })
     case 'ordered':
-      if (state.late) return t('orders.detail.lineState.late')
+      if (state.overdueSince) return t('orders.detail.lineState.late')
       if (!state.expected) return t('orders.detail.lineState.ordered')
       return t('orders.detail.lineState.arrives', {
         date: formatIsoDatePartsLocalized(state.expected, i18n.language, { weekday: 'short', day: '2-digit', month: '2-digit' }),
@@ -121,7 +121,7 @@ export function LineStateCell({
   const { t } = useTranslation('sales')
   const state = useLineState({ ...line, id: item?.id, picked: Number(item?.picked_quantity ?? 0) }, stock)
   const text = useStateText(state, line.quantity)
-  const late = state.kind === 'ordered' && state.late
+  const late = state.kind === 'ordered' && state.overdueSince !== null
   return (
     <div role="cell" className={cn('min-w-0', LINE_STATE)}>
       <CardLabel>{t('orders.detail.columns.state')}</CardLabel>

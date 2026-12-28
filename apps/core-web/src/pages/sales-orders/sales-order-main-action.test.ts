@@ -99,7 +99,7 @@ describe('lineState (AUT-4741)', () => {
           { expectedDate: '2027-01-05', overdue: true },
         ],
       }),
-    ).toEqual({ kind: 'ordered', expected: '2027-01-08', late: true })
+    ).toEqual({ kind: 'ordered', expected: '2027-01-08', overdueSince: '2027-01-05' })
   })
 
   it('WHEN the line has no part THEN there is nothing to say', () => {
@@ -107,9 +107,12 @@ describe('lineState (AUT-4741)', () => {
   })
 
   it('WHEN lines differ THEN the one furthest from the counter decides for the order', () => {
-    const ordered = { kind: 'ordered', expected: null, late: false } as const
+    const ordered = { kind: 'ordered', expected: null, overdueSince: null } as const
     expect(orderSupply([{ kind: 'ready' }, { kind: 'none' }])).toEqual({ kind: 'available' })
-    expect(orderSupply([{ kind: 'ready' }, ordered])).toEqual({ kind: 'ordered', expected: null, late: false })
+    expect(orderSupply([{ kind: 'ready' }, ordered])).toEqual({ kind: 'ordered', expected: null, overdueSince: null })
+    expect(
+      orderSupply([ordered, { ...ordered, expected: '2027-01-20', overdueSince: '2027-01-05' }, { ...ordered, overdueSince: '2027-01-03' }]),
+    ).toEqual({ kind: 'ordered', expected: null, overdueSince: '2027-01-03' })
     expect(orderSupply([ordered, { kind: 'prepared' }])).toEqual({ kind: 'prepared' })
     expect(orderSupply([{ kind: 'prepared' }, { kind: 'missing', missing: 1 }])).toEqual({ kind: 'missing' })
   })

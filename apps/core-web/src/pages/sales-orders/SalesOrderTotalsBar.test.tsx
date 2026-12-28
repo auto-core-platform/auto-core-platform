@@ -106,9 +106,10 @@ describe('SalesOrderTotalsBar (AUT-4741)', () => {
   })
 
   it.each([
-    [{ kind: 'ordered', expected: '2026-10-08', late: false }, /^Teile kommen Do\.?, 08\.10\.?$/],
-    [{ kind: 'ordered', expected: '2026-10-08', late: true }, /^Lieferung überfällig seit Do\.?, 08\.10\.?$/],
-    [{ kind: 'ordered', expected: null, late: false }, /^Teile sind bestellt, kein Termin$/],
+    [{ kind: 'ordered', expected: '2026-10-08', overdueSince: null }, /^Teile kommen Do\.?, 08\.10\.?$/],
+    [{ kind: 'ordered', expected: '2026-10-20', overdueSince: '2026-10-08' }, /^Lieferung überfällig seit Do\.?, 08\.10\.?$/],
+    [{ kind: 'ordered', expected: null, overdueSince: '2026-10-08' }, /^Lieferung überfällig seit Do\.?, 08\.10\.?$/],
+    [{ kind: 'ordered', expected: null, overdueSince: null }, /^Teile sind bestellt, kein Termin$/],
   ] as const)('WHEN the parts are on the way (%o) THEN the bar says when they arrive, without a button', (supply, text) => {
     show({ next: { main: null, beside: null, reason: 'onTheWay' }, supply })
     expect(screen.getByText(text)).toBeInTheDocument()

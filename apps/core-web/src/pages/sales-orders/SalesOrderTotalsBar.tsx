@@ -252,9 +252,10 @@ function isInvoiceRefused({ bill_to_customer: payer, customer }: SalesOrder): bo
 function useReason(order: SalesOrder, { next, supply }: SalesOrderBarActions): string | null {
   const { t, i18n } = useTranslation('sales')
   if (next.reason === 'onTheWay' && supply.kind === 'ordered') {
-    if (!supply.expected) return t('orders.detail.next.reason.onTheWay')
-    const date = formatIsoDatePartsLocalized(supply.expected, i18n.language, { weekday: 'short', day: '2-digit', month: '2-digit' })
-    return t(supply.late ? 'orders.detail.next.reason.late' : 'orders.detail.next.reason.arrives', { date })
+    const day = supply.overdueSince ?? supply.expected
+    if (!day) return t('orders.detail.next.reason.onTheWay')
+    const date = formatIsoDatePartsLocalized(day, i18n.language, { weekday: 'short', day: '2-digit', month: '2-digit' })
+    return t(supply.overdueSince ? 'orders.detail.next.reason.late' : 'orders.detail.next.reason.arrives', { date })
   }
   if (next.reason) return t(`orders.detail.next.reason.${next.reason}`)
   if ((next.main === 'createInvoice' || next.main === 'openInvoiceDraft') && isInvoiceRefused(order)) {

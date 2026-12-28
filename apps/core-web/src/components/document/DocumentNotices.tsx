@@ -27,7 +27,7 @@ export function DocumentNotices({ notices, className }: { notices: readonly Docu
       variant={first.neutral ? 'default' : 'destructive'}
       // Each notice says itself whether it is announced.
       role={undefined}
-      className={cn('flex items-start gap-3 py-2 text-foreground', className)}
+      className={cn('flex items-start gap-3 py-2 text-foreground md:py-1.5', className)}
       data-testid="document-notices"
     >
       <div id={listId} className="min-w-0 flex-1 space-y-1.5">
