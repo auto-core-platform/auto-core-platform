@@ -161,4 +161,33 @@ describe('FreeSlotSearch', () => {
     expect(lastSearch()?.fromDate).toBe('2027-03-15')
     expect(screen.getByRole('link', { name: /Bay 2/ })).toBeVisible()
   })
+
+  it('shows the duration error even while the from date is half typed', () => {
+    searchThreeHours()
+    fireEvent.change(screen.getByLabelText(t.from), { target: { value: '15.' } })
+    typeHours('40')
+    pause()
+    expect(screen.getByRole('alert')).toHaveTextContent('0,25 bis 12 Stunden eingeben.')
+    expect(screen.queryByTestId('free-slot-results')).not.toBeInTheDocument()
+  })
+
+  it('searches again for the chosen bay and for all bays', () => {
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+      scrollIntoView: () => undefined,
+    })
+    searchThreeHours()
+
+    for (const [option, bayId] of [['Bay 2', 'bay-2'], [t.anyBay, undefined]] as const) {
+      fireEvent.pointerDown(screen.getByRole('combobox', { name: t.bay }), { button: 0, ctrlKey: false, pointerType: 'mouse' })
+      fireEvent.click(screen.getByRole('option', { name: option }))
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+
+      pause()
+      expect(lastSearch()?.bayId).toBe(bayId)
+      expect(screen.getByRole('link', { name: /08:00–11:00/ })).toBeVisible()
+    }
+  })
 })
