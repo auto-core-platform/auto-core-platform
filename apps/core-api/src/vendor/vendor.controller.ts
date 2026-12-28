@@ -10,7 +10,6 @@ import {
   Put,
   Query,
   Headers,
-  ParseUUIDPipe,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -53,6 +52,7 @@ import {
   parseVendorSortDirection,
   vendorOffsetBrandWhere,
 } from './vendor-list-cursor.js';
+import { VendorArticleQueryDto } from './dto/vendor-article.dto.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
   ApiListCursorModeQuery,
@@ -356,14 +356,12 @@ export class VendorController {
   }
 
   @Get(':id/articles')
-  @ApiQuery({ name: 'catalogItemId', required: false, type: String })
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
   async getArticles(
     @Param('id', ResourceIdPipe) id: string,
-    @Query('catalogItemId', new ParseUUIDPipe({ optional: true }))
-    catalogItemId?: string,
+    @Query() query: VendorArticleQueryDto,
   ) {
-    return this.vendorService.getArticles(id, catalogItemId);
+    return this.vendorService.getArticles(id, query.catalogItemId);
   }
 
   @Get(':id/open-orders')

@@ -44684,6 +44684,7 @@ export interface operations {
     VendorController_getArticles: {
         parameters: {
             query?: {
+                /** @description Only links of this part. */
                 catalogItemId?: string;
             };
             header?: never;

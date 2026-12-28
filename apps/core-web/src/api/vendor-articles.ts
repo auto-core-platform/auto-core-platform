@@ -27,14 +27,17 @@ export function useVendorArticleMutations(vendorId: string) {
     ])
   return {
     create: useMutation({
+      mutationKey: [...vendorKeys.all, 'article-create'],
       mutationFn: (body: components['schemas']['CreateVendorArticleDto']) => request(api, 'POST', body),
       onSettled,
     }),
     update: useMutation({
+      mutationKey: [...vendorKeys.all, 'article-update'],
       mutationFn: ({ id, body }: { id: string; body: VendorArticleInput }) => request(`${api}/${id}`, 'PATCH', body),
       onSettled,
     }),
     remove: useMutation({
+      mutationKey: [...vendorKeys.all, 'article-remove'],
       mutationFn: (id: string) => request(`${api}/${id}`, 'DELETE'),
       onSettled,
     }),

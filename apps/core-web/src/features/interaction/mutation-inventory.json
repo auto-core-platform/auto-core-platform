@@ -513,6 +513,13 @@
       "serverConfirmedReason": "Deletion is guarded by the purchase-order state. The server decides."
     },
     {
+      "operationId": "vendor.article.manage",
+      "owningHook": "useVendorArticleMutations",
+      "sourceFile": "api/vendor-articles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects a supplier number the part already has, adopts a link remembered from a receipt and stamps the price date."
+    },
+    {
       "operationId": "vendor.create",
       "owningHook": "useCreateVendor",
       "sourceFile": "api/vendors.ts",

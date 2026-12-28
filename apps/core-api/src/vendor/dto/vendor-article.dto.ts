@@ -13,6 +13,16 @@ export const VENDOR_ARTICLE_NO_MAX_LENGTH = 64;
 /** The column is Decimal(12, 4). */
 const LAST_COST_MAX = 99_999_999.9999;
 
+export class VendorArticleQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only links of this part.',
+  })
+  @IsOptional()
+  @IsUUID()
+  catalogItemId?: string;
+}
+
 export class UpdateVendorArticleDto {
   @ApiPropertyOptional({ maxLength: VENDOR_ARTICLE_NO_MAX_LENGTH })
   @IsOptional()

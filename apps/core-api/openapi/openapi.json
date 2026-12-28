@@ -7882,7 +7882,9 @@
             "name": "catalogItemId",
             "required": false,
             "in": "query",
+            "description": "Only links of this part.",
             "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },

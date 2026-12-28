@@ -150,6 +150,21 @@ const HEADINGS = ['vendorArticleNo', 'catalogItem', 'lastCost', 'lastRrp'] as co
 /** On a phone the number moves under the part, and the RRP is left to wider screens. */
 const PHONE_HIDDEN: ReadonlySet<string> = new Set(['vendorArticleNo', 'lastRrp'])
 
+function ArticleTableBody({ articles, isLoading, canEdit, handlers }: {
+  articles: VendorArticle[]
+  isLoading: boolean
+  canEdit: boolean
+  handlers: VendorArticleHandlers
+}) {
+  const { t } = useTranslation('finance')
+  const columns = canEdit ? 5 : 4
+  if (isLoading) return <EmptyRow colSpan={columns}>{t('vendors.detail.loadingArticles')}</EmptyRow>
+  if (articles.length === 0) {
+    return <EmptyRow colSpan={columns}>{t(canEdit ? 'vendorArticles.empty' : 'vendors.detail.noVendorArticles')}</EmptyRow>
+  }
+  return articles.map((article) => <ArticleRow key={article.id} article={article} canEdit={canEdit} handlers={handlers} />)
+}
+
 /** AUT-3712: the supplier's parts with number and last price; goods receipts fill it, the parts clerk edits it. */
 export function VendorArticlesTab({ vendorId, articles, isLoading }: { vendorId: string; articles: VendorArticle[]; isLoading: boolean }) {
   const { t } = useTranslation('finance')
@@ -162,7 +177,6 @@ export function VendorArticlesTab({ vendorId, articles, isLoading }: { vendorId:
     remove: (id) => setRemoved(find(id) ?? null),
   }
   useArticlePalette(vendorId, articles, handlers)
-  const columns = canEdit ? 5 : 4
 
   return (
     <Card>
@@ -186,13 +200,7 @@ export function VendorArticlesTab({ vendorId, articles, isLoading }: { vendorId:
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <EmptyRow colSpan={columns}>{t('vendors.detail.loadingArticles')}</EmptyRow>
-            ) : articles.length === 0 ? (
-              <EmptyRow colSpan={columns}>{t(canEdit ? 'vendorArticles.empty' : 'vendors.detail.noVendorArticles')}</EmptyRow>
-            ) : (
-              articles.map((article) => <ArticleRow key={article.id} article={article} canEdit={canEdit} handlers={handlers} />)
-            )}
+            <ArticleTableBody articles={articles} isLoading={isLoading} canEdit={canEdit} handlers={handlers} />
           </TableBody>
         </Table>
       </CardContent>
