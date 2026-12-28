@@ -14,6 +14,7 @@ import { VendorAddressCard } from './VendorAddressCard'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorContactDetails } from './vendor-contact-details'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
+import { VendorSaveBar } from './VendorSaveBar'
 import { VendorUnsavedGuard } from './VendorUnsavedGuard'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
@@ -39,11 +40,13 @@ function renderPage(current: Vendor = vendor) {
             path='/vendors/:id'
             element={
               <VendorUnsavedGuard>
-                <Link to='/elsewhere'>sidebar</Link>
-                <VendorContactDetails vendor={current} canEdit onSave={async (data) => void (await fetchWithAuth('/contacts', { method: 'PUT', body: JSON.stringify(data) }))} />
-                <VendorAddressCard vendor={current} canEdit />
-                <VendorBankCard vendor={current} canEdit />
-                <VendorPaymentTermsCard vendor={current} canEdit />
+                <VendorSaveBar>
+                  <Link to='/elsewhere'>sidebar</Link>
+                  <VendorContactDetails vendor={current} canEdit onSave={async (data) => void (await fetchWithAuth('/contacts', { method: 'PUT', body: JSON.stringify(data) }))} />
+                  <VendorAddressCard vendor={current} canEdit />
+                  <VendorBankCard vendor={current} canEdit />
+                  <VendorPaymentTermsCard vendor={current} canEdit />
+                </VendorSaveBar>
               </VendorUnsavedGuard>
             }
           />

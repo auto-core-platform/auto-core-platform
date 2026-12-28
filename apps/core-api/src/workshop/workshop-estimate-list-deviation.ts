@@ -9,9 +9,12 @@ import {
   buildCurrentEstimateForBaseline,
   buildWorkshopEstimateLines,
   buildWorkshopEstimateTotals,
-  type EstimateBaseline,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
+import {
+  detectChangeSinceSend,
+  type SentEstimateContent,
+} from './workshop-estimate-sent-change.js';
 import { ORDER_LINES_SELECT } from './workshop-estimate-overrun-sync.js';
 import { needsCustomerNotice } from './workshop-estimate-overrun-tracking.helpers.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
@@ -23,6 +26,8 @@ export type EstimateListDeviation = {
   current_total_gross: string | null;
   deviation_pct: string | null;
   deviates: boolean;
+  /** AUT-3878: a sent estimate whose order no longer matches what the customer got. */
+  changed_since_send: boolean;
   /** Gross total of the order now, for a draft whose own total is not fixed until it is sent (AUT-1933). */
   draft_preview_total_gross: string | null;
   /** Number of estimate lines of a draft; 0 marks an empty draft (AUT-1933). */
@@ -33,6 +38,7 @@ export const NO_ESTIMATE_DEVIATION: EstimateListDeviation = {
   current_total_gross: null,
   deviation_pct: null,
   deviates: false,
+  changed_since_send: false,
   draft_preview_total_gross: null,
   draft_line_count: null,
 };
@@ -127,15 +133,16 @@ async function loadBaselines(
   versions: VersionSnapshotReader | undefined,
   approved: SiteEstimateVersionListRow[],
   tenantId: string,
-): Promise<Map<string, EstimateBaseline>> {
-  const result = new Map<string, EstimateBaseline>();
+): Promise<Map<string, SentEstimateContent>> {
+  const result = new Map<string, SentEstimateContent>();
   if (!versions || approved.length === 0) return result;
   const found = await versions.findMany({
     where: { tenant_id: tenantId, id: { in: approved.map((row) => row.id) } },
     select: { id: true, snapshot: true },
   });
   for (const version of found) {
-    const snapshot = version.snapshot as Partial<EstimateBaseline> | null;
+    const snapshot =
+      version.snapshot as unknown as Partial<SentEstimateContent> | null;
     if (snapshot?.lines && snapshot.totals) {
       result.set(version.id, {
         lines: snapshot.lines,
@@ -148,7 +155,7 @@ async function loadBaselines(
 
 /**
  * Deviation per approved row of one page: one order read for the page, in the tenant and site of the list.
- * Rows that are not approved get no entry.
+ * Draft rows get their preview, sent rows only an entry when the order changed (AUT-3878).
  */
 export async function loadEstimateDeviations(
   orders: OrderReader,
@@ -164,12 +171,20 @@ export async function loadEstimateDeviations(
   const drafts = rows.filter(
     (row) => row.status === WorkshopEstimateStatus.DRAFT,
   );
-  const relevant = [...approved, ...drafts];
+  // Without the snapshots there is nothing to compare a sent version with.
+  const sent = versions
+    ? rows.filter((row) => row.status === WorkshopEstimateStatus.SENT)
+    : [];
+  const relevant = [...approved, ...drafts, ...sent];
   const result = new Map<string, EstimateListDeviation>();
   if (relevant.length === 0) {
     return result;
   }
-  const baselines = await loadBaselines(versions, approved, scope.tenantId);
+  const baselines = await loadBaselines(
+    versions,
+    [...approved, ...sent],
+    scope.tenantId,
+  );
   const orderRows = await orders.findMany({
     where: {
       tenant_id: scope.tenantId,
@@ -191,6 +206,19 @@ export async function loadEstimateDeviations(
       draft_preview_total_gross: buildWorkshopEstimateTotals(lines).total_gross,
       draft_line_count: lines.length,
     });
+  }
+  for (const row of sent) {
+    const order = byId.get(row.estimate.workshop_order_id);
+    const snapshot = baselines.get(row.id);
+    // Like the order page: an invoiced order is no longer reported.
+    if (
+      !order ||
+      !snapshot ||
+      order.status === WorkshopOrderStatus.INVOICED ||
+      !detectChangeSinceSend(order.tasks, snapshot, pricing)
+    )
+      continue;
+    result.set(row.id, { ...NO_ESTIMATE_DEVIATION, changed_since_send: true });
   }
   for (const row of approved) {
     const order = byId.get(row.estimate.workshop_order_id);

@@ -23,6 +23,7 @@ import { TyreReport, type TyreReportMeasurement } from '@/features/tyre-report/T
 import { formatCurrency, formatDateTimeInLanguage, formatNumber } from '@/lib/format'
 import { LanguageSwitch, showPageLanguage } from './public-estimate-language'
 import { PublicEstimateLegalText } from './PublicEstimateLegalText'
+import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
 
 const MAX_NAME_LENGTH = 120
 const MIN_NAME_LENGTH = 2
@@ -400,7 +401,7 @@ type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; error: unknown }
   | { kind: 'view'; view: PublicEstimateView }
-  | { kind: 'decided'; result: PublicEstimateDecisionResult }
+  | { kind: 'decided'; result: PublicEstimateDecisionResult; view: PublicEstimateView }
 
 export interface PublicEstimateApprovalPageProps {
   token: string
@@ -487,13 +488,16 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
             </CardHeader>
             <CardContent className='space-y-5'>
               {state.view.decision && <RecordedDecision decision={state.view.decision} />}
+              {state.view.decision?.decision === 'APPROVED' && (
+                <EstimateApprovedNextSteps token={token} view={state.view} />
+              )}
               <EstimateSummary token={token} view={state.view} />
               {!state.view.decision && (
                 <>
                   <DecisionForm
                     token={token}
                     view={state.view}
-                    onDecided={(result) => setState({ kind: 'decided', result })}
+                    onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
                     onTerminalError={(error) => setState({ kind: 'error', error })}
                   />
                 </>
@@ -514,6 +518,7 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
                   ? t('publicEstimateApproval.approvedAt', { date: formatDateTimeInLanguage(state.result.decided_at, instance.language) })
                   : t('publicEstimateApproval.decidedAt', { date: formatDateTimeInLanguage(state.result.decided_at, instance.language) })}
               </p>
+              {state.result.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={state.view} />}
             </CardContent>
           </Card>
         )}

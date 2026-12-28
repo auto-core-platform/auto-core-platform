@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { BookingRequestMatch } from '@/api/online-booking'
 import { customerOptions, NEW_KEY, selectedKey, vehicleOptions } from './accept-options'
 
-const copy = { blocked: 'Gesperrt', ownerOther: 'Anderer Halter', createNew: 'Neu anlegen', nameDiffers: 'Name weicht ab: Petra Sorglos' }
+const copy = { blocked: 'Gesperrt', ownerOther: 'Anderer Halter', createNew: 'Neu anlegen', nameDiffers: 'Name weicht ab: Petra Sorglos', holder: (plate: string, owner: string) => `Halter von ${plate}: ${owner}` }
 const susiRequest = { customerName: 'Susi Sorglos', email: 's@x.at' }
 const susi = { id: 'c-2', firstName: 'Susi', lastName: 'Sorglos', companyName: null, email: 's@x.at', phone: null, blockLevel: 'ALL' }
 const base: BookingRequestMatch = {
@@ -11,7 +11,7 @@ const base: BookingRequestMatch = {
   customer: null,
   candidates: [susi],
   vehicleStatus: 'OTHER_OWNER',
-  vehicle: { id: 'v-1', plate: 'W 1 AB', label: 'VW Golf', customerId: 'c-9' },
+  vehicle: { id: 'v-1', plate: 'W 1 AB', label: 'VW Golf', customerId: 'c-9', ownerName: null },
 }
 
 describe('accept options (AUT-1881)', () => {
@@ -50,6 +50,12 @@ describe('accept options (AUT-1881)', () => {
   it('flags a vehicle of another owner and offers no new vehicle for a known plate', () => {
     const options = vehicleOptions(base, { customer: null, vehicle: null }, copy)
     expect(options).toEqual([expect.objectContaining({ key: 'v-1', note: 'Anderer Halter', href: '/vehicles/v-1' })])
+  })
+
+  it('AUT-3780: names the holder at the plate, before the vehicle model', () => {
+    const match: BookingRequestMatch = { ...base, vehicle: { ...base.vehicle!, ownerName: 'Max Mustermann' } }
+    const [option] = vehicleOptions(match, { customer: null, vehicle: null }, copy)
+    expect(option.detail).toBe('Halter von W 1 AB: Max Mustermann · VW Golf')
   })
 
   it('offers a new vehicle only for an unknown plate', () => {

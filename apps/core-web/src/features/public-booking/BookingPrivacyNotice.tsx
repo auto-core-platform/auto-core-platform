@@ -24,6 +24,18 @@ export function BookingPrivacyNotice({ profile }: { profile: PublicBookingProfil
           address: address ? `, ${address}` : '',
         })}
       </p>
+      {profile.privacyNoticeUrl && (
+        <p>
+          <a
+            href={profile.privacyNoticeUrl}
+            target='_blank'
+            rel='noopener noreferrer'
+            className='inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2'
+          >
+            {t('publicBooking.privacy.link')}
+          </a>
+        </p>
+      )}
       <p>{t('publicBooking.privacy.purpose')}</p>
       <p>{t('publicBooking.privacy.retention', profile.retention)}</p>
       <p>{t('publicBooking.privacy.noMarketing')}</p>

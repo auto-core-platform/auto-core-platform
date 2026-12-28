@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import { ExternalLink } from 'lucide-react'
 import { useUpdateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
@@ -14,6 +13,7 @@ import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
 import { VendorExtraAddresses } from './VendorExtraAddresses'
+import { useVendorSaveEntry } from './vendor-save-bar-context'
 import { useVendorUnsaved } from './vendor-unsaved'
 import { VendorUnsavedBadge } from './VendorUnsavedGuard'
 import {
@@ -44,11 +44,7 @@ export function VendorOrderingCard({ vendor, canEdit }: { vendor: Vendor; canEdi
     const wrong = cutoffUnread ? 'cutoff' : invalidOrderingField(draft)
     setInvalid(wrong)
     if (wrong) return false
-    const { data, expected, isEmpty } = changes()
-    if (isEmpty) {
-      toast.info(t('vendors.detail.conflict.noChanges'))
-      return true
-    }
+    const { data, expected } = changes()
     try {
       const saved = await updateVendor.mutateAsync({ id: vendor.id, data: { ...data, expected } })
       reset(toOrderingDraft(saved as Vendor))
@@ -61,8 +57,12 @@ export function VendorOrderingCard({ vendor, canEdit }: { vendor: Vendor; canEdi
     }
   }
 
-  const dirty = canEdit && !changes().isEmpty
-  const formRef = useVendorUnsaved({ title: t('vendors.detail.ordering.title'), dirty, save })
+  // A half-typed cut-off or a lead time that is no number compares like an empty one, but is unsaved input.
+  const unreadable = cutoffUnread || Number.isNaN(toOrderingPayload(draft).deliveryLeadDays)
+  const dirty = canEdit && (unreadable || !changes().isEmpty)
+  const title = t('vendors.detail.ordering.title')
+  const submit = useVendorSaveEntry('ordering', { label: title, dirty, save })
+  const formRef = useVendorUnsaved({ title, dirty, save })
 
   const change = (field: 'leadDays' | 'cutoff' | 'portalUrl' | 'addresses', value: string) => {
     setInvalid(null)
@@ -101,10 +101,7 @@ export function VendorOrderingCard({ vendor, canEdit }: { vendor: Vendor; canEdi
       <CardContent>
         <form
           ref={formRef}
-          onSubmit={(event) => {
-            event.preventDefault()
-            void save()
-          }}
+          onSubmit={submit}
           className='grid gap-4'
           data-testid='vendor-ordering-form'
         >
@@ -180,11 +177,8 @@ export function VendorOrderingCard({ vendor, canEdit }: { vendor: Vendor; canEdi
               hint={t('vendors.detail.conflict.resaveHint')}
             />
           )}
-          {canEdit && (
-            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-              {t('vendors.detail.ordering.save')}
-            </Button>
-          )}
+          {/* Enter saves: the visible button is in the shared save bar. */}
+          {canEdit && <input type='submit' hidden />}
         </form>
       </CardContent>
     </Card>

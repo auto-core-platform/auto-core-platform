@@ -24,6 +24,7 @@ import { VendorHistoryCard } from './VendorHistoryCard'
 import { VendorUnsavedGuard } from './VendorUnsavedGuard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import { VendorCostTypeCard } from './VendorCostTypeCard'
+import { VendorSaveBar } from './VendorSaveBar'
 import { VendorHeaderSummary } from './VendorHeaderSummary'
 import { VendorInactiveBadge } from './VendorStatusControls'
 import {
@@ -86,7 +87,7 @@ export default function VendorDetail() {
 
   return (
     <VendorUnsavedGuard key={vendor.id}>
-      <div className='space-y-6'>
+      <VendorSaveBar>
         <PageHeader
           leading={
             <Button variant='ghost' size='icon' className='max-sm:min-h-11 max-sm:min-w-11' asChild>
@@ -179,7 +180,7 @@ export default function VendorDetail() {
             </Tabs>
           </div>
         </div>
-      </div>
+      </VendorSaveBar>
     </VendorUnsavedGuard>
   )
 }

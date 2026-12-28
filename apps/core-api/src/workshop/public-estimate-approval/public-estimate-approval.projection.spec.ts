@@ -28,6 +28,7 @@ function snapshotFixture(): WorkshopEstimateSnapshot {
       vat_id: 'ATU00000000',
       iban: 'AT00 0000 0000 0000 0000',
       bic: 'BKAUATWW',
+      phone: '+43 316 999',
     } as unknown as WorkshopEstimateSnapshot['seller'],
     customer: {
       type: 'PRIVATE',
@@ -110,6 +111,7 @@ describe('projectPublicEstimate', () => {
       valid_until: '2026-10-28T08:00:00.000Z',
       free_of_charge: true,
     });
+    expect(view.seller.phone).toBe('+43 316 999');
     expect(view.legal.paragraphs).toEqual([
       'Dieser Kostenvoranschlag ist unverbindlich.',
     ]);

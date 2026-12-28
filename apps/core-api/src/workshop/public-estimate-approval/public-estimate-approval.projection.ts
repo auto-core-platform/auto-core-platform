@@ -67,6 +67,8 @@ export type PublicEstimateView = {
     country_iso: string;
     vat_id: string | null;
     tax_number: string | null;
+    /** AUT-3882: shown after the approval, to call the workshop. */
+    phone: string | null;
   };
   customer: {
     type: string;
@@ -190,6 +192,7 @@ export function projectPublicEstimate(
       country_iso: seller.country_iso,
       vat_id: seller.vat_id ?? null,
       tax_number: seller.tax_number ?? null,
+      phone: seller.phone ?? null,
     },
     customer: {
       type: customer.type,

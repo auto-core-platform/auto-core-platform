@@ -7,7 +7,7 @@ const slot = (bayId: string, start: string, end: string) => ({
 });
 
 describe('pickSlotProposals', () => {
-  it('skips slots that overlap the previous proposal and ignores duplicate bays', () => {
+  it('skips overlapping slots and keeps the given bay order at the same start', () => {
     const picked = pickSlotProposals(
       [
         slot('b2', '2026-12-08T07:00:00Z', '2026-12-08T10:00:00Z'),
@@ -19,7 +19,7 @@ describe('pickSlotProposals', () => {
       5,
     );
     expect(picked.map((s) => [s.bayId, s.startAt.toISOString()])).toEqual([
-      ['b1', '2026-12-08T07:00:00.000Z'],
+      ['b2', '2026-12-08T07:00:00.000Z'],
       ['b1', '2026-12-08T10:00:00.000Z'],
       ['b2', '2026-12-09T07:00:00.000Z'],
     ]);

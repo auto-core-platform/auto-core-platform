@@ -163,8 +163,14 @@ export function pickStageOfRow(
     aborted_at?: Date | null;
   },
   window: PickWindow,
+  approval?: 'WAITING' | 'DECLINED',
 ): PickStage | null {
-  if (order.status === WorkshopOrderStatus.CANCELLED || order.aborted_at) {
+  if (
+    order.status === WorkshopOrderStatus.CANCELLED ||
+    order.aborted_at ||
+    // AUT-3875: a declined order is only listed while parts for it are picked.
+    approval === 'DECLINED'
+  ) {
     return 'RETURN';
   }
   if (order.status !== WorkshopOrderStatus.SCHEDULED) return null;

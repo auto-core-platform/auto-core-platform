@@ -142,6 +142,18 @@ function describeOverrunNotice(
   })
 }
 
+function describeConfirmationEmail(
+  entry: WorkshopOrderCommunication,
+  wording: EstimateWording,
+  t: TFunction<'workshop'>,
+): string {
+  const status = entry.status
+  if (status === 'QUEUED' || status === 'SENT' || status === 'FAILED' || status === 'SUPPRESSED') {
+    return t(`communicationTimeline.confirmationEmail.${status}`, { dative: wording.dative })
+  }
+  return t('communicationTimeline.confirmationEmail.default', { dative: wording.dative })
+}
+
 /** One line per timeline entry, in the advisor's voice. */
 export function describeCommunication(entry: WorkshopOrderCommunication): string {
   const t = i18n.getFixedT(i18n.language, 'workshop')
@@ -171,6 +183,10 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
       return describeHandover(entry, wording, t)
     case 'ESTIMATE_APPROVAL':
       return describeApprovalEntry(entry, wording, t)
+    case 'ESTIMATE_CONFIRMATION_EMAIL':
+      return describeConfirmationEmail(entry, wording, t)
+    case 'ESTIMATE_CONFIRMATION_SKIPPED':
+      return t('communicationTimeline.confirmationSkipped', { dative: wording.dative })
     case 'OVERRUN_DETECTED':
       return t('communicationTimeline.overrunDetected', { dative: wording.dative })
     case 'OVERRUN_NOTIFICATION':
@@ -190,6 +206,8 @@ const KIND_ICONS: Partial<Record<WorkshopOrderCommunication['kind'], { Icon: Luc
   READY_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   APPOINTMENT_CONFIRMATION_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   RESCHEDULE_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  ESTIMATE_CONFIRMATION_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  ESTIMATE_CONFIRMATION_SKIPPED: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
   OVERRUN_DETECTED: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
   OVERRUN_NOTIFICATION: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
 }

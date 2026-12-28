@@ -3881,6 +3881,14 @@
       "confirmBody": "Gelöschte Daten kommen nicht zurück.",
       "loadFailed": "Löschfristen nicht geladen",
       "approveFailed": "Freigabe nicht gespeichert"
+    },
+    "privacy": {
+      "label": "Datenschutzerklärung (Link)",
+      "info": "Die Buchungsseite verlinkt diese Adresse im Datenschutzhinweis. Verantwortlich für den Inhalt ist die Werkstatt. Leer: kein Link.",
+      "save": "Link speichern",
+      "saved": "Datenschutz-Link gespeichert",
+      "unchanged": "Keine Änderung",
+      "invalid": "Bitte eine Adresse mit https:// eingeben"
     }
   },
   "tyreStorage": {

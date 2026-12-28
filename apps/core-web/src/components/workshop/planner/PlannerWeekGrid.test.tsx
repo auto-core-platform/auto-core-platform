@@ -187,3 +187,30 @@ describe('PlannerWeekGrid compact and sticky layout (AUT-2083)', () => {
     expect(screen.getByTestId('planner-week-compact').textContent).toContain(deWorkshop.planner.grid.closed)
   })
 })
+
+describe('PlannerWeekGrid online requests (AUT-3812)', () => {
+  const request = {
+    requestId: 'req-1',
+    bayId: 'bay-2',
+    customerName: 'Klaus Kombi',
+    start: '2026-08-21T06:00:00.000Z',
+    end: '2026-08-21T08:00:00.000Z',
+  }
+  const cellId = 'planner-week-slot-bay-2__2026-08-21'
+
+  it('WHEN a request holds a bay day THEN the cell shows it with time and link, next to the orders', () => {
+    renderWeek([plannerBooking('0001', '10:00', '11:00')], { onlineRequests: [request] })
+
+    const block = within(screen.getByTestId(cellId)).getByTestId('planner-online-request-req-1')
+    expect(block).toHaveTextContent('Online-Anfrage · Klaus Kombi')
+    expect(block).toHaveTextContent('08:00–10:00')
+    expect(block).toHaveAttribute('href', expect.stringContaining('/workshop/booking-requests?action='))
+    expect(screen.getByTestId('planner-booking-0001')).toBeInTheDocument()
+  })
+
+  it('WHEN the request is for another bay THEN the cell stays free', () => {
+    renderWeek([], { onlineRequests: [{ ...request, bayId: 'bay-9' }] })
+
+    expect(screen.queryByTestId('planner-online-request-req-1')).toBeNull()
+  })
+})
