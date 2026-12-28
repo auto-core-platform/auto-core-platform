@@ -7,6 +7,7 @@ import {
   VENDOR_ADDRESS_KINDS,
   type VendorAddressKind,
 } from '../vendor-delivery.js';
+import type { VendorMatchReason } from '../vendor-duplicate.js';
 
 export class VendorContactResponseDto {
   @ApiProperty()
@@ -212,8 +213,11 @@ export class VendorDuplicateCandidateDto {
   @ApiProperty({ type: String, nullable: true })
   accountNumber!: string | null;
 
-  @ApiProperty({ enum: ['name', 'email'], isArray: true })
-  matchedOn!: Array<'name' | 'email'>;
+  @ApiProperty({
+    enum: ['name', 'similarName', 'email', 'vatId', 'iban'],
+    isArray: true,
+  })
+  matchedOn!: VendorMatchReason[];
 }
 
 export class VendorBankConfirmationResponseDto {

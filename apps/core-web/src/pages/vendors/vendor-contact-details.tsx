@@ -16,6 +16,7 @@ import { useVendorUnsaved } from './vendor-unsaved'
 import {
   buildContactsPayload,
   mergeContactRows,
+  rowsWithoutNameOrRole,
   toContactsDraft,
   type VendorContact,
   type VendorContactsSave,
@@ -43,8 +44,8 @@ function ContactPersonRow({ contact }: { contact: VendorContact }) {
   return (
     <li className='space-y-1 rounded-md border p-3'>
       <div className='text-sm font-medium'>
-        {contact.name}
-        {contact.role ? <span className='font-normal text-muted-foreground'> · {contact.role}</span> : null}
+        {contact.name || contact.role}
+        {contact.name && contact.role ? <span className='font-normal text-muted-foreground'> · {contact.role}</span> : null}
       </div>
       {contact.phone ? <ContactLink kind='tel' value={contact.phone} /> : null}
       {contact.email ? <ContactLink kind='mailto' value={contact.email} /> : null}
@@ -59,14 +60,53 @@ type DialogProps = {
 
 const BLANK_ROW: VendorContact = { name: '', role: '', phone: '', email: '' }
 
-function findEmailErrors(email: string, rows: VendorContact[], invalid: string) {
+type ContactRowProps = {
+  index: number
+  row: VendorContact
+  emailError: string | undefined
+  /** The row has input but neither name nor role. */
+  nameless: boolean
+  onChange: (patch: Partial<VendorContact>) => void
+  onRemove: () => void
+}
+
+function ContactRowFields({ index, row, emailError, nameless, onChange, onRemove }: ContactRowProps) {
+  const { t } = useTranslation('finance')
+  const person = t('vendors.detail.contacts.personN', { n: index + 1 })
+  const nameErrorId = `vendor-contact-name-error-${index}`
+  const emailErrorId = `vendor-contact-email-error-${index}`
+  const nameProps = nameless ? { 'aria-invalid': true, 'aria-describedby': nameErrorId } : {}
+  return (
+    <fieldset className='grid gap-2 rounded-md border p-3'>
+      <legend className='sr-only'>{person}</legend>
+      <Input aria-label={t('vendors.detail.contacts.name')} placeholder={t('vendors.detail.contacts.name')} maxLength={120} {...nameProps} value={row.name} onChange={(e) => onChange({ name: e.target.value })} />
+      {nameless && <p id={nameErrorId} role='alert' className='text-xs text-destructive'>{t('vendors.detail.contacts.nameOrRoleRequired')}</p>}
+      <Input aria-label={t('vendors.detail.contacts.role')} placeholder={t('vendors.detail.contacts.rolePlaceholder')} maxLength={120} value={row.role ?? ''} onChange={(e) => onChange({ role: e.target.value })} />
+      <Input aria-label={`${person}: ${t('vendors.detail.contacts.personPhone')}`} placeholder={t('vendors.detail.contacts.personPhone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => onChange({ phone: e.target.value })} />
+      <Input aria-label={`${person}: ${t('vendors.detail.contacts.personEmail')}`} placeholder={t('vendors.detail.contacts.personEmail')} type='email' aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? emailErrorId : undefined} value={row.email ?? ''} onChange={(e) => onChange({ email: e.target.value })} />
+      {emailError && <p id={emailErrorId} role='alert' className='text-xs text-destructive'>{emailError}</p>}
+      <button type='button' className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')} onClick={onRemove}>
+        <Trash2 className='mr-1 h-4 w-4' aria-hidden='true' />
+        {t('vendors.detail.contacts.remove')}
+      </button>
+    </fieldset>
+  )
+}
+
+type RowErrors = { email: Record<number, string>; nameless: number[] }
+
+const NO_ROW_ERRORS: RowErrors = { email: {}, nameless: [] }
+
+function findContactErrors(email: string, rows: VendorContact[], invalid: string) {
   const isValid = (value: string) => vendorEmailSchema(invalid).safeParse(value).success
   const emailError = email.trim() === '' || isValid(email) ? null : invalid
   const rowErrors: Record<number, string> = {}
   rows.forEach((row, index) => {
     if (!isValid(row.email ?? '')) rowErrors[index] = invalid
   })
-  return { email: emailError, rows: rowErrors, any: emailError !== null || Object.keys(rowErrors).length > 0 }
+  const nameless = rowsWithoutNameOrRole(rows)
+  const any = emailError !== null || Object.keys(rowErrors).length + nameless.length > 0
+  return { email: emailError, rows: { email: rowErrors, nameless }, any }
 }
 
 type ContactsInput = () => readonly [current: unknown, initial: unknown]
@@ -100,10 +140,16 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
   const conflicts = useVendorConflict(vendor.id)
   const [saving, setSaving] = useState(false)
   const [emailError, setEmailError] = useState<string | null>(null)
-  const [rowEmailErrors, setRowEmailErrors] = useState<Record<number, string>>({})
+  const [rowErrors, setRowErrors] = useState<RowErrors>(NO_ROW_ERRORS)
 
   const setRow = (index: number, patch: Partial<VendorContact>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)))
+
+  /** Row errors are kept by index, so they are cleared whenever the rows move. */
+  const removeRow = (index: number) => {
+    setRows((current) => current.filter((_, i) => i !== index))
+    setRowErrors(NO_ROW_ERRORS)
+  }
 
   /** After a conflict: keeps the input, adds what the other person saved and bases the next save on it. */
   const takeOver = (current: Vendor) => {
@@ -111,15 +157,15 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
     setEmail((value) => (value === base.email ? fresh.email : value))
     setPhone((value) => (value === base.phone ? fresh.phone : value))
     setRows((mine) => mergeContactRows(base.rows, mine, fresh.rows))
-    setRowEmailErrors({})
+    setRowErrors(NO_ROW_ERRORS)
     setBase(fresh)
   }
 
   const invalid = t('vendors.detail.emailInvalid')
   const save = async () => {
-    const found = findEmailErrors(email, rows, invalid)
+    const found = findContactErrors(email, rows, invalid)
     setEmailError(found.email)
-    setRowEmailErrors(found.rows)
+    setRowErrors(found.rows)
     if (found.any) return false
     const changes = diffVendorFields(
       buildContactsPayload(email, phone, rows),
@@ -169,18 +215,15 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
       <div className='space-y-3'>
         <div className='text-sm font-medium'>{t('vendors.detail.contacts.persons')}</div>
         {rows.map((row, index) => (
-          <fieldset key={index} className='grid gap-2 rounded-md border p-3'>
-            <legend className='sr-only'>{t('vendors.detail.contacts.personN', { n: index + 1 })}</legend>
-            <Input aria-label={t('vendors.detail.contacts.name')} placeholder={t('vendors.detail.contacts.name')} maxLength={120} required value={row.name} onChange={(e) => setRow(index, { name: e.target.value })} />
-            <Input aria-label={t('vendors.detail.contacts.role')} placeholder={t('vendors.detail.contacts.rolePlaceholder')} maxLength={120} value={row.role ?? ''} onChange={(e) => setRow(index, { role: e.target.value })} />
-            <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personPhone')}`} placeholder={t('vendors.detail.contacts.personPhone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => setRow(index, { phone: e.target.value })} />
-            <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personEmail')}`} placeholder={t('vendors.detail.contacts.personEmail')} type='email' aria-invalid={rowEmailErrors[index] ? true : undefined} aria-describedby={rowEmailErrors[index] ? `vendor-contact-email-error-${index}` : undefined} value={row.email ?? ''} onChange={(e) => setRow(index, { email: e.target.value })} />
-            {rowEmailErrors[index] && <p id={`vendor-contact-email-error-${index}`} role='alert' className='text-xs text-destructive'>{rowEmailErrors[index]}</p>}
-            <button type='button' className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')} onClick={() => { setRows((current) => current.filter((_, i) => i !== index)); setRowEmailErrors({}) }}>
-              <Trash2 className='mr-1 h-4 w-4' aria-hidden='true' />
-              {t('vendors.detail.contacts.remove')}
-            </button>
-          </fieldset>
+          <ContactRowFields
+            key={index}
+            index={index}
+            row={row}
+            emailError={rowErrors.email[index]}
+            nameless={rowErrors.nameless.includes(index)}
+            onChange={(patch) => setRow(index, patch)}
+            onRemove={() => removeRow(index)}
+          />
         ))}
         <button type='button' className={buttonVariants({ variant: 'outline', size: 'sm' })} onClick={() => setRows((current) => [...current, { ...BLANK_ROW }])}>
           <Plus className='mr-1 h-4 w-4' aria-hidden='true' />

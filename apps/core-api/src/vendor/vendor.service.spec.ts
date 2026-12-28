@@ -623,6 +623,44 @@ describe('VendorService', () => {
       ).resolves.toEqual([]);
     });
 
+    const row = (id: string, extra: object) => ({
+      id,
+      name: id,
+      email: null,
+      account_number: null,
+      vat_id: null,
+      iban: null,
+      ...extra,
+    });
+
+    it.each([
+      ['similarName', { name: 'Teile Mueller' }, { name: 'Teile Müller GmbH' }],
+      ['vatId', { vatId: 'atu 1234 5678' }, { vat_id: 'ATU12345678' }],
+      [
+        'iban',
+        { iban: 'at61 1904 3002 3457 3201' },
+        { iban: 'AT611904300234573201' },
+      ],
+    ])('names %s as the reason', async (reason, probe, stored) => {
+      mockPrisma.vendor.findMany.mockResolvedValue([row('v-1', stored)]);
+      mockResolver.resolve.mockResolvedValue({
+        permissions: new Set(['vendor.bank.manage']),
+      });
+
+      const [candidate] = await service.findDuplicateCandidates(probe);
+
+      expect(candidate.matchedOn).toEqual([reason]);
+    });
+
+    it('does not compare the IBAN without the bank right', async () => {
+      mockResolver.resolve.mockResolvedValue({ permissions: new Set() });
+
+      await expect(
+        service.findDuplicateCandidates({ iban: 'AT611904300234573201' }),
+      ).resolves.toEqual([]);
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
+    });
+
     it('returns no hints and does not query for empty input', async () => {
       await expect(
         service.findDuplicateCandidates({ name: '  ' }),
@@ -1064,6 +1102,19 @@ describe('VendorService', () => {
       expect(arg.data.phone).toBe('+43 1 234567');
       expect(arg.data.contacts).toEqual([
         { name: 'Huber', role: 'Außendienst', phone: null, email: 'h@b.at' },
+      ]);
+    });
+
+    it('stores a contact with only a role with an empty name (AUT-3713)', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        contacts: [{ role: ' Bestellannahme ', phone: '+43 1 555' }],
+      });
+
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data.contacts).toEqual([
+        { name: '', role: 'Bestellannahme', phone: '+43 1 555', email: null },
       ]);
     });
 

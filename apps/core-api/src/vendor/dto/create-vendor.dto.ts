@@ -12,8 +12,9 @@ import {
   ValidateNested,
   ArrayMaxSize,
   IsIn,
+  ValidateIf,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { PHONE_NUMBER_MAX_LENGTH } from '../../common/decorators/phone-number.decorator.js';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
@@ -31,11 +32,27 @@ export const VENDOR_TEXT_ERROR_CODES = {
 export const VENDOR_NAME_MAX_LENGTH = 200;
 export const VENDOR_ACCOUNT_NUMBER_MAX_LENGTH = 50;
 
+const hasText = (value: unknown): boolean =>
+  typeof value === 'string' && value.trim() !== '';
+
 export class VendorContactDto {
+  // A contact needs a name or a role (AUT-3713): the name is only checked when it is filled or the role is not.
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @ValidateIf(
+    (contact: VendorContactDto) =>
+      (contact.name ?? '') !== '' || !hasText(contact.role),
+  )
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({
+    context: {
+      summary: VENDOR_TEXT_ERROR_CODES.summary,
+      code: 'VENDOR_CONTACT_NAME_OR_ROLE_REQUIRED',
+    },
+  })
   @MaxLength(120)
-  name!: string;
+  name?: string | null;
 
   @IsString()
   @MaxLength(120)
