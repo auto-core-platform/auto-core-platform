@@ -41,12 +41,14 @@ import {
   parseAltchaPayload,
   type AltchaChallenge,
 } from './online-booking-altcha.js';
+import { holdExpiry } from './online-booking-hold-expiry.js';
 import {
   assertWithinOnlineLimits,
   isInsideBookingWindow,
   type PublicBookingSite,
 } from './online-booking-limits.js';
 import { OnlineBookingMailBrakes } from './online-booking-mail-brakes.js';
+import { OnlineBookingNotificationService } from './online-booking-notification.service.js';
 import {
   hashVerifyPayload,
   normalizeEmail,
@@ -79,8 +81,6 @@ import {
   OTP_VALIDITY_MS,
   PENDING_REQUEST_TTL_MS,
 } from './online-booking.constants.js';
-
-const HOUR_MS = 3_600_000;
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -140,6 +140,7 @@ export class OnlineBookingRequestService {
     private readonly otpDelivery: OnlineBookingOtpDelivery,
     private readonly realtime: DashboardRealtimeService,
     private readonly brakes: OnlineBookingMailBrakes,
+    private readonly notifications: OnlineBookingNotificationService,
   ) {}
 
   /** Unknown slug, flag off, inactive tenant or site: one and the same 404. */
@@ -363,9 +364,25 @@ export class OnlineBookingRequestService {
     this.assertOtp(request, dto.code, now);
 
     try {
-      const hold = await this.prisma.$transaction((tx) =>
-        this.hold(tx, site, request, dto, idempotencyKey, hash, now),
-      );
+      const { hold, mail } = await this.prisma.$transaction(async (tx) => {
+        const held = await this.hold(
+          tx,
+          site,
+          request,
+          dto,
+          idempotencyKey,
+          hash,
+          now,
+        );
+        // One row per request: a raced replay finds the mail already written (AUT-3803).
+        const received = await this.notifications.enqueueReceivedInTx(tx, {
+          tenantId: site.tenantId,
+          siteId: site.siteId,
+          requestId: request.id,
+        });
+        return { hold: held, mail: received };
+      });
+      await this.notifications.wakeUp(mail, site.tenantId);
       this.realtime.emitEntityUpdated(site.tenantId, {
         type: ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
         action: 'CREATED',
@@ -568,12 +585,12 @@ export class OnlineBookingRequestService {
     }
 
     const slot = await this.pickBay(tx, site, request, dto.slotStartAt, now);
-    const holdExpiresAt = new Date(
-      Math.min(
-        now.getTime() + site.holdTtlHours * HOUR_MS,
-        slot.start.getTime(),
-      ),
-    );
+    const holdExpiresAt = holdExpiry({
+      ...slot.calendar,
+      now,
+      ttlHours: site.holdTtlHours,
+      slotStart: slot.start,
+    });
     const held = await tx.workshopBookingRequest.updateMany({
       where: {
         id: request.id,
@@ -617,7 +634,7 @@ export class OnlineBookingRequestService {
     request: WorkshopBookingRequest,
     slotStartAt: string,
     now: Date,
-  ): Promise<{ bayId: string; start: Date; end: Date }> {
+  ) {
     const { tenantId, siteId } = site;
     const start = new Date(slotStartAt);
     const type = await tx.workshopAppointmentType.findFirst({
@@ -645,11 +662,12 @@ export class OnlineBookingRequestService {
     const holidays = await tx.workshopHoliday.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
     });
-    const end = appointmentEnd(start, durationMinutes, {
+    const calendar = {
       timeZone: settings.timezone,
       holidays,
       openingHours: settings.openingHours,
-    });
+    };
+    const end = appointmentEnd(start, durationMinutes, calendar);
     if (!end) {
       throw slotTakenError();
     }
@@ -737,7 +755,7 @@ export class OnlineBookingRequestService {
           { tenantId, siteId, bayId: candidate.bayId, start, end },
           tx,
         );
-        return { bayId: candidate.bayId, start, end };
+        return { bayId: candidate.bayId, start, end, calendar };
       } catch (error) {
         if (
           !(error instanceof ConflictException) &&

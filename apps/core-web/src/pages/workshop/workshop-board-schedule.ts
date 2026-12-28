@@ -34,9 +34,21 @@ export function getBoardPromiseDelay(
   return isFinishedBoardOrder(order.status) ? null : minutesSince(order.pickupPromisedAt, nowMs)
 }
 
-/** "Overdue" board filter: planned end or promised pickup has passed. */
-export function isBoardOrderOverdue(order: ScheduledOrder & Pick<BoardOrder, 'pickupPromisedAt'>, nowMs: number): boolean {
-  return getBoardScheduleDelay(order, nowMs)?.kind === 'overdue' || getBoardPromiseDelay(order, nowMs) !== null
+/** "Late" board filter: start missed, or planned end or promised pickup has passed. */
+export function isBoardOrderLate(order: ScheduledOrder & Pick<BoardOrder, 'pickupPromisedAt'>, nowMs: number): boolean {
+  return getBoardScheduleDelay(order, nowMs) !== null || getBoardPromiseDelay(order, nowMs) !== null
+}
+
+/** "Due today" board filter: unfinished, with promised pickup or planned end on `day` (`YYYY-MM-DD`, Vienna). */
+export function isBoardOrderDueOn(
+  order: Pick<BoardOrder, 'status' | 'scheduledEndAt' | 'pickupPromisedAt'>,
+  day: string,
+): boolean {
+  if (isFinishedBoardOrder(order.status)) return false
+  return [order.pickupPromisedAt, order.scheduledEndAt].some((value) => {
+    const millis = toMillis(value)
+    return millis !== null && formatLocalDateInZone(new Date(millis), DEFAULT_TIME_ZONE) === day
+  })
 }
 
 /** Delay relative to `nowMs`: end passed and not done = overdue; start passed while accepted (intake) but not started = missed. A planned (SCHEDULED) appointment is not accepted yet, so it is never flagged. Finished orders are never delayed. */

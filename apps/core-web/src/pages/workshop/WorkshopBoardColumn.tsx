@@ -173,6 +173,7 @@ export function WorkshopBoardColumn({
   canAssign,
   targetHours,
   loadOrders,
+  headerAction,
 }: {
   id: string
   label: string
@@ -192,6 +193,7 @@ export function WorkshopBoardColumn({
   targetHours?: number | null
   /** The hours this mechanic owns, also on other mechanics' cards. */
   loadOrders: Pick<BoardOrder, 'plannedLaborHoursOnDay'>[]
+  headerAction?: React.ReactNode
 }) {
   const { isOver, setNodeRef } = useDroppable({
     id,
@@ -221,6 +223,7 @@ export function WorkshopBoardColumn({
         isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
+      {headerAction}
       <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} orders={loadOrders} targetHours={targetHours} />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">

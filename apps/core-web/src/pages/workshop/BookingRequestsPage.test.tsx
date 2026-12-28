@@ -126,13 +126,16 @@ function acceptedText(number: string) {
 }
 
 function renderPage(initialEntry = '/workshop/booking-requests') {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
+  const client = new QueryClient()
+  const ui = () => (
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <BookingRequestsPage />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(ui())
+  return { ...view, refresh: () => view.rerender(ui()) }
 }
 
 const NOW = '2026-12-08T09:00:00.000Z'
@@ -165,6 +168,14 @@ describe('BookingRequestsPage', () => {
     expect(card.textContent).toContain('W 123 AB · VW Golf')
     expect(card.textContent).toContain('Bremsen quietschen')
     expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.accept, copy.reschedule, copy.reject])
+  })
+
+  it('AUT-3805: WHEN a hold was moved past a weekend THEN the card shows that end', () => {
+    const holdExpiresAt = '2026-12-14T08:30:00.000Z'
+    mockList({ data: [{ ...request, slotStartAt: '2026-12-16T09:00:00.000Z', holdExpiresAt }] })
+    mockMutations()
+    renderPage()
+    expect(screen.getByTestId('booking-request-card').textContent).toContain(formatDateTime(holdExpiresAt))
   })
 
   it('links phone and email and shows the bay; omits absent contact data', () => {
@@ -307,7 +318,40 @@ describe('BookingRequestsPage', () => {
     const choice = within(within(dialog).getByTestId('booking-request-candidates')).getByRole('radio', { name: copy.createNew })
     expect((choice as HTMLInputElement).checked).toBe(true)
     fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
-    await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { createCustomer: true } }))
+    // No createCustomer: the server matches again, in case the customer exists by now (AUT-3779).
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: {} }))
+  })
+
+  it('AUT-3779: drops the preselected new customer when a refreshed preview finds one', () => {
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations()
+    const { refresh } = renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    mockMatch({ ...exactMatch, vehicleStatus: 'NEW', vehicle: null })
+    refresh()
+    const dialog = screen.getByRole('dialog')
+    expect((within(dialog).getByRole('radio', { name: /Erika Muster/ }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('AUT-3779: names the other name on an e-mail match, preselects nothing and creates the new customer', async () => {
+    mockMatch(exactMatch)
+    mockList({ data: [{ ...request, customerName: 'Petra Muster', email: 'erika@example.com' }] })
+    const { accept } = mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const picker = within(dialog).getByTestId('booking-request-candidates')
+    expect(picker.textContent).toContain(copy.nameDiffers.replace('{{name}}', 'Petra Muster'))
+    expect(within(dialog).getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([])
+    const confirm = within(dialog).getByRole('button', { name: copy.acceptConfirm })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(copy.selectionMissing)
+    fireEvent.click(within(picker).getByRole('radio', { name: copy.createNew }))
+    fireEvent.click(within(within(dialog).getByTestId('booking-request-vehicle')).getByRole('radio', { name: /W 123 AB/ }))
+    expect(within(dialog).queryByTestId('disabled-reason')).toBeNull()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { createCustomer: true, vehicleId: 'v-1' } }))
   })
 
   it('requires a choice among candidates and a vehicle of another owner before accepting', async () => {

@@ -95,7 +95,7 @@ Restricting a type to specific bays is out of scope for v1 (all active bays of t
 | `daily_online_cap` | `4` | max online bookings per local calendar day at this site (§6.2) |
 | `max_open_holds` | `20` | max unexpired `HELD` requests at this site at any time (§6.3) |
 | `online_share_percent` | `50` | max share (1–100) of the day's bookable bay-minutes that online bookings may occupy |
-| `hold_ttl_hours` | `24` | lifetime of a verified hold (2–72) |
+| `hold_ttl_hours` | `24` | lifetime of a verified hold (2–72), extended over closed hours (§4.3) |
 | `min_lead_hours` | `24` | earliest offered slot start relative to now |
 | `max_days_ahead` | `42` | booking horizon |
 | `privacy_notice_url` | — | required to publish (§9.1) |
@@ -137,7 +137,7 @@ PENDING_VERIFICATION ──verify──▶ HELD ──accept──▶ ACCEPTED (
       - Still `PENDING_VERIFICATION` (attempts or time used up) → expire it with a guarded `updateMany where { id, tenant_id, site_id, status: PENDING_VERIFICATION }`, then `410 ONLINE_BOOKING_REQUEST_GONE`.
       - Anything else, including an unknown id or an id of another workshop → `410 ONLINE_BOOKING_REQUEST_GONE`, same body.
    3. Code older than 10 minutes (`otp_issued_at`) → `410 ONLINE_BOOKING_OTP_EXPIRED` (the customer may resend). Code hash differs (constant-time compare) → `400 ONLINE_BOOKING_OTP_INVALID`.
-   4. Run the booking path (§5). On success the request becomes `HELD` with `bay_id`, `scheduled_start_at`, `scheduled_end_at`, `hold_expires_at = min(now + hold_ttl_hours, slot start)`.
+   4. Run the booking path (§5). On success the request becomes `HELD` with `bay_id`, `scheduled_start_at`, `scheduled_end_at`, `hold_expires_at = min(now + hold_ttl_hours, slot start)`. If `now + hold_ttl_hours` falls outside the site's effective opening hours (closed weekdays and holidays count, the break does not), the end moves to two hours after the next opening, still never past the slot start (AUT-3805).
    5. Slot gone or invalid → `409 ONLINE_BOOKING_SLOT_TAKEN`; the request stays `PENDING_VERIFICATION` and the customer may call verify again with another slot and the same code while attempts and time remain. Open-hold or per-person limit reached (§6.3–6.4) → `409 ONLINE_BOOKING_CONTACT_WORKSHOP`, one generic "please call the workshop" message that does not say which limit hit. Daily cap or online share of the day reached (§6.2, §6.5) → `409 ONLINE_BOOKING_DAY_FULL` (AUT-3432): the slot list already omits full days, so the page sends the customer back to the calendar with every input kept.
 4. **Accept** (staff, §7): `HELD` → `ACCEPTED`, creates the `WorkshopOrder`.
 5. **Reject** (staff): `HELD` → `REJECTED` with a reason (§8); no free text goes to the customer.
@@ -192,13 +192,14 @@ Transactional templates through `NotificationOutbox` with `message_class = TRANS
 | Event | When | Content |
 |---|---|---|
 | `ONLINE_BOOKING_OTP` | submit, resend | code, validity, workshop name; nothing else |
+| `ONLINE_BOOKING_RECEIVED` | successful verify (AUT-3803) | not yet confirmed, requested date and time, appointment type, license plate, workshop address and phone, answer-by time (hold expiry) |
 | `ONLINE_BOOKING_ACCEPTED` | accept | date, time, appointment type, workshop address and phone, how to cancel (call or reply), privacy-notice link |
 | `ONLINE_BOOKING_REJECTED` | reject, hold expiry, flag off, site unpublished or deactivated | neutral text per reason, workshop phone, privacy-notice link |
 | `WORKSHOP_APPOINTMENT_CANCELLED` | staff cancel the order before its appointment and keep "email the customer" ticked (AUT-3784); also with the flag off | date, time, appointment type, optional staff message, workshop phone |
 
 Reason enum `WorkshopBookingRequestReason`, one de/en text each: `NO_CAPACITY`, `SERVICE_NOT_OFFERED`, `CONTACT_US`, `OTHER` (staff choose these), `EXPIRED` (hold TTL), `ONLINE_BOOKING_DISABLED` (flag off, site unpublished or deactivated).
 
-No "request received" email: the page confirms receipt after OTP. No advertising, upsell, review requests or tracking pixels in any of them. No calendar attachment in v1.
+Product decision 2026-12-20 (AUT-3803): the "request received" email is sent once per verified request, because the answer can take up to the hold TTL; this replaces the earlier v1 exclusion. No advertising, upsell, review requests or tracking pixels in any of them. No calendar attachment in v1.
 
 New API error codes (`ONLINE_BOOKING_SLOT_TAKEN`, `ONLINE_BOOKING_CONTACT_WORKSHOP`, `ONLINE_BOOKING_DAY_FULL`, `ONLINE_BOOKING_REQUEST_GONE`, `ONLINE_BOOKING_OTP_INVALID`, `ONLINE_BOOKING_OTP_EXPIRED`, `ONLINE_BOOKING_CAPTCHA_INVALID`, `ONLINE_BOOKING_PRIVACY_NOTICE_REQUIRED`) go into `apps/core-api/src/common/errors/catalog/<module>.json` with `public: true`, followed by `npm run error-codes:generate`, in the ticket that introduces them.
 

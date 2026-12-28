@@ -7,6 +7,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 /** AUT-1829: address, country and VAT ID of a vendor (synthetic data). */
 const VENDOR_ID = 'vendor-address-1829'
 const L = deFinance.vendors.detail.address
+const O = deFinance.vendors.detail.ordering
 const field = (page: Page, label: string) => page.getByTestId('vendor-address-form').getByLabel(label, { exact: true })
 const saveButton = (page: Page) => page.getByTestId('vendor-address-form').getByRole('button', { name: L.save })
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
@@ -121,3 +122,35 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+test.describe('Vendor ordering and delivery card (AUT-3723)', () => {
+  test.use({ viewport: { width: 375, height: 900 } })
+
+  test('WHEN a return address is added at 375px THEN the card fits, its targets are touch-sized and no errors occur', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
+    const apiFailures = trackApiFailures(page)
+    await mockVendor(page)
+    await open(page)
+    const card = page.getByTestId('vendor-ordering-form')
+
+    await card.getByRole('button', { name: O.add.RETURN }).click()
+    await card.getByLabel(O.parts.street, { exact: true }).fill('Dock 3')
+
+    for (const control of [
+      card.getByLabel(O.leadDays, { exact: true }),
+      card.getByLabel(O.cutoff, { exact: true }),
+      card.getByLabel(O.portalUrl, { exact: true }),
+      card.getByRole('button', { name: O.add.PICKUP }),
+      card.getByRole('button', { name: O.save }),
+    ]) {
+      await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    }
+    await expect.poll(async () => {
+      const box = await card.boundingBox()
+      return box ? Math.round(box.x + box.width) : Infinity
+    }).toBeLessThanOrEqual(375)
+    await shot(page, testInfo, 'vendor-ordering-card-de-375')
+    expect(errors.consoleErrors).toEqual([])
+    expect(apiFailures).toEqual([])
+  })
+})

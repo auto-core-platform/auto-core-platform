@@ -229,6 +229,30 @@
     "loadError": {
       "title": "Board konnte nicht geladen werden"
     },
+    "bulkReassign": {
+      "action_one": "{{count}} Auftrag umverteilen",
+      "action_other": "{{count}} Aufträge umverteilen",
+      "paletteAction_one": "{{count}} Auftrag von {{name}} umverteilen",
+      "paletteAction_other": "{{count}} Aufträge von {{name}} umverteilen",
+      "title": "Aufträge von {{name}}",
+      "absentUntil": "Abwesend bis {{date}}",
+      "empty": "Keine Aufträge im Zeitraum.",
+      "targetAria": "Mechaniker für {{orderNumber}}",
+      "keep": "Nicht umverteilen",
+      "optionFree": "{{name}} · {{hours}} h frei",
+      "optionAbsent": "{{name}} · nicht da",
+      "hours": "{{hours}} h",
+      "runningTime": "Laufende Zeit wird beendet",
+      "noneChosen": "Keinen Mechaniker gewählt.",
+      "confirm_one": "{{count}} umverteilen",
+      "confirm_other": "{{count}} umverteilen",
+      "rowError": "{{orderNumber}}: {{message}}",
+      "nothingSaved": "Nichts gespeichert.",
+      "done_one": "{{count}} Auftrag umverteilt",
+      "done_other": "{{count}} Aufträge umverteilt",
+      "undone": "Umverteilung rückgängig",
+      "loadError": "Umverteilen nicht geladen · Erneut"
+    },
     "reassign": {
       "title": "Neu zuweisen",
       "hintAria": "Hinweis zu „Neu zuweisen“",
@@ -245,6 +269,9 @@
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Arbeitsplatz zugewiesen",
     "bayBookedFrom": "{{bay}} ist ab {{time}} vergeben",
+    "overlapOrder": "{{orderNumber}} ({{window}} Uhr)",
+    "overlapHint": "Überschneidet sich mit {{orders}}",
+    "overlapBadge": "Zeit doppelt",
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",
@@ -304,8 +331,12 @@
     "search": {
       "label": "Board durchsuchen",
       "placeholder": "Kennzeichen, Kunde, Auftrag",
-      "partsWaiting": "Teile wartend",
-      "overdue": "Überfällig",
+      "dueToday": "Heute fällig",
+      "customerWaiting": "Kunde",
+      "mechanic": "Mechaniker",
+      "allMechanics": "Alle Mechaniker",
+      "partsWaiting": "Teile",
+      "overdue": "Verspätet",
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
@@ -1977,6 +2008,14 @@
     "loadFailed": "Befunde nicht geprüft. Bitte neu laden."
   },
   "capacity": {
+    "conflicts": {
+      "mechanicsOverbooked_one": "{{count}} Mechaniker überbucht",
+      "mechanicsOverbooked_other": "{{count}} Mechaniker überbucht",
+      "mechanicsAway_one": "{{count}} Mechaniker abwesend mit Aufträgen",
+      "mechanicsAway_other": "{{count}} Mechaniker abwesend mit Aufträgen",
+      "baysOverbooked_one": "{{count}} Arbeitsplatz überbucht",
+      "baysOverbooked_other": "{{count}} Arbeitsplätze überbucht"
+    },
     "weekGrid": {
       "caption": "Geplante Arbeit pro Arbeitsplatz und Tag in der gewählten Woche",
       "bay": "Arbeitsplatz",
@@ -4114,11 +4153,12 @@
       "default": "Das hat nicht geklappt. Bitte erneut versuchen."
     },
     "done": {
-      "title": "Termin reserviert",
+      "title": "Anfrage erhalten – noch nicht bestätigt",
       "slot": "{{slot}} · {{type}}",
+      "plate": "Kennzeichen: {{plate}}",
       "pending": "Die Werkstatt bestätigt per E-Mail.",
-      "holdUntil": "Reserviert bis {{date}}.",
-      "thanks": "Danke für Ihre Buchung bei {{name}}."
+      "hearBy": "Sie hören bis {{date}} von uns.",
+      "thanks": "Danke für Ihre Anfrage bei {{name}}."
     }
   },
   "taskPackage": {
@@ -4218,6 +4258,8 @@
     "customerSection": "Kunde",
     "vehicleSection": "Fahrzeug",
     "createNew": "Neu anlegen",
+    "nameDiffers": "Name weicht ab: {{name}}",
+    "selectionMissing": "Kunde und Fahrzeug wählen",
     "open": "Öffnen",
     "customerSearch": "Anderen Kunden suchen",
     "customerSearchPlaceholder": "Name, E-Mail, Telefon",

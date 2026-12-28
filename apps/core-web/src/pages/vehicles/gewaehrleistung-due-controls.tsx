@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import type { GewaehrleistungDueWindow, GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { useMySites, type MeSite } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
+import { CustomerContactHintBadges } from '@/components/customers/CustomerContactHintBadges'
 import { DueCaseSummary } from '@/components/follow-up/DueCaseSummary'
 import { FollowUpDialog } from '@/components/follow-up/FollowUpDialog'
 import type { DueRow } from './gewaehrleistung-due-rows'
@@ -99,13 +100,17 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
       subjectId={row.id}
       caseLabel={`${row.vehicle} · ${row.vehicleDetail}`}
       summary={
-        <DueCaseSummary
-          customer={row.customer}
-          contactPerson={row.contactPerson}
-          phone={row.phone}
-          phoneConsentAllowed={row.phoneConsentAllowed}
-          deadlines={[{ label: t('gewaehrleistungDue.columns.warrantyEnds'), value: row.warrantyEndsLabel }]}
-        />
+        <>
+          <CustomerContactHintBadges hint={row.customerHint} />
+          <DueCaseSummary
+            customer={row.customer}
+            contactPerson={row.contactPerson}
+            phone={row.phone}
+            phoneConsentAllowed={row.phoneConsentAllowed}
+            doNotContact={row.customerHint?.do_not_contact}
+            deadlines={[{ label: t('gewaehrleistungDue.columns.warrantyEnds'), value: row.warrantyEndsLabel }]}
+          />
+        </>
       }
       open
       onOpenChange={(open) => {

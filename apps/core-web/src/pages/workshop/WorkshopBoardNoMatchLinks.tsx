@@ -4,22 +4,22 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
 import type { useBoardDay } from './useBoardDay'
-import type { useWorkshopBoardUrlState } from './useWorkshopBoardUrlState'
 import { useBoardLaterDayHit } from './useBoardLaterDayHit'
-import { normalizeBoardSearchText } from './workshop-board-search'
+import { BOARD_TOGGLES, normalizeBoardSearchText, type WorkshopBoardFilters } from './workshop-board-search'
 
 type WorkshopBoardNoMatchLinksProps = {
-  urlState: Pick<ReturnType<typeof useWorkshopBoardUrlState>, 'query' | 'partsWaiting' | 'overdue'>
+  filters: WorkshopBoardFilters
   boardDay: Pick<ReturnType<typeof useBoardDay>, 'date' | 'hrefFor'>
 }
 
 /** Ways out of "no matches": the day the car is planned on, and the search over all orders. */
-export function WorkshopBoardNoMatchLinks({ urlState, boardDay }: WorkshopBoardNoMatchLinksProps) {
-  const { query, partsWaiting, overdue } = urlState
+export function WorkshopBoardNoMatchLinks({ filters, boardDay }: WorkshopBoardNoMatchLinksProps) {
+  const { query, mechanicId } = filters
+  const narrowed = mechanicId !== null || BOARD_TOGGLES.some((toggle) => filters[toggle])
   const { t } = useTranslation('workshop')
   const canSearchOrders = can(useAccess(), 'workshop.order.read') && normalizeBoardSearchText(query) !== ''
-  // Under a toggle filter another day would not help: it hides the order there too.
-  const laterDay = useBoardLaterDayHit(query, boardDay.date, canSearchOrders && !partsWaiting && !overdue)
+  // Under a button or mechanic filter another day would not help: it hides the order there too.
+  const laterDay = useBoardLaterDayHit(query, boardDay.date, canSearchOrders && !narrowed)
   if (!canSearchOrders) return null
   return (
     <div className="flex flex-wrap gap-2">

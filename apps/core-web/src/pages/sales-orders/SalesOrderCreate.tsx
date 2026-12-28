@@ -25,6 +25,7 @@ import {
   EMPTY_LINE_DISCOUNT,
   getLineErrors,
   lineDiscountPayload,
+  lineAtGross,
   lineNetAmount,
   type SalesOrderForm,
 } from './sales-order-form'
@@ -440,7 +441,10 @@ export function SalesOrderLinesCard({
   }, [inferred])
   const allowedRates = inferred.length > 0 ? inferred : kept
   // Net of every line after its discount, so the footer matches the totals the API stores.
-  const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
+  const stored = Object.values(picks?.storedItems ?? {})
+  const summary = summarizeTax(
+    items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate, atGross: lineAtGross(item, stored) })),
+  )
 
   const prices = usePartLinePrices(form)
   const { showPicked, quiet, columns } = tableLayout(picks)

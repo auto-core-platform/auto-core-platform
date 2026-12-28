@@ -139,6 +139,11 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         addressCity?: string
         addressCountry?: string
         vatId?: string
+        /** AUT-3723: ordering and delivery data; null or an empty string clears. */
+        deliveryLeadDays?: number | null
+        orderCutoffTime?: string
+        orderPortalUrl?: string
+        extraAddresses?: NonNullable<Vendor['extra_addresses']>
         /** AUT-3701: the values the sent fields were based on; the server answers 409 if they changed. */
         expected?: object
     }
@@ -190,6 +195,10 @@ export function useUpdateVendor() {
                     addressCity: data.addressCity,
                     addressCountry: data.addressCountry,
                     vatId: data.vatId,
+                    deliveryLeadDays: data.deliveryLeadDays,
+                    orderCutoffTime: data.orderCutoffTime,
+                    orderPortalUrl: data.orderPortalUrl,
+                    extraAddresses: data.extraAddresses,
                     expected: data.expected,
                 }),
             })
@@ -233,12 +242,14 @@ export function useDeleteVendor() {
     })
 }
 
-export function useVendorArticles(vendorId: string | null | undefined) {
+/** All article links of the supplier, or with `catalogItemId` only those of one part (order line hint). */
+export function useVendorArticles(vendorId: string | null | undefined, catalogItemId?: string) {
+    const filter = catalogItemId ? `?catalogItemId=${catalogItemId}` : ''
     return useQuery({
-        queryKey: vendorKeys.articles(vendorId ?? ''),
+        queryKey: catalogItemId ? [...vendorKeys.articles(vendorId ?? ''), catalogItemId] : vendorKeys.articles(vendorId ?? ''),
         enabled: Boolean(vendorId),
         queryFn: async () => {
-            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles`)
+            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles${filter}`)
             if (!res.ok) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.articlesLoadFailed'))
             }

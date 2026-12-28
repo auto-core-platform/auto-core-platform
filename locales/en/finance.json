@@ -1821,6 +1821,42 @@
         "saved": "Cost type saved",
         "saveFailed": "Cost type not saved"
       },
+      "ordering": {
+        "title": "Ordering and delivery",
+        "hintLabel": "About the delivery date",
+        "suggestionRule": "New orders suggest the delivery date: before the order cut-off from today, otherwise from the next working day. Weekends and recorded public holidays do not count.",
+        "leadDays": "Lead time (working days)",
+        "cutoff": "Order cut-off",
+        "portalUrl": "Portal link",
+        "openPortal": "Open portal",
+        "addresses": "Other addresses",
+        "noAddresses": "No other addresses",
+        "kinds": {
+          "RETURN": "Return",
+          "PICKUP": "Pickup"
+        },
+        "add": {
+          "RETURN": "Return address",
+          "PICKUP": "Pickup address"
+        },
+        "parts": {
+          "label": "Label",
+          "street": "Street",
+          "zip": "Postcode",
+          "city": "City",
+          "country": "Country (ISO)"
+        },
+        "remove": "Remove",
+        "removeAria": "Remove {{title}}",
+        "save": "Save",
+        "saved": "Delivery data saved",
+        "saveFailed": "Delivery data not saved",
+        "errors": {
+          "leadDays": "Enter a whole number from 0 to 30",
+          "portalUrl": "Enter a link with http:// or https://",
+          "cutoff": "Enter a time as HH:MM"
+        }
+      },
       "history": {
         "title": "Changes",
         "empty": "No changes yet",
@@ -3864,5 +3900,26 @@
       "removeWrong": "Remove wrong part {{number}}",
       "addWrong": "Add wrong part"
     }
+  },
+  "vendorArticles": {
+    "actions": "Actions",
+    "assign": "Assign article",
+    "edit": "Edit article",
+    "editNamed": "Edit {{name}}",
+    "remove": "Remove assignment",
+    "removeNamed": "Remove {{name}}",
+    "removeConfirm": "Remove",
+    "save": "Save",
+    "part": "Part",
+    "partSearch": "Search part",
+    "changePart": "Other part",
+    "noPart": "No part found",
+    "cost": "Net cost",
+    "choosePart": "Choose a part",
+    "invalidCost": "Invalid cost, e.g. 12.50",
+    "empty": "Empty. Book a goods receipt or assign an article.",
+    "requestFailed": "Saving failed",
+    "hintNumber": "Supplier no. {{number}}",
+    "hintCost": "Last cost {{price}}"
   }
 }

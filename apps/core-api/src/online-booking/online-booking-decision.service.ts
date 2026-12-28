@@ -1191,17 +1191,20 @@ export class OnlineBookingDecisionService {
       await assertCustomerNotErased(tx, tenantId, dto.customerId);
       return dto.customerId;
     }
-    const { exact, candidates } = await findCustomerMatch(
-      tx,
-      tenantId,
-      request,
-    );
-    if (exact) {
-      return exact.id;
-    }
-    // Staff may explicitly choose to create a new customer despite candidates (`createCustomer`).
-    if (candidates.length > 0 && !dto.createCustomer) {
-      throw customerCandidates(candidates);
+    // `createCustomer` is staff's explicit choice: it wins over an e-mail match (another person on a
+    // shared address, AUT-3779) and over candidates.
+    if (!dto.createCustomer) {
+      const { exact, candidates } = await findCustomerMatch(
+        tx,
+        tenantId,
+        request,
+      );
+      if (exact) {
+        return exact.id;
+      }
+      if (candidates.length > 0) {
+        throw customerCandidates(candidates);
+      }
     }
     const { first, last } = splitName(request.customer_name);
     const company = dto.newCustomerCompany === true;
