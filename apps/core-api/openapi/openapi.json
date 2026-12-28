@@ -18813,6 +18813,75 @@
         ]
       }
     },
+    "/api/workshop/board/reassign": {
+      "get": {
+        "operationId": "WorkshopController_getReassignPreview",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Board day (YYYY-MM-DD), default today",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mechanicId",
+            "required": true,
+            "in": "query",
+            "description": "Absent mechanic (employee) ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignBoardPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopController_reassignBoard",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignBoardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignBoardResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders": {
       "post": {
         "operationId": "WorkshopController_create",
@@ -82467,6 +82536,153 @@
         },
         "required": [
           "orderId"
+        ]
+      },
+      "ReassignPreviewOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "hours": {
+            "type": "number",
+            "description": "Open hours that move with the order"
+          },
+          "runningTime": {
+            "type": "boolean",
+            "description": "Labor time is running; moving the order ends it"
+          },
+          "suggestedMechanicId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "plate",
+          "scheduledStartAt",
+          "hours",
+          "runningTime",
+          "suggestedMechanicId"
+        ]
+      },
+      "ReassignPreviewCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "present": {
+            "type": "boolean",
+            "description": "Present on the board day"
+          },
+          "freeHours": {
+            "type": "number",
+            "nullable": true,
+            "description": "Free hours on the board day"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "present",
+          "freeHours"
+        ]
+      },
+      "ReassignBoardPreviewDto": {
+        "type": "object",
+        "properties": {
+          "mechanicName": {
+            "type": "string"
+          },
+          "leaveUntil": {
+            "type": "string",
+            "description": "Last day of the booked absence (YYYY-MM-DD)"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignPreviewOrderDto"
+            }
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignPreviewCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "mechanicName",
+          "leaveUntil",
+          "orders",
+          "candidates"
+        ]
+      },
+      "ReassignBoardMoveDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "expectedMechanicId": {
+            "type": "string",
+            "description": "Mechanic the caller saw on the order; if it has another one now, nothing is saved"
+          },
+          "mechanicId": {
+            "type": "string",
+            "description": "Mechanic who takes the order over"
+          },
+          "endRunningTime": {
+            "type": "boolean",
+            "description": "Confirms that open labor time on the order ends"
+          }
+        },
+        "required": [
+          "orderId",
+          "expectedMechanicId",
+          "mechanicId"
+        ]
+      },
+      "ReassignBoardDto": {
+        "type": "object",
+        "properties": {
+          "moves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignBoardMoveDto"
+            }
+          }
+        },
+        "required": [
+          "moves"
+        ]
+      },
+      "ReassignBoardResponseDto": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "moved"
         ]
       },
       "WorkshopOrderPurpose": {

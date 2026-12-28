@@ -281,6 +281,13 @@
     ],
     "note": "AUT-2065: staff scheduling onto a bay that another order occupies in that window."
   },
+  "WORKSHOP_BOARD_MECHANIC_NOT_ABSENT": {
+    "en": "This mechanic has no booked absence on this day.",
+    "de": "Für diesen Tag ist keine Abwesenheit gebucht.",
+    "public": true,
+    "params": [],
+    "note": "AUT-3753: the bulk reassignment is only offered for an absent mechanic."
+  },
   "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
     "en": "{{orderNumber}} has since been assigned to {{assignee}}.",
     "de": "{{orderNumber}} wurde inzwischen {{assignee}} zugewiesen.",

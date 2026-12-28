@@ -6091,6 +6091,22 @@ export interface paths {
         patch: operations["WorkshopController_assignBoard"];
         trace?: never;
     };
+    "/api/workshop/board/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getReassignPreview"];
+        put?: never;
+        post: operations["WorkshopController_reassignBoard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders": {
         parameters: {
             query?: never;
@@ -26405,6 +26421,48 @@ export interface components {
             expectedMechanicId?: string | null;
             /** @description Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
             expectedBayId?: string | null;
+        };
+        ReassignPreviewOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            plate: string | null;
+            /** Format: date-time */
+            scheduledStartAt: string | null;
+            /** @description Open hours that move with the order */
+            hours: number;
+            /** @description Labor time is running; moving the order ends it */
+            runningTime: boolean;
+            suggestedMechanicId: string | null;
+        };
+        ReassignPreviewCandidateDto: {
+            id: string;
+            name: string;
+            /** @description Present on the board day */
+            present: boolean;
+            /** @description Free hours on the board day */
+            freeHours: number | null;
+        };
+        ReassignBoardPreviewDto: {
+            mechanicName: string;
+            /** @description Last day of the booked absence (YYYY-MM-DD) */
+            leaveUntil: string;
+            orders: components["schemas"]["ReassignPreviewOrderDto"][];
+            candidates: components["schemas"]["ReassignPreviewCandidateDto"][];
+        };
+        ReassignBoardMoveDto: {
+            orderId: string;
+            /** @description Mechanic the caller saw on the order; if it has another one now, nothing is saved */
+            expectedMechanicId: string;
+            /** @description Mechanic who takes the order over */
+            mechanicId: string;
+            /** @description Confirms that open labor time on the order ends */
+            endRunningTime?: boolean;
+        };
+        ReassignBoardDto: {
+            moves: components["schemas"]["ReassignBoardMoveDto"][];
+        };
+        ReassignBoardResponseDto: {
+            moved: number;
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
@@ -51094,6 +51152,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getReassignPreview: {
+        parameters: {
+            query: {
+                /** @description Board day (YYYY-MM-DD), default today */
+                date?: string;
+                /** @description Absent mechanic (employee) ID */
+                mechanicId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignBoardPreviewDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reassignBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReassignBoardDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignBoardResponseDto"];
+                };
             };
         };
     };

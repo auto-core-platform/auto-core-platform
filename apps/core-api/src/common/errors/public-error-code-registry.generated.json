@@ -8630,6 +8630,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_BOARD_MECHANIC_NOT_ABSENT": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
       "public": true,
       "params": []

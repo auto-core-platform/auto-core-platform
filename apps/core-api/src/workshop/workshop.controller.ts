@@ -19,12 +19,17 @@ import {
   BoardActiveQueryDto,
   BoardActiveResponseDto,
   RegisterIntakeDto,
+  ReassignBoardDto,
+  ReassignBoardPreviewDto,
+  ReassignBoardQueryDto,
+  ReassignBoardResponseDto,
   WorkshopResourcesResponseDto,
   WorkshopSearchResponseDto,
 } from './dto/index.js';
 import { VehicleListItemDto } from '../vehicle/dto/vehicle-response.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import * as board from './workshop-board.service.js';
+import * as reassign from './workshop-board-reassign.service.js';
 import * as intake from './workshop-intake.service.js';
 
 @ApiTags('Workshop')
@@ -36,6 +41,7 @@ export class WorkshopController {
   constructor(
     private readonly boardService: board.WorkshopBoardService,
     private readonly intakeService: intake.WorkshopIntakeService,
+    private readonly reassignService: reassign.WorkshopBoardReassignService,
   ) {
     this.logAction('initialized');
   }
@@ -81,5 +87,19 @@ export class WorkshopController {
   assignBoard(@Body() dto: AssignBoardDto) {
     this.logAction('assignBoard');
     return this.boardService.assignBoard(dto);
+  }
+
+  @Get('board/reassign')
+  @ApiOkResponse({ type: ReassignBoardPreviewDto })
+  getReassignPreview(@Query() query: ReassignBoardQueryDto) {
+    this.logAction('getReassignPreview');
+    return this.reassignService.preview(query.mechanicId, query.date);
+  }
+
+  @Post('board/reassign')
+  @ApiCreatedResponse({ type: ReassignBoardResponseDto })
+  reassignBoard(@Body() dto: ReassignBoardDto) {
+    this.logAction('reassignBoard');
+    return this.reassignService.reassign(dto);
   }
 }

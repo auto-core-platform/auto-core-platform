@@ -685,6 +685,7 @@ export const ENTITY_ACTION_IDS = {
   dashboardAddWidget: 'dashboard.addWidget',
   dashboardToggleCards: 'dashboard.toggleCards',
   dashboardResetWidgets: 'dashboard.resetWidgets',
+  workshopBoardReassign: 'workshopBoard.reassign',
   plannerToday: 'planner.today',
   plannerPrevious: 'planner.previous',
   plannerNext: 'planner.next',
