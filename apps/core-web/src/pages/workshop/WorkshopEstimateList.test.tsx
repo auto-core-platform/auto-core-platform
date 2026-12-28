@@ -122,6 +122,11 @@ function mockList(rows: WorkshopEstimateListRow[], overrides: Record<string, unk
   } as unknown as ReturnType<typeof estimateApi.useWorkshopEstimateList>)
 }
 
+/** The "Kunde" cells of the table; jsdom ignores the CSS that hides the list-only phone column. */
+function customerCells() {
+  return [...document.querySelectorAll<HTMLElement>('td[data-column-id="customer_name"]')]
+}
+
 function LocationProbe() {
   const location = useLocation()
   return <div data-testid="location">{`${location.pathname}${location.hash}`}</div>
@@ -449,7 +454,7 @@ describe('WorkshopEstimateList', () => {
       mockList([row({ customer_phone: '+43 660 1234567', phone_consent_allowed: true })])
       renderList()
 
-      expect(screen.getByRole('link', { name: '+43 660 1234567' })).toHaveAttribute('href', 'tel:+43 660 1234567')
+      expect(within(customerCells()[0]!).getByRole('link', { name: '+43 660 1234567' })).toHaveAttribute('href', 'tel:+43 660 1234567')
       expect(screen.getByTestId('customer-name-link')).toHaveAttribute('href', '/customers/cust-1')
     })
 
@@ -464,7 +469,7 @@ describe('WorkshopEstimateList', () => {
       renderList()
 
       expect(screen.queryByRole('link', { name: '+43 660 1234567' })).toBeNull()
-      expect(screen.getByTestId('customer-no-call-badge')).toBeInTheDocument()
+      expect(within(customerCells()[0]!).getByTestId('customer-no-call-badge')).toBeInTheDocument()
     })
 
     it('WHEN the customer is not blocked (unknown) THEN the phone shows without a do-not-call badge (AUT-2534)', () => {
@@ -474,7 +479,7 @@ describe('WorkshopEstimateList', () => {
       ])
       renderList()
 
-      expect(screen.getByText('+43 660 1234567')).toBeInTheDocument()
+      expect(within(customerCells()[0]!).getByText('+43 660 1234567')).toBeInTheDocument()
       expect(screen.queryAllByTestId('customer-no-call-badge')).toHaveLength(0)
     })
 
@@ -486,7 +491,8 @@ describe('WorkshopEstimateList', () => {
       ])
       renderList()
 
-      expect(screen.getAllByTestId('customer-no-call-badge')).toHaveLength(1)
+      const badges = customerCells().map((cell) => within(cell).queryAllByTestId('customer-no-call-badge').length)
+      expect(badges).toEqual([1, 0, 0])
     })
 
     it('WHEN the list holds a draft THEN it shows no follow-up "Stand" and no "Nachfassen" (AUT-2534)', () => {
@@ -534,7 +540,7 @@ describe('WorkshopEstimateList', () => {
       expect(numbers).toEqual(['KV-SOON', 'KV-LATE'])
     })
 
-    it('WHEN nobody has followed up THEN the row is "Offen"; with an entry it shows result, who, when and note', () => {
+    it('WHEN nobody has followed up THEN the row is "Offen"; an entry is one line that opens who and note on tap', () => {
       mockList([
         row({ version_id: 'a', estimate_number: 'KV-A' }),
         row({
@@ -555,9 +561,51 @@ describe('WorkshopEstimateList', () => {
       renderList()
 
       expect(screen.getByText(deVehicles.followUp.stand.OPEN)).toBeInTheDocument()
+      expect(screen.queryByText('Mailbox besprochen')).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: `${deVehicles.followUp.outcomes.NO_ANSWER} · 09.12.` }))
+
       expect(screen.getByText(deVehicles.followUp.stand.IN_PROGRESS)).toBeInTheDocument()
       expect(screen.getByText(/Max Muster/)).toBeInTheDocument()
       expect(screen.getByText('Mailbox besprochen')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Work order' })).toBeNull()
+    })
+
+    it('WHEN the list renders THEN number, customer, status, total and follow-up come first (AUT-3900)', () => {
+      mockList([row({})])
+      renderList()
+
+      const ids = [...document.querySelectorAll('tr[data-table-row="true"] td[data-column-id]')].map((td) =>
+        td.getAttribute('data-column-id'),
+      )
+      expect(ids.filter((id) => id !== 'customer_phone').slice(0, 5)).toEqual([
+        'estimate_number',
+        'customer_name',
+        'status',
+        'total_gross',
+        'followUp',
+      ])
+    })
+
+    it('WHEN the user has hidden the "Telefon" column THEN the customer cell shows no phone (AUT-3900)', () => {
+      mockList([row({ customer_phone: '+43 660 1234567', phone_consent_allowed: true })])
+      renderList('/workshop/estimates?cols=customer_phone')
+
+      expect(screen.queryByText('+43 660 1234567')).toBeNull()
+      expect(screen.queryByRole('link', { name: '+43 660 1234567' })).toBeNull()
+    })
+
+    it('WHEN the list opens on a phone THEN the phone shows once, as its own card field (AUT-3900)', () => {
+      const originalWidth = window.innerWidth
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+      try {
+        mockList([row({ customer_phone: '+43 660 1234567', phone_consent_allowed: true })])
+        renderList()
+
+        expect(screen.getAllByRole('link', { name: '+43 660 1234567' })).toHaveLength(1)
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth })
+      }
     })
 
     it('WHEN "Nachfassen" is clicked THEN the follow-up dialog opens for the estimate without opening the order', () => {

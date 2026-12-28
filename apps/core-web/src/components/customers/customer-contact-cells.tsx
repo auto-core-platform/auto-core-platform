@@ -2,17 +2,18 @@ import { Mail, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 
 const LINK_CLASS =
   'inline-flex min-h-11 items-center gap-1.5 text-primary underline-offset-4 hover:underline md:min-h-0'
 
 /** Customer name as a real link to the customer (new tab with Ctrl+click); plain text without an id. */
-export function CustomerNameLink({ customerId, name }: { customerId: string | null; name: string }) {
+export function CustomerNameLink({ customerId, name, className }: { customerId: string | null; name: string; className?: string }) {
   if (!customerId) return <span>{name}</span>
   return (
     <Link
       to={`/customers/${customerId}`}
-      className={LINK_CLASS}
+      className={cn(LINK_CLASS, className)}
       data-testid="customer-name-link"
       onClick={(event) => event.stopPropagation()}
     >

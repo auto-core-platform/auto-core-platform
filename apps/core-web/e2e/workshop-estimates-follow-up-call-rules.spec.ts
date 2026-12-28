@@ -154,9 +154,9 @@ test.describe('Kostenvoranschläge: Nachfass-Anruf-Regeln (AUT-2539)', () => {
       await open(page, width)
 
       // Rows 1-3 are "unknown" (not requested, expired, allowed): no badge. Only row 4 is blocked.
-      await expect(page.getByTestId('customer-no-call-badge')).toHaveCount(1)
+      await expect(page.getByTestId('customer-no-call-badge').filter({ visible: true })).toHaveCount(1)
       await expect(
-        rowLocator(page, width).filter({ hasText: 'KV-2026-0204' }).getByTestId('customer-no-call-badge'),
+        rowLocator(page, width).filter({ hasText: 'KV-2026-0204' }).getByTestId('customer-no-call-badge').filter({ visible: true }),
       ).toBeVisible()
       for (const n of [1, 2, 3]) {
         await expect(

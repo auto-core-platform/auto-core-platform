@@ -134,7 +134,7 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
         await expect(callable.getByTestId('estimate-expiry')).toHaveAttribute('data-urgent', 'true')
 
         const noConsent = rowLocator(page, width).filter({ hasText: 'KV-2026-0102' })
-        await expect(noConsent.getByTestId('customer-no-call-badge')).toBeVisible()
+        await expect(noConsent.getByTestId('customer-no-call-badge').filter({ visible: true })).toHaveCount(1)
         await expect(noConsent.getByRole('link', { name: '+43 660 2222222' })).toHaveCount(0)
         await expect(noConsent.getByTestId('estimate-expiry')).toHaveAttribute('data-urgent', 'false')
 
@@ -154,12 +154,17 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
         await expect(page).toHaveURL(new RegExp(`${PATH}$`))
 
         const row = rowLocator(page, width).filter({ hasText: 'KV-2026-0101' })
-        await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
-        await expect(row.getByText('Mailbox, morgen erneut')).toBeVisible()
-        await expect(row.getByText(/Eva Berger/)).toBeVisible()
+        const summary = row.getByRole('button', { name: `${followUp.outcomes.NO_ANSWER} · 10.12.` })
+        await summary.click()
+        const details = page.getByRole('dialog')
+        await expect(details.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+        await expect(details.getByText('Mailbox, morgen erneut')).toBeVisible()
+        await expect(details.getByText(/Eva Berger/)).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(details).toHaveCount(0)
 
         await page.reload()
-        await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+        await expect(summary).toBeVisible()
         if (width < 768) await expectNoPageScroll(page)
         await attach(testInfo, `estimates-follow-up-in-progress-de-${width}`, page)
         expect(errors).toEqual([])
@@ -189,6 +194,69 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
       await expect(action(1)).toHaveCount(0)
       if (width < 768) await expectNoPageScroll(page)
       await attach(testInfo, `estimates-draft-no-follow-up-de-${width}`, page)
+    })
+  }
+})
+
+test.describe('Kostenvoranschläge: Liste auf Tablet, Desktop und Telefon (AUT-3900)', () => {
+  const entry: Entry = {
+    id: 'fu-layout',
+    outcome: 'APPOINTMENT_BOOKED',
+    status: 'DONE',
+    note: 'Kommt am Vormittag',
+    follow_up_on: null,
+    actor_name: 'Eva Berger',
+    created_at: '2026-12-20T09:00:00.000Z',
+    is_current: true,
+  }
+  const rows = () => [
+    ...baseRows(),
+    estimate(4, { customer_name: 'Autohaus Oberösterreich Nutzfahrzeuge GmbH', follow_up: entry, follow_up_call_block_reason: 'WINDOW_PASSED' }),
+    estimate(5, { status: 'DRAFT', sent_at: null, valid_until: null, draft_line_count: 0, total_gross: null }),
+  ]
+
+  /** Height of every visible control inside the list rows. */
+  const rowTargets = (page: Page) =>
+    page.locator('[data-table-row="true"]').locator('a:visible, button:visible').evaluateAll((elements) =>
+      elements.map((element) => ({
+        name: element.getAttribute('aria-label') ?? element.textContent ?? '',
+        height: element.getBoundingClientRect().height,
+      })),
+    )
+
+  for (const viewport of [
+    { width: 768, height: 1024, touch: true },
+    { width: 1440, height: 900, touch: false },
+    { width: 390, height: 844, touch: true },
+  ]) {
+    test.describe(`${viewport.width}px`, () => {
+      test.use({ viewport: { width: viewport.width, height: viewport.height }, hasTouch: viewport.touch })
+      test(`shows the main columns without swiping, with 44px targets (${viewport.width}px)`, async ({ page }, testInfo) => {
+        await mockEstimates(page, { rows: rows() })
+        const errors = collectBrowserErrors(page)
+        await new AutoCorePage(page, deWorkshop.estimateList.title).navigate(PATH)
+        const list = rowLocator(page, viewport.width)
+        await expect(list).toHaveCount(5)
+
+        for (const target of await rowTargets(page)) expect(target.height, target.name).toBeGreaterThanOrEqual(44)
+        await expectNoPageScroll(page)
+
+        if (viewport.width >= 768) {
+          const scroller = (await page.locator('table').locator('..').boundingBox())!
+          for (const column of ['estimate_number', 'customer_name', 'status', 'total_gross']) {
+            const box = (await list.first().locator(`td[data-column-id="${column}"]`).boundingBox())!
+            expect(box.x + box.width, `${column} right edge`).toBeLessThanOrEqual(scroller.x + scroller.width + 1)
+          }
+          for (const row of await list.all()) expect((await row.boundingBox())!.height).toBeLessThan(90)
+        }
+
+        await attach(testInfo, `estimates-list-columns-de-${viewport.width}`, page)
+        await page.getByRole('button', { name: deWorkshop.estimateList.newEstimate }).click()
+        const requested = page.getByText(deWorkshop.estimateQuote.requestedByCustomer)
+        await expect(requested).toBeVisible()
+        expect((await requested.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        expect(errors).toEqual([])
+      })
     })
   }
 })
