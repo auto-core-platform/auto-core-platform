@@ -19,6 +19,15 @@ vi.mock('@/api/workshop-estimates', async () => {
   return { ...actual, useWorkshopOrderEstimate: vi.fn() }
 })
 
+const findings = vi.hoisted(() => ({ data: [] as Array<{ status: string }>, isLoading: false }))
+vi.mock('@/components/workshop/MechanicFindingAdvisorPanel', () => ({
+  useOrderMechanicFindings: vi.fn((orderId: string | null) => (orderId ? findings : { data: undefined, isLoading: false })),
+}))
+const supplyState = vi.hoisted(() => ({ missingLineIds: null as ReadonlySet<string> | null }))
+vi.mock('@/features/part-supply/part-supply-context', () => ({
+  usePartSupplyState: () => ({ lines: new Map(), missingLineIds: supplyState.missingLineIds }),
+}))
+
 const checkInMock = vi.mocked(checkInApi.useWorkshopCheckIn)
 const estimateMock = vi.mocked(estimateApi.useWorkshopOrderEstimate)
 const CHECK_IN = '/workshop/orders/o1/check-in'
@@ -39,6 +48,9 @@ beforeEach(() => {
   authRole.role = 'SALES'
   setCheckIn({ isSuccess: true, data: { status: 'COMPLETED' } })
   setEstimate(null)
+  findings.data = []
+  findings.isLoading = false
+  supplyState.missingLineIds = null
 })
 afterEach(cleanup)
 
@@ -72,10 +84,36 @@ describe('OrderNextStep (AUT-2720)', () => {
     expect(screen.getByRole('link', { name: 'KVA öffnen' })).toBeInTheDocument()
   })
 
-  it('shows open parts without an action', () => {
-    renderLine(order('IN_PROGRESS', [{ status: 'IN_PROGRESS', lineItems: [{ type: 'PART', partExecutionStatus: 'REQUESTED' }] }]))
-    expect(screen.getByTestId('order-next-step')).toHaveTextContent('Wartet auf 1 Teil')
+  const withPart = () =>
+    order('IN_PROGRESS', [{ status: 'IN_PROGRESS', lineItems: [{ id: 'l1', type: 'PART', partExecutionStatus: 'PENDING_PICK' }] }])
+
+  it.each([
+    ['missing', ['l1'], 'Wartet auf 1 Teil'],
+    ['on the shelf', [], '1 Teil kommissionieren'],
+    ['of unknown supply', null, '1 Teil offen'],
+  ])('shows a part that is %s without an action', (_name, missing, text) => {
+    supplyState.missingLineIds = missing && new Set(missing)
+    renderLine(withPart())
+    expect(screen.getByTestId('order-next-step')).toHaveTextContent(text)
     expect(screen.queryByTestId('next-step-action')).toBeNull()
+  })
+
+  it('shows the task that waits for the customer, with since when', () => {
+    const since = new Date(Date.now() - 2 * 3_600_000).toISOString()
+    renderLine(order('IN_PROGRESS', [{ status: 'WAITING_CUSTOMER', status_changed_at: since }]))
+    expect(screen.getByTestId('order-next-step')).toHaveTextContent('Wartet auf Kunde, seit 2 Std.')
+  })
+
+  it('shows an unanswered finding, not the answered ones', () => {
+    findings.data = [{ status: 'PENDING' }, { status: 'EXECUTED' }]
+    renderLine(order('IN_PROGRESS', [{ status: 'IN_PROGRESS' }]))
+    expect(screen.getByTestId('order-next-step')).toHaveTextContent('1 Befund offen')
+  })
+
+  it('renders nothing while the findings load', () => {
+    findings.isLoading = true
+    renderLine(order('IN_PROGRESS', [{ status: 'IN_PROGRESS' }]))
+    expect(screen.queryByTestId('order-next-step')).toBeNull()
   })
 
   it('jumps to billing: scrolls to the footer and focuses its primary action', () => {

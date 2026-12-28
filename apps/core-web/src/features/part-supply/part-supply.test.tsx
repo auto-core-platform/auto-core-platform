@@ -20,6 +20,7 @@ registerGermanUiForTests()
 const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authRole.role) }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
+vi.mock('@/components/workshop/MechanicFindingAdvisorPanel', () => ({ useOrderMechanicFindings: () => ({ data: [], isLoading: false }) }))
 vi.mock('@/api/workshop-check-in', () => ({ useWorkshopCheckIn: () => ({ isSuccess: true, data: { status: 'COMPLETED' } }) }))
 vi.mock('@/api/workshop-estimates', async () => ({
   ...(await vi.importActual<typeof import('@/api/workshop-estimates')>('@/api/workshop-estimates')),
@@ -27,7 +28,8 @@ vi.mock('@/api/workshop-estimates', async () => ({
 }))
 
 const fetchMock = vi.mocked(fetchWithAuth)
-const answer = (lines: PartSupplyLine[]) => fetchMock.mockImplementation(async () => new Response(JSON.stringify({ lines })))
+const answer = (lines: PartSupplyLine[], missingLineIds = ['line-1']) =>
+  fetchMock.mockImplementation(async () => new Response(JSON.stringify({ lines, missingLineIds })))
 
 const purchase = (over: Partial<PartSupplyOrder> = {}): PartSupplyOrder => ({
   purchaseOrderId: 'po-1',
@@ -150,7 +152,13 @@ describe('part supply on an order (AUT-3297)', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/sales-orders/o1/part-supply'))
     expect(screen.queryByTestId('line-supply')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(header().textContent).toBe('Wartet auf 1 Teil')
+    expect(header().textContent).toBe('1 Teil offen')
+  })
+
+  it('says to pick the part that lies on the shelf', async () => {
+    answer([], [])
+    renderSupply()
+    await waitFor(() => expect(header().textContent).toBe('1 Teil kommissionieren'))
   })
 
   it('says that the days did not load and loads them again', async () => {
@@ -158,6 +166,7 @@ describe('part supply on an order (AUT-3297)', () => {
     renderSupply()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Liefertermine nicht geladen.')
+    expect(header().textContent).toBe('1 Teil offen')
     answer([supply([purchase()])])
     fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
 
@@ -186,17 +195,15 @@ describe('supplyHeadline', () => {
   const lines = (...entries: PartSupplyLine[]) => new Map(entries.map((entry) => [entry.lineId, markAfterPromised(entry, null)]))
   const later = supply([purchase({ expectedDate: '2026-12-29' })], [], 'line-2')
 
+  const missing = (...ids: string[]) => new Set(ids)
+
   it('takes the last day of all ordered parts', () => {
-    expect(supplyHeadline([task('REQUESTED', 'REQUESTED')], lines(supply([purchase()]), later))?.date).toBe('2026-12-29')
+    expect(supplyHeadline(missing('line-1', 'line-2'), lines(supply([purchase()]), later))?.date).toBe('2026-12-29')
   })
 
-  it('has no day while a requested part is not ordered, but ignores a part that only waits to be picked', () => {
-    expect(supplyHeadline([task('REQUESTED', 'REQUESTED')], lines(supply([purchase()])))?.date).toBeNull()
-    expect(supplyHeadline([task('REQUESTED', 'PENDING_PICK')], lines(supply([purchase()])))?.date).toBe('2026-12-24')
-  })
-
-  it('counts only the open part lines of unfinished tasks', () => {
-    expect(supplyHeadline([{ ...task('REQUESTED'), status: 'DONE' }], lines(supply([purchase()])))).toBeNull()
-    expect(supplyHeadline([task('ISSUED')], lines(supply([purchase()])))).toBeNull()
+  it('has no day while a missing part is not ordered, and ignores parts that are not missing', () => {
+    expect(supplyHeadline(missing('line-1', 'line-2'), lines(supply([purchase()])))?.date).toBeNull()
+    expect(supplyHeadline(missing('line-1'), lines(supply([purchase()]), later))?.date).toBe('2026-12-24')
+    expect(supplyHeadline(missing(), lines(supply([purchase()])))).toBeNull()
   })
 })

@@ -25460,6 +25460,8 @@ export interface components {
         PartSupplyDto: {
             /** @description Only lines with something on the way. */
             lines: components["schemas"]["PartSupplyLineDto"][];
+            /** @description Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders. */
+            missingLineIds: string[];
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -26790,7 +26792,7 @@ export interface components {
         };
         WorkshopOrderBlockerDto: {
             /** @enum {string} */
-            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START" | "CAR_WITH_CUSTOMER" | "CALL_CUSTOMER";
+            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "PARTS_TO_PICK" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START" | "CAR_WITH_CUSTOMER" | "CALL_CUSTOMER";
             /** @description Null while the appointment is still ahead. */
             since: string | null;
             count?: number;
@@ -26963,6 +26965,11 @@ export interface components {
             lineItemsVersion: number;
             /** @enum {string} */
             status: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
+            /**
+             * Format: date-time
+             * @description When the task got its current status.
+             */
+            status_changed_at?: string;
             mechanic_notes?: string | null;
             mechanicNotes?: string | null;
             done: boolean;

@@ -79533,10 +79533,18 @@
             "items": {
               "$ref": "#/components/schemas/PartSupplyLineDto"
             }
+          },
+          "missingLineIds": {
+            "description": "Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "lines"
+          "lines",
+          "missingLineIds"
         ]
       },
       "PublicEstimateDecision": {
@@ -83723,6 +83731,7 @@
               "WAITING_PARTS",
               "WAITING_CUSTOMER",
               "PARTS_MISSING",
+              "PARTS_TO_PICK",
               "READY_FOR_BILLING",
               "PICKUP_OVERDUE",
               "NO_MECHANIC",
@@ -84278,6 +84287,11 @@
               "PAUSED",
               "DONE"
             ]
+          },
+          "status_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the task got its current status."
           },
           "mechanic_notes": {
             "type": "string",

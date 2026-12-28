@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { parseHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
@@ -14,9 +14,11 @@ export const partSupplyKeys = {
 }
 
 /** Open purchase orders and shipped transfers per line of one order (AUT-3297). */
-export function usePartSupply(kind: PartSupplyKind, orderId: string) {
+export function usePartSupply(kind: PartSupplyKind, orderId: string, revision = '') {
   return useQuery<PartSupply>({
-    queryKey: partSupplyKeys.order(kind, orderId),
+    queryKey: [...partSupplyKeys.order(kind, orderId), revision],
+    // The lines keep their delivery days while a changed order is read again.
+    placeholderData: keepPreviousData,
     // The advisor answers a customer on the phone: a delivery day changed on the purchase order must show.
     refetchOnMount: 'always',
     queryFn: async () => {

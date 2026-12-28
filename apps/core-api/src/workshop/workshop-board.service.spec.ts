@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { WorkshopBoardService } from './workshop-board.service.js';
 
 const OPENING_HOURS = Array.from({ length: 7 }, (_, weekday) => ({
@@ -1154,11 +1155,32 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
       catalog_item_id: string;
       quantity_on_hand: number;
     }> = [],
+    shelf = 10,
   ) {
+    // What `calculatePickAvailability` reads: the PENDING_PICK catalog lines and the free stock in the bin.
     const prisma = {
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopTaskLineItem: {
+        findMany: jest.fn().mockResolvedValue(
+          lines
+            .filter(
+              (line) =>
+                line.item_no === 'KAT-1' &&
+                line.part_execution_status === 'PENDING_PICK',
+            )
+            .map((line) => ({
+              id: line.id,
+              catalog_item_id: 'c1',
+              quantity: new Prisma.Decimal(line.quantity),
+              parts_reservations: [],
+            })),
+        ),
+      },
+      catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
+      storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'o1' }),
         findMany: jest.fn().mockResolvedValue([
           {
             id: 'o1',
@@ -1192,7 +1214,26 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
           },
         ]),
       },
-      inventoryStock: { findMany: jest.fn().mockResolvedValue(stock) },
+      inventoryStock: {
+        findMany: jest
+          .fn()
+          .mockImplementation((args: { where: { location?: object } }) =>
+            Promise.resolve(
+              args.where.location
+                ? shelf
+                  ? [
+                      {
+                        id: 's1',
+                        location_id: 'bin-1',
+                        quantity_on_hand: new Prisma.Decimal(shelf),
+                        quantity_reserved: new Prisma.Decimal(0),
+                      },
+                    ]
+                  : []
+                : stock,
+            ),
+          ),
+      },
       catalogItem: {
         findMany: jest.fn().mockResolvedValue([{ id: 'c1', sku: 'KAT-1' }]),
       },
@@ -1224,12 +1265,27 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
   it('SHORTAGE lists only catalog lines below stock', async () => {
     const order = await run(
       'loc1',
-      [part('a', 'KAT-1'), part('b', 'OEL-5W30')],
+      [part('a', 'KAT-1', 'STAGED'), part('b', 'OEL-5W30')],
       [{ location_id: 'loc1', catalog_item_id: 'c1', quantity_on_hand: 1 }],
     );
     expect(order.partsStatus).toBe('SHORTAGE');
     expect(order.partsAffectedLineItemIds).toEqual(['a']);
   });
+
+  it('a part on the shelf but not in the tote waits for picking (AUT-4742)', async () => {
+    const order = await run('loc1', [part('a', 'KAT-1')]);
+    expect(order.partsStatus).toBe('WAITING');
+    expect(order.partsAffectedLineItemIds).toEqual(['a']);
+  });
+
+  it.each([null, 'loc1'])(
+    'a part the free stock cannot cover is a shortage, tote %s (AUT-4742)',
+    async (tote) => {
+      const order = await run(tote, [part('a', 'KAT-1')], [], 1);
+      expect(order.partsStatus).toBe('SHORTAGE');
+      expect(order.partsAffectedLineItemIds).toEqual(['a']);
+    },
+  );
 
   it('a free line without catalog article is no shortage', async () => {
     const order = await run('loc1', [part('b', 'OEL-5W30')]);
