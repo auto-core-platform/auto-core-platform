@@ -111,7 +111,8 @@ describe('DownPaymentsService.create (AUT-3338)', () => {
 });
 
 describe('DownPaymentsService.create rounding (AUT-4724)', () => {
-  it('asks exactly 2,669.94 for 100 % of the reported order', async () => {
+  /** A service over the reported order; the invoice insert stops the run once the amount is known. */
+  function reportedOrder() {
     const items = [
       '135.88',
       '200.11',
@@ -173,6 +174,12 @@ describe('DownPaymentsService.create rounding (AUT-4724)', () => {
       {} as never,
     );
 
+    return { service, invoiceCreate };
+  }
+
+  it('asks exactly 2,669.94 for 100 % of the reported order', async () => {
+    const { service, invoiceCreate } = reportedOrder();
+
     await expect(
       service.create({ salesOrderId: 'so-1', percent: 100 }),
     ).rejects.toThrow('stop after the amount');
@@ -181,5 +188,16 @@ describe('DownPaymentsService.create rounding (AUT-4724)', () => {
       { data: { total_gross: Prisma.Decimal } },
     ];
     expect(data.total_gross.toFixed(2)).toBe('2669.94');
+  });
+
+  it('refuses one cent more than the invoice of the reported order', async () => {
+    const { service, invoiceCreate } = reportedOrder();
+
+    await expect(
+      service.create({ salesOrderId: 'so-1', amount: 2669.95 }),
+    ).rejects.toMatchObject({
+      response: { code: 'DOWN_PAYMENT_EXCEEDS_TOTAL' },
+    });
+    expect(invoiceCreate).not.toHaveBeenCalled();
   });
 });

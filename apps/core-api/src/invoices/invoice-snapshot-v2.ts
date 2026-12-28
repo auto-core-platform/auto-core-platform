@@ -804,9 +804,15 @@ function buildOrderingCustomerSnapshot(customer: Customer | null | undefined): {
  * Larger amounts are a real difference and stay.
  */
 function withoutLeftoverCents(
+  invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
   lines: readonly InvoiceBilledLineInput[],
-  netByLine: ReadonlyMap<string, Prisma.Decimal>,
+  netByLine: Map<string, Prisma.Decimal>,
 ): Map<string, Prisma.Decimal> {
+  const settles =
+    invoice.tax_mode !== InvoiceTaxMode.MARGIN_SCHEME &&
+    lines.some((line) => line.discountExempt) &&
+    invoice.total_gross.isZero();
+  if (!settles) return netByLine;
   const settled = new Map(netByLine);
   const netOf = (line: InvoiceBilledLineInput) =>
     toMoney(netByLine.get(line.id) ?? 0);
@@ -1004,10 +1010,7 @@ export function buildInvoiceSnapshotV2(
     invoice.global_discount_type,
     invoice.global_discount_value,
   );
-  const netByLine =
-    !isMarginScheme && deductions.size > 0 && invoice.total_gross.isZero()
-      ? withoutLeftoverCents(discountable, allocated)
-      : allocated;
+  const netByLine = withoutLeftoverCents(invoice, discountable, allocated);
 
   const snapshotItems: InvoiceSnapshotV2Item[] = lineAllocations.map(
     (line, index) => {
