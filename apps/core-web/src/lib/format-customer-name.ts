@@ -41,3 +41,9 @@ export function formatCustomerNameWithContact(customer: CustomerNameParts | null
   const name = formatCustomerName(customer)
   return contact ? `${name} (${contact})` : name
 }
+
+/** Like `customerContactName`, but null for private customers, so a company without a contact person ('') can be named. */
+export function companyContactPerson(customer: CustomerNameParts | null | undefined): string | null {
+  if (!customer || customer.type !== 'COMPANY' || !companyOf(customer)) return null
+  return customerContactName(customer)
+}

@@ -19,8 +19,11 @@ export function openNoticeVehicleFilter(query: {
   make?: Prisma.VehicleWhereInput;
   search?: string;
   ownership?: 'CUSTOMER' | 'STOCK';
+  /** Unresolved cases leave retired vehicles out (AUT-3642); the history keeps them. */
+  activeOnly?: boolean;
 }): { vehicle?: Prisma.VehicleWhereInput } {
   const and: Prisma.VehicleWhereInput[] = [];
+  if (query.activeOnly) and.push({ decommissioned_at: null });
   if (query.make) and.push(query.make);
   if (query.ownership) {
     and.push({

@@ -9,7 +9,7 @@ import {
   type BoardOrder,
   useAssignBoard,
 } from '@/api/workshop'
-import { toastSuccessWithUndo } from '@/lib/toast-actions'
+import { toastSuccessWithUndo, toastWarningWithUndo } from '@/lib/toast-actions'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
@@ -159,6 +159,15 @@ export function useWorkshopBoardAssignment(
     [mechanicNameById],
   )
 
+  /** "Rückgängig" for the absence warning, under the same limits as the move toast. */
+  const buildWarningUndo = React.useCallback(
+    (previous: BoardOrder | undefined, payload: AssignBoardPayload, undoable: boolean) =>
+      undoable && previous && !payload.handover
+        ? { label: t('board.undoMove'), onClick: () => undoMove(previous, payload) }
+        : undefined,
+    [t, undoMove],
+  )
+
   const execute = React.useCallback(
     (
       orderId: string,
@@ -178,12 +187,12 @@ export function useWorkshopBoardAssignment(
       )
       mutateAsync(payload)
         .then((updated) => {
-          const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence)
+          const previous = orders.find((candidate) => candidate.id === orderId)
+          const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence, previous)
           if (absentMessage) {
-            toast.warning(absentMessage)
+            toastWarningWithUndo(absentMessage, buildWarningUndo(previous, payload, undoable))
             return
           }
-          const previous = orders.find((candidate) => candidate.id === orderId)
           const movedMessage = undoable && previous
             ? getBoardMovedMessage(t, previous, target, payload, clearKind, viewMode) ?? (payload.handover ? null : successMessage)
             : null
@@ -218,7 +227,7 @@ export function useWorkshopBoardAssignment(
           })
         })
     },
-    [buildHandoverRequest, mutateAsync, orders, presenceByMechanicId, t, undoMove, viewMode],
+    [buildHandoverRequest, buildWarningUndo, mutateAsync, orders, presenceByMechanicId, t, undoMove, viewMode],
   )
   React.useEffect(() => {
     executeRef.current = execute

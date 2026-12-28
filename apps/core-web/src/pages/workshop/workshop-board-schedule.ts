@@ -15,24 +15,6 @@ function toMillis(value: string | null | undefined): number | null {
   return Number.isNaN(millis) ? null : millis
 }
 
-/** Ascending, missing values last. */
-function compareMillis(a: number | null, b: number | null): number {
-  return (a ?? Number.MAX_SAFE_INTEGER) - (b ?? Number.MAX_SAFE_INTEGER)
-}
-
-/** Orders by planned start ascending; unplanned orders follow, by promised pickup, otherwise in their original order. */
-export function sortOrdersByScheduledStart<T extends Pick<BoardOrder, 'scheduledStartAt' | 'pickupPromisedAt'>>(
-  orders: T[],
-): T[] {
-  return orders
-    .map((order, index) => {
-      const start = toMillis(order.scheduledStartAt)
-      return { order, index, start, promised: start === null ? toMillis(order.pickupPromisedAt) : null }
-    })
-    .sort((a, b) => compareMillis(a.start, b.start) || compareMillis(a.promised, b.promised) || a.index - b.index)
-    .map((entry) => entry.order)
-}
-
 /** Finished or invoiced: the work is over, so the plan no longer matters. */
 export function isFinishedBoardOrder(status: BoardOrder['status']): boolean {
   return status === 'COMPLETED' || status === 'INVOICED'

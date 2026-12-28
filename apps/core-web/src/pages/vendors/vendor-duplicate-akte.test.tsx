@@ -74,7 +74,7 @@ describe('Vendor page duplicate hint (AUT-3707)', () => {
     mockApi([candidate(['iban'])])
     renderCard(<VendorBankCard vendor={{ ...vendor, iban: 'AT61************3201' }} canEdit={false} />)
 
-    await screen.findByText(deFinance.vendors.detail.bank.historyEmpty)
+    await screen.findByText(deFinance.vendors.detail.bank.readOnlyHint)
     expect(probes).toHaveLength(0)
   })
 })

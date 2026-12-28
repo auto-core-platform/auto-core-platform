@@ -102,6 +102,8 @@ test.describe('Vehicles on a phone (AUT-2492)', () => {
     await expect(page.getByRole('button', { name: deVehicles.detail.editVehicle })).toBeVisible()
     await expect(page.getByRole('button', { name: deVehicles.detail.newEstimate })).toBeVisible()
     await expect(page.getByRole('button', { name: deVehicles.detail.serviceOrder })).toBeVisible()
+    await expect(page.getByRole('button', { name: deVehicles.lifecycle.decommission.action, exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: deVehicles.lifecycle.delete.action, exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: deVehicles.detail.moreActions })).toBeHidden()
     await testInfo.attach('vehicle-detail-actions-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

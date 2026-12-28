@@ -403,7 +403,11 @@ export function buildPickerlDueBuckets(
     ? maxDueIdxInWindow(filter.windowEndDate)
     : null;
   const base: Prisma.VehicleWhereInput[] = [
-    { tenant_id: tenantId, inventory_role: 'CUSTOMER' },
+    {
+      tenant_id: tenantId,
+      inventory_role: 'CUSTOMER',
+      decommissioned_at: null,
+    },
     ...(filter.search ? [filter.search] : []),
   ];
   const windowed: Prisma.VehicleWhereInput[] =

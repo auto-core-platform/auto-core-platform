@@ -18,6 +18,7 @@ import { VendorDetailActions } from './VendorDetailActions'
 import { VendorMoreMenu } from './VendorMoreMenu'
 import { useVendorDeleteFromDetail } from './useVendorDeleteFromDetail'
 import { VendorBankCard } from './VendorBankCard'
+import { VendorHistoryCard } from './VendorHistoryCard'
 import { VendorUnsavedGuard } from './VendorUnsavedGuard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import { VendorCostTypeCard } from './VendorCostTypeCard'
@@ -145,6 +146,7 @@ export default function VendorDetail() {
               vendor={vendor}
               canEdit={canEdit}
             />
+            <VendorHistoryCard vendorId={vendor.id} />
           </div>
 
           <div className='min-w-0 lg:col-span-2'>

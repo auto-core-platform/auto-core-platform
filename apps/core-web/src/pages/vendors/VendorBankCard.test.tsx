@@ -25,7 +25,6 @@ const vendor = {
 }
 
 const VALID_IBAN = 'AT611904300234573201'
-let history: unknown[]
 let putBodies: Array<Record<string, unknown>>
 let putResponse: { status: number; body: unknown }
 
@@ -47,7 +46,6 @@ function renderCard({ stored = null as string | null, canEdit = true } = {}) {
 }
 
 beforeEach(() => {
-  history = []
   putBodies = []
   putResponse = { status: 200, body: vendor }
   vi.mocked(fetchWithAuth).mockImplementation((_input, init) => {
@@ -55,17 +53,15 @@ beforeEach(() => {
       putBodies.push(JSON.parse(String(init.body)))
       return Promise.resolve(json(putResponse.status, putResponse.body))
     }
-    return Promise.resolve(json(200, history))
+    return Promise.resolve(json(200, []))
   })
 })
 
 afterEach(() => vi.clearAllMocks())
 
 describe('VendorBankCard (AUT-1828)', () => {
-  it('shows the empty history and sends IBAN and BIC on save', async () => {
+  it('sends IBAN and BIC on save', async () => {
     renderCard()
-    expect(await screen.findByText(deFinance.vendors.detail.bank.historyEmpty)).toBeInTheDocument()
-
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'AT61 1904 3002 3457 3201' } })
     fireEvent.change(screen.getByLabelText('BIC'), { target: { value: 'BKAUATWW' } })
     fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save }))
@@ -95,24 +91,6 @@ describe('VendorBankCard (AUT-1828)', () => {
 
     expect(await screen.findByText(deErrors.codes.VENDOR_BIC_INVALID)).toBeInTheDocument()
     expect(screen.getByLabelText('BIC')).toHaveAttribute('aria-invalid', 'true')
-  })
-
-  it('lists who changed the IBAN and when, with masked values', async () => {
-    history = [
-      {
-        field: 'iban',
-        oldValue: null,
-        newValue: 'AT61************3201',
-        actorEmail: 'buchhaltung@example.test',
-        occurredAt: '2026-03-02T09:30:00.000Z',
-      },
-    ]
-    renderCard()
-    const list = await screen.findByTestId('vendor-bank-history')
-    expect(list).toHaveTextContent('IBAN geändert am')
-    expect(list).toHaveTextContent('buchhaltung@example.test')
-    expect(list).toHaveTextContent('AT61************3201')
-    expect(list).not.toHaveTextContent(VALID_IBAN)
   })
 })
 

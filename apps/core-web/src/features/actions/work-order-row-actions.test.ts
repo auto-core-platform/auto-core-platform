@@ -172,7 +172,7 @@ describe('work order row actions', () => {
     }
 
     await children[0]?.run?.(row, context)
-    expect(assignMechanic).toHaveBeenCalledWith('order-1', 'mech-1', null)
+    expect(assignMechanic).toHaveBeenCalledWith('order-1', 'mech-1', null, row)
 
     const assignedRow: WorkshopOrderListRow = { ...row, mechanicId: 'mech-1' }
     const assignedChildren =
