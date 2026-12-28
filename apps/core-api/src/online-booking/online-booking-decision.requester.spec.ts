@@ -131,7 +131,7 @@ describe('OnlineBookingDecisionService attach for another person (AUT-3816)', ()
 
     await service.accept('r-1', { attachToOrderId: 'order-1' }, NOW);
 
-    expect(tx.workshopOrder.updateMany).toHaveBeenCalled();
+    expect(attachData(tx).data.notes).toContain('Online-Buchungsanfrage');
   });
 });
 
