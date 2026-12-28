@@ -995,6 +995,7 @@ async function assertCompletionGatesWhenLastTaskDone(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
+    siteId: string;
     orderId: string;
     taskId: string;
     currentStatus: WorkshopTaskStatus;
@@ -1007,7 +1008,7 @@ async function assertCompletionGatesWhenLastTaskDone(
   // AUT-3886: a done task is sent as done again to finish an order that is still open.
   if (currentStatus === WorkshopTaskStatus.DONE) {
     const order = await tx.workshopOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId },
+      where: { id: orderId, tenant_id: tenantId, site_id: params.siteId },
       select: { status: true },
     });
     if (order?.status !== WorkshopOrderStatus.IN_PROGRESS) return;
@@ -1099,6 +1100,7 @@ export async function executeTaskUpdateTransaction(params: {
     }
     await assertCompletionGatesWhenLastTaskDone(tx, {
       tenantId,
+      siteId,
       orderId,
       taskId,
       currentStatus: task.status,
@@ -1163,6 +1165,7 @@ export async function executeTaskUpdateTransaction(params: {
             next === WorkshopOrderStatus.COMPLETED &&
             !(await completesWithoutAsking(client, {
               tenantId: tenant,
+              siteId,
               orderId: order,
             }))
               ? false

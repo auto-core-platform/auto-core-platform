@@ -21657,6 +21657,114 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/discard": {
+      "get": {
+        "operationId": "WorkshopEstimateController_discardPreview",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateDiscardPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopEstimateController_discard",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscardWorkshopEstimateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscardWorkshopEstimateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/estimates/{versionId}/copy": {
+      "post": {
+        "operationId": "WorkshopEstimateController_copy",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyWorkshopEstimateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyWorkshopEstimateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/mechanic-findings": {
       "get": {
         "operationId": "WorkshopEstimateController_listMechanicFindings",
@@ -87816,6 +87924,162 @@
             "maximum": 200
           }
         }
+      },
+      "WorkshopEstimateDiscardPreviewDto": {
+        "type": "object",
+        "properties": {
+          "orderCancellable": {
+            "type": "boolean",
+            "description": "The order is empty and was only created for this estimate, so it can be cancelled with it."
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderCancellable",
+          "orderNumber"
+        ]
+      },
+      "DiscardWorkshopEstimateDto": {
+        "type": "object",
+        "properties": {
+          "cancelEmptyOrder": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DiscardWorkshopEstimateResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderCancelled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderCancelled"
+        ]
+      },
+      "CopyWorkshopEstimateDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requested_by_customer": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "customerId",
+          "vehicleId"
+        ]
+      },
+      "WorkshopEstimatePriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "previousUnitPrice": {
+            "type": "string",
+            "description": "Net unit price after discount, two decimals."
+          },
+          "unitPrice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "previousUnitPrice",
+          "unitPrice"
+        ]
+      },
+      "CopyWorkshopEstimateResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "estimateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "estimateNumber": {
+            "type": "string",
+            "example": "KV-2026-0011"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658)."
+          },
+          "version": {
+            "type": "number",
+            "description": "Number of the newest estimate version (anchor target).",
+            "example": 1
+          },
+          "reused": {
+            "type": "boolean",
+            "description": "True when the vehicle already had an open order (and estimate) that was reused."
+          },
+          "estimateCreated": {
+            "type": "boolean",
+            "description": "False when the open order already had an estimate, which is returned unchanged (AUT-2843)."
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).",
+            "example": [],
+            "items": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER_NOT_VEHICLE_HOLDER"
+              ]
+            }
+          },
+          "priceChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimatePriceChangeDto"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "estimateId",
+          "estimateNumber",
+          "versionId",
+          "version",
+          "reused",
+          "estimateCreated",
+          "warnings",
+          "priceChanges"
+        ]
       },
       "WorkshopMechanicFindingMediaDto": {
         "type": "object",

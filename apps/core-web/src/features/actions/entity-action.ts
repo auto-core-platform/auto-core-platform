@@ -223,6 +223,8 @@ export const ENTITY_ACTION_IDS = {
   estimateOpen: 'estimate.open',
   estimateFollowUp: 'estimate.followUp',
   estimateNoCalls: 'estimate.noCalls',
+  estimateDiscard: 'estimate.discard',
+  estimateCopy: 'estimate.copy',
   estimateCreate: 'estimate.create',
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
   tyreSetCreate: 'tyreSet.create',

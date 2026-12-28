@@ -86,6 +86,15 @@ import {
   WorkshopEstimateQuoteTargetResponseDto,
 } from './dto/create-workshop-estimate-quote.dto.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { WorkshopEstimateCopyService } from './workshop-estimate-copy.service.js';
+import { WorkshopEstimateDiscardService } from './workshop-estimate-discard.service.js';
+import {
+  CopyWorkshopEstimateDto,
+  CopyWorkshopEstimateResponseDto,
+  DiscardWorkshopEstimateDto,
+  DiscardWorkshopEstimateResponseDto,
+  WorkshopEstimateDiscardPreviewDto,
+} from './dto/workshop-estimate-discard-copy.dto.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-signature-options.service.js';
 import { EstimateSignatureOptionsDto } from './dto/estimate-signature-options.dto.js';
@@ -134,7 +143,35 @@ export class WorkshopEstimateController {
     private readonly signatures: WorkshopEstimateSignatureService,
     private readonly signatureOptions: WorkshopEstimateSignatureOptionsService,
     private readonly extraWork: WorkshopExtraWorkResolutionService,
+    private readonly discards: WorkshopEstimateDiscardService,
+    private readonly copies: WorkshopEstimateCopyService,
   ) {}
+
+  /** AUT-3893: whether the empty order of a draft can be cancelled together with it. */
+  @Get('estimates/:versionId/discard')
+  @ApiOkResponse({ type: WorkshopEstimateDiscardPreviewDto })
+  discardPreview(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return this.discards.preview(versionId);
+  }
+
+  @Post('estimates/:versionId/discard')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: DiscardWorkshopEstimateResponseDto })
+  discard(
+    @Param('versionId', ResourceIdPipe) versionId: string,
+    @Body() body?: DiscardWorkshopEstimateDto,
+  ) {
+    return this.discards.discard(versionId, body);
+  }
+
+  @Post('estimates/:versionId/copy')
+  @ApiCreatedResponse({ type: CopyWorkshopEstimateResponseDto })
+  copy(
+    @Param('versionId', ResourceIdPipe) versionId: string,
+    @Body() body: CopyWorkshopEstimateDto,
+  ) {
+    return this.copies.copy(versionId, body);
+  }
 
   @Get('orders/:id/mechanic-findings')
   @ApiOkResponse({ type: WorkshopMechanicFindingListResponseDto })

@@ -189,7 +189,8 @@ export class WorkshopEstimatePartialApprovalService {
     const completes = next === WorkshopOrderStatus.COMPLETED;
     const reopens = reopened && order.status === WorkshopOrderStatus.COMPLETED;
     if (completes) {
-      if (!(await completesWithoutAsking(tx, { tenantId, orderId }))) return;
+      if (!(await completesWithoutAsking(tx, { tenantId, siteId, orderId })))
+        return;
     } else if (!reopens) {
       return;
     }

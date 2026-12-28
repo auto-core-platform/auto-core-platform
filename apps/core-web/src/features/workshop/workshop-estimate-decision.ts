@@ -183,6 +183,8 @@ export interface DecisionFormValues {
   reaction: CustomerReaction | ''
   decidedAt: string
   proof: ReturnType<typeof counterProofOf>
+  /** AUT-3886: the tasks the customer left out. */
+  declinedKeys?: string[]
 }
 
 /** The request body: optional parts are left out, never sent empty. */
@@ -196,6 +198,7 @@ export function buildDecisionBody(values: DecisionFormValues) {
     ...(values.proof ?? {}),
     ...(values.reaction !== '' ? { customer_reaction: values.reaction } : {}),
     ...(values.decidedAt !== '' ? { decided_at: new Date(values.decidedAt).toISOString() } : {}),
+    ...(values.declinedKeys?.length ? { declined_task_keys: values.declinedKeys } : {}),
   }
 }
 

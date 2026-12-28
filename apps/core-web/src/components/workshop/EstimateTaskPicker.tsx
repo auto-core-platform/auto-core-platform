@@ -49,7 +49,12 @@ export function useAdvisorTaskSelection(version: WorkshopEstimateVersionSummary,
 
   const expectedGross = declinedKeys.length > 0 ? quotedGross : version.total_gross
 
-  return { tasks, declinedKeys, expectedGross, nothingSelected, toggle, reset }
+    /** A declined estimate has no task choice, so the ticks go back to all. */
+  const resetWhenDeclined = (decision: string) => {
+    if (decision === 'DECLINED') reset()
+  }
+
+  return { tasks, declinedKeys, expectedGross, nothingSelected, toggle, resetWhenDeclined }
 }
 
 /** Checkboxes per task; renders nothing for an estimate with a single task, which cannot be split. */

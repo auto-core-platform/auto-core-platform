@@ -104,21 +104,21 @@ function DecisionForm({
   const [reaction, setReaction] = useState<CustomerReaction | ''>('')
   const [decidedAt, setDecidedAt] = useState('')
   const [note, setNote] = useState('')
-  const [customerName, setCustomerName] = useState('')
-  const [customerConfirmed, setCustomerConfirmed] = useState(false)
+  /** What the customer enters on the device at the counter. */
+  const [customer, setCustomer] = useState({ name: '', confirmed: false })
   const { submitting, error, run } = useRecordSubmit(onSubmit)
 
   const reactionOptions = decision === '' ? [] : reactionOptionsFor(decision)
   /** A reaction that does not fit the new decision is cleared, so the form never sends one. */
   const changeDecision = (next: EstimateDecision) => {
     setDecision(next)
-    if (next === 'DECLINED') selection.reset()
+    selection.resetWhenDeclined(next)
     setReaction((current) => (reactionOptionsFor(next).some((option) => option.value === current) ? current : ''))
   }
 
   const normalizedAmount = normalizeGrossAmount(amount)
   const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, selection.expectedGross)
-  const counter = counterState({ channel, name: customerName, confirmed: customerConfirmed })
+  const counter = counterState({ channel, ...customer })
   const noteOptional = counter.noteOptional
   const blocker = decisionBlocker({ decision, channel, amountMatches, note, noteOptional, counterUsable: counter.usable, nothingSelected: selection.nothingSelected })
   const amountError = amountMatches
@@ -127,10 +127,9 @@ function DecisionForm({
 
   const handleSubmit = () => {
     if (decision === '' || channel === '' || normalizedAmount === null || blocker !== null || submitting) return
-    void run({
-      ...buildDecisionBody({ decision, channel, amount: normalizedAmount, note, reaction, decidedAt, proof: counter.proof }),
-      ...(selection.declinedKeys.length > 0 ? { declined_task_keys: selection.declinedKeys } : {}),
-    })
+    void run(
+      buildDecisionBody({ decision, channel, amount: normalizedAmount, note, reaction, decidedAt, proof: counter.proof, declinedKeys: selection.declinedKeys }),
+    )
   }
 
   const title = t('estimateDecision.record.title', {
@@ -223,10 +222,10 @@ function DecisionForm({
       <CounterConfirmation
         channel={channel}
         decision={decision}
-        name={customerName}
-        confirmed={customerConfirmed}
-        onNameChange={setCustomerName}
-        onConfirmedChange={setCustomerConfirmed}
+        name={customer.name}
+        confirmed={customer.confirmed}
+        onNameChange={(name) => setCustomer((current) => ({ ...current, name }))}
+        onConfirmedChange={(confirmed) => setCustomer((current) => ({ ...current, confirmed }))}
       />
 
       <NoteField value={note} optional={noteOptional} onChange={setNote} />

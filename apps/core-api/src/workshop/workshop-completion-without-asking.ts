@@ -10,10 +10,14 @@ import { requireSafetyDefectAnswer } from './workshop-safety-defect.js';
  */
 export async function completesWithoutAsking(
   tx: Prisma.TransactionClient,
-  { tenantId, orderId }: { tenantId: string; orderId: string },
+  {
+    tenantId,
+    siteId,
+    orderId,
+  }: { tenantId: string; siteId: string; orderId: string },
 ): Promise<boolean> {
   const order = await tx.workshopOrder.findFirst({
-    where: { id: orderId, tenant_id: tenantId },
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     select: { status: true, car_with_customer_since: true },
   });
   if (order?.status === WorkshopOrderStatus.COMPLETED) return true;

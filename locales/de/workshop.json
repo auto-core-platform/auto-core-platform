@@ -4058,7 +4058,9 @@
     "actions": {
       "open": "Kostenvoranschlag öffnen",
       "followUp": "Nachfassen",
-      "noCalls": "Kunde will keine Anrufe"
+      "noCalls": "Kunde will keine Anrufe",
+      "copy": "Für anderes Fahrzeug kopieren",
+      "discard": "Entwurf verwerfen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -5129,5 +5131,27 @@
     "title": "Empfohlen, abgelehnt",
     "declinedOn": "abgelehnt am {{date}}",
     "loadFailed": "Abgelehnte Arbeiten konnten nicht geladen werden."
+  },
+  "estimateDiscard": {
+    "title": "{{number}} verwerfen?",
+    "cancelOrder": "Leeren Auftrag {{order}} auch stornieren",
+    "keep": "Behalten",
+    "confirm": "Entwurf verwerfen",
+    "done": "Entwurf {{number}} verworfen",
+    "doneWithOrder": "Entwurf {{number}} verworfen, Auftrag storniert",
+    "failed": "Entwurf konnte nicht verworfen werden.",
+    "infoLabel": "Was beim Verwerfen passiert",
+    "info": "Der Entwurf wird gelöscht. Die Nummer wird nicht neu vergeben."
+  },
+  "estimateCopy": {
+    "title": "{{number}} kopieren",
+    "submit": "Kopieren",
+    "hasEstimate": "Auftrag hat schon {{number}}",
+    "pricesChanged_one": "{{count}} Preis hat sich geändert",
+    "pricesChanged_other": "{{count}} Preise haben sich geändert",
+    "priceFromTo": "{{from}} → {{to}}",
+    "open": "{{number}} öffnen",
+    "failed": "Kostenvoranschlag konnte nicht kopiert werden.",
+    "pickTarget": "Kunde und Fahrzeug wählen"
   }
 }
