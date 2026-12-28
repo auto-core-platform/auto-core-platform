@@ -126,6 +126,29 @@ for (const viewport of viewports) {
       expect(errors).toEqual([]);
     });
 
+    if (viewport.width === 375) {
+      test("WHEN a contact with only role and phone is saved THEN it is still there after a reload", async ({ page }, testInfo) => {
+        const errors = trackErrors(page);
+        const saved = await mockVendor(page, { phone: null });
+        await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
+
+        await page.getByRole("button", { name: contacts.edit }).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("button", { name: contacts.add }).click();
+        await dialog.getByLabel(contacts.role).fill("Bestellannahme");
+        await dialog.getByLabel(`${contacts.personN.replace("{{n}}", "1")}: ${contacts.personPhone}`, { exact: true }).fill("+43 1 555");
+        await dialog.getByRole("button", { name: DE_FINANCE.actions.save }).click();
+        await expect(dialog).toBeHidden();
+        expect(saved[0]).toMatchObject({ contacts: [{ name: "", role: "Bestellannahme", phone: "+43 1 555" }] });
+        await page.reload();
+
+        await expect(page.getByRole("link", { name: "+43 1 555" })).toBeVisible();
+        await expect(page.getByText("Bestellannahme", { exact: true })).toBeVisible();
+        await testInfo.attach("vendor-contact-role-only-reloaded-de-375", { body: await page.screenshot(), contentType: "image/png" });
+        expect(errors).toEqual([]);
+      });
+    }
+
     test(`WHEN saving fails THEN the dialog stays open and an error is shown (${viewport.name})`, async ({ page }, testInfo) => {
       await mockVendor(page, { phone: null }, { failSave: true });
       await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);

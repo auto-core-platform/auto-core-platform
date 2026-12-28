@@ -1762,6 +1762,7 @@
         "name": "Name",
         "role": "Role",
         "rolePlaceholder": "Role, e.g. field sales",
+        "nameOrRoleRequired": "Enter a name or a role",
         "add": "Add contact person",
         "remove": "Remove",
         "saved": "Contact details saved",
@@ -1847,9 +1848,12 @@
         "nameTooLong": "Name must be at most {{max}} characters",
         "accountNumberTooLong": "Account number must be at most {{max}} characters"
       },
-      "duplicateHint": "Vendor “{{name}}” already exists (creditor number {{accountNumber}}):",
-      "duplicateHintNoAccount": "Vendor “{{name}}” already exists:",
+      "duplicateHint": "Similar: {{name}} (creditor number {{accountNumber}}),",
+      "duplicateHintNoAccount": "Similar: {{name}},",
       "duplicateMatchName": "same name",
+      "duplicateMatchSimilarName": "similar name",
+      "duplicateMatchVatId": "same VAT ID",
+      "duplicateMatchIban": "same IBAN",
       "duplicateMatchEmail": "same email",
       "openExisting": "Open"
     }

@@ -20,7 +20,7 @@ export const vendorKeys = {
     payablesByVendor: () => [...purchaseInvoiceKeys.all, 'vendor-payables-by-vendor'] as const,
     invoices: (vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) =>
         [...purchaseInvoiceKeys.all, 'vendor-invoices', vendorId, params] as const,
-    duplicates: (name: string, email: string) => [...vendorKeys.all, 'duplicates', name, email] as const,
+    duplicates: (probe: object) => [...vendorKeys.all, 'duplicates', probe] as const,
     /** Every supplier's article links: a goods receipt writes them without naming the supplier. */
     allArticles: () => [...vendorKeys.all, 'articles'] as const,
     articles: (vendorId: string) => [...vendorKeys.allArticles(), vendorId] as const,

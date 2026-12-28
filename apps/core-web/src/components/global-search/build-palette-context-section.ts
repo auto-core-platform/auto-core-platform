@@ -136,6 +136,7 @@ type PaletteRecords = {
   customerErasure?: CustomerErasureStatus
   vehicle?: Vehicle
   vehicleParties?: VehiclePartyResponse[]
+  vehicleIdentityAvailable?: boolean
   vehicleNotices?: VehicleNotice[]
   noticeTargets?: WorkOrderNoticeTarget[]
   inspection?: { connectionId?: string; openOrder?: { id: string } | null }
@@ -568,7 +569,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!vehicle) return []
   const t = input.translations.vehicles
   const context = input.runContexts.vehicle
-  const { edit, recordMileage, startService, changeCustomer, addParty, addCampaign, addNotice, back, copyVin } = createVehiclePageActions(t)
+  const { edit, recordMileage, startService, changeCustomer, addParty, addCampaign, addNotice, back, copyVin, fetchData } = createVehiclePageActions(t)
   const onEnd = context.onEndParty
   const activeParties = input.records.vehicleParties?.filter((party) => party.is_active) ?? []
   const endAction = createVehiclePartyEndAction(t)
@@ -600,6 +601,8 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
       input.translations.nav,
     ),
     ...endPartyItems,
+    // AUT-3644: only with a data provider, so Cmd+K offers nothing that cannot run.
+    ...(input.records.vehicleIdentityAvailable ? mapRegistryActionsToPalette([fetchData], input.access, vehicle, context, () => '') : []),
     ...(vehicle.vin ? mapRegistryActionsToPalette([copyVin], input.access, { vin: vehicle.vin }, undefined, () => '') : []),
     ...mapRegistryActionsToPalette(
       createVehicleNoticePaletteActions(t, input.records.vehicleNotices ?? []),

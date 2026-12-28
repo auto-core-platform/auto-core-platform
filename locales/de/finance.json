@@ -1762,6 +1762,7 @@
         "name": "Name",
         "role": "Funktion",
         "rolePlaceholder": "Funktion, z. B. Außendienst",
+        "nameOrRoleRequired": "Name oder Funktion eingeben",
         "add": "Ansprechpartner hinzufügen",
         "remove": "Entfernen",
         "saved": "Kontaktdaten gespeichert",
@@ -1847,9 +1848,12 @@
         "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
         "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
       },
-      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kreditorennummer {{accountNumber}}):",
-      "duplicateHintNoAccount": "Lieferant „{{name}}“ existiert schon:",
+      "duplicateHint": "Ähnlich: {{name}} (Kreditorennummer {{accountNumber}}),",
+      "duplicateHintNoAccount": "Ähnlich: {{name}},",
       "duplicateMatchName": "gleicher Name",
+      "duplicateMatchSimilarName": "ähnlicher Name",
+      "duplicateMatchVatId": "gleiche UID",
+      "duplicateMatchIban": "gleiche IBAN",
       "duplicateMatchEmail": "gleiche E-Mail",
       "openExisting": "Öffnen"
     }

@@ -18,8 +18,12 @@ import {
   isUniqueViolation,
   normalizeVendorAccountNumber,
   normalizeOptionalAccountNumber,
-  type VendorMatchReason,
 } from './vendor-duplicate.js';
+import {
+  findVendorDuplicates,
+  type VendorDuplicateCandidate,
+  type VendorDuplicateProbe,
+} from './vendor-duplicate-match.js';
 import {
   assertVendorTaxIdentity,
   assertVendorTaxIdentityAfterUpdate,
@@ -80,7 +84,6 @@ import {
   type VendorPaymentTerms,
 } from './vendor-payment-terms.js';
 
-const DUPLICATE_CANDIDATE_LIMIT = 5;
 const HOLDER_LOOKUP_PAGE_SIZE = 100;
 /** Guarded writes that lose the race are re-checked against the new row. */
 const STALE_WRITE_ATTEMPTS = 3;
@@ -111,13 +114,6 @@ type VendorUpdateInput = Partial<VendorCreateInput> & {
   defaultCostType?: PurchaseCostType | null;
   expected?: VendorExpectedInput;
   bankConfirmation?: VendorBankConfirmationInput;
-};
-
-export type VendorDuplicateCandidate = {
-  id: string;
-  name: string;
-  accountNumber: string | null;
-  matchedOn: VendorMatchReason[];
 };
 
 function assertValidPaymentTerms(terms: VendorPaymentTerms) {
@@ -179,7 +175,7 @@ export function sumLinkedRecords(count: {
 }
 
 export type VendorContactInput = {
-  name: string;
+  name?: string | null;
   role?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -195,7 +191,7 @@ function normalizeContacts(
   contacts: VendorContactInput[] | undefined,
 ): Prisma.InputJsonValue {
   return (contacts ?? []).map((contact) => ({
-    name: contact.name.trim(),
+    name: normalizeText(contact.name) ?? '',
     role: normalizeText(contact.role),
     phone: normalizeText(contact.phone),
     email: normalizeText(contact.email),
@@ -399,46 +395,22 @@ export class VendorService {
     return accountNumber;
   }
 
-  /** Vendors of the tenant with the same name or email (case-insensitive): a hint before saving, never a block. */
-  async findDuplicateCandidates(params: {
-    name?: string;
-    email?: string;
-    excludeId?: string;
-  }): Promise<VendorDuplicateCandidate[]> {
+  /** A hint before saving, never a block. Without the bank right the IBAN is not compared, so it reveals nothing. */
+  async findDuplicateCandidates(
+    probe: VendorDuplicateProbe,
+  ): Promise<VendorDuplicateCandidate[]> {
     const tenantId = await this.tenantContext.getTenantId();
-    const name = params.name?.trim();
-    const email = params.email?.trim();
-    const matchers: Prisma.VendorWhereInput[] = [];
-    if (name) matchers.push({ name: { equals: name, mode: 'insensitive' } });
-    if (email) matchers.push({ email: { equals: email, mode: 'insensitive' } });
-    if (!matchers.length) return [];
-    const rows = await this.prisma.vendor.findMany({
-      where: {
-        tenant_id: tenantId,
-        OR: matchers,
-        ...(params.excludeId ? { id: { not: params.excludeId } } : {}),
-      },
-      select: { id: true, name: true, email: true, account_number: true },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      // The insensitive `equals` may treat `_` and `%` as wildcards: read more, keep the exact matches.
-      take: DUPLICATE_CANDIDATE_LIMIT * 10,
+    const mayCompareIban =
+      Boolean(probe.iban) &&
+      (await callerHoldsPermission(
+        this.tenantContext,
+        this.permissions,
+        VENDOR_BANK_PERMISSION,
+      ));
+    return findVendorDuplicates(this.prisma, tenantId, {
+      ...probe,
+      iban: mayCompareIban ? probe.iban : undefined,
     });
-    const same = (a: string | null, b?: string) =>
-      a !== null &&
-      b !== undefined &&
-      a.trim().toLowerCase() === b.toLowerCase();
-    return rows
-      .map((row) => ({
-        id: row.id,
-        name: row.name,
-        accountNumber: row.account_number,
-        matchedOn: [
-          ...(same(row.name, name) ? (['name'] as const) : []),
-          ...(same(row.email, email) ? (['email'] as const) : []),
-        ],
-      }))
-      .filter((candidate) => candidate.matchedOn.length > 0)
-      .slice(0, DUPLICATE_CANDIDATE_LIMIT);
   }
 
   async findAll(

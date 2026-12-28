@@ -111,4 +111,68 @@ describe('Vehicle VIN validation (e2e)', () => {
       .expect(200);
     expect(ok.body.vin).toBe('WVWZZZ1KZ8W000002');
   });
+
+  describe('short chassis numbers before build year 1981 (AUT-3647)', () => {
+    const oldtimer = { make: 'Porsche', model: '911', year: 1968 };
+    const send = (body: object, token = authToken) =>
+      request(app.getHttpServer())
+        .post('/api/vehicles')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    const get = (url: string) =>
+      request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+    it('stores and finds 8113456 for build year 1968, and refuses a data provider lookup', async () => {
+      const created = await send({ ...oldtimer, vin: '8113456' }).expect(201);
+      expect(created.body.vin).toBe('8113456');
+
+      const list = await get('/api/vehicles?search=8113456');
+      expect(JSON.stringify(list.body)).toContain(created.body.id);
+      const search = await get('/api/search?q=8113456&types=vehicle');
+      expect(JSON.stringify(search.body)).toContain(created.body.id);
+
+      await request(app.getHttpServer())
+        .post(`/api/vehicles/${created.body.id}/resolve-identity`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(400);
+    });
+
+    it('accepts a changed short number on PATCH using the stored build year', async () => {
+      const created = await send({ ...oldtimer, vin: '5550001' }).expect(201);
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/vehicles/${created.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ vin: '555 0002' })
+        .expect(200);
+
+      expect(res.body.vin).toBe('5550002');
+    });
+
+    it('still refuses 16 characters for build year 2019', async () => {
+      const res = await send({
+        ...oldtimer,
+        year: 2019,
+        vin: 'WVWZZZ1KZ8W12345',
+      }).expect(400);
+      expect(res.body.code).toBe(VEHICLE_VIN_INVALID_CODE);
+    });
+
+    it('detects a duplicate short number within the tenant only', async () => {
+      await send({ ...oldtimer, vin: '7770001' }).expect(201);
+      const duplicate = await send({ ...oldtimer, vin: '777 0001' }).expect(409);
+      expect(duplicate.body.code).toBe('VEHICLE_VIN_DUPLICATE');
+
+      const other = await createTestTenant(basePrisma, 'vehicle-vin-other');
+      try {
+        const token = createTestAuthToken(app.get(AuthService), other);
+        await send({ ...oldtimer, vin: '7770001' }, token).expect(201);
+      } finally {
+        await cleanupTestTenantGraph(basePrisma, other.tenantId);
+      }
+    });
+  });
 });

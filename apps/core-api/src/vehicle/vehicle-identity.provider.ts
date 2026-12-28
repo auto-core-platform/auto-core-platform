@@ -22,6 +22,8 @@ export interface VehicleIdentityProviderResult {
 }
 
 export interface VehicleIdentityProvider {
+  /** False when no real provider can answer; the web app then hides its buttons. */
+  isAvailable(): boolean;
   resolve(
     input: VehicleIdentityProviderInput,
   ): Promise<VehicleIdentityProviderResult>;
@@ -29,6 +31,11 @@ export interface VehicleIdentityProvider {
 
 @Injectable()
 export class SandboxVehicleIdentityProvider implements VehicleIdentityProvider {
+  /** Sandbox data is made up, so it is never offered in production. */
+  isAvailable(): boolean {
+    return process.env.NODE_ENV !== 'production';
+  }
+
   resolve(
     input: VehicleIdentityProviderInput,
   ): Promise<VehicleIdentityProviderResult> {

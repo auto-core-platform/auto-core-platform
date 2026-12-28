@@ -107,6 +107,7 @@ export async function attachFollowUpState<
       stand: gewaehrleistungStand(
         entry?.outcome,
         bookedVehicles.has(row.vehicle_id) || attended.has(row.id),
+        Boolean(entry?.follow_up_on),
       ),
       follow_up: entry ? toFollowUpEntryResponse(entry) : null,
       work_order: order

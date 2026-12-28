@@ -67,7 +67,10 @@ describe('VehicleIdentityService', () => {
         callback(prisma),
     );
     tenantContext = { getTenantId: jest.fn().mockResolvedValue(tenantId) };
-    provider = { resolve: jest.fn() };
+    provider = {
+      resolve: jest.fn(),
+      isAvailable: jest.fn().mockReturnValue(true),
+    };
     prisma.brand.findMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -82,11 +85,25 @@ describe('VehicleIdentityService', () => {
     service = module.get<VehicleIdentityService>(VehicleIdentityService);
   });
 
+  it('does not ask the data provider for a short chassis number (AUT-3647)', async () => {
+    prisma.vehicle.findFirst.mockResolvedValue({
+      id: vehicleId,
+      vin: '8113456',
+      plate: null,
+    });
+
+    await expect(service.resolveIdentity(vehicleId)).rejects.toThrow(
+      'Identity resolution needs a 17-character VIN',
+    );
+    expect(provider.resolve).not.toHaveBeenCalled();
+    expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+
   it('resolves identity through a tenant-scoped alias and returns the updated customer relation', async () => {
     const customer = { id: 'customer-1' };
     const updatedVehicle = {
       id: vehicleId,
-      vin: ' vf1abc123 ',
+      vin: ' vf1abc12300000000 ',
       plate: ' w-123 ',
       make: 'Peugeot',
       model: 'Sandbox Model',
@@ -97,14 +114,14 @@ describe('VehicleIdentityService', () => {
       fuel_type: 'PETROL',
       power_kw: 96,
       make_brand_id: 42,
-      identity_keys: { vin: 'VF1ABC123' },
+      identity_keys: { vin: 'VF1ABC12300000000' },
       customer_id: customer.id,
     };
 
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: ' vf1abc123 ',
+        vin: ' vf1abc12300000000 ',
         plate: ' w-123 ',
       })
       .mockResolvedValueOnce(updatedVehicle);
@@ -122,7 +139,7 @@ describe('VehicleIdentityService', () => {
       tsn: '567',
       fuel_type: 'PETROL',
       power_kw: 96,
-      identity_keys: { vin: 'VF1ABC123' },
+      identity_keys: { vin: 'VF1ABC12300000000' },
     });
 
     await expect(service.resolveIdentity(vehicleId)).resolves.toEqual({
@@ -145,7 +162,7 @@ describe('VehicleIdentityService', () => {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: ' vf1abc123 ',
+        vin: ' vf1abc12300000000 ',
         plate: ' w-123 ',
         identity_resolution_generation: null,
         identity_resolution_token: null,
@@ -158,7 +175,7 @@ describe('VehicleIdentityService', () => {
       },
     });
     expect(provider.resolve).toHaveBeenCalledWith({
-      vin: 'VF1ABC123',
+      vin: 'VF1ABC12300000000',
       plate: 'W-123',
     });
     expect(prisma.vehicleMakeAlias.findFirst).toHaveBeenCalledWith({
@@ -173,7 +190,7 @@ describe('VehicleIdentityService', () => {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: ' vf1abc123 ',
+        vin: ' vf1abc12300000000 ',
         plate: ' w-123 ',
         identity_resolution_generation: expect.any(String),
         identity_resolution_token: expect.any(String),
@@ -188,9 +205,9 @@ describe('VehicleIdentityService', () => {
         tsn: '567',
         fuel_type: 'PETROL',
         power_kw: 96,
-        identity_keys: { vin: 'VF1ABC123' },
+        identity_keys: { vin: 'VF1ABC12300000000' },
         identity_input_fingerprint: createIdentityInputFingerprint(
-          ' vf1abc123 ',
+          ' vf1abc12300000000 ',
           ' w-123 ',
         ),
         identity_resolved_at: expect.any(Date),
@@ -215,7 +232,7 @@ describe('VehicleIdentityService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: ' vf1abc123 ',
+        vin: ' vf1abc12300000000 ',
         plate: null,
       })
       .mockResolvedValueOnce(updatedVehicle);
@@ -250,7 +267,7 @@ describe('VehicleIdentityService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12300000000',
         plate: null,
       })
       .mockResolvedValueOnce(updatedVehicle);
@@ -292,7 +309,7 @@ describe('VehicleIdentityService', () => {
   it('throws a conflict and does not call the provider when the initial reset loses its race', async () => {
     prisma.vehicle.findFirst.mockResolvedValue({
       id: vehicleId,
-      vin: 'VF1ABC123',
+      vin: 'VF1ABC12300000000',
       plate: null,
     });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 0 });
@@ -307,7 +324,7 @@ describe('VehicleIdentityService', () => {
   it('guards the initial reset with the legacy VIN value read from storage', async () => {
     prisma.vehicle.findFirst.mockResolvedValue({
       id: vehicleId,
-      vin: ' vf1abc123 ',
+      vin: ' vf1abc12300000000 ',
       plate: null,
       identity_resolution_generation: null,
       identity_resolution_token: null,
@@ -322,7 +339,7 @@ describe('VehicleIdentityService', () => {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: ' vf1abc123 ',
+        vin: ' vf1abc12300000000 ',
         plate: null,
         identity_resolution_generation: null,
         identity_resolution_token: null,
@@ -360,14 +377,14 @@ describe('VehicleIdentityService', () => {
       if (args.select) {
         return {
           id: vehicleId,
-          vin: 'VF1ABC123',
+          vin: 'VF1ABC12300000000',
           plate: null,
           identity_resolution_token: null,
         };
       }
       return {
         id: vehicleId,
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12300000000',
         plate: null,
         make: 'Newest make',
         model: 'Newest model',
@@ -455,7 +472,7 @@ describe('VehicleIdentityService', () => {
         }
         return {
           id: vehicleId,
-          vin: 'VF1ABC123',
+          vin: 'VF1ABC12300000000',
           plate: null,
           identity_resolution_token: null,
           identity_resolution_generation: null,
@@ -463,7 +480,7 @@ describe('VehicleIdentityService', () => {
       }
       return {
         id: vehicleId,
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12300000000',
         plate: null,
         customer_id: null,
       };
@@ -514,7 +531,7 @@ describe('VehicleIdentityService', () => {
 
     releaseOlderRead({
       id: vehicleId,
-      vin: 'VF1ABC123',
+      vin: 'VF1ABC12300000000',
       plate: null,
       identity_resolution_token: null,
       identity_resolution_generation: null,
@@ -526,7 +543,7 @@ describe('VehicleIdentityService', () => {
   it('clears identity fields before mapping a provider failure to BadGatewayException', async () => {
     prisma.vehicle.findFirst.mockResolvedValue({
       id: vehicleId,
-      vin: ' fail-vehicle-1 ',
+      vin: ' fail-vehicle-100000 ',
       plate: null,
     });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
@@ -541,7 +558,7 @@ describe('VehicleIdentityService', () => {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: ' fail-vehicle-1 ',
+        vin: ' fail-vehicle-100000 ',
         plate: null,
         identity_resolution_generation: null,
         identity_resolution_token: null,
@@ -557,7 +574,7 @@ describe('VehicleIdentityService', () => {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: ' fail-vehicle-1 ',
+        vin: ' fail-vehicle-100000 ',
         plate: null,
         identity_resolution_generation: expect.any(String),
         identity_resolution_token: expect.any(String),
@@ -595,7 +612,7 @@ describe('VehicleIdentityService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: ' wvwabc123 ',
+        vin: ' wvwabc12300000000 ',
         plate: null,
       })
       .mockResolvedValueOnce({ id: vehicleId });
@@ -626,7 +643,7 @@ describe('VehicleIdentityService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: ' wvwabc123 ',
+        vin: ' wvwabc12300000000 ',
         plate: null,
       })
       .mockResolvedValueOnce({ id: vehicleId, customer: null });
@@ -638,7 +655,7 @@ describe('VehicleIdentityService', () => {
     provider.resolve.mockResolvedValue({
       make: 'Unknown Motors GmbH',
       model: 'Sandbox Model',
-      identity_keys: { vin: 'WVWABC123' },
+      identity_keys: { vin: 'WVWABC12300000000' },
     });
 
     await expect(service.resolveIdentity(vehicleId)).resolves.toEqual({
@@ -696,7 +713,7 @@ describe('VehicleIdentityService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: 'WVWABC123',
+        vin: 'WVWABC12300000000',
         plate: null,
       })
       .mockResolvedValueOnce({ id: vehicleId, customer_id: null });
@@ -757,7 +774,7 @@ describe('VehicleIdentityService', () => {
   it('rejects a stale provider result when the vehicle identity changed during resolution', async () => {
     prisma.vehicle.findFirst.mockResolvedValueOnce({
       id: vehicleId,
-      vin: 'VF1ABC123',
+      vin: 'VF1ABC12300000000',
       plate: 'W-123',
     });
     prisma.vehicle.updateMany
@@ -779,7 +796,7 @@ describe('VehicleIdentityService', () => {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12300000000',
         plate: 'W-123',
         identity_resolution_generation: expect.any(String),
         identity_resolution_token: expect.any(String),
@@ -834,7 +851,7 @@ describe('VehicleIdentityService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: 'WVWABC123',
+        vin: 'WVWABC12300000000',
         plate: null,
       })
       .mockResolvedValueOnce({ id: vehicleId, customer_id: null });
@@ -854,5 +871,55 @@ describe('VehicleIdentityService', () => {
     expect(firstTransactionPrisma.brand.findFirst).toHaveBeenCalled();
     expect(secondTransactionPrisma.brand.findFirst).toHaveBeenCalled();
     expect(secondTransactionPrisma.brand.findMany).not.toHaveBeenCalled();
+  });
+
+  describe('lookupByVin', () => {
+    const vin = 'WVWZZZ1KZAW000001';
+
+    it('suggests make and year for a valid VIN and writes nothing', async () => {
+      provider.resolve.mockResolvedValue({
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2019,
+      });
+
+      await expect(service.lookupByVin(' wvwzzz1kzaw000001 ')).resolves.toEqual({
+        available: true,
+        suggestion: { make: 'Volkswagen', year: 2019 },
+      });
+
+      expect(provider.resolve).toHaveBeenCalledWith({ vin, plate: null });
+      expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, '', 'WVWZZZ1K', 'WVWZZZ1KZAW00000I'])(
+      'does not ask the provider about the VIN %s',
+      async (value) => {
+        await expect(service.lookupByVin(value)).resolves.toEqual({
+          available: true,
+          suggestion: null,
+        });
+        expect(provider.resolve).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reports unavailable without asking the provider', async () => {
+      provider.isAvailable.mockReturnValue(false);
+
+      await expect(service.lookupByVin(vin)).resolves.toEqual({
+        available: false,
+        suggestion: null,
+      });
+      expect(provider.resolve).not.toHaveBeenCalled();
+    });
+
+    it('gives no suggestion when the provider fails', async () => {
+      provider.resolve.mockRejectedValue(new Error('down'));
+
+      await expect(service.lookupByVin(vin)).resolves.toEqual({
+        available: true,
+        suggestion: null,
+      });
+    });
   });
 });

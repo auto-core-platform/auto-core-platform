@@ -170,6 +170,16 @@ export function canCreateVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.create')
 }
 
+/** Mirrors the backend `vehicle.identity.resolve` permission (VIN lookup and fetching vehicle data). */
+export function canResolveVehicleIdentity(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.identity.resolve')
+}
+
+/** Mirrors the backend `registration_intake.create` permission (registration certificate upload). */
+export function canUploadRegistrationDocument(access: Access | null | undefined): boolean {
+  return can(access, 'registration_intake.create')
+}
+
 /** Mirrors the backend `vehicle.read` permission (list and detail; the server still decides per request). */
 export function canOpenVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.read')

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { mockDefaultLegalEntities } from './legal-entities-mock';
+import { mockNoDataProviders } from './mock-no-data-providers';
 import { mockEmptyPurchaseOrderHistory } from './purchase-order-history-mock';
 import { mockDefaultPurchaseTaxPolicy } from './purchase-tax-policy-mock';
 
@@ -33,6 +34,7 @@ export async function mockScopeContextHandshake(
   await mockEmptyPurchaseOrderHistory(page);
   await mockDefaultPurchaseTaxPolicy(page);
   await mockDefaultLegalEntities(page);
+  await mockNoDataProviders(page);
   for (const hrRoute of [
     /\/api\/hr\/leave\/pending(\?.*)?$/,
     /\/api\/hr\/leave\/notices(\?.*)?$/,

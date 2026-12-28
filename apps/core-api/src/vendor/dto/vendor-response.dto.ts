@@ -3,6 +3,7 @@ import { PurchaseCostType } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { BrandResponseDto } from '../../brand/dto/brand-response.dto.js';
+import type { VendorMatchReason } from '../vendor-duplicate.js';
 
 export class VendorContactResponseDto {
   @ApiProperty()
@@ -163,8 +164,11 @@ export class VendorDuplicateCandidateDto {
   @ApiProperty({ type: String, nullable: true })
   accountNumber!: string | null;
 
-  @ApiProperty({ enum: ['name', 'email'], isArray: true })
-  matchedOn!: Array<'name' | 'email'>;
+  @ApiProperty({
+    enum: ['name', 'similarName', 'email', 'vatId', 'iban'],
+    isArray: true,
+  })
+  matchedOn!: VendorMatchReason[];
 }
 
 export class VendorBankConfirmationResponseDto {

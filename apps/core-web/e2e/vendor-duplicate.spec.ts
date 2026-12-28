@@ -28,7 +28,7 @@ async function mockBase(page: Page, duplicates: unknown[], onPost: (route: Param
   await json('/api/vendors/payables', [])
   await json('/api/brands', createMockListResponse([]))
   await json('/api/vendors', createMockListResponse([]))
-  await json('/api/vendors/duplicates', duplicates)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/duplicates'), (route) => route.fulfill({ json: duplicates }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.request().method() === 'POST' ? onPost(route) : route.fallback(),
   )
