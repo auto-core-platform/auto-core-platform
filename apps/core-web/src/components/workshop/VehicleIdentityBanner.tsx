@@ -5,7 +5,9 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { useAccess } from '@/access/use-access'
 import { canReadCatalogProviderSettings, canReadVehicle } from '@/features/actions/action-role-predicates'
 import { useCatalogProviderSettings } from '@/api/useCatalogProviderSettings'
-import { useResolveVehicleIdentity, useVehicle } from '@/api/vehicles'
+import { useVehicle } from '@/api/vehicles'
+import { useVehicleDataLookup, useVehicleLookupAvailable } from '@/components/vehicles/use-vehicle-data-lookup'
+import { VehicleDataDifferencesDialog } from '@/components/vehicles/VehicleDataDifferencesDialog'
 import type { Vehicle } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -72,7 +74,8 @@ export function VehicleIdentityBanner({
 }: VehicleIdentityBannerProps) {
   const { t } = useTranslation('workshop')
   const { vehicle, isVehicleLoading, catalogSettings } = usePermittedIdentityData(vehicleId)
-  const resolveIdentity = useResolveVehicleIdentity()
+  const resolveIdentity = useVehicleDataLookup()
+  const available = useVehicleLookupAvailable()
 
   const oemConcern = findOemConcernForMakeBrandId(
     vehicle?.make_brand_id,
@@ -83,12 +86,16 @@ export function VehicleIdentityBanner({
   async function handleResolveIdentity() {
     if (!vehicleId) return
     try {
-      const resolvedVehicle = await resolveIdentity.mutateAsync(vehicleId)
+      const resolvedVehicle = await resolveIdentity.lookUp(vehicleId)
       toast.success(t('vehicleIdentity.resolvedToast'))
       onIdentityResolved?.(resolvedVehicle)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('vehicleIdentity.resolveFailed')))
     }
+  }
+
+  if (!available) {
+    return null
   }
 
   if (isVehicleLoading) {
@@ -148,6 +155,7 @@ export function VehicleIdentityBanner({
           </Button>
         )}
       </div>
+      <VehicleDataDifferencesDialog {...resolveIdentity.comparisonProps} />
     </div>
   )
 }

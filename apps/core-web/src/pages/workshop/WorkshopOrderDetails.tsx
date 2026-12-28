@@ -10,6 +10,7 @@ import { type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
+import { VehicleDataDifferencesDialog } from "@/components/vehicles/VehicleDataDifferencesDialog";
 import { VehicleNoticeBanner } from "@/components/vehicles/VehicleNoticeBanner";
 import { VehicleIdentityBanner } from "@/components/workshop/VehicleIdentityBanner";
 import { InvoiceOverrunWarning } from "@/components/workshop/InvoiceOverrunWarning";
@@ -380,6 +381,7 @@ function OrderDialogs({
   return (
     <>
         {fitment.modalProps && <FitmentSearchModal {...fitment.modalProps} />}
+        <VehicleDataDifferencesDialog {...fitment.comparisonProps} />
 
         <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
