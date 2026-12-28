@@ -134,19 +134,21 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
   it('keeps a planned part through take-back and reserves it again', async () => {
     const appointment = await newAppointment();
     const { tenantId, prisma } = tenant;
+    // Unique per attempt: the suite retries a failed test inside the same tenant.
+    const code = `AUT3915-${Date.now()}`;
     const bin = await prisma.storageLocation.create({
       data: {
         tenant_id: tenantId,
         site_id: siteId,
-        code: 'AUT3915-BIN',
-        name: 'AUT3915-BIN',
+        code,
+        name: code,
         type: 'bin',
       },
     });
     const item = await prisma.catalogItem.create({
       data: {
         tenant_id: tenantId,
-        sku: 'AUT3915-PART',
+        sku: code,
         name: 'Synthetic part',
         cost_price: 4.5,
         retail_price: 9.9,
@@ -178,6 +180,7 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
         catalog_item_id: item.id,
         quantity: 2,
         unit_price: 9.9,
+        part_execution_status: 'PENDING_PICK',
         deferred_part_reservation: true,
       },
     });
@@ -201,7 +204,7 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
     const back = await state();
     expect(back.reserved).toBe(0);
     expect(Number(back.line.quantity)).toBe(2);
-    expect(back.line.part_execution_status).toBe(line.part_execution_status);
+    expect(back.line.part_execution_status).toBe('PENDING_PICK');
     expect(back.line.deferred_part_reservation).toBe(true);
 
     await accept(appointment);

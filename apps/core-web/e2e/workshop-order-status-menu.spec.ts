@@ -133,7 +133,7 @@ test.describe('AUT-2499: status menu in the work order header', () => {
     await mockOrder(page, { status: 'INTAKE', taskStatus: 'NOT_STARTED' })
     // Registered after the shared mocks, so these answer first.
     const accepted = createMockWorkshopOrder({ id: ORDER_ID, order_number: ORDER_NUMBER, status: 'INTAKE', tasks: task('NOT_STARTED') })
-    let current: Record<string, unknown> = { ...accepted, intake_snapshot: {} }
+    let current: Record<string, unknown> = { ...accepted, intakeUndoOffered: true }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ status: 200, json: current }))
     const posted: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/intake-undo`), (route) => {
