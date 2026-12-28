@@ -63,6 +63,7 @@ async function mockCheckIn(page: Page, options: MockOptions = {}) {
     }
     await route.fulfill(json(state.record))
   })
+  await page.route(AutoCorePage.apiRouteMatcher(`${base}/check-in/addenda`), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher(`${base}/check-in/media`), async (route) => {
     // Uploads never get through: the photo stays in the offline queue.
     if (route.request().method() === 'POST') return route.abort('failed')

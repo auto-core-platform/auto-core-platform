@@ -102,6 +102,23 @@ export function createEmailCheckInProtocolAction(
   }
 }
 
+/** `workOrder.addCheckInAddendum`: opens the dialog for an addition to the completed check-in. */
+export function createAddCheckInAddendumAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderAddCheckInAddendum,
+    kind: 'dialog',
+    label: t('checkIn.addendum.add'),
+    paletteLabel: t('checkIn.addendum.addPalette'),
+    icon: FilePlus,
+    isAllowed: (access) => can(access, 'workshop.check_in.complete'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
 /** `workOrder.retryCheckInCreate`: sends the failed check-in creation again. */
 export function createRetryCheckInCreateAction(
   t: TFunction<'workshop'>,

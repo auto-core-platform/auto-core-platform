@@ -7,6 +7,7 @@ import { createCheckInHttpError } from '@/features/workshop/check-in/check-in-er
 import {
   CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION,
   CHECK_IN_ACKNOWLEDGEMENT_VERSION,
+  CHECK_IN_ADDENDUM_ACKNOWLEDGEMENT_VERSION,
 } from '@/features/workshop/check-in/check-in-signature'
 
 const WORKSHOP_API = '/api/workshop'
@@ -38,6 +39,8 @@ export const workshopCheckInKeys = {
     [...workshopCheckInKeys.all, 'inspection', orderId] as const,
   media: (orderId: string) =>
     [...workshopCheckInKeys.all, 'media', orderId] as const,
+  addenda: (orderId: string) =>
+    [...workshopCheckInKeys.all, 'addenda', orderId] as const,
 }
 
 async function parseCheckInErrorResponse(response: Response): Promise<never> {
@@ -395,5 +398,68 @@ export function useSendCheckInProtocolEmail() {
       }
       return response.json()
     },
+  })
+}
+
+export type WorkshopCheckInAddendum = components['schemas']['WorkshopCheckInAddendumDto']
+
+export function useCheckInAddenda(orderId: string) {
+  return useQuery<WorkshopCheckInAddendum[]>({
+    queryKey: workshopCheckInKeys.addenda(orderId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/check-in/addenda`)
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return ((await response.json()) as { data: WorkshopCheckInAddendum[] }).data
+    },
+  })
+}
+
+export type CreateCheckInAddendumPayload = {
+  orderId: string
+  /** Stable for one dialog, so a repeated request is stored once. */
+  id: string
+  text: string
+  damage: { zoneId: string; type: string } | null
+  photos: File[]
+  signature: { name: string; image: Blob } | null
+  acknowledgementLocale: 'de' | 'en'
+}
+
+function addendumForm(payload: CreateCheckInAddendumPayload): FormData {
+  const form = new FormData()
+  form.append('id', payload.id)
+  form.append('text', payload.text)
+  form.append('acknowledgement_locale', payload.acknowledgementLocale)
+  if (payload.damage) {
+    form.append('zone_id', payload.damage.zoneId)
+    form.append('damage_type', payload.damage.type)
+  }
+  payload.photos.forEach((photo) => form.append('photos', photo))
+  if (payload.signature) {
+    form.append('signed_by_name', payload.signature.name)
+    form.append('acknowledgement_version', CHECK_IN_ADDENDUM_ACKNOWLEDGEMENT_VERSION)
+    form.append('signature', payload.signature.image, 'signature.png')
+  }
+  return form
+}
+
+export function useCreateCheckInAddendum() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: CreateCheckInAddendumPayload): Promise<WorkshopCheckInAddendum> => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${payload.orderId}/check-in/addenda`, {
+        method: 'POST',
+        body: addendumForm(payload),
+        timeoutMs: UPLOAD_TIMEOUT_MS,
+      })
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return response.json() as Promise<WorkshopCheckInAddendum>
+    },
+    onSuccess: (_data, payload) =>
+      queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.addenda(payload.orderId) }),
   })
 }

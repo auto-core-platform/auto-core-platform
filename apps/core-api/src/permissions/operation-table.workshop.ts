@@ -748,6 +748,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopCheckInAddendumController.list': op(
+    'workshop.check_in.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCheckInAddendumController.create': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopCheckInProtocolController.getPdf': op(
     'workshop.check_in.read',
     BACK_OFFICE,

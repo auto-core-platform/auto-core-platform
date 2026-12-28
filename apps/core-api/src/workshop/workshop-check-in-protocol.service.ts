@@ -27,6 +27,7 @@ import { EmailProviderResolver } from '../notifications/email/email-provider.res
 import { decideEmailDelivery } from '../notifications/notification-decision.js';
 import { readNotificationDeliveryConfig } from '../notifications/notification-delivery.config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { loadCheckInProtocolAddenda } from './workshop-check-in-addendum.document.js';
 import { getWorkshopCheckInProtocolCopy } from './workshop-check-in-protocol-copy.js';
 import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-evidence-snapshot.js';
 import {
@@ -280,6 +281,12 @@ export class WorkshopCheckInProtocolService {
         },
         snapshot,
       );
+      const addenda = await loadCheckInProtocolAddenda({
+        prisma: this.prisma,
+        mediaStorage: this.mediaStorage,
+        tenantId,
+        checkInId: context.checkInId,
+      });
       const branding = await resolveLegalEntityBrandingAndLogo(
         this.prisma,
         this.brandingStorage,
@@ -293,6 +300,7 @@ export class WorkshopCheckInProtocolService {
         facts,
         commitmentsRecorded: Boolean(snapshot.protocol),
         embedded,
+        addenda,
         documentLocale,
         ...branding,
       });

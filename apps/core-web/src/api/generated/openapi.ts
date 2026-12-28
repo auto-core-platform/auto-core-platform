@@ -7559,6 +7559,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/check-in/addenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopCheckInAddendumController_list"];
+        put?: never;
+        post: operations["WorkshopCheckInAddendumController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inspection-catalogues/preview": {
         parameters: {
             query?: never;
@@ -29199,6 +29215,39 @@ export interface components {
         };
         WorkshopCheckInProtocolEmailResponseDto: {
             sentTo: string;
+        };
+        WorkshopCheckInAddendumDto: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            zone_id: string | null;
+            damage_type: string | null;
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string;
+            signed_by_name: string | null;
+            /** @description Short-lived photo URLs. */
+            photo_urls: string[];
+        };
+        WorkshopCheckInAddendumListDto: {
+            data: components["schemas"]["WorkshopCheckInAddendumDto"][];
+        };
+        CreateWorkshopCheckInAddendumBodyDto: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            /** @enum {string} */
+            zone_id?: "FRONT_BUMPER" | "BONNET" | "WINDSCREEN" | "ROOF" | "REAR_WINDOW" | "BOOT" | "REAR_BUMPER" | "LEFT_FRONT_WING" | "LEFT_FRONT_DOOR" | "LEFT_REAR_DOOR" | "LEFT_REAR_WING" | "RIGHT_FRONT_WING" | "RIGHT_FRONT_DOOR" | "RIGHT_REAR_DOOR" | "RIGHT_REAR_WING" | "LEFT_FRONT_WHEEL" | "LEFT_REAR_WHEEL" | "RIGHT_FRONT_WHEEL" | "RIGHT_REAR_WHEEL" | "OTHER";
+            /** @enum {string} */
+            damage_type?: "SCRATCH" | "DENT" | "CRACK" | "OTHER";
+            signed_by_name?: string;
+            /** @example check-in-addendum-signature-v1 */
+            acknowledgement_version?: string;
+            /** @enum {string} */
+            acknowledgement_locale: "de" | "en";
+            photos?: string[];
+            /** Format: binary */
+            signature?: string;
         };
         PreviewInspectionCatalogueDto: {
             /**
@@ -54946,6 +54995,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopCheckInProtocolEmailResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInAddendumController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumListDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInAddendumController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateWorkshopCheckInAddendumBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumDto"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumDto"];
                 };
             };
         };

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import { Link, useNavigate } from 'react-router-dom'
+import { CheckInAddendumSection } from './CheckInAddendumSection'
 import { CheckInCompleteButton } from './CheckInCompleteButton'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { createRetryCheckInCreateAction } from '@/features/actions/page-control-actions'
@@ -817,6 +818,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             {t('checkIn.completedBanner')}
           </p>
         )}
+        {readOnly && <CheckInAddendumSection orderId={orderId} cancelled={orderQuery.data.status === 'CANCELLED'} />}
 
         {offline.draftExpiryWarning && (
           <p
