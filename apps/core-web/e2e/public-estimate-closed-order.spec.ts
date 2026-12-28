@@ -34,6 +34,9 @@ async function checkClosedLink(page: Page, message: string, approveLabel: string
 }
 
 test.describe('Approval link of a cancelled or invoiced order (AUT-3873)', () => {
+  // A dead link follows the browser language (AUT-3884).
+  test.use({ locale: 'de-AT' })
+
   test('the link says the estimate is no longer valid and offers no accept button', async ({ page }, testInfo) => {
     await checkClosedLink(
       page,

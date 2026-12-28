@@ -360,13 +360,9 @@
       "openInvoiceDraft": "Rechnungsentwurf öffnen",
       "invoiceDraftCreated": "Rechnungsentwurf erstellt",
       "invoiceCreateFailed": "Rechnung konnte nicht erstellt werden",
-      "invoiced": "Verrechnet",
       "customer": "Kunde",
-      "viewProfile": "Profil anzeigen",
       "change": "Ändern",
       "changeCustomer": "Kunde ändern",
-      "changeCancel": "Abbrechen",
-      "selectCustomer": "Neuer Kunde",
       "vehicle": "Fahrzeug",
       "vinLabel": "FIN: {{vin}}",
       "notes": "Notizen",
@@ -459,13 +455,17 @@
         "search": "Kunde suchen…",
         "loading": "Lädt…",
         "empty": "Keine Treffer",
-        "clear": "Empfänger entfernen",
         "saved": "Empfänger gespeichert",
         "saveException": "Mit Ausnahme speichern",
         "blocked": "Empfänger ist gesperrt"
       },
       "pickedOf": "{{picked}} von {{quantity}}",
-      "pickedComplete": "Vollständig bereit"
+      "pickedComplete": "Vollständig bereit",
+      "moreActions": "Weitere Aktionen",
+      "partiesAria": "Kunde, Fahrzeug und Rechnungsempfänger",
+      "partiesChange": "Kunde, Fahrzeug und Rechnungsempfänger ändern",
+      "partiesClose": "Schließen",
+      "asideAria": "Rechnung, Notizen und Scanner-Code"
     },
     "create": {
       "payerBlock": {
@@ -501,7 +501,7 @@
         "total": "Summe netto",
         "discount": "Rabatt"
       },
-      "done": "Fertig",
+      "done": "Auftrag anlegen",
       "descriptionPlaceholder": "Beschreibung",
       "total": "Summe",
       "internalNotes": "Interne Notizen",
@@ -545,12 +545,15 @@
       "discountTotal": "Rabatt gesamt",
       "taxRateAria": "USt.-Satz Zeile {{index}}",
       "removeLineAction": "Position entfernen",
-      "lineOption": "Position {{index}}: {{label}}"
+      "lineOption": "Position {{index}}: {{label}}",
+      "doneQuote": "Angebot anlegen"
     },
     "totals": {
       "net": "Netto",
       "tax": "USt. {{rate}} %",
-      "gross": "Brutto"
+      "gross": "Brutto",
+      "grossPending": "Brutto folgt nach dem Speichern (USt. noch offen)",
+      "grossPendingLine": "Brutto folgt, sobald die neue Position gespeichert ist"
     },
     "block": {
       "noNewOrder": "Vollsperre: kein neuer Auftrag",

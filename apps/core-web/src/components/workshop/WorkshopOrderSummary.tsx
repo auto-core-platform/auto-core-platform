@@ -23,16 +23,25 @@ export function WarrantyMark({ order }: { order: BoardOrder }) {
 export function BadgesWithConcern({
   order,
   besideButton,
+  keepWidth = false,
   children,
 }: {
   order: BoardOrder
   besideButton: boolean
+  /** AUT-3757: with the status button too, the buttons move below instead of squeezing the concern. */
+  keepWidth?: boolean
   children: ReactNode
 }) {
   const concern = order.tasks.length === 0 ? order.reportedIssue?.trim() : undefined
   if (!concern) return <>{children}</>
   return (
-    <div className={cn('flex min-w-0 flex-1', besideButton ? 'flex-col items-start gap-0.5' : 'items-center gap-1.5')}>
+    <div
+      className={cn(
+        'flex flex-1',
+        keepWidth ? 'min-w-32' : 'min-w-0',
+        besideButton ? 'flex-col items-start gap-0.5' : 'items-center gap-1.5',
+      )}
+    >
       <div className={cn('flex flex-wrap items-center gap-1', besideButton && '[&>span]:px-1.5')}>{children}</div>
       <p
         data-testid={`order-card-concern-${order.id}`}

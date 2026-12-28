@@ -243,6 +243,24 @@ export function formatDateTime(
   })
 }
 
+/**
+ * Date and time in the given UI language (AUT-3884): English writes the month out ("3 January 2027,
+ * 18:00"), so it cannot be read as 1 March. German keeps the `formatDateTime` form.
+ */
+export function formatDateTimeInLanguage(value: Date | string | null | undefined, language: string): string {
+  const date = toDate(value)
+  if (!date || !language.startsWith('en')) {
+    return formatDateTime(value)
+  }
+  const day = formatWithIntlDateTimeInLocale(date, 'en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: DEFAULT_TIME_ZONE,
+  })
+  return `${day}, ${formatTimeInZone(date.toISOString(), DEFAULT_TIME_ZONE)}`
+}
+
 export function formatTimeInZone(
   isoInstant: string | null | undefined,
   timeZone: string,

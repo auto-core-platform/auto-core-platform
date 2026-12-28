@@ -5,6 +5,7 @@ import { elementsPastTheScreen, pageOverflow } from './utils/phone-layout'
 import { heightOf } from './utils/height-of'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import { openOrderMenu } from './utils/sales-order-more-menu'
 
 const SIZES = [
   { name: '1280', width: 1280, height: 800 },
@@ -103,8 +104,9 @@ for (const { name, width, height } of SIZES) {
       const minSize = width < 640 ? 44 : 28
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(minSize)
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(minSize)
-      const headerReset = page.getByRole('button', { name: sales.orders.detail.releasePicks })
-      if (width < 640) expect((await headerReset.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const menuReset = (await openOrderMenu(page, sales)).getByRole('menuitem', { name: sales.orders.detail.releasePicks })
+      await expect.poll(async () => Math.round((await menuReset.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await page.keyboard.press('Escape')
 
       await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
       await testInfo.attach(`sales-order-picked-column-${language}-${name}`, {
@@ -119,7 +121,7 @@ for (const { name, width, height } of SIZES) {
       const releases = await mockOrder(page, { brake: '2', wiper: '1' })
 
       await page.goto(`/sales-orders/${ORDER_ID}`)
-      await page.getByRole('button', { name: sales.orders.detail.releasePicks }).click()
+      await (await openOrderMenu(page, sales)).getByRole('menuitem', { name: sales.orders.detail.releasePicks }).click()
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText(sales.orders.detail.releasePicksConfirm)
       await dialog.getByRole('button', { name: sales.orders.detail.releasePicks }).click()
@@ -127,7 +129,10 @@ for (const { name, width, height } of SIZES) {
       await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText(pickedOf(language, 0, 3))
       await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText(pickedOf(language, 0, 1))
       expect(releases).toEqual([{}])
-      await expect(page.getByRole('button', { name: sales.orders.detail.releasePicks })).toHaveCount(0)
+      const menu = await openOrderMenu(page, sales)
+      await expect(menu).toBeVisible()
+      await expect(menu.getByRole('menuitem', { name: sales.orders.detail.releasePicks })).toHaveCount(0)
+      await page.keyboard.press('Escape')
       expect(await pageOverflow(page)).toBe(0)
 
       await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
@@ -164,7 +169,7 @@ test('WHEN Cmd+K opens on a picked sales order THEN "Kommissionierung zurückset
   const releases = await mockOrder(page, { brake: '2', wiper: '0' })
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
-  await expect(page.locator('[data-action-id="salesOrder.releasePicks"]')).toBeVisible()
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2 von 3')
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.releasePicks"]')).click()
   await page
@@ -199,7 +204,9 @@ test('WHEN the member is in accounting THEN the loaded order offers no reset act
   // The order is rendered before the absence of the buttons means anything.
   await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2 von 3')
 
-  await expect(page.getByRole('button', { name: deSales.orders.detail.releasePicks })).toHaveCount(0)
+  // No menu at all: nothing in it is allowed for accounting.
+  await expect(page.getByRole('button', { name: deSales.orders.detail.moreActions, exact: true })).toHaveCount(0)
+  await expect(page.locator('[data-action-id="salesOrder.releasePicks"]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks })).toHaveCount(0)
   await testInfo.attach('sales-order-no-reset-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

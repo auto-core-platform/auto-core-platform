@@ -30,7 +30,10 @@ export function CreditNoteRows({
       <div className="min-w-0 space-y-1">
         <Link
           to={APP_ROUTE_PATHS.creditNoteDetail.replace(':id', creditNote.id)}
-          className="inline-flex items-center whitespace-nowrap font-medium text-primary hover:underline max-sm:min-h-11"
+          className={cn(
+            'inline-flex items-center font-medium text-primary hover:underline max-sm:min-h-11',
+            !stacked && 'whitespace-nowrap',
+          )}
         >
           {creditNote.creditNumber ??
             t('shared.creditDraftLabel', { date: formatDateShort(creditNote.date, { timeZone: 'UTC' }) })}

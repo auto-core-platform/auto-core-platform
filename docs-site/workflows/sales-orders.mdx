@@ -7,7 +7,7 @@ description: "Teile über die Theke verkaufen: Kunde wählen, Positionen hinzuf�
 
 Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). Sortierung nach Kunde, Status oder Betrag bleibt seitenweise. Eine Änderung an einem Auftrag lässt die geladenen Zeilen stehen; **Liste aktualisieren** holt sie neu. Auf dem Telefon zeigt die Karte Datum und Kennzeichen (sonst Marke und Modell).
 
-**Löschen** ist nur im Status **ENTWURF** möglich (ohne verknüpfte Rechnung) und erfordert die Berechtigung **Kundenauftrag löschen**. Sie erreichen **Löschen** über das Zeilen-Kontextmenü, **⋯** in der Vorschau, oben rechts auf der Detailseite oder **Strg+K** (Windows) bzw. **Cmd+K** (Mac), wenn der Auftrag geöffnet ist — jeweils mit Bestätigungsdialog **Kundenauftrag löschen**.
+**Löschen** ist nur im Status **ENTWURF** möglich (ohne verknüpfte Rechnung) und erfordert die Berechtigung **Kundenauftrag löschen**. Sie erreichen **Löschen** über das Zeilen-Kontextmenü, **⋯** in der Vorschau, **⋯** oben rechts auf der Detailseite oder **Strg+K** (Windows) bzw. **Cmd+K** (Mac), wenn der Auftrag geöffnet ist — jeweils mit Bestätigungsdialog **Kundenauftrag löschen**.
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
@@ -29,7 +29,7 @@ Kleine Teileverkäufe brauchen keinen Kundenstammsatz. Auf **+ Neuer Auftrag** s
 
 ## Rechnung an jemand anderen
 
-Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn unter **Rechnung an**; **Empfänger ändern** (auch über Strg+K) geht, solange es keine Rechnung gibt. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
+Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn mit seiner Adresse unter dem Titel bei **Rechnung an**. Ändern geht dort mit **Ändern** oder über Strg+K mit **Empfänger ändern**, solange es keine Rechnung gibt; **Kunde selbst** steht dabei oben in der Liste. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
 
 ## Arbeit ohne Fahrzeug
 
@@ -43,13 +43,13 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
 
 <Steps>
   <Step title="Neuer Auftrag">
-    **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist.
+    **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist. **Auftrag anlegen** speichert, beim Angebot heißt die Schaltfläche **Angebot anlegen**. Brutto bleibt leer, solange die USt. noch nicht feststeht; der Grund steht darunter.
   </Step>
   <Step title="Entwurf bearbeiten">
-    Detail zeigt Kundenkarte und Positionen. Bei komplexen Belegen greift Auto-Speichern. Der Papierkorb entfernt eine Position sofort, **Rückgängig** in der Meldung holt sie für einige Sekunden zurück. Bei kommissionierten Teilen fragt die Seite vorher, weil sie ins Fach zurückgehen. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
+    Unter dem Titel stehen Kunde, Fahrzeug und **Rechnung an** mit der Rechnungsadresse; **Ändern** öffnet alle drei. Darunter kommen die Positionen, dann Notizen und Scanner-Code. Gibt es eine Rechnung oder verknüpfte Aufträge, stehen diese mit Notizen und Scanner-Code am breiten Bildschirm rechts neben den Positionen. Bei komplexen Belegen greift Auto-Speichern. Der Papierkorb entfernt eine Position sofort, **Rückgängig** in der Meldung holt sie für einige Sekunden zurück. Bei kommissionierten Teilen fragt die Seite vorher, weil sie ins Fach zurückgehen. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
   </Step>
   <Step title="Rechnungsentwurf anlegen">
-    Oben rechts **Rechnung erstellen**, dann bestätigen. Aus **ENTWURF** wird der Kundenauftrag bestätigt und ein verknüpfter Entwurf erzeugt. Aus späteren Status entsteht der verknüpfte Entwurf ohne Ausstellung. Der Entwurfs-Editor öffnet unter `/sales/invoices/:id/edit`.
+    Oben rechts **Rechnung erstellen**, dann bestätigen. Geht das noch nicht, steht der Grund dabei. Die übrigen Schritte, auch **Stornieren** und **Löschen**, sind im Menü **⋯** daneben. Aus **ENTWURF** wird der Kundenauftrag bestätigt und ein verknüpfter Entwurf erzeugt. Aus späteren Status entsteht der verknüpfte Entwurf ohne Ausstellung. Der Entwurfs-Editor öffnet unter `/sales/invoices/:id/edit`.
   </Step>
   <Step title="Prüfen und abschließen">
     Verknüpften Entwurf prüfen und Speichern abwarten. **Abschließen** vergibt die offizielle Rechnungsnummer. Abschließen lädt kein PDF herunter. Rechnung öffnen und **PDF herunterladen**, wenn Sie eine Kopie brauchen. Abschließen setzt den Kundenauftrag auf **FAKTURIERT**; danach ist der Auftrag nicht mehr bearbeitbar.

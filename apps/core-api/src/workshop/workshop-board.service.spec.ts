@@ -90,6 +90,29 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
+  it('offers the next status step from the order and task states (AUT-3757)', async () => {
+    const { service } = build(
+      jest
+        .fn()
+        .mockResolvedValueOnce([
+          {
+            ...baseOrder,
+            tasks: [{ id: 't1', status: 'NOT_STARTED', line_items: [] }],
+          },
+        ])
+        .mockResolvedValue([]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data[0].nextStep).toEqual({
+      kind: 'FINISH',
+      taskId: 't1',
+      blockedReason: null,
+      openTaskCount: 1,
+    });
+  });
+
   it('returns concern, purpose and warranty mark within the tenant/site scope (AUT-3741)', async () => {
     const { service, findMany } = build(
       jest.fn().mockResolvedValue([
