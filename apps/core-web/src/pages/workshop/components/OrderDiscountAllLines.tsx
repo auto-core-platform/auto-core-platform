@@ -27,6 +27,19 @@ export function OrderDiscountAllLines({
   return <DiscountForm tasks={tasks} net={net} onTaskLineItemsChange={onTaskLineItemsChange} />
 }
 
+/** The button and Strg+K run the same action. */
+function useDiscountAllAction(enabled: boolean, apply: () => void) {
+  const { t } = useTranslation('workshop')
+  const access = useActionAccess()
+  const action = useMemo(() => createWorkshopDiscountAllAction(t), [t])
+  const definitions = useMemo(() => [action], [action])
+  const record = useMemo(() => ({ id: 'order', enabled }), [enabled])
+  const run = useStableRun(apply)
+  const runContext = useMemo(() => ({ run }), [run])
+  usePublishPageActions(definitions, record, runContext, access)
+  return { action, record, runContext, access, run }
+}
+
 function DiscountForm({
   tasks,
   net,
@@ -41,18 +54,14 @@ function DiscountForm({
   const [text, setText] = useState('')
   const value = text.trim() ? parseDiscount(text) : null
   const allowed = value !== null && isDiscountAllowed(mode, value, net)
+  const refused = text.trim() !== '' && !allowed
+  const max = mode === 'PERCENTAGE' ? '100 %' : formatCurrency(net)
 
-  const access = useActionAccess()
-  const action = useMemo(() => createWorkshopDiscountAllAction(t), [t])
-  const definitions = useMemo(() => [action], [action])
-  const record = useMemo(() => ({ id: 'order', enabled: allowed }), [allowed])
-  const run = useStableRun(() => {
+  const { run, ...actionProps } = useDiscountAllAction(allowed, () => {
     if (!allowed) return
-    for (const task of discountAllLines(tasks, mode, value)) onTaskLineItemsChange(task.taskId, task.items)
+    discountAllLines(tasks, mode, value).forEach((task) => onTaskLineItemsChange(task.taskId, task.items))
     setText('')
   })
-  const context = useMemo(() => ({ run }), [run])
-  usePublishPageActions(definitions, record, context, access)
 
   return (
     <div className="rounded-xl border bg-card px-4 py-3">
@@ -72,14 +81,14 @@ function DiscountForm({
           onKeyDown={(event) => {
             if (event.key === 'Enter') run()
           }}
-          aria-invalid={(text.trim() !== '' && !allowed) || undefined}
+          aria-invalid={refused || undefined}
         />
         <DiscountModeSelect mode={mode} label={t('orderDiscount.mode')} onChange={setMode} />
-        <RegistryActionButton action={action} record={record} runContext={context} access={access} variant="outline" className="min-h-11" />
+        <RegistryActionButton {...actionProps} variant="outline" className="min-h-11" />
       </div>
-      {text.trim() !== '' && !allowed && (
+      {refused && (
         <p role="alert" className="mt-1 text-xs text-destructive">
-          {t('taskLineEditor.discountMax', { max: mode === 'PERCENTAGE' ? '100 %' : formatCurrency(net) })}
+          {t('taskLineEditor.discountMax', { max })}
         </p>
       )}
     </div>
