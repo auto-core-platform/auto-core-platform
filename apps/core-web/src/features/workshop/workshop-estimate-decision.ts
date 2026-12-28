@@ -104,6 +104,24 @@ export function describeApproval(approval: EstimateApprovalSummary): string {
   })
 }
 
+/** A link or signature approval came from the customer, so only the customer can withdraw it (AUT-3892). */
+export function needsCustomerRevocation(approval: EstimateApprovalSummary): boolean {
+  return approval.decision === 'APPROVED' && (approval.channel === 'LINK' || approval.channel === 'AUTOSIGN')
+}
+
+const REVOKE_ERROR_CODES = [
+  'ESTIMATE_CUSTOMER_REVOCATION_REQUIRED',
+  'ESTIMATE_DECISION_CHANGED',
+  'ESTIMATE_DECISION_NOT_LATEST',
+  'ESTIMATE_DECISION_ORDER_COMPLETED',
+  'ESTIMATE_DECISION_PARTIAL',
+  'ESTIMATE_ROLE_FORBIDDEN',
+] as const
+
+export function revokeDecisionErrorMessages(): Readonly<Record<string, string>> {
+  return buildErrorTable(REVOKE_ERROR_CODES, 'estimateDecision.errors.revoke')
+}
+
 /** Normalises what the advisor typed into a gross amount with two decimals, or returns null when it is not one. */
 export function normalizeGrossAmount(input: string): string | null {
   const result = validateLineNumber('price', input)
@@ -188,7 +206,7 @@ export function isNoteAcceptable(note: string, proofGiven: boolean): boolean {
 }
 
 /** Why a dialog cannot be saved yet (workshop, `estimateDecision.blocked.*`), in the order of the fields. */
-export type EstimateFormBlocker = 'channel' | 'reaction' | 'amount' | 'counter' | 'noteMissing' | 'noteTooLong' | 'tasks'
+export type EstimateFormBlocker = 'decision' | 'channel' | 'reaction' | 'amount' | 'counter' | 'noteMissing' | 'noteTooLong' | 'tasks'
 
 function noteBlocker(note: string, proofGiven: boolean): EstimateFormBlocker | null {
   if (isNoteAcceptable(note, proofGiven)) return null
@@ -196,6 +214,7 @@ function noteBlocker(note: string, proofGiven: boolean): EstimateFormBlocker | n
 }
 
 export function decisionBlocker(form: {
+  decision: EstimateDecision | ''
   channel: AdvisorChannel | ''
   amountMatches: boolean
   note: string
@@ -204,6 +223,7 @@ export function decisionBlocker(form: {
   /** AUT-3886: every task of the estimate is unticked. */
   nothingSelected?: boolean
 }): EstimateFormBlocker | null {
+  if (form.decision === '') return 'decision'
   if (form.channel === '') return 'channel'
   if (form.nothingSelected) return 'tasks'
   if (!form.amountMatches) return 'amount'

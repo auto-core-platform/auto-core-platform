@@ -2109,6 +2109,7 @@
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
+      "customerNotInformed": "Customer not informed",
       "done": "Done",
       "details": {
         "open": "Details for {{order}}",
@@ -2149,6 +2150,9 @@
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
       "invalidHours": "Enter {{min}} to {{max}} hours.",
+      "span": "{{from}} to {{to}}",
+      "longerThanDay": "Longer than one working day ({{hours}}).",
+      "planMultiDay": "Plan multi-day appointment",
       "timeOfDay": "Time of day",
       "morning": "Morning",
       "afternoon": "Afternoon",
@@ -2437,6 +2441,14 @@
         "OVERRUN_AMOUNT_MISMATCH": "The amount does not match the current job total.",
         "WORKSHOP_ORDER_CLOSED": "A closed job does not need another notice.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
+      },
+      "revoke": {
+        "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": "The customer approved this over a link. Mark it as withdrawn by the customer.",
+        "ESTIMATE_DECISION_CHANGED": "Someone else just changed this decision. Reload the order.",
+        "ESTIMATE_DECISION_NOT_LATEST": "There is a newer version of this estimate. The old decision can no longer be changed.",
+        "ESTIMATE_DECISION_ORDER_COMPLETED": "The order is completed. The decision can no longer be changed.",
+        "ESTIMATE_DECISION_PARTIAL": "Declined work was already removed from the order. Send a new version instead.",
+        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
       }
     },
     "blocked": {
@@ -2446,10 +2458,11 @@
       "counter": "Add name and confirmation",
       "noteMissing": "Add a note (min. 3 characters)",
       "noteTooLong": "Note: 500 characters at most",
+      "decision": "Choose a decision",
       "tasks": "Choose at least one job or “Declined”."
     },
     "record": {
-      "title": "Record confirmation · Version {{version}} · {{total}}",
+      "title": "Record the customer's decision · Version {{version}} · {{total}}",
       "decision": "Decision",
       "decisionApproved": "Approved",
       "decisionDeclined": "Declined",
@@ -2471,6 +2484,7 @@
       "noteOptional": "Note (optional)",
       "counterConfirmApproved": "Customer agrees to the amount and confirms here",
       "counterConfirmDeclined": "Customer declines the estimate and confirms here",
+      "decisionPlaceholder": "Please choose",
       "tasks": "Approved work",
       "taskMandatory": "Required"
     },
@@ -2489,6 +2503,23 @@
       "cancel": "Cancel",
       "submit": "Save notice",
       "submitFailed": "Could not record customer notice."
+    },
+    "change": {
+      "title": "Change decision · Version {{version}}",
+      "effect": "The version awaits approval again afterwards.",
+      "hintLabel": "About changing the decision",
+      "reason": "Reason (required)",
+      "byCustomer": "Withdrawn by customer",
+      "submit": "Withdraw",
+      "cancel": "Cancel",
+      "submitFailed": "Could not change the decision.",
+      "blockedReason": "Enter a reason",
+      "blockedCustomer": "Tick \"Withdrawn by customer\""
+    },
+    "revoked": {
+      "line": "Withdrawn on {{at}}{{by}}: {{reason}}",
+      "by": " by {{name}}",
+      "byCustomer": " · Withdrawn by customer"
     }
   },
   "vehicleIdentity": {
@@ -2545,7 +2576,9 @@
       "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
       "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
       "counterApproved": "Customer {{name}} approved {{accusative}} on device",
-      "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
+      "counterDeclined": "Customer {{name}} declined {{accusative}} on device",
+      "revoked": "The decision on {{dative}} was withdrawn",
+      "revokedBy": "{{actor}} withdrew the decision on {{dative}}"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
     "overrunNotice": "Customer notified about overrun vs {{dative}}{{channel}}",
@@ -3215,6 +3248,8 @@
       "total": "Job changed since sending: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Not sent yet",
+    "versionSentSublineOpen": "Sent {{sent}}",
+    "versionSentSublineOpenChannel": "Sent {{sent}} ({{channel}})",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
     "sentChannel": {
@@ -3265,7 +3300,8 @@
       "sent": "Version {{version}} finalized",
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed",
-      "sentWithSignature": "Version {{version}} sent for signature."
+      "sentWithSignature": "Version {{version}} sent for signature.",
+      "decisionRevoked": "Decision withdrawn, version {{version}} awaits approval"
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
     "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
@@ -3278,6 +3314,7 @@
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"
     },
+    "changeDecision": "Change decision",
     "approvedPart": "· approved {{amount}}"
   },
   "invoiceOverrun": {
@@ -4306,6 +4343,19 @@
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, same name or plate holder:",
     "savePhone": "Save new number to customer",
+    "newRecord": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "companyName": "Company name",
+      "phone": "Phone",
+      "email": "Email",
+      "plate": "License plate",
+      "nameMissing": "Enter a first or last name",
+      "companyMissing": "Company name missing",
+      "emailInvalid": "Invalid email",
+      "phoneInvalid": "Invalid phone number",
+      "plateInvalid": "Invalid license plate"
+    },
     "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",

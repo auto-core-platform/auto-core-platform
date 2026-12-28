@@ -451,6 +451,30 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
     expect(await linesOf(sent.oilId)).toHaveLength(0);
   });
 
+  it('WHEN a partly approved decision is withdrawn THEN it is refused and nothing changes', async () => {
+    const sent = await sentEstimate();
+    await approve(sent.rawToken, ['2']).expect(200);
+    const approval = await prisma.workshopEstimateApproval.findFirstOrThrow({
+      where: { workshop_estimate_version_id: sent.versionId },
+    });
+
+    const refused = await api()
+      .post(`/api/workshop/estimates/${sent.versionId}/revoke-decision`)
+      .set(adminAuth())
+      .send({
+        approval_id: approval.id,
+        reason: 'Kunde hat es sich überlegt',
+        revoked_by_customer: true,
+      })
+      .expect(409);
+
+    expect(refused.body.code).toBe('ESTIMATE_DECISION_PARTIAL');
+    const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
+      where: { id: sent.versionId },
+    });
+    expect(version.status).toBe('APPROVED');
+  });
+
   it('WHEN work on a declined task has started THEN nothing changes', async () => {
     const sent = await sentEstimate();
     await prisma.workshopTask.update({

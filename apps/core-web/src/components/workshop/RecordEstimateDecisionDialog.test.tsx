@@ -38,6 +38,11 @@ async function chooseChannel(label: string) {
   fireEvent.click(await screen.findByRole('option', { name: label }))
 }
 
+async function chooseDecision(label: string) {
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Entscheidung' }), { key: 'ArrowDown' })
+  fireEvent.click(await screen.findByRole('option', { name: label }))
+}
+
 function renderDialog(onSubmit = vi.fn().mockResolvedValue(undefined)) {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -64,6 +69,7 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
     renderDialog()
     const amount = screen.getByLabelText('Betrag brutto (EUR)')
     expect(amount).toHaveProperty('value', '216,00')
+    await chooseDecision('Angenommen')
     expect(screen.getByTestId('disabled-reason').textContent).toBe('Kanal wählen')
     await chooseChannel('Telefon')
 
@@ -80,8 +86,22 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
     expect(saveButton()).toHaveProperty('disabled', false)
   })
 
+  it('preselects no decision and keeps saving locked until one is chosen (AUT-3892)', async () => {
+    renderDialog()
+    expect(screen.getByRole('heading', { name: /^Entscheidung des Kunden erfassen · Version 1 · / })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Entscheidung' }).textContent).toBe('Bitte wählen')
+    await chooseChannel('Telefon')
+    fireEvent.change(screen.getByLabelText('Notiz (Pflicht)'), { target: { value: 'Am Telefon' } })
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('Entscheidung wählen')
+    expect(saveButton()).toHaveProperty('disabled', true)
+
+    await chooseDecision('Abgelehnt')
+    expect(saveButton()).toHaveProperty('disabled', false)
+  })
+
   it('keeps the note required and shows no customer fields for a phone decision', async () => {
     renderDialog()
+    await chooseDecision('Angenommen')
     await chooseChannel('Telefon')
     expect(screen.queryByTestId('decision-counter-proof')).toBeNull()
     expect(screen.getByLabelText('Notiz (Pflicht)')).toBeTruthy()
@@ -90,6 +110,7 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
 
   it('saves an in-person decision with the customer name and confirmation and no note', async () => {
     const onSubmit = renderDialog()
+    await chooseDecision('Angenommen')
     await chooseChannel('Persönlich')
     expect(saveButton()).toHaveProperty('disabled', true)
 
@@ -128,6 +149,7 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
 
   it('requires the note again for an in-person decision without the customer proof', async () => {
     const onSubmit = renderDialog()
+    await chooseDecision('Angenommen')
     await chooseChannel('Persönlich')
     expect(screen.getByLabelText('Notiz (Pflicht)')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Notiz (Pflicht)'), { target: { value: 'Am Tresen zugestimmt' } })
@@ -145,6 +167,7 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
       response: { data: { code: 'ESTIMATE_CUSTOMER_PROOF_CHANNEL' } },
     })
     renderDialog(vi.fn().mockRejectedValue(rejected))
+    await chooseDecision('Angenommen')
     await chooseChannel('Persönlich')
     fireEvent.change(screen.getByLabelText('Name des Kunden'), { target: { value: 'Maria Muster' } })
     fireEvent.click(screen.getByRole('checkbox'))
@@ -171,6 +194,7 @@ describe('RecordEstimateDecisionDialog task selection (AUT-3886)', () => {
       total_gross: '96.00',
     })
     const onSubmit = renderDialog()
+    await chooseDecision('Angenommen')
     expect(screen.getByRole('checkbox', { name: /Bremsen/ })).toHaveProperty('disabled', true)
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
@@ -187,6 +211,7 @@ describe('RecordEstimateDecisionDialog task selection (AUT-3886)', () => {
     mockTasks(TASKS.map((task) => ({ ...task, mandatory: false })))
     vi.mocked(estimateApi.fetchWorkshopEstimateSelectionQuote).mockReturnValue(new Promise(() => {}))
     renderDialog()
+    await chooseDecision('Angenommen')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Bremsen' }))
     await chooseChannel('Telefon')
@@ -198,6 +223,7 @@ describe('RecordEstimateDecisionDialog task selection (AUT-3886)', () => {
     mockTasks(TASKS)
     vi.mocked(estimateApi.fetchWorkshopEstimateSelectionQuote).mockRejectedValue(new Error('offline'))
     renderDialog()
+    await chooseDecision('Angenommen')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
     await waitFor(() => expect(amountField().value).toBe('216,00'))
     expect(screen.getByRole('checkbox', { name: 'Ölwechsel' }).getAttribute('aria-checked')).toBe('true')

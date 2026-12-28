@@ -58,6 +58,7 @@ import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-sig
 import { AutosignModule } from '../integrations/autosign/autosign.module.js';
 import { EstimateSignatureHandler } from './estimate-signature.handler.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
+import { WorkshopEstimateRevocationService } from './workshop-estimate-revocation.service.js';
 import { WorkshopEstimateConfirmationService } from './workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import { WorkshopEstimateDecidedConsumerWorkerController } from './workshop-estimate-decided-consumer.worker.controller.js';
@@ -191,6 +192,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateApprovalService,
     WorkshopEstimatePartialApprovalService,
     WorkshopDeclinedWorkService,
+    WorkshopEstimateRevocationService,
     WorkshopEstimateSignatureService,
     WorkshopEstimateSignatureOptionsService,
     EstimateSignatureHandler,
