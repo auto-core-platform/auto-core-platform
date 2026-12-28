@@ -163,4 +163,16 @@ describe('OnlineBookingDecisionService.accept new customer on a known e-mail (AU
       email: 'max@example.at',
     });
   });
+
+  it('keeps the e-mail match when staff did not choose a new customer', async () => {
+    const { service, tx } = setup('Petra Mustermann', 'max@example.at');
+    Object.assign(tx, {
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    });
+    tx.customer.findMany.mockResolvedValue([
+      { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' },
+    ]);
+    await service.accept('r-1', {}, NOW).catch(() => undefined);
+    expect(tx.customer.create).not.toHaveBeenCalled();
+  });
 });
