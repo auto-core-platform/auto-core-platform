@@ -459,6 +459,7 @@ export class WorkshopBoardService {
         id: order.id,
         orderNumber: order.order_number,
         status: order.status,
+        priority: order.priority,
         purpose: order.purpose,
         reportedIssue: order.reported_issue,
         isWarranty: isWarrantyOrder(order.tasks),

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FollowUpDialog } from './FollowUpDialog'
 import { deVehicles } from '@/test/de-vehicles'
 import { todayInputValue } from '@/lib/date-utils'
+import { followUpInDays } from '@/components/vehicles/pickerl-follow-up'
 
 const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
@@ -35,9 +36,12 @@ const chooseOutcome = async (label: string) => {
 }
 
 describe('FollowUpDialog', () => {
-  it('needs a result before it can be saved and shows the empty history', () => {
+  it('names the missing result, focuses it and saves nothing; shows the empty history', () => {
     renderDialog()
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(deVehicles.followUp.outcomeRequired)
+    expect(screen.getByRole('combobox', { name: deVehicles.followUp.outcome })).toHaveFocus()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
     expect(screen.getByText(deVehicles.followUp.history.empty)).toBeInTheDocument()
   })
 
@@ -79,7 +83,9 @@ describe('FollowUpDialog', () => {
     await chooseOutcome(deVehicles.followUp.outcomes.REACHED)
     fireEvent.change(screen.getByLabelText(deVehicles.followUp.followUpOn), { target: { value: '2000-01-01' } })
     expect(screen.getByRole('alert')).toHaveTextContent(deVehicles.followUp.followUpOnPast)
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    // The date field's own validity blocks the submit, so nothing is sent.
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
   })
 
   it('lists earlier entries with who and when', () => {
@@ -105,5 +111,25 @@ describe('FollowUpDialog', () => {
     expect(screen.getByText(deVehicles.followUp.outcomes.DECLINED, { selector: 'p' })).toBeInTheDocument()
     expect(screen.getByText(/Eva Berger/)).toBeInTheDocument()
     expect(screen.getByText('Kein Bedarf')).toBeInTheDocument()
+  })
+})
+
+/** The date field shows `TT.MM.JJJJ`. */
+const formatted = (iso: string) => iso.split('-').reverse().join('.')
+
+describe('FollowUpDialog quick picks (AUT-3672)', () => {
+  it('sets tomorrow or in one week like the Pickerl dialog and clears the day', () => {
+    renderDialog()
+    const field = screen.getByLabelText(deVehicles.followUp.followUpOn)
+    const contact = deVehicles.pickerlDue.contactDialog
+    expect(screen.queryByRole('button', { name: contact.followUpClear })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: contact.followUpTomorrow }))
+    expect(field).toHaveValue(formatted(followUpInDays(1)))
+    fireEvent.click(screen.getByRole('button', { name: contact.followUpWeek }))
+    expect(field).toHaveValue(formatted(followUpInDays(7)))
+
+    fireEvent.click(screen.getByRole('button', { name: contact.followUpClear }))
+    expect(field).toHaveValue('')
   })
 })

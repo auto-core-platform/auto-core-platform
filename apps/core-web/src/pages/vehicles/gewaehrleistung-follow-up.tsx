@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatDateUtcMedium } from '@/lib/format'
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 
-export const FOLLOW_UP_STAND_OPTIONS = ['ACTIVE', 'OPEN', 'IN_PROGRESS', 'DONE', 'ALL'] as const
+export const FOLLOW_UP_STAND_OPTIONS = ['ACTIVE', 'FOLLOW_UP_DUE', 'OPEN', 'IN_PROGRESS', 'DONE', 'ALL'] as const
 
 type FollowUp = VehicleGewaehrleistungDueRow['follow_up']
 type WorkOrder = VehicleGewaehrleistungDueRow['work_order']

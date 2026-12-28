@@ -7,15 +7,19 @@ describe('vendor contact details', () => {
     expect(toTelHref('+43 (1) 234-567')).toBe('tel:+431234567')
   })
 
-  it('drops rows without a name and blank optional fields', () => {
+  it('drops only completely blank rows and blank optional fields', () => {
     const payload = buildContactsPayload(' a@b.at ', '  ', [
       { name: ' Huber ', role: ' ', phone: '+43 1', email: '' },
-      { name: '  ', role: 'x', phone: null, email: null },
+      { name: '  ', role: ' Bestellannahme ', phone: '+43 2', email: null },
+      { name: ' ', role: '', phone: null, email: ' ' },
     ])
     expect(payload).toEqual({
       email: 'a@b.at',
       phone: null,
-      contacts: [{ name: 'Huber', role: null, phone: '+43 1', email: null }],
+      contacts: [
+        { name: 'Huber', role: null, phone: '+43 1', email: null },
+        { name: '', role: 'Bestellannahme', phone: '+43 2', email: null },
+      ],
     })
   })
 })

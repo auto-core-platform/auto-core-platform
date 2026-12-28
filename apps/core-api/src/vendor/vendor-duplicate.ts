@@ -2,7 +2,8 @@ import { ConflictException } from '@nestjs/common';
 
 export const VENDOR_ACCOUNT_NUMBER_TAKEN_CODE = 'VENDOR_ACCOUNT_NUMBER_TAKEN';
 
-export type VendorMatchReason = 'name' | 'email';
+export type VendorMatchReason =
+  'name' | 'similarName' | 'email' | 'vatId' | 'iban';
 
 export type ExistingVendorRef = { id: string; name: string };
 

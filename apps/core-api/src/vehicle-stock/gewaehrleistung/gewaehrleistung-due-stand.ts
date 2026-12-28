@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import { viennaMidnightUtc } from '../../finance/receivables/receivables-items.js';
 import {
+  FOLLOW_UP_DUE_FILTER,
   FOLLOW_UP_STAND_OPEN,
   followUpStatusForOutcome,
   type FollowUpStandFilter,
@@ -15,7 +16,8 @@ import { viennaIsoDay } from './gewaehrleistung-status.js';
 /*
  * The stand of a Gewährleistung case follows the real appointment (AUT-3663): it is derived from the workshop orders
  * of the vehicle at read time, so booking and cancelling an order change it without a second step.
- * A case is done when an appointment stands (or took place after it was agreed) or the customer declined.
+ * A case is done when an appointment stands (or took place after it was agreed) or the customer declined without a
+ * resubmission day; a decline with a day stays in progress (AUT-3672).
  */
 
 export type DueScope = { tenantId: string; siteIds: readonly string[] };
@@ -117,6 +119,42 @@ export async function findAttendedSaleIds(
   });
 }
 
+/** The resubmission day is a calendar date; "today" is the Vienna day. */
+const viennaDate = (instant: Date) =>
+  new Date(`${viennaIsoDay(instant)}T00:00:00.000Z`);
+
+/** Current entry with a resubmission day today or earlier. */
+function resubmissionDueWhere(
+  tenantId: string,
+  now: Date,
+): Prisma.VehicleSaleWhereInput {
+  return {
+    follow_up_entries: {
+      some: {
+        tenant_id: tenantId,
+        is_current: true,
+        follow_up_on: { lte: viennaDate(now) },
+      },
+    },
+  };
+}
+
+/** Current entry with a resubmission day after today: the case sits at the end of the list until then. */
+export function resubmissionLaterWhere(
+  tenantId: string,
+  now: Date,
+): Prisma.VehicleSaleWhereInput {
+  return {
+    follow_up_entries: {
+      some: {
+        tenant_id: tenantId,
+        is_current: true,
+        follow_up_on: { gt: viennaDate(now) },
+      },
+    },
+  };
+}
+
 /** List filter of one stand; `undefined` when nothing is filtered. */
 export function gewaehrleistungStandWhere(
   stand: Exclude<FollowUpStandFilter, 'ALL'>,
@@ -148,7 +186,11 @@ export function gewaehrleistungStandWhere(
       booked,
       {
         follow_up_entries: {
-          some: { ...current, outcome: FollowUpOutcome.DECLINED },
+          some: {
+            ...current,
+            outcome: FollowUpOutcome.DECLINED,
+            follow_up_on: null,
+          },
         },
       },
     ],
@@ -164,7 +206,9 @@ export function gewaehrleistungStandWhere(
     case FollowUpStatus.DONE:
       return done;
     case 'ACTIVE':
-      return { NOT: done };
+      return { OR: [{ NOT: done }, resubmissionDueWhere(scope.tenantId, now)] };
+    case FOLLOW_UP_DUE_FILTER:
+      return resubmissionDueWhere(scope.tenantId, now);
   }
 }
 
@@ -179,7 +223,7 @@ export async function resolveGewaehrleistungStandWhere(
   return gewaehrleistungStandWhere(
     stand,
     scope,
-    await findAttendedSaleIds(db, scope),
+    stand === FOLLOW_UP_DUE_FILTER ? [] : await findAttendedSaleIds(db, scope),
     now,
   );
 }
@@ -188,8 +232,9 @@ export async function resolveGewaehrleistungStandWhere(
 export function gewaehrleistungStand(
   outcome: FollowUpOutcome | undefined,
   booked: boolean,
+  resubmission = false,
 ): typeof FOLLOW_UP_STAND_OPEN | FollowUpStatus {
-  if (booked || outcome === FollowUpOutcome.DECLINED)
+  if (booked || (outcome === FollowUpOutcome.DECLINED && !resubmission))
     return FollowUpStatus.DONE;
   return outcome ? FollowUpStatus.IN_PROGRESS : FOLLOW_UP_STAND_OPEN;
 }
@@ -206,6 +251,7 @@ export async function gewaehrleistungEntryStatus(
   { tenantId, siteIds, saleId }: DueScope & { saleId: string },
   outcome: FollowUpOutcome,
   now: Date,
+  resubmission = false,
 ): Promise<FollowUpStatus> {
   const sale = await db.vehicleSale.findFirst({
     where: { id: saleId, tenant_id: tenantId, site_id: { in: [...siteIds] } },
@@ -223,7 +269,10 @@ export async function gewaehrleistungEntryStatus(
       })
     : null;
   if (booked) return FollowUpStatus.DONE;
-  return outcome === FollowUpOutcome.APPOINTMENT_BOOKED
+  const staysOpen =
+    outcome === FollowUpOutcome.APPOINTMENT_BOOKED ||
+    (outcome === FollowUpOutcome.DECLINED && resubmission);
+  return staysOpen
     ? FollowUpStatus.IN_PROGRESS
     : followUpStatusForOutcome(outcome);
 }

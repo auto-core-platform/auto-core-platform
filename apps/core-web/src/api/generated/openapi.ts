@@ -2661,10 +2661,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Vendors of the tenant with the same name or email (AUT-1833) */
-        get: operations["VendorController_findDuplicates"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Vendors of the tenant with a similar name or the same email, VAT ID or IBAN */
+        post: operations["VendorController_findDuplicates"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9403,6 +9403,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/registration-intakes/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RegistrationIntakeController_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/registration-intakes/{id}": {
         parameters: {
             query?: never;
@@ -11155,6 +11171,22 @@ export interface paths {
         get: operations["VehicleController_findAll"];
         put?: never;
         post: operations["VehicleController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/identity-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleController_identityLookup"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20668,11 +20700,12 @@ export interface components {
             credit_amount: string;
             vendor_id: string;
         };
+        CheckVendorDuplicatesDto: Record<string, never>;
         VendorDuplicateCandidateDto: {
             id: string;
             name: string;
             accountNumber: string | null;
-            matchedOn: ("name" | "email")[];
+            matchedOn: ("name" | "similarName" | "email" | "vatId" | "iban")[];
         };
         VendorBankConfirmationDto: {
             /** @description Day of the phone call, YYYY-MM-DD */
@@ -26334,6 +26367,11 @@ export interface components {
              * @description Pickup time promised to the customer (AUT-3739).
              */
             pickupPromisedAt?: string | null;
+            /**
+             * @description Order priority set by the office (AUT-3740); null when unset.
+             * @enum {string|null}
+             */
+            priority?: "NORMAL" | "HIGH" | "URGENT" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29903,7 +29941,7 @@ export interface components {
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
             /**
-             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.
+             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline without a resubmission day, else OPEN without an entry, else IN_PROGRESS.
              * @enum {string}
              */
             stand: "OPEN" | "IN_PROGRESS" | "DONE";
@@ -30401,6 +30439,9 @@ export interface components {
             last_sync_at: Record<string, never> | null;
             last_sync_error_code: Record<string, never> | null;
             idempotent_replay: boolean;
+        };
+        RegistrationIntakeAvailabilityDto: {
+            available: boolean;
         };
         HolderDto: {
             firstName: string;
@@ -32659,6 +32700,14 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+        };
+        VehicleIdentitySuggestionDto: {
+            make: string;
+            year: number | null;
+        };
+        VehicleIdentityLookupResponseDto: {
+            available: boolean;
+            suggestion: components["schemas"]["VehicleIdentitySuggestionDto"] | null;
         };
         VehicleValuationResponseDto: {
             id: string;
@@ -44799,16 +44848,16 @@ export interface operations {
     };
     VendorController_findDuplicates: {
         parameters: {
-            query?: {
-                email?: string;
-                excludeId?: string;
-                name?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckVendorDuplicatesDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -56312,8 +56361,8 @@ export interface operations {
                 endsWithinDays?: 30 | 60 | 90;
                 /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
                 expiredWithinDays?: 30;
-                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
-                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
+                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default). */
+                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE" | "FOLLOW_UP_DUE";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -56353,8 +56402,8 @@ export interface operations {
                 endsWithinDays?: 30 | 60 | 90;
                 /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
                 expiredWithinDays?: 30;
-                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
-                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
+                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default). */
+                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE" | "FOLLOW_UP_DUE";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -57086,6 +57135,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    RegistrationIntakeController_availability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationIntakeAvailabilityDto"];
+                };
             };
         };
     };
@@ -60415,6 +60483,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleController_identityLookup: {
+        parameters: {
+            query?: {
+                vin?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleIdentityLookupResponseDto"];
                 };
             };
         };

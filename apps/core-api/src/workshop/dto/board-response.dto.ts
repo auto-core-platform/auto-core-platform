@@ -5,6 +5,7 @@ import {
   LaborPauseReason,
   LeaveDayPart,
   WorkshopLineItemType,
+  WorkshopOrderPriority,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -344,6 +345,15 @@ export class BoardOrderDto {
     description: 'Pickup time promised to the customer (AUT-3739).',
   })
   pickupPromisedAt?: Date | null;
+
+  @ApiProperty({
+    enum: WorkshopOrderPriority,
+    required: false,
+    nullable: true,
+    description:
+      'Order priority set by the office (AUT-3740); null when unset.',
+  })
+  priority?: WorkshopOrderPriority | null;
 
   @ApiProperty()
   createdAt!: Date;

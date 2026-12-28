@@ -33,7 +33,7 @@ export function BadgesWithConcern({
   if (!concern) return <>{children}</>
   return (
     <div className={cn('flex min-w-0 flex-1', besideButton ? 'flex-col items-start gap-0.5' : 'items-center gap-1.5')}>
-      <div className="flex flex-wrap items-center gap-1.5">{children}</div>
+      <div className={cn('flex flex-wrap items-center gap-1', besideButton && '[&>span]:px-1.5')}>{children}</div>
       <p
         data-testid={`order-card-concern-${order.id}`}
         title={concern}

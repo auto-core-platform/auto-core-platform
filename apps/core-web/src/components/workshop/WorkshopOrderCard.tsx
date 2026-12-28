@@ -33,6 +33,7 @@ import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { BadgesWithConcern, WarrantyMark } from './WorkshopOrderSummary'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
+import { OrderPriorityBadge } from './OrderPriorityBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
 import { WaitingReasonLine } from './WaitingReasonLine'
 import type {
@@ -378,6 +379,7 @@ function OrderBadgesRow({
   return (
     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
       <BadgesWithConcern order={order} besideButton={assignTargets.length > 0}>
+        <OrderPriorityBadge priority={order.priority} />
         <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
         <PartsStatusBadge order={order} />
         <EstimateStateBadge state={order.estimateState} orderId={order.id} />

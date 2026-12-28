@@ -2393,6 +2393,7 @@
     "oemBadge": "OEM {{label}}",
     "keys": "Keys: {{keys}}",
     "resolvedAt": "Resolved {{date}}",
+    "vinNot17": "No lookup: VIN is not 17 characters",
     "vinRequired": "VIN missing",
     "reResolve": "Re-resolve identity",
     "reResolveShort": "Re-resolve"

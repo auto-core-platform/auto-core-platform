@@ -126,12 +126,13 @@ test.describe('Workshop board card work line (AUT-3741)', () => {
   const work = (...titles: string[]) =>
     titles.map((title, i) => ({ id: `${title}-${i}`, title, status: 'NOT_STARTED', mechanicId: null, lineItems: [] }))
   const concern = 'Geräusch vorne links beim Bremsen, vor allem morgens und bei Nässe'
-  // Pairs differ only in what is under test: 11/12 marks, 13/14 concern.
+  // Pairs differ only in what is under test: 11/12 marks, 13/14 concern, 15/13 priority.
   const orders = [
     order('11', { tasks: work('Ölservice'), isWarranty: true, purpose: 'STOCK_PREP', customer: null }),
     order('12', { tasks: work('Ölservice und Inspektion laut Herstellervorgabe', 'Klima', 'Bremsen'), customer: null }),
     order('13', { reportedIssue: concern }),
     order('14'),
+    order('15', { reportedIssue: concern, priority: 'URGENT' }),
   ]
 
   test('one, three and no works are readable on one line without growing the card at 375px and 1280px', async ({ page }, testInfo) => {
@@ -160,7 +161,7 @@ test.describe('Workshop board card work line (AUT-3741)', () => {
       await expect(page.getByTestId('order-card-concern-13')).toHaveText(concern)
       await expect(marked.getByText(DE_WORKSHOP.orderCard.warrantyMark, { exact: true })).toBeVisible()
       await expect(marked.getByText(DE_WORKSHOP.orderCard.stockPrepMark, { exact: true })).toBeVisible()
-      for (const id of ['11', '12', '13', '14']) {
+      for (const id of ['11', '12', '13', '14', '15']) {
         await expect(page.getByTestId(`workshop-order-card-${id}`).getByRole('button', { name: workshopOrderAssignAria(`WO-2026-00${id}`) })).toBeVisible()
       }
 
@@ -170,6 +171,7 @@ test.describe('Workshop board card work line (AUT-3741)', () => {
         expect(await height('order-card-progress-12')).toBeLessThanOrEqual(44)
         expect(await height('workshop-order-card-11')).toBe(await height('workshop-order-card-12'))
         expect(await height('workshop-order-card-13')).toBe(await height('workshop-order-card-14'))
+        expect(await height('workshop-order-card-15')).toBe(await height('workshop-order-card-13'))
         expect(Math.round((await box('order-card-concern-13')).width)).toBeGreaterThanOrEqual(120)
       }).toPass()
 
