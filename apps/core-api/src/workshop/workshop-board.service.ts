@@ -563,7 +563,7 @@ export class WorkshopBoardService {
     });
     const informedAt = await loadInformedAtByOrder(
       this.prisma,
-      tenantId,
+      { tenantId, siteId },
       orders.map((order) => order.id),
     );
 

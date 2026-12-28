@@ -28,11 +28,13 @@ describe('WorkshopBoardService.getBoardActive', () => {
     laborFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
     auditFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
     outboxFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
+    eventFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
   ) {
     const prisma = {
       workshopOrder: { findMany },
       auditLog: { findMany: auditFindMany },
       notificationOutbox: { findMany: outboxFindMany },
+      domainEvent: { findMany: eventFindMany },
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       laborEntry: { findMany: laborFindMany },
       inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
@@ -293,6 +295,53 @@ describe('WorkshopBoardService.getBoardActive', () => {
       in: ['PENDING', 'SENDING', 'ACCEPTED'],
     });
   });
+
+  it.each([
+    ['reopened and finished again', 'IN_PROGRESS', 'COMPLETED', null],
+    ['back from invoiced to completed', 'INVOICED', 'COMPLETED', 'kept'],
+    ['reopened and not finished again', 'COMPLETED', 'IN_PROGRESS', 'kept'],
+  ])(
+    'counts a contact only for the latest completion: %s (AUT-3756)',
+    async (_label, from_status, to_status, expected) => {
+      const called = new Date('2026-12-07T10:00:00.000Z');
+      const eventFindMany = jest.fn().mockResolvedValue([
+        {
+          entity_id: 'a',
+          occurred_at: new Date('2026-12-07T15:00:00.000Z'),
+          payload: { from_status, to_status },
+        },
+      ]);
+      const { service } = build(
+        jest
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([
+            {
+              ...baseOrder,
+              id: 'a',
+              status: 'COMPLETED',
+              pickup_promised_at: null,
+            },
+          ]),
+        undefined,
+        jest.fn().mockResolvedValue([{ entity_id: 'a', occurred_at: called }]),
+        undefined,
+        eventFindMany,
+      );
+
+      const result = await service.getBoardActive();
+
+      expect(result.completed[0]?.informedAt).toEqual(
+        expected === null ? null : called,
+      );
+      expect(eventFindMany.mock.calls[0][0].where).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        entity_id: { in: ['a'] },
+        occurred_at: { gt: called },
+      });
+    },
+  );
 
   it('returns the order priority within the tenant and site scope (AUT-3740)', async () => {
     const findMany = jest.fn().mockResolvedValue([

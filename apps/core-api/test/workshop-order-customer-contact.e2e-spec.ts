@@ -241,6 +241,44 @@ describe('Customer contact from the board (AUT-3756 e2e)', () => {
     expect(await informedAt(orderId)).toEqual(expect.any(String));
   });
 
+  it('offers no ready email while the seller details are incomplete', async () => {
+    const orderId = await completeCustomerOrder(customerId, 'omit');
+    const { id, vat_id } = await prisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+      select: { id: true, vat_id: true },
+    });
+    await prisma.legalEntity.update({ where: { id }, data: { vat_id: null } });
+    try {
+      expect((await contact(orderId).expect(200)).body).toMatchObject({
+        email: null,
+        emailKind: null,
+      });
+      const refused = await sendEmail(orderId).expect(422);
+      expect(refused.body.code).toBe('READY_EMAIL_BLOCKED');
+    } finally {
+      await prisma.legalEntity.update({ where: { id }, data: { vat_id } });
+    }
+  });
+
+  it('forgets an earlier call once the order is reopened and finished again', async () => {
+    const orderId = await completeCustomerOrder(customerId, 'omit');
+    await record(orderId, 'REACHED').expect(204);
+    expect(await informedAt(orderId)).toEqual(expect.any(String));
+
+    const task = await api()
+      .post(`/api/workshop/orders/${orderId}/tasks`)
+      .set(adminAuth())
+      .send({ title: 'Nacharbeit' })
+      .expect(201);
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${task.body.id}`)
+      .set(adminAuth())
+      .send({ status: 'DONE' })
+      .expect(200);
+
+    expect(await informedAt(orderId)).toBeNull();
+  });
+
   it('still offers the ready email after invoicing, and refuses once the car is gone', async () => {
     const orderId = await completeCustomerOrder(customerId, 'omit', true);
     const draft = await api()

@@ -25,6 +25,7 @@ import { NotificationOutboxService } from '../notifications/notification-outbox.
 import type { EnqueueNotificationInput } from '../notifications/notification-outbox.rows.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
+import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
 import type { LegalEntitySellerRecord } from '../site/legal-entity-seller.validation.js';
 import type {
   CustomerContactOutcome,
@@ -298,6 +299,8 @@ function emailDraft(
       pickupAt: order.pickup_promised_at!,
     });
   }
+  // The send path refuses an incomplete seller, so none may be offered.
+  if (!computeSellerReadiness(seller.sellerEntity).isReady) return null;
   const built = buildWorkshopOrderReadyCustomerEmail({
     ...facts,
     sellerName: seller.sellerEntity.name,
