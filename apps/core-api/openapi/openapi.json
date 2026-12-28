@@ -83346,6 +83346,27 @@
           "vehicles"
         ]
       },
+      "WorkshopSearchHitsDto": {
+        "type": "object",
+        "properties": {
+          "vehicles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSearchVehicleDto"
+            }
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSearchCustomerDto"
+            }
+          }
+        },
+        "required": [
+          "vehicles",
+          "customers"
+        ]
+      },
       "WorkshopSearchDataDto": {
         "type": "object",
         "properties": {
@@ -83360,6 +83381,14 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopSearchCustomerDto"
             }
+          },
+          "suggestions": {
+            "description": "Only when nothing matched: up to five similar records (\"Did you mean\").",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchHitsDto"
+              }
+            ]
           }
         },
         "required": [

@@ -5,7 +5,7 @@ import { IntakeVehicleCard } from './IntakeVehicleCard'
 import { useOverdueCustomers } from '@/components/customers/use-overdue-customers'
 import type { IntakeOwnerlessVehicle } from './IntakeAssignOwner'
 
-interface IntakeSearchResultsProps {
+export interface IntakeSearchResultsProps {
   results: WorkshopSearchResponse['data']
   canRegister: boolean
   canCreateOrder: boolean

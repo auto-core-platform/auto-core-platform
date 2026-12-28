@@ -8,10 +8,9 @@ import { useCreateWorkshopOrder, useRegisterIntake, useWorkshopSearch } from '@/
 import { useVehicle } from '@/api/vehicles'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 import {
-  Dialog,
   DialogBody,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -64,6 +63,7 @@ import { IntakeOdometerField } from './IntakeOdometerField'
 import { IntakeConflictAlert } from './IntakeConflictAlert'
 import { useIntakeOrderTexts } from '@/features/workshop/intake-order-texts'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
+import { useIntakeDiscardInput } from './use-intake-discard-input'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
@@ -236,8 +236,11 @@ export function WorkshopOrderIntakeDialog({
     return () => clearTimeout(timer)
   }, [search])
 
+  const discardInput = useIntakeDiscardInput({ initialTab, initialSearch })
+
   const resetDialogState = () => {
     attemptRef.current += 1
+    discardInput.resetInnerInput()
     setSearch('')
     setDebouncedSearch('')
     setSelectedVehicle(null)
@@ -419,9 +422,33 @@ export function WorkshopOrderIntakeDialog({
   // While the server has not answered, the button says so under itself (AUT-2480).
   const submitReason = pending ? t('orderIntake.reason.creating') : idleReason
 
+  const readDiscardInput = () =>
+    discardInput.read({
+      newVehicle,
+      newCustomer,
+      odometer,
+      fuelLevel,
+      unreadable,
+      commitmentsChanged: commitments.changed,
+      textsChanged: texts.changed,
+      loanerRequested: loaner.requested,
+      payerChanged: payer.changed,
+      blockOverride: blockOverride.overrideEnabled,
+      blockOverrideReason: blockOverride.overrideReason,
+      payerBlockOtherPayer: blockOverride.payer.otherPayer,
+      payerBlockOverride: blockOverride.payer.override.overrideEnabled,
+      payerBlockOverrideReason: blockOverride.payer.override.overrideReason,
+    })
+
   return (
-    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <DialogContent fullScreenOnPhone className="flex flex-col overflow-hidden sm:max-w-4xl" {...contentDescriptionProps(pickerlMode)}>
+    <DiscardGuardDialog
+      isOpen={open}
+      onOpenChange={handleDialogOpenChange}
+      extras={readDiscardInput}
+      fullScreenOnPhone
+      className="flex flex-col overflow-hidden sm:max-w-4xl"
+      {...contentDescriptionProps(pickerlMode)}
+    >
         {open && !workshopNamespaceReady ? (
           <PageLoader />
         ) : (
@@ -482,19 +509,23 @@ export function WorkshopOrderIntakeDialog({
 
             <TabsContent value="registration-document" className="space-y-3">
               <p className="text-sm text-muted-foreground">{t('orderIntake.registrationHint')}</p>
-              <RegistrationDocumentIntakeStep
-                onTargetChange={registration.setTarget}
-                onContinueCheckIn={(orderId) => {
-                  handleDialogOpenChange(false)
-                  navigate(APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId))
-                }}
-              />
+              <div onChange={discardInput.markInnerInput}>
+                <RegistrationDocumentIntakeStep
+                  onTargetChange={registration.setTarget}
+                  onContinueCheckIn={(orderId) => {
+                    handleDialogOpenChange(false)
+                    navigate(APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId))
+                  }}
+                />
+              </div>
             </TabsContent>
           </Tabs>
 
           <IntakePaymentHint customer={blockOverride.activeCustomer} />
 
-          <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
+          <div className="empty:hidden" onChange={discardInput.markInnerInput}>
+            <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
+          </div>
 
           <OrderPayerChoice state={payer} />
 
@@ -579,14 +610,12 @@ export function WorkshopOrderIntakeDialog({
           submitDisabled={submitDisabled}
           submitReason={submitReason}
           submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm, decision.takesOver))}
-          onCancel={() => handleDialogOpenChange(false)}
           onCreate={() => handleCreateOrder(undefined, false, false)}
           onCheckInLater={() => handleCreateOrder(undefined, false, true)}
         />
           </>
         )}
-      </DialogContent>
       {ownerAssign.assignDialog}
-    </Dialog>
+    </DiscardGuardDialog>
   )
 }

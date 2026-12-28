@@ -36,6 +36,7 @@ function useOrderText(base: string, vehicleId: string, fallback = '') {
     value,
     change: (text: string) => setDraft({ text, base, vehicleId }),
     reset: () => setDraft(null),
+    changed: draft !== null && value !== (base || fallback),
     sent: sentText(value, base),
   }
 }
@@ -67,6 +68,7 @@ export function useIntakeOrderTexts(
     issue,
     note,
     payload,
+    changed: issue.changed || note.changed,
     reset: () => {
       issue.reset()
       note.reset()

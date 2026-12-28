@@ -234,4 +234,31 @@ describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
     await waitFor(() => expect(createButton()).toBeEnabled())
     customer.current = complete
   })
+
+  const pressEscape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+  it('asks when only the missing data of the document holder is typed (AUT-3921)', () => {
+    const complete = customer.current
+    customer.current = { data: { ...complete.data, address_street: null } }
+    openRegistrationTab()
+
+    fireEvent.change(screen.getByLabelText(/Straße/), { target: { value: 'Ring 1' } })
+    pressEscape()
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    customer.current = complete
+  })
+
+  it('asks when only a Zulassungsschein file is picked (AUT-3921)', () => {
+    vi.mocked(workshopApi.useRegistrationIntake).mockReturnValue({ data: undefined } as never)
+    vi.mocked(workshopApi.useCreateRegistrationIntake).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    openRegistrationTab()
+
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [new File(['x'], 'front.jpg', { type: 'image/jpeg' })] },
+    })
+    pressEscape()
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
 })

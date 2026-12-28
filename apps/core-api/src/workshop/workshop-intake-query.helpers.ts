@@ -25,6 +25,11 @@ import {
   type DefaultLocationsLookup,
 } from './workshop-parts-return-location.helpers.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { escapeLike } from '../common/utils/like-escape.util.js';
+import { foldSearchText } from '../search/phonetic.js';
+import { parseSearchQuery } from '../search/search-query.parser.js';
+import { documentNumberFilters } from '../search/search-ranking.js';
+import type { SimilarHitIds } from './workshop-search-suggestions.js';
 import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
@@ -604,9 +609,26 @@ export function buildWorkshopOrderOrderBy(
   return withIdTieBreak(workshopOrderSortKey(sortField, sortDirection));
 }
 
+/**
+ * Make and model together ("Skoda Octavia", with or without accents): every word must be in the folded key. One-letter
+ * words would match nearly every car, so they switch this branch off.
+ */
+function makeModelWordFilters(query: string): Prisma.VehicleWhereInput[] {
+  const words = splitSearchTerms(query).map(foldSearchText);
+  if (words.length === 0 || words.some((word) => word.length < 2)) return [];
+  return [
+    {
+      AND: words.map((word) => ({
+        search_key: { contains: escapeLike(word) },
+      })),
+    },
+  ];
+}
+
 export function buildVehicleSearchWhere(
   tenantId: string,
   query: string,
+  extraVehicleIds: string[] = [],
 ): Prisma.VehicleWhereInput {
   const plateNormalized = normalizePlate(query);
   return {
@@ -621,6 +643,8 @@ export function buildVehicleSearchWhere(
         : []),
       { make: { contains: query, mode: 'insensitive' } },
       { model: { contains: query, mode: 'insensitive' } },
+      ...makeModelWordFilters(query),
+      ...(extraVehicleIds.length > 0 ? [{ id: { in: extraVehicleIds } }] : []),
     ],
   };
 }
@@ -944,42 +968,62 @@ function toActiveOrdersPayload(orders: SearchActiveOrder[] = []) {
   return { active_order: all[0] ?? null, active_orders: all };
 }
 
-export async function executeSearchWorkshop(
+/** Vehicles of the orders whose number matches ("WO-2026-0062", "0062", "WO 62"), of the active site. */
+async function findVehicleIdsByOrderNumber(
   prisma: PrismaService,
   tenantId: string,
   siteId: string,
   query: string,
+): Promise<string[]> {
+  const filters = documentNumberFilters('contains', parseSearchQuery(query));
+  if (filters.length === 0) return [];
+  const orders = await prisma.workshopOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      OR: filters.map((filter) => ({ order_number: filter })),
+    },
+    select: { vehicle_id: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    take: SEARCH_LIMIT,
+  });
+  return [...new Set(orders.map((order) => order.vehicle_id))];
+}
+
+function findHitVehicles(
+  prisma: PrismaService,
+  tenantId: string,
+  where: Prisma.VehicleWhereInput,
 ) {
-  const page = 1;
-  const limit = SEARCH_LIMIT;
-  const skip = (page - 1) * limit;
+  return prisma.vehicle.findMany({
+    where,
+    include: {
+      customer: true,
+      inspection_records: searchInspectionRecords(tenantId),
+    },
+    take: SEARCH_LIMIT,
+  });
+}
 
-  const vehicleWhere = buildVehicleSearchWhere(tenantId, query);
-  const customerWhere = buildWorkshopCustomerSearchWhere(tenantId, query);
+function findHitCustomers(
+  prisma: PrismaService,
+  where: Prisma.CustomerWhereInput,
+) {
+  return prisma.customer.findMany({
+    where,
+    include: { vehicles: { where: { decommissioned_at: null } } },
+    take: SEARCH_LIMIT,
+  });
+}
 
-  const [vehicles, customers, vehicleTotal, customerTotal] = await Promise.all([
-    prisma.vehicle.findMany({
-      where: vehicleWhere,
-      include: {
-        customer: true,
-        inspection_records: searchInspectionRecords(tenantId),
-      },
-      skip,
-      take: limit,
-    }),
-    prisma.customer.findMany({
-      where: customerWhere,
-      include: {
-        vehicles: { where: { decommissioned_at: null } },
-      },
-      skip,
-      take: limit,
-    }),
-    prisma.vehicle.count({ where: vehicleWhere }),
-    prisma.customer.count({ where: customerWhere }),
-  ]);
-
-  const total = vehicleTotal + customerTotal;
+/** Adds the live orders and the last visit of every vehicle shown. */
+async function toSearchData(
+  prisma: PrismaService,
+  tenantId: string,
+  siteId: string,
+  vehicles: Awaited<ReturnType<typeof findHitVehicles>>,
+  customers: Awaited<ReturnType<typeof findHitCustomers>>,
+) {
   const vehicleIds = [
     ...new Set([
       ...vehicles.map((vehicle) => vehicle.id),
@@ -995,24 +1039,101 @@ export async function executeSearchWorkshop(
   ]);
 
   return {
-    data: {
-      vehicles: hits.map((vehicle) => ({
+    vehicles: hits.map((vehicle) => ({
+      ...omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
+      customer: vehicle.customer
+        ? omitCustomFields(vehicle.customer)
+        : vehicle.customer,
+      ...toActiveOrdersPayload(activeOrders.get(vehicle.id)),
+      last_visit: toLastVisitPayload(lastVisits.get(vehicle.id)),
+    })),
+    customers: customers.map((customer) => ({
+      ...omitCustomFields(customer),
+      vehicles: customer.vehicles?.map((vehicle) => ({
         ...omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
-        customer: vehicle.customer
-          ? omitCustomFields(vehicle.customer)
-          : vehicle.customer,
         ...toActiveOrdersPayload(activeOrders.get(vehicle.id)),
         last_visit: toLastVisitPayload(lastVisits.get(vehicle.id)),
       })),
-      customers: customers.map((customer) => ({
-        ...omitCustomFields(customer),
-        vehicles: customer.vehicles?.map((vehicle) => ({
-          ...omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
-          ...toActiveOrdersPayload(activeOrders.get(vehicle.id)),
-          last_visit: toLastVisitPayload(lastVisits.get(vehicle.id)),
-        })),
-      })),
-    },
+    })),
+  };
+}
+
+/** Records for the suggested ids, in the order of the ids (best first). */
+async function loadSuggestions(
+  prisma: PrismaService,
+  tenantId: string,
+  siteId: string,
+  { vehicleIds, customerIds }: SimilarHitIds,
+) {
+  if (vehicleIds.length === 0 && customerIds.length === 0) return undefined;
+  const [vehicles, customers] = await Promise.all([
+    findHitVehicles(prisma, tenantId, {
+      tenant_id: tenantId,
+      decommissioned_at: null,
+      id: { in: vehicleIds },
+    }),
+    findHitCustomers(prisma, {
+      tenant_id: tenantId,
+      is_walk_in: false,
+      id: { in: customerIds },
+    }),
+  ]);
+  const ranked = <T extends { id: string }>(rows: T[], ids: string[]) =>
+    [...rows].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  return toSearchData(
+    prisma,
+    tenantId,
+    siteId,
+    ranked(vehicles, vehicleIds),
+    ranked(customers, customerIds),
+  );
+}
+
+export async function executeSearchWorkshop(
+  prisma: PrismaService,
+  tenantId: string,
+  siteId: string,
+  query: string,
+  findSimilar?: () => Promise<SimilarHitIds>,
+) {
+  const page = 1;
+  const limit = SEARCH_LIMIT;
+
+  const orderVehicleIds = await findVehicleIdsByOrderNumber(
+    prisma,
+    tenantId,
+    siteId,
+    query,
+  );
+  const vehicleWhere = buildVehicleSearchWhere(
+    tenantId,
+    query,
+    orderVehicleIds,
+  );
+  const customerWhere = buildWorkshopCustomerSearchWhere(tenantId, query);
+
+  const [vehicles, customers, vehicleTotal, customerTotal] = await Promise.all([
+    findHitVehicles(prisma, tenantId, vehicleWhere),
+    findHitCustomers(prisma, customerWhere),
+    prisma.vehicle.count({ where: vehicleWhere }),
+    prisma.customer.count({ where: customerWhere }),
+  ]);
+
+  const total = vehicleTotal + customerTotal;
+  const data = await toSearchData(
+    prisma,
+    tenantId,
+    siteId,
+    vehicles,
+    customers,
+  );
+  const suggestions =
+    findSimilar && vehicles.length === 0 && customers.length === 0
+      ? await loadSuggestions(prisma, tenantId, siteId, await findSimilar())
+      : undefined;
+
+  return {
+    data: { ...data, ...(suggestions ? { suggestions } : {}) },
     meta: {
       total,
       page,

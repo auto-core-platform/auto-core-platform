@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import type { DisplayLanguage } from '@prisma/client';
 import sharp from 'sharp';
 import type { PdfRenderMode } from '../common/i18n/pdf-render-mode.js';
+import { CHECK_IN_ACKNOWLEDGEMENT_TEXT_EN } from './workshop-check-in-acknowledgement.js';
 import type { TypstBlock } from '../pdf-typst/typst-document.js';
 import { buildWorkshopOrderDocument } from './workshop-pdf.document.js';
 import {
@@ -256,4 +257,43 @@ describe('check-in signature time (AUT-4469)', () => {
       await signedAt('2026-01-31T23:30:00.000Z', 'Europe/London'),
     ).toContain('31.01.2026, 23:30');
   });
+});
+
+describe('check-in section of the job card (AUT-3927)', () => {
+  const signedOrder = async () => {
+    const picture = await sharp({
+      create: { width: 4, height: 4, channels: 3, background: '#000' },
+    })
+      .png()
+      .toBuffer();
+    const order = buildWorkshopPdfFixtureOrderWithCheckIn();
+    order.check_in!.embedded.signatureDataUrl = `data:image/png;base64,${picture.toString('base64')}`;
+    return order;
+  };
+
+  it('WHEN km are printed THEN header and check-in use one format', async () => {
+    const order = await signedOrder();
+    order.odometer = 125000;
+    order.check_in!.snapshot.odometer = 125000;
+
+    const text = await textOf(order);
+
+    expect(text.match(/125 000 km/g)).toHaveLength(2);
+    expect(text).not.toContain('125000');
+  });
+
+  it.each<PdfRenderMode>(['localized', 'legacy'])(
+    'WHEN signed in English on a German %s job card THEN the section is English',
+    async (renderMode) => {
+      const order = await signedOrder();
+      order.check_in!.snapshot.signature!.acknowledgement_text =
+        CHECK_IN_ACKNOWLEDGEMENT_TEXT_EN;
+
+      const text = await textOf(order, 'de', renderMode);
+
+      expect(text).toContain('Vehicle check-in');
+      expect(text).toContain('Odometer');
+      expect(text).not.toContain('Fahrzeugannahme');
+    },
+  );
 });

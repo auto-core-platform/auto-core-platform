@@ -1,26 +1,42 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { workshopCheckInKeys } from '@/api/workshop-check-in'
 import type { WorkshopOrder } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { OrderFactsBar } from './OrderHeader'
 
+const mocks = vi.hoisted(() => ({ role: 'ADMIN' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as Parameters<typeof accessForRole>[0]) }))
+
 registerGermanUiForTests()
+beforeEach(() => {
+  mocks.role = 'ADMIN'
+})
 afterEach(cleanup)
 
 function renderBar(order: Partial<WorkshopOrder>, checkIn?: Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (checkIn) client.setQueryData(workshopCheckInKeys.record('o1'), checkIn)
   const full = { id: 'o1', status: 'IN_PROGRESS', ...order } as WorkshopOrder
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <OrderFactsBar order={full} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return { ...view, client }
+}
+
+const SIGNED = {
+  status: 'COMPLETED',
+  completed_at: '2026-12-16T07:45:00.000Z',
+  damage_markers_json: [{}, {}],
+  key_count: 2,
+  items_left: 'Kindersitz',
 }
 
 describe('OrderFactsBar', () => {
@@ -61,5 +77,38 @@ describe('OrderFactsBar', () => {
   it('omits the in-house fact for a draft check-in but keeps the other facts', () => {
     renderBar({ pickup_promised_at: '2026-12-16T15:30:00.000Z' }, { status: 'DRAFT', completed_at: null })
     expect(screen.getAllByRole('term').map((el) => el.textContent)).toEqual(['Abholung zugesagt'])
+  })
+
+  it.each([
+    ['INTAKE', 'Im Haus seit'],
+    ['IN_PROGRESS', 'Im Haus seit'],
+    ['COMPLETED', 'Im Haus seit'],
+    ['INVOICED', 'Im Haus seit'],
+    ['CANCELLED', 'Annahme'],
+  ])('links the signed protocol and sums up the check-in in status %s', (status, label) => {
+    renderBar({ status: status as WorkshopOrder['status'] }, SIGNED)
+    expect(screen.getByRole('term')).toHaveTextContent(label)
+    expect(screen.getByRole('link', { name: 'Annahmeprotokoll' })).toHaveAttribute('href', '/workshop/orders/o1/check-in')
+    expect(screen.getByTestId('order-check-in-summary')).toHaveTextContent('2 Schäden, 2 Schlüssel, Kindersitz')
+  })
+
+  it('counts one and none, leaves out empty belongings and shortens a long list', () => {
+    renderBar({}, { ...SIGNED, damage_markers_json: [], key_count: 1, items_left: '  ' })
+    expect(screen.getByTestId('order-check-in-summary')).toHaveTextContent(/^keine Schäden, 1 Schlüssel$/)
+    cleanup()
+    renderBar({}, { ...SIGNED, damage_markers_json: [{}], items_left: 'Kindersitz,\nLadekabel, Warnweste, zwei Paar Ski und eine Dachbox' })
+    expect(screen.getByTestId('order-check-in-summary')).toHaveTextContent(
+      /^1 Schaden, 2 Schlüssel, Kindersitz, Ladekabel, Warnweste, zwei P…$/,
+    )
+  })
+
+  it('shows no link and sends no request without the check-in read permission', () => {
+    mocks.role = 'TECH'
+    const { client } = renderBar({ status: 'INVOICED' }, undefined)
+    expect(screen.queryByTestId('document-facts')).not.toBeInTheDocument()
+    expect(client.getQueryState(workshopCheckInKeys.record('o1'))?.fetchStatus ?? 'idle').toBe('idle')
+    cleanup()
+    renderBar({ status: 'INVOICED' }, SIGNED)
+    expect(screen.queryByRole('link', { name: 'Annahmeprotokoll' })).not.toBeInTheDocument()
   })
 })
