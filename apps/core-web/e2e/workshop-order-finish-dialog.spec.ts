@@ -350,6 +350,47 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test.describe('phone 375x800', () => {
     test.use({ viewport: { width: 375, height: 800 } })
 
+    test('WHEN an order opened from the board is finished without a live connection THEN back on the board it stands under "Fertig" (AUT-3760)', async ({ page }, testInfo) => {
+      const patches = await mockOrder(page)
+      const problems = watchFlowErrors(page)
+      const boardOrder = () => ({
+        id: ORDER_ID,
+        orderNumber: 'WO-2026-0009',
+        status: patches.length > 0 ? 'COMPLETED' : 'IN_PROGRESS',
+        customer: null,
+        vehicle: { id: 'v-1', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-1' },
+        mechanicId: null,
+        bayId: null,
+        stagingLocationId: null,
+        partsStatus: 'NO_PARTS',
+        tasks: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: { mechanics: [], bays: [] } }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) => route.fulfill({ json: { data: [boardOrder()], completed: [] } }))
+      // The e2e build opens no realtime socket: this is the board without a live connection.
+      await new AutoCorePage(page, 'Werkstattboard').navigate('/workshop/board?view=status')
+      const card = page.getByTestId(`workshop-order-card-${ORDER_ID}`)
+      await expect(page.getByTestId('board-column-inProgress').getByTestId(`workshop-order-card-${ORDER_ID}`)).toBeVisible()
+      await expect(page.getByTestId('board-connection-notice')).toHaveText(/^Stand \d{2}:\d{2}, Verbindung unterbrochen$/, { timeout: 15_000 })
+
+      await card.getByRole('link').first().click()
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
+      await expect.poll(() => patches.length).toBe(1)
+      await page.goBack()
+
+      const done = page.getByTestId('board-column-done')
+      await expect(done.getByTestId(`workshop-order-card-${ORDER_ID}`)).toBeVisible()
+      await done.scrollIntoViewIfNeeded()
+      await expect(page.getByTestId('board-connection-notice')).toBeVisible()
+      const notice = (await page.getByTestId('board-connection-notice').boundingBox())!
+      expect(notice.x + notice.width).toBeLessThanOrEqual(375)
+      expect(problems).toEqual([])
+      await testInfo.attach('aut-3760-board-finished-offline-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
     test('WHEN finishing a preparation order is refused for a fee line without cost THEN the cost is asked, saved and the order finished (AUT-4682)', async ({ page }, testInfo) => {
       const patches = await mockOrder(page)
       let refused = false
