@@ -61,10 +61,11 @@ function NoShowDialog({
   const { t } = useTranslation('workshop')
   const { data: order, isError } = useWorkshopOrder(request.orderId)
   useEffect(() => {
-    if (!isError) return
+    // A failed refetch keeps the loaded order: the open dialog and what was typed in it stay.
+    if (!isError || order) return
     toast.error(t('noShow.loadFailed'))
     onClose()
-  }, [isError, onClose, t])
+  }, [isError, order, onClose, t])
   if (!order) return null
   if (request.action === 'move') return <MoveStep order={order} onClose={onClose} onNotice={onNotice} />
   if (request.action === 'cancel') return <CancelStep order={order} onClose={onClose} />

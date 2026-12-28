@@ -1,15 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import * as workshopApi from '@/api/workshop'
 import * as noticeApi from '@/api/workshop-reschedule-notice'
+import * as locationsApi from '@/api/locations'
+import * as cancellationApi from '@/api/part-cancellations'
 import type { Access } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import { BoardNoShowMenu } from '@/components/workshop/BoardNoShowMenu'
 import { BoardNoShowProvider } from './BoardNoShowProvider'
-import * as cancelHook from './hooks/useWorkshopOrderCancel'
 import * as scheduleHook from './hooks/useWorkshopOrderSchedule'
 
 const accessMock = vi.hoisted(() => ({ current: null as unknown as Access }))
@@ -18,8 +19,8 @@ vi.mock('@/api/workshop')
 vi.mock('@/api/workshop-reschedule-notice')
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('./hooks/useWorkshopOrderSchedule')
-vi.mock('./hooks/useWorkshopOrderCancel')
-vi.mock('./components/OrderCancelDialog', () => ({ OrderCancelDialog: () => <p>cancel dialog</p> }))
+vi.mock('@/api/locations')
+vi.mock('@/api/part-cancellations')
 vi.mock('@/components/workshop/reschedule/MoveAppointmentDialog', () => ({
   MoveAppointmentDialog: ({ target }: { target: { orderId: string } | null }) =>
     target ? <p>move dialog {target.orderId}</p> : null,
@@ -33,6 +34,7 @@ vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({
 }))
 
 const order = { id: 'o1', status: 'SCHEDULED', vehicle: { id: 'v1' }, tasks: [] }
+const cancelOrder = vi.fn()
 
 function renderMenu(role: Parameters<typeof accessForRole>[0] = 'ADMIN', only?: Array<Parameters<Access['permissions']['has']>[0]>) {
   const access = accessForRole(role)
@@ -68,20 +70,43 @@ describe('no-show card menu (AUT-3766)', () => {
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isError: false } as never)
     vi.mocked(noticeApi.useRecordRescheduleNotice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
     vi.mocked(scheduleHook.useWorkshopOrderSchedule).mockReturnValue({ moveTarget: { orderId: 'o1' } } as never)
-    vi.mocked(cancelHook.hasOrderStagedParts).mockReturnValue(false)
-    vi.mocked(cancelHook.useWorkshopOrderCancel).mockReturnValue({ open: true } as never)
+    vi.mocked(workshopApi.useCancelWorkshopOrder).mockReturnValue({ mutateAsync: cancelOrder, isPending: false } as never)
+    vi.mocked(workshopApi.useWorkshopOrderCancelPreview).mockReturnValue({ data: { stagedParts: [] }, isLoading: false, isError: false } as never)
+    vi.mocked(locationsApi.useLocations).mockReturnValue({ data: [], isLoading: false } as never)
+    vi.mocked(cancellationApi.useOnOrderParts).mockReturnValue({ data: [] } as never)
+    vi.mocked(cancellationApi.useSendCancellationWish).mockReturnValue({ mutateAsync: vi.fn() } as never)
   })
   afterEach(cleanup)
 
   it.each([
     ['move', 'move dialog o1'],
     ['arrived', 'intake dialog o1 v1'],
-    ['cancel', 'cancel dialog'],
   ] as const)('WHEN "%s" is chosen THEN its dialog opens on the board', (action, text) => {
     renderMenu()
     choose(action)
 
     expect(screen.getByText(text)).toBeVisible()
+  })
+
+  it('WHEN "cancel" is chosen and confirmed THEN the order is cancelled and the confirmation closes', async () => {
+    renderMenu()
+    choose('cancel')
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toBeVisible()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /^(Cancel order|Auftrag stornieren|Stornieren)$/ }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(cancelOrder).toHaveBeenCalledWith('o1')
+  })
+
+  it('WHEN a refetch of the loaded order fails THEN the open dialog stays', () => {
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isError: true } as never)
+    renderMenu()
+    choose('arrived')
+
+    expect(screen.getByText('intake dialog o1 v1')).toBeVisible()
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('WHEN there is no booked bay or window THEN "new appointment" leads to the order page', () => {
@@ -98,7 +123,7 @@ describe('no-show card menu (AUT-3766)', () => {
     choose('cancel')
 
     expect(toast.error).toHaveBeenCalledOnce()
-    expect(screen.queryByText('cancel dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it('shows no menu to a role that may neither change, accept nor cancel', () => {

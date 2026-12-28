@@ -76,6 +76,7 @@ function renderBlock(
 const openMenu = () => fireEvent.keyDown(screen.getByTestId('planner-booking-menu-0010'), { key: 'Enter' })
 
 describe('PlannerBookingMenu', () => {
+  afterEach(() => vi.useRealTimers())
   beforeEach(() => {
     vi.clearAllMocks()
     mutateAsync.mockResolvedValue({})
@@ -217,7 +218,6 @@ describe('PlannerBookingMenu', () => {
     renderBlock(['workshop.board.read'], { onMove, status: 'SCHEDULED' })
     fireEvent.click(screen.getByText(booking.orderNumber))
     expect(screen.queryByTestId('planner-peek-move-0010')).toBeNull()
-    vi.useRealTimers()
   })
 
   it('AUT-4118: offers "Termin verschieben" for a planned order to members who may update it', () => {
