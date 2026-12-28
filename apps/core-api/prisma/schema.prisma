@@ -3667,6 +3667,8 @@ model Vendor {
   email               String?
   /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
   account_number      String?
+  /// AUT-3706: folded identifiers, contacts and address (never the IBAN), kept by DB trigger.
+  search_key          String?
   /// AUT-3274: preset for the lines of this supplier's bills.
   default_cost_type   PurchaseCostType?
   /// AUT-1831: our own customer number at this supplier (phone orders, portals, order PDF); optional, not the creditor number.
@@ -3717,6 +3719,7 @@ model Vendor {
   // Case-insensitive uniqueness (AUT-1833): raw index vendors_tenant_id_account_number_ci_key on (tenant_id, upper(btrim(account_number))), see migration.
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_name_trgm_idx")
   @@index([phonetic_codes], type: Gin, map: "vendors_phonetic_codes_idx")
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_search_key_trgm_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_email_trgm_idx")
   @@index([account_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_account_number_trgm_idx")
   @@map("vendors")
@@ -4485,6 +4488,12 @@ model Vehicle {
   plate                           String?
   /// AUT-662: normalizePlate(plate), kept in sync by every plate write path; backs plate search.
   plate_normalized                String?
+  /// AUT-3640: folded make and model (accents and umlauts removed), kept by DB trigger; backs vehicle search.
+  search_key                      String?
+  /// AUT-3640: folded plate without separators ("GÜ-123AB" -> "gu123ab"), kept by DB trigger.
+  plate_search_key                String?
+  /// AUT-3640: upper-cased VIN without separators, kept by DB trigger.
+  vin_search_key                  String?
   /// AUT-2491: generated, plate without the district prefix and separators ("W-QA24B" -> "QA24B"); never written by the app; backs prefix search.
   plate_after_district            String?                         @default(dbgenerated())
   make_brand_id                   Int?                            @map("make_brand_id")
@@ -4496,6 +4505,8 @@ model Vehicle {
   identity_resolved_at            DateTime?                       @map("identity_resolved_at")
   identity_resolution_generation  String?                         @map("identity_resolution_generation")
   identity_resolution_token       String?                         @map("identity_resolution_token")
+  /// AUT-3639: CAR, LIGHT_TRUCK, MOTORCYCLE or TRAILER; null when not recorded.
+  vehicle_type                    String?                         @map("vehicle_type")
   fuel_type                       String?                         @map("fuel_type")
   power_kw                        Int?                            @map("power_kw")
   customer_id                     String?
@@ -4598,6 +4609,8 @@ model Vehicle {
   @@index([tenant_id, site_id, stock_status, id])
   @@index([tenant_id, pickerl_due_idx_legacy, id], map: "idx_vehicles_tenant_pickerl_due_legacy")
   @@index([tenant_id, pickerl_due_idx_kfg42, id], map: "idx_vehicles_tenant_pickerl_due_kfg42")
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_search_key_trgm_idx")
+  @@index([plate_search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_search_key_trgm_idx")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
   @@index([vin(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_vin_trgm_idx")
   @@map("vehicles")
@@ -5645,6 +5658,8 @@ model PickerlContactLog {
   actor_member_id   String?
   actor_member      TenantMember?           @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
   created_at        DateTime                @default(now())
+  /// AUT-3671: the contacted customer is no longer the keeper of the vehicle. Kept by DB triggers, see migration aut3671; never write it.
+  former_keeper     Boolean                 @default(false)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, follow_up_on], map: "idx_pickerl_contact_logs_tenant_follow_up")
@@ -5781,6 +5796,7 @@ model VehicleNotice {
   resolution_note            String?
   createdAt                  DateTime                       @default(now())
   updatedAt                  DateTime                       @updatedAt
+  follow_up_entries          FollowUpEntry[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_id, status])
@@ -11178,6 +11194,7 @@ model InventoryCountEntry {
 enum FollowUpSubjectType {
   GEWAEHRLEISTUNG_SALE
   ESTIMATE_VERSION
+  VEHICLE_NOTICE
 }
 
 enum FollowUpOutcome {
@@ -11204,6 +11221,9 @@ model FollowUpEntry {
   /// AUT-1929: estimate version followed up in the "Gesendet" list of the Kostenvoranschläge.
   workshop_estimate_version_id String?
   workshop_estimate_version    WorkshopEstimateVersion? @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Cascade, map: "follow_up_entries_estimate_version_fkey")
+  /// AUT-3676: recall or campaign followed up in the "Offene Aktionen" list.
+  vehicle_notice_id            String?
+  vehicle_notice               VehicleNotice?           @relation(fields: [tenant_id, vehicle_notice_id], references: [tenant_id, id], onDelete: Cascade, map: "follow_up_entries_vehicle_notice_fkey")
   outcome                      FollowUpOutcome
   status                       FollowUpStatus
   is_current                   Boolean                  @default(true)
@@ -11218,6 +11238,8 @@ model FollowUpEntry {
   @@index([tenant_id, vehicle_sale_id, is_current])
   @@index([tenant_id, workshop_estimate_version_id, created_at], map: "follow_up_entries_estimate_version_created_idx")
   @@index([tenant_id, workshop_estimate_version_id, is_current], map: "follow_up_entries_estimate_version_current_idx")
+  @@index([tenant_id, vehicle_notice_id, created_at], map: "follow_up_entries_vehicle_notice_created_idx")
+  @@index([tenant_id, vehicle_notice_id, is_current], map: "follow_up_entries_vehicle_notice_current_idx")
   @@map("follow_up_entries")
 }
 

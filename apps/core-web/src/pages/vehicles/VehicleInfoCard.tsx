@@ -1,16 +1,11 @@
 import { getErrorMessage } from '@/lib/error-utils'
+import { cn } from '@/lib/utils'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
-import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
-import { useAccess } from '@/access/use-access'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { z, type ZodType } from 'zod'
-import { Link } from 'react-router-dom'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
-import { ContactValue } from '@/components/contact/ContactValue'
 import { InlineDateEdit } from '@/components/inline-edit/InlineDateEdit'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -21,11 +16,13 @@ import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSecti
 import { VIN_LENGTH, normalizeVin, vinProblem } from '@/components/vehicles/vehicle-vin'
 import { maxVehicleYear, VEHICLE_YEAR_MIN, vehicleYearProblem } from '@/components/vehicles/vehicle-year'
 import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
+import { hasEngine } from '@/components/vehicles/vehicle-technical'
+import { VehicleKindBadges } from '@/components/vehicles/VehicleKindBadges'
+import { VehicleTechnicalSection } from './VehicleTechnicalSection'
 import { PickerlAnnualField } from '@/components/vehicles/PickerlAnnualField'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
 import type { VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
 import {
-  getCustomerName,
   getFirstRegistrationDate,
   type VehicleDetailResponse,
 } from './vehicle-detail-model'
@@ -39,6 +36,7 @@ import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSect
 
 type VehicleInfoCardProps = {
   vehicle: VehicleDetailResponse
+  className?: string
 }
 
 type EditableFieldConfig = {
@@ -52,50 +50,6 @@ type EditableFieldConfig = {
   schema?: ZodType<string>
   describeDraft?: (draft: string) => string
   onSave: (nextValue: string) => Promise<void> | void
-}
-
-const noopSave = () => undefined
-
-function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
-  const { t } = useTranslation('vehicles')
-  const access = useAccess()
-  const actionNavigation = useRecordActionNavigation()
-  return (
-    <div className='pt-3 border-t'>
-      <div className='flex items-center justify-between gap-2 mb-1'>
-        <div className='text-muted-foreground'>{t('detail.customer')}</div>
-        <RegistryActionButton
-          size='sm'
-          className='h-7 px-2'
-          action={createVehiclePageActions(t).changeCustomer}
-          record={vehicle}
-          runContext={actionNavigation}
-          access={access}
-        />
-      </div>
-      {vehicle.customer ? (
-        <Link
-          className='inline-flex min-h-6 items-center font-medium hover:underline max-sm:min-h-11'
-          to={`/customers/${vehicle.customer.id}`}
-          data-testid='vehicle-customer-link'
-        >
-          {getCustomerName(vehicle.customer)}
-        </Link>
-      ) : (
-        <span className='font-medium'>{t('shared.unassigned')}</span>
-      )}
-      {vehicle.customer?.email ? (
-        <div className='text-sm'>
-          <ContactValue kind='email' value={vehicle.customer.email} ariaLabel={t('detail.customer')} onSave={noopSave} readOnly />
-        </div>
-      ) : null}
-      {vehicle.customer?.phone ? (
-        <div className='text-sm'>
-          <ContactValue kind='phone' value={vehicle.customer.phone} ariaLabel={t('detail.customer')} onSave={noopSave} readOnly />
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 type FieldsInput = {
@@ -117,7 +71,7 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
     (value) => vehicleYearProblem(value) === null,
     t('dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
   )
-  return [
+  const fields: EditableFieldConfig[] = [
     {
       field: 'year',
       schema: yearSchema,
@@ -177,9 +131,10 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
       wide: true,
     },
   ]
+  return hasEngine(vehicle.vehicle_type) ? fields : fields.filter(({ field }) => field !== 'engine_code')
 }
 
-export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
+export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
   const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
@@ -204,11 +159,12 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
   })
 
   return (
-    <Card className='lg:col-span-1'>
+    <Card className={cn('lg:col-span-1', className)}>
       <CardHeader>
         <CardTitle className='text-base font-semibold'>{t('detail.vehicleInfo')}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-3 text-sm'>
+        <VehicleKindBadges vehicle={vehicle} />
         <VehicleIncompleteNotice vehicle={vehicle} linkToVehicle={false} />
         <FieldSaveFailures
           failures={failures}
@@ -250,6 +206,8 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
         </div>
         {plateSave.notice}
 
+        <VehicleTechnicalSection vehicle={vehicle} onSave={saveRegulatoryField} />
+
         <CapabilityGate capability="pickerl57a">
           <PickerlAnnualField
             checked={vehicle.pickerl_annual === true}
@@ -262,6 +220,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
 
         <VehicleRegulatorySection
           mode='inline'
+          collapseEmpty
           values={{
             first_registration_date: firstRegistrationDate,
             co2_wltp_g_km: vehicle.co2_wltp_g_km ?? null,
@@ -295,8 +254,6 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
             </div>
           )}
         />
-
-        <VehicleCustomerAssignment vehicle={vehicle} />
 
         <CustomFieldsSection
           entity='VEHICLE'

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { normalizeApiError } from '@/api/api-error'
@@ -28,6 +28,8 @@ import {
   type VendorBankField,
 } from './vendor-bank'
 import { VendorBankConfirmationFields } from './VendorBankConfirmationFields'
+import { useVendorUnsaved } from './vendor-unsaved'
+import { VendorUnsavedBadge } from './VendorUnsavedGuard'
 
 const NO_CONFIRMATION: VendorBankConfirmation = { contactName: '', confirmedOn: '' }
 
@@ -66,6 +68,13 @@ function BankHistory({ vendorId }: { vendorId: string }) {
   )
 }
 
+/** Field errors where the API names a field, else a toast. */
+function reportSaveError(error: unknown, setErrors: (errors: VendorBankErrors) => void, fallback: string) {
+  const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
+  if (Object.keys(issues).length > 0) setErrors(issues)
+  else toast.error(getPermissionAwareErrorMessage(error, fallback))
+}
+
 /** IBAN and BIC of a vendor (AUT-1828). Invalid values are shown at the field; every change lands in the audit log. */
 export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const { t } = useTranslation(['finance', 'errors'])
@@ -86,20 +95,19 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
     setDraftField(field, value)
   }
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const save = async () => {
     // A half-typed date keeps the previous value: show it at the field instead of sending that.
-    if (blockedReason || reportInvalidDateField(event.currentTarget)) return
+    if (blockedReason || (formRef.current && reportInvalidDateField(formRef.current))) return false
     const changes = diffVendorFields(toBankPayload(draft), toBankPayload(base))
     const found = validateVendorBankChanges(changes.data)
     if (Object.keys(found).length > 0) {
       setErrors(found)
-      return
+      return false
     }
     conflicts.clear()
     if (changes.isEmpty) {
       toast.info(t('vendors.detail.conflict.noChanges', { ns: 'finance' }))
-      return
+      return true
     }
     try {
       const saved = await updateVendor.mutateAsync({ id: vendor.id, data: {
@@ -110,13 +118,16 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
       reset(toBankDraft(saved as Vendor))
       setConfirmation(NO_CONFIRMATION)
       toast.success(t('vendors.detail.bank.saved', { ns: 'finance' }))
+      return true
     } catch (error: unknown) {
-      if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return
-      const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
-      if (Object.keys(issues).length > 0) setErrors(issues)
-      else toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.bank.saveFailed', { ns: 'finance' })))
+      if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return false
+      reportSaveError(error, setErrors, t('vendors.detail.bank.saveFailed', { ns: 'finance' }))
+      return false
     }
   }
+
+  const dirty = canEdit && !diffVendorFields(toBankPayload(draft), toBankPayload(base)).isEmpty
+  const formRef = useVendorUnsaved({ title: t('vendors.detail.bank.title', { ns: 'finance' }), dirty, save })
 
   const fields: Array<{ field: VendorBankField; placeholder?: string }> = [
     { field: 'iban', placeholder: t('vendors.detail.bank.ibanPlaceholder', { ns: 'finance' }) },
@@ -131,10 +142,22 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
           <InfoHint label={t('vendors.detail.bank.title', { ns: 'finance' })}>
             {t('vendors.detail.bank.auditInfo', { ns: 'finance' })}
           </InfoHint>
+          <span className='ml-auto'>
+            <VendorUnsavedBadge dirty={dirty} />
+          </span>
         </div>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className='grid gap-4' data-testid='vendor-bank-form' noValidate>
+        <form
+          ref={formRef}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save()
+          }}
+          className='grid gap-4'
+          data-testid='vendor-bank-form'
+          noValidate
+        >
           {fields.map(({ field, placeholder }) => (
             <div key={field} className='grid gap-2'>
               <Label htmlFor={`vendor-${field}`}>{t(`vendors.detail.bank.${field}`, { ns: 'finance' })}</Label>

@@ -1,3 +1,4 @@
+import { formatCustomerNameWithContact } from '@/lib/format-customer-name'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,7 @@ type RegistrationFieldEvidence = {
   cycle?: 'WLTP' | 'NEDC' | string | null
 }
 
-type MatchCustomer = { id: string; firstName?: string; lastName?: string }
+type MatchCustomer = { id: string; firstName?: string; lastName?: string; companyName?: string | null }
 type MatchVehicle = { id: string; customerId?: string | null }
 
 type RegistrationIntakeDetail = {
@@ -206,7 +207,7 @@ export function RegistrationDocumentReview({
                 checked={selectedCustomerId === c.id}
                 onChange={() => setSelectedCustomerId(c.id)}
               />
-              {c.firstName ?? ''} {c.lastName ?? ''}
+              {formatCustomerNameWithContact({ ...c, type: c.companyName ? 'COMPANY' : null })}
             </label>
           ))}
         </div>
