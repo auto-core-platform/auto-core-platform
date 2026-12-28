@@ -428,6 +428,44 @@ function DecisionForm({ token, view, onDecided, onTerminalError }: DecisionFormP
   )
 }
 
+/** The thank-you card right after the click. */
+function DecidedCard({
+  token,
+  view,
+  result,
+}: {
+  token: string
+  view: PublicEstimateView
+  result: PublicEstimateDecisionResult
+}) {
+  const { t } = useTranslation('workshop')
+  const ordered = result.decision === 'APPROVED'
+  const date = formatDateTime(result.decided_at)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className='text-xl'>
+          {ordered ? t('publicEstimateApproval.thankYouOrdered') : t('publicEstimateApproval.thankYou')}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className='space-y-1 text-sm' role='status'>
+        <p className='font-medium'>{ordered ? t('publicEstimateApproval.approved') : t('publicEstimateApproval.declined')}</p>
+        <p className='text-slate-600'>
+          {ordered
+            ? t('publicEstimateApproval.approvedAt', { date })
+            : t('publicEstimateApproval.decidedAt', { date })}
+        </p>
+        {result.confirmation_email && (
+          <p className='break-words'>
+            {t('publicEstimateApproval.confirmationSent', { email: result.confirmation_email })}
+          </p>
+        )}
+        {ordered && <EstimateApprovedNextSteps token={token} view={view} />}
+      </CardContent>
+    </Card>
+  )
+}
+
 type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
@@ -530,31 +568,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
           </Card>
         )}
 
-        {state.kind === 'decided' && (
-          <Card>
-            <CardHeader>
-              <CardTitle className='text-xl'>
-                {state.result.decision === 'APPROVED'
-                  ? t('publicEstimateApproval.thankYouOrdered')
-                  : t('publicEstimateApproval.thankYou')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className='space-y-1 text-sm' role='status'>
-              <p className='font-medium'>{state.result.decision === 'APPROVED' ? t('publicEstimateApproval.approved') : t('publicEstimateApproval.declined')}</p>
-              <p className='text-slate-600'>
-                {state.result.decision === 'APPROVED'
-                  ? t('publicEstimateApproval.approvedAt', { date: formatDateTime(state.result.decided_at) })
-                  : t('publicEstimateApproval.decidedAt', { date: formatDateTime(state.result.decided_at) })}
-              </p>
-              {state.result.confirmation_email && (
-                <p className='break-words'>
-                  {t('publicEstimateApproval.confirmationSent', { email: state.result.confirmation_email })}
-                </p>
-              )}
-              {state.result.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={state.view} />}
-            </CardContent>
-          </Card>
-        )}
+        {state.kind === 'decided' && <DecidedCard token={token} view={state.view} result={state.result} />}
       </div>
     </main>
   )

@@ -300,7 +300,10 @@ export class PublicEstimateApprovalService {
       }
       return this.recordDecision(tx, approval, version, input, request, now);
     });
-    await this.confirmations.wakeUp(confirmation?.id ?? null, approval.tenantId);
+    await this.confirmations.wakeUp(
+      confirmation?.id ?? null,
+      approval.tenantId,
+    );
     await this.estimateRealtime.emitVersion(
       approval.tenantId,
       approval.versionId,
