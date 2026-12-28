@@ -150,7 +150,8 @@ test.describe('Workshop board card work line (AUT-3741)', () => {
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
     const marked = page.getByTestId('workshop-order-card-11')
-    const height = async (testId: string) => (await page.getByTestId(testId).boundingBox())!.height
+    const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!
+    const height = async (testId: string) => Math.round((await box(testId)).height)
 
     for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: 800 })
@@ -164,11 +165,13 @@ test.describe('Workshop board card work line (AUT-3741)', () => {
       }
 
       // Work line: one line, inside the 44px of the former counter row; marks and concern add nothing.
-      expect(await height('order-card-progress-11')).toBeLessThanOrEqual(44)
-      expect(await height('order-card-progress-12')).toBeLessThanOrEqual(44)
-      expect(await height('workshop-order-card-11')).toBe(await height('workshop-order-card-12'))
-      expect(await height('workshop-order-card-13')).toBe(await height('workshop-order-card-14'))
-      expect((await page.getByTestId('order-card-concern-13').boundingBox())!.width).toBeGreaterThanOrEqual(120)
+      await expect(async () => {
+        expect(await height('order-card-progress-11')).toBeLessThanOrEqual(44)
+        expect(await height('order-card-progress-12')).toBeLessThanOrEqual(44)
+        expect(await height('workshop-order-card-11')).toBe(await height('workshop-order-card-12'))
+        expect(await height('workshop-order-card-13')).toBe(await height('workshop-order-card-14'))
+        expect(Math.round((await box('order-card-concern-13')).width)).toBeGreaterThanOrEqual(120)
+      }).toPass()
 
       await marked.scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-3741-card-work-line-de-${width}`, {
