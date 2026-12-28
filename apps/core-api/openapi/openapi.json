@@ -34255,6 +34255,34 @@
       }
     },
     "/api/vehicles/{id}/pickerl-contacts": {
+      "get": {
+        "operationId": "VehicleController_findPickerlContacts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickerlContactHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      },
       "post": {
         "operationId": "VehicleController_recordPickerlContact",
         "parameters": [
@@ -67976,7 +68004,9 @@
               "customer_note",
               "task",
               "dunning_notice",
-              "audit"
+              "audit",
+              "pickerl_contact",
+              "warranty_follow_up"
             ]
           },
           "occurred_at": {
@@ -102716,6 +102746,78 @@
           "meta"
         ]
       },
+      "PickerlContactHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "contacted_at": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "EMAIL",
+              "SMS",
+              "IN_PERSON",
+              "POST"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true
+          },
+          "actor_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "contacted_at",
+          "channel",
+          "outcome",
+          "note",
+          "follow_up_on",
+          "actor_name"
+        ]
+      },
+      "PickerlContactHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerlContactHistoryEntryDto"
+            }
+          },
+          "open_follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day of the current due month that is still open."
+          }
+        },
+        "required": [
+          "data",
+          "open_follow_up_on"
+        ]
+      },
       "RecordPickerlContactDto": {
         "type": "object",
         "properties": {
@@ -102785,7 +102887,8 @@
           },
           "follow_up_on": {
             "type": "string",
-            "description": "Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD, Vienna calendar). Left out keeps the open follow-up, null removes it. A new day must not be in the past.",
             "example": "2026-12-15"
           }
         }
