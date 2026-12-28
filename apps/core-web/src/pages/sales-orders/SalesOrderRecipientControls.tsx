@@ -39,7 +39,7 @@ function CustomerChange({ order, change, pending, initialFocus }: { order: Sales
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-slot="customer-search">
-      <Label id={labelId}>{t('orders.detail.selectCustomer')}</Label>
+      <Label id={labelId}>{t('orders.detail.customer')}</Label>
       <CustomerSearch
         labelledBy={labelId}
         initialFocus={initialFocus}

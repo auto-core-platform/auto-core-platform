@@ -211,7 +211,7 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     await openEditableOrder(page, 1280, 800, company)
     const card = 'sales-order-parties-editor'
     await page.getByRole('button', { name: deSales.orders.detail.partiesChange }).click()
-    await expect(page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.selectCustomer) })).toContainText('Autohaus Muster')
+    await expect(page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.customer) })).toContainText('Autohaus Muster')
     // Customer, vehicle and payer open together, across the whole page.
     await expect.poll(async () => (await page.getByTestId(card).boundingBox())?.width ?? 0).toBeGreaterThan(600)
     await expect.poll(() => cardOverflow(page, card)).toBeLessThanOrEqual(0)

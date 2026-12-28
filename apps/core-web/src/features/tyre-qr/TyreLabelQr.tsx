@@ -1,23 +1,7 @@
-import { useMemo } from 'react'
-import QRCode from 'qrcode'
 import { useTranslation } from 'react-i18next'
 
+import { QrCode } from '@/components/QrCode'
 import { tyreSetLabelCode, tyreSetLabelUrl } from './tyre-label'
-
-const QUIET_ZONE = 2
-
-/** One `M x y h1 v1 h-1 z` square per dark module, in a viewBox with a quiet zone. */
-function modulesPath(text: string): { path: string; size: number } {
-  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' })
-  const count = modules.size
-  let path = ''
-  for (let row = 0; row < count; row += 1) {
-    for (let col = 0; col < count; col += 1) {
-      if (modules.get(row, col)) path += `M${col + QUIET_ZONE} ${row + QUIET_ZONE}h1v1h-1z`
-    }
-  }
-  return { path, size: count + QUIET_ZONE * 2 }
-}
 
 type TyreLabelQrProps = {
   tyreSetId: string
@@ -35,21 +19,10 @@ export function TyreLabelQr({ tyreSetId, enabled, origin = window.location.origi
 function TyreLabelQrImage({ tyreSetId, origin }: { tyreSetId: string; origin: string }) {
   const { t } = useTranslation('inventory')
   const url = tyreSetLabelUrl(origin, tyreSetId)
-  const { path, size } = useMemo(() => modulesPath(url), [url])
 
   return (
     <div className="mt-2 flex flex-col items-center gap-1" data-testid="tyre-label-qr">
-      <svg
-        role="img"
-        aria-label={t('tyreStorage.printTag.qrAlt')}
-        viewBox={`0 0 ${size} ${size}`}
-        shapeRendering="crispEdges"
-        className="h-40 w-40"
-        data-qr-url={url}
-      >
-        <rect width={size} height={size} fill="#fff" />
-        <path d={path} fill="#000" />
-      </svg>
+      <QrCode value={url} label={t('tyreStorage.printTag.qrAlt')} quietZone={2} className="h-40 w-40" />
       <p className="font-mono text-2xl font-bold tracking-widest" data-testid="tyre-label-code">
         {tyreSetLabelCode(tyreSetId)}
       </p>

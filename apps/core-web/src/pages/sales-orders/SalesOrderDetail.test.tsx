@@ -17,8 +17,14 @@ const mockNavigate = vi.fn()
 const partSupply = vi.hoisted(() => ({ lines: [] as unknown[] }))
 vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: { lines: partSupply.lines }, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/api/sales-orders')
-const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
+const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING', mayInvoice: true }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => {
+    const access = accessForRole(auth.role)
+    if (auth.mayInvoice) return access
+    return { ...access, permissions: new Set([...access.permissions].filter((id) => id !== 'sales.order.invoice')) }
+  },
+}))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -78,6 +84,7 @@ function menuItem(name: string) {
 describe('SalesOrderDetail create invoice', () => {
   afterEach(() => {
     cleanup()
+    auth.mayInvoice = true
   })
 
   beforeEach(() => {
@@ -114,6 +121,24 @@ describe('SalesOrderDetail create invoice', () => {
 
     expect(screen.getByText(deSales.orders.detail.createInvoiceDraftConfirm)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+  })
+
+  it('makes the next status the filled button without the right to invoice', () => {
+    auth.mayInvoice = false
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('button', { name: deSales.orders.detail.advance.confirm })).toHaveClass('bg-primary')
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.createInvoice })).not.toBeInTheDocument()
   })
 
   it.each([

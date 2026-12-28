@@ -363,7 +363,6 @@
       "customer": "Customer",
       "change": "Change",
       "changeCustomer": "Change customer",
-      "selectCustomer": "New customer",
       "vehicle": "Vehicle",
       "vinLabel": "VIN: {{vin}}",
       "notes": "Notes",
@@ -456,7 +455,6 @@
         "search": "Search customer…",
         "loading": "Loading…",
         "empty": "No results",
-        "clear": "Remove recipient",
         "saved": "Recipient saved",
         "saveException": "Save with exception",
         "blocked": "Recipient is blocked"
@@ -554,8 +552,8 @@
       "net": "Net",
       "tax": "VAT {{rate}} %",
       "gross": "Gross",
-      "grossPending": "The gross total follows once the customer is chosen and the order is saved: only then is the VAT known.",
-      "grossPendingLine": "The gross total follows once the new line is saved: only then is its VAT known."
+      "grossPending": "Gross follows after saving (VAT still open)",
+      "grossPendingLine": "Gross follows once the new line is saved"
     },
     "block": {
       "noNewOrder": "Full block: no new order",

@@ -13,7 +13,8 @@ export type BillToCustomerPickerLabels = {
   search: string
   loading: string
   empty: string
-  clear: string
+  /** Name of the clear button; not needed with `noneInList`. */
+  clear?: string
   ariaLabel: string
 }
 
@@ -29,6 +30,8 @@ export type BillToCustomerPickerProps = {
   suggestions?: ReadonlyArray<{ id: string; name: string }>
   /** False hides the clear button for a value that is only proposed. */
   clearable?: boolean
+  /** Offers `labels.none` as the first entry of the list instead of the clear button beside the field. */
+  noneInList?: boolean
   onChange: (customer: { id: string; name: string } | null) => void
 }
 
@@ -42,6 +45,7 @@ export function BillToCustomerPicker({
   testId,
   suggestions = [],
   clearable = true,
+  noneInList = false,
   onChange,
 }: BillToCustomerPickerProps) {
   const [open, setOpen] = useState(false)
@@ -74,6 +78,19 @@ export function BillToCustomerPicker({
             <CommandList>
               <CommandEmpty>{isLoading ? labels.loading : labels.empty}</CommandEmpty>
               <CommandGroup>
+                {noneInList && input.trim() === '' ? (
+                  <CommandItem
+                    value="none"
+                    className="min-h-11 sm:min-h-0"
+                    onSelect={() => {
+                      if (value) onChange(null)
+                      setOpen(false)
+                    }}
+                  >
+                    <Check className={cn('mr-2 h-4 w-4', value ? 'opacity-0' : 'opacity-100')} />
+                    <span className="truncate font-medium">{labels.none}</span>
+                  </CommandItem>
+                ) : null}
                 {options.map((option) => (
                   <CommandItem
                     key={option.id}
@@ -93,7 +110,7 @@ export function BillToCustomerPicker({
           </Command>
         </PopoverContent>
       </Popover>
-      {value && clearable && !disabled ? (
+      {value && clearable && !noneInList && !disabled ? (
         <Button
           // Not a submit: the picker also sits inside forms (AUT-4624).
           type="button"

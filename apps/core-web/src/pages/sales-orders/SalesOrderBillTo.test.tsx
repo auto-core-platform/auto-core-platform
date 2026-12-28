@@ -115,7 +115,8 @@ describe('sales order invoice recipient (AUT-3337)', () => {
     card(order(withFirm))
 
     fireEvent.click(changeButton()!)
-    fireEvent.click(screen.getByRole('button', { name: billTo.clear }))
+    fireEvent.click(screen.getByRole('combobox', { name: billTo.title }))
+    fireEvent.click(await screen.findByRole('option', { name: billTo.self }))
 
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({ id: 'so-1', data: { billToCustomerId: null } }),

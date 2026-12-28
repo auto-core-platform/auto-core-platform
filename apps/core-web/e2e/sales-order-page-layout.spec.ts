@@ -318,3 +318,20 @@ for (const { parts, width } of [{ parts: 1, width: 1440 }, { parts: 2, width: 14
     await testInfo.attach(`sales-order-page-shortage-${parts}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
+
+test.describe('dark', () => {
+  test.use({ colorScheme: 'dark' })
+
+  for (const { name, order } of [{ name: 'open', order: base }, { name: 'invoiced', order: invoiced }]) {
+    test(`WHEN an ${name} order opens in dark THEN the layout holds`, async ({ page }, testInfo) => {
+      const problems = trackErrors(page)
+      await openPage(page, 1440, 900, order)
+      await expect(page.locator('html')).toHaveClass(/dark/)
+      if (name === 'open') await expect(await openOrderMenu(page)).toBeVisible()
+      else await expect(page.getByTestId('sales-order-invoice-card')).toContainText('RE-2026-0092')
+      await expectNoPageScroll(page)
+      expect(problems).toEqual([])
+      await testInfo.attach(`sales-order-page-${name}-dark-de-1440`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    })
+  }
+})

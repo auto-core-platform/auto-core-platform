@@ -148,7 +148,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
         label={t('orders.detail.partiesAria')}
         action={
           field ? (
-            <Button variant="outline" size="sm" className="max-sm:min-h-11" data-action-exempt="ui-state" onClick={close}>
+            <Button variant="outline" size="sm" className="min-h-11 sm:pointer-fine:min-h-9" data-action-exempt="ui-state" onClick={close}>
               {t('orders.detail.partiesClose')}
             </Button>
           ) : (
@@ -157,7 +157,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
               {...change}
               size="sm"
               showIcon={false}
-              className="max-sm:min-h-11"
+              className="min-h-11 sm:pointer-fine:min-h-9"
               aria-label={t('orders.detail.partiesChange')}
             />
           )

@@ -363,7 +363,6 @@
       "customer": "Kunde",
       "change": "Ändern",
       "changeCustomer": "Kunde ändern",
-      "selectCustomer": "Neuer Kunde",
       "vehicle": "Fahrzeug",
       "vinLabel": "FIN: {{vin}}",
       "notes": "Notizen",
@@ -456,7 +455,6 @@
         "search": "Kunde suchen…",
         "loading": "Lädt…",
         "empty": "Keine Treffer",
-        "clear": "Empfänger entfernen",
         "saved": "Empfänger gespeichert",
         "saveException": "Mit Ausnahme speichern",
         "blocked": "Empfänger ist gesperrt"
@@ -554,8 +552,8 @@
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto",
-      "grossPending": "Brutto folgt, sobald der Kunde gewählt und der Auftrag gespeichert ist: Erst dann steht die USt. fest.",
-      "grossPendingLine": "Brutto folgt, sobald die neue Position gespeichert ist: Erst dann steht ihre USt. fest."
+      "grossPending": "Brutto folgt nach dem Speichern (USt. noch offen)",
+      "grossPendingLine": "Brutto folgt, sobald die neue Position gespeichert ist"
     },
     "block": {
       "noNewOrder": "Vollsperre: kein neuer Auftrag",

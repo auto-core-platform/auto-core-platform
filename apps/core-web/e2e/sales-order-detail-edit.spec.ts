@@ -177,7 +177,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     const change = page.getByRole('button', { name: deSales.orders.detail.partiesChange })
     await expect.poll(heightOf(change)).toBeGreaterThanOrEqual(44)
     await change.click()
-    await page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.selectCustomer) }).click()
+    await page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.customer) }).click()
     await page.getByRole('option', { name: /Berta Huber/ }).click()
 
     const vehicle = page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })

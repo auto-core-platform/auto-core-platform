@@ -54,6 +54,7 @@ export function PayerEditorForm({
       <BillToCustomerPicker
         value={value}
         excludeId={customerId}
+        noneInList
         disabled={pending}
         onChange={(next) => void save(next)}
         labels={labels}

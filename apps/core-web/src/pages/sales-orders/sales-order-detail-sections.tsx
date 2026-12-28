@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { hasPickedColumn } from '@/features/actions/action-role-predicates'
 import { formatDate } from '@/lib/format'
+import { QrCode } from '@/components/QrCode'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -84,23 +85,19 @@ export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
   )
 }
 
-/** The Code 128 of the order's scanner number: the clerk scans it on the printed order (ADR-0044 section 10). */
+/** QR code of the order's scanner number, read by the warehouse scanner (ADR-0044 section 10). */
 export function SalesOrderScannerCard({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
-  if (!order.scanner_barcode_svg || !order.scanner_number) return null
+  if (!order.scanner_number) return null
 
   return (
     <Card data-testid="sales-order-barcode">
       <CardHeader className="px-4 pb-1 pt-3">
         <CardTitle className="text-sm font-semibold">{t('orders.detail.scannerCode')}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-1 px-4 pb-3">
-        <img
-          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(order.scanner_barcode_svg)}`}
-          alt={order.scanner_number}
-          className="h-10 max-w-full"
-        />
-        <div className="font-mono text-xs">{order.scanner_number}</div>
+      <CardContent className="flex items-center gap-3 px-4 pb-3">
+        <QrCode value={order.scanner_number} label={order.scanner_number} className="h-24 w-24 rounded-sm" />
+        <div className="min-w-0 break-all font-mono text-xs">{order.scanner_number}</div>
       </CardContent>
     </Card>
   )

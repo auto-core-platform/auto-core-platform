@@ -37,7 +37,6 @@ export function SalesOrderBillToEditor({ order, initialFocus }: { order: SalesOr
           search: t('orders.detail.billTo.search'),
           loading: t('orders.detail.billTo.loading'),
           empty: t('orders.detail.billTo.empty'),
-          clear: t('orders.detail.billTo.clear'),
           ariaLabel: t('orders.detail.billTo.title'),
         }}
         exceptionLabel={t('orders.detail.billTo.saveException')}
