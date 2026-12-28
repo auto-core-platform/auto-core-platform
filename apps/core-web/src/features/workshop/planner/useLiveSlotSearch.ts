@@ -10,9 +10,10 @@ type Wanted = FreeSlotSearch | null
  * Keeps a submitted free slot search in step with the inputs: after a short pause a change searches again,
  * and `stale` is true as long as the shown search differs from the inputs. `paused` (a half typed date)
  * holds the old search back as stale without searching; an invalid duration is reported all the same.
+ * `initial` is a search that was submitted before (restored from the URL).
  */
-export function useLiveSlotSearch(wanted: Wanted, paused: boolean) {
-  const [applied, setApplied] = React.useState<{ search: Wanted } | null>(null)
+export function useLiveSlotSearch(wanted: Wanted, paused: boolean, initial: () => { search: Wanted } | null) {
+  const [applied, setApplied] = React.useState(initial)
   const wantedKey = JSON.stringify(wanted)
   const held = paused && wanted !== null
   const stale = applied !== null && (held || JSON.stringify(applied.search) !== wantedKey)
@@ -31,6 +32,7 @@ export function useLiveSlotSearch(wanted: Wanted, paused: boolean) {
 
   return {
     search: applied?.search ?? null,
+    submitted: applied !== null,
     stale,
     invalid: applied !== null && applied.search === null && wanted === null,
     apply,

@@ -2130,7 +2130,21 @@
       "search": "Search",
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
-      "invalidHours": "Enter {{min}} to {{max}} hours."
+      "invalidHours": "Enter {{min}} to {{max}} hours.",
+      "timeOfDay": "Time of day",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "weekdays": "Weekdays",
+      "weekday": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      },
+      "more": "More slots"
     },
     "move": {
       "trigger": "Move {{number}}",
