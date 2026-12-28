@@ -20717,6 +20717,8 @@ export interface components {
         VendorInvoicePageDto: {
             data: components["schemas"]["VendorInvoiceRowDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
+            /** @description Gross sum of the booked bills of all pages of the filtered list */
+            total_amount_sum: string;
         };
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
@@ -44915,9 +44917,15 @@ export interface operations {
     VendorController_getInvoices: {
         parameters: {
             query?: {
+                /** @description First bill date (YYYY-MM-DD) */
+                from?: string;
                 openOnly?: boolean;
                 page?: number;
                 pageSize?: number;
+                /** @description Contains match on bill number and internal number */
+                search?: string;
+                /** @description Last bill date (YYYY-MM-DD) */
+                to?: string;
             };
             header?: never;
             path: {

@@ -1730,7 +1730,13 @@
         "prev": "Zurück",
         "next": "Weiter",
         "page": "Seite {{page}} von {{pages}}",
-        "noOpen": "Keine offenen Rechnungen"
+        "noOpen": "Keine offenen Rechnungen",
+        "search": "Rechnungsnummer",
+        "from": "Von",
+        "to": "Bis",
+        "sum": "Summe gebucht: {{amount}}",
+        "openAll": "Alle in Eingangsrechnungen öffnen",
+        "noMatch": "Keine Treffer"
       },
       "contacts": {
         "email": "E-Mail",

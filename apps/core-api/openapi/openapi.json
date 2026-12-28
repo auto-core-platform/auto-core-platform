@@ -7824,6 +7824,15 @@
         "operationId": "VendorController_getInvoices",
         "parameters": [
           {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First bill date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -7853,6 +7862,24 @@
             "in": "query",
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Contains match on bill number and internal number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last bill date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -63822,11 +63849,16 @@
           },
           "meta": {
             "$ref": "#/components/schemas/PaginationMetaDto"
+          },
+          "total_amount_sum": {
+            "type": "string",
+            "description": "Gross sum of the booked bills of all pages of the filtered list"
           }
         },
         "required": [
           "data",
-          "meta"
+          "meta",
+          "total_amount_sum"
         ]
       },
       "VendorArticleCatalogItemDto": {

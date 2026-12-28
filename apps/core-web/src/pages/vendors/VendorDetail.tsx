@@ -32,6 +32,7 @@ import {
 import { orderingTab } from './order-setup/ordering-tab'
 import { VendorOpenOrdersTab } from './vendor-open-orders-tab'
 import { useVendorDetailActions } from './useVendorDetailActions'
+import { useVendorTabChange } from './vendor-url-state'
 import { VendorInvoicesTab, VendorPayablesSummary } from './vendor-invoices-tab'
 
 function VendorMessage({ children, backLabel }: { children: string; backLabel?: string }) {
@@ -60,6 +61,7 @@ export default function VendorDetail() {
   const canEdit = canUpdateVendor(access)
   const deleteVendor = useVendorDeleteFromDetail()
   const [searchParams] = useSearchParams()
+  const changeTab = useVendorTabChange()
   const { setActive, brandIds, saveField, saveContacts, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
@@ -147,7 +149,7 @@ export default function VendorDetail() {
           </div>
 
           <div className='min-w-0 lg:col-span-2'>
-            <Tabs key={ordering.tabsKey} defaultValue={ordering.initialTab}>
+            <Tabs key={ordering.tabsKey} value={ordering.activeTab} onValueChange={changeTab}>
               <TabsList className='max-w-full justify-start overflow-x-auto'>
                 <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>
                 <TabsTrigger value='invoices'>{t('vendors.detail.tabs.invoiceHistory', { ns: 'finance' })}</TabsTrigger>

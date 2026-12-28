@@ -341,17 +341,41 @@ export class VendorController {
   @ApiQuery({ name: 'page', required: false, schema: { type: 'integer' } })
   @ApiQuery({ name: 'pageSize', required: false, schema: { type: 'integer' } })
   @ApiQuery({ name: 'openOnly', required: false, schema: { type: 'boolean' } })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Contains match on bill number and internal number',
+    schema: { type: 'string' },
+  })
+  @ApiQuery({
+    name: 'from',
+    required: false,
+    description: 'First bill date (YYYY-MM-DD)',
+    schema: { type: 'string' },
+  })
+  @ApiQuery({
+    name: 'to',
+    required: false,
+    description: 'Last bill date (YYYY-MM-DD)',
+    schema: { type: 'string' },
+  })
   @ApiOkResponse({ type: VendorInvoicePageDto })
   getInvoices(
     @Param('id', ResourceIdPipe) id: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('openOnly') openOnly?: string,
+    @Query('search') search?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ) {
     return this.vendorPayables.listInvoices(id, {
       page: positiveInt(page),
       pageSize: positiveInt(pageSize),
       openOnly: openOnly === 'true',
+      search,
+      from,
+      to,
     });
   }
 

@@ -1730,7 +1730,13 @@
         "prev": "Back",
         "next": "Next",
         "page": "Page {{page}} of {{pages}}",
-        "noOpen": "No open bills"
+        "noOpen": "No open bills",
+        "search": "Bill number",
+        "from": "From",
+        "to": "To",
+        "sum": "Total booked: {{amount}}",
+        "openAll": "Open all in incoming bills",
+        "noMatch": "No matches"
       },
       "contacts": {
         "email": "Email",
