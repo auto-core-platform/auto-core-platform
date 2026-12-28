@@ -147,6 +147,8 @@ describe('Online booking confirmation and rejection emails (AUT-1155 e2e)', () =
     expect(row.status).toBe('PENDING');
     expect(row.message_class).toBe('TRANSACTIONAL');
     expect(row.body).toContain('Inspection');
+    expect(row.body).toContain('Guten Tag Max Muster,');
+    expect(row.body).toContain('Kennzeichen: W 1 AA');
     expect(row.body).not.toMatch(/https?:\/\//);
     expect(row.idempotency_key).not.toContain('example.com');
   });
@@ -222,10 +224,26 @@ describe('Online booking confirmation and rejection emails (AUT-1155 e2e)', () =
     const [enRow] = await rowsFor(en);
     const [deRow] = await rowsFor(de);
     expect(enRow.document_locale).toBe('en');
-    expect(enRow.body).toContain('Dear Sir or Madam');
+    expect(enRow.body).toContain('Hello Max Muster,');
     expect(deRow.document_locale).toBe('de');
-    expect(deRow.body).toContain('Sehr geehrte Damen und Herren');
+    expect(deRow.body).toContain('Guten Tag Max Muster,');
   });
+
+  it.each([
+    ['REJECTED', 'NO_CAPACITY'],
+    ['EXPIRED', 'EXPIRED'],
+  ] as const)(
+    'AUT-3793: WHEN a request is %s THEN the outbox mail names name, type, requested time and plate',
+    async (status, reason) => {
+      const requestId = await createRequest(status);
+      await reject(requestId, reason);
+      const [row] = await rowsFor(requestId);
+      expect(row.body).toContain('Guten Tag Max Muster,');
+      expect(row.body).toMatch(
+        /Angefragter Termin: .+\nArt: Inspection\nKennzeichen: W 1 AA/,
+      );
+    },
+  );
 
   it('Anti-criterion: a request that never passed the OTP gets no outbox row', async () => {
     const requestId = await createRequest('EXPIRED', { verified: false });
