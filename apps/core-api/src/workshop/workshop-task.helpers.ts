@@ -62,6 +62,7 @@ import {
   WORKSHOP_TASK_PARTS_INCOMPLETE,
 } from '../parts-requisition/task-parts-conflict.js';
 import { endRunningLaborForStatusChange } from './workshop-task-running-labor.js';
+import { prepareTaskMechanicChange } from './workshop-task-mechanic.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
@@ -125,6 +126,7 @@ export async function findTaskAndAssertEditable(
         select: {
           status: true,
           purpose: true,
+          mechanic_id: true,
           // AUT-4051: a draft is not a booked document and locks nothing.
           invoices: {
             where: {
@@ -179,6 +181,9 @@ export function buildTaskUpdateFieldData(
   }
   if (dto.warrantyClaimId !== undefined) {
     fieldData.warranty_claim_id = dto.warrantyClaimId;
+  }
+  if (dto.mechanicId !== undefined) {
+    fieldData.mechanic_id = dto.mechanicId;
   }
   Object.assign(fieldData, taskPayerFields(dto));
   return fieldData;
@@ -1117,6 +1122,15 @@ export async function executeTaskUpdateTransaction(params: {
     taskId,
     currentStatus: task.status,
     nextStatus: dto.status,
+    endOpenLabor: dto.endOpenLabor,
+  });
+  await prepareTaskMechanicChange(tx, {
+    tenantId,
+    siteId,
+    taskId,
+    currentMechanicId: task.mechanic_id,
+    orderMechanicId: task.workshop_order.mechanic_id,
+    mechanicId: dto.mechanicId,
     endOpenLabor: dto.endOpenLabor,
   });
   const update = () =>

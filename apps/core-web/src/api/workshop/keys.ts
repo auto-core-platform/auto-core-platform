@@ -39,6 +39,8 @@ export const workshopKeys = {
   feeCosts: (id: string) => [...workshopKeys.order(id), 'fee-costs'] as const,
   intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
   extraWorkIssued: (id: string) => [...workshopKeys.order(id), 'extra-work-issued'] as const,
+  taskLaborEntries: (orderId: string, taskId: string) =>
+    [...workshopKeys.all, 'taskLaborEntries', orderId, taskId] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
   payerProposal: (vehicleId: string, customerId: string) =>
     [...workshopKeys.all, 'payer-proposal', vehicleId, customerId] as const,

@@ -3043,6 +3043,16 @@
     }
   },
   "taskList": {
+    "mechanic": {
+      "label": "Wer",
+      "aria": "Wer: {{name}}",
+      "likeOrder": "Wie Auftrag",
+      "action": "Mechaniker einer Aufgabe ändern",
+      "saved": "Mechaniker geändert",
+      "saveFailed": "Mechaniker nicht geändert",
+      "runningBody": "{{name}} arbeitet gerade daran. Zeit beenden und Mechaniker ändern?",
+      "runningConfirm": "Zeit beenden"
+    },
     "reportedIssue": "Gemeldetes Problem",
     "reportedIssuePlaceholder": "Vom Kunden gemeldetes Problem…",
     "reportedIssueEmpty": "Gemeldetes Problem hinzufügen",

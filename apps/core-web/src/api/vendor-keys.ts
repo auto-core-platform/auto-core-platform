@@ -2,6 +2,15 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import type { CursorListQueryParams } from './cursor-list'
 import { purchaseInvoiceKeys } from './usePurchaseInvoices'
 
+export type VendorInvoiceParams = {
+    page: number
+    pageSize: number
+    openOnly: boolean
+    search: string
+    from: string
+    to: string
+}
+
 export const vendorKeys = {
     all: ['vendors'] as const,
     lists: () => [...vendorKeys.all, 'list'] as const,
@@ -19,7 +28,7 @@ export const vendorKeys = {
      */
     payables: (vendorId: string) => [...purchaseInvoiceKeys.all, 'vendor-payables', vendorId] as const,
     payablesByVendor: () => [...purchaseInvoiceKeys.all, 'vendor-payables-by-vendor'] as const,
-    invoices: (vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) =>
+    invoices: (vendorId: string, params: VendorInvoiceParams) =>
         [...purchaseInvoiceKeys.all, 'vendor-invoices', vendorId, params] as const,
     duplicates: (probe: object) => [...vendorKeys.all, 'duplicates', probe] as const,
     /** Every supplier's article links: a goods receipt writes them without naming the supplier. */

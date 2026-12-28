@@ -471,3 +471,42 @@ test.describe('Abrechnung draft number (AUT-1027)', () => {
     })
   })
 })
+
+test('WHEN a task has an own mechanic THEN the row at 375px names each task mechanic without sideways scroll (AUT-4739)', async ({ page }, testInfo) => {
+  const order = {
+    ...createMockWorkshopOrder({ id: 'wo-aut-4739', order_number: 'WO-2026-4739', status: 'IN_PROGRESS' }),
+    mechanicId: 'mech-anna',
+    tasks: [
+      { id: 'TASK-1', title: 'Elektrik', done: false, status: 'NOT_STARTED', lineItems: [], mechanicNotes: '' },
+      { id: 'TASK-2', title: 'Bremsen', done: false, status: 'NOT_STARTED', lineItems: [], mechanicNotes: '', mechanic_id: 'mech-bernd' },
+    ],
+  }
+  const ok = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) => route.fulfill(ok(order)))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) => route.fulfill(ok([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(ok([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill(
+      ok({
+        mechanics: [
+          { id: 'mech-anna', name: 'Anna Elektrik', isActive: true },
+          { id: 'mech-bernd', name: 'Bernd Bremse', isActive: true },
+        ],
+        bays: [],
+      }),
+    ),
+  )
+  await page.setViewportSize({ width: 375, height: 812 })
+  await new AutoCorePage(page, order.order_number).navigate(`/workshop/orders/${order.id}`)
+
+  const inherited = page.getByTestId('task-mechanic-picker-TASK-1')
+  const own = page.getByTestId('task-mechanic-picker-TASK-2')
+  await expect(inherited).toHaveText('Anna Elektrik')
+  await expect(own).toHaveText('Bernd Bremse')
+  await own.scrollIntoViewIfNeeded()
+  const cut = await own.locator('.truncate').evaluate((label) => label.scrollWidth > label.clientWidth)
+  expect(cut, 'the mechanic name is cut off').toBe(false)
+  await expect.poll(async () => Math.round((await own.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await expectNoPageScroll(page)
+  await testInfo.attach('aut-4739-task-mechanic-row-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})

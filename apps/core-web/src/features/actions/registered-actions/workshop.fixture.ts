@@ -11,6 +11,7 @@ import { createCoreLinesAction } from '../core-line-actions'
 import { createFinishOrderAction } from '../../workshop/finish-order-action'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
 import { createTaskMandatoryAction } from '../task-mandatory-actions'
+import { createTaskMechanicAction } from '../task-mechanic-actions'
 import { createTaskPayerAction } from '../task-payer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
@@ -42,6 +43,7 @@ export const registeredWorkshopActions = () => [
   createFinishOrderAction('Finish order'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
   createTaskMandatoryAction([], false, { action: 'Required task', require: (title) => title, release: (title) => title }),
+  createTaskMechanicAction([], false, [], { action: 'Task mechanic', likeOrder: 'Like order' }),
   createTaskPayerAction([], false, undefined, { action: 'Change payer', reset: 'Use proposal' }),
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
   ...createWarrantyApprovalActions(tWorkshop),

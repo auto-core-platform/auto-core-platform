@@ -1,4 +1,4 @@
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -151,6 +151,10 @@ function mockOpenOrders(orders: unknown[], totalCount: number, pageCount = 1) {
   })
 }
 
+function AddressProbe() {
+  return <span data-testid="address">{useLocation().search}</span>
+}
+
 function renderComponent(url = '/vendors/vendor-1') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -158,6 +162,7 @@ function renderComponent(url = '/vendors/vendor-1') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <QueryClientProvider client={queryClient}>
+        <AddressProbe />
         <Routes>
           <Route path="/vendors/:id" element={<VendorDetail />} />
         </Routes>
@@ -279,6 +284,20 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.getByLabelText(/Zahlungsziel/)).not.toHaveAttribute('readonly')
     expect(screen.getByTestId('vendor-bank-form').querySelector('[type="submit"]')).not.toBeNull()
     expect(screen.getByTestId('vendor-address-form').querySelector('[type="submit"]')).not.toBeNull()
+  })
+
+  it.each([
+    ['invoices', 'Rechnungen'],
+    ['articles', 'Artikel'],
+  ])('AUT-3728: WHEN opened with ?tab=%s THEN that tab is active', (tab, name) => {
+    renderComponent(`/vendors/vendor-1?tab=${tab}`)
+    expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('AUT-3728: WHEN a tab is chosen THEN the address keeps it', () => {
+    renderComponent()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rechnungen' }))
+    expect(screen.getByTestId('address')).toHaveTextContent('?tab=invoices')
   })
 
   it('AUT-2583: WHEN opened with ?tab=brands THEN the Marken tab is active', () => {

@@ -51,6 +51,8 @@ export type UpdateWorkshopTaskVariables = {
   notifyCustomer?: boolean
   /** AUT-3197: answer to "Kunde informiert?" when this update completes an order with open safety defects. */
   safetyDefectAnswer?: components['schemas']['SafetyDefectAnswerDto']
+  /** AUT-4739: own mechanic of the task; null = the mechanic of the order. */
+  mechanicId?: string | null
   /** AUT-3185: true ends the time a mechanic still has running on the task. */
   endOpenLabor?: boolean
 }
@@ -111,6 +113,12 @@ export const useUpdateWorkshopTask = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       // Finishing the last task finishes the order; the user may be back on the board before the save answers.
       void queryClient.invalidateQueries({ queryKey: workshopKeys.boardActive() })
+      if (variables.mechanicId !== undefined) {
+        // AUT-4739: the save is done once the reloaded order shows it; ended time changes the clocked entries too.
+        void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+        void queryClient.invalidateQueries({ queryKey: workshopKeys.taskLaborEntries(variables.orderId, variables.taskId) })
+        return queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
+      }
       if (variables.costBearer !== undefined || variables.payerCustomerId !== undefined) {
         queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
         // AUT-4587: both change who is billed how much (the detail above holds the payer options).

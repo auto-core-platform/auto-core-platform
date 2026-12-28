@@ -7818,6 +7818,15 @@
         "operationId": "VendorController_getInvoices",
         "parameters": [
           {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First bill date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -7847,6 +7856,24 @@
             "in": "query",
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Contains match on bill number and internal number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last bill date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -64628,11 +64655,16 @@
           },
           "meta": {
             "$ref": "#/components/schemas/PaginationMetaDto"
+          },
+          "total_amount_sum": {
+            "type": "string",
+            "description": "Gross sum of the booked bills of all pages of the filtered list"
           }
         },
         "required": [
           "data",
-          "meta"
+          "meta",
+          "total_amount_sum"
         ]
       },
       "VendorArticleCatalogItemDto": {
@@ -84493,6 +84525,11 @@
           "done": {
             "type": "boolean"
           },
+          "mechanic_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4739: own mechanic of the task; null = the mechanic of the order."
+          },
           "cost_bearer": {
             "type": "string",
             "enum": [
@@ -86791,6 +86828,12 @@
             "type": "boolean",
             "description": "AUT-3886: true makes the task mandatory on estimates sent from now on: the customer cannot decline it on its own."
           },
+          "mechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "AUT-4739: own mechanic of the task; null = the mechanic of the order. Needs workshop.board.assign. Running time of another mechanic is refused with 409 WORKSHOP_TASK_LABOR_RUNNING unless endOpenLabor is true."
+          },
           "costBearer": {
             "type": "string",
             "enum": [
@@ -86832,7 +86875,7 @@
           },
           "endOpenLabor": {
             "type": "boolean",
-            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
+            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
           }
         }
       },
