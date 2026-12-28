@@ -271,6 +271,106 @@ describe('Discount on workshop order lines (e2e, AUT-3889)', () => {
     expect((await storedLines(taskId))[0]?.quantity.toNumber()).toBe(2);
   });
 
+  /** A part line of one piece with a EUR discount, held by a reservation on `location`. */
+  async function reservedPartLine(taskId: string, staged: boolean) {
+    const { id: siteId } = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    const tag = randomUUID().slice(0, 8);
+    const location = (type: 'staging_tote' | 'bin') =>
+      prisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: `${type}-${tag}`,
+          name: type,
+          type,
+        },
+      });
+    const held = await location(staged ? 'staging_tote' : 'bin');
+    const article = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `AUT3889-${tag}`,
+        name: 'Brake pads',
+        cost_price: 10,
+        retail_price: 40,
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: article.id,
+        site_id: siteId,
+        location_id: held.id,
+        quantity_on_hand: 1,
+        quantity_reserved: staged ? 0 : 1,
+      },
+    });
+    const line = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        type: 'PART',
+        part_execution_status: staged ? 'STAGED' : 'PENDING_PICK',
+        item_no: article.sku,
+        description: article.name,
+        quantity: 1,
+        unit_price: 40,
+        catalog_item_id: article.id,
+        line_discount_type: 'FLAT_AMOUNT',
+        line_discount_value: 5,
+      },
+    });
+    await prisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: line.id,
+        quantity: 1,
+        quantity_staged: staged ? 1 : 0,
+        kind: 'ON_HAND',
+        status: staged ? 'STAGED' : 'OPEN',
+        location_id: held.id,
+        tote_cost_basis: staged ? 10 : null,
+      },
+    });
+    return { line, held, location };
+  }
+
+  it('deletes a reserved part line that has a EUR discount', async () => {
+    const { orderId, taskId } = await newOrder();
+    const { line } = await reservedPartLine(taskId, false);
+
+    const res = await patchLines(orderId, taskId, []);
+
+    expect(res.status).toBe(200);
+    const left = await prisma.workshopTaskLineItem.findFirst({
+      where: { id: line.id, part_execution_status: { not: 'CANCELLED' } },
+    });
+    expect(left).toBeNull();
+  });
+
+  it('still saves the task after a discounted part went back to stock', async () => {
+    const { orderId, taskId } = await newOrder();
+    const { line, held, location } = await reservedPartLine(taskId, true);
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { staging_location_id: held.id },
+    });
+    const bin = await location('bin');
+    await api()
+      .post(
+        `/api/workshop/orders/${orderId}/tasks/${taskId}/line-items/${line.id}/return-staged`,
+      )
+      .set(admin())
+      .send({ returnLocationId: bin.id, stillNeeded: false })
+      .expect(200);
+
+    const res = await patchLines(orderId, taskId, [labor('A', 100)]);
+
+    expect(res.status).toBe(200);
+  });
+
   it('does not let another tenant change a discount', async () => {
     const { orderId, taskId } = await newOrder();
     await patchLines(orderId, taskId, [labor('A', 100)]);

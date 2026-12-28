@@ -842,6 +842,31 @@ describe('useWorkshopTaskLineItems', () => {
       expect(sent.map((line) => line.itemNo)).toEqual(['P-2'])
     })
 
+    it.each([
+      ['percent', { lineDiscountPercent: 10 }],
+      ['EUR', { lineDiscountAmount: 0.5 }],
+    ])('keeps a %s discount entered on a fee while a save runs', async (_, discount) => {
+      const sent = await secondSaveItems(
+        [oil(4), fee(4)],
+        [oil(5), fee(4)],
+        [oil(5), fee(5)],
+        [oil(5), { ...fee(4), ...discount }],
+      )
+
+      expect(sent).toContainEqual(expect.objectContaining({ id: 'fee-1', ...discount }))
+    })
+
+    it('takes over the saved fee when a stored 0 % is only cleared', async () => {
+      const sent = await secondSaveItems(
+        [oil(4), { ...fee(4), lineDiscountPercent: 0 }],
+        [oil(5), fee(4)],
+        [oil(5), fee(5)],
+        [oil(5), fee(4)],
+      )
+
+      expect(sent).toContainEqual(expect.objectContaining({ id: 'fee-1', qty: 5 }))
+    })
+
     it('keeps a fee quantity and a removal made by hand', async () => {
       const changed = await secondSaveItems([oil(4), fee(4)], [oil(5), fee(4)], [oil(5), fee(5)], [oil(5), fee(9)])
       expect(changed).toContainEqual(expect.objectContaining({ id: 'fee-1', qty: 9 }))

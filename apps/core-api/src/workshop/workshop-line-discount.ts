@@ -1,5 +1,9 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { DiscountType, Prisma } from '@prisma/client';
+import {
+  DiscountType,
+  Prisma,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
 
 /** AUT-3889: a line carries a discount in percent or a net EUR amount, never both. */
 type SubmittedDiscount = {
@@ -65,6 +69,37 @@ export function assertOneDiscountKind(items: readonly SubmittedDiscount[]) {
   }
 }
 
+/**
+ * Called before a return or release lowers a line: a EUR discount belongs to the units, so the line keeps only its
+ * share. A line that drops to 0 is cancelled and keeps what it had.
+ */
+export async function keepFlatDiscountShare(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  lineId: string,
+  newQuantity: Prisma.Decimal,
+): Promise<void> {
+  if (newQuantity.lte(0)) return;
+  const line = await tx.workshopTaskLineItem.findFirst({
+    where: {
+      tenant_id: tenantId,
+      id: lineId,
+      line_discount_type: DiscountType.FLAT_AMOUNT,
+    },
+    select: { quantity: true, line_discount_value: true },
+  });
+  if (!line?.line_discount_value || newQuantity.gte(line.quantity)) return;
+  await tx.workshopTaskLineItem.updateMany({
+    where: { tenant_id: tenantId, id: lineId },
+    data: {
+      line_discount_value: line.line_discount_value
+        .mul(newQuantity)
+        .div(line.quantity)
+        .toDecimalPlaces(2),
+    },
+  });
+}
+
 /** Run after the write: a EUR discount above the line net (also after a lower quantity) rolls it back. */
 export async function assertDiscountsWithinLines(
   tx: Prisma.TransactionClient,
@@ -76,6 +111,15 @@ export async function assertDiscountsWithinLines(
       tenant_id: tenantId,
       workshop_task_id: taskId,
       line_discount_type: DiscountType.FLAT_AMOUNT,
+      // A cancelled line (quantity 0) is not billed. A plain `not` would also drop lines without a status.
+      OR: [
+        { part_execution_status: null },
+        {
+          part_execution_status: {
+            not: WorkshopPartLineExecutionStatus.CANCELLED,
+          },
+        },
+      ],
     },
     select: {
       description: true,

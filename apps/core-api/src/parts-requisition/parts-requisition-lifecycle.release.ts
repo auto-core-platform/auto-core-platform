@@ -31,6 +31,7 @@ import {
 } from './parts-requisition-lifecycle.locking.js';
 import { toReservationResponse } from './parts-requisition-lifecycle.mappers.js';
 import { ZERO } from './parts-requisition-lifecycle.types.js';
+import { keepFlatDiscountShare } from '../workshop/workshop-line-discount.js';
 
 /** A part goes back into an active bin of the site only. */
 export async function assertReturnBinAvailable(
@@ -318,6 +319,7 @@ export async function syncLineItemStatusAfterRelease(
   );
   const hasActiveSlices = allReservations.some(isActiveSlice);
   if (!hasActiveSlices) {
+    await keepFlatDiscountShare(tx, tenantId, lineId, consumed);
     await tx.workshopTaskLineItem.updateMany({
       where: { tenant_id: tenantId, id: lineId },
       data: {
