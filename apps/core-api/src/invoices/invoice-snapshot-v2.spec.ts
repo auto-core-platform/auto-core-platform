@@ -1253,6 +1253,29 @@ describe('down payments on the snapshot (AUT-3338)', () => {
   );
 
   it.each([
+    ['89.90', 2, '-44.96'],
+    ['89.90', 6, '-134.88'],
+    ['89.97', 2, '-44.98'],
+  ])(
+    'leaves an exact 100 %% down payment as it is with quarter hours at %s, %i lines (AUT-4724)',
+    (hourlyRate, count, deducted) => {
+      const order = Array.from({ length: count }, (_, index) =>
+        buildLineAllocation({
+          id: `h-${index}`,
+          quantity: new Prisma.Decimal('0.25'),
+          unitPrice: new Prisma.Decimal(hourlyRate),
+        }),
+      );
+      const snapshot = finalInvoice(order, [
+        downPaymentLines(splitRest(totalsByRate(order), [])!, false),
+      ]);
+
+      expect(amountsOf(snapshot)).toEqual(nothingDue);
+      expect(snapshot.items.at(-1)?.net).toBe(deducted);
+    },
+  );
+
+  it.each([
     ['de', 'STANDARD', 'Anzahlungsrechnung'],
     ['en', 'STANDARD', 'Down payment invoice'],
     ['de', 'MARGIN_SCHEME', 'Anzahlung'],

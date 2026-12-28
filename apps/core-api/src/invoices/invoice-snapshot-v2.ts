@@ -832,8 +832,12 @@ function withoutLeftoverCents(
     invoice.total_gross.isZero();
   if (!settles) return netByLine;
   const settled = new Map(netByLine);
+  // In cents per line, as the lines are frozen: 0.25 h at 89.90 is 22.48 on the invoice, not 22.475.
   const netOf = (line: InvoiceBilledLineInput) =>
-    toMoney(netByLine.get(line.id) ?? 0);
+    toMoney(netByLine.get(line.id) ?? 0).toDecimalPlaces(
+      2,
+      Prisma.Decimal.ROUND_HALF_UP,
+    );
   const last = new Map(
     lines
       .filter((line) => line.discountExempt && !netOf(line).isZero())
