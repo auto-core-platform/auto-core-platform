@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatHours } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import {
   buildSlotCreateHref,
@@ -24,6 +25,7 @@ import {
   SLOT_SEARCH_MAX_HOURS,
   SLOT_SEARCH_MIN_HOURS,
 } from '@/features/workshop/planner/free-slots'
+import { useLiveSlotSearch } from '@/features/workshop/planner/useLiveSlotSearch'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
 /** `?action=find-slot&hours=3`: the target of the Cmd+K command "Freier Termin 3 h". */
@@ -32,7 +34,34 @@ const ANY_BAY = 'all'
 
 type FreeSlotSearchProps = { bays: PlannerBayLike[] }
 
-function FreeSlotResults({ search }: { search: SlotSearch }) {
+function toSlotSearch(hours: string, fromDate: string, bayId: string): SlotSearch | null {
+  const durationMinutes = hoursToMinutes(hours)
+  if (durationMinutes === null) return null
+  return { durationMinutes, fromDate: fromDate || undefined, bayId: bayId === ANY_BAY ? undefined : bayId }
+}
+
+const SLOT_CLASS = 'flex min-h-11 flex-col justify-center rounded-md border px-3 py-2 text-sm'
+
+/** A slot of an outdated search is greyed out and no link, so it cannot book the old time. */
+function SlotCard({ href, stale, children }: { href: string; stale: boolean; children: React.ReactNode }) {
+  if (stale) {
+    return (
+      <div aria-disabled="true" className={cn(SLOT_CLASS, 'cursor-not-allowed opacity-50')}>
+        {children}
+      </div>
+    )
+  }
+  return (
+    <Link
+      to={href}
+      className={cn(SLOT_CLASS, 'hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring')}
+    >
+      {children}
+    </Link>
+  )
+}
+
+function FreeSlotResults({ search, stale }: { search: SlotSearch; stale: boolean }) {
   const { t } = useTranslation('workshop')
   const slots = useWorkshopFreeSlots(search)
 
@@ -50,20 +79,17 @@ function FreeSlotResults({ search }: { search: SlotSearch }) {
     return <p className="text-sm text-muted-foreground">{t('capacity.slots.empty')}</p>
   }
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" data-testid="free-slot-results">
+    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" data-testid="free-slot-results" aria-busy={stale}>
       {slots.data.slots.map((slot) => {
         const parts = formatSlotParts(slot, slots.data.timezone)
         return (
           <li key={`${slot.bayId}-${slot.startAt}`}>
-            <Link
-              to={buildSlotCreateHref(slot, slots.data.timezone)}
-              className="flex min-h-11 flex-col justify-center rounded-md border px-3 py-2 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
+            <SlotCard href={buildSlotCreateHref(slot, slots.data.timezone)} stale={stale}>
               <span className="font-medium">
                 {parts.day} · {parts.time}
               </span>
               <span className="text-muted-foreground">{slot.bayName}</span>
-            </Link>
+            </SlotCard>
           </li>
         )
       })}
@@ -77,24 +103,12 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
   const [hours, setHours] = React.useState(String(SLOT_SEARCH_DEFAULT_HOURS))
   const [fromDate, setFromDate] = React.useState('')
   const [bayId, setBayId] = React.useState(ANY_BAY)
-  const [search, setSearch] = React.useState<SlotSearch | null>(null)
-  const [invalid, setInvalid] = React.useState(false)
+  const [dateUnread, setDateUnread] = React.useState(false)
+  const { search, stale, invalid, apply } = useLiveSlotSearch(toSlotSearch(hours, fromDate, bayId), dateUnread)
 
   const run = React.useCallback(
-    (hoursInput: string) => {
-      const durationMinutes = hoursToMinutes(hoursInput)
-      setInvalid(durationMinutes === null)
-      if (durationMinutes === null) {
-        setSearch(null)
-        return
-      }
-      setSearch({
-        durationMinutes,
-        fromDate: fromDate || undefined,
-        bayId: bayId === ANY_BAY ? undefined : bayId,
-      })
-    },
-    [fromDate, bayId],
+    (hoursInput: string) => apply(toSlotSearch(hoursInput, fromDate, bayId)),
+    [apply, fromDate, bayId],
   )
 
   // The hook re-runs its effect when the callback changes, so the callback must stay stable.
@@ -152,7 +166,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
         <div className="space-y-1.5">
           <Label htmlFor="free-slot-from">{t('capacity.slots.from')}</Label>
           <div className="w-44">
-            <DateField id="free-slot-from" value={fromDate} onChange={setFromDate} />
+            <DateField id="free-slot-from" value={fromDate} onChange={setFromDate} onInvalidChange={setDateUnread} />
           </div>
         </div>
         <Button type="submit" className="max-md:min-h-11">
@@ -164,7 +178,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
           {t('capacity.slots.invalidHours', { min: formatHours(SLOT_SEARCH_MIN_HOURS, ''), max: formatHours(SLOT_SEARCH_MAX_HOURS, '') })}
         </p>
       ) : null}
-      {search ? <FreeSlotResults search={search} /> : null}
+      {search ? <FreeSlotResults search={search} stale={stale} /> : null}
     </section>
   )
 }
