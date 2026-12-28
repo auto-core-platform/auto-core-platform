@@ -451,7 +451,51 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     );
   });
 
+  it('WHEN an English customer accepts THEN the evidence names the shown language and both checksums', async () => {
+    // These decisions must not use up the per-IP budget of the later tests.
+    app.get(ThrottlerStorageService).reset();
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { preferred_language: 'en' },
+    });
+    const { versionId, rawToken } = await estimateSentByEmail();
+
+    const view = await publicRead(rawToken).expect(200);
+    expect(view.body.document.language).toBe('en');
+    expect(view.body.legal_en.paragraphs.join(' ')).toContain(
+      'will not be to your disadvantage as a consumer',
+    );
+    expect(view.body.legal.text_version).toBe('kv-legal-de-v1');
+
+    await publicDecide(rawToken, { ...APPROVE, legal_language: 'en' }).expect(
+      200,
+    );
+
+    const evidence = await prisma.workshopEstimateApproval.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_estimate_version_id: versionId },
+    });
+    expect(evidence).toMatchObject({
+      legal_language: 'en',
+      legal_text_version: 'kv-legal-de-v1',
+      legal_text_sha256: view.body.legal.text_sha256,
+      legal_translation_version: 'kv-legal-en-v1',
+      legal_translation_sha256: view.body.legal_en.text_sha256,
+    });
+  });
+
+  it('refuses an unknown legal language and consumes nothing', async () => {
+    // These decisions must not use up the per-IP budget of the later tests.
+    app.get(ThrottlerStorageService).reset();
+    const { rawToken } = await estimateSentByEmail();
+
+    await publicDecide(rawToken, { ...APPROVE, legal_language: 'it' }).expect(
+      400,
+    );
+    await publicDecide(rawToken, APPROVE).expect(200);
+  });
+
   it('declines without confirmations and records the decision', async () => {
+    app.get(ThrottlerStorageService).reset();
     const { versionId, rawToken } = await estimateSentByEmail();
 
     const declined = await publicDecide(rawToken, {
@@ -589,9 +633,27 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
               season: 'SUMMER',
               ...(mediaId ? { mediaId } : {}),
             },
-            { position: 'FR', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
-            { position: 'RL', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
-            { position: 'RR', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
+            {
+              position: 'FR',
+              treadInnerMm: 6.0,
+              treadMiddleMm: 6.0,
+              treadOuterMm: 6.0,
+              season: 'SUMMER',
+            },
+            {
+              position: 'RL',
+              treadInnerMm: 6.0,
+              treadMiddleMm: 6.0,
+              treadOuterMm: 6.0,
+              season: 'SUMMER',
+            },
+            {
+              position: 'RR',
+              treadInnerMm: 6.0,
+              treadMiddleMm: 6.0,
+              treadOuterMm: 6.0,
+              season: 'SUMMER',
+            },
           ],
         })
         .expect(201);
@@ -628,7 +690,9 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     const photoRes = await api()
       .get(`/api/public/estimate-approvals/${rawToken}/tyre-photos/FL`)
       .expect(302);
-    expect(photoRes.headers.location).toContain('https://storage.example.test/signed/');
+    expect(photoRes.headers.location).toContain(
+      'https://storage.example.test/signed/',
+    );
     expect(photoRes.headers['cache-control']).toBe('no-store');
     expect(generateSignedReadUrlMock).toHaveBeenCalledTimes(1);
 

@@ -3878,6 +3878,9 @@
     }
   },
   "publicEstimateApproval": {
+    "languageSwitchAria": "Sprache",
+    "showGermanOriginal": "Deutsches Original (maßgeblich)",
+    "englishUnavailable": "Für diesen Rechtstext liegt keine freigegebene englische Übersetzung vor. Die deutsche Fassung ist beigefügt.",
     "nextStep": "Wir melden uns wegen des Termins.",
     "approvedAmount": "Betrag: {{amount}}",
     "call": "Anrufen: {{phone}}",

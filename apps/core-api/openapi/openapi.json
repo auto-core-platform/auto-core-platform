@@ -79567,6 +79567,14 @@
           "b2c_declaration_accepted": {
             "type": "boolean",
             "description": "The customer has accepted the B2C non-binding declaration (KSchG § 5 Abs 2). Must be true to approve."
+          },
+          "legal_language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ],
+            "description": "The language version of the legal texts the customer saw when deciding. Kept as evidence."
           }
         },
         "required": [

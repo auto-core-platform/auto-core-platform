@@ -3878,6 +3878,9 @@
     }
   },
   "publicEstimateApproval": {
+    "languageSwitchAria": "Language",
+    "showGermanOriginal": "German original (this version applies)",
+    "englishUnavailable": "No approved English translation is available for this legal text. The German version is included.",
     "nextStep": "We will contact you about the appointment.",
     "approvedAmount": "Amount: {{amount}}",
     "call": "Call: {{phone}}",
