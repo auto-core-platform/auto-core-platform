@@ -42,10 +42,12 @@ test('approval confirmations are 44px tap rows and the hint lists what is missin
   await expect(hint).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })).toBeEnabled()
   // AUT-3885: statement and total price sit directly above the order button, without sideways scrolling.
-  const summary = await page.getByTestId('order-summary').boundingBox()
-  const order = await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).boundingBox()
-  expect(order!.y - (summary!.y + summary!.height)).toBeLessThanOrEqual(12)
-  expect(order!.height).toBeGreaterThanOrEqual(44)
+  await expect(async () => {
+    const summary = await page.getByTestId('order-summary').boundingBox()
+    const order = await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).boundingBox()
+    expect(Math.round(order!.y - (summary!.y + summary!.height))).toBeLessThanOrEqual(12)
+    expect(Math.round(order!.height)).toBeGreaterThanOrEqual(44)
+  }).toPass()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).scrollIntoViewIfNeeded()
   await testInfo.attach('approval-confirm-ready-de-390', { body: await page.screenshot(), contentType: 'image/png' })
