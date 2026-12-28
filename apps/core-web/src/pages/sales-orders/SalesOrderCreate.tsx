@@ -330,6 +330,7 @@ function DescriptionCell({
             <Textarea
               {...field}
               rows={1}
+              data-main-action-shortcut
               // One line of text as on the invoice: Enter does nothing here and pasted line breaks become spaces.
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()

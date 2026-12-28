@@ -194,7 +194,7 @@ describe('sales order invoice recipient (AUT-3337)', () => {
     const blocked = order({ ...withFirm, bill_to_customer: { ...FIRM, block_level: 'INVOICING', block_reason: 'Mahnstufe 3' } })
     render(
       <MemoryRouter>
-        <SalesOrderNotices order={blocked} missing={[]} />
+        <SalesOrderNotices order={blocked} supply={{ missing: [], retry: null }} />
       </MemoryRouter>,
     )
 

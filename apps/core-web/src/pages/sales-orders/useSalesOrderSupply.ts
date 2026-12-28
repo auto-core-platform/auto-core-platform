@@ -19,16 +19,18 @@ export interface SalesOrderSupply {
   anyInStock: boolean
   /** The supplier order that still has to be sent. */
   preparedOrderId: string | null
+  /** Loads the parts status again; null unless it could not be loaded. */
+  retry: (() => void) | null
 }
 
-function supplyLines(status: CounterOrderStatus | undefined, items: SalesOrder['items']): SalesOrderSupplyLines {
-  if (!status) return NO_SUPPLY
+function supplyLines(status: CounterOrderStatus | undefined, items: SalesOrder['items'], known: boolean): SalesOrderSupplyLines {
+  if (!status) return { ...NO_SUPPLY, known }
   const counter = new Map(status.lines.map((line) => [line.salesOrderItemId, line]))
   const onOrder = new Map<string, number>()
   for (const { id, catalog_item_id: article } of items) {
     if (article) onOrder.set(article, (onOrder.get(article) ?? 0) + Number(counter.get(id)?.onOrderQuantity ?? 0))
   }
-  return { counter, onOrder }
+  return { counter, onOrder, known }
 }
 
 function missingParts(items: SalesOrder['items'], states: readonly LineState[], stocks: ReadonlyMap<string, PartStock>) {
@@ -41,14 +43,28 @@ function missingParts(items: SalesOrder['items'], states: readonly LineState[], 
   })
 }
 
-/** Where the parts of a stored order stand: one answer for the rows, the notice and the main action (AUT-4741). */
-export function useSalesOrderSupply(order: SalesOrder): SalesOrderSupply {
+/** Supplier orders and stock together: both must be there before anything can be said about a part. */
+function useSupplyData(order: SalesOrder) {
   const access = useAccess()
   const open = order.status !== 'CANCELLED' && !isSalesOrderIssued(order) && !isSalesQuoteStatus(order.status)
-  const { data: status, isLoading: statusLoading } = useCounterStatus(order.id, open && can(access, 'sales.order.read'))
-  const { stocks, loading: stockLoading } = useOpenSalesOrderStock(order)
+  const asked = open && can(access, 'sales.order.read')
+  const { data: status, isError, refetch } = useCounterStatus(order.id, asked)
+  const stock = useOpenSalesOrderStock(order)
+  const statusFailed = asked && isError && !status
+  const failed = statusFailed || stock.failed
+  const known = !failed && !stock.loading && (!asked || Boolean(status))
+  const retry = () => {
+    if (statusFailed) void refetch()
+    if (stock.failed) stock.retry()
+  }
+  return { open, status, stocks: stock.stocks, known, retry: failed ? retry : null }
+}
+
+/** Where the parts of a stored order stand: one answer for the rows, the notice and the main action (AUT-4741). */
+export function useSalesOrderSupply(order: SalesOrder): SalesOrderSupply {
+  const { open, status, stocks, known, retry } = useSupplyData(order)
   const deliveries = usePartSupplyState()
-  const lines = useMemo(() => supplyLines(status, order.items), [status, order.items])
+  const lines = useMemo(() => supplyLines(status, order.items, known), [status, order.items, known])
   const states = order.items.map((item) =>
     stateOfLine(
       {
@@ -63,11 +79,14 @@ export function useSalesOrderSupply(order: SalesOrder): SalesOrderSupply {
       deliveries,
     ),
   )
+  const supply = orderSupply(states)
   return {
     lines,
-    supply: statusLoading || stockLoading ? { kind: 'loading' } : orderSupply(states),
+    supply: supply.kind === 'unknown' && !retry ? { kind: 'loading' } : supply,
     missing: open ? missingParts(order.items, states, stocks) : [],
     anyInStock: [...stocks.values()].some((stock) => stock.available > 0),
     preparedOrderId: status?.lines.find((line) => line.preparedOrderId)?.preparedOrderId ?? null,
+    // With nothing left to bring, the failed request is of no interest.
+    retry: supply.kind === 'unknown' ? retry : null,
   }
 }

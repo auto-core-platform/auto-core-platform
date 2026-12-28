@@ -247,6 +247,8 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
       net: '1250.00',
       tax: '250.00',
       gross: '1500.00',
+      received: '0.00',
+      paid: '0.00',
       status: 'OPEN',
       deductedOnNumber: null,
     }
@@ -294,6 +296,8 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
       net: '1250.00',
       tax: '250.00',
       gross: '1500.00',
+      received: '0.00',
+      paid: '0.00',
       status: 'OPEN',
       deductedOnNumber: null,
     }

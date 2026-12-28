@@ -462,7 +462,7 @@
       "partiesClose": "Close",
       "asideAria": "Parts, payment, notes and tasks",
       "lineMenu": "{{label}}: more actions",
-      "changeStatus": "Change status",
+      "changeStatus": "Status: {{status}}, change",
       "lineState": {
         "missing_one": "{{quantity}} missing",
         "missing_other": "{{quantity}} missing",
@@ -482,6 +482,8 @@
         "reason": {
           "noItems": "Add lines first",
           "partsMissing": "Parts are missing",
+          "supplyUnknown": "Parts status not loaded",
+          "amountUnknown": "Open amount not loaded",
           "notSent": "The supplier order has not been sent yet",
           "onTheWay": "Parts are ordered, no delivery date",
           "arrives": "Parts arrive {{date}}",
@@ -787,7 +789,8 @@
     "requestCancellation": "Request cancellation",
     "notReadyQuantity": "Not ready yet: {{quantity}}",
     "showCosts": "Show cost prices",
-    "confirmAndOrder": "Confirm and order"
+    "confirmAndOrder": "Confirm and order",
+    "notPrepared": "Order confirmed. The supplier order could not be prepared."
   },
   "taxCase": {
     "title": "Tax case",

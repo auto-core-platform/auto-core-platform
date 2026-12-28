@@ -17,9 +17,11 @@ import { defaultQuoteValidUntil, salesOrderDisplayStatus } from './sales-quote'
 
 const auth = vi.hoisted(() => ({ role: 'SALES' as 'SALES' | 'ACCOUNTING' }))
 const step = vi.hoisted(() => vi.fn())
+const running = vi.hoisted(() => ({ value: false }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
 vi.mock('@/api/sales-quotes', () => ({
-  useSalesQuoteStep: () => ({ mutateAsync: step, isPending: false }),
+  useSalesQuoteStep: () => ({ mutateAsync: step }),
+  useIsSalesQuoteStepRunning: () => running.value,
   fetchSalesQuotePdf: vi.fn(),
 }))
 vi.mock('@/api/down-payments', () => ({ useDownPayments: () => ({ data: [] }) }))
@@ -48,7 +50,7 @@ const expired = () => {
 const renderActions = (order: SalesOrder, pending = false) => {
   const may = { update: auth.role === 'SALES', invoice: false, purchase: false, openSupplierOrder: false, takePayment: false }
   const next = salesOrderMainAction({
-    status: order.status, invoiceStatus: null, outstanding: null, hasItems: true, downPaymentOpen: false,
+    status: order.status, invoiceStatus: null, outstanding: 'none', loading: false, hasItems: true, downPaymentOpen: false,
     supply: 'available', anyInStock: true, orderable: false, may,
   })
   const none = vi.fn()
@@ -59,7 +61,7 @@ const renderActions = (order: SalesOrder, pending = false) => {
         order={order}
         totals={{ summary: summarizeTax([]), subtotal: 0, discount: 0 }}
         actions={{
-          next, supply: { kind: 'available' }, outstanding: null, preparedOrderId: null, openDownPaymentId: null, pending,
+          next, supply: { kind: 'available' }, outstanding: 'none', confirming: false, preparedOrderId: null, openDownPaymentId: null, pending,
           onCreateInvoice: none, onCreatePartialInvoice: none, onOrderParts: none, onConfirmAndOrder: none,
         }}
       />
@@ -81,6 +83,7 @@ const text = deSales.orders.quote
 describe('SalesQuoteActions (AUT-3370)', () => {
   beforeEach(() => {
     auth.role = 'SALES'
+    running.value = false
     step.mockReset()
     vi.mocked(fetchSalesQuotePdf).mockReset()
     step.mockResolvedValue({ recipient: 'kunde@example.com' })
@@ -92,6 +95,14 @@ describe('SalesQuoteActions (AUT-3370)', () => {
     for (const name of [text.pdf, text.convert]) expect(button(name)).toBeEnabled()
     openMenu()
     for (const name of [text.send, text.reject]) expect(entry(name)).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('WHEN a step runs THEN header and bar are locked together', () => {
+    running.value = true
+    renderActions(quote())
+    for (const name of [text.pdf, text.convert]) expect(button(name)).toBeDisabled()
+    openMenu()
+    for (const name of [text.send, text.reject]) expect(entry(name)).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('WHEN the record is an order THEN no quote action is shown', () => {

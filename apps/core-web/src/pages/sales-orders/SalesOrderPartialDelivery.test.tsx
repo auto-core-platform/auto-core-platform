@@ -13,6 +13,10 @@ import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { takeQueuedInvoiceDraftCreate } from '@/pages/sales/useInvoicePendingCreate'
 
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
+vi.mock('@/api/down-payments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/down-payments')>()),
+  useDownPayments: () => ({ data: [], isLoading: false, error: null }),
+}))
 vi.mock('@/api/sales-orders')
 // The line editor has its own tests; this spec is about the steps of the order, so only its totals stay.
 vi.mock('./SalesOrderLinesEditor', () => ({
@@ -24,7 +28,7 @@ vi.mock('./SalesOrderLinesEditor', () => ({
 vi.mock('@/api/inventory')
 vi.mock('@/api/counter-parts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/counter-parts')>()),
-  useCounterStatus: () => ({ data: undefined, isLoading: false, isError: false }),
+  useCounterStatus: () => ({ data: { lines: [], cancellations: [], everythingThere: false }, isLoading: false, isError: false }),
   useCounterDemand: () => ({ data: [], refetch: vi.fn() }),
 }))
 vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: { lines: [] }, isError: false, refetch: vi.fn() }) }))

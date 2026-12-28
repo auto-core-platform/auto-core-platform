@@ -22286,6 +22286,11 @@ export interface components {
              * @example 5000.00
              */
             received: string;
+            /**
+             * @description Settled money only, as in the open amount of the invoice; pending payments are left out.
+             * @example 5000.00
+             */
+            paid: string;
             /** @enum {string} */
             status: "OPEN" | "PAID" | "CANCELLED" | "DEDUCTED";
             deductedOnNumber: string | null;

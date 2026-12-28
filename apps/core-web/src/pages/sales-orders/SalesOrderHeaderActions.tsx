@@ -16,6 +16,7 @@ import {
   createSalesOrderRowActions,
 } from '@/features/actions/sales-order-row-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import type { SalesOrderMainAction } from './sales-order-main-action'
 import { salesOrderDisplayStatus } from './sales-quote'
 import { menuEntry, SalesOrderMoreMenu } from './SalesOrderMoreMenu'
@@ -32,7 +33,9 @@ export function SalesOrderStatusMenu({ order }: { order: SalesOrder }) {
   const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
   const advancing = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
   const cancel = useSalesOrderCancel(order)
-  const badge = <StatusBadge status={salesOrderDisplayStatus(order)} />
+  const displayStatus = salesOrderDisplayStatus(order)
+  const status = useStatusLabel(displayStatus)
+  const badge = <StatusBadge status={displayStatus} />
   const entries = [
     ...menuEntry(createSalesOrderAdvanceStatusAction(t), order, { onAdvanceStatus }, access, { disabled: advancing }),
     ...menuEntry(cancel.action, order, cancel.runContext, access, { danger: true }),
@@ -44,7 +47,7 @@ export function SalesOrderStatusMenu({ order }: { order: SalesOrder }) {
       ) : (
         <SalesOrderMoreMenu
           entries={entries}
-          label={t('orders.detail.changeStatus')}
+          label={t('orders.detail.changeStatus', { status })}
           align="start"
           triggerClassName="h-auto min-h-8 w-auto gap-1 px-1 pointer-coarse:min-h-11"
           trigger={

@@ -125,7 +125,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
   })
 }
 
-test('WHEN a line is reached with the keyboard THEN it does not hide behind the bar or the entry row', async ({ page }) => {
+test('WHEN a line is reached with the keyboard THEN it does not hide behind the bar or the entry row', async ({ page }, testInfo) => {
   await openOrder(page, orderOf(20))
   for (const index of [10, 15, 19]) {
     const field = page.locator(`#line-${index}-price`)
@@ -135,6 +135,7 @@ test('WHEN a line is reached with the keyboard THEN it does not hide behind the 
       expect(boxes.field.y + boxes.field.height).toBeLessThanOrEqual(boxes.entry.y + 1)
     }).toPass({ timeout: 10_000 })
   }
+  await shot(page, testInfo, 'sales-order-keyboard-line-1440')
 })
 
 // Customer, vehicle with its VIN and the payer's address need a second row.
@@ -143,11 +144,12 @@ for (const { name, stock, demand, top, action, extra } of [
   { name: 'with a notice', stock: { 'part-0': '0' }, demand: ['n0'], top: 350, action: deSales.counterParts.order, extra: { vehicle: null } },
   { name: 'with a VIN', stock: {}, demand: [], top: 320, action: detail.createInvoice, extra: {} },
 ]) {
-  test(`WHEN an order ${name} opens at 1440x900 THEN its first line starts at ${top}px at the latest`, async ({ page }) => {
+  test(`WHEN an order ${name} opens at 1440x900 THEN its first line starts at ${top}px at the latest`, async ({ page }, testInfo) => {
     await openOrder(page, orderOf(5, extra), { stock, demand })
     await expect(page.getByTestId('document-notices')).toHaveCount(name === 'with a notice' ? 1 : 0)
     await expect.poll(async () => (await page.locator('#line-0-description').boundingBox())?.y ?? 9999).toBeLessThanOrEqual(top)
     await expect(filled(page)).toHaveText([action])
+    await shot(page, testInfo, `sales-order-first-line-${top}-1440`)
   })
 }
 
@@ -214,7 +216,7 @@ test('WHEN a missing part is on the way THEN line and bar name the day, nothing 
   await shot(page, testInfo, 'sales-order-on-the-way-1440')
 })
 
-test('WHEN the supplier order was prepared but not sent THEN line and bar say so and the button leads to it', async ({ page }) => {
+test('WHEN the supplier order was prepared but not sent THEN line and bar say so and the button leads to it', async ({ page }, testInfo) => {
   await openOrder(page, orderOf(1), {
     stock: { 'part-0': '0' },
     counter: { n0: { state: 'PREPARED', onOrderQuantity: '2', missingQuantity: '2', preparedOrderId: 'po-draft' } },
@@ -223,6 +225,7 @@ test('WHEN the supplier order was prepared but not sent THEN line and bar say so
   await expect(reason(page)).toHaveText(detail.next.reason.notSent)
   await expect(filled(page)).toHaveText([detail.next.openSupplierOrder])
   await expect(filled(page)).toHaveAttribute('href', /\/po-draft$/)
+  await shot(page, testInfo, 'sales-order-supplier-order-prepared-1440')
 })
 
 test('WHEN three parts are missing THEN one line names the first and "+2" opens the others', async ({ page }, testInfo) => {
@@ -242,18 +245,20 @@ test('WHEN three parts are missing THEN one line names the first and "+2" opens 
   expect(problems).toEqual([])
 })
 
-const paidOn = (status: string) => ({
-  id: 'dp-1', invoiceId: 'inv-dp', number: 'RE-2026-0042', date: '2026-01-05', net: '100.00', tax: '20.00', gross: '120.00', status, deductedOnNumber: null,
+const downPayment = (status: string, paid: string) => ({
+  id: 'dp-1', invoiceId: 'inv-dp', number: 'RE-2026-0042', date: '2026-01-05', net: '100.00', tax: '20.00', gross: '120.00', received: paid, paid, status, deductedOnNumber: null,
 })
 
 test('WHEN a down payment is open THEN it is the main action, and once paid the bar shows what is left', async ({ page }, testInfo) => {
-  await openOrder(page, orderOf(3), { downPayments: [paidOn('OPEN')] })
+  await openOrder(page, orderOf(3), { downPayments: [downPayment('OPEN', '50.00')] })
   await expect(filled(page)).toHaveText([detail.next.openDownPayment])
   await expect(filled(page)).toHaveAttribute('href', /\/inv-dp$/)
   await expect(reason(page)).toHaveText(detail.next.reason.downPaymentOpen)
-  await expect(page.getByTestId('order-total-due')).toContainText('360,00')
+  await expect(page.getByTestId('order-total-down-payment')).toContainText('−€ 50,00')
+  await expect(page.getByTestId('order-total-down-payment-open')).toContainText('70,00')
+  await expect(page.getByTestId('order-total-due')).toContainText('310,00')
 
-  await page.route(AutoCorePage.apiRouteMatcher('/api/down-payments'), (route) => route.fulfill({ json: { items: [paidOn('PAID')] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/down-payments'), (route) => route.fulfill({ json: { items: [downPayment('PAID', '120.00')] } }))
   await page.reload()
   await expect(page.getByTestId('order-total-down-payment')).toContainText('−€ 120,00')
   await expect(page.getByTestId('order-total-due')).toContainText('240,00')
@@ -261,12 +266,34 @@ test('WHEN a down payment is open THEN it is the main action, and once paid the 
   await shot(page, testInfo, 'sales-order-down-payment-1440')
 })
 
-test('WHEN Ctrl+Enter is pressed in a line THEN the main action runs', async ({ page }) => {
+test('WHEN the parts status cannot be loaded THEN nothing is called missing and it can be loaded again', async ({ page }, testInfo) => {
+  await openOrder(page, orderOf(2), { stock: { 'part-0': '0' } })
+  await expect(page.getByTestId('sales-order-shortage')).toHaveCount(1)
+  let answers = 0
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/counter-parts/orders/${ORDER_ID}`), (route) => {
+    answers++
+    return route.fulfill({ status: 500, json: { message: 'down' } })
+  })
+  await page.reload()
+  const notice = page.getByTestId('sales-order-supply-unknown')
+  await expect(notice).toContainText(detail.next.reason.supplyUnknown, { timeout: 15_000 })
+  await expect(page.getByTestId('sales-order-shortage')).toHaveCount(0)
+  await expect(stateOf(page, 'n0')).toHaveText('–')
+  await expect(reason(page)).toHaveText(detail.next.reason.supplyUnknown)
+  await expect(filled(page)).toHaveCount(0)
+  await shot(page, testInfo, 'sales-order-supply-unknown-1440')
+  const before = answers
+  await notice.getByRole('button').click()
+  await expect.poll(() => answers).toBeGreaterThan(before)
+})
+
+test('WHEN Ctrl+Enter is pressed in a line THEN the main action runs', async ({ page }, testInfo) => {
   await openOrder(page, orderOf(2))
   await expect(filled(page)).toBeEnabled()
   await page.locator('#line-0-quantity').focus()
   await page.keyboard.press('ControlOrMeta+Enter')
   await expect(page.getByRole('alertdialog')).toContainText(detail.createInvoiceTitle)
+  await shot(page, testInfo, 'sales-order-ctrl-enter-1440')
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {

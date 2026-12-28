@@ -16,11 +16,20 @@ const mockNavigate = vi.fn()
 
 const partSupply = vi.hoisted(() => ({ lines: [] as unknown[] }))
 vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: { lines: partSupply.lines }, isError: false, refetch: vi.fn() }) }))
-const counter = vi.hoisted(() => ({ status: undefined as unknown }))
+const stock = vi.hoisted(() => ({ rows: undefined as unknown }))
+vi.mock('@/api/inventory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/inventory')>()),
+  useInventoryStockAtSite: () => ({ data: stock.rows, isLoading: false, isError: false }),
+}))
+const counter = vi.hoisted(() => ({ status: { lines: [], cancellations: [], everythingThere: false } as unknown, demand: vi.fn() }))
 vi.mock('@/api/counter-parts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/counter-parts')>()),
   useCounterStatus: () => ({ data: counter.status, isLoading: false, isError: false }),
-  useCounterDemand: () => ({ data: [], refetch: vi.fn() }),
+  useCounterDemand: () => ({ data: [], refetch: counter.demand }),
+}))
+vi.mock('@/api/down-payments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/down-payments')>()),
+  useDownPayments: () => ({ data: [], isLoading: false, error: null }),
 }))
 vi.mock('@/api/sales-orders')
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING', mayInvoice: true }))
@@ -674,7 +683,7 @@ describe('SalesOrderDetail part supply (AUT-3297)', () => {
     cleanup()
     auth.role = 'ADMIN'
     partSupply.lines = []
-    counter.status = undefined
+    counter.status = { lines: [], cancellations: [], everythingThere: false }
   })
 
   it.each([
@@ -700,6 +709,38 @@ describe('SalesOrderDetail part supply (AUT-3297)', () => {
     const card = within(screen.getByTestId('sales-order-counter-parts'))
     expect(card.getByTestId('line-supply')).toHaveTextContent('Bestellt bei Hella·PO-2026-0007·kein Termin')
     expect(screen.getAllByTestId('line-supply')).toHaveLength(1)
+  })
+})
+
+describe('SalesOrderDetail confirm and order (AUT-4741)', () => {
+  afterEach(() => {
+    cleanup()
+    stock.rows = undefined
+  })
+
+  it('WHEN a part is missing THEN one click confirms, locks the button and says when no supplier order could be prepared', async () => {
+    let confirmed = (_id: string) => {}
+    const mutateAsync = vi.fn(() => new Promise<string>((resolve) => (confirmed = resolve)))
+    asMock(salesOrdersApi.useAdvanceSalesOrderStatus).mockReturnValue({ mutateAsync, isPending: false })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    stock.rows = [{ catalog_item_id: 'part-1', quantity_available: 0, sales_holds: [] }]
+    counter.demand.mockResolvedValue({ data: [], isError: false })
+    const items = [{ ...baseOrder.items[0], catalog_item_id: 'part-1', catalog_item: { sku: 'OF-1' } }]
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, items }, isLoading: false })
+    renderDetail()
+
+    // The name of the status button carries the status.
+    expect(screen.getByRole('button', { name: 'Status: Entwurf, ändern' })).toBeInTheDocument()
+    const button = () => screen.getByRole('button', { name: deSales.counterParts.confirmAndOrder })
+    await act(async () => void fireEvent.click(button()))
+    expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'so-1', status: 'CONFIRMED' })
+    expect(button()).toBeDisabled()
+    expect(counter.demand).not.toHaveBeenCalled()
+
+    await act(async () => confirmed('so-1'))
+    expect(toast.error).toHaveBeenCalledWith(deSales.counterParts.notPrepared)
+    expect(button()).toBeEnabled()
   })
 })
 

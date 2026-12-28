@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -7,6 +8,8 @@ export interface DocumentNotice {
   /** Stable key. */
   id: string
   content: ReactNode
+  /** Only informs: no red frame while it stands first. */
+  neutral?: boolean
 }
 
 /**
@@ -20,8 +23,11 @@ export function DocumentNotices({ notices, className }: { notices: readonly Docu
   if (notices.length === 0) return null
   const [first, ...others] = notices
   return (
-    <div
-      className={cn('flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm', className)}
+    <Alert
+      variant={first.neutral ? 'default' : 'destructive'}
+      // Each notice says itself whether it is announced.
+      role={undefined}
+      className={cn('flex items-start gap-3 py-2 text-foreground', className)}
       data-testid="document-notices"
     >
       <div id={listId} className="min-w-0 flex-1 space-y-1.5">
@@ -43,6 +49,6 @@ export function DocumentNotices({ notices, className }: { notices: readonly Docu
           {open ? '–' : `+${others.length}`}
         </Button>
       ) : null}
-    </div>
+    </Alert>
   )
 }

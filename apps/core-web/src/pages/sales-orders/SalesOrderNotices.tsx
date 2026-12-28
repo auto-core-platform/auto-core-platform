@@ -5,6 +5,7 @@ import { useLegacyOpenItemOverdueFlag } from '@/api/useLegacyOpenItems'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { DocumentNotices, type DocumentNotice } from '@/components/document/DocumentNotices'
+import { Button } from '@/components/ui/button'
 import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { payerMissingFields } from '@/features/workshop/order-payer'
@@ -45,8 +46,21 @@ function MissingPart({ item, stock }: SalesOrderSupply['missing'][number]) {
   )
 }
 
+/** Stock or supplier orders could not be loaded: says so instead of calling parts missing. */
+function SupplyUnknown({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation(['sales', 'common'])
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-2" data-testid="sales-order-supply-unknown">
+      <span>{t('sales:orders.detail.next.reason.supplyUnknown')}</span>
+      <Button type="button" variant="outline" size="sm" className="max-md:min-h-11" data-action-exempt="ui-state" onClick={onRetry}>
+        {t('common:actions.retry')}
+      </Button>
+    </div>
+  )
+}
+
 /** What stands against the order, the most serious first; one line, the rest behind "+n" (AUT-4741). */
-export function SalesOrderNotices({ order, missing }: { order: SalesOrder; missing: SalesOrderSupply['missing'] }) {
+export function SalesOrderNotices({ order, supply: { missing, retry } }: { order: SalesOrder; supply: Pick<SalesOrderSupply, 'missing' | 'retry'> }) {
   const { customer, bill_to_customer: billTo } = order
   const access = useAccess()
   const overdue = useLegacyOpenItemOverdueFlag(customer.id, canSeeLegacyOverdueFlag(access))
@@ -62,6 +76,7 @@ export function SalesOrderNotices({ order, missing }: { order: SalesOrder; missi
     },
     { id: 'payer', applies: payerWarned, content: <SalesOrderBillToWarnings billTo={billTo} /> },
     ...missing.map((part) => ({ id: `missing-${part.item.id}`, applies: true, content: <MissingPart {...part} /> })),
+    { id: 'supply-unknown', applies: retry !== null, neutral: true, content: retry ? <SupplyUnknown onRetry={retry} /> : null },
     { id: 'supply-error', applies: Boolean(supplyFailed), content: <PartSupplyLoadError /> },
     { id: 'overdue', applies: Boolean(overdue.data?.has_overdue), content: <OverdueInvoicesHint customerId={customer.id} /> },
   ]

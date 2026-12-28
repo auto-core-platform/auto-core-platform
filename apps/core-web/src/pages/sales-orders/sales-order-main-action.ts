@@ -12,7 +12,23 @@ export type SalesOrderMainActionKind =
   | 'openInvoiceDraft'
   | 'recordPayment'
 
-export type SalesOrderMainActionReason = 'noItems' | 'partsMissing' | 'notSent' | 'onTheWay' | 'downPaymentOpen' | 'draftElsewhere' | 'paymentOpen' | 'settled'
+/**
+ * Open amount of the issued invoice. `none`: there is no such invoice; `unknown`: it is loading or the member may not see
+ * it; `failed`: it could not be loaded.
+ */
+export type Outstanding = number | 'none' | 'unknown' | 'failed'
+
+export type SalesOrderMainActionReason = 
+  | 'noItems'
+  | 'partsMissing'
+  | 'supplyUnknown'
+  | 'notSent'
+  | 'onTheWay'
+  | 'downPaymentOpen'
+  | 'draftElsewhere'
+  | 'amountUnknown'
+  | 'paymentOpen'
+  | 'settled'
 
 export interface SalesOrderMainAction {
   /** The only filled button of the page; none when there is nothing to do here. */
@@ -26,10 +42,11 @@ export interface SalesOrderMainAction {
 export interface SalesOrderSituation {
   status: SalesOrder['status']
   invoiceStatus: NonNullable<SalesOrder['invoice']>['status'] | null
-  /** Open amount of the issued invoice; null while it is unknown. */
-  outstanding: number | null
+  outstanding: Outstanding
   hasItems: boolean
-  /** A down payment was asked for and is not fully paid: the server refuses any invoice until then. */
+  /** Down payments or the demand of the site are still loading: the step is not decided yet, so it does not jump. */
+  loading: boolean
+  /** A down payment was asked for and is not fully paid: the draft is possible, but the server refuses to issue it until then. */
   downPaymentOpen: boolean
   supply: OrderSupply['kind']
   /** At least one part of the order is in stock: that much can be billed already. */
@@ -47,7 +64,9 @@ const action = (
 
 /** An issued invoice: only its payment is left. */
 function invoicedAction({ invoiceStatus, outstanding, may }: SalesOrderSituation): SalesOrderMainAction {
-  if (outstanding === null || invoiceStatus === 'CANCELLED') return action(null)
+  if (invoiceStatus === 'CANCELLED') return action(null)
+  if (outstanding === 'failed') return action(null, 'amountUnknown')
+  if (typeof outstanding !== 'number') return action(null)
   if (outstanding <= 0) return action(null, 'settled')
   return may.takePayment ? action('recordPayment') : action(null, 'paymentOpen')
 }
@@ -71,6 +90,7 @@ type OpenOrderStep = (situation: SalesOrderSituation, beside: SalesOrderMainActi
 
 const OPEN_ORDER_STEPS: Record<OrderSupply['kind'], OpenOrderStep> = {
   loading: () => action(null),
+  unknown: (_situation, beside) => action(null, 'supplyUnknown', beside),
   missing: missingAction,
   prepared: ({ may }, beside) => action(may.openSupplierOrder ? 'openSupplierOrder' : null, 'notSent', beside),
   ordered: (_situation, beside) => action(null, 'onTheWay', beside),
@@ -78,8 +98,9 @@ const OPEN_ORDER_STEPS: Record<OrderSupply['kind'], OpenOrderStep> = {
 }
 
 function openOrderAction(situation: SalesOrderSituation): SalesOrderMainAction {
-  const { hasItems, supply, anyInStock, downPaymentOpen, may } = situation
+  const { hasItems, loading, supply, anyInStock, downPaymentOpen, may } = situation
   if (!hasItems) return action(may.invoice ? 'createInvoice' : null, 'noItems')
+  if (loading) return action(null)
   const partial = anyInStock && may.invoice && !downPaymentOpen
   return OPEN_ORDER_STEPS[supply](situation, partial ? 'partialInvoice' : null)
 }
@@ -95,23 +116,31 @@ export function salesOrderMainAction(situation: SalesOrderSituation): SalesOrder
 }
 
 export interface AmountDue {
-  /** Down payments received. */
+  /** Down payments received, also the part of one that is not fully paid. */
   paid: number
-  /** Down payments asked for and not paid yet; they do not lower the amount to pay. */
+  /** What is still missing on down payments that were asked for; it does not lower the amount to pay. */
   requested: number
-  /** Still to pay; negative when more was paid than the order is worth. */
-  due: number
+  /** Still to pay; negative when more was paid than the order is worth, null while the invoice's open amount is not known. */
+  due: number | null
 }
 
 /** What the customer still has to pay; an issued invoice knows it better than the order. */
 export function salesOrderAmountDue(
   gross: number,
-  payments: ReadonlyArray<{ status: string; gross: number | string }>,
-  outstanding: number | null,
+  payments: ReadonlyArray<{ status: string; gross: number | string; paid: number | string }>,
+  outstanding: Outstanding,
 ): AmountDue {
-  const sum = (statuses: string[]) =>
-    payments.filter((payment) => statuses.includes(payment.status)).reduce((total, payment) => total + Number(payment.gross), 0)
   const round = (value: number) => Math.round(value * 100) / 100
-  const paid = round(sum(['PAID', 'DEDUCTED']))
-  return { paid, requested: round(sum(['OPEN'])), due: outstanding ?? round(gross - paid) }
+  let paid = 0
+  let requested = 0
+  for (const payment of payments) {
+    if (payment.status === 'CANCELLED') continue
+    // A settled down payment counts in full, also when a small rest was written off.
+    const received = Number(payment.status === 'OPEN' ? payment.paid : payment.gross)
+    paid += received
+    requested += Number(payment.gross) - received
+  }
+  paid = round(paid)
+  const due = outstanding === 'none' ? round(gross - paid) : outstanding
+  return { paid, requested: round(requested), due: typeof due === 'number' ? due : null }
 }

@@ -8,7 +8,7 @@ import { pageOverflow } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
-import { openStatusMenu } from './utils/sales-order-more-menu'
+import { openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
 
 const ORDER_ID = 'so-cancel'
 const NUMBER = 'SO-2026-33'
@@ -92,8 +92,8 @@ for (const { language, sales } of [
     const card = page.getByTestId('sales-order-cancelled-card')
     await expect(card).toContainText(REASON)
     await expect(page.getByText('Bremsscheibe')).toBeVisible()
-    for (const name of [sales.orders.detail.moreActions, sales.orders.detail.changeStatus]) {
-      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+    for (const name of [sales.orders.detail.moreActions, statusButtonName(sales)]) {
+      await expect(page.getByRole('button', { name })).toHaveCount(0)
     }
     for (const id of ['salesOrder.cancel', 'salesOrder.advanceStatus', 'salesOrder.createInvoice', 'salesOrder.releasePicks', 'salesOrder.delete']) {
       await expect(page.locator(`[data-action-id="${id}"]`)).toHaveCount(0)
@@ -150,7 +150,7 @@ test('WHEN Cmd+K runs "Stornieren" on the order THEN the dialog asks for the rea
   const cancels = await mockOrder(page)
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await expect(page.getByRole('button', { name: deSales.orders.detail.changeStatus, exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: statusButtonName() })).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option').and(page.locator(ACTION)).click()
 
@@ -211,8 +211,8 @@ test('WHEN the member is in accounting THEN the order offers no cancel action, a
 
   await expect(page.getByText(NUMBER).first()).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))
-  for (const name of [deSales.orders.detail.moreActions, deSales.orders.detail.changeStatus]) {
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  for (const name of [deSales.orders.detail.moreActions, statusButtonName()]) {
+    await expect(page.getByRole('button', { name })).toHaveCount(0)
   }
   await expect(page.locator(ACTION)).toHaveCount(0)
   await expect(dialogOf(page)).toHaveCount(0)

@@ -13,6 +13,7 @@ import {
 import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
+import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js';
 import {
   DOWN_PAYMENT_E_INVOICE_UNSUPPORTED,
   DOWN_PAYMENT_EXCEEDS_TOTAL,
@@ -185,7 +186,7 @@ export class DownPaymentsService {
           include: {
             payments: {
               where: { status: { in: DOWN_PAYMENT_MONEY_STATUSES } },
-              select: { amount: true },
+              select: { amount: true, status: true },
             },
           },
         },
@@ -216,6 +217,7 @@ export class DownPaymentsService {
           tax: margin ? '0.00' : row.invoice.total_tax.toFixed(2),
           gross: row.invoice.total_gross.toFixed(2),
           received: receivedMoney(row.invoice.payments).toFixed(2),
+          paid: computeInvoiceBalance(row.invoice).paid.toFixed(2),
           status: cancelled
             ? 'CANCELLED'
             : deducted

@@ -23,7 +23,8 @@ import { CounterActionButton } from '@/features/counter-parts/CounterActionButto
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatIsoDatePartsLocalized } from '@/lib/format/display'
 import { formatCurrency } from '@/lib/utils'
-import { salesOrderAmountDue, type SalesOrderMainAction, type SalesOrderMainActionKind } from './sales-order-main-action'
+import { salesOrderAmountDue, type Outstanding, type SalesOrderMainAction, type SalesOrderMainActionKind } from './sales-order-main-action'
+import { saveOfUnsavedOrder } from './sales-order-edit-flush'
 import type { OrderSupply } from './sales-order-line-state'
 import type { TaxSummary } from './sales-order-tax'
 import { useSalesQuoteRunContext } from './SalesQuoteActions'
@@ -42,13 +43,14 @@ export interface SalesOrderTotals {
 export interface SalesOrderBarActions {
   next: SalesOrderMainAction
   supply: OrderSupply
-  /** Open amount of the issued invoice; null while there is none. */
-  outstanding: number | null
+  outstanding: Outstanding
   preparedOrderId: string | null
   /** Invoice of the down payment that is still to be paid. */
   openDownPaymentId: string | null
   /** The lines are being saved or are not valid: nothing goes out from this state. */
   pending: boolean
+  /** The order is being confirmed and its supplier order prepared. */
+  confirming: boolean
   onCreateInvoice: (order: SalesOrder) => void
   onCreatePartialInvoice: (order: SalesOrder) => void
   onOrderParts: () => void
@@ -77,7 +79,7 @@ function InvoiceButton({ order, actions, describedBy }: ButtonProps) {
   )
 }
 
-function AdvanceButton({ order, main = false }: { order: SalesOrder; main?: boolean }) {
+function AdvanceButton({ order, actions, describedBy, main = false }: ButtonProps & { main?: boolean }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
@@ -92,6 +94,8 @@ function AdvanceButton({ order, main = false }: { order: SalesOrder; main?: bool
       runContext={{ onAdvanceStatus }}
       access={access}
       loading={advancing}
+      disabled={actions.pending}
+      aria-describedby={describedBy}
     />
   )
 }
@@ -140,8 +144,9 @@ function LinkButton({ to, label, describedBy }: { to: string; label: string; des
   )
 }
 
-function CounterButton({ createAction, actions, onRun }: Pick<ButtonProps, 'actions'> & Pick<ComponentProps<typeof CounterActionButton>, 'createAction' | 'onRun'>) {
-  return <CounterActionButton {...MAIN} createAction={createAction} enabled={!actions.pending} onRun={onRun} />
+function CounterButton({ actions, describedBy, ...props }: Pick<ButtonProps, 'actions' | 'describedBy'> & Pick<ComponentProps<typeof CounterActionButton>, 'createAction' | 'onRun'>) {
+  const { pending, confirming } = actions
+  return <CounterActionButton {...MAIN} {...props} enabled={!pending && !confirming} loading={confirming} aria-describedby={describedBy} />
 }
 
 /** Leads to the invoice that is to be paid. */
@@ -168,11 +173,18 @@ function PaymentLink({ order, describedBy }: ButtonProps) {
 /** The button of each main action; which one it is, `salesOrderMainAction` decides. */
 const MAIN_BUTTONS: Record<SalesOrderMainActionKind, ComponentType<ButtonProps>> = {
   convertQuote: ConvertButton,
-  advance: ({ order }) => <AdvanceButton order={order} main />,
-  confirmAndOrder: ({ actions }) => (
-    <CounterButton createAction={createCounterPartConfirmAndOrderAction} actions={actions} onRun={actions.onConfirmAndOrder} />
+  advance: (props) => <AdvanceButton {...props} main />,
+  confirmAndOrder: ({ actions, describedBy }) => (
+    <CounterButton
+      createAction={createCounterPartConfirmAndOrderAction}
+      actions={actions}
+      describedBy={describedBy}
+      onRun={actions.onConfirmAndOrder}
+    />
   ),
-  orderParts: ({ actions }) => <CounterButton createAction={createCounterPartOrderAction} actions={actions} onRun={actions.onOrderParts} />,
+  orderParts: ({ actions, describedBy }) => (
+    <CounterButton createAction={createCounterPartOrderAction} actions={actions} describedBy={describedBy} onRun={actions.onOrderParts} />
+  ),
   openSupplierOrder: SupplierOrderLink,
   openDownPayment: DownPaymentLink,
   createInvoice: InvoiceButton,
@@ -180,26 +192,55 @@ const MAIN_BUTTONS: Record<SalesOrderMainActionKind, ComponentType<ButtonProps>>
   recordPayment: PaymentLink,
 }
 
-/** Ctrl+Enter presses the main action from anywhere on the page, but not through an open dialog or menu. */
-function useMainActionShortcut() {
+const isOverlayOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]') !== null
+
+/** Notes save their own text with Ctrl+Enter; the one-line description of an order line has nothing to save that way. */
+const keepsShortcut = (target: EventTarget | null) =>
+  target instanceof HTMLTextAreaElement && !target.hasAttribute('data-main-action-shortcut')
+
+function pressMain(main: HTMLElement) {
+  main.focus()
+  main.click()
+}
+
+/**
+ * Ctrl+Enter presses the main action from anywhere on the page, but not through an open dialog or menu. While the button
+ * waits for unsaved lines it saves them first, and then presses the button if it is still the same step.
+ */
+function useMainActionShortcut(orderId: string, pending: boolean) {
   const ref = useRef<HTMLDivElement>(null)
+  /** Id of the step to press once the lines are saved. */
+  const waiting = useRef<string | null>(null)
+
   useEffect(() => {
+    const saveFirst = async (step: string | undefined) => {
+      const save = saveOfUnsavedOrder(orderId)
+      if (!save || !step || waiting.current) return
+      waiting.current = step
+      if (!(await save().catch(() => null))) waiting.current = null
+    }
     const press = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.repeat) return
-      // A text area saves its own text with it.
-      if (event.target instanceof HTMLTextAreaElement) return
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return
-      const main = ref.current?.querySelector<HTMLElement>('button:not([disabled]), a[href]')
+      if (keepsShortcut(event.target) || isOverlayOpen()) return
+      const main = ref.current?.querySelector<HTMLElement>('button, a[href]')
       if (!main) return
       event.preventDefault()
       event.stopPropagation()
-      main.focus()
-      main.click()
+      if (main.matches(':disabled')) void saveFirst(main.dataset.actionId)
+      else pressMain(main)
     }
     // Captured: a focused menu button would open on Enter first.
     window.addEventListener('keydown', press, true)
     return () => window.removeEventListener('keydown', press, true)
-  }, [])
+  }, [orderId])
+
+  useEffect(() => {
+    if (pending || !waiting.current) return
+    const main = ref.current?.querySelector<HTMLElement>('button:not([disabled])')
+    const isSameStep = main?.dataset.actionId === waiting.current
+    waiting.current = null
+    if (main && isSameStep && !isOverlayOpen()) pressMain(main)
+  }, [pending])
   return ref
 }
 
@@ -223,13 +264,13 @@ function useReason(order: SalesOrder, { next, supply }: SalesOrderBarActions): s
 }
 
 /** Down payments and what is left; nothing while neither differs from gross. */
-function useDue(order: SalesOrder, gross: number | null, outstanding: number | null) {
+function useDue(order: SalesOrder, gross: number | null, outstanding: Outstanding) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const { data: payments = [] } = useDownPayments({ salesOrderId: order.id }, can(access, 'invoice.read'))
   if (gross === null) return undefined
   const { paid, requested, due } = salesOrderAmountDue(gross, payments, outstanding)
-  if (paid === 0 && requested === 0 && outstanding === null) return undefined
+  if (due === null || (paid === 0 && requested === 0 && outstanding === 'none')) return undefined
   const lines: DocumentTotalLine[] = []
   if (paid > 0) lines.push({ id: 'paid', label: t('orders.totals.downPayment'), text: `−${formatCurrency(paid)}`, testId: 'order-total-down-payment' })
   if (requested > 0) {
@@ -246,13 +287,13 @@ function useDue(order: SalesOrder, gross: number | null, outstanding: number | n
 
 function MainArea({ order, actions, describedBy }: ButtonProps): ReactNode {
   const { next } = actions
-  const ref = useMainActionShortcut()
+  const ref = useMainActionShortcut(order.id, actions.pending)
   const MainButton = next.main && MAIN_BUTTONS[next.main]
   if (order.status === 'CANCELLED') return null
   return (
     <div className="flex min-h-10 flex-wrap items-center gap-2 md:justify-end">
       {next.beside === 'partialInvoice' ? <PartialInvoiceButton order={order} actions={actions} /> : null}
-      {next.beside === 'advance' ? <AdvanceButton order={order} /> : null}
+      {next.beside === 'advance' ? <AdvanceButton order={order} actions={actions} /> : null}
       <div ref={ref} className="contents" data-testid="sales-order-main-action">
         {MainButton ? <MainButton order={order} actions={actions} describedBy={describedBy} /> : null}
       </div>

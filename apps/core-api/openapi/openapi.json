@@ -68703,6 +68703,11 @@
             "example": "5000.00",
             "description": "Money on this down payment invoice, settled or still pending."
           },
+          "paid": {
+            "type": "string",
+            "example": "5000.00",
+            "description": "Settled money only, as in the open amount of the invoice; pending payments are left out."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -68726,6 +68731,7 @@
           "tax",
           "gross",
           "received",
+          "paid",
           "status",
           "deductedOnNumber"
         ]

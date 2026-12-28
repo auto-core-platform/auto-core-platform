@@ -462,7 +462,7 @@
       "partiesClose": "Schließen",
       "asideAria": "Teile, Zahlung, Notizen und Aufgaben",
       "lineMenu": "{{label}}: weitere Aktionen",
-      "changeStatus": "Status ändern",
+      "changeStatus": "Status: {{status}}, ändern",
       "lineState": {
         "missing_one": "{{quantity}} fehlt",
         "missing_other": "{{quantity}} fehlen",
@@ -482,6 +482,8 @@
         "reason": {
           "noItems": "Erst Positionen erfassen",
           "partsMissing": "Es fehlen Teile",
+          "supplyUnknown": "Teilestand nicht geladen",
+          "amountUnknown": "Offener Betrag nicht geladen",
           "notSent": "Bestellung ist noch nicht abgeschickt",
           "onTheWay": "Teile sind bestellt, kein Termin",
           "arrives": "Teile kommen {{date}}",
@@ -787,7 +789,8 @@
     "requestCancellation": "Storno anfragen",
     "notReadyQuantity": "Noch nicht bereit: {{quantity}}",
     "showCosts": "Einkaufspreise anzeigen",
-    "confirmAndOrder": "Bestätigen und bestellen"
+    "confirmAndOrder": "Bestätigen und bestellen",
+    "notPrepared": "Auftrag bestätigt. Bestellung konnte nicht vorbereitet werden."
   },
   "taxCase": {
     "title": "Steuerfall",

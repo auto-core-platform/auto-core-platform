@@ -10,9 +10,9 @@ import { deSales } from '@/test/de-sales'
 import { SalesOrderNotices } from './SalesOrderNotices'
 import { useSalesOrderSupply } from './useSalesOrderSupply'
 
-const mocks = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH', counter: undefined as unknown }))
+const mocks = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH', counter: undefined as unknown, failed: false, retry: vi.fn() }))
 vi.mock('@/api/inventory')
-vi.mock('@/api/counter-parts', () => ({ useCounterStatus: () => ({ data: mocks.counter, isLoading: false }) }))
+vi.mock('@/api/counter-parts', () => ({ useCounterStatus: () => ({ data: mocks.counter, isError: mocks.failed, refetch: mocks.retry }) }))
 vi.mock('@/api/useLegacyOpenItems', () => ({ useLegacyOpenItemOverdueFlag: () => ({ data: undefined }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role) }))
 
@@ -42,7 +42,12 @@ const answer = (data: StockRow[]) =>
   stockHook().mockReturnValue({ data } as ReturnType<typeof inventoryApi.useInventoryStockAtSite>)
 
 function Page({ value }: { value: SalesOrder }) {
-  return <SalesOrderNotices order={value} missing={useSalesOrderSupply(value).missing} />
+  const supply = useSalesOrderSupply(value)
+  return (
+    <div data-supply={supply.supply.kind} data-testid="page">
+      <SalesOrderNotices order={value} supply={supply} />
+    </div>
+  )
 }
 const show = (value: SalesOrder) =>
   render(
@@ -55,7 +60,9 @@ const shortages = () => screen.queryAllByTestId('sales-order-shortage')
 describe('SalesOrderNotices: missing parts (AUT-3359, AUT-4741)', () => {
   beforeEach(() => {
     mocks.role = 'ADMIN'
-    mocks.counter = undefined
+    mocks.counter = { lines: [] }
+    mocks.failed = false
+    mocks.retry.mockReset()
     stockHook().mockReset()
     answer([{ catalog_item_id: 'part-1', quantity_available: 22 }])
   })
@@ -93,8 +100,8 @@ describe('SalesOrderNotices: missing parts (AUT-3359, AUT-4741)', () => {
 
   it('shows nothing when the stock covers the order', () => {
     answer([{ catalog_item_id: 'part-1', quantity_available: 100 }])
-    const { container } = show(order())
-    expect(container).toBeEmptyDOMElement()
+    show(order())
+    expect(screen.getByTestId('page')).toBeEmptyDOMElement()
   })
 
   it('shows nothing when a supplier order brings the rest', () => {
@@ -102,6 +109,32 @@ describe('SalesOrderNotices: missing parts (AUT-3359, AUT-4741)', () => {
     mocks.counter = { lines } as unknown as CounterOrderStatus
     show(order())
     expect(shortages()).toEqual([])
+  })
+
+  it('says nothing about missing parts while the supplier orders are loading', () => {
+    mocks.counter = undefined
+    show(order())
+    expect(screen.getByTestId('page')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('page')).toHaveAttribute('data-supply', 'loading')
+  })
+
+  it('says that the parts status is not loaded instead of "missing", and loads it again', () => {
+    mocks.counter = undefined
+    mocks.failed = true
+    show(order())
+    expect(shortages()).toEqual([])
+    expect(screen.getByTestId('page')).toHaveAttribute('data-supply', 'unknown')
+    expect(screen.getByRole('status')).toHaveTextContent(deSales.orders.detail.next.reason.supplyUnknown)
+    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.retry }))
+    expect(mocks.retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not mention a failed parts status when everything is set aside', () => {
+    mocks.counter = undefined
+    mocks.failed = true
+    show(order({ items: [{ ...line('a', '2'), picked_quantity: '2' }] }))
+    expect(screen.getByTestId('page')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('page')).toHaveAttribute('data-supply', 'available')
   })
 
   it.each(['INVOICED', 'CANCELLED'])('%s: shows no warning, nothing is left to supply', (status) => {
@@ -121,7 +154,9 @@ describe('SalesOrderNotices: missing parts (AUT-3359, AUT-4741)', () => {
 describe('SalesOrderNotices: one line (AUT-4741)', () => {
   beforeEach(() => {
     mocks.role = 'ADMIN'
-    mocks.counter = undefined
+    mocks.counter = { lines: [] }
+    mocks.failed = false
+    mocks.retry.mockReset()
     answer([{ catalog_item_id: 'part-1', quantity_available: 0 }])
   })
   afterEach(cleanup)

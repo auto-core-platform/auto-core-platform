@@ -1,10 +1,11 @@
 import type { CounterOrderStatus } from '@/api/counter-parts'
+import { roundQuantity } from './sales-order-stock'
 
 type CounterLine = CounterOrderStatus['lines'][number]
 
 /** The one statement about the part of an order line (AUT-4741). */
 export type LineState =
-  | { kind: 'none' | 'collected' | 'ready' | 'prepared' | 'waiting' }
+  | { kind: 'none' | 'unknown' | 'collected' | 'ready' | 'prepared' | 'waiting' }
   | { kind: 'missing'; missing: number }
   | { kind: 'ordered'; expected: string | null; late: boolean }
   | { kind: 'partly'; picked: number }
@@ -19,6 +20,8 @@ export interface LineStateInput {
   /** What a supplier still brings for the part, prepared orders included. */
   onOrder: number
   counter?: Pick<CounterLine, 'state'>
+  /** False while stock or supplier orders are loading or could not be loaded: nothing may be called missing then. */
+  known: boolean
   /** Supplier orders on the way for this line. */
   orders?: ReadonlyArray<{ expectedDate: string | null; overdue: boolean }>
 }
@@ -42,21 +45,24 @@ function supplierState({ counter, orders = [] }: LineStateInput): LineState | nu
  * "ordered" only once the supplier order has gone out.
  */
 export function lineState(input: LineStateInput): LineState {
-  const { hasPart, quantity, picked, short, onOrder, counter } = input
+  const { hasPart, quantity, picked, short, onOrder, counter, known } = input
+  const rest = roundQuantity(quantity - picked)
   if (!hasPart && picked <= 0) return { kind: 'none' }
   if (counter?.state === 'COLLECTED') return { kind: 'collected' }
-  if (quantity > 0 && picked >= quantity) return { kind: 'ready' }
-  const missing = Math.min(Math.max(short - onOrder, 0), quantity - picked)
+  if (quantity > 0 && rest <= 0) return { kind: 'ready' }
+  if (!known) return { kind: 'unknown' }
+  const missing = Math.min(roundQuantity(short - onOrder), rest)
   if (missing > 0) return { kind: 'missing', missing }
   return supplierState(input) ?? (picked > 0 ? { kind: 'partly', picked } : { kind: 'waiting' })
 }
 
 export type OrderSupply =
-  | { kind: 'loading' | 'missing' | 'prepared' | 'available' }
+  | { kind: 'loading' | 'unknown' | 'missing' | 'prepared' | 'available' }
   | { kind: 'ordered'; expected: string | null; late: boolean }
 
 /** The order as a whole: what stands furthest from the counter decides. */
 export function orderSupply(states: readonly LineState[]): OrderSupply {
+  if (states.some((state) => state.kind === 'unknown')) return { kind: 'unknown' }
   if (states.some((state) => state.kind === 'missing')) return { kind: 'missing' }
   if (states.some((state) => state.kind === 'prepared')) return { kind: 'prepared' }
   const ordered = states.filter((state) => state.kind === 'ordered')

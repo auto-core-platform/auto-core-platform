@@ -27,8 +27,12 @@ vi.mock('@/api/part-cancellations', async (importOriginal) => ({
 }))
 vi.mock('@/api/counter-parts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/counter-parts')>()),
-  useCounterStatus: () => ({ data: undefined, isLoading: false, isError: false }),
+  useCounterStatus: () => ({ data: { lines: [], cancellations: [], everythingThere: false }, isLoading: false, isError: false }),
   useCounterDemand: () => ({ data: [], refetch: vi.fn() }),
+}))
+vi.mock('@/api/down-payments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/down-payments')>()),
+  useDownPayments: () => ({ data: [], isLoading: false, error: null }),
 }))
 vi.mock('@/api/sales-orders')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))

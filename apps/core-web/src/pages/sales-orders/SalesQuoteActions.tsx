@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
-import { fetchSalesQuotePdf, useSalesQuoteStep } from '@/api/sales-quotes'
+import { fetchSalesQuotePdf, useIsSalesQuoteStepRunning, useSalesQuoteStep } from '@/api/sales-quotes'
 import type { SalesOrder } from '@/api/types'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -20,7 +20,9 @@ import { flushOrderEdits } from './sales-order-edit-flush'
 
 export function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: boolean } {
   const { t, i18n } = useTranslation('sales')
-  const { mutateAsync, isPending } = useSalesQuoteStep()
+  const { mutateAsync } = useSalesQuoteStep()
+  // Header and bar each have their own run context; a step in one locks both.
+  const pending = useIsSalesQuoteStepRunning()
 
   return useMemo(() => {
     const language = i18n.language?.startsWith('en') ? ('en' as const) : ('de' as const)
@@ -34,7 +36,7 @@ export function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: 
       }
     }
     return {
-      pending: isPending,
+      pending,
       onPdf: (order) =>
         void attempt(order, async () => {
           triggerBlobDownload(await fetchSalesQuotePdf(order.id, language), `${order.order_number}.pdf`)
@@ -58,7 +60,7 @@ export function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: 
           toast.success(t('orders.quote.rejected'))
         }),
     }
-  }, [t, i18n.language, mutateAsync, isPending])
+  }, [t, i18n.language, mutateAsync, pending])
 }
 
 /** Why the quote cannot be mailed, if it cannot. */

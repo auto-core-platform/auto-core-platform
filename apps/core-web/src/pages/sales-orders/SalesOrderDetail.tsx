@@ -33,8 +33,7 @@ import {
   SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
 } from './sales-order-detail-sections'
-import { flushOrderEdits } from './sales-order-edit-flush'
-import { salesOrderMainAction } from './sales-order-main-action'
+import { salesOrderMainAction, type Outstanding, type SalesOrderMainAction } from './sales-order-main-action'
 import { SalesOrderSupplyContext } from './sales-order-supply-context'
 import { salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderHeaderActions, SalesOrderStatusMenu } from './SalesOrderHeaderActions'
@@ -97,30 +96,31 @@ function SalesOrderItemsWithPicking({ order, onBlockedChange, saveSlot, renderTo
   )
 }
 
-/** Open amount of the issued invoice; null while there is none or it is not known. */
-function useOutstanding(order: SalesOrder): number | null {
+function useOutstanding(order: SalesOrder): Outstanding {
   const access = useAccess()
   const { invoice } = order
   const issued = invoice && isInvoiceCreditEligible(invoice)
-  const { data } = useInvoice(issued && can(access, 'invoice.read') ? invoice.id : '')
-  return data && hasInvoiceBalance(data) ? Number(data.outstanding_amount) : null
+  const { data, isError } = useInvoice(issued && can(access, 'invoice.read') ? invoice.id : '')
+  if (!issued) return 'none'
+  if (data) return hasInvoiceBalance(data) ? Number(data.outstanding_amount) : 'unknown'
+  return isError ? 'failed' : 'unknown'
 }
 
 /** The down payment that has to be paid or cancelled before the order can be billed. */
-function useOpenDownPaymentId(orderId: string): string | null {
+function useOpenDownPayment(orderId: string): { invoiceId: string | null; loading: boolean } {
   const access = useAccess()
-  const { data = [] } = useDownPayments({ salesOrderId: orderId }, can(access, 'invoice.read'))
-  return data.find((payment) => payment.status === 'OPEN')?.invoiceId ?? null
+  const { data = [], isLoading } = useDownPayments({ salesOrderId: orderId }, can(access, 'invoice.read'))
+  return { invoiceId: data.find((payment) => payment.status === 'OPEN')?.invoiceId ?? null, loading: isLoading }
 }
 
 /** The one main action of the page, from the state of the order, its parts and its invoice (AUT-4741). */
 function useMainAction(
   order: SalesOrder,
-  { supply, ordering, outstanding, openDownPaymentId }: {
+  { supply, ordering, outstanding, openDownPayment }: {
     supply: SalesOrderSupply
     ordering: CounterOrdering
-    outstanding: number | null
-    openDownPaymentId: string | null
+    outstanding: Outstanding
+    openDownPayment: { invoiceId: string | null; loading: boolean }
   },
 ) {
   const access = useAccess()
@@ -129,7 +129,8 @@ function useMainAction(
     invoiceStatus: order.invoice?.status ?? null,
     outstanding,
     hasItems: order.items.length > 0,
-    downPaymentOpen: openDownPaymentId !== null,
+    loading: openDownPayment.loading || ordering.loading,
+    downPaymentOpen: openDownPayment.invoiceId !== null,
     supply: supply.supply.kind,
     anyInStock: supply.anyInStock,
     orderable: ordering.lines.length > 0,
@@ -143,14 +144,24 @@ function useMainAction(
   })
 }
 
-/** Confirms the draft with its pending edits first: only a confirmed order has parts to buy. */
+/** The button keeps its place until the supplier order opens, although the order is confirmed before that. */
+const CONFIRMING: SalesOrderMainAction = { main: 'confirmAndOrder', beside: null, reason: null }
+
+/** Confirms the draft first: only a confirmed order has parts to buy. */
 function useConfirmAndOrder(order: SalesOrder, ordering: CounterOrdering) {
   const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
-  return async () => {
-    if (!(await flushOrderEdits(order.id))) return
-    await onAdvanceStatus(order.id, 'CONFIRMED')
-    await ordering.openWithFreshDemand()
+  const [running, setRunning] = useState(false)
+  const during = async (work: () => Promise<void>) => {
+    setRunning(true)
+    try {
+      await work()
+    } finally {
+      setRunning(false)
+    }
   }
+  // The preparation also runs on its own, after the credit limit dialog.
+  const prepare = () => during(ordering.openWithFreshDemand)
+  return { running, run: () => void during(() => onAdvanceStatus(order.id, 'CONFIRMED', prepare)) }
 }
 
 function SalesOrderHeader({ order, actions }: { order: SalesOrder; actions: ReactNode }) {
@@ -219,9 +230,10 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const supply = useSalesOrderSupply(order)
   const ordering = useCounterOrdering(order.id, !isQuote)
   const outstanding = useOutstanding(order)
-  const openDownPaymentId = useOpenDownPaymentId(order.id)
-  const next = useMainAction(order, { supply, ordering, outstanding, openDownPaymentId })
+  const openDownPayment = useOpenDownPayment(order.id)
+  const nextStep = useMainAction(order, { supply, ordering, outstanding, openDownPayment })
   const confirmAndOrder = useConfirmAndOrder(order, ordering)
+  const next = confirmAndOrder.running ? CONFIRMING : nextStep
 
   const renderTotals = (totals: SalesOrderTotals) =>
     totalsSlot
@@ -234,12 +246,13 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
               supply: supply.supply,
               outstanding,
               preparedOrderId: supply.preparedOrderId,
-              openDownPaymentId,
+              openDownPaymentId: openDownPayment.invoiceId,
               pending,
+              confirming: confirmAndOrder.running,
               onCreateInvoice: createInvoiceAfterSave,
               onCreatePartialInvoice: createPartialInvoiceAfterSave,
               onOrderParts: ordering.openDialog,
-              onConfirmAndOrder: () => void confirmAndOrder(),
+              onConfirmAndOrder: confirmAndOrder.run,
             }}
           />,
           totalsSlot,
@@ -274,7 +287,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           />
         }
         facts={<SalesOrderParties order={order} />}
-        notices={<SalesOrderNotices order={order} missing={supply.missing} />}
+        notices={<SalesOrderNotices order={order} supply={supply} />}
         asideLabel={t('orders.detail.asideAria')}
         aside={
           <SalesOrderAside

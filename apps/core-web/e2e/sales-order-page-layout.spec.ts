@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder, createMockVehicle } from './utils/mock-factories'
 import { mockPartPrices } from './utils/mock-part-prices'
 import { expectNoPageScroll } from './utils/phone-layout'
-import { openOrderMenu, openStatusMenu } from './utils/sales-order-more-menu'
+import { openOrderMenu, openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
@@ -174,7 +174,7 @@ test('WHEN "⋯" and the status open with the keyboard THEN every other step is 
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(more).toBeFocused()
   // The same for the two others that ask first; the status holds what changes the status.
-  const status = page.getByRole('button', { name: detail.changeStatus, exact: true })
+  const status = page.getByRole('button', { name: statusButtonName() })
   await status.focus()
   await page.keyboard.press('Enter')
   await expect(entries).toHaveText([detail.advance.confirm, detail.cancel.action])

@@ -47,6 +47,7 @@ export function LinePartFacts({ sku, stock, testId }: { sku?: string; stock?: Pa
 /** Grey rests, blue runs, yellow needs a step soon, red blocks, green is done; always with its text. */
 const TONE: Record<LineState['kind'], string> = {
   none: 'text-muted-foreground',
+  unknown: 'text-muted-foreground',
   waiting: 'text-muted-foreground',
   partly: 'text-muted-foreground',
   prepared: 'text-warning',
@@ -61,6 +62,7 @@ function useStateText(state: LineState, quantity: number): string {
   const format = (value: number) => formatQuantityLocalized(value, i18n.language)
   switch (state.kind) {
     case 'none':
+    case 'unknown':
       return '–'
     case 'missing':
       return t('orders.detail.lineState.missing', { count: state.missing, quantity: format(state.missing) })

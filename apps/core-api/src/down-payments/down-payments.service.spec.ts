@@ -214,3 +214,55 @@ describe('DownPaymentsService.create rounding (AUT-4724)', () => {
     expect(data.total_gross.toFixed(2)).toBe('500.00');
   });
 });
+
+describe('DownPaymentsService.list (AUT-4741)', () => {
+  it('counts only settled money as paid, like the open amount of the invoice', async () => {
+    const payment = (status: string, amount: string) => ({
+      status,
+      amount: new Prisma.Decimal(amount),
+    });
+    const service = new DownPaymentsService(
+      {
+        invoiceDownPayment: {
+          findMany: async () => [
+            {
+              id: 'dp-1',
+              invoice_id: 'inv-1',
+              settled_invoice: null,
+              invoice: {
+                invoice_number: 'RE-1',
+                date: at('2027-03-01'),
+                total_net: new Prisma.Decimal('416.67'),
+                total_tax: new Prisma.Decimal('83.33'),
+                total_gross: new Prisma.Decimal('500'),
+                fully_credited_at: null,
+                status: 'PARTIALLY_PAID',
+                tax_mode: 'STANDARD',
+                payments: [
+                  payment('SETTLED', '150'),
+                  payment('SETTLED_EXTERNAL', '50'),
+                  payment('PENDING', '100'),
+                  payment('UNKNOWN', '20'),
+                ],
+              },
+            },
+          ],
+        },
+      } as never,
+      { getTenantId: async () => 'tenant-1' } as never,
+      { listAuthorizedSiteIds: async () => ['site-1'] } as never,
+      {} as never,
+      {} as never,
+    );
+
+    const { items } = await service.list({ salesOrderId: 'so-1' });
+
+    expect(items).toEqual([
+      expect.objectContaining({
+        status: 'OPEN',
+        received: '320.00',
+        paid: '200.00',
+      }),
+    ]);
+  });
+});

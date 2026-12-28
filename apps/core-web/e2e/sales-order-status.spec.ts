@@ -7,7 +7,7 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { mockSalesOrderSurroundings } from './utils/mock-sales-order-surroundings'
-import { openStatusMenu } from './utils/sales-order-more-menu'
+import { openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
 
 test.beforeEach(({ page }) => mockSalesOrderSurroundings(page))
 
@@ -110,7 +110,7 @@ test('WHEN Cmd+K opens on a confirmed order THEN "In Arbeit setzen" runs from th
   const patches = await mockOrder(page, 'CONFIRMED')
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await expect(page.getByRole('button', { name: deSales.orders.detail.changeStatus, exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: statusButtonName() })).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.advanceStatus"]')).click()
 
@@ -126,8 +126,8 @@ test('WHEN the member is in accounting THEN the loaded order offers no status ac
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
   await expect(page.getByText('SO-2026-21').first()).toBeVisible()
-  for (const name of [deSales.orders.detail.moreActions, deSales.orders.detail.changeStatus]) {
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  for (const name of [deSales.orders.detail.moreActions, statusButtonName()]) {
+    await expect(page.getByRole('button', { name })).toHaveCount(0)
   }
   await expect(page.locator('[data-action-id="salesOrder.advanceStatus"]')).toHaveCount(0)
   await testInfo.attach('sales-order-status-no-action-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

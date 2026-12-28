@@ -11,9 +11,11 @@ export interface SalesOrderSupplyLines {
   counter: ReadonlyMap<string, CounterLine>
   /** What suppliers still bring, by article. */
   onOrder: ReadonlyMap<string, number>
+  /** False while stock or supplier orders are not loaded. */
+  known: boolean
 }
 
-export const NO_SUPPLY: SalesOrderSupplyLines = { counter: new Map(), onOrder: new Map() }
+export const NO_SUPPLY: SalesOrderSupplyLines = { counter: new Map(), onOrder: new Map(), known: true }
 
 /** Supplier orders of the order on screen; the rows add their own quantity and stock. */
 export const SalesOrderSupplyContext = createContext<SalesOrderSupplyLines>(NO_SUPPLY)
@@ -39,6 +41,7 @@ export function stateOfLine(
     short: stock ? missingQuantity(stock) : 0,
     onOrder: supply.onOrder.get(line.catalogItemId ?? '') ?? 0,
     counter: supply.counter.get(line.id ?? ''),
+    known: supply.known,
     orders: deliveries?.lines.get(line.id ?? '')?.orders,
   })
 }
