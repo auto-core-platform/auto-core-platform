@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import PickerlDueList from "./PickerlDueList";
@@ -597,5 +598,35 @@ describe("PickerlDueList", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: deVehicles.pickerlDue.title })).toBeInTheDocument();
     expect(screen.queryByText(deVehicles.pickerlDue.description)).not.toBeInTheDocument();
+  });
+
+  it("names customer, number, plate and deadline in the contact dialog (AUT-3693)", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: {
+        data: [
+          {
+            id: "v1",
+            plate: "W-CALL",
+            make: "Example",
+            model: "Car",
+            customer: { type: "PRIVATE", first_name: "Anna", last_name: "Alpin", phone: "+43 1 234" },
+            phone_consent_allowed: false,
+            pickerl_due: { status: "OVERDUE", due_month: "2026-01", latest_valid_until: "2026-05-31", warnings: [] },
+          },
+        ],
+        meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+    renderList();
+    fireEvent.click((await screen.findAllByRole("button", { name: deVehicles.pickerlDue.recordContact }))[0]);
+    const summary = within(await screen.findByTestId("due-case-summary"));
+    expect(summary.getByText("Anna Alpin")).toBeInTheDocument();
+    expect(summary.getByText("+43 1 234")).toBeInTheDocument();
+    expect(summary.queryByRole("link")).not.toBeInTheDocument();
+    expect(summary.getByText(deVehicles.pickerlDue.noConsentBadge)).toBeInTheDocument();
+    expect(summary.getByText("W-CALL · Example Car")).toBeInTheDocument();
+    expect(summary.getByText("31.05.2026")).toBeInTheDocument();
+    expect(summary.queryByText(deVehicles.dueCase.contactPerson)).not.toBeInTheDocument();
   });
 });

@@ -7445,6 +7445,15 @@
             }
           },
           {
+            "name": "onlyInactive",
+            "required": false,
+            "in": "query",
+            "description": "Offset mode only. Deactivated suppliers among the includeInactive=true matches.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -7981,13 +7990,14 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/VendorBankChangeResponseDto"
+                    "$ref": "#/components/schemas/VendorHistoryEntryResponseDto"
                   }
                 }
               }
             }
           }
         },
+        "summary": "Creation and master data changes of one supplier (AUT-3726)",
         "tags": [
           "Vendor"
         ]
@@ -34614,7 +34624,8 @@
               "enum": [
                 "customer",
                 "stock",
-                "all"
+                "all",
+                "decommissioned"
               ]
             }
           },
@@ -35066,6 +35077,143 @@
         },
         "tags": [
           "Vehicle"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleLifecycleController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "409": {
+            "description": "Something hangs on the vehicle"
+          }
+        },
+        "summary": "Delete a vehicle without documents",
+        "tags": [
+          "VehicleLifecycle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/decommission": {
+      "post": {
+        "operationId": "VehicleLifecycleController_decommission",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecommissionVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLifecycleStateDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decommissioned"
+          },
+          "422": {
+            "description": "Dealer stock vehicle"
+          }
+        },
+        "summary": "Retire a customer vehicle with a reason",
+        "tags": [
+          "VehicleLifecycle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/reactivate": {
+      "post": {
+        "operationId": "VehicleLifecycleController_reactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLifecycleStateDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not decommissioned"
+          }
+        },
+        "summary": "Bring a retired vehicle back",
+        "tags": [
+          "VehicleLifecycle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/deletion-check": {
+      "get": {
+        "operationId": "VehicleLifecycleController_deletionCheck",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDeletionCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What blocks deleting the vehicle",
+        "tags": [
+          "VehicleLifecycle"
         ]
       }
     },
@@ -64084,6 +64232,51 @@
           "meta"
         ]
       },
+      "VendorHistoryChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "iban",
+              "bic",
+              "accountNumber",
+              "ownCustomerNumber",
+              "paymentTermDays",
+              "skontoDays",
+              "skontoPercent",
+              "defaultCostType",
+              "isActive",
+              "address",
+              "vatId",
+              "name",
+              "email",
+              "phone",
+              "contacts"
+            ]
+          },
+          "hasValues": {
+            "type": "boolean",
+            "description": "False: only the changed field is logged"
+          },
+          "oldValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "IBAN and BIC masked"
+          },
+          "newValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "IBAN and BIC masked"
+          }
+        },
+        "required": [
+          "field",
+          "hasValues",
+          "oldValue",
+          "newValue"
+        ]
+      },
       "VendorBankConfirmationResponseDto": {
         "type": "object",
         "properties": {
@@ -64100,25 +64293,19 @@
           "confirmedOn"
         ]
       },
-      "VendorBankChangeResponseDto": {
+      "VendorHistoryEntryResponseDto": {
         "type": "object",
         "properties": {
-          "field": {
+          "action": {
             "type": "string",
             "enum": [
-              "iban",
-              "bic"
+              "CREATE",
+              "UPDATE"
             ]
           },
-          "oldValue": {
+          "actorName": {
             "type": "string",
-            "nullable": true,
-            "description": "Masked value"
-          },
-          "newValue": {
-            "type": "string",
-            "nullable": true,
-            "description": "Masked value"
+            "nullable": true
           },
           "actorEmail": {
             "type": "string",
@@ -64127,6 +64314,12 @@
           "occurredAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorHistoryChangeResponseDto"
+            }
           },
           "confirmation": {
             "nullable": true,
@@ -64139,11 +64332,11 @@
           }
         },
         "required": [
-          "field",
-          "oldValue",
-          "newValue",
+          "action",
+          "actorName",
           "actorEmail",
           "occurredAt",
+          "changes",
           "confirmation"
         ]
       },
@@ -65238,6 +65431,21 @@
           "pickerl_annual": {
             "type": "boolean",
             "description": "Pickerl due every year (AUT-3664)."
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
           },
           "emission_class": {
             "type": "string",
@@ -80781,6 +80989,21 @@
             "type": "boolean",
             "description": "Pickerl due every year (AUT-3664)."
           },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
+          },
           "emission_class": {
             "type": "string",
             "nullable": true
@@ -81129,6 +81352,21 @@
             "type": "boolean",
             "description": "Pickerl due every year (AUT-3664)."
           },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
+          },
           "emission_class": {
             "type": "string",
             "nullable": true
@@ -81443,6 +81681,21 @@
           "pickerl_annual": {
             "type": "boolean",
             "description": "Pickerl due every year (AUT-3664)."
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
           },
           "emission_class": {
             "type": "string",
@@ -82222,6 +82475,23 @@
               "INVOICED",
               "CANCELLED"
             ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REPAIR",
+              "STOCK_PREP"
+            ],
+            "description": "STOCK_PREP: internal preparation of an own car (AUT-3741)."
+          },
+          "reportedIssue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Concern reported at intake (AUT-3741)."
+          },
+          "isWarranty": {
+            "type": "boolean",
+            "description": "A task or line is paid by the warranty (AUT-3741)."
           },
           "customer": {
             "nullable": true,
@@ -104268,6 +104538,68 @@
           }
         }
       },
+      "DecommissionVehicleDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "VehicleLifecycleStateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "decommissioned_at",
+          "decommission_reason"
+        ]
+      },
+      "VehicleDeletionCheckDto": {
+        "type": "object",
+        "properties": {
+          "blocker": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_DELETE_HAS_DOCUMENTS",
+              "VEHICLE_DELETE_HAS_ORDERS",
+              "VEHICLE_DELETE_HAS_TYRES",
+              "VEHICLE_DELETE_HAS_HISTORY"
+            ],
+            "nullable": true,
+            "description": "Error code of what blocks deletion, null when deletable."
+          }
+        },
+        "required": [
+          "blocker"
+        ]
+      },
       "VehicleMileageResponseDto": {
         "type": "object",
         "properties": {
@@ -122269,6 +122601,10 @@
           "discontinued": {
             "type": "boolean",
             "description": "Parts only: deactivated part with stock left"
+          },
+          "inactive": {
+            "type": "boolean",
+            "description": "Vendors only: deactivated vendor, after the active hits"
           },
           "binLocation": {
             "type": "string",

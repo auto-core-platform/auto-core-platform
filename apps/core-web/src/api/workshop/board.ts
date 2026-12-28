@@ -21,6 +21,8 @@ export type AssignBoardPayload = components['schemas']['AssignBoardDto']
 export type PartsStatus = BoardOrder['partsStatus']
 
 export type BoardAssignmentTarget = {
+  /** Second line in the assign menu: absence and free hours of a mechanic. */
+  detail?: string
   kind: 'mechanic' | 'bay'
   id: string
   label: string
