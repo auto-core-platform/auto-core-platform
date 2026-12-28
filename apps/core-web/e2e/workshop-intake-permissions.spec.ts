@@ -82,6 +82,7 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     await expect(field('FIN')).toHaveValue('WVWZZZ1KZAW000777')
     await field('Marke').fill('Opel')
     await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Verwerfen', exact: true }).click()
     await expect(dialog).toBeHidden()
     await search.fill('W-777NEU')
     await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
