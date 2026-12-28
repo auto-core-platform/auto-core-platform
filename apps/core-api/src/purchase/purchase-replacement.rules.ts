@@ -90,6 +90,41 @@ export function replacementLinePrices(
   });
 }
 
+/** AUT-3889: the part of a flat job line discount that belongs to `moved` of the line's units. */
+export function movedDiscount(
+  discount: Decimal,
+  moved: Decimal,
+  lineQuantity: Decimal,
+): Decimal {
+  return discount
+    .mul(Decimal.min(moved, lineQuantity))
+    .div(lineQuantity)
+    .toDecimalPlaces(2);
+}
+
+/**
+ * Splits a flat discount by line amount, to the cent. No line gets more than it costs: what no longer fits the new
+ * lines is dropped.
+ */
+export function splitFlatDiscount(
+  discount: Decimal,
+  lineAmounts: readonly Decimal[],
+): Decimal[] {
+  const amounts = lineAmounts.map((amount) => amount.toDecimalPlaces(2));
+  const total = amounts.reduce((sum, a) => sum.add(a), new Decimal(0));
+  const pool = Decimal.min(discount, total);
+  let covered = new Decimal(0);
+  let given = new Decimal(0);
+  return amounts.map((amount) => {
+    if (total.isZero()) return new Decimal(0);
+    covered = covered.add(amount);
+    const upTo = pool.mul(covered).div(total).toDecimalPlaces(2);
+    const share = upTo.sub(given);
+    given = upTo;
+    return share;
+  });
+}
+
 /** New quantity of a part for `moved` of the `units` old units it replaces, to the column's 3 places. */
 export function shareOfQuantity(
   partQuantity: Decimal,
