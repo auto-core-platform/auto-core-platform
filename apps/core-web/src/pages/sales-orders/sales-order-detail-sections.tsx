@@ -88,7 +88,8 @@ export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
 /** QR code of the order's scanner number, read by the warehouse scanner (ADR-0044 section 10). */
 export function SalesOrderScannerCard({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
-  if (!order.scanner_number) return null
+  // Scanners read umlauts differently, so only a plain number gets a code.
+  if (!order.scanner_number || !/^[ -~]+$/.test(order.scanner_number)) return null
 
   return (
     <Card data-testid="sales-order-barcode">

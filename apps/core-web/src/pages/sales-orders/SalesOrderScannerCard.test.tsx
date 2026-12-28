@@ -15,8 +15,8 @@ describe('SalesOrderScannerCard (AUT-1205)', () => {
     expect(screen.getByText('S:SO-2026-0001', { selector: 'div' })).toBeInTheDocument()
   })
 
-  it('renders nothing without a scanner number', () => {
-    const { container } = render(<SalesOrderScannerCard order={order({})} />)
+  it.each([undefined, 'S:AUFTRAG-Ä'])('renders nothing for the scanner number %s', (scanner_number) => {
+    const { container } = render(<SalesOrderScannerCard order={order({ scanner_number })} />)
 
     expect(container).toBeEmptyDOMElement()
   })

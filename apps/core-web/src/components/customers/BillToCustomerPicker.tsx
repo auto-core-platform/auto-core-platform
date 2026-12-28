@@ -83,13 +83,19 @@ export function BillToCustomerPicker({
                     value="none"
                     className="min-h-11 sm:min-h-0"
                     onSelect={() => {
-                      if (value) onChange(null)
+                      onChange(null)
                       setOpen(false)
                     }}
                   >
                     <Check className={cn('mr-2 h-4 w-4', value ? 'opacity-0' : 'opacity-100')} />
                     <span className="truncate font-medium">{labels.none}</span>
                   </CommandItem>
+                ) : null}
+                {/* The first entry keeps CommandEmpty away, so loading needs its own row. */}
+                {noneInList && isLoading && options.length === 0 ? (
+                  <div role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
+                    {labels.loading}
+                  </div>
                 ) : null}
                 {options.map((option) => (
                   <CommandItem

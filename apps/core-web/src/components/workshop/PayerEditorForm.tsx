@@ -32,16 +32,26 @@ export function PayerEditorForm({
   const payerBlock = usePayerBlock(orderId, customerId)
   const [refused, setRefused] = useState<Payer>(null)
 
+  const forgetRefusal = () => {
+    payerBlock.reset()
+    setRefused(null)
+  }
+
   const save = async (next: Payer, exception?: CustomerBlockOverridePayload) => {
     try {
       await onSave(next, exception)
       // The form may stay open: an earlier refusal must not offer its payer again.
-      payerBlock.reset()
-      setRefused(null)
+      forgetRefusal()
     } catch (error: unknown) {
       if (payerBlock.capture(error)) setRefused(next)
       else onError(error)
     }
+  }
+
+  const pick = (next: Payer) => {
+    // Nobody else is stored: choosing the customer only takes back a refused pick.
+    if (next === null && value === null) forgetRefusal()
+    else void save(next)
   }
 
   const saveWithException = (event: FormEvent) => {
@@ -56,7 +66,7 @@ export function PayerEditorForm({
         excludeId={customerId}
         noneInList
         disabled={pending}
-        onChange={(next) => void save(next)}
+        onChange={pick}
         labels={labels}
       />
       <PayerBlockNotice block={payerBlock} offerPicker={false} />

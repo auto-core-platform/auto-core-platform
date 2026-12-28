@@ -241,6 +241,19 @@ describe('order parties (AUT-638)', () => {
       expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: null })
     })
 
+    it('takes back a refused pick with "Wie Auftraggeber" without saving', async () => {
+      authState.role = 'OWNER'
+      mutateAsync.mockRejectedValueOnce(refusal)
+      render(<OrderBillToField order={order()} />)
+      await pickLeasing()
+      mutateAsync.mockClear()
+
+      await pickOrderingCustomer()
+
+      await waitFor(() => expect(screen.queryByTestId('payer-block')).not.toBeInTheDocument())
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
     it('offers no exception to a role that may not override', async () => {
       mutateAsync.mockRejectedValueOnce(refusal)
       render(<OrderBillToField order={order()} />)
