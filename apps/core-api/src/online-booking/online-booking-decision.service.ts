@@ -52,6 +52,7 @@ import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.j
 import {
   deviatingRequester,
   newRequesterPhone,
+  requesterMatchesCustomer,
   type RequesterCustomer,
 } from './online-booking-requester.js';
 import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.js';
@@ -89,6 +90,7 @@ import {
   type OnlineBookingEmailResult,
 } from './online-booking-notification.service.js';
 import {
+  ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH_CODE,
   ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
   ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
@@ -164,6 +166,19 @@ const BAY_HELD_CODES: readonly string[] = [
 function isBayConflict(error: ConflictException): boolean {
   const code = (error.getResponse() as { code?: unknown }).code;
   return typeof code !== 'string' || BAY_HELD_CODES.includes(code);
+}
+
+/** AUT-3816: the mail would tell a stranger about the order, so staff must say so on purpose. */
+function assertRequesterConfirmed(
+  request: HeldRequest,
+  customer: Parameters<typeof requesterMatchesCustomer>[1],
+  confirmed: boolean | undefined,
+): void {
+  if (confirmed || requesterMatchesCustomer(request, customer)) return;
+  throw new ConflictException({
+    code: ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH_CODE,
+    message: "The requester is not the order's customer.",
+  });
 }
 
 function slotTaken(): ConflictException {
@@ -491,6 +506,7 @@ export class OnlineBookingDecisionService {
           { start: row.scheduled_start_at, end: row.scheduled_end_at },
           calendar.timeZone,
           now,
+          row,
         ),
       })),
     };
@@ -530,6 +546,14 @@ export class OnlineBookingDecisionService {
         scheduled_start_at: true,
         scheduled_end_at: true,
         vehicle: { select: { plate_normalized: true } },
+        customer: {
+          select: {
+            first_name: true,
+            last_name: true,
+            company_name: true,
+            email: true,
+          },
+        },
       },
     });
     for (const order of orders) {
@@ -715,6 +739,7 @@ export class OnlineBookingDecisionService {
           // The customer's own wish, before any window override rewrote the request.
           claimed.scheduled_start_at,
           now,
+          dto.confirmOtherRequester,
         );
       }
       const customerId = await this.resolveCustomer(tx, tenantId, request, dto);
@@ -833,6 +858,7 @@ export class OnlineBookingDecisionService {
     orderId: string,
     wishAt: Date,
     now: Date,
+    confirmOtherRequester: boolean | undefined,
   ): Promise<{
     orderId: string;
     orderNumber: string;
@@ -862,6 +888,7 @@ export class OnlineBookingDecisionService {
             last_name: true,
             company_name: true,
             phone: true,
+            email: true,
           },
         },
       },
@@ -869,6 +896,7 @@ export class OnlineBookingDecisionService {
     if (!order) {
       throw new NotFoundException('Workshop order not found');
     }
+    assertRequesterConfirmed(request, order.customer, confirmOtherRequester);
     const type = await tx.workshopAppointmentType.findFirst({
       where: { id: request.appointment_type_id, tenant_id: tenantId },
       select: { name: true },

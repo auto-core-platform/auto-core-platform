@@ -25,7 +25,14 @@ type MockRequest = {
   customerStatus?: MockMatch['customerStatus']
   vehicleStatus?: MockMatch['vehicleStatus']
   plateHolderName?: string | null
-  openOrder?: { id: string; orderNumber: string; scheduledStartAt: string | null; separateAllowed: boolean } | null
+  openOrder?: {
+    id: string
+    orderNumber: string
+    scheduledStartAt: string | null
+    separateAllowed: boolean
+    customerName?: string | null
+    requesterMatches?: boolean
+  } | null
 }
 
 const REQUEST: MockRequest = {
@@ -114,6 +121,8 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
       openOrder: null,
       plateHolderName: options.match?.vehicleStatus === 'OTHER_OWNER' ? options.match.vehicle?.ownerName : null,
       ...item,
+      // AUT-3816: a mocked order belongs to the requester unless the test says otherwise.
+      ...(item.openOrder ? { openOrder: { customerName: item.customerName, requesterMatches: true, ...item.openOrder } } : {}),
     }))
   let items = withStatus(options.items ?? [REQUEST])
   const decisions: Array<{ url: string; body: unknown }> = []
@@ -898,6 +907,41 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-reschedule-empty-de-${width}`)
     }
+  })
+
+  test('AUT-3816: WHEN a stranger uses the plate of a car in work THEN adding names both people and needs a tick', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const openOrder = {
+      id: 'order-1',
+      orderNumber: ORDER_NUMBER,
+      scheduledStartAt: '2026-12-08T07:00:00.000Z',
+      separateAllowed: false,
+      customerName: 'Elisabeth Wagner',
+      requesterMatches: false,
+    }
+    const decisions = await mockRequests(page, { items: [{ ...REQUEST, customerName: 'Egon Fremd', openOrder }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    await page.goto('/workshop/booking-requests')
+    await page.getByRole('button', { name: de.attach }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(
+      de.attachOtherPerson.replace('{{customer}}', 'Elisabeth Wagner').replace('{{requester}}', 'Egon Fremd'),
+    )
+    const confirm = dialog.getByRole('button', { name: de.attachConfirm })
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByText(de.attachOtherReason)).toBeVisible()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'booking-requests-attach-other-person-de-375')
+
+    await dialog.getByRole('checkbox', { name: de.attachOtherConfirm }).check()
+    await confirm.click()
+    await expect.poll(() => decisions.length).toBe(1)
+    expect(decisions[0].body).toEqual({ attachToOrderId: 'order-1', confirmOtherRequester: true })
+    await expect(dialog).toBeHidden()
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
   })
 
   test('WHEN a mechanic opens the page THEN the office-access notice shows and no decision buttons are offered', async ({ page }, testInfo) => {

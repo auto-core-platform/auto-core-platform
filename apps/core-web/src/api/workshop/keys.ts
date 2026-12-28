@@ -50,6 +50,7 @@ export const workshopKeys = {
   capacity: (weekStart?: string, siteId?: string) =>
     [...workshopKeys.all, 'capacity', weekStart ?? 'current', siteId ?? 'active'] as const,
   freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,
+  freeSlotPages: (search: unknown) => [...workshopKeys.freeSlots(search), 'pages'] as const,
   settings: () => [...workshopKeys.all, 'settings'] as const,
   deductionAccounts: () => [...workshopKeys.all, 'deduction-accounts'] as const,
   holidays: (from?: string, to?: string) =>

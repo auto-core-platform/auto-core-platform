@@ -18713,6 +18713,16 @@
         "operationId": "WorkshopPlannerController_listNextSlots",
         "parameters": [
           {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "Only proposals that start after this one (next page).",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
             "name": "bayId",
             "required": false,
             "in": "query",
@@ -18751,6 +18761,40 @@
               "maximum": 10,
               "default": 5,
               "type": "number"
+            }
+          },
+          {
+            "name": "maxPerDay",
+            "required": false,
+            "in": "query",
+            "description": "Most proposals per day. Without it a day is not capped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "timeOfDay",
+            "required": false,
+            "in": "query",
+            "description": "Start before (morning) or from (afternoon) 12:00 site time.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "morning",
+                "afternoon"
+              ]
+            }
+          },
+          {
+            "name": "weekdays",
+            "required": false,
+            "in": "query",
+            "description": "Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone).",
+            "schema": {
+              "example": "3,5",
+              "type": "string"
             }
           }
         ],
@@ -80729,12 +80773,17 @@
             "items": {
               "$ref": "#/components/schemas/PlannerFreeSlotDto"
             }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More proposals follow after the last one."
           }
         },
         "required": [
           "timezone",
           "durationMinutes",
-          "slots"
+          "slots",
+          "hasMore"
         ]
       },
       "WorkshopCapacityAbsentMechanicDto": {
@@ -82868,6 +82917,41 @@
           "year"
         ]
       },
+      "BoardNextStepDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "FINISH"
+            ]
+          },
+          "taskId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The last open task; checking it off finishes the order."
+          },
+          "blockedReason": {
+            "type": "string",
+            "enum": [
+              "NO_TASKS",
+              "OPEN_TASKS",
+              "CAR_WITH_CUSTOMER"
+            ],
+            "nullable": true
+          },
+          "openTaskCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "taskId",
+          "blockedReason",
+          "openTaskCount"
+        ]
+      },
       "BoardMechanicHoursDto": {
         "type": "object",
         "properties": {
@@ -83107,6 +83191,16 @@
             "type": "number",
             "example": 2.5,
             "description": "Sum of the LABOR hours of all tasks, counted like the capacity grid."
+          },
+          "nextStep": {
+            "nullable": true,
+            "description": "The status step the board offers (AUT-3757).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardNextStepDto"
+              }
+            ]
           },
           "plannedLaborHoursOnDay": {
             "type": "number",
@@ -124438,13 +124532,24 @@
           "separateAllowed": {
             "type": "boolean",
             "description": "True when the requested days are free of the live orders of this plate, so a separate appointment can be booked."
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Customer of the order."
+          },
+          "requesterMatches": {
+            "type": "boolean",
+            "description": "AUT-3816: false when neither e-mail nor name of the requester match the order's customer; attaching then needs confirmOtherRequester."
           }
         },
         "required": [
           "id",
           "orderNumber",
           "scheduledStartAt",
-          "separateAllowed"
+          "separateAllowed",
+          "customerName",
+          "requesterMatches"
         ]
       },
       "BookingRequestListItemDto": {
@@ -124884,6 +124989,10 @@
           "attachToOrderId": {
             "type": "string",
             "description": "Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released."
+          },
+          "confirmOtherRequester": {
+            "type": "boolean",
+            "description": "AUT-3816: required with attachToOrderId when the requester is not the order's customer."
           },
           "createCustomer": {
             "type": "boolean",
