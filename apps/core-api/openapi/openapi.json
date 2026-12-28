@@ -18294,6 +18294,51 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/pdf": {
+      "get": {
+        "description": "Serves the archived PDF of the version the customer decided through this link.",
+        "operationId": "PublicEstimateApprovalController_readPdf",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is not valid, or the PDF is not ready yet."
+          },
+          "409": {
+            "description": "The estimate has no decision yet."
+          },
+          "410": {
+            "description": "The link has expired."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Download the PDF of a decided estimate by its approval link",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/workshop/holidays": {
       "get": {
         "operationId": "WorkshopController_listHolidays",
@@ -19547,6 +19592,18 @@
       "get": {
         "operationId": "WorkshopController_pickList",
         "parameters": [
+          {
+            "name": "approval",
+            "required": false,
+            "in": "query",
+            "description": "Estimate filter: waiting keeps only orders whose estimate is not approved yet",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting"
+              ]
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -84733,6 +84790,15 @@
             "nullable": true,
             "description": "Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock."
           },
+          "pick_approval": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DECLINED"
+            ],
+            "nullable": true,
+            "description": "Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined."
+          },
           "scheduled_start_at": {
             "type": "string",
             "nullable": true
@@ -88096,7 +88162,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
+            "description": "Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
           },
           "kind": {
             "type": "string",
@@ -88110,6 +88176,8 @@
               "RESCHEDULE_NOT_NEEDED",
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
+              "ESTIMATE_CONFIRMATION_EMAIL",
+              "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
             ]
@@ -88145,7 +88213,7 @@
               "FAILED",
               "SUPPRESSED"
             ],
-            "description": "Delivery state. Set for an estimate email only."
+            "description": "Delivery state. Set for emails only."
           },
           "decision": {
             "type": "string",

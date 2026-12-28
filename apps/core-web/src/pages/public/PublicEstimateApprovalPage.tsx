@@ -20,6 +20,7 @@ import {
 import type { PublicEstimateDecisionResult, PublicEstimateView, PublicTyreReportView } from '@/api/public-estimate-approvals'
 import { TyreReport, type TyreReportMeasurement } from '@/features/tyre-report/TyreReport'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
 
 const MAX_NAME_LENGTH = 120
 const MIN_NAME_LENGTH = 2
@@ -410,7 +411,7 @@ type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'view'; view: PublicEstimateView }
-  | { kind: 'decided'; result: PublicEstimateDecisionResult }
+  | { kind: 'decided'; result: PublicEstimateDecisionResult; view: PublicEstimateView }
 
 export interface PublicEstimateApprovalPageProps {
   token: string
@@ -490,13 +491,16 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
             </CardHeader>
             <CardContent className='space-y-5'>
               {state.view.decision && <RecordedDecision decision={state.view.decision} />}
+              {state.view.decision?.decision === 'APPROVED' && (
+                <EstimateApprovedNextSteps token={token} view={state.view} />
+              )}
               <EstimateSummary token={token} view={state.view} />
               {!state.view.decision && (
                 <>
                   <DecisionForm
                     token={token}
                     paragraphs={state.view.legal.paragraphs}
-                    onDecided={(result) => setState({ kind: 'decided', result })}
+                    onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
                     onTerminalError={(message) => setState({ kind: 'error', message })}
                   />
                 </>
@@ -517,6 +521,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
                   ? t('publicEstimateApproval.approvedAt', { date: formatDateTime(state.result.decided_at) })
                   : t('publicEstimateApproval.decidedAt', { date: formatDateTime(state.result.decided_at) })}
               </p>
+              {state.result.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={state.view} />}
             </CardContent>
           </Card>
         )}

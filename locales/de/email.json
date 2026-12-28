@@ -16,7 +16,7 @@
     },
     "estimateApprovalConfirmed": {
       "subject": "Bestätigung Ihrer Freigabe: Kostenvoranschlag {{estimateNumber}}",
-      "thanks": "vielen Dank für Ihre Freigabe des Kostenvoranschlags {{estimateNumber}} am {{approvedAt}}.",
+      "thanks": "vielen Dank für Ihre Freigabe des Kostenvoranschlags {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
       "confirm": "Wir bestätigen Ihre Freigabe hiermit. {{contactSentence}}"
     },
     "orderReady": {

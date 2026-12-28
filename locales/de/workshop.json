@@ -1120,7 +1120,8 @@
         "neededFrom": "Benötigt ab",
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
-        "staging": "Kommissionierung"
+        "staging": "Kommissionierung",
+        "approval": "Freigabe"
       },
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
@@ -1145,6 +1146,10 @@
         "confirmReturnFor": "Zurückgelegt: {{orderNo}}",
         "returned": "Behälter ist wieder frei",
         "returnFailed": "Bestätigen fehlgeschlagen"
+      },
+      "approval": {
+        "waiting": "Wartet auf Freigabe",
+        "declined": "KVA abgelehnt"
       }
     },
     "drawer": {
@@ -1211,7 +1216,9 @@
       "reason": {
         "noStock": "kein Bestand",
         "partialStock": "Bestand reicht nicht"
-      }
+      },
+      "waitingApproval": "KVA noch nicht freigegeben.",
+      "declined": "KVA abgelehnt: nicht kommissionieren."
     },
     "requests": {
       "title": "Teileanforderungen",
@@ -2460,6 +2467,14 @@
     "reResolveShort": "Erneut auflösen"
   },
   "communicationTimeline": {
+    "confirmationEmail": {
+      "QUEUED": "Die Bestätigung zu {{dative}} wird per E-Mail versendet",
+      "SENT": "Die Bestätigung zu {{dative}} wurde per E-Mail gesendet",
+      "FAILED": "Die Bestätigung zu {{dative}} konnte nicht gesendet werden",
+      "SUPPRESSED": "Die Bestätigung zu {{dative}} wurde nicht gesendet",
+      "default": "Bestätigung zu {{dative}} per E-Mail"
+    },
+    "confirmationSkipped": "Keine Bestätigungs-Mail zu {{dative}}: keine bestätigte E-Mail-Adresse",
     "title": "Kommunikation mit dem Kunden",
     "loading": "Kommunikation wird geladen …",
     "loadErrorTitle": "Kommunikation konnte nicht geladen werden.",
@@ -3830,6 +3845,11 @@
     }
   },
   "publicEstimateApproval": {
+    "nextStep": "Wir melden uns wegen des Termins.",
+    "approvedAmount": "Betrag: {{amount}}",
+    "call": "Anrufen: {{phone}}",
+    "savePdf": "PDF speichern",
+    "pdfFailed": "PDF derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "lineFixedPrice": "Festpreis",
     "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
