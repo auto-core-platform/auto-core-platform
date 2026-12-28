@@ -15,6 +15,7 @@ import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { supplyHeadline, type SupplyHeadline } from '@/features/part-supply/supply-headline'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
+import { FinishPendingAction } from './FinishPendingAction'
 import { formatCurrency, formatInvoiceNumber } from '@/lib/format'
 import { formatDayMonth } from '@/lib/format/display'
 
@@ -103,7 +104,7 @@ function partsMissingLine(t: Translate, count: number, { supply, language }: Lin
 
 /** Sentence and (secondary) action per step kind. The page footer keeps the primary action. */
 /** What the line may link to for this member: the check-in path, and whether the footer offers checkout at all. */
-type LineContext = { checkInHref: string | null; canCheckout: boolean; supply: SupplyHeadline | null; language: string }
+type LineContext = { order: WorkshopOrder; checkInHref: string | null; canCheckout: boolean; supply: SupplyHeadline | null; language: string }
 
 const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context: LineContext) => Line } = {
   OPEN_DRAFTS: (t, step, { canCheckout }) => ({
@@ -121,6 +122,10 @@ const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context:
   PARTS_MISSING: (t, step, context) => partsMissingLine(t, step.count, context),
   // Without checkout in the footer (e.g. mechanics) the line has no jump, there is nothing to land on.
   READY_FOR_BILLING: (t, _step, { canCheckout }) => ({ text: t('nextStep.readyForBilling'), action: canCheckout ? billingAction(t) : null }),
+  FINISH_PENDING: (t, step, { order }) => ({
+    text: t('nextStep.finishPending'),
+    action: <FinishPendingAction orderId={order.id} orderLabel={order.order_number ?? order.id} taskId={step.taskId} />,
+  }),
   WORK_RUNNING: (t, step) => ({ text: t('nextStep.workRunning', { done: step.done, total: step.total }) }),
   NO_TASKS: (t) => ({ text: t('nextStep.noTasks') }),
   WAITING_FOR_ARRIVAL: (t) => ({ text: t('nextStep.waitingForArrival') }),
@@ -148,6 +153,7 @@ function NextStepLine({
   const step = deriveNextStep({ order, estimate, checkInOpen })
   if (!step) return null
   const line = lineOf(t, step, {
+    order,
     checkInHref,
     canCheckout: canOpenBackOfficeDetail(access),
     supply: supplyState ? supplyHeadline(order.tasks ?? [], supplyState.lines) : null,

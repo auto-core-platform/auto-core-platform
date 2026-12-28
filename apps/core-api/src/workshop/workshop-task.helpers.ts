@@ -6,6 +6,7 @@ import {
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { createPickerlInspection } from './workshop-pickerl.helpers.js';
 import { takeBackDeclinedTasks } from './workshop-declined-task.helpers.js';
+import { completesWithoutAsking } from './workshop-completion-without-asking.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
@@ -998,8 +999,13 @@ async function assertCompletionGatesWhenLastTaskDone(
   },
 ): Promise<void> {
   const { tenantId, orderId, taskId, currentStatus } = params;
+  // AUT-3886: a done task is sent as done again to finish an order that is still open.
   if (currentStatus === WorkshopTaskStatus.DONE) {
-    return;
+    const order = await tx.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { status: true },
+    });
+    if (order?.status !== WorkshopOrderStatus.IN_PROGRESS) return;
   }
   const others = await tx.workshopTask.findMany({
     where: {
@@ -1135,7 +1141,18 @@ export async function executeTaskUpdateTransaction(params: {
     tx,
     tenantId,
     orderId,
-    applyDerivedStatus,
+    // A change to DONE has asked above; any other edit completes the order only if nothing is open to ask.
+    applyDerivedStatus:
+      dto.status === WorkshopTaskStatus.DONE
+        ? applyDerivedStatus
+        : async (client, tenant, order, next) =>
+            next === WorkshopOrderStatus.COMPLETED &&
+            !(await completesWithoutAsking(client, {
+              tenantId: tenant,
+              orderId: order,
+            }))
+              ? false
+              : applyDerivedStatus(client, tenant, order, next),
     siteId,
     addsWork:
       dto.status !== undefined &&

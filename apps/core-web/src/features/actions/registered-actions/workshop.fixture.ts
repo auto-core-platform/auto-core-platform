@@ -8,6 +8,7 @@ import { createWorkOrderCreateAction } from '../page-control-actions'
 import { createPayerApprovalActions } from '../payer-approval-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
 import { createCoreLinesAction } from '../core-line-actions'
+import { createFinishOrderAction } from '../../workshop/finish-order-action'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
 import { createTaskMandatoryAction } from '../task-mandatory-actions'
 import { createTaskPayerAction } from '../task-payer-actions'
@@ -38,6 +39,7 @@ export const registeredWorkshopActions = () => [
   ...createPayerApprovalActions(tWorkshop),
   ...createPlannerNavActions(tWorkshop),
   createCoreLinesAction('Core / deposit'),
+  createFinishOrderAction('Finish order'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
   createTaskMandatoryAction([], false, { action: 'Required task', require: (title) => title, release: (title) => title }),
   createTaskPayerAction([], false, undefined, { action: 'Change payer', reset: 'Use proposal' }),

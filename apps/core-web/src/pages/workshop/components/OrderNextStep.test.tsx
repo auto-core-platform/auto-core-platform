@@ -19,6 +19,10 @@ vi.mock('@/api/workshop-estimates', async () => {
   return { ...actual, useWorkshopOrderEstimate: vi.fn() }
 })
 
+const changeTaskStatus = vi.hoisted(() => vi.fn())
+vi.mock('@/features/actions/use-change-task-status', () => ({ useChangeTaskStatus: () => changeTaskStatus }))
+vi.mock('@/features/actions/use-current-record-actions', () => ({ usePublishCurrentRecordActions: vi.fn() }))
+
 const checkInMock = vi.mocked(checkInApi.useWorkshopCheckIn)
 const estimateMock = vi.mocked(estimateApi.useWorkshopOrderEstimate)
 const CHECK_IN = '/workshop/orders/o1/check-in'
@@ -88,6 +92,20 @@ describe('OrderNextStep (AUT-2720)', () => {
     expect(footer.scrollIntoView).toHaveBeenCalledWith({ block: 'end' })
     expect(document.activeElement).toHaveAttribute('data-action-id', 'workOrder.checkout')
     footer.remove()
+  })
+
+  it('AUT-3886: offers the finish when declined work left only done tasks on an open order', () => {
+    renderLine(
+      order('IN_PROGRESS', [
+        { id: 'declined', status: 'DONE', customer_declined_at: new Date().toISOString() },
+        { id: 'worked', status: 'DONE', customer_declined_at: null },
+      ]),
+    )
+    expect(screen.getByTestId('order-next-step')).toHaveTextContent('Auftrag noch nicht abgeschlossen')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Auftrag abschließen' }))
+
+    expect(changeTaskStatus).toHaveBeenCalledWith('o1', 'worked', 'DONE', 'DONE')
   })
 
   it('shows the done line without a billing jump for mechanics, who have no checkout', () => {

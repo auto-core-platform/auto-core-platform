@@ -3324,6 +3324,8 @@
     "partsMissing_other": "Waiting for {{count}} parts",
     "readyForBilling": "All tasks done",
     "readyForBillingAction": "Go to billing",
+    "finishPending": "All tasks done, order not finished yet",
+    "finishPendingAction": "Finish order",
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
     "noTasks": "No tasks yet",
     "waitingForArrival": "Waiting for the vehicle",

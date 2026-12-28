@@ -3324,6 +3324,8 @@
     "partsMissing_other": "Wartet auf {{count}} Teile",
     "readyForBilling": "Alle Aufgaben erledigt",
     "readyForBillingAction": "Zum Abrechnen",
+    "finishPending": "Alle Aufgaben erledigt, Auftrag noch nicht abgeschlossen",
+    "finishPendingAction": "Auftrag abschließen",
     "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
     "noTasks": "Noch keine Aufgaben angelegt",
     "waitingForArrival": "Wartet auf das Fahrzeug",

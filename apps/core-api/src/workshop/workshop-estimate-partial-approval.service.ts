@@ -10,9 +10,8 @@ import { DomainEventStoreService } from '../domain-event-store/domain-event-stor
 import { releaseNoticesForDeletedTask } from '../vehicle/vehicle-notice-order-completion.js';
 import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import { takeBackDeclinedTasks } from './workshop-declined-task.helpers.js';
-import { assertEstimateApprovedOrAcknowledged } from './workshop-estimate-approval-gate.js';
+import { completesWithoutAsking } from './workshop-completion-without-asking.js';
 import { deriveOrderStatus } from './workshop-order.helpers.js';
-import { requireSafetyDefectAnswer } from './workshop-safety-defect.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { executeReleaseReservation } from '../parts-requisition/parts-requisition-lifecycle.release.js';
@@ -173,7 +172,7 @@ export class WorkshopEstimatePartialApprovalService {
     const { tenantId, siteId, orderId } = input;
     const order = await tx.workshopOrder.findFirstOrThrow({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { status: true, car_with_customer_since: true },
+      select: { status: true },
     });
     const tasks = await tx.workshopTask.findMany({
       where: {
@@ -190,8 +189,7 @@ export class WorkshopEstimatePartialApprovalService {
     const completes = next === WorkshopOrderStatus.COMPLETED;
     const reopens = reopened && order.status === WorkshopOrderStatus.COMPLETED;
     if (completes) {
-      if (order.car_with_customer_since) return;
-      if (!(await this.completionGatesPass(tx, input))) return;
+      if (!(await completesWithoutAsking(tx, { tenantId, orderId }))) return;
     } else if (!reopens) {
       return;
     }
@@ -203,25 +201,6 @@ export class WorkshopEstimatePartialApprovalService {
       nextOrderStatus: next,
       domainEventStore: this.domainEventStore,
     });
-  }
-
-  private async completionGatesPass(
-    tx: Prisma.TransactionClient,
-    { tenantId, orderId }: ApplyPartialApprovalInput,
-  ): Promise<boolean> {
-    try {
-      await assertEstimateApprovedOrAcknowledged(tx, { tenantId, orderId });
-      await requireSafetyDefectAnswer(tx, {
-        tenantId,
-        orderId,
-        answer: undefined,
-        actorUserId: () => Promise.resolve(null),
-      });
-      return true;
-    } catch (error) {
-      if (error instanceof ConflictException) return false;
-      throw error;
-    }
   }
 
   /** Locks and loads the declined tasks; work that has already started cannot be declined any more. */

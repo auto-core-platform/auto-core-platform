@@ -138,6 +138,7 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
     await prisma.invoiceSequence.deleteMany();
     await prisma.partsReservation.deleteMany();
     await prisma.workshopTaskLineItem.deleteMany();
+    await prisma.workshopSafetyDefect.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
     await prisma.vehicle.deleteMany();
@@ -557,6 +558,51 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
       .set(adminAuth())
       .send({ workshopOrderId: sent.orderId })
       .expect(201);
+  });
+
+  it('WHEN a safety defect is open and the last open task is declined THEN only an answer completes the order', async () => {
+    const sent = await sentEstimate();
+    await prisma.workshopSafetyDefect.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: sent.orderId,
+        workshop_task_id: sent.brakesId,
+        proposal_id: randomUUID(),
+        finding_text: 'Bremsleitung undicht',
+        reported_by_employee_id: randomUUID(),
+      },
+    });
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: sent.brakesId, type: 'PART' },
+      data: { part_execution_status: 'CONSUMED' },
+    });
+    await prisma.partsReservation.updateMany({
+      where: { workshop_task_line_item: { workshop_task_id: sent.brakesId } },
+      data: { status: 'FULFILLED', quantity_consumed: 1 },
+    });
+    await patchTask(sent.orderId, sent.brakesId, {
+      status: 'DONE',
+      estimateOverrideReason: 'Telefonisch zugesagt',
+    });
+
+    await approve(sent.rawToken, ['2']).expect(200);
+    await patchTask(sent.orderId, sent.brakesId, { isMandatory: true });
+    expect((await orderOf(sent.orderId)).status).toBe('IN_PROGRESS');
+
+    const unanswered = await api()
+      .patch(`/api/workshop/orders/${sent.orderId}/tasks/${sent.brakesId}`)
+      .set(adminAuth())
+      .send({ status: 'DONE' })
+      .expect(409);
+    expect(unanswered.body.code).toBe('WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED');
+    await patchTask(sent.orderId, sent.brakesId, {
+      status: 'DONE',
+      safetyDefectAnswer: {
+        customerInformed: true,
+        informedName: 'Anna Beispiel',
+      },
+    });
+    expect((await orderOf(sent.orderId)).status).toBe('COMPLETED');
   });
 
   it('WHEN declined work is offered again and approved THEN it is open work again', async () => {

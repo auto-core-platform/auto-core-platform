@@ -365,6 +365,20 @@ export class WorkshopEstimateApprovalService {
       },
       tx,
     );
+    // AUT-3886: a signature covers the whole estimate, so work declined before is open work again.
+    await this.partialApprovals.applyInTx(tx, {
+      tenantId: scope.tenantId,
+      siteId: scope.siteId,
+      orderId: version.estimate.workshop_order_id,
+      versionId: version.id,
+      decidedAt: evidence.signedAt,
+      selection: partialApprovalOf(
+        version.snapshot as unknown as WorkshopEstimateSnapshot,
+        undefined,
+      ),
+      approved: true,
+      actorUserId: null,
+    });
     await appendEstimateDecisionDomainEvent(tx, {
       tenantId: scope.tenantId,
       siteId: scope.siteId,
