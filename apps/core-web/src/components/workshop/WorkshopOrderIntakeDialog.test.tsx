@@ -17,6 +17,7 @@ const mockNavigate = vi.fn()
 
 vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ IntakePaymentHint: () => null }))
 const company = vi.hoisted(() => ({ countryIso: 'AT' }))
+const session = vi.hoisted(() => ({ role: 'SERVICE_ADVISOR' }))
 vi.mock('@/api/workshop')
 const undoIntake = vi.hoisted(() => vi.fn())
 vi.mock('@/api/workshop-intake-undo', () => ({ useUndoIntake: () => ({ mutateAsync: undoIntake, isPending: false }) }))
@@ -61,12 +62,13 @@ vi.mock('sonner', () => ({
 }))
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+  Link: ({ to, children }: { to: string; children: import('react').ReactNode }) => <a href={to}>{children}</a>,
 }))
 vi.mock('@/api/auth-session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/auth-session')>()
   return {
     ...actual,
-    useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR', companyCountryIso: company.countryIso } }),
+    useAuthSession: () => ({ data: { activeRole: session.role, companyCountryIso: company.countryIso } }),
   }
 })
 
@@ -113,6 +115,7 @@ function scheduledOrder(offsetMs: number) {
 describe('WorkshopOrderIntakeDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    session.role = 'SERVICE_ADVISOR'
     vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
     vi.mocked(vehiclesApi.useSetVehiclePayer).mockReturnValue({ mutateAsync: vi.fn() } as never)
     vi.mocked(workshopApi.useRegistrationIntakeOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
@@ -616,10 +619,13 @@ describe('WorkshopOrderIntakeDialog', () => {
     ['the problem description', () => screen.getByLabelText(oi.notesLabel)],
     ['the callback number', () => document.getElementById('callbackPhone') as HTMLElement],
     ['the approval limit', () => document.getElementById('approvalLimit') as HTMLElement],
+    ['a pickup time without a date', () => screen.getByLabelText(deWorkshop.startService.pickup.timeLabel)],
+    ['an appointment time without a date', () => screen.getByLabelText(deWorkshop.startService.appointment.timeLabel)],
   ])('asks when only %s is typed (AUT-3921)', (_case, field) => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
-    fireEvent.change(field(), { target: { value: '5' } })
+    // A complete time: a half typed one already counts as invalid text.
+    fireEvent.change(field(), { target: { value: '1430' } })
     CLOSE_PATHS.escape()
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
@@ -1538,5 +1544,46 @@ describe('WorkshopOrderIntakeDialog', () => {
     await waitFor(() =>
       expect(createOrder).toHaveBeenLastCalledWith(expect.objectContaining({ billToCustomerId: 'customer-2' })),
     )
+  })
+
+  // AUT-3921: the blocked-payer notice keeps its input apart from the rest of the dialog.
+  const blockedPayer = createHttpError('refused', 400, {
+    code: 'CUSTOMER_PAYER_BLOCKED_ORDERS',
+    params: { name: 'Leasing Beispiel GmbH', blockReason: 'Offene Rechnungen' },
+  })
+
+  async function refusedPickerlCreate() {
+    const createOrder = vi.fn().mockRejectedValue(blockedPayer)
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    vi.mocked(vehiclesApi.useVehicle).mockReturnValue({
+      data: { id: 'vehicle-1', plate: 'W-12345AB', customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' } },
+    } as never)
+    const onOpenChange = vi.fn()
+    render(<WorkshopOrderIntakeDialog open pickerlMode initialVehicleId="vehicle-1" onOpenChange={onOpenChange} />)
+    fireEvent.click(await screen.findByRole('button', { name: oi.createPickerl }))
+    return { notice: await screen.findByTestId('payer-block'), onOpenChange }
+  }
+
+  it('asks when another payer was picked after a refused create (AUT-3921)', async () => {
+    const { notice, onOpenChange } = await refusedPickerlCreate()
+
+    fireEvent.click(within(notice).getByRole('combobox'))
+    fireEvent.click(await screen.findByText('Zahler Zwei GmbH'))
+    CLOSE_PATHS.escape()
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('asks when the owner typed a reason for an exception after a refused create (AUT-3921)', async () => {
+    session.role = 'OWNER'
+    const { notice, onOpenChange } = await refusedPickerlCreate()
+
+    fireEvent.click(within(notice).getByRole('checkbox'))
+    fireEvent.change(within(notice).getByRole('textbox'), { target: { value: 'Barzahlung' } })
+    CLOSE_PATHS.escape()
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })

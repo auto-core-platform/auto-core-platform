@@ -15,6 +15,10 @@ type Input = {
   payerChanged: boolean
   blockOverride: boolean
   blockOverrideReason: string
+  /** The "blocked payer" notice keeps its own pick and exception (AUT-4624). */
+  payerBlockOtherPayer: object | null
+  payerBlockOverride: boolean
+  payerBlockOverrideReason: string
 }
 
 /** What the forms hold right after opening: the search term typed before is a prefill, not input. */

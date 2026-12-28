@@ -428,6 +428,9 @@ export function WorkshopOrderIntakeDialog({
       payerChanged: payer.changed,
       blockOverride: blockOverride.overrideEnabled,
       blockOverrideReason: blockOverride.overrideReason,
+      payerBlockOtherPayer: blockOverride.payer.otherPayer,
+      payerBlockOverride: blockOverride.payer.override.overrideEnabled,
+      payerBlockOverrideReason: blockOverride.payer.override.overrideReason,
     })
 
   return (
