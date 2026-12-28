@@ -21,6 +21,8 @@ function scrollToDay(node: HTMLElement | null) {
   node?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
 }
 
+const TARGET_DAY_PROPS = { ref: scrollToDay, 'data-target-day': 'true' }
+
 /** Header row shared by the bay and the mechanic grid: day, opening hours, booked hours. */
 export function CapacityGridHeader({ week, firstColumn, view }: CapacityGridHeaderProps) {
   const { t } = useTranslation('workshop')
@@ -39,14 +41,13 @@ export function CapacityGridHeader({ week, firstColumn, view }: CapacityGridHead
           <TableHead
             key={day.date}
             scope="col"
-            ref={day.date === targetDay ? scrollToDay : undefined}
-            data-target-day={day.date === targetDay ? 'true' : undefined}
+            {...(day.date === targetDay ? TARGET_DAY_PROPS : undefined)}
             data-today={day.date === week.today ? 'true' : undefined}
             className={cn(
               'h-auto border-b border-border px-2 py-2 align-top font-semibold text-foreground',
               day.date === week.today && 'bg-primary/10',
               day.date < week.today && 'text-muted-foreground',
-              day.date === targetDay && 'ring-2 ring-inset ring-ring',
+              'data-[target-day=true]:ring-2 data-[target-day=true]:ring-inset data-[target-day=true]:ring-ring',
             )}
           >
             <span className="block">{formatDateLabel(day.date, week.timezone)}</span>

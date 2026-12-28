@@ -1147,7 +1147,7 @@ test.describe('AUT-1904 capacity by mechanic', () => {
     const dayView = page.getByTestId('capacity-day-view')
     await dayView.getByRole('button', { name: /15\. Okt/ }).click()
     const hint = dayView.getByRole('link', { name: C.conflicts.mechanicsOverbooked_one.replace('{{count}}', '1') })
-    expect((await hint.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await hint.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await hint.click()
 
     await expect(page).toHaveURL(/week=2026-10-12&view=mechanic&day=2026-10-15/)
