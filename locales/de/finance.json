@@ -1799,22 +1799,11 @@
         "saved": "Bankverbindung gespeichert",
         "saveFailed": "Bankverbindung nicht gespeichert",
         "auditInfo": "Bankdaten sind betrugsrelevant. Jede Änderung wird mit Benutzer und Zeitpunkt protokolliert.",
-        "historyTitle": "Änderungen",
-        "historyEmpty": "Noch keine Änderungen",
-        "historyLoadFailed": "Verlauf nicht ladbar",
-        "empty": "leer",
-        "fields": {
-          "iban": "IBAN",
-          "bic": "BIC"
-        },
-        "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unbekannt",
         "readOnlyHint": "Ändern nur durch Buchhaltung oder Admin",
         "confirmTitle": "Telefonisch beim Lieferanten bestätigt?",
         "confirmName": "Gesprochen mit",
         "confirmDate": "Datum",
-        "confirmMissing": "Name und Datum der Bestätigung fehlen",
-        "confirmedBy": "Telefonisch bestätigt: {{name}}, {{date}}"
+        "confirmMissing": "Name und Datum der Bestätigung fehlen"
       },
       "conflict": {
         "title": "Inzwischen geändert von {{actor}}",
@@ -1831,6 +1820,38 @@
         "save": "Speichern",
         "saved": "Kostenart gespeichert",
         "saveFailed": "Kostenart nicht gespeichert"
+      },
+      "history": {
+        "title": "Änderungen",
+        "empty": "Noch keine Änderungen",
+        "loadFailed": "Verlauf nicht ladbar",
+        "created": "Angelegt von {{actor}} am {{date}}",
+        "createdIban": "Angelegt von {{actor}} am {{date}}, IBAN {{iban}}",
+        "changed": "Geändert von {{actor}} am {{date}}",
+        "valueChange": "{{field}}: {{from}} → {{to}}",
+        "fieldOnly": "{{field}} geändert",
+        "noValue": "leer",
+        "unknownActor": "unbekannt",
+        "active": "aktiv",
+        "inactive": "inaktiv",
+        "confirmedBy": "Telefonisch bestätigt: {{name}}, {{date}}",
+        "fields": {
+          "iban": "IBAN",
+          "bic": "BIC",
+          "accountNumber": "Kreditorennummer",
+          "ownCustomerNumber": "Unsere Kundennr.",
+          "paymentTermDays": "Zahlungsziel (Tage)",
+          "skontoDays": "Skontofrist (Tage)",
+          "skontoPercent": "Skonto (%)",
+          "defaultCostType": "Kostenart",
+          "isActive": "Status",
+          "address": "Anschrift",
+          "vatId": "UID-Nummer",
+          "name": "Name",
+          "email": "E-Mail",
+          "phone": "Telefon",
+          "contacts": "Ansprechpersonen"
+        }
       }
     },
     "dialog": {
