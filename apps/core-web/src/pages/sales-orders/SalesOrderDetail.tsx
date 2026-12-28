@@ -166,6 +166,20 @@ function useConfirmAndOrder(order: SalesOrder, ordering: CounterOrdering) {
   return { running, run: () => void during(() => onAdvanceStatus(order.id, 'CONFIRMED', prepare)) }
 }
 
+/** The step the page offers now, with "Kassieren" and the running confirmation taken into account, and what its button needs. */
+function useNextStep(
+  order: SalesOrder,
+  { supply, ordering, pending }: { supply: SalesOrderSupply; ordering: CounterOrdering; pending: boolean },
+) {
+  const outstanding = useOutstanding(order)
+  const openDownPayment = useOpenDownPayment(order.id)
+  const step = useMainAction(order, { supply, ordering, outstanding, openDownPayment })
+  const confirmAndOrder = useConfirmAndOrder(order, ordering)
+  const checkout = useSalesOrderCheckout(order, pending)
+  const next = confirmAndOrder.running ? CONFIRMING : withCheckout(step, checkout)
+  return { next, checkout, confirmAndOrder, outstanding, openDownPaymentId: openDownPayment.invoiceId }
+}
+
 function SalesOrderHeader({ order, actions }: { order: SalesOrder; actions: ReactNode }) {
   const { t } = useTranslation('sales')
   const description = useSalesOrderDescription(order)
@@ -231,12 +245,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const pending = handingOffInvoice || editorBlocked
   const supply = useSalesOrderSupply(order)
   const ordering = useCounterOrdering(order.id, !isQuote)
-  const outstanding = useOutstanding(order)
-  const openDownPayment = useOpenDownPayment(order.id)
-  const nextStep = useMainAction(order, { supply, ordering, outstanding, openDownPayment })
-  const confirmAndOrder = useConfirmAndOrder(order, ordering)
-  const checkout = useSalesOrderCheckout(order, pending)
-  const next = confirmAndOrder.running ? CONFIRMING : withCheckout(nextStep, checkout)
+  const { next, checkout, confirmAndOrder, outstanding, openDownPaymentId } = useNextStep(order, { supply, ordering, pending })
 
   const renderTotals = (totals: SalesOrderTotals) =>
     totalsSlot
@@ -250,7 +259,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
               supply: supply.supply,
               outstanding,
               preparedOrderId: supply.preparedOrderId,
-              openDownPaymentId: openDownPayment.invoiceId,
+              openDownPaymentId,
               pending,
               confirming: confirmAndOrder.running,
               onCreateInvoice: createInvoiceAfterSave,
