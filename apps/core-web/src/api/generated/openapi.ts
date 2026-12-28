@@ -38473,6 +38473,8 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: deactivated part with stock left */
             discontinued?: boolean;
+            /** @description Vendors only: deactivated vendor, after the active hits */
+            inactive?: boolean;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
             /** @description Parts only: number of further bins with available stock. */
@@ -44689,6 +44691,8 @@ export interface operations {
                 includeInactive?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
+                /** @description Offset mode only. Deactivated suppliers among the includeInactive=true matches. */
+                onlyInactive?: boolean;
                 page?: number;
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */

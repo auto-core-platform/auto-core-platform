@@ -49,6 +49,7 @@ import {
 } from './dto/vendor-payables.dto.js';
 import {
   parseIncludeInactive,
+  inactiveVendorsOnly,
   parseVendorSortDirection,
   vendorOffsetBrandWhere,
 } from './vendor-list-cursor.js';
@@ -165,6 +166,13 @@ export class VendorController {
       'Offset mode only. Comma-separated brand ids; suppliers carrying all of them.',
     schema: { type: 'string' },
   })
+  @ApiQuery({
+    name: 'onlyInactive',
+    required: false,
+    description:
+      'Offset mode only. Deactivated suppliers among the includeInactive=true matches.',
+    schema: { type: 'boolean' },
+  })
   @ApiListOffsetPaginationQueries()
   @ApiListCursorModeQuery()
   @ApiQuery({
@@ -200,6 +208,7 @@ export class VendorController {
     @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
     @Query('requiredBrandIds') requiredBrandIds?: string,
+    @Query('onlyInactive') onlyInactive?: string,
   ) {
     const withInactive = parseIncludeInactive(includeInactive);
     if (pagination === 'cursor' || cursor) {
@@ -228,15 +237,19 @@ export class VendorController {
       }),
       vendorOffsetBrandWhere(brandIds, requiredBrandIds),
       withInactive,
+      parseIncludeInactive(onlyInactive),
     );
   }
 
   private async findAllOffset(
     queryParams: QueryParams,
     brandWhere: Prisma.VendorWhereInput | undefined,
-    includeInactive: boolean,
+    withInactive: boolean,
+    onlyInactive: boolean,
   ) {
-    if (Object.keys(queryParams).length === 0 && !brandWhere) {
+    // The inactive matches are searched like `includeInactive`, so the count equals what that switch adds.
+    const includeInactive = withInactive || onlyInactive;
+    if (Object.keys(queryParams).length === 0 && !brandWhere && !onlyInactive) {
       const result = await this.vendorService.findAll(
         undefined,
         includeInactive,
@@ -263,7 +276,7 @@ export class VendorController {
       includeInactive,
     });
     const result = await this.vendorService.findAll(
-      restricted.args,
+      onlyInactive ? inactiveVendorsOnly(restricted.args) : restricted.args,
       includeInactive,
     );
     return {

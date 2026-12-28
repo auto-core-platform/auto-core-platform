@@ -66,6 +66,8 @@ export interface SearchResult {
   onOrderQuantity?: number;
   /** Parts only: deactivated, sellable while stock is left (AUT-3143). */
   discontinued?: true;
+  /** Vendors only: deactivated, listed after the active hits (AUT-3716). */
+  inactive?: true;
 }
 
 /** Sites the caller may see: `siteIds` are active memberships of the current tenant, never request input. */
