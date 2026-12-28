@@ -8,10 +8,9 @@ import { useTranslation } from 'react-i18next'
 import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
 import { DocumentFactsBar, type DocumentFact } from '@/components/document/DocumentFactsBar'
 import { DocumentHeader } from '@/components/document/DocumentHeader'
-import { useWorkshopCheckIn } from '@/api/workshop-check-in'
-import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
+import { useCheckInFact } from './order-check-in-fact'
 import { formatDateShort, formatDateTime } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -173,15 +172,10 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
   )
 }
 
-/** Statuses from which the vehicle may be in the workshop, so the check-in time is worth asking for. */
-const IN_HOUSE_STATUSES = ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']
-
-/** Facts bar under the header: number of the old system, in the workshop since, pickup promised, loaner car. Only the facts the order has. */
+/** Facts bar under the header: number of the old system, check-in with its protocol, pickup promised, loaner car. Only the facts the order has. */
 export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
-  const mayReadCheckIn = can(useAccess(), 'workshop.check_in.read')
-  const { data: checkIn } = useWorkshopCheckIn(order.id, mayReadCheckIn && IN_HOUSE_STATUSES.includes(order.status))
-  const arrivedAt = checkIn?.status === 'COMPLETED' ? checkIn.completed_at : null
+  const checkInFact = useCheckInFact(order)
   const loaner = order.loanerBooking
   const facts: DocumentFact[] = (order.legacy_ids ?? []).map(({ source_system, external_id }) => ({
     id: `legacy-${source_system}`,
@@ -189,9 +183,7 @@ export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
     value: external_id,
     testId: 'order-legacy-number',
   }))
-  if (arrivedAt) {
-    facts.push({ id: 'in-house', label: t('orderHeader.facts.inHouseSince'), value: formatDateTime(arrivedAt), testId: 'order-in-house-since' })
-  }
+  if (checkInFact) facts.push(checkInFact)
   if (order.pickup_promised_at) {
     facts.push({
       id: 'pickup',
