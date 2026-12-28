@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import type { GewaehrleistungDueWindow, GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { useMySites, type MeSite } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
+import { DueCaseSummary } from '@/components/follow-up/DueCaseSummary'
 import { FollowUpDialog } from '@/components/follow-up/FollowUpDialog'
 import type { DueRow } from './gewaehrleistung-due-rows'
 import {
@@ -51,13 +52,24 @@ function windowOptionLabel(t: TFunction<'vehicles'>, window: DueWindow) {
   return window === 'expired' ? t('gewaehrleistungDue.windowExpired') : t('gewaehrleistungDue.windowDays', { count: window })
 }
 
-/** Empty-state text of the chosen window. */
-export function dueEmptyKey(window: DueWindow) {
+/** Empty-state text of the chosen window, or of the due resubmissions. */
+export function dueEmptyKey(window: DueWindow, stand?: GewaehrleistungFollowUpStand) {
+  if (stand === 'FOLLOW_UP_DUE') return 'gewaehrleistungDue.emptyFollowUpDue'
   return window === 'expired' ? 'gewaehrleistungDue.emptyExpired' : 'gewaehrleistungDue.empty'
 }
 
-export function WindowSelect({ value, onChange }: { value: DueWindow; onChange: (value: DueWindow) => void }) {
+/** Period of the list. Due resubmissions are listed whatever their end day, so it does not apply to them. */
+export function WindowSelect({
+  value,
+  stand,
+  onChange,
+}: {
+  value: DueWindow
+  stand: GewaehrleistungFollowUpStand
+  onChange: (value: DueWindow) => void
+}) {
   const { t } = useTranslation('vehicles')
+  if (stand === 'FOLLOW_UP_DUE') return null
   return (
     <label className="block max-w-xs space-y-1 text-sm">
       <span>{t('gewaehrleistungDue.windowLabel')}</span>
@@ -79,12 +91,22 @@ export function WindowSelect({ value, onChange }: { value: DueWindow; onChange: 
 
 /** Follow-up dialog of the chosen row; nothing is rendered without one. */
 export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClose: () => void }) {
+  const { t } = useTranslation('vehicles')
   if (!row) return null
   return (
     <FollowUpDialog
       subjectType="GEWAEHRLEISTUNG_SALE"
       subjectId={row.id}
       caseLabel={`${row.vehicle} · ${row.vehicleDetail}`}
+      summary={
+        <DueCaseSummary
+          customer={row.customer}
+          contactPerson={row.contactPerson}
+          phone={row.phone}
+          phoneConsentAllowed={row.phoneConsentAllowed}
+          deadlines={[{ label: t('gewaehrleistungDue.columns.warrantyEnds'), value: row.warrantyEndsLabel }]}
+        />
+      }
       open
       onOpenChange={(open) => {
         if (!open) onClose()

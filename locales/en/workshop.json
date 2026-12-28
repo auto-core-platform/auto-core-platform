@@ -277,6 +277,7 @@
       "all": "Hand over all"
     },
     "load": {
+      "free": "{{hours}} h free",
       "ratio": "{{planned}} / {{target}} h",
       "plannedOnly": "{{planned}} h",
       "over": "Overload +{{hours}} h",
@@ -2392,6 +2393,7 @@
     "oemBadge": "OEM {{label}}",
     "keys": "Keys: {{keys}}",
     "resolvedAt": "Resolved {{date}}",
+    "vinNot17": "No lookup: VIN is not 17 characters",
     "vinRequired": "VIN missing",
     "reResolve": "Re-resolve identity",
     "reResolveShort": "Re-resolve"

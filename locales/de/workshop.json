@@ -277,6 +277,7 @@
       "all": "Alles übergeben"
     },
     "load": {
+      "free": "{{hours}} h frei",
       "ratio": "{{planned}} / {{target}} h",
       "plannedOnly": "{{planned}} h",
       "over": "Überlast +{{hours}} h",
@@ -2392,6 +2393,7 @@
     "oemBadge": "OEM {{label}}",
     "keys": "Schlüssel: {{keys}}",
     "resolvedAt": "Aufgelöst {{date}}",
+    "vinNot17": "Kein Abruf: FIN hat nicht 17 Zeichen",
     "vinRequired": "FIN fehlt",
     "reResolve": "Fahrzeugdaten neu ermitteln",
     "reResolveShort": "Erneut auflösen"

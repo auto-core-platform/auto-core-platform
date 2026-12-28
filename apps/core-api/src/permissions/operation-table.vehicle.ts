@@ -58,6 +58,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'VehicleController.create': op('vehicle.create', BACK_OFFICE_DEMO, 'tenant'),
+  'VehicleController.identityLookup': op(
+    'vehicle.identity.resolve',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehicleController.resolveIdentity': op(
     'vehicle.identity.resolve',
     BACK_OFFICE_DEMO,
@@ -788,6 +793,30 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehiclePurchaseController.remove': op(
     'vehicle_purchase.delete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  // AUT-3595: test drives carry the driver's name and address; read and written with the vehicle sale permissions.
+  'VehicleTestDriveController.list': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleTestDriveController.protocol': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleTestDriveController.driverRecords': op(
+    'loaner.driver_record.read',
+    ADMINS,
+    'tenant',
+  ),
+  'VehicleTestDriveController.create': op(
+    'vehicle_sale.create',
     BACK_OFFICE,
     'site',
     ['document_site', 'business_state'],

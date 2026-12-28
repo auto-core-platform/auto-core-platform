@@ -13,6 +13,7 @@ const RESOLVED_VEHICLE = {
   model: 'Octavia',
   year: 2020,
   plate: 'TEST-1',
+  vin: 'TMBJJ7NE0L0000001',
   make_brand_id: 'brand-skoda',
   identity_input_fingerprint: 'fp-1',
   identity_resolved_at: '2026-01-01T10:00:00.000Z',

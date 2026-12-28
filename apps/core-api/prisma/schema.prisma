@@ -395,6 +395,7 @@ model Tenant {
   supplier_return_credits     SupplierReturnCredit[]
   supplier_return_rules       SupplierReturnRule[]
   supplier_return_sequences   SupplierReturnSequence[]
+  testDrives VehicleTestDrive[]
 
   @@map("tenants")
 }
@@ -2243,6 +2244,7 @@ model Site {
   vehicle_arrival_checks          VehicleArrivalCheck[]
   cash_safe_entries              CashSafeEntry[]
   customer_advances CustomerAdvance[]
+  testDrives VehicleTestDrive[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -4309,6 +4311,7 @@ model Customer {
   /// AUT-3368: the tenant's one system customer for sales without customer data; hidden from customer lists.
   /// At most one per tenant (partial unique index in the migration).
   is_walk_in Boolean @default(false)
+  testDrives VehicleTestDrive[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, email]) // tenant-scoped
@@ -4584,6 +4587,7 @@ model Vehicle {
   deposits VehicleDeposit[]
   mileage_entries                 VehicleMileageEntry[]
   arrivalChecks                   VehicleArrivalCheck[]
+  testDrives VehicleTestDrive[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5274,6 +5278,41 @@ model VehiclePurchaseLoanAmount {
   @@index([tenant_id])
   @@index([tenant_id, loan_id])
   @@map("vehicle_purchase_loan_amounts")
+}
+
+/// AUT-3595: who drove a stock car on a test drive, and what the protocol said at that time.
+model VehicleTestDrive {
+  id                   String    @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant    @relation(fields: [tenant_id], references: [id])
+  site_id              String
+  site                 Site      @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  vehicle_id           String
+  vehicle              Vehicle   @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
+  customer_id          String
+  customer             Customer  @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  starts_at            DateTime
+  ends_at              DateTime
+  plate                String
+  mileage_out          Int?
+  known_damages        String?
+  driver_name          String?
+  driver_company_name  String?
+  driver_address       String?
+  driver_phone         String?
+  licence_checked      Boolean
+  licence_checked_name String?
+  /// Set by the GDPR erasure: the daily retention job removes the driver data from then on.
+  erase_after          DateTime?
+  created_by_user_id   String?
+  createdAt            DateTime  @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, vehicle_id])
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, erase_after])
+  @@map("vehicle_test_drives")
 }
 
 enum VehicleSaleFinancingKind {

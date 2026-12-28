@@ -3,6 +3,7 @@ import type {
   CatalogSearchConcern,
   Vehicle,
 } from '@/api/types'
+import { VIN_LENGTH, normalizeVin } from '@/components/vehicles/vehicle-vin'
 import { i18n } from '@/lib/i18n'
 
 export interface CatalogSourceMetadata {
@@ -67,12 +68,18 @@ export function isVehicleIdentityStale(vehicle: Vehicle | undefined): boolean {
   )
 }
 
-type VehicleIdentityDisplayState = 'no-vin' | 'stale' | 'resolved'
+/** Data providers only know 17-character VINs, so only those can be resolved (AUT-3647). */
+export function canResolveVehicleIdentity(vehicle: Vehicle): boolean {
+  return normalizeVin(vehicle.vin).length === VIN_LENGTH
+}
 
-/** Without a VIN a resolution is never possible, so "stale" only applies to vehicles that have one (AUT-2627). */
+type VehicleIdentityDisplayState = 'no-vin' | 'unresolvable' | 'stale' | 'resolved'
+
+/** "Stale" only applies where a resolution is possible (AUT-2627). */
 export function getVehicleIdentityDisplayState(vehicle: Vehicle): VehicleIdentityDisplayState {
   if (!vehicle.vin) return 'no-vin'
-  return isVehicleIdentityStale(vehicle) ? 'stale' : 'resolved'
+  if (!isVehicleIdentityStale(vehicle)) return 'resolved'
+  return canResolveVehicleIdentity(vehicle) ? 'stale' : 'unresolvable'
 }
 
 export function formatIdentityKeys(keys: Record<string, unknown> | null | undefined): string {

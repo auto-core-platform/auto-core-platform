@@ -27,6 +27,9 @@ import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { NewHolderParties } from '@/pages/vehicles/NewHolderParties'
 import { normalizeVin, validateVin } from './vehicle-vin'
 import { VehicleVinCount } from './VehicleVinCount'
+import { VehicleScanIntake } from './VehicleScanIntake'
+import { VehicleVinSuggestion } from './VehicleVinSuggestion'
+import { useVehicleScanPrefill } from './use-vehicle-scan-prefill'
 import { useVehicleDialogSubmit, type VinRefusal } from './use-vehicle-dialog-submit'
 import {
   VehicleRegulatorySection,
@@ -69,12 +72,12 @@ const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['
 
 const SAVE_REASON_ID = 'vehicle-dialog-save-reason'
 
-function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen: boolean; forceOpen: DetailErrors; children: ReactNode }) {
+function VehicleMoreDetails({ defaultOpen, forceOpen, reveal, children }: { defaultOpen: boolean; forceOpen: DetailErrors; reveal: number; children: ReactNode }) {
     const { t } = useTranslation('vehicles')
     const [open, setOpen] = useState(defaultOpen)
     useEffect(() => {
-        if (Object.keys(forceOpen).length > 0) setOpen(true)
-    }, [forceOpen])
+        if (Object.keys(forceOpen).length > 0 || reveal > 0) setOpen(true)
+    }, [forceOpen, reveal])
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="space-y-4">
             <CollapsibleTrigger asChild>
@@ -155,6 +158,8 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         if (isEdit || !suggestion || form.getFieldState('year').isDirty) return
         form.setValue('year', suggestion, { shouldValidate: form.formState.isSubmitted })
     }
+
+    const scan = useVehicleScanPrefill(form, regulatoryValues, setRegulatoryValues)
 
     const isOpen = controlledOpen ?? open
     /** AUT-3634: the vehicle the form was filled from, which a save is compared against. */
@@ -245,6 +250,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         onSubmit={guardDateTextSubmit(form.handleSubmit(guardedSubmit, onInvalid))}
                         className="space-y-4"
                     >
+                        <VehicleScanIntake hidden={isEdit} onRecognised={scan.apply} />
                         <VehicleCustomerField
                             fixedCustomer={defaultCustomer ?? vehicle?.customer ?? undefined}
                             value={selectedCustomer}
@@ -259,20 +265,22 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="vin"
-                                rules={{ validate: (value) => validateVin(value, baseRef.current?.vin, t) }}
+                                rules={{ validate: (value, values) => validateVin(value, baseRef.current?.vin, t, values.year) }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.vin')}</FormLabel>
                                         <FormControl>
                                             <Input {...field} value={field.value ?? ''} autoCapitalize="characters" autoComplete="off" />
                                         </FormControl>
-                                        <VehicleVinCount value={field.value} />
+                                        <VehicleVinCount value={field.value} year={form.watch('year')} />
                                         <FormMessage />
                                         <VinConflict refusal={vinRefusal} currentVin={field.value} />
                                     </FormItem>
                                 )}
                             />
                         </div>
+
+                        <VehicleVinSuggestion hidden={isEdit} form={form} />
 
                         <VehiclePlateConflictNotice
                             conflict={plateConflict.conflict}
@@ -313,7 +321,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="year"
-                                rules={{ validate: (value) => optionalVehicleYearMessage(value, yearRequired, yearMessages) }}
+                                rules={{
+                                    validate: (value) => optionalVehicleYearMessage(value, yearRequired, yearMessages),
+                                    // The build year decides how long the VIN may be.
+                                    deps: ['vin'],
+                                }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className={yearRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('vehicles:dialog.year')}</FormLabel>
@@ -326,7 +338,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             />
                         </div>
 
-                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={detailErrors}>
+                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={detailErrors} reveal={scan.reveal}>
                             <VehicleTechnicalFields control={form.control} />
                             <VehicleRegulatorySection
                                 mode="form"

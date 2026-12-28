@@ -2,6 +2,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 import {
   findAttendedSaleIds,
   gewaehrleistungEntryStatus,
+  gewaehrleistungStand,
+  resolveGewaehrleistungStandWhere,
 } from './gewaehrleistung-due-stand.js';
 
 const agreedAt = new Date('2026-12-09T14:00:00.000Z');
@@ -68,5 +70,34 @@ describe('gewaehrleistungEntryStatus (AUT-3663)', () => {
     expect(workshopOrder.findFirst.mock.calls[0]?.[0]).toMatchObject({
       where: { tenant_id: 't-1', site_id: 's-graz', vehicle_id: 'v-1' },
     });
+  });
+});
+
+describe('resubmissions (AUT-3672)', () => {
+  it('keeps a decline with a day in progress and closes one without', () => {
+    expect(gewaehrleistungStand('DECLINED', false, true)).toBe('IN_PROGRESS');
+    expect(gewaehrleistungStand('DECLINED', false)).toBe('DONE');
+    expect(gewaehrleistungStand('DECLINED', true, true)).toBe('DONE');
+  });
+
+  it('filters due entries on the Vienna day, scoped to the tenant', async () => {
+    const findMany = jest.fn<() => Promise<unknown[]>>();
+    const where = await resolveGewaehrleistungStandWhere(
+      { followUpEntry: { findMany } as never },
+      { tenantId: 't-1', siteIds: ['s-1'] },
+      'FOLLOW_UP_DUE',
+      // 23:30 UTC is already the next day in Vienna.
+      new Date('2026-12-09T23:30:00.000Z'),
+    );
+    expect(where).toEqual({
+      follow_up_entries: {
+        some: {
+          tenant_id: 't-1',
+          is_current: true,
+          follow_up_on: { lte: new Date('2026-12-10T00:00:00.000Z') },
+        },
+      },
+    });
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

@@ -95,6 +95,19 @@ describe('work order action run context: assign mechanic (Cmd+K and peek)', () =
     expect(toast.success).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['2026-12-15T08:00:00.000Z', 0],
+    ['2026-12-12T08:00:00.000Z', 1],
+  ])('warns for the leave ending 12.12. with an appointment at %s: %i time(s)', async (scheduledStartAt, warnings) => {
+    assignMutateAsync.mockResolvedValue({})
+    const { result } = renderHook(() => useWorkOrderActionRunContext())
+
+    await result.current.assignMechanic?.('order-1', 'mech-3', 'mech-1', { scheduledStartAt })
+
+    expect(toast.warning).toHaveBeenCalledTimes(warnings)
+    expect(toast.success).toHaveBeenCalledTimes(1 - warnings)
+  })
+
   it.each(['mech-2', 'mech-5'])('shows only the success toast for the present or unknown mechanic %s', async (id) => {
     assignMutateAsync.mockResolvedValue({})
     const { result } = renderHook(() => useWorkOrderActionRunContext())

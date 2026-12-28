@@ -628,6 +628,30 @@ test.describe('Blueprint: Workshop Board', () => {
 
   })
 
+  test('AUT-3740: WHEN an order is urgent THEN its card says Dringend and leads the mechanic column', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupBoardRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    const planned = { ...mockOrder, id: 'ws-planned', orderNumber: 'WO-2026-0010', scheduledStartAt: new Date().toISOString() }
+    const urgent = { ...mockOrder, id: 'ws-urgent', orderNumber: 'WO-2026-0011', priority: 'URGENT' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+      route.fulfill({ json: { data: [planned, urgent], completed: [] } }),
+    )
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+    const column = page.getByTestId(`board-column-${MECHANIC_ID}`)
+    const cards = column.locator('[data-testid^="workshop-order-card-"]')
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first()).toHaveAttribute('data-testid', 'workshop-order-card-ws-urgent')
+    await expect(cards.first().getByText(deWorkshop.orderPriorityBadge.URGENT, { exact: true })).toBeVisible()
+
+    await cards.first().scrollIntoViewIfNeeded()
+    await testInfo.attach('board-urgent-first-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors, 'no console or network errors').toEqual([])
+  })
+
   test('Empty state "Go to Settings" routes to Settings employees tab', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 

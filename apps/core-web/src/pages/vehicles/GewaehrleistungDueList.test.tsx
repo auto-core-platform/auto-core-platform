@@ -1,3 +1,4 @@
+import { followUpInDays } from '@/components/vehicles/pickerl-follow-up'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -124,6 +125,29 @@ describe('GewaehrleistungDueList', () => {
         </MemoryRouter>,
       )
 
+    it('offers "Wiedervorlage fällig" and drops the period choice for it (AUT-3672)', () => {
+      mockRows([])
+      renderList()
+      const select = screen.getByLabelText(deVehicles.followUp.filterAria)
+      fireEvent.change(select, { target: { value: 'FOLLOW_UP_DUE' } })
+      expect(screen.getByRole('option', { name: deVehicles.followUp.filter.FOLLOW_UP_DUE })).toBeInTheDocument()
+      expect(vi.mocked(dueListApi.useGewaehrleistungDueListState).mock.calls.at(-1)?.[1]).toBe('FOLLOW_UP_DUE')
+      expect(screen.queryByLabelText(deVehicles.gewaehrleistungDue.windowAria)).not.toBeInTheDocument()
+      expect(screen.getByText(deVehicles.gewaehrleistungDue.emptyFollowUpDue)).toBeInTheDocument()
+    })
+
+    it('lists a case waiting for its day after the others until that day (AUT-3672)', () => {
+      const dated = (id: string, days: number) => ({
+        ...baseRow(id),
+        stand: 'IN_PROGRESS',
+        follow_up: { ...entry('NO_ANSWER', 'IN_PROGRESS'), follow_up_on: followUpInDays(days) },
+      })
+      mockRows([dated('later', 7), dated('today', 0), baseRow('none')])
+      renderList()
+      const plates = screen.getAllByText(/^W-(later|today|none)$/).map((node) => node.textContent)
+      expect(plates).toEqual(['W-today', 'W-none', 'W-later'])
+    })
+
     it('shows open, in progress and the work order with a link per case', () => {
       mockRows([
         baseRow('a'),
@@ -149,7 +173,7 @@ describe('GewaehrleistungDueList', () => {
       expect(screen.getByText(deVehicles.followUp.stand.IN_PROGRESS, { selector: 'span' })).toBeInTheDocument()
       expect(screen.getByText(/Nicht erreicht · .* · Eva Berger/)).toBeInTheDocument()
       expect(screen.getByText('Mailbox besprochen')).toBeInTheDocument()
-      expect(screen.getByText(/Wiedervorlage/)).toBeInTheDocument()
+      expect(screen.getByText(/Wiedervorlage/, { selector: 'p' })).toBeInTheDocument()
       const link = screen.getByRole('link', { name: /Auftrag WO-2026-0009 · Termin/ })
       expect(link).toHaveAttribute('href', '/workshop/orders/wo-1')
     })
@@ -494,5 +518,17 @@ describe('row actions (AUT-1768)', () => {
     await openMenu()
     await screen.findByRole('menuitem', { name: 'Termin planen' })
     expect(screen.queryByRole('menuitem', { name: 'Anrufen' })).not.toBeInTheDocument()
+  })
+
+  it('names customer, contact person, phone and deadline in the Nachfassen dialog (AUT-3693)', async () => {
+    renderRows([row('a', { type: 'COMPANY', first_name: 'Anna', last_name: 'Alpin', phone: '+43 1 234' })])
+    fireEvent.click((await screen.findAllByRole('button', { name: /Nachfassen/ }))[0])
+    const summary = within(await screen.findByTestId('due-case-summary'))
+    expect(summary.getByText('Example GmbH')).toBeInTheDocument()
+    expect(summary.getByText('Anna Alpin')).toBeInTheDocument()
+    expect(summary.getByRole('link', { name: '+43 1 234' })).toHaveAttribute('href', 'tel:+431234')
+    expect(summary.getByText(deVehicles.gewaehrleistungDue.columns.warrantyEnds)).toBeInTheDocument()
+    expect(summary.getByText('16.12.2026')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /W-a/ })).toBeInTheDocument()
   })
 })

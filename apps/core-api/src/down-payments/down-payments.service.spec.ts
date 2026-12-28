@@ -200,4 +200,17 @@ describe('DownPaymentsService.create rounding (AUT-4724)', () => {
     });
     expect(invoiceCreate).not.toHaveBeenCalled();
   });
+
+  it('asks for a fixed amount below the total as it was typed', async () => {
+    const { service, invoiceCreate } = reportedOrder();
+
+    await expect(
+      service.create({ salesOrderId: 'so-1', amount: 500 }),
+    ).rejects.toThrow('stop after the amount');
+
+    const [{ data }] = invoiceCreate.mock.calls[0] as [
+      { data: { total_gross: Prisma.Decimal } },
+    ];
+    expect(data.total_gross.toFixed(2)).toBe('500.00');
+  });
 });
