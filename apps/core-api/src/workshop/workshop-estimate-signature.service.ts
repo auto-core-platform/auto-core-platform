@@ -27,6 +27,7 @@ import { resolveCustomerEstimateRecipientEmail } from './workshop-estimate-custo
 import { assertVersionDecidable } from './workshop-estimate-decision.helpers.js';
 import {
   findActorUserId,
+  resolveEstimateReadScope,
   resolveEstimateScope,
   type EstimateScope,
   scopedVersionWhere,
@@ -180,7 +181,7 @@ export class WorkshopEstimateSignatureService {
 
   /** `GET …/signature-requests`: the requests of one version, newest first. */
   async list(versionId: string): Promise<SignatureRequestResponseDto[]> {
-    const scope = await resolveEstimateScope({
+    const scope = await resolveEstimateReadScope({
       prisma: this.prisma,
       tenantContext: this.tenantContext,
       siteContext: this.siteContext,

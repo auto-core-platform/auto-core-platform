@@ -1312,6 +1312,7 @@
     "vendor.read",
     "vendor.unbilled_receipts.read",
     "vendor.update",
+    "workshop.estimate.read",
     "workshop.order.read"
   ]
 }

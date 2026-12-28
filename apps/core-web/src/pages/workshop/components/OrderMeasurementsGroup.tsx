@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTyreSetsByVehicle } from '@/api/tyre-storage'
 import { useAccess } from '@/access/use-access'
-import { canReadTyreSetsByVehicle, canReadWorkshopMeasurements } from '@/features/actions/action-role-predicates'
+import { canReadOrderTyreMeasurements, canReadTyreSetsByVehicle, canReadWorkshopMeasurements } from '@/features/actions/action-role-predicates'
 import { useTyreMeasurements } from '@/api/tyre-measurements'
 import { useWorkshopMeasurements } from '@/api/workshop-measurements'
 import { WorkshopOrderMeasurementsSection } from '@/components/workshop/WorkshopOrderMeasurementsSection'
@@ -19,8 +19,9 @@ const ORDER_PARENT_KIND = 'order' as const
  */
 export function OrderMeasurementsGroup({ orderId, vehicleId, tyreSets }: { orderId: string; vehicleId: string; tyreSets: ReactNode }) {
   const { t } = useTranslation('workshop')
-  const tyre = useTyreMeasurements({ kind: ORDER_PARENT_KIND, id: orderId }, true)
   const access = useAccess()
+  const canReadTyres = canReadOrderTyreMeasurements(access)
+  const tyre = useTyreMeasurements({ kind: ORDER_PARENT_KIND, id: orderId }, canReadTyres)
   const brakes = useWorkshopMeasurements(orderId, 1, canReadWorkshopMeasurements(access))
   const storedSets = useTyreSetsByVehicle(vehicleId, canReadTyreSetsByVehicle(access))
   const hasData =
@@ -43,7 +44,7 @@ export function OrderMeasurementsGroup({ orderId, vehicleId, tyreSets }: { order
       </CollapsibleTrigger>
       <CollapsibleContent forceMount hidden={!open} className="mt-4 space-y-6">
         {tyreSets}
-        <TyreMeasurementSection parent={{ kind: ORDER_PARENT_KIND, id: orderId }} orderId={orderId} />
+        {canReadTyres ? <TyreMeasurementSection parent={{ kind: ORDER_PARENT_KIND, id: orderId }} orderId={orderId} /> : null}
         <div className="min-w-0">
           <WorkshopOrderMeasurementsSection orderId={orderId} />
         </div>
