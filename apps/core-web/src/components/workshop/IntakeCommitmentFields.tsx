@@ -24,7 +24,8 @@ export interface IntakeCommitmentPayload {
 type CommitmentError = 'pickupPast' | 'pickupInvalid' | 'appointmentInvalid' | 'limitInvalid'
 
 /** Pickup promise, callback number (prefilled from the customer) and approval limit of the intake dialog. */
-export function useIntakeCommitments(customerId: string) {
+// `typedPhone` is the number of a customer who does not exist yet (AUT-3928).
+export function useIntakeCommitments(customerId: string, typedPhone = '') {
   const customer = useCustomer<{ phone?: string | null }>(customerId)
   const [pickup, setPickup] = useState('')
   const [appointment, setAppointment] = useState('')
@@ -39,8 +40,8 @@ export function useIntakeCommitments(customerId: string) {
   const [appointmentTextInvalid, setAppointmentTextInvalid] = useState(false)
   const [pickupTimePending, setPickupTimePending] = useState(false)
   const [appointmentTimePending, setAppointmentTimePending] = useState(false)
-  const phone = phoneInput ?? customer.data?.phone ?? ''
-  const phoneChanged = phoneInput !== null && phoneInput !== (customer.data?.phone ?? '')
+  const phone = phoneInput ?? customer.data?.phone ?? typedPhone
+  const phoneChanged = phoneInput !== null && phoneInput !== (customer.data?.phone ?? typedPhone)
   /** Something was typed or picked that closing the dialog would lose. */
   const changed = [phoneChanged, pickupTextInvalid, appointmentTextInvalid, pickupTimePending, appointmentTimePending, pickup, appointment, limit].some(Boolean)
 
