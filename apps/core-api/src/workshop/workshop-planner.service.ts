@@ -332,11 +332,10 @@ export class WorkshopPlannerService {
       search,
       settings.openingHours,
     );
-    const overOneDay = workdayMinutes > 0 && durationMinutes > workdayMinutes;
-    const { picked, hasMore } =
-      overOneDay && query.multiDay === 'true'
-        ? await this.searchMultiDay(search)
-        : await this.searchWeekByWeek(search);
+    const { picked, hasMore } = await this.searchProposals(
+      search,
+      workdayMinutes,
+    );
 
     const bays = picked.length
       ? await this.prisma.bay.findMany({
@@ -377,6 +376,15 @@ export class WorkshopPlannerService {
       search.timeZone,
     );
     return longestWorkdayMinutes(dates, { holidays, openingHours });
+  }
+
+  /** Work longer than every working day has no single-day slot; on request it gets windows over several days. */
+  private searchProposals(search: NextSlotSearch, workdayMinutes: number) {
+    const overOneDay =
+      workdayMinutes > 0 && search.durationMinutes > workdayMinutes;
+    return overOneDay && search.query.multiDay === 'true'
+      ? this.searchMultiDay(search)
+      : this.searchWeekByWeek(search);
   }
 
   private searchWeekByWeek(search: NextSlotSearch) {
