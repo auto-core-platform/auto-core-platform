@@ -2,13 +2,7 @@ import type { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
 import { floorOccupancy } from './workshop-floor-occupancy.js';
 import { effectiveHours } from './workshop-planner.hours.js';
-import {
-  eachLocalDate,
-  formatLocalDate,
-  parseHhMm,
-  parseLocalDate,
-  zonedWallClockToUtc,
-} from './workshop-planner.time.js';
+import { eachLocalDate, formatLocalDate } from './workshop-planner.time.js';
 import {
   breakWindow,
   syntheticWindow,
@@ -87,27 +81,7 @@ export function openingWindowForDay(
   if (!hours.openTime || !hours.closeTime) {
     return null;
   }
-  const { year, month, day } = parseLocalDate(isoDate);
-  const open = parseHhMm(hours.openTime);
-  const close = parseHhMm(hours.closeTime);
-  return {
-    start: zonedWallClockToUtc(
-      timeZone,
-      year,
-      month,
-      day,
-      open.hour,
-      open.minute,
-    ),
-    end: zonedWallClockToUtc(
-      timeZone,
-      year,
-      month,
-      day,
-      close.hour,
-      close.minute,
-    ),
-  };
+  return syntheticWindow(timeZone, isoDate, hours);
 }
 
 /** First opening-grid slot start at or after the searchable window lower bound. */

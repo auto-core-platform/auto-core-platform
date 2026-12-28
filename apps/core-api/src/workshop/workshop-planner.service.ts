@@ -75,6 +75,27 @@ export const PLANNER_UNASSIGNED_LIMIT = 20;
 /** Weeks (7 days each) searched for free slots before giving up. */
 const SLOT_SEARCH_WEEKS = 8;
 
+type NextSlotSearch = {
+  tenantId: string;
+  siteId: string;
+  timeZone: string;
+  now: Date;
+  fromDate: string;
+  durationMinutes: number;
+  limit: number;
+  bayId?: string;
+};
+
+/** First day after the searched weeks. */
+function searchEndDate(fromDate: string): string {
+  return addIsoDays(fromDate, SLOT_SEARCH_WEEKS * 7);
+}
+
+function localMidnight(timeZone: string, isoDate: string): Date {
+  const { year, month, day } = parseLocalDate(isoDate);
+  return zonedWallClockToUtc(timeZone, year, month, day, 0, 0);
+}
+
 @Injectable()
 export class WorkshopPlannerService {
   constructor(
@@ -296,61 +317,25 @@ export class WorkshopPlannerService {
       settings.slot_minutes,
     );
     const limit = query.limit ?? PLANNER_SLOTS_DEFAULT_LIMIT;
-    const midnight = (isoDate: string) => {
-      const { year, month, day } = parseLocalDate(isoDate);
-      return zonedWallClockToUtc(timeZone, year, month, day, 0, 0);
+    const search: NextSlotSearch = {
+      tenantId,
+      siteId,
+      timeZone,
+      now,
+      fromDate,
+      durationMinutes,
+      limit,
+      bayId: query.bayId,
     };
-
-    const holidays = await this.prisma.workshopHoliday.findMany({
-      where: { tenant_id: tenantId, site_id: siteId },
-    });
-    const searchEnd = addIsoDays(fromDate, SLOT_SEARCH_WEEKS * 7);
-    const workdayMinutes = longestWorkdayMinutes(
-      eachLocalDate(midnight(fromDate), midnight(searchEnd), timeZone),
-      { holidays, openingHours: settings.openingHours },
+    const workdayMinutes = await this.longestWorkday(
+      search,
+      settings.openingHours,
     );
     const overOneDay = workdayMinutes > 0 && durationMinutes > workdayMinutes;
-
-    const found: WorkshopSlotCandidate[] = [];
-    if (overOneDay && query.multiDay === 'true') {
-      const from = midnight(fromDate);
-      const range = {
-        from: from > now ? from : now,
-        to: midnight(addIsoDays(searchEnd, MULTI_DAY_SPILL_DAYS)),
-      };
-      const data = await loadSiteSlotData(
-        { prisma: this.prisma, settings: this.settingsService },
-        { tenantId, siteId, range, bayId: query.bayId },
-      );
-      if (query.bayId && data.bays.length === 0) {
-        throw new NotFoundException(`Bay ${query.bayId} not found`);
-      }
-      found.push(
-        ...findMultiDaySlots(
-          { ...data, range, durationMinutes },
-          addIsoDays(searchEnd, -1),
-        ),
-      );
-    } else {
-      let weekStart = fromDate;
-      for (let week = 0; week < SLOT_SEARCH_WEEKS; week += 1) {
-        const nextWeekStart = addIsoDays(weekStart, 7);
-        const windowStart = midnight(weekStart);
-        const result = await this.listAvailableSlots({
-          tenantId,
-          siteId,
-          from: (windowStart > now ? windowStart : now).toISOString(),
-          to: midnight(nextWeekStart).toISOString(),
-          durationMinutes,
-          bayId: query.bayId,
-        });
-        found.push(...result.slots);
-        weekStart = nextWeekStart;
-        if (pickSlotProposals(found, limit).length >= limit) {
-          break;
-        }
-      }
-    }
+    const found =
+      overOneDay && query.multiDay === 'true'
+        ? await this.searchMultiDay(search)
+        : await this.searchWeekByWeek(search);
 
     const picked = pickSlotProposals(found, limit);
     const bays = picked.length
@@ -375,6 +360,72 @@ export class WorkshopPlannerService {
         endAt: slot.endAt.toISOString(),
       })),
     };
+  }
+
+  /** Working minutes of the longest day in the searched weeks. */
+  private async longestWorkday(
+    search: NextSlotSearch,
+    openingHours: WorkshopOpeningHour[],
+  ): Promise<number> {
+    const holidays = await this.prisma.workshopHoliday.findMany({
+      where: { tenant_id: search.tenantId, site_id: search.siteId },
+    });
+    const dates = eachLocalDate(
+      localMidnight(search.timeZone, search.fromDate),
+      localMidnight(search.timeZone, searchEndDate(search.fromDate)),
+      search.timeZone,
+    );
+    return longestWorkdayMinutes(dates, { holidays, openingHours });
+  }
+
+  private async searchWeekByWeek(
+    search: NextSlotSearch,
+  ): Promise<WorkshopSlotCandidate[]> {
+    const { tenantId, siteId, timeZone, now, durationMinutes } = search;
+    const found: WorkshopSlotCandidate[] = [];
+    let weekStart = search.fromDate;
+    for (let week = 0; week < SLOT_SEARCH_WEEKS; week += 1) {
+      const nextWeekStart = addIsoDays(weekStart, 7);
+      const windowStart = localMidnight(timeZone, weekStart);
+      const result = await this.listAvailableSlots({
+        tenantId,
+        siteId,
+        from: (windowStart > now ? windowStart : now).toISOString(),
+        to: localMidnight(timeZone, nextWeekStart).toISOString(),
+        durationMinutes,
+        bayId: search.bayId,
+      });
+      found.push(...result.slots);
+      weekStart = nextWeekStart;
+      if (pickSlotProposals(found, search.limit).length >= search.limit) {
+        break;
+      }
+    }
+    return found;
+  }
+
+  /** One load over all searched weeks: a window over several days does not fit the weekly ranges. */
+  private async searchMultiDay(
+    search: NextSlotSearch,
+  ): Promise<WorkshopSlotCandidate[]> {
+    const { tenantId, siteId, timeZone, now, bayId } = search;
+    const searchEnd = searchEndDate(search.fromDate);
+    const from = localMidnight(timeZone, search.fromDate);
+    const range = {
+      from: from > now ? from : now,
+      to: localMidnight(timeZone, addIsoDays(searchEnd, MULTI_DAY_SPILL_DAYS)),
+    };
+    const data = await loadSiteSlotData(
+      { prisma: this.prisma, settings: this.settingsService },
+      { tenantId, siteId, range, bayId },
+    );
+    if (bayId && data.bays.length === 0) {
+      throw new NotFoundException(`Bay ${bayId} not found`);
+    }
+    return findMultiDaySlots(
+      { ...data, range, durationMinutes: search.durationMinutes },
+      addIsoDays(searchEnd, -1),
+    );
   }
 
   /**
