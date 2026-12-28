@@ -149,16 +149,14 @@ function usePermittedTyreSets(vehicleId: string | undefined, customerId: string 
   }
 }
 
-export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, asRow = false, swapOrder, nameOtherOwner = false }: Props) {
+export function TyreSetsSummary({ asRow = false, ...props }: Props) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
 
-  const canCreate = canCreateTyreSet(useAccess())
+  const { vehicleId, customerId, swapOrder } = props
   const { sets, isLoading, hiddenWithoutRead } = usePermittedTyreSets(vehicleId, customerId)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [editSet, setEditSet] = useState<TyreSet | null>(null)
 
   if (!vehicleId && !customerId) return null
   if (hiddenWithoutRead) return null
@@ -166,7 +164,15 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, asRow
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t('tyreStorage.summary.loading')}</p>
   }
+  return <TyreSetsBlock {...props} sets={sets} />
+}
 
+/** The sets in the file of a vehicle or customer, where they are also created and edited. */
+function TyreSetsBlock({ sets, vehicleId, customerId, readOnly = false, swapOrder, nameOtherOwner }: Omit<Props, 'asRow'> & { sets: TyreSet[] }) {
+  const { t } = useTranslation('inventory')
+  const canCreate = canCreateTyreSet(useAccess())
+  const [createOpen, setCreateOpen] = useState(false)
+  const [editSet, setEditSet] = useState<TyreSet | null>(null)
   // Only set when the member may create one here.
   const createFor = canCreate && !readOnly ? (customerId ?? sets[0]?.customerId) : undefined
 

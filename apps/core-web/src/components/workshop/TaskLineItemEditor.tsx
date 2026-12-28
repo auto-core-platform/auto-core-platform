@@ -142,9 +142,9 @@ function useAddLine({
   lineItems,
   readOnly,
   onLineItemsChange,
-  flash,
-}: Pick<TaskLineItemEditorProps, 'taskId' | 'taskCostBearer' | 'lineItems' | 'readOnly' | 'onLineItemsChange'> & { flash: (id: string) => void }) {
+}: Pick<TaskLineItemEditorProps, 'taskId' | 'taskCostBearer' | 'lineItems' | 'readOnly' | 'onLineItemsChange'>) {
   const { t } = useTranslation('workshop')
+  const [mergedId, flash] = useMergeFlash()
   // Scans finish after the render they were typed in: they add to the lines as they are then.
   const latest = useRef({ lineItems, readOnly, onLineItemsChange })
   useLayoutEffect(() => {
@@ -167,7 +167,29 @@ function useAddLine({
     toast.success(t('taskLineEditor.mergedQty', { qty: formatNumber(mergedQty) }))
   }
 
-  return { nextLineId, addLine }
+  return { nextLineId, addLine, mergedId }
+}
+
+/** What a row may change, and the questions asked before a staged or ordered part is removed. */
+function useLineUpdates({ lineItems, readOnly, onLineItemsChange }: Pick<TaskLineItemEditorProps, 'lineItems' | 'readOnly' | 'onLineItemsChange'>) {
+  const edits = useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
+  const staged = useStagedLineRemove(lineItems, edits.removeLineItem, onLineItemsChange)
+  const onOrder = useOnOrderPartLineRemoval(lineItems, !readOnly)
+  const updates: TaskLineUpdates = {
+    onRemove: (id) => onOrder.remove(id, () => staged.handleRemoveLineItem(id)),
+    onQuantity: edits.updateLineItemQuantity,
+    onUnitPrice: edits.updateLineItemUnitPrice,
+    onDiscount: edits.updateLineItemDiscount,
+    onVat: edits.updateLineItemVat,
+    onActualHours: edits.updateLaborActualHours,
+  }
+  const removeDialogs = (
+    <>
+      <StagedLineRemoveDialog line={staged.linePendingReturnRemove} onClose={staged.closeReturnRemove} onConfirm={staged.confirmReturnRemove} />
+      <OnOrderRemoveDialog {...onOrder.dialog} />
+    </>
+  )
+  return { updates, removeDialogs }
 }
 
 /** The lines have more than one VAT rate, so each names its own. */
@@ -190,26 +212,11 @@ export function TaskLineItemEditor({
 }: TaskLineItemEditorProps) {
   const { t } = useTranslation('workshop')
   const lineError = useLineItemFieldError(taskId)
-  const [mergedId, flash] = useMergeFlash()
   useEffect(() => {
     void ensureNamespaceLoaded('workshop')
   }, [])
-  const { nextLineId, addLine } = useAddLine({ taskId, taskCostBearer, lineItems, readOnly, onLineItemsChange, flash })
-  const edits = useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
-  const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } = useStagedLineRemove(
-    lineItems,
-    edits.removeLineItem,
-    onLineItemsChange,
-  )
-  const onOrderRemoval = useOnOrderPartLineRemoval(lineItems, !readOnly)
-  const updates: TaskLineUpdates = {
-    onRemove: (id) => onOrderRemoval.remove(id, () => handleRemoveLineItem(id)),
-    onQuantity: edits.updateLineItemQuantity,
-    onUnitPrice: edits.updateLineItemUnitPrice,
-    onDiscount: edits.updateLineItemDiscount,
-    onVat: edits.updateLineItemVat,
-    onActualHours: edits.updateLaborActualHours,
-  }
+  const { nextLineId, addLine, mergedId } = useAddLine({ taskId, taskCostBearer, lineItems, readOnly, onLineItemsChange })
+  const { updates, removeDialogs } = useLineUpdates({ lineItems, readOnly, onLineItemsChange })
   const lines = withoutCancelledLineItems(lineItems)
   const mixedVat = hasMixedVat(lines)
 
@@ -249,8 +256,7 @@ export function TaskLineItemEditor({
         </div>
       </div>
       <LineItemTableError taskId={taskId} />
-      <StagedLineRemoveDialog line={linePendingReturnRemove} onClose={closeReturnRemove} onConfirm={confirmReturnRemove} />
-      <OnOrderRemoveDialog {...onOrderRemoval.dialog} />
+      {removeDialogs}
     </div>
   )
 }

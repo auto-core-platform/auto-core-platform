@@ -53,6 +53,16 @@ function NoticesToggle({ open, others, listId, onToggle }: { open: boolean; othe
   )
 }
 
+/** Stays mounted while closed: the details own dialogs and Cmd+K actions. */
+function NoticeDetails({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+  if (!children) return null
+  return (
+    <div id={id} hidden={!open} className="mt-2 space-y-3 pb-1">
+      {children}
+    </div>
+  )
+}
+
 /**
  * At most one line of notices under the facts of a document: the first one in the order given, the others behind "+n".
  * The caller passes only notices that apply; with none nothing renders.
@@ -61,8 +71,7 @@ export function DocumentNotices({ notices, className, details, detailsEmpty = fa
   const [open, setOpen] = useState(false)
   const listId = useId()
   const [first, ...others] = notices
-  // The details stay mounted: they own dialogs and Cmd+K actions.
-  if (!first) return <div hidden>{details}</div>
+  if (!first) return details ? <div hidden>{details}</div> : null
   const tone = first.tone ?? 'danger'
   const expandable = others.length > 0 || (Boolean(details) && !detailsEmpty)
   return (
@@ -81,11 +90,7 @@ export function DocumentNotices({ notices, className, details, detailsEmpty = fa
         {first.action}
         {expandable ? <NoticesToggle open={open} others={others.length} listId={listId} onToggle={() => setOpen((shown) => !shown)} /> : null}
       </div>
-      {details ? (
-        <div id={listId} hidden={!open} className="mt-2 space-y-3 pb-1">
-          {details}
-        </div>
-      ) : null}
+      <NoticeDetails id={listId} open={open}>{details}</NoticeDetails>
     </Alert>
   )
 }

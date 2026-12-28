@@ -1249,6 +1249,22 @@ function useEstimateRefresh(orderRevision: WorkshopEstimateCardProps['orderRevis
   }, [orderRevision, queryClient])
 }
 
+/** An order without an estimate: one line with the button that creates it. */
+function EstimateStart({ canEdit, busy, createDisabled, loading, ...binding }: {
+  canEdit: boolean
+  busy: boolean
+  createDisabled: boolean
+  loading: boolean
+} & Omit<Parameters<typeof EmptyEstimateHeader>[0], 'disabled'>) {
+  // A finished order can no longer get an estimate: without one there is nothing to say (product decision, AUT-4032).
+  if (!canEdit) return null
+  return (
+    <Card className='min-w-0 max-w-full' data-testid='estimate-empty-state'>
+      <EmptyEstimateHeader {...binding} disabled={busy || createDisabled || loading} />
+    </Card>
+  )
+}
+
 type EstimateIntroProps = { estimate: WorkshopEstimate | null; error: Error | null; blocked: boolean } & Pick<ReturnType<typeof useEstimateCardHandlers>, 'block' | 'override'>
 
 /** First in the card: the number of the estimate, or what stands in the way of a first one. */
@@ -1394,19 +1410,18 @@ export function WorkshopEstimateCard({
   })
 
   const empty = !estimate && !estimateQuery.isError
-  // A finished order can no longer get an estimate: without one there is nothing to say (product decision, AUT-4032).
-  if (empty && !canEdit) return null
-  if (empty && !blockedForOrders) {
+  if (empty && !(canEdit && blockedForOrders)) {
     return (
-      <Card className='min-w-0 max-w-full' data-testid='estimate-empty-state'>
-        <EmptyEstimateHeader
-          actions={estimateActions}
-          actionRecord={actionRecord}
-          runContext={runContext}
-          access={access}
-          disabled={busy || createBlocked || estimateQuery.isPending}
-        />
-      </Card>
+      <EstimateStart
+        canEdit={canEdit}
+        busy={busy}
+        createDisabled={createBlocked}
+        loading={estimateQuery.isPending}
+        actions={estimateActions}
+        actionRecord={actionRecord}
+        runContext={runContext}
+        access={access}
+      />
     )
   }
 

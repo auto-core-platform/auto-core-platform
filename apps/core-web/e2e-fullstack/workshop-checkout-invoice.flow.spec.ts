@@ -148,7 +148,7 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     })
 
     await gotoWithReadySession(page, '/dashboard')
-    await openWorkshopCheckout(page, order.id)
+    await openWorkshopCheckout(page, order.id, { hasDraft: true })
 
     const vat = await readCheckoutAmount(page, 'vat')
     const total = await readCheckoutAmount(page, 'gross')
@@ -243,7 +243,7 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     })
 
     await gotoWithReadySession(page, '/dashboard')
-    await openWorkshopCheckout(page, order.id)
+    await openWorkshopCheckout(page, order.id, { hasDraft: true })
 
     const vat = await readCheckoutAmount(page, 'vat')
     const total = await readCheckoutAmount(page, 'gross')

@@ -109,13 +109,16 @@ export async function createCompletedWorkshopOrder(
   return order
 }
 
-export async function openWorkshopCheckout(page: Page, orderId: string) {
+/** The billing panel is titled with the draft and its number once there is one. */
+export async function openWorkshopCheckout(page: Page, orderId: string, { hasDraft = false } = {}) {
+  const { title, titleDraft } = DE_FULLSTACK_WORKSHOP.checkoutSummary
+  const heading = hasDraft ? new RegExp(`^${titleDraft.replace('{{number}}', '\\S+')}$`) : title
   await page.goto(`/workshop/orders/${orderId}`)
   await page
     .getByRole('button', { name: DE_FULLSTACK_WORKSHOP.checkout.primaryAction, exact: true })
     .click()
   await expect(
-    page.getByRole('heading', { level: 2, name: DE_FULLSTACK_WORKSHOP.checkoutSummary.title, exact: true }),
+    page.getByRole('heading', { level: 2, name: heading, exact: true }),
   ).toBeVisible()
 }
 
