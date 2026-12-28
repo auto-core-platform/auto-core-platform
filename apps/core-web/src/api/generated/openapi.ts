@@ -6056,6 +6056,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/planner/intake-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopPlannerController_getIntakeDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/planner/slots": {
         parameters: {
             query?: never;
@@ -26016,6 +26032,8 @@ export interface components {
             carWithCustomer?: boolean;
             /** @description Reason for the visit as reported on the order; absent when empty. */
             reportedIssue?: string;
+            /** @description A loaner car is booked for the order. */
+            loanerCar?: boolean;
             /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
             warnings?: components["schemas"]["PlannerBookingWarningDto"][];
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
@@ -26047,6 +26065,9 @@ export interface components {
             vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
             /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
             carWithCustomer?: boolean;
+            reportedIssue?: string;
+            /** @description A loaner car is booked for the order. */
+            loanerCar?: boolean;
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -26062,6 +26083,23 @@ export interface components {
             unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
             /** @description Number of all matching unassigned orders (not limited). */
             unassignedTotal: number;
+        };
+        IntakeDayOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            /** @description When the car was accepted (AUT-3923). */
+            acceptedAt: string;
+            customer?: components["schemas"]["PlannerCustomerDto"] | null;
+            vehicle: components["schemas"]["PlannerVehicleDto"];
+            reportedIssue?: string;
+            /** @description The check-in can still be done and is not completed. */
+            checkInOpen: boolean;
+            /** @description A loaner car is booked for the order. */
+            loanerCar: boolean;
+        };
+        IntakeDayResponseDto: {
+            timezone: string;
+            orders: components["schemas"]["IntakeDayOrderDto"][];
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
@@ -52187,6 +52225,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlannerGridResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopPlannerController_getIntakeDay: {
+        parameters: {
+            query: {
+                bayId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDayResponseDto"];
                 };
             };
         };

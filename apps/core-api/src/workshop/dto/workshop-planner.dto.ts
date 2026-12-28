@@ -251,6 +251,9 @@ export class PlannerBookingDto {
   })
   reportedIssue?: string;
 
+  @ApiPropertyOptional({ description: 'A loaner car is booked for the order.' })
+  loanerCar?: boolean;
+
   @ApiPropertyOptional({
     type: [PlannerBookingWarningDto],
     description:
@@ -304,6 +307,12 @@ export class PlannerUnassignedOrderDto {
       'True while the customer has the car although the order stays open (AUT-4621); absent otherwise.',
   })
   carWithCustomer?: boolean;
+
+  @ApiPropertyOptional({ type: String })
+  reportedIssue?: string;
+
+  @ApiPropertyOptional({ description: 'A loaner car is booked for the order.' })
+  loanerCar?: boolean;
 }
 
 export class PlannerGridResponseDto {

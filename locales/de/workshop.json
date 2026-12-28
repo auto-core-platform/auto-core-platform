@@ -2297,6 +2297,8 @@
       "loadError": "Termine konnten nicht geladen werden.",
       "truncated": "Nicht alle Termine ohne Bühne passen in diese Liste.",
       "allOrders": "Alle Aufträge",
+      "checkInOpen": "Check-in offen",
+      "loanerCar": "Ersatzwagen",
       "state": {
         "expected": "Erwartet",
         "overdue": "Überfällig",

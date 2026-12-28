@@ -18816,6 +18816,54 @@
         ]
       }
     },
+    "/api/workshop/planner/intake-day": {
+      "get": {
+        "operationId": "WorkshopPlannerController_getIntakeDay",
+        "parameters": [
+          {
+            "name": "bayId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeDayResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/planner/slots": {
       "get": {
         "operationId": "WorkshopPlannerController_listNextSlots",
@@ -81199,6 +81247,10 @@
             "type": "string",
             "description": "Reason for the visit as reported on the order; absent when empty."
           },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
+          },
           "warnings": {
             "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
             "type": "array",
@@ -81314,6 +81366,13 @@
           "carWithCustomer": {
             "type": "boolean",
             "description": "True while the customer has the car although the order stays open (AUT-4621); absent otherwise."
+          },
+          "reportedIssue": {
+            "type": "string"
+          },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
           }
         },
         "required": [
@@ -81394,6 +81453,70 @@
           "onlineRequests",
           "unassignedOrders",
           "unassignedTotal"
+        ]
+      },
+      "IntakeDayOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "description": "When the car was accepted (AUT-3923)."
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PlannerVehicleDto"
+          },
+          "reportedIssue": {
+            "type": "string"
+          },
+          "checkInOpen": {
+            "type": "boolean",
+            "description": "The check-in can still be done and is not completed."
+          },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "acceptedAt",
+          "vehicle",
+          "checkInOpen",
+          "loanerCar"
+        ]
+      },
+      "IntakeDayResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntakeDayOrderDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "orders"
         ]
       },
       "PlannerFreeSlotDto": {
