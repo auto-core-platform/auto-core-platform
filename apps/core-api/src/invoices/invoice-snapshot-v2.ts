@@ -799,9 +799,27 @@ function buildOrderingCustomerSnapshot(customer: Customer | null | undefined): {
 }
 
 /**
- * AUT-4724: with nothing left to pay, no net stays behind from the cent by which a down payment's net can differ
- * from the invoice's: the last deduction of the rate takes it, so lines, VAT, rounding and totals all read 0.00.
- * Larger amounts are a real difference and stay.
+ * How far rounding can put the net of a down payment and of its invoice apart: half a cent per line, and per unit
+ * on a gross-priced line, whose net is rounded per unit before it is multiplied.
+ */
+function roundingReach(
+  lines: readonly InvoiceBilledLineInput[],
+): Prisma.Decimal {
+  return lines
+    .reduce(
+      (sum, line) =>
+        sum.add(
+          line.grossUnitPrice ? Prisma.Decimal.max(line.quantity.abs(), 1) : 1,
+        ),
+      new Prisma.Decimal(0),
+    )
+    .mul('0.005');
+}
+
+/**
+ * AUT-4724: with nothing left to pay, no net stays behind from rounding a down payment's net: the last deduction of
+ * the rate takes it, so lines, VAT, rounding and totals all read 0.00. Larger amounts are a real difference and
+ * stay.
  */
 function withoutLeftoverCents(
   invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
@@ -822,10 +840,12 @@ function withoutLeftoverCents(
       .map((line) => [moneyString(line.taxRate), line]),
   );
   for (const [rate, line] of last) {
-    const left = lines
-      .filter((other) => moneyString(other.taxRate) === rate)
-      .reduce((sum, other) => sum.add(netOf(other)), new Prisma.Decimal(0));
-    if (!left.isZero() && left.abs().lte('0.02')) {
+    const rated = lines.filter((other) => moneyString(other.taxRate) === rate);
+    const left = rated.reduce(
+      (sum, other) => sum.add(netOf(other)),
+      new Prisma.Decimal(0),
+    );
+    if (!left.isZero() && left.abs().lte(roundingReach(rated))) {
       settled.set(line.id, netOf(line).sub(left));
     }
   }
@@ -1039,7 +1059,12 @@ export function buildInvoiceSnapshotV2(
         net: moneyString(net),
         tax: moneyString(tax),
         gross: moneyString(gross),
-        ...invoiceDiscountFields(line, net, isMarginScheme),
+        // Against the net before settling: a settled cent is not an invoice discount.
+        ...invoiceDiscountFields(
+          line,
+          allocated.get(line.id) ?? net,
+          isMarginScheme,
+        ),
         revenue_group_name: line.revenueGroupName,
         accounting_allocation: line.accountingAllocation,
         ...(line.nonRevenue ? { non_revenue: line.nonRevenue } : {}),

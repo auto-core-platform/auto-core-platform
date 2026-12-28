@@ -1175,6 +1175,13 @@ describe('down payments on the snapshot (AUT-3338)', () => {
     ]);
 
     expect(amountsOf(snapshot)).toEqual(nothingDue);
+    // A settled cent is no invoice discount: the document must not print one.
+    expect(
+      snapshot.items.filter((item) => 'net_before_invoice_discount' in item),
+    ).toEqual([]);
+    expect(
+      toRenderableInvoiceSnapshot(snapshot, 'RE-2', 'inv-1')?.invoice_discount,
+    ).toBeUndefined();
     expect(snapshot.items.map((item) => item.net)).toEqual([
       '8.33',
       '8.33',
@@ -1208,6 +1215,42 @@ describe('down payments on the snapshot (AUT-3338)', () => {
       row.data.total_gross.toFixed(2),
     ]).toEqual(['0.00', '0.00', '0.00']);
   });
+
+  it.each([
+    ['rounding of 10 units', '83.33', nothingDue],
+    [
+      'a real difference',
+      '83.90',
+      { net: '-0.60', tax: '-0.12', rounding: '0.72', gross: '0.00' },
+    ],
+  ])(
+    'settles %s of net against a down payment over 100.00 (AUT-4724)',
+    (_name, downPaymentNet, expected) => {
+      // 10 units at 10.00 gross: 83.30 net on the invoice.
+      const order = [
+        buildLineAllocation({
+          id: 'a',
+          quantity: new Prisma.Decimal(10),
+          unitPrice: new Prisma.Decimal('8.33'),
+          grossUnitPrice: new Prisma.Decimal(10),
+        }),
+      ];
+      const snapshot = finalInvoice(order, [
+        downPaymentLines(
+          [
+            {
+              rate: new Prisma.Decimal(20),
+              gross: new Prisma.Decimal(100),
+              net: new Prisma.Decimal(downPaymentNet),
+            },
+          ],
+          false,
+        ),
+      ]);
+
+      expect(amountsOf(snapshot)).toEqual(expected);
+    },
+  );
 
   it.each([
     ['de', 'STANDARD', 'Anzahlungsrechnung'],

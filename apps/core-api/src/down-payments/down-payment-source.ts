@@ -42,7 +42,9 @@ import {
   buildFinalizeFigures,
   findFinalizeLedgerEntries,
   findSaleForFinalize,
+  standardSaleNet,
 } from '../vehicle-stock/vehicle-sale.finalize.js';
+import { findSaleLines } from '../vehicle-stock/lines/vehicle-sale-line.store.js';
 import {
   loadSaleDeposit,
   type SaleDepositCredit,
@@ -235,7 +237,20 @@ async function vehicleSale(
     customer: sale.customer,
     vehicle: sale.vehicle,
     taxMode: standard ? InvoiceTaxMode.STANDARD : InvoiceTaxMode.MARGIN_SCHEME,
-    rates: [{ rate, gross: sale.sale_price }],
+    rates: [
+      {
+        rate,
+        gross: sale.sale_price,
+        net: standard
+          ? standardSaleNet({
+              salePrice: sale.sale_price,
+              taxRate: rate,
+              lines: await findSaleLines(tx, tenantId, sale.id),
+              groups,
+            })
+          : undefined,
+      },
+    ],
     margin,
     revenueGroup: groupColumns(
       standard ? groups.vehicle_standard : groups.vehicle_margin,

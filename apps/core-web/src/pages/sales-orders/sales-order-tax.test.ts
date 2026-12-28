@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 
 describe('summarizeTax', () => {
+  it('adds nothing for a loaner fee discounted to nothing (AUT-4724)', () => {
+    const atGross = { quantity: 3, unitPrice: 29.17, grossUnitPrice: 35 }
+    expect(summarizeTax([{ net: 0, rate: 20, atGross }]).gross).toBe(0)
+  })
+
   it('adds up a loaner fee at its gross price, as the invoice does (AUT-4724)', () => {
     // 35.00 gross at 20 % for 3 days: 87.51 net, billed as 105.00 and not as 87.51 + 17.50.
     const atGross = { quantity: 3, unitPrice: 29.17, grossUnitPrice: 35 }

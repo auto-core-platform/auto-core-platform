@@ -21,6 +21,7 @@ import {
   receivedMoney,
   type DownPaymentSource,
 } from '../invoices/down-payment-settlement.js';
+import { altteilVatText } from '../invoices/core-lines.js';
 import { coreTax } from '../invoices/invoice-snapshot-v2.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -151,7 +152,9 @@ function invoiceLines(
   const margin = order.taxMode === InvoiceTaxMode.MARGIN_SCHEME;
   return downPaymentLines(parts, margin).map((line) => ({
     tenant_id: tenantId,
-    description,
+    description: line.core_value_net
+      ? altteilVatText(line.core_value_net, null)
+      : description,
     quantity: new Prisma.Decimal(1),
     ...line,
     ...order.revenueGroup,

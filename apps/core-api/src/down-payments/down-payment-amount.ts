@@ -5,7 +5,7 @@ import {
   type InvoiceBilledLineInput,
 } from '../invoices/invoice-snapshot-v2.js';
 
-/** What the order has at one VAT rate. `net` is the invoice's net; a vehicle sale names none. */
+/** What the order has at one VAT rate. `net` is the invoice's net; a margin sale shows none. */
 export type RateGross = {
   rate: Prisma.Decimal;
   gross: Prisma.Decimal;

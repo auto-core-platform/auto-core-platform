@@ -41,7 +41,8 @@ function grossPriceRounding(lines: TaxLine[]): number {
   const netByRate = new Map<number, number>()
   let target = 0
   for (const { net, rate, atGross } of lines) {
-    if (!atGross || rate === undefined || !Number.isFinite(net)) continue
+    // Like the invoice, a line discounted to nothing adds nothing.
+    if (!atGross || rate === undefined || !Number.isFinite(net) || roundMoney(net) === 0) continue
     const amount = roundMoney(net)
     const discount = roundMoney(roundMoney(atGross.quantity * atGross.unitPrice) - amount)
     target += roundMoney(atGross.quantity * atGross.grossUnitPrice) - roundMoney(discount + roundMoney((discount * rate) / 100))
