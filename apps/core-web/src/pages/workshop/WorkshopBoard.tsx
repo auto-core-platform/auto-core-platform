@@ -167,13 +167,12 @@ export default function WorkshopBoard() {
             filters={filters}
             toggleCounts={toggleCounts}
             mechanicFilter={
-              viewMode !== 'mechanic' && (
-                <WorkshopBoardMechanicFilter
-                  mechanics={mechanicNameById}
-                  value={filters.mechanicId}
-                  onChange={urlState.setMechanicId}
-                />
-              )
+              <WorkshopBoardMechanicFilter
+                viewMode={viewMode}
+                mechanics={mechanicNameById}
+                value={filters.mechanicId}
+                onChange={urlState.setMechanicId}
+              />
             }
             matchCount={matchCount}
             readyCount={readyCount}
