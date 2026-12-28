@@ -4,11 +4,13 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   AuditLogAction,
   FollowUpSubjectType,
   Prisma,
+  VehicleNoticeType,
   WorkshopEstimateStatus,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -26,6 +28,7 @@ import type {
   FollowUpEntryResponseDto,
   FollowUpHistoryQueryDto,
   RecordFollowUpDto,
+  RecordVehicleNoticeFollowUpDto,
 } from './follow-up.dto.js';
 import {
   followUpEntrySelect,
@@ -60,8 +63,47 @@ type FollowUpSubject = {
   type: FollowUpSubjectType;
   id: string;
   /** Column of `follow_up_entries` that holds the subject id. */
-  column: 'vehicle_sale_id' | 'workshop_estimate_version_id';
+  column:
+    'vehicle_sale_id' | 'workshop_estimate_version_id' | 'vehicle_notice_id';
 };
+
+const noticeSubject = (noticeId: string): FollowUpSubject => ({
+  type: FollowUpSubjectType.VEHICLE_NOTICE,
+  id: noticeId,
+  column: 'vehicle_notice_id',
+});
+
+/** Only campaigns and recalls are followed up; remarks and warnings are not. */
+const actionNoticeWhere = (tenantId: string, ids: string[]) => ({
+  tenant_id: tenantId,
+  id: { in: ids },
+  type: { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+});
+
+const noticeNotFound = () =>
+  new NotFoundException({
+    code: 'VEHICLE_NOTICE_FOLLOW_UP_NOT_FOUND',
+    message: 'Campaign or recall not found.',
+  });
+
+/** One call covers one vehicle: every notice must exist, be a campaign or recall and share the vehicle. */
+async function assertNoticesOfOneVehicle(
+  db: Pick<Prisma.TransactionClient, 'vehicleNotice'>,
+  tenantId: string,
+  noticeIds: string[],
+): Promise<void> {
+  const notices = await db.vehicleNotice.findMany({
+    where: actionNoticeWhere(tenantId, noticeIds),
+    select: { vehicle_id: true },
+  });
+  if (notices.length !== noticeIds.length) throw noticeNotFound();
+  if (new Set(notices.map((notice) => notice.vehicle_id)).size > 1) {
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_NOTICE_FOLLOW_UP_MIXED_VEHICLES',
+      message: 'One follow-up covers the notices of one vehicle only.',
+    });
+  }
+}
 
 const estimateSubject = (versionId: string): FollowUpSubject => ({
   type: FollowUpSubjectType.ESTIMATE_VERSION,
@@ -94,9 +136,12 @@ export function assertEstimateFollowUpAllowed(
   }
 }
 
-/** Subject lookup scoped by tenant and the sites of the request. */
+/** Subject lookup scoped by tenant and the sites of the request; vehicle notices are tenant-wide. */
 async function subjectExists(
-  db: Pick<Prisma.TransactionClient, 'vehicleSale' | 'workshopEstimateVersion'>,
+  db: Pick<
+    Prisma.TransactionClient,
+    'vehicleSale' | 'workshopEstimateVersion' | 'vehicleNotice'
+  >,
   subject: FollowUpSubject,
   tenantId: string,
   siteIds: string[],
@@ -112,6 +157,13 @@ async function subjectExists(
       select: { id: true },
     });
     return sale !== null;
+  }
+  if (subject.column === 'vehicle_notice_id') {
+    const notice = await db.vehicleNotice.findFirst({
+      where: actionNoticeWhere(tenantId, [subject.id]),
+      select: { id: true },
+    });
+    return notice !== null;
   }
   const version = await db.workshopEstimateVersion.findFirst({
     where: {
@@ -143,6 +195,8 @@ export class FollowUpService {
    * An estimate version stays on the active site.
    */
   private async siteIdsFor(subject: FollowUpSubject): Promise<string[]> {
+    // Vehicle notices have no site: the lookup is tenant-scoped only.
+    if (subject.column === 'vehicle_notice_id') return [];
     if (subject.column === 'vehicle_sale_id') {
       return this.siteAccess.listAuthorizedSiteIds();
     }
@@ -178,13 +232,43 @@ export class FollowUpService {
     return this.historyFor(estimateSubject(versionId));
   }
 
+  async recordForVehicleNotices(
+    dto: RecordVehicleNoticeFollowUpDto,
+  ): Promise<{ data: FollowUpEntryResponseDto[] }> {
+    const data = await this.recordAll(
+      dto.notice_ids.map(noticeSubject),
+      dto,
+      (tx, tenantId) => assertNoticesOfOneVehicle(tx, tenantId, dto.notice_ids),
+    );
+    return { data };
+  }
+
+  historyForVehicleNotice(
+    noticeId: string,
+  ): Promise<{ data: FollowUpEntryResponseDto[] }> {
+    return this.historyFor(noticeSubject(noticeId));
+  }
+
   private async recordFor(
     subject: FollowUpSubject,
     input: FollowUpInput,
   ): Promise<FollowUpEntryResponseDto> {
+    const [entry] = await this.recordAll([subject], input);
+    return entry;
+  }
+
+  /** Writes the same result for every subject (all of one kind) in one transaction. */
+  private async recordAll(
+    subjects: FollowUpSubject[],
+    input: FollowUpInput,
+    precheck?: (
+      tx: Prisma.TransactionClient,
+      tenantId: string,
+    ) => Promise<void>,
+  ): Promise<FollowUpEntryResponseDto[]> {
     const [tenantId, siteIds] = await Promise.all([
       this.tenantContext.getTenantId(),
-      this.siteIdsFor(subject),
+      this.siteIdsFor(subjects[0]),
     ]);
     const now = new Date();
     if (input.follow_up_on) assertPlausibleFollowUpDay(input.follow_up_on, now);
@@ -199,59 +283,64 @@ export class FollowUpService {
 
     return this.prisma
       .$transaction(async (tx) => {
-        if (!(await subjectExists(tx, subject, tenantId, siteIds, true))) {
-          throw new NotFoundException('Follow-up subject not found.');
-        }
-        const status =
-          subject.column === 'vehicle_sale_id'
-            ? await gewaehrleistungEntryStatus(
-                tx,
-                { tenantId, siteIds, saleId: subject.id },
-                input.outcome,
-                now,
-              )
-            : followUpStatusForOutcome(input.outcome);
-        await tx.followUpEntry.updateMany({
-          where: {
-            tenant_id: tenantId,
-            [subject.column]: subject.id,
-            is_current: true,
-          },
-          data: { is_current: false },
-        });
-        const row = await tx.followUpEntry.create({
-          data: {
-            id: randomUUID(),
-            tenant_id: tenantId,
-            subject_type: subject.type,
-            [subject.column]: subject.id,
-            outcome: input.outcome,
-            status,
-            note,
-            follow_up_on: input.follow_up_on
-              ? new Date(`${input.follow_up_on}T00:00:00.000Z`)
-              : null,
-            actor_member_id: member?.id ?? null,
-          },
-          select: followUpEntrySelect,
-        });
-        await this.audit.recordTenantMutation(
-          {
-            entityType: 'FollowUpEntry',
-            entityId: row.id,
-            action: AuditLogAction.CREATE,
-            actorUserId: userId,
-            after: {
-              subject_type: subject.type,
-              subject_id: subject.id,
-              outcome: input.outcome,
-              status: row.status,
-              follow_up_on: input.follow_up_on ?? null,
+        await precheck?.(tx, tenantId);
+        const entries: FollowUpEntryResponseDto[] = [];
+        for (const subject of subjects) {
+          if (!(await subjectExists(tx, subject, tenantId, siteIds, true))) {
+            throw new NotFoundException('Follow-up subject not found.');
+          }
+          const status =
+            subject.column === 'vehicle_sale_id'
+              ? await gewaehrleistungEntryStatus(
+                  tx,
+                  { tenantId, siteIds, saleId: subject.id },
+                  input.outcome,
+                  now,
+                )
+              : followUpStatusForOutcome(input.outcome);
+          await tx.followUpEntry.updateMany({
+            where: {
+              tenant_id: tenantId,
+              [subject.column]: subject.id,
+              is_current: true,
             },
-          },
-          tx,
-        );
-        return toFollowUpEntryResponse(row);
+            data: { is_current: false },
+          });
+          const row = await tx.followUpEntry.create({
+            data: {
+              id: randomUUID(),
+              tenant_id: tenantId,
+              subject_type: subject.type,
+              [subject.column]: subject.id,
+              outcome: input.outcome,
+              status,
+              note,
+              follow_up_on: input.follow_up_on
+                ? new Date(`${input.follow_up_on}T00:00:00.000Z`)
+                : null,
+              actor_member_id: member?.id ?? null,
+            },
+            select: followUpEntrySelect,
+          });
+          await this.audit.recordTenantMutation(
+            {
+              entityType: 'FollowUpEntry',
+              entityId: row.id,
+              action: AuditLogAction.CREATE,
+              actorUserId: userId,
+              after: {
+                subject_type: subject.type,
+                subject_id: subject.id,
+                outcome: input.outcome,
+                status: row.status,
+                follow_up_on: input.follow_up_on ?? null,
+              },
+            },
+            tx,
+          );
+          entries.push(toFollowUpEntryResponse(row));
+        }
+        return entries;
       })
       .catch((error: unknown) => {
         if (

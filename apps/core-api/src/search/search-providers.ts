@@ -1,3 +1,5 @@
+import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import type { PermissionResolver } from '../permissions/permission-resolver.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { AppointmentSearchProvider } from './providers/appointment-search.provider.js';
 import { BookingRequestSearchProvider } from './providers/booking-request-search.provider.js';
@@ -28,7 +30,11 @@ import { WorkshopOrderSearchProvider } from './providers/workshop-order-search.p
 import type { SearchProvider } from './search.types.js';
 
 /** Registry order is the group order of the response. */
-export function createSearchProviders(prisma: PrismaService): SearchProvider[] {
+export function createSearchProviders(
+  prisma: PrismaService,
+  permissions?: PermissionResolver,
+  tenantContext?: TenantContextService,
+): SearchProvider[] {
   return [
     new CustomerSearchProvider(prisma),
     new VehicleSearchProvider(prisma),
@@ -46,7 +52,7 @@ export function createSearchProviders(prisma: PrismaService): SearchProvider[] {
     new LegacyOpenItemSearchProvider(prisma),
     new PartSearchProvider(prisma),
     new LaborOperationSearchProvider(prisma),
-    new VendorSearchProvider(prisma),
+    new VendorSearchProvider(prisma, permissions, tenantContext),
     new PurchaseOrderSearchProvider(prisma),
     new PurchaseInvoiceSearchProvider(prisma),
     new StockTransferSearchProvider(prisma),

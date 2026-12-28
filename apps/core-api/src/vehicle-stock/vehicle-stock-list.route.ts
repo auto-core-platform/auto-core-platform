@@ -1,7 +1,8 @@
 import { parsePositiveListInt } from '../common/list-cursor/index.js';
 import type { VehicleStockQueryService } from './vehicle-stock-query.service.js';
+import type { VehicleStockListFilterParams } from './vehicle-stock-list-filters.js';
 
-export type VehicleStockListQuery = {
+export type VehicleStockListQuery = VehicleStockListFilterParams & {
   search?: string;
   stockStatus?: string;
   page?: string;
@@ -42,9 +43,12 @@ export function dispatchVehicleStockList(
 ) {
   const parsedLimit = parseOptionalLimit(query.limit, query.pageSize);
   const sortDirection = parseSortDirection(query.sortDirection);
+  const { make, price_max, standing_days_over } = query;
+  const filters = { make, price_max, standing_days_over };
   if (query.pagination === 'cursor' || query.cursor) {
     return stock.listWithCursor(
       {
+        ...filters,
         search: query.search,
         stock_status: query.stockStatus,
         limit: parsedLimit,
@@ -56,6 +60,7 @@ export function dispatchVehicleStockList(
     );
   }
   return stock.list({
+    ...filters,
     search: query.search,
     stock_status: query.stockStatus,
     page: parsePositiveListInt(query.page, 'page'),

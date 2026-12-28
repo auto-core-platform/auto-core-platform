@@ -743,6 +743,13 @@
       "USED": "Bestand · Gebraucht",
       "DEMO": "Bestand · Vorführ",
       "noCustomer": "Ohne Kunde"
+    },
+    "contact": {
+      "label": "Kontakt",
+      "all": "Alle",
+      "NOT_CONTACTED": "Noch nicht kontaktiert",
+      "RESUBMISSION_DUE": "Wiedervorlage fällig",
+      "alsoFor": "Gilt auch für"
     }
   },
   "plateConflict": {
@@ -834,5 +841,14 @@
     "endFailed": "Zahler konnten nicht beendet werden",
     "confirmTitle": "Zahler beenden?",
     "confirm": "Sie enden mit dem Beginn des jetzigen Halters. Offene Aufträge behalten ihren Zahler."
+  },
+  "technical": {
+    "title": "Technische Daten",
+    "vehicleType": "Fahrzeugart",
+    "fuelType": "Kraftstoff",
+    "powerKw": "Leistung (kW)",
+    "color": "Farbe",
+    "nationalCode": "Nationaler Code",
+    "powerRange": "Ganze Zahl von 0 bis 2000"
   }
 }

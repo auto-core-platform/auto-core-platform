@@ -36,13 +36,41 @@ type FollowUpDialogProps = {
   extra?: React.ReactNode
   /** Shown above the form, e.g. that the customer is blocked. */
   notice?: React.ReactNode
+  /** Further cases that the same result is recorded for. */
+  alsoSubjectIds?: string[]
+}
+
+/** Optional resubmission day; a day before today is rejected. */
+function FollowUpDayField({
+  value,
+  onChange,
+  today,
+  invalid,
+}: {
+  value: string
+  onChange: (value: string) => void
+  today: string
+  invalid: boolean
+}) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="follow-up-on">{t('followUp.followUpOn')}</Label>
+      <DateField id="follow-up-on" minDate={today} value={value} aria-invalid={invalid} onChange={onChange} />
+      {invalid ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t('followUp.followUpOnPast')}
+        </p>
+      ) : null}
+    </div>
+  )
 }
 
 /**
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra, notice }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra, notice, alsoSubjectIds }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const labels = useFollowUpLabels()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
@@ -64,6 +92,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
         outcome,
         note: note.trim() || undefined,
         follow_up_on: followUpOn || undefined,
+        also_subject_ids: alsoSubjectIds?.length ? alsoSubjectIds : undefined,
       })
       toast.success(t('vehicles:followUp.saveSuccess'))
       onOpenChange(false)
@@ -108,21 +137,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
               onChange={(event) => setNote(event.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="follow-up-on">{t('vehicles:followUp.followUpOn')}</Label>
-            <DateField
-              id="follow-up-on"
-              minDate={today}
-              value={followUpOn}
-              aria-invalid={dayInvalid}
-              onChange={setFollowUpOn}
-            />
-            {dayInvalid ? (
-              <p role="alert" className="text-sm text-destructive">
-                {t('vehicles:followUp.followUpOnPast')}
-              </p>
-            ) : null}
-          </div>
+          <FollowUpDayField value={followUpOn} onChange={setFollowUpOn} today={today} invalid={dayInvalid} />
           {extra}
           <FollowUpHistory
             isLoading={history.isLoading}

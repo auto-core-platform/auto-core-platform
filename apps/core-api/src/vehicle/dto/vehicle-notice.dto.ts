@@ -21,6 +21,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 
 /** Note types of the free-text note endpoint; campaigns and recalls have their own endpoint and permission. */
@@ -169,6 +170,11 @@ export const OPEN_NOTICE_STATES = [
 
 export const OPEN_NOTICE_OWNERSHIPS = ['CUSTOMER', 'STOCK'] as const;
 
+export const OPEN_NOTICE_CONTACT_FILTERS = [
+  'NOT_CONTACTED',
+  'RESUBMISSION_DUE',
+] as const;
+
 export class ListOpenVehicleNoticesQueryDto {
   @ApiPropertyOptional({ description: 'Campaign code, case-insensitive part.' })
   @IsOptional()
@@ -228,6 +234,16 @@ export class ListOpenVehicleNoticesQueryDto {
   @IsOptional()
   @IsIn(OPEN_NOTICE_STATES)
   state?: (typeof OPEN_NOTICE_STATES)[number];
+
+  @ApiPropertyOptional({
+    enum: OPEN_NOTICE_CONTACT_FILTERS,
+    enumName: 'OpenVehicleNoticeContactFilter',
+    description:
+      'NOT_CONTACTED = no follow-up entry yet, RESUBMISSION_DUE = latest entry in progress with a resubmission day of today or earlier (Europe/Vienna).',
+  })
+  @IsOptional()
+  @IsIn(OPEN_NOTICE_CONTACT_FILTERS)
+  contact?: (typeof OPEN_NOTICE_CONTACT_FILTERS)[number];
 
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
@@ -402,6 +418,13 @@ export class OpenVehicleNoticeItemDto extends VehicleNoticeResponseDto {
       'Newest open workshop order of the vehicle at the active site, if any',
   })
   open_order!: OpenVehicleNoticeOrderDto | null;
+
+  @ApiProperty({
+    type: () => FollowUpEntryResponseDto,
+    nullable: true,
+    description: 'Latest follow-up entry of this case; null without contact.',
+  })
+  follow_up!: FollowUpEntryResponseDto | null;
 }
 
 export class OpenVehicleNoticeActionDto {
