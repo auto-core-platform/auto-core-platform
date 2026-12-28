@@ -1100,3 +1100,68 @@ describe('WorkshopEstimateCard send gate (AUT-3874)', () => {
     expect(sendMutateAsync).not.toHaveBeenCalled()
   })
 })
+
+describe('WorkshopEstimateCard change after send (AUT-3878)', () => {
+  const sentAs = (currentTotal: string | null) =>
+    sentVersion('v1', 1, {
+      total_gross: '323.88',
+      changed_since_send: currentTotal === null ? null : { current_total_gross: currentTotal },
+    })
+  const notice = () => screen.queryByTestId('estimate-sent-change')
+  const text = () => notice()?.textContent?.replace(/\s/g, ' ')
+  const newVersionButton = () => screen.queryByRole('button', { name: 'Neue Version senden' })
+
+  beforeEach(() => {
+    store.sendEnabled = true
+  })
+
+  it('names both totals once the order changed, and drops the hint when the change is taken back', () => {
+    store.versions = [sentAs(null)]
+    const view = renderCard()
+    expect(notice()).toBeNull()
+
+    store.versions = [sentAs('611.88')]
+    rerenderCard(view)
+    expect(text()).toContain('Auftrag seit dem Versand geändert: € 323,88 → € 611,88')
+    expect(newVersionButton()).toBeTruthy()
+
+    store.versions = [sentAs(null)]
+    rerenderCard(view)
+    expect(notice()).toBeNull()
+    expect(newVersionButton()).toBeNull()
+  })
+
+  it('says that lines changed when the total stayed the same', () => {
+    store.versions = [sentAs('323.88')]
+    renderCard()
+    expect(text()).toContain('Positionen seit dem Versand geändert, Summe € 323,88')
+  })
+
+  it('opens the send dialog for the next version', async () => {
+    orderCustomer = CUSTOMER
+    store.versions = [sentAs('611.88')]
+    renderCard()
+    fireEvent.click(newVersionButton()!)
+    expect((await screen.findByTestId('estimate-send-amount')).textContent).toContain('Version 2')
+    expect(reviseMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('shows the hint without a send button on a completed order', () => {
+    store.versions = [sentAs('611.88')]
+    renderCard('COMPLETED')
+    expect(notice()).toBeTruthy()
+    expect(newVersionButton()).toBeNull()
+  })
+
+  it('repeats the hint in the decision dialog and follows the order while it is open', async () => {
+    store.versions = [sentAs('611.88')]
+    const view = renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Bestätigung erfassen' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('estimate-sent-change').textContent).toContain('611,88')
+
+    store.versions = [sentAs(null)]
+    rerenderCard(view)
+    expect(within(screen.getByRole('dialog')).queryByTestId('estimate-sent-change')).toBeNull()
+  })
+})

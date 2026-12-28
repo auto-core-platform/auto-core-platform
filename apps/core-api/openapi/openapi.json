@@ -87683,6 +87683,18 @@
           "recorded_by_user_id"
         ]
       },
+      "WorkshopEstimateSentChangeDto": {
+        "type": "object",
+        "properties": {
+          "current_total_gross": {
+            "type": "string",
+            "description": "Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed."
+          }
+        },
+        "required": [
+          "current_total_gross"
+        ]
+      },
       "WorkshopEstimateVersionSummaryDto": {
         "type": "object",
         "properties": {
@@ -87766,6 +87778,15 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/WorkshopEstimateApprovalDto"
+              }
+            ]
+          },
+          "changed_since_send": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateSentChangeDto"
               }
             ]
           }
@@ -88423,6 +88444,15 @@
               }
             ]
           },
+          "changed_since_send": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateSentChangeDto"
+              }
+            ]
+          },
           "estimate_id": {
             "type": "string"
           },
@@ -88628,6 +88658,9 @@
           "deviates": {
             "type": "boolean"
           },
+          "changed_since_send": {
+            "type": "boolean"
+          },
           "draft_preview_total_gross": {
             "type": "string",
             "nullable": true
@@ -88689,6 +88722,7 @@
           "current_total_gross",
           "deviation_pct",
           "deviates",
+          "changed_since_send",
           "draft_preview_total_gross",
           "draft_line_count",
           "customer_phone",

@@ -3129,6 +3129,11 @@
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
+    "sentChange": {
+      "sameTotal": "Lines changed since sending, total {{sent}}",
+      "sendNewVersion": "Send new version",
+      "total": "Job changed since sending: {{sent}} → {{current}}"
+    },
     "versionDraftSubline": "Not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
@@ -3862,6 +3867,7 @@
     "decidedDeclined": "You declined this estimate on {{date}}."
   },
   "estimateList": {
+    "changedSinceSend": "Job changed",
     "title": "Estimates",
     "description": "All estimates of the site. A click opens the work order at that version.",
     "searchPlaceholder": "No., customer, plate",
