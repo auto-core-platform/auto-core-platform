@@ -15,6 +15,10 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import {
+  PHONE_CONTACT_STATES,
+  type PhoneContactState,
+} from '../../customer-consent/phone-call-permission.js';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 
@@ -238,6 +242,13 @@ export class GewaehrleistungDueListItemDto {
       'False when the customer has no active phone consent or is contact-blocked: do not call.',
   })
   phone_consent_allowed!: boolean;
+
+  @ApiProperty({
+    enum: PHONE_CONTACT_STATES,
+    description:
+      'UNKNOWN: never asked for phone consent. BLOCKED: objected, withdrawn or restricted.',
+  })
+  phone_contact!: PhoneContactState;
 
   @ApiProperty({ type: () => CustomerContactHintDto, nullable: true })
   customer_hint!: CustomerContactHintDto | null;

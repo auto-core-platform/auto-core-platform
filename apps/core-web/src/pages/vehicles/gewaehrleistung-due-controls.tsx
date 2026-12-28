@@ -99,6 +99,8 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
       subjectType="GEWAEHRLEISTUNG_SALE"
       subjectId={row.id}
       caseLabel={`${row.vehicle} · ${row.vehicleDetail}`}
+      phoneConsentAllowed={row.phoneConsentAllowed}
+      contactBanned={row.customerHint?.do_not_contact}
       summary={
         <>
           <CustomerContactHintBadges hint={row.customerHint} />
@@ -107,6 +109,7 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
             contactPerson={row.contactPerson}
             phone={row.phone}
             phoneConsentAllowed={row.phoneConsentAllowed}
+            phoneContact={row.phoneContact}
             doNotContact={row.customerHint?.do_not_contact}
             deadlines={[{ label: t('gewaehrleistungDue.columns.warrantyEnds'), value: row.warrantyEndsLabel }]}
           />

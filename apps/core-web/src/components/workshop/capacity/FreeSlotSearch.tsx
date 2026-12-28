@@ -23,6 +23,7 @@ import {
   SLOT_SEARCH_MIN_HOURS,
 } from '@/features/workshop/planner/free-slots'
 import { FreeSlotLink, LongWorkNotice } from './FreeSlotResultParts'
+import { useLiveSlotSearch } from '@/features/workshop/planner/useLiveSlotSearch'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
 /** `?action=find-slot&hours=3`: the target of the Cmd+K command "Freier Termin 3 h". */
@@ -31,7 +32,13 @@ const ANY_BAY = 'all'
 
 type FreeSlotSearchProps = { bays: PlannerBayLike[] }
 
-function FreeSlotResults({ search }: { search: SlotSearch }) {
+function toSlotSearch(hours: string, fromDate: string, bayId: string): SlotSearch | null {
+  const durationMinutes = hoursToMinutes(hours)
+  if (durationMinutes === null) return null
+  return { durationMinutes, fromDate: fromDate || undefined, bayId: bayId === ANY_BAY ? undefined : bayId, multiDay: true }
+}
+
+function FreeSlotResults({ search, stale }: { search: SlotSearch; stale: boolean }) {
   const { t } = useTranslation('workshop')
   const slots = useWorkshopFreeSlots(search)
 
@@ -51,12 +58,12 @@ function FreeSlotResults({ search }: { search: SlotSearch }) {
   return (
     <>
       {longerThanDay ? (
-        <LongWorkNotice workdayMinutes={workdayMinutes} bayId={search.bayId} found={found.length > 0} />
+        <LongWorkNotice workdayMinutes={workdayMinutes} bayId={search.bayId} offerPlanning={found.length === 0 && !stale} />
       ) : null}
       {found.length > 0 ? (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" data-testid="free-slot-results">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" data-testid="free-slot-results" aria-busy={stale}>
           {found.map((slot) => (
-            <FreeSlotLink key={`${slot.bayId}-${slot.startAt}`} slot={slot} timezone={timezone} />
+            <FreeSlotLink key={`${slot.bayId}-${slot.startAt}`} slot={slot} timezone={timezone} stale={stale} />
           ))}
         </ul>
       ) : null}
@@ -73,25 +80,12 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
   const [hours, setHours] = React.useState(String(SLOT_SEARCH_DEFAULT_HOURS))
   const [fromDate, setFromDate] = React.useState('')
   const [bayId, setBayId] = React.useState(ANY_BAY)
-  const [search, setSearch] = React.useState<SlotSearch | null>(null)
-  const [invalid, setInvalid] = React.useState(false)
+  const [dateUnread, setDateUnread] = React.useState(false)
+  const { search, stale, invalid, apply } = useLiveSlotSearch(toSlotSearch(hours, fromDate, bayId), dateUnread)
 
   const run = React.useCallback(
-    (hoursInput: string) => {
-      const durationMinutes = hoursToMinutes(hoursInput)
-      setInvalid(durationMinutes === null)
-      if (durationMinutes === null) {
-        setSearch(null)
-        return
-      }
-      setSearch({
-        durationMinutes,
-        fromDate: fromDate || undefined,
-        bayId: bayId === ANY_BAY ? undefined : bayId,
-        multiDay: true,
-      })
-    },
-    [fromDate, bayId],
+    (hoursInput: string) => apply(toSlotSearch(hoursInput, fromDate, bayId)),
+    [apply, fromDate, bayId],
   )
 
   // The hook re-runs its effect when the callback changes, so the callback must stay stable.
@@ -149,7 +143,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
         <div className="space-y-1.5">
           <Label htmlFor="free-slot-from">{t('capacity.slots.from')}</Label>
           <div className="w-44">
-            <DateField id="free-slot-from" value={fromDate} onChange={setFromDate} />
+            <DateField id="free-slot-from" value={fromDate} onChange={setFromDate} onInvalidChange={setDateUnread} />
           </div>
         </div>
         <Button type="submit" className="max-md:min-h-11">
@@ -161,7 +155,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
           {t('capacity.slots.invalidHours', { min: formatHours(SLOT_SEARCH_MIN_HOURS, ''), max: formatHours(SLOT_SEARCH_MAX_HOURS, '') })}
         </p>
       ) : null}
-      {search ? <FreeSlotResults search={search} /> : null}
+      {search ? <FreeSlotResults search={search} stale={stale} /> : null}
     </section>
   )
 }

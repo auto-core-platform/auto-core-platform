@@ -30,7 +30,7 @@ function input(
       to: new Date('2026-12-27T23:00:00.000Z'),
     },
     durationMinutes: 600,
-    bays: [{ id: 'bay-1', sort_order: 1 }],
+    bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 1 }],
     holidays: [],
     openingHours,
     orders: [],
@@ -145,6 +145,17 @@ describe('findMultiDaySlots', () => {
     expect(first(input({ mechanicFreeMinutes }))?.[0]).toBe(
       '2026-12-09T06:30:00.000Z',
     );
+  });
+
+  it('offers a lift before the wash bay at the same start', () => {
+    const bays: FindWorkshopSlotsInput['bays'] = [
+      { id: 'wash', kind: 'WASH', sort_order: 1 },
+      { id: 'lift', kind: 'LIFT', sort_order: 2 },
+    ];
+
+    expect(
+      findMultiDaySlots(input({ bays }), '2026-12-07').map((s) => s.bayId),
+    ).toEqual(['lift', 'wash']);
   });
 
   it('proposes nothing after the last start date', () => {

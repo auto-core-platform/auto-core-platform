@@ -20,6 +20,10 @@ import {
   isInsideBookingWindow,
   keepSlotsOnDaysWithOnlineRoom,
 } from './online-booking-limits.js';
+import {
+  bookingAddress,
+  type AddressColumns,
+} from './online-booking-address.js';
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 
 export type PublicSlotsView = {
@@ -27,6 +31,26 @@ export type PublicSlotsView = {
   appointmentType: { id: string; name: string; durationMinutes: number };
   slots: { startAt: string; endAt: string; bringAt?: string }[];
 };
+
+type IdentityRow = AddressColumns & {
+  name: string;
+  legal_entity: AddressColumns & { name: string; phone: string | null };
+  onlineBookingSettings: { privacy_notice_url: string | null } | null;
+};
+
+/** Name, address and phone as the booking mails give them: the legal entity is the controller. */
+function publicIdentity(row: IdentityRow) {
+  const address = bookingAddress(row);
+  return {
+    workshopName: row.legal_entity.name.trim(),
+    siteName: row.name,
+    addressStreet: address.address_street?.trim() || null,
+    addressZip: address.address_zip?.trim() || null,
+    addressCity: address.address_city?.trim() || null,
+    privacyNoticeUrl: row.onlineBookingSettings?.privacy_notice_url ?? null,
+    phone: row.legal_entity.phone?.trim() || null,
+  };
+}
 
 /**
  * Public, unauthenticated slot list of one site (ADR-0041 §3, §6.6). The slug resolves to `{ tenantId, siteId }`
@@ -150,8 +174,8 @@ export class PublicOnlineBookingService {
   }
 
   /**
-   * Site profile for the booking page: workshop name and address, the online-bookable types and the limits the page
-   * needs to explain itself. No customer, order or capacity data (ADR-0041 §3).
+   * Site profile for the booking page: legal entity and site name, address, privacy notice link, the
+   * online-bookable types and the limits the page needs to explain itself. No customer, order or capacity data (ADR-0041 §3).
    */
   async getProfile(slug: string): Promise<PublicSiteProfileDto> {
     const site = PUBLIC_SLUG_PATTERN.test(slug)
@@ -171,7 +195,16 @@ export class PublicOnlineBookingService {
           address_street: true,
           address_zip: true,
           address_city: true,
-          legal_entity: { select: { phone: true } },
+          legal_entity: {
+            select: {
+              name: true,
+              phone: true,
+              address_street: true,
+              address_zip: true,
+              address_city: true,
+            },
+          },
+          onlineBookingSettings: { select: { privacy_notice_url: true } },
         },
       }),
       this.prisma.workshopAppointmentType.findMany({
@@ -201,11 +234,7 @@ export class PublicOnlineBookingService {
       throw this.notFound();
     }
     return {
-      workshopName: row.name,
-      addressStreet: row.address_street,
-      addressZip: row.address_zip,
-      addressCity: row.address_city,
-      phone: row.legal_entity.phone?.trim() || null,
+      ...publicIdentity(row),
       timezone: siteSettings.timezone,
       maxDaysAhead: limits.maxDaysAhead,
       minLeadHours: limits.minLeadHours,

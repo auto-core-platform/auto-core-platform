@@ -162,6 +162,12 @@
       "serverConfirmedReason": "Planner moves involving shared bays, mechanics, or appointment conflicts; availability can change after the client reads."
     },
     {
+      "operationId": "workshop.board.reassign",
+      "owningHook": "useReassignBoard",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "All-or-nothing handover of several orders; the server validates each mechanic and assignment and can reject a row."
+    },
+    {
       "operationId": "workshop.registration-intake.create",
       "owningHook": "useCreateRegistrationIntake",
       "classification": "server-confirmed",

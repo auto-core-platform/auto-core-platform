@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
+import { PhoneContactBadge, type PhoneContact } from '@/components/customers/phone-contact-badge'
 
 export type DueCaseSummaryProps = {
   customer: string
@@ -7,6 +7,8 @@ export type DueCaseSummaryProps = {
   contactPerson: string | null
   phone: string
   phoneConsentAllowed: boolean
+  /** Tells a customer who was never asked from one who objected (AUT-3688). */
+  phoneContact: PhoneContact
   /** The customer must not be contacted: the number stays readable but is not a call link. */
   doNotContact?: boolean
   /** Plate and model; left out where the dialog heading already names them. */
@@ -18,8 +20,9 @@ export type DueCaseSummaryProps = {
 function CasePhone({
   phone,
   phoneConsentAllowed,
+  phoneContact,
   doNotContact,
-}: Pick<DueCaseSummaryProps, 'phone' | 'phoneConsentAllowed' | 'doNotContact'>) {
+}: Pick<DueCaseSummaryProps, 'phone' | 'phoneConsentAllowed' | 'phoneContact' | 'doNotContact'>) {
   const { t } = useTranslation('vehicles')
   if (doNotContact && phone) return <span>{phone}</span>
   if (phone && phoneConsentAllowed) {
@@ -35,7 +38,9 @@ function CasePhone({
   return (
     <span className="flex flex-wrap items-center gap-2">
       <span>{phone || t('dueCase.noPhone')}</span>
-      {phoneConsentAllowed ? null : <Badge variant="outline">{t('pickerlDue.noConsentBadge')}</Badge>}
+      {phoneConsentAllowed ? null : (
+        <PhoneContactBadge state={phoneContact === 'BLOCKED' ? 'BLOCKED' : 'UNKNOWN'} tooltip={false} />
+      )}
     </span>
   )
 }

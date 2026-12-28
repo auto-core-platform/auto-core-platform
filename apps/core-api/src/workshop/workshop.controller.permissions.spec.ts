@@ -57,6 +57,20 @@ const CASES: readonly Case[] = [
     allowed: BACK_OFFICE,
   },
   {
+    controller: WorkshopController,
+    handler: 'getReassignPreview',
+    method: 'GET',
+    path: '/api/workshop/board/reassign',
+    allowed: BACK_OFFICE,
+  },
+  {
+    controller: WorkshopController,
+    handler: 'reassignBoard',
+    method: 'POST',
+    path: '/api/workshop/board/reassign',
+    allowed: BACK_OFFICE,
+  },
+  {
     controller: WorkshopCapacityController,
     handler: 'getCapacityWeek',
     method: 'GET',

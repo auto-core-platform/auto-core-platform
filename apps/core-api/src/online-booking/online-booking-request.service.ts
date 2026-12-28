@@ -41,6 +41,7 @@ import {
   parseAltchaPayload,
   type AltchaChallenge,
 } from './online-booking-altcha.js';
+import { holdExpiry } from './online-booking-hold-expiry.js';
 import {
   assertWithinOnlineLimits,
   isInsideBookingWindow,
@@ -80,8 +81,6 @@ import {
   OTP_VALIDITY_MS,
   PENDING_REQUEST_TTL_MS,
 } from './online-booking.constants.js';
-
-const HOUR_MS = 3_600_000;
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -586,12 +585,12 @@ export class OnlineBookingRequestService {
     }
 
     const slot = await this.pickBay(tx, site, request, dto.slotStartAt, now);
-    const holdExpiresAt = new Date(
-      Math.min(
-        now.getTime() + site.holdTtlHours * HOUR_MS,
-        slot.start.getTime(),
-      ),
-    );
+    const holdExpiresAt = holdExpiry({
+      ...slot.calendar,
+      now,
+      ttlHours: site.holdTtlHours,
+      slotStart: slot.start,
+    });
     const held = await tx.workshopBookingRequest.updateMany({
       where: {
         id: request.id,
@@ -635,7 +634,7 @@ export class OnlineBookingRequestService {
     request: WorkshopBookingRequest,
     slotStartAt: string,
     now: Date,
-  ): Promise<{ bayId: string; start: Date; end: Date }> {
+  ) {
     const { tenantId, siteId } = site;
     const start = new Date(slotStartAt);
     const type = await tx.workshopAppointmentType.findFirst({
@@ -663,11 +662,12 @@ export class OnlineBookingRequestService {
     const holidays = await tx.workshopHoliday.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
     });
-    const end = appointmentEnd(start, durationMinutes, {
+    const calendar = {
       timeZone: settings.timezone,
       holidays,
       openingHours: settings.openingHours,
-    });
+    };
+    const end = appointmentEnd(start, durationMinutes, calendar);
     if (!end) {
       throw slotTakenError();
     }
@@ -755,7 +755,7 @@ export class OnlineBookingRequestService {
           { tenantId, siteId, bayId: candidate.bayId, start, end },
           tx,
         );
-        return { bayId: candidate.bayId, start, end };
+        return { bayId: candidate.bayId, start, end, calendar };
       } catch (error) {
         if (
           !(error instanceof ConflictException) &&

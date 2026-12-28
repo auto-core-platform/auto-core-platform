@@ -79,6 +79,9 @@ export interface EstimateSignatureLinkInput extends CustomerMessageContext {
 
 export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
   estimateNumber: string;
+  version: number;
+  /** The approved gross total as a decimal string. */
+  totalGross: string;
   /** The instant the customer's approval was recorded. */
   approvedAt: Date;
 }
@@ -244,7 +247,9 @@ export function renderEstimateApprovalConfirmedEmail(
   const estimateNumber = requiredText('estimateNumber', input.estimateNumber);
   const approvedAt = requiredInstant('approvedAt', input.approvedAt);
   const contactSentence = t('shared.contactSentence');
-  const approvedAtLabel = formatWorkshopEstimateDate(approvedAt);
+  const approvedAtLabel = formatWorkshopEstimateValidUntil(approvedAt);
+  const version = String(input.version);
+  const totalGross = formatEuroAmount(input.totalGross, documentLocale);
   return draft(
     input,
     CUSTOMER_TEMPLATE_IDS.estimateApprovalConfirmed,
@@ -256,6 +261,8 @@ export function renderEstimateApprovalConfirmedEmail(
       paragraphs: [
         t('customer.estimateApprovalConfirmed.thanks', {
           estimateNumber,
+          version,
+          totalGross,
           approvedAt: approvedAtLabel,
         }),
         t('customer.estimateApprovalConfirmed.confirm', { contactSentence }),

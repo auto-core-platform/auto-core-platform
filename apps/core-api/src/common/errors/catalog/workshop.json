@@ -281,13 +281,21 @@
     ],
     "note": "AUT-2065: staff scheduling onto a bay that another order occupies in that window."
   },
+  "WORKSHOP_BOARD_MECHANIC_NOT_ABSENT": {
+    "en": "Reassignment needs a full-day absence on this day.",
+    "de": "Umverteilen geht nur bei ganztägiger Abwesenheit.",
+    "public": true,
+    "params": [],
+    "note": "AUT-3753: the bulk reassignment is only offered for an absent mechanic."
+  },
   "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
     "en": "{{orderNumber}} has since been assigned to {{assignee}}.",
     "de": "{{orderNumber}} wurde inzwischen {{assignee}} zugewiesen.",
     "public": true,
     "params": [
       "orderNumber",
-      "assignee"
+      "assignee",
+      "orderId"
     ],
     "note": "AUT-3747: names the order and who (or which bay) it was assigned to in the meantime."
   },
@@ -296,7 +304,8 @@
     "de": "Die Zuweisung von {{orderNumber}} wurde inzwischen entfernt.",
     "public": true,
     "params": [
-      "orderNumber"
+      "orderNumber",
+      "orderId"
     ],
     "note": "AUT-3747: names the order and who (or which bay) it was assigned to in the meantime."
   },
@@ -313,37 +322,65 @@
   "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
     "en": "The order already has started work. Please confirm the handover.",
     "de": "Der Auftrag ist schon begonnen. Bitte die Übergabe bestätigen.",
-    "public": true
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ]
   },
   "WORKSHOP_BOARD_MECHANIC_INACTIVE": {
     "en": "Order {{orderNumber}}: mechanic is inactive. Board refreshed.",
     "de": "Auftrag {{orderNumber}}: Mechaniker ist inaktiv. Board aktualisiert.",
-    "public": true
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ]
   },
   "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
     "en": "This mechanic works at a different site.",
     "de": "Dieser Mechaniker arbeitet an einem anderen Standort.",
-    "public": true
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ]
   },
   "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": {
     "en": "Order {{orderNumber}}: mechanic not found. Board refreshed.",
     "de": "Auftrag {{orderNumber}}: Mechaniker nicht gefunden. Board aktualisiert.",
-    "public": true
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ]
   },
   "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": {
     "en": "Order {{orderNumber}}: employee is not plannable. Board refreshed.",
     "de": "Auftrag {{orderNumber}}: Mitarbeiter ist nicht planbar. Board aktualisiert.",
-    "public": true
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ]
   },
   "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": {
     "en": "Order {{orderNumber}} is already closed. Board refreshed.",
     "de": "Auftrag {{orderNumber}} ist bereits abgeschlossen. Board aktualisiert.",
-    "public": true
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ]
   },
   "WORKSHOP_BOARD_ORDER_NOT_FOUND": {
     "en": "Order {{orderNumber}} no longer exists. Board refreshed.",
     "de": "Auftrag {{orderNumber}} existiert nicht mehr. Board aktualisiert.",
-    "public": true
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ]
   },
   "WORKSHOP_BREAK_OUTSIDE_HOURS": {
     "en": "The break must be inside the opening hours.",

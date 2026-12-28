@@ -1,6 +1,7 @@
 import { breakMinutes, effectiveHours } from './workshop-planner.hours.js';
 import {
   bayOccupancies,
+  baysByPreference,
   firstGridAlignedSlotStart,
   halfOpenOverlaps,
   openingWindowForDay,
@@ -144,11 +145,12 @@ export function findMultiDaySlots(
   const occupancies = bayOccupancies(input);
   const dates = eachLocalDate(input.range.from, input.range.to, input.timeZone);
   const days = dates.map((date) => openDay(date, input));
+  const bays = baysByPreference(input.bays);
   const slots: WorkshopSlotCandidate[] = [];
   days.forEach((day, index) => {
     if (!day || day.date > lastStartDate) return;
     const following = days.slice(index + 1, index + 1 + MULTI_DAY_SPILL_DAYS);
-    for (const bay of input.bays) {
+    for (const bay of bays) {
       const slot = firstSlotOfDay(
         day,
         following,
@@ -158,5 +160,6 @@ export function findMultiDaySlots(
       if (slot) slots.push({ bayId: bay.id, ...slot });
     }
   });
-  return slots;
+  // Stable: slots with the same start keep the bay preference order.
+  return slots.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
 }

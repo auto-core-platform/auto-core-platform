@@ -96,6 +96,8 @@ export function useCreateVendor() {
             email?: string | null;
             account_number?: string | null;
             brandIds: number[];
+            /** AUT-3710: the optional entries of the create dialog, already in request casing. */
+            details?: object;
         }) => {
             const res = await fetchWithAuth(VENDORS_API, {
                 method: 'POST',
@@ -104,7 +106,8 @@ export function useCreateVendor() {
                     name: data.name,
                     email: data.email ?? null,
                     accountNumber: data.account_number ?? null,
-                    brandIds: data.brandIds
+                    brandIds: data.brandIds,
+                    ...data.details,
                 }),
             })
             if (!res.ok) await throwApiResponseError(res, 'Failed to create vendor')
@@ -242,12 +245,14 @@ export function useDeleteVendor() {
     })
 }
 
-export function useVendorArticles(vendorId: string | null | undefined) {
+/** All article links of the supplier, or with `catalogItemId` only those of one part (order line hint). */
+export function useVendorArticles(vendorId: string | null | undefined, catalogItemId?: string) {
+    const filter = catalogItemId ? `?catalogItemId=${catalogItemId}` : ''
     return useQuery({
-        queryKey: vendorKeys.articles(vendorId ?? ''),
+        queryKey: catalogItemId ? [...vendorKeys.articles(vendorId ?? ''), catalogItemId] : vendorKeys.articles(vendorId ?? ''),
         enabled: Boolean(vendorId),
         queryFn: async () => {
-            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles`)
+            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles${filter}`)
             if (!res.ok) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.articlesLoadFailed'))
             }

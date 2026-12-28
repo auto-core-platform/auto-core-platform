@@ -201,6 +201,46 @@ describe('Workshop planner next free slots (e2e)', () => {
     },
   );
 
+  it('AUT-3842: offers the lift before an earlier listed alignment rig, and only the rig when it is selected', async () => {
+    const prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const rig = await prisma.bay.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        name: 'Alignment Rig',
+        kind: 'ALIGNMENT',
+        sort_order: 0,
+      },
+    });
+    const lift = await prisma.bay.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        name: 'Lift',
+        kind: 'LIFT',
+        sort_order: 2,
+      },
+    });
+    const bayIds = async (query: string) => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/workshop/planner/slots?durationMinutes=180${query}`)
+        .set('Authorization', `Bearer ${salesToken}`)
+        .expect(200);
+      const slots = res.body.slots as { bayId: string }[];
+      return [...new Set(slots.map((slot) => slot.bayId))];
+    };
+
+    try {
+      await expect(bayIds('')).resolves.toEqual([lift.id]);
+      await expect(bayIds(`&bayId=${rig.id}`)).resolves.toEqual([rig.id]);
+    } finally {
+      await prisma.bay.deleteMany({
+        where: { tenant_id: tenantId, id: { in: [rig.id, lift.id] } },
+      });
+    }
+  });
+
   it('does not expose a bay of another tenant', async () => {
     await request(app.getHttpServer())
       .get(`/api/workshop/planner/slots?durationMinutes=60&bayId=${otherBayId}`)

@@ -59,6 +59,7 @@ describe('VendorDialog text validation (AUT-1834)', () => {
       accountNumberRequired: 'Account number must not be blank',
       nameTooLong: 'Name must be at most {{max}} characters',
       accountNumberTooLong: 'Account number must be at most {{max}} characters',
+      phoneInvalid: 'Not a valid phone number',
     })
   })
 })
