@@ -51,7 +51,7 @@ function OtherRequesterConfirm({
 }) {
   const { t } = useTranslation('workshop')
   return (
-    <div className="space-y-1 rounded-md border border-destructive/50 p-3 text-sm" data-testid="booking-request-other-requester">
+    <div className="mb-2 space-y-1 rounded-md border border-destructive/50 p-3 text-sm" data-testid="booking-request-other-requester">
       <p className="break-words font-medium">
         {customerName
           ? t('bookingRequests.attachOtherPerson', { customer: customerName, requester: requesterName })
@@ -116,18 +116,20 @@ export function AttachForm({
         <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
           {t('bookingRequests.cancel')}
         </Button>
-        <Button
-          className="max-md:min-h-11"
-          disabled={pending || reason !== null}
-          aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
-          onClick={() =>
-            onConfirm({ attachToOrderId: order.id, ...(otherRequester ? { confirmOtherRequester: true } : {}) })
-          }
-        >
-          {t('bookingRequests.attachConfirm')}
-        </Button>
+        <div className="flex flex-col gap-1">
+          <Button
+            className="max-md:min-h-11"
+            disabled={pending || reason !== null}
+            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+            onClick={() =>
+              onConfirm({ attachToOrderId: order.id, ...(otherRequester ? { confirmOtherRequester: true } : {}) })
+            }
+          >
+            {t('bookingRequests.attachConfirm')}
+          </Button>
+          <DisabledReason id={reasonId} reason={reason} className="text-center sm:text-right" />
+        </div>
       </DialogFooter>
-      <DisabledReason id={reasonId} reason={reason} className="text-right" />
     </>
   )
 }
