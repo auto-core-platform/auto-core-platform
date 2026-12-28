@@ -9548,6 +9548,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/follow-ups/call-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FollowUpController_recordCallReason"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/follow-ups/vehicle-notices/{noticeId}": {
         parameters: {
             query?: never;
@@ -21348,6 +21364,11 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -26119,6 +26140,11 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -26225,6 +26251,11 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -26319,6 +26350,11 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -30167,6 +30203,11 @@ export interface components {
             work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
             /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
             phone_consent_allowed: boolean;
+            /**
+             * @description UNKNOWN: never asked for phone consent. BLOCKED: objected, withdrawn or restricted.
+             * @enum {string}
+             */
+            phone_contact: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint: components["schemas"]["CustomerContactHintDto"] | null;
         };
         GewaehrleistungDueListResponseDto: {
@@ -30726,7 +30767,7 @@ export interface components {
             /** @description Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create. */
             confirmedOpenOrderIds?: string[];
         };
-        RecordFollowUpDto: {
+        RecordGewaehrleistungFollowUpDto: {
             /** @enum {string} */
             subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION" | "VEHICLE_NOTICE";
             /** @description Id of the subject, e.g. the vehicle sale. */
@@ -30739,6 +30780,27 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
+            /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
+            revoke_phone_consent?: boolean;
+            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
+            grant_phone_consent?: boolean;
+            /** @description Version of the consent wording shown. */
+            phone_consent_text_version?: string;
+            /** @description Consent wording exactly as shown. */
+            phone_consent_text_snapshot?: string;
+            /** @description Language (e.g. de) of the wording. */
+            phone_consent_text_language?: string;
+        };
+        RecordCallReasonDto: {
+            /** @description Id of the vehicle sale of the case. */
+            sale_id: string;
+            /** @enum {string} */
+            reason: "CUSTOMER_REQUESTED_CALLBACK" | "DEFECT_OR_OPEN_ORDER" | "SAFETY_RECALL";
+        };
+        CallReasonResponseDto: {
+            /** @enum {string} */
+            reason: "CUSTOMER_REQUESTED_CALLBACK" | "DEFECT_OR_OPEN_ORDER" | "SAFETY_RECALL";
+            recorded_at: string;
         };
         RecordVehicleNoticeFollowUpDto: {
             /** @enum {string} */
@@ -32813,6 +32875,16 @@ export interface components {
             open_follow_up_on: string | null;
         };
         RecordPickerlContactDto: {
+            /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
+            revoke_phone_consent?: boolean;
+            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
+            grant_phone_consent?: boolean;
+            /** @description Version of the consent wording shown. */
+            phone_consent_text_version?: string;
+            /** @description Consent wording exactly as shown. */
+            phone_consent_text_snapshot?: string;
+            /** @description Language (e.g. de) of the wording. */
+            phone_consent_text_language?: string;
             /**
              * @default PHONE
              * @enum {string}
@@ -32832,16 +32904,6 @@ export interface components {
              * @enum {string}
              */
             no_consent_reason?: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT";
-            /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
-            revoke_phone_consent?: boolean;
-            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
-            grant_phone_consent?: boolean;
-            /** @description Version of the consent wording shown. */
-            phone_consent_text_version?: string;
-            /** @description Consent wording exactly as shown. */
-            phone_consent_text_snapshot?: string;
-            /** @description Language (e.g. de) of the wording. */
-            phone_consent_text_language?: string;
             /** @description Free-text note (trimmed; empty counts as none). */
             note?: string;
             /**
@@ -57675,7 +57737,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordFollowUpDto"];
+                "application/json": components["schemas"]["RecordGewaehrleistungFollowUpDto"];
             };
         };
         responses: {
@@ -57685,6 +57747,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
+                };
+            };
+        };
+    };
+    FollowUpController_recordCallReason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCallReasonDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallReasonResponseDto"];
                 };
             };
         };

@@ -18,14 +18,20 @@ const mySites = vi.hoisted(() => ({
 }))
 vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: mySites.data }) }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-wien' } }) }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
+const access = vi.hoisted(() => ({ role: 'SALES' as 'SALES' | 'DEMO' | 'ACCOUNTING' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
+const callReason = vi.hoisted(() => ({ mutateAsync: vi.fn(), toastError: vi.fn() }))
+const followUp = vi.hoisted(() => ({ mutateAsync: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: callReason.toastError } }))
 vi.mock('@/api/follow-up', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/follow-up')>()),
   useFollowUpHistory: () => ({ data: { data: [] }, isLoading: false, isError: false }),
-  useRecordFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRecordFollowUp: () => ({ mutateAsync: followUp.mutateAsync, isPending: false }),
+  useRecordCallReason: () => ({ mutateAsync: callReason.mutateAsync, isPending: false }),
 }))
 
 afterEach(() => {
+  access.role = 'SALES'
   cleanup()
   vi.clearAllMocks()
 })
@@ -269,7 +275,7 @@ describe('GewaehrleistungDueList', () => {
     })
   })
 
-  it('shows tel and mailto links, links the customer and flags a missing call consent', () => {
+  it('shows tel and mailto links, links the customer and marks a missing call consent grey', () => {
     const row = (id: string, consent: boolean) => ({
       id,
       sale_number: `V-${id}`,
@@ -306,7 +312,8 @@ describe('GewaehrleistungDueList', () => {
     expect(screen.getByRole('link', { name: /a1@example.test/ })).toHaveAttribute('href', 'mailto:a1@example.test')
     expect(screen.getByText('+43 660 0002')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /\+43 660 0002/ })).not.toBeInTheDocument()
-    expect(screen.getAllByTestId('customer-no-call-badge')).toHaveLength(1)
+    expect(screen.getByTestId('customer-no-consent-badge')).toHaveTextContent(deVehicles.pickerlDue.noConsentBadge)
+    expect(screen.queryByTestId('customer-no-call-badge')).not.toBeInTheDocument()
     expect(screen.getByText('V-1')).toBeInTheDocument()
   })
 })
@@ -565,5 +572,124 @@ describe('row actions (AUT-1768)', () => {
     expect(summary.getByText(deVehicles.gewaehrleistungDue.columns.warrantyEnds)).toBeInTheDocument()
     expect(summary.getByText('16.12.2026')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: /W-a/ })).toBeInTheDocument()
+  })
+})
+
+describe('GewaehrleistungDueList calls without consent (AUT-3688)', () => {
+  const PHONE = '+43 660 1234'
+  const show = (phoneContact: 'GRANTED' | 'UNKNOWN' | 'BLOCKED', banned = false) => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [
+        {
+          id: 'sale-1',
+          phone_consent_allowed: phoneContact === 'GRANTED',
+          phone_contact: phoneContact,
+          customer_hint: banned ? { block_level: 'NONE', block_reason: null, do_not_contact: true } : null,
+          handed_over_at: '2026-08-01T00:00:00.000Z',
+          gewaehrleistung_ends_on: '2027-01-15',
+          presumption_ends_on: null,
+          customer: { company_name: 'Example GmbH', first_name: '', last_name: '', phone: PHONE },
+          vehicle: { id: 'vehicle-1', plate: 'W-1', make: 'Example', model: 'Car', year: 2020 },
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+    render(
+      <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+  }
+  const link = () => screen.queryByRole('link', { name: PHONE })
+  const chooseButton = () => screen.queryByRole('button', { name: deVehicles.callReason.action })
+  const chooseReason = async (label: string) => {
+    fireEvent.click(chooseButton()!)
+    fireEvent.click(screen.getByRole('combobox', { name: deVehicles.callReason.label }))
+    fireEvent.click(await screen.findByRole('option', { name: label }))
+  }
+
+  it('shows the number as a tel: link with consent and asks for nothing', () => {
+    show('GRANTED')
+    expect(link()).toHaveAttribute('href', `tel:${PHONE}`)
+    expect(chooseButton()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['UNKNOWN', 'customer-no-consent-badge', deVehicles.pickerlDue.noConsentBadge],
+    ['BLOCKED', 'customer-no-call-badge', deVehicles.customerContact.noCall],
+  ] as const)('%s: no link until a reason is stored', async (state, testId, words) => {
+    callReason.mutateAsync.mockResolvedValue({})
+    show(state)
+    expect(screen.getByTestId(testId)).toHaveTextContent(words)
+    expect(link()).not.toBeInTheDocument()
+
+    await chooseReason(deVehicles.callReason.reasons.SAFETY_RECALL)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(link()).toHaveAttribute('href', `tel:${PHONE}`))
+    expect(callReason.mutateAsync).toHaveBeenCalledWith({ sale_id: 'sale-1', reason: 'SAFETY_RECALL' })
+    expect(screen.getByText(deVehicles.callReason.reasons.SAFETY_RECALL)).toBeInTheDocument()
+    expect(screen.getByTestId(testId)).toHaveTextContent(words)
+  })
+
+  it('links a banned customer only after a reason, without a second phone badge (AUT-3681)', async () => {
+    callReason.mutateAsync.mockResolvedValue({})
+    show('GRANTED', true)
+    expect(screen.getByText(deVehicles.customerContact.doNotContact)).toBeInTheDocument()
+    expect(link()).not.toBeInTheDocument()
+    expect(screen.queryByTestId('customer-no-call-badge')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('customer-no-consent-badge')).not.toBeInTheDocument()
+
+    await chooseReason(deVehicles.callReason.reasons.SAFETY_RECALL)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(link()).toHaveAttribute('href', `tel:${PHONE}`))
+  })
+
+  it.each([
+    [true, 'no grant', 0],
+    [false, 'the grant', 1],
+  ])('"Nachfassen" with a contact ban %s offers %s and saves the result', async (banned, _words, boxes) => {
+    followUp.mutateAsync.mockResolvedValue({})
+    show('UNKNOWN', banned)
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.followUp.action }))
+    const grant = deVehicles.pickerlDue.contactDialog.grantConsent
+    expect(screen.queryAllByRole('checkbox', { name: grant })).toHaveLength(boxes)
+
+    fireEvent.click(screen.getByRole('combobox', { name: deVehicles.followUp.outcome }))
+    fireEvent.click(await screen.findByRole('option', { name: deVehicles.followUp.outcomes.REACHED }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(followUp.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'REACHED' })))
+    expect(followUp.mutateAsync.mock.calls.at(-1)?.[0]).not.toHaveProperty('grant_phone_consent')
+  })
+
+  it('offers exactly the three allowed reasons and needs one before saving', async () => {
+    show('UNKNOWN')
+    fireEvent.click(chooseButton()!)
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deVehicles.callReason.required)
+    fireEvent.click(screen.getByRole('combobox', { name: deVehicles.callReason.label }))
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(
+      Object.values(deVehicles.callReason.reasons),
+    )
+  })
+
+  it('keeps the number locked and says so when storing fails', async () => {
+    callReason.mutateAsync.mockRejectedValue(new Error('x'))
+    show('UNKNOWN')
+    await chooseReason(deVehicles.callReason.reasons.DEFECT_OR_OPEN_ORDER)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(callReason.toastError).toHaveBeenCalledWith(deVehicles.callReason.saveError))
+    expect(link()).not.toBeInTheDocument()
+  })
+
+  it('offers no reason button without write access', () => {
+    access.role = 'ACCOUNTING'
+    show('UNKNOWN')
+    expect(chooseButton()).not.toBeInTheDocument()
+    expect(link()).not.toBeInTheDocument()
   })
 })
