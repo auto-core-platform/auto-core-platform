@@ -3923,7 +3923,9 @@
     "actions": {
       "open": "Open estimate",
       "followUp": "Follow up",
-      "noCalls": "Customer wants no calls"
+      "noCalls": "Customer wants no calls",
+      "copy": "Copy for another vehicle",
+      "discard": "Discard draft"
     },
     "rowAria": "Open estimate {{number}} version {{version}}",
     "empty": "No estimates for this selection.",
@@ -4972,5 +4974,27 @@
       "CLARIFICATION": "Being clarified",
       "RETURNING": "Going back to {{site}}"
     }
+  },
+  "estimateDiscard": {
+    "title": "Discard {{number}}?",
+    "cancelOrder": "Also cancel empty order {{order}}",
+    "keep": "Keep",
+    "confirm": "Discard draft",
+    "done": "Draft {{number}} discarded",
+    "doneWithOrder": "Draft {{number}} discarded, order cancelled",
+    "failed": "The draft could not be discarded.",
+    "infoLabel": "What discarding does",
+    "info": "The draft is deleted. Its number is not used again."
+  },
+  "estimateCopy": {
+    "title": "Copy {{number}}",
+    "submit": "Copy",
+    "hasEstimate": "Order already has {{number}}",
+    "pricesChanged_one": "{{count}} price has changed",
+    "pricesChanged_other": "{{count}} prices have changed",
+    "priceFromTo": "{{from}} → {{to}}",
+    "open": "Open {{number}}",
+    "failed": "The estimate could not be copied.",
+    "pickTarget": "Choose customer and vehicle"
   }
 }

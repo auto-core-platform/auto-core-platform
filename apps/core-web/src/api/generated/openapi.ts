@@ -6824,6 +6824,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_discardPreview"];
+        put?: never;
+        post: operations["WorkshopEstimateController_discard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/estimates/{versionId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/mechanic-findings": {
         parameters: {
             query?: never;
@@ -27962,6 +27994,65 @@ export interface components {
         UpdateWorkshopKpiTargetsDto: {
             utilisationTargetPercent?: number | null;
             productivityTargetPercent?: number | null;
+        };
+        WorkshopEstimateDiscardPreviewDto: {
+            /** @description The order is empty and was only created for this estimate, so it can be cancelled with it. */
+            orderCancellable: boolean;
+            orderNumber: string;
+        };
+        DiscardWorkshopEstimateDto: {
+            /** @default false */
+            cancelEmptyOrder: boolean;
+        };
+        DiscardWorkshopEstimateResponseDto: {
+            /** Format: uuid */
+            orderId: string;
+            orderCancelled: boolean;
+        };
+        CopyWorkshopEstimateDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+            /** Format: uuid */
+            customerId: string;
+            /** Format: uuid */
+            vehicleId: string;
+            /** @default true */
+            requested_by_customer: boolean;
+        };
+        WorkshopEstimatePriceChangeDto: {
+            description: string;
+            /** @description Net unit price after discount, two decimals. */
+            previousUnitPrice: string;
+            unitPrice: string;
+        };
+        CopyWorkshopEstimateResponseDto: {
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            /** Format: uuid */
+            estimateId: string;
+            /** @example KV-2026-0011 */
+            estimateNumber: string;
+            /**
+             * Format: uuid
+             * @description Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658).
+             */
+            versionId: string;
+            /**
+             * @description Number of the newest estimate version (anchor target).
+             * @example 1
+             */
+            version: number;
+            /** @description True when the vehicle already had an open order (and estimate) that was reused. */
+            reused: boolean;
+            /** @description False when the open order already had an estimate, which is returned unchanged (AUT-2843). */
+            estimateCreated: boolean;
+            /**
+             * @description Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).
+             * @example []
+             */
+            warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
+            priceChanges: components["schemas"]["WorkshopEstimatePriceChangeDto"][];
         };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */
@@ -52835,6 +52926,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopKpiTargetsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_discardPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateDiscardPreviewDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardWorkshopEstimateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscardWorkshopEstimateResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyWorkshopEstimateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyWorkshopEstimateResponseDto"];
                 };
             };
         };

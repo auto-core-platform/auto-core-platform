@@ -38,6 +38,8 @@ import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js
 import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
+import { WorkshopEstimateCopyService } from './workshop-estimate-copy.service.js';
+import { WorkshopEstimateDiscardService } from './workshop-estimate-discard.service.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-up-call.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
@@ -174,6 +176,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateService,
     WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateQuoteService,
+    WorkshopEstimateCopyService,
+    WorkshopEstimateDiscardService,
     WorkshopEstimateListService,
     WorkshopEstimateFollowUpCallService,
     WorkshopEstimateSiteVersionListService,
