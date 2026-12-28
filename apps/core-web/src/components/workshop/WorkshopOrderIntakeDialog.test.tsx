@@ -16,7 +16,7 @@ const openWo20260007 = oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-00
 const mockNavigate = vi.fn()
 
 vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ IntakePaymentHint: () => null }))
-const company = vi.hoisted(() => ({ countryIso: 'AT' }))
+const company = vi.hoisted(() => ({ countryIso: 'AT', pickerl: false }))
 const session = vi.hoisted(() => ({ role: 'SERVICE_ADVISOR' }))
 vi.mock('@/api/workshop')
 const undoIntake = vi.hoisted(() => vi.fn())
@@ -58,6 +58,7 @@ vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
+    info: vi.fn(),
   },
 }))
 vi.mock('react-router-dom', () => ({
@@ -68,7 +69,13 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/auth-session')>()
   return {
     ...actual,
-    useAuthSession: () => ({ data: { activeRole: session.role, companyCountryIso: company.countryIso } }),
+    useAuthSession: () => ({
+      data: {
+        activeRole: session.role,
+        companyCountryIso: company.countryIso,
+        effectiveCapabilities: { pickerl57a: company.pickerl },
+      },
+    }),
   }
 })
 
@@ -1635,5 +1642,86 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('WorkshopOrderIntakeDialog – due §57a (AUT-3922)', () => {
+  const vehicle = {
+    id: 'vehicle-1',
+    plate: 'W-12345AB',
+    year: 2018,
+    make: 'Volkswagen',
+    model: 'Golf VII',
+    customer: {
+      id: 'customer-1', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann',
+      address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT',
+    },
+  }
+  // Last month, so the due month is over whatever day the suite runs on.
+  const lastMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)
+  const mm = String(lastMonth.getMonth() + 1).padStart(2, '0')
+  const dueText = oi.pickerlDue.due.replace('{{month}}', `${mm}/${lastMonth.getFullYear()}`)
+
+  function open(status: string, mutateAsync = vi.fn().mockResolvedValue({ id: 'wo-9', order_number: 'WO-9' })) {
+    const withDue = { ...vehicle, pickerl_due: { due_month: `${lastMonth.getFullYear()}-${mm}`, status } }
+    vi.mocked(workshopApi.useWorkshopSearch).mockReturnValue({ data: { data: { vehicles: [vehicle], customers: [] } }, isLoading: false } as never)
+    vi.mocked(vehiclesApi.useVehicle).mockReturnValue({ data: withDue } as never)
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    return mutateAsync
+  }
+
+  async function create(mutateAsync: ReturnType<typeof vi.fn>) {
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    return mutateAsync.mock.calls[0][0] as Record<string, unknown>
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    company.pickerl = true
+    vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
+    vi.mocked(vehiclesApi.useSetVehiclePayer).mockReturnValue({ mutateAsync: vi.fn() } as never)
+    vi.mocked(workshopApi.useRegistrationIntakeOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    vi.mocked(workshopApi.useRegisterIntake).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    vi.mocked(workshopApi.useLastKnownOdometer).mockReturnValue({ data: undefined } as never)
+    mockScheduledOrders([])
+  })
+
+  afterEach(() => {
+    company.pickerl = false
+    cleanup()
+  })
+
+  it('names the due month and sends the §57a task with km and fuel once ticked', async () => {
+    const mutateAsync = open('OVERDUE')
+    expect(screen.getByText(dueText)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: oi.pickerlDue.addTask }))
+
+    expect(await create(mutateAsync)).toMatchObject({ createPickerlTask: true, pickerlWithIntake: true, odometer: 12000, fuelLevel: 50 })
+  })
+
+  it('sends no §57a task while the box stays empty', async () => {
+    const payload = await create(open('OVERDUE'))
+
+    expect(payload).not.toHaveProperty('createPickerlTask')
+    expect(payload).not.toHaveProperty('pickerlWithIntake')
+  })
+
+  it('says so when the vehicle already had the §57a in an open order', async () => {
+    const mutateAsync = open('OVERDUE', vi.fn().mockResolvedValue({ id: 'wo-9', order_number: 'WO-9', tasks: [] }))
+    fireEvent.click(screen.getByRole('checkbox', { name: oi.pickerlDue.addTask }))
+    await create(mutateAsync)
+
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(oi.pickerlDue.alreadyOpen))
+  })
+
+  it('does not show an unknown due date as due', () => {
+    open('UNKNOWN')
+
+    expect(screen.queryByTestId('intake-pickerl-due')).not.toBeInTheDocument()
   })
 })

@@ -3521,6 +3521,11 @@
     }
   },
   "orderIntake": {
+    "pickerlDue": {
+      "due": "Pickerl due {{month}}",
+      "addTask": "Do it now",
+      "alreadyOpen": "§57a is already in an open order"
+    },
     "loaner": {
       "needed": "Loaner needed",
       "loading": "Loading loaners…",

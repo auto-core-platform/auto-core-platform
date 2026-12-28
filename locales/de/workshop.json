@@ -3521,6 +3521,11 @@
     }
   },
   "orderIntake": {
+    "pickerlDue": {
+      "due": "Pickerl fällig {{month}}",
+      "addTask": "Gleich mitmachen",
+      "alreadyOpen": "§57a ist schon in einem offenen Auftrag"
+    },
     "loaner": {
       "needed": "Ersatzwagen benötigt",
       "loading": "Ersatzwagen werden geladen…",

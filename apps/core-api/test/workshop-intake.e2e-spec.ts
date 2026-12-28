@@ -588,6 +588,45 @@ describe('Workshop Intake Module (e2e)', () => {
     ).toBe(1);
   });
 
+  it('adds the §57a task ticked at intake once, on a new order with km and fuel (AUT-3922)', async () => {
+    const takenInVehicleId = await createSpareVehicle('pickerl-intake');
+    const takeIn = (extra: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          vehicleId: takenInVehicleId,
+          createPickerlTask: true,
+          pickerlWithIntake: true,
+          ...extra,
+        });
+
+    await takeIn({}).expect(400);
+
+    const first = await takeIn({ odometer: 18000, fuelLevel: 50 }).expect(201);
+    expect(first.body.odometer).toBe(18000);
+    expect(first.body.tasks).toHaveLength(1);
+    expect(first.body.tasks[0].is_pickerl).toBe(true);
+
+    const second = await takeIn({
+      odometer: 18001,
+      fuelLevel: 50,
+      confirmedOpenOrderIds: [first.body.id],
+    }).expect(201);
+    expect(second.body.id).not.toBe(first.body.id);
+    expect(second.body.tasks).toHaveLength(0);
+    expect(
+      await prisma.workshopTask.count({
+        where: {
+          tenant_id: tenantId,
+          is_pickerl: true,
+          workshop_order: { vehicle_id: takenInVehicleId },
+        },
+      }),
+    ).toBe(1);
+  });
+
   it('creates one §57a order, exposes its checklist, and records Pickerl after completion', async () => {
     await request(app.getHttpServer())
       .post('/api/workshop/orders')
