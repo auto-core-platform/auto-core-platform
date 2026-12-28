@@ -23,7 +23,7 @@ type FreeSlotSearchProps = { bays: PlannerBayLike[] }
 export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
   const { t } = useTranslation('workshop')
   const bookableBays = bookablePlannerBays(bays)
-  const { draft, search, invalid, edit, filter, submit } = useFreeSlotForm(bookableBays.map((bay) => bay.id))
+  const { draft, search, stale, invalid, edit, submit, setDateUnread } = useFreeSlotForm(bookableBays.map((bay) => bay.id))
 
   return (
     <section aria-labelledby="free-slot-search-title" className="space-y-3 rounded-xl border p-4">
@@ -35,7 +35,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault()
-          submit(draft)
+          submit()
         }}
       >
         <div className="space-y-1.5">
@@ -71,20 +71,20 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
         <div className="space-y-1.5">
           <Label htmlFor="free-slot-from">{t('capacity.slots.from')}</Label>
           <div className="w-44">
-            <DateField id="free-slot-from" value={draft.fromDate} onChange={(fromDate) => edit({ fromDate })} />
+            <DateField id="free-slot-from" value={draft.fromDate} onChange={(fromDate) => edit({ fromDate })} onInvalidChange={setDateUnread} />
           </div>
         </div>
         <Button type="submit" className="max-md:min-h-11">
           {t('capacity.slots.search')}
         </Button>
       </form>
-      <FreeSlotFilters draft={draft} onChange={filter} />
+      <FreeSlotFilters draft={draft} onChange={edit} />
       {invalid ? (
         <p role="alert" className="text-sm text-destructive">
           {t('capacity.slots.invalidHours', { min: formatHours(SLOT_SEARCH_MIN_HOURS, ''), max: formatHours(SLOT_SEARCH_MAX_HOURS, '') })}
         </p>
       ) : null}
-      {search ? <FreeSlotResults search={search} /> : null}
+      {search ? <FreeSlotResults search={search} stale={stale} /> : null}
     </section>
   )
 }

@@ -1,53 +1,38 @@
 import * as React from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
-import { hoursToMinutes, SLOT_SEARCH_DEFAULT_HOURS } from './free-slots'
+import { ACTION_DIALOG_SEARCH_PARAM, useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
+import { SLOT_SEARCH_DEFAULT_HOURS } from './free-slots'
 import {
   readSlotDraft,
-  readSlotSearch,
+  readSubmittedSearch,
+  toSlotSearch,
   withKnownBay,
   writeSlotSearch,
   type SlotDraft,
 } from './free-slot-url'
+import { useLiveSlotSearch } from './useLiveSlotSearch'
 
 /** `?action=find-slot&hours=3`: the target of the Cmd+K command "Freier Termin 3 h". */
 export const FREE_SLOT_SEARCH_ACTION_ID = 'find-slot'
 
 export function useFreeSlotForm(bayIds: string[]) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const slotParams = withKnownBay(searchParams, bayIds)
-  const search = readSlotSearch(slotParams)
-  const [draft, setDraft] = React.useState(() => readSlotDraft(slotParams))
-  const [invalid, setInvalid] = React.useState(false)
+  const [draft, setDraft] = React.useState(() => readSlotDraft(withKnownBay(searchParams, bayIds)))
+  const [dateUnread, setDateUnread] = React.useState(false)
+  const { search, submitted, stale, invalid, apply } = useLiveSlotSearch(toSlotSearch(draft), dateUnread, () =>
+    readSubmittedSearch(withKnownBay(searchParams, bayIds)),
+  )
 
-  // A search that arrives through the URL ("back", a link) fills the form again.
-  const urlKey = JSON.stringify(search)
-  const [syncedKey, setSyncedKey] = React.useState(urlKey)
-  if (urlKey !== syncedKey) {
-    setSyncedKey(urlKey)
-    if (search) setDraft(readSlotDraft(slotParams))
-  }
+  // The shown search lives in the URL. A Cmd+K link still being handled is left alone.
+  const linkPending = searchParams.get(ACTION_DIALOG_SEARCH_PARAM) === FREE_SLOT_SEARCH_ACTION_ID
+  React.useEffect(() => {
+    if (!submitted || linkPending) return
+    const next = new URLSearchParams(searchParams)
+    writeSlotSearch(next, search)
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
+  }, [submitted, linkPending, search, searchParams, setSearchParams])
 
-  const submit = (next: SlotDraft) => {
-    setDraft(next)
-    setInvalid(hoursToMinutes(next.hours) === null)
-    setSearchParams(
-      (previous) => {
-        const params = new URLSearchParams(previous)
-        writeSlotSearch(params, next)
-        return params
-      },
-      { replace: true },
-    )
-  }
-
-  const edit = (patch: Partial<SlotDraft>) => setDraft({ ...draft, ...patch })
-
-  /** Filter chips: one click is enough while a search is on screen. */
-  const filter = (patch: Partial<SlotDraft>) => {
-    if (search) submit({ ...draft, ...patch })
-    else edit(patch)
-  }
+  const edit = (patch: Partial<SlotDraft>) => setDraft((previous) => ({ ...previous, ...patch }))
 
   const hoursParam = searchParams.get('hours')
   const onActionLink = React.useCallback(
@@ -55,15 +40,12 @@ export function useFreeSlotForm(bayIds: string[]) {
       if (actionId !== FREE_SLOT_SEARCH_ACTION_ID) return false
       const next = { ...draft, hours: hoursParam ?? String(SLOT_SEARCH_DEFAULT_HOURS) }
       setDraft(next)
-      setInvalid(hoursToMinutes(next.hours) === null)
-      return (params: URLSearchParams) => {
-        params.delete('hours')
-        writeSlotSearch(params, next)
-      }
+      apply(toSlotSearch(next))
+      return (params: URLSearchParams) => params.delete('hours')
     },
-    [draft, hoursParam],
+    [apply, draft, hoursParam],
   )
   useActionParamDispatch(onActionLink)
 
-  return { draft, search, invalid, edit, filter, submit }
+  return { draft, search, stale, invalid, edit, submit: () => apply(toSlotSearch(draft)), setDateUnread }
 }

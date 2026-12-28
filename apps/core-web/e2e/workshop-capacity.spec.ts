@@ -13,6 +13,7 @@ type DemoOrder = {
   plate: string
   hours: number
   start: string
+  end?: string
   dayIndex?: number
   dayCount?: number
   carriedOverFrom?: string
@@ -78,6 +79,13 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
 
 type DemoOrders = typeof DEMO_ORDERS
 
+/** The appointment the API sends: it ends at `end` (default: start plus hours) and blocks the bay while open. */
+function bookedWindow(order: DemoOrder) {
+  const scheduledEndAt = order.end ?? new Date(Date.parse(order.start) + order.hours * 3_600_000).toISOString()
+  const blocks = order.status !== 'COMPLETED' && order.status !== 'INVOICED'
+  return { scheduledEndAt, blocksFrom: blocks ? order.start : null, blocksUntil: blocks ? scheduledEndAt : null }
+}
+
 /** `orderDate` looks up the demo orders by weekday position, so shifted weeks show the same orders on their own dates. */
 function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate = day.date, source: DemoOrders = DEMO_ORDERS) {
   const orders = source[bayName]?.[orderDate] ?? []
@@ -105,6 +113,7 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate =
       dayCount: order.dayCount ?? 1,
       scheduledStartAt: order.start,
       carriedOverFrom: order.carriedOverFrom ?? null,
+      ...bookedWindow(order),
     })),
   }
 }
@@ -1131,6 +1140,37 @@ test.describe('AUT-1904 capacity by mechanic', () => {
     })
   }
 
+  test('AUT-3833 WHEN a mechanic is overbooked THEN the day header says so and leads to that day in the mechanic view (375px)', async ({ page }, testInfo) => {
+    const errors = errorsOf(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockHolidays(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+      const week = buildWeek('2026-10-12', true, '2026-10-12')
+      const thursday = week.mechanics[0]!.days[3]!
+      Object.assign(thursday, { capacityHours: 6, bookedHours: 11, freeHours: 0, isOverbooked: true, overloadHours: 5 })
+      thursday.orders = [{ ...MECHANIC_ORDER, plannedLaborHours: 11 }]
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+    })
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?week=2026-10-12')
+
+    const dayView = page.getByTestId('capacity-day-view')
+    await dayView.getByRole('button', { name: /15\. Okt/ }).click()
+    const hint = dayView.getByRole('link', { name: C.conflicts.mechanicsOverbooked_one.replace('{{count}}', '1') })
+    await expect.poll(async () => Math.round((await hint.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await hint.click()
+
+    await expect(page).toHaveURL(/week=2026-10-12&view=mechanic&day=2026-10-15/)
+    await expect(page.locator('th[data-target-day]')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText('11 h / 6 h', { exact: true })).toBeInViewport()
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+
+    await testInfo.attach('capacity-overbooked-mechanic-target-day-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('AUT-3748 WHEN an order is split between mechanics THEN each row shows its own hours and task', async ({ page }, testInfo) => {
     const errors = errorsOf(page)
     await setupCapacityRoutes(page, [])
@@ -1290,6 +1330,36 @@ test.describe('AUT-1906 free slot search', () => {
       await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 2' })).toBeVisible()
       await attach(page, testInfo, 'free-slots-planner-prefilled-de-1280')
     })
+  })
+
+  test('WHEN the duration changes after a search THEN the hits follow it and the planner gets the new end', async ({ page }, testInfo) => {
+    const errors = collectAllFlowErrorsWithoutUnmocked(page)
+    const requested: string[] = []
+    await setupSlotRoutes(page, requested)
+    await setupPlannerRoutes(page)
+    await page.route(
+      (url) => url.pathname.endsWith('/api/workshop/planner/slots') && url.searchParams.get('durationMinutes') === '360',
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...FREE_SLOTS, durationMinutes: 360, slots: [{ ...FREE_SLOTS.slots[0], endAt: '2026-12-08T13:00:00.000Z' }] }),
+        }),
+    )
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+    await page.getByRole('button', { name: S.search }).click()
+    await expect(page.getByTestId('free-slot-results').getByRole('link')).toHaveCount(3)
+
+    await page.getByLabel(S.hours).fill('6')
+    const link = page.getByRole('link', { name: /8\. Dez.*08:00–14:00/ })
+    await expect(link).toBeVisible()
+    await expect(page.getByTestId('free-slot-results').getByRole('link')).toHaveCount(1)
+    await attach(page, testInfo, 'free-slots-duration-changed-de-1280')
+
+    await link.click()
+    await expect(page).toHaveURL(/end=2026-12-08T13%3A00%3A00\.000Z/)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(errors).toEqual([])
   })
 
   test('WHEN no slot is free THEN the empty state is shown', async ({ page }, testInfo) => {

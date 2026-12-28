@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import { canManageVendorBank, canUpdateVendor } from '@/features/actions/action-role-predicates'
 import { useVendor, useVendorArticles } from '@/api/vendors'
+import { VendorArticlesTab } from './articles/VendorArticlesTab'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -18,14 +19,15 @@ import { VendorDetailActions } from './VendorDetailActions'
 import { VendorMoreMenu } from './VendorMoreMenu'
 import { useVendorDeleteFromDetail } from './useVendorDeleteFromDetail'
 import { VendorBankCard } from './VendorBankCard'
+import { VendorOrderingCard } from './VendorOrderingCard'
 import { VendorHistoryCard } from './VendorHistoryCard'
 import { VendorUnsavedGuard } from './VendorUnsavedGuard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import { VendorCostTypeCard } from './VendorCostTypeCard'
+import { VendorSaveBar } from './VendorSaveBar'
 import { VendorHeaderSummary } from './VendorHeaderSummary'
 import { VendorInactiveBadge } from './VendorStatusControls'
 import {
-  VendorArticlesTab,
   VendorBrandsTab,
   VendorContactCard,
   type VendorDetailResponse,
@@ -48,6 +50,9 @@ function VendorMessage({ children, backLabel }: { children: string; backLabel?: 
   )
 }
 
+/** Stable, so the Cmd+K rows are not registered anew on every render. */
+const NO_ARTICLES: NonNullable<ReturnType<typeof useVendorArticles>['data']> = []
+
 export default function VendorDetail() {
   const { t } = useTranslation(['finance', 'common'])
   const access = useAccess()
@@ -57,7 +62,7 @@ export default function VendorDetail() {
 
   const { id } = useParams<{ id: string }>()
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
-  const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
+  const { data: articles = NO_ARTICLES, isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
   const canEdit = canUpdateVendor(access)
   const deleteVendor = useVendorDeleteFromDetail()
   const [searchParams] = useSearchParams()
@@ -82,7 +87,7 @@ export default function VendorDetail() {
 
   return (
     <VendorUnsavedGuard key={vendor.id}>
-      <div className='space-y-6'>
+      <VendorSaveBar>
         <PageHeader
           leading={
             <Button variant='ghost' size='icon' className='max-sm:min-h-11 max-sm:min-w-11' asChild>
@@ -134,6 +139,7 @@ export default function VendorDetail() {
               vendor={vendor}
               canEdit={canEdit}
             />
+            <VendorOrderingCard key={`ordering:${vendor.id}`} vendor={vendor} canEdit={canEdit} />
             <VendorBankCard key={`bank:${vendor.id}`} vendor={vendor} canEdit={canManageVendorBank(access)} />
             <VendorPaymentTermsCard
               key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
@@ -168,13 +174,13 @@ export default function VendorDetail() {
                 <VendorBrandsTab vendor={vendor} canEdit={canEdit} brandIds={brandIds} isUpdating={isUpdating} onChange={changeBrands} />
               </TabsContent>
               <TabsContent value='articles' className='mt-4'>
-                <VendorArticlesTab articles={articles} isLoading={isLoadingArticles} />
+                <VendorArticlesTab vendorId={vendor.id} articles={articles} isLoading={isLoadingArticles} />
               </TabsContent>
               {ordering.content}
             </Tabs>
           </div>
         </div>
-      </div>
+      </VendorSaveBar>
     </VendorUnsavedGuard>
   )
 }

@@ -35,14 +35,18 @@ import {
   plannedLaborHoursOf,
   plannedLaborHoursOnDay,
 } from './workshop-capacity.helpers.js';
-import { effectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
   isValidIsoDate,
-  parseLocalDate,
-  zonedWallClockToUtc,
 } from './workshop-planner.time.js';
+import {
+  ACTIVE_ORDER_STATUSES,
+  BOARD_TIME_ZONE,
+  boardActiveScope,
+  endOfBoardDayUtc,
+} from './workshop-board-scope.js';
+import { loadBoardWeek } from './workshop-board-week.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import {
@@ -72,12 +76,6 @@ import {
   findMechanicOverlaps,
 } from './workshop-board-overlap.helpers.js';
 
-const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
-  WorkshopOrderStatus.SCHEDULED,
-  WorkshopOrderStatus.INTAKE,
-  WorkshopOrderStatus.IN_PROGRESS,
-];
-
 /** Cap for the "ready for pickup" list so a backlog of uncollected orders cannot bloat the board payload. */
 const COMPLETED_BOARD_LIMIT = 50;
 
@@ -87,14 +85,6 @@ const STARTED_TASK_STATUSES: WorkshopTaskStatus[] = [
   WorkshopTaskStatus.WAITING_PARTS,
   WorkshopTaskStatus.WAITING_CUSTOMER,
 ];
-
-const BOARD_TIME_ZONE = 'Europe/Vienna';
-
-/** UTC instant at which the day after `isoDate` starts in the board time zone. */
-function endOfBoardDayUtc(isoDate: string): Date {
-  const { year, month, day } = parseLocalDate(addIsoDays(isoDate, 1));
-  return zonedWallClockToUtc(BOARD_TIME_ZONE, year, month, day, 0, 0);
-}
 
 type BoardPartLine = {
   id: string;
@@ -274,23 +264,7 @@ export class WorkshopBoardService {
       this.siteContext.getSiteId(),
     ]);
 
-    const activeScope = {
-      status: { in: ACTIVE_ORDER_STATUSES },
-      OR: [
-        { status: { not: WorkshopOrderStatus.SCHEDULED } },
-        { scheduled_start_at: null },
-        { scheduled_start_at: { lt: dayEnd } },
-      ],
-      // AUT-4621: a car with the customer is not on the yard; it shows again on the day of its next visit.
-      AND: [
-        {
-          OR: [
-            { car_with_customer_since: null },
-            { scheduled_start_at: { lt: dayEnd } },
-          ],
-        },
-      ],
-    };
+    const activeScope = boardActiveScope(dayEnd);
     const scope = includeDone
       ? {
           OR: [
@@ -389,19 +363,12 @@ export class WorkshopBoardService {
 
     const catalogIdBySku = new Map(catalogItems.map((c) => [c.sku, c.id]));
 
-    // Same day rule and opening hours as the capacity grid (tenant- and site-scoped).
-    const [settings, holidays] = await Promise.all([
-      this.settingsService.getSettingsForSite(tenantId, siteId),
-      this.prisma.workshopHoliday.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
-      }),
-    ]);
-    const week = {
-      timezone: settings.timezone,
-      today: formatLocalDate(new Date(), settings.timezone),
-      hoursFor: (date: string) =>
-        effectiveHours(date, holidays, settings.openingHours),
-    };
+    const week = await loadBoardWeek(
+      this.prisma,
+      this.settingsService,
+      tenantId,
+      siteId,
+    );
 
     // Query 4: labor entries for the shown tasks (open = running, latest closed = pause reason)
     const taskIds = orders.flatMap((o) => o.tasks.map((t) => t.id));

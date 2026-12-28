@@ -42,7 +42,7 @@ export function withKnownBay(params: URLSearchParams, bayIds: string[]): URLSear
 }
 
 /** The API search of a draft; null when the duration is invalid. */
-function toSlotSearch(draft: SlotDraft): FreeSlotSearch | null {
+export function toSlotSearch(draft: SlotDraft): FreeSlotSearch | null {
   const durationMinutes = hoursToMinutes(draft.hours)
   if (durationMinutes === null) return null
   return {
@@ -54,17 +54,16 @@ function toSlotSearch(draft: SlotDraft): FreeSlotSearch | null {
   }
 }
 
-/** The search submitted in the URL, or null when there is none. */
-export function readSlotSearch(params: URLSearchParams): FreeSlotSearch | null {
-  return params.has(PARAMS.hours) ? toSlotSearch(readSlotDraft(params)) : null
+/** The search submitted in the URL; `null` when there is none, `{ search: null }` when its duration is invalid. */
+export function readSubmittedSearch(params: URLSearchParams): { search: FreeSlotSearch | null } | null {
+  return params.has(PARAMS.hours) ? { search: toSlotSearch(readSlotDraft(params)) } : null
 }
 
-/** Writes a valid draft into the URL params; an invalid duration removes the search. */
-export function writeSlotSearch(params: URLSearchParams, draft: SlotDraft): void {
+/** Writes the shown search into the URL params; without one the params are removed. */
+export function writeSlotSearch(params: URLSearchParams, search: FreeSlotSearch | null): void {
   for (const name of Object.values(PARAMS)) params.delete(name)
-  const search = toSlotSearch(draft)
   if (!search) return
-  params.set(PARAMS.hours, draft.hours)
+  params.set(PARAMS.hours, String(search.durationMinutes / 60))
   if (search.bayId) params.set(PARAMS.bayId, search.bayId)
   if (search.fromDate) params.set(PARAMS.fromDate, search.fromDate)
   if (search.timeOfDay) params.set(PARAMS.timeOfDay, search.timeOfDay)

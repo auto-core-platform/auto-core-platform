@@ -95,6 +95,14 @@ export class BookingRequestListItemDto {
 
   @ApiProperty({
     nullable: true,
+    type: String,
+    description:
+      'Holder of the requested plate when it is not the matched customer.',
+  })
+  plateHolderName!: string | null;
+
+  @ApiProperty({
+    nullable: true,
     type: BookingRequestOpenOrderDto,
     description:
       'Live workshop order of the requested plate at this site, if any.',
@@ -265,7 +273,7 @@ export class AcceptBookingRequestDto {
 
   @ApiPropertyOptional({
     description:
-      'Explicit choice to create a new customer although candidates exist; ignored when customerId is set.',
+      'Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set.',
   })
   @IsOptional()
   @IsBoolean()
@@ -393,6 +401,9 @@ export class BookingMatchVehicleDto {
 
   @ApiProperty({ nullable: true, type: String })
   customerId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  ownerName!: string | null;
 }
 
 export class BookingRequestMatchResponseDto {

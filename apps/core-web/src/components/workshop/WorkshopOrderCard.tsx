@@ -27,6 +27,7 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { BoardDoneSince } from './BoardDoneSince'
+import { BoardNoShowMenu } from './BoardNoShowMenu'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
@@ -190,18 +191,25 @@ function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
   const { t } = useTranslation('workshop')
   if (!delay) return null
   if (delay.kind === 'startMissed') return t('orderCard.scheduleStartMissed')
+  if (delay.kind === 'noShow') return t('orderCard.noShow')
   const { unit, count } = splitOverdueDuration(delay.minutes)
   if (unit === 'days') return t('orderCard.scheduleOverdueDays', { count })
   if (unit === 'hours') return t('orderCard.scheduleOverdueHours', { count })
   return t('orderCard.scheduleOverdueMinutes', { count })
 }
 
-function ScheduleDelayBadge({ delay }: { delay: BoardScheduleDelay }) {
+const DELAY_STATUS = { overdue: 'OVERDUE', startMissed: 'START_MISSED', noShow: 'NO_SHOW' } as const
+
+/** The delay mark of a card; a no-show carries its menu with it. */
+function ScheduleDelayBadge({ delay, order }: { delay: BoardScheduleDelay; order: BoardOrder }) {
   const label = useDelayLabel(delay)
   return (
-    <span data-testid="order-schedule-delay">
-      <StatusBadge status={delay.kind === 'overdue' ? 'OVERDUE' : 'START_MISSED'} label={label ?? undefined} />
-    </span>
+    <>
+      <span data-testid="order-schedule-delay">
+        <StatusBadge status={DELAY_STATUS[delay.kind]} label={label ?? undefined} />
+      </span>
+      {delay.kind === 'noShow' ? <BoardNoShowMenu orderId={order.id} orderNumber={order.orderNumber} /> : null}
+    </>
   )
 }
 
@@ -225,7 +233,7 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
           {windowLabel}
         </span>
       ) : null}
-      {delay ? <ScheduleDelayBadge delay={delay} /> : null}
+      {delay ? <ScheduleDelayBadge delay={delay} order={order} /> : null}
       {doneAt ? <BoardDoneSince completedAt={doneAt} nowMs={nowMs} className="text-xs text-foreground" /> : null}
     </div>
   )

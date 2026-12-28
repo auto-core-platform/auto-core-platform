@@ -14,6 +14,7 @@ import { PlannerMechanicContext } from '@/components/workshop/planner/planner-me
 import { PlannerAwayBar } from '@/components/workshop/planner/PlannerAwayBar'
 import { PlannerOnlineRequestBar } from '@/components/workshop/planner/PlannerOnlineRequestBar'
 import { PlannerBookingSearch } from '@/components/workshop/planner/PlannerBookingSearch'
+import { onlineRequestsOutsideGrid } from '@/features/workshop/planner/online-requests-outside-grid'
 import { findPlannerBookingMatches } from '@/features/workshop/planner/planner-booking-search'
 import { PlannerUnassignedBar, type PlannerUnassignedOrder } from '@/components/workshop/planner/PlannerUnassignedBar'
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
@@ -384,7 +385,11 @@ function WorkshopPlannerBoard({
         value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
       >
       <div className="space-y-6">
-      <PlannerOnlineRequestBar requests={onlineRequests} bays={bays} timezone={plannerTimezone} />
+      <PlannerOnlineRequestBar
+        requests={onlineRequestsOutsideGrid(onlineRequests, bays, { viewMode, rowMode })}
+        bays={bays}
+        timezone={plannerTimezone}
+      />
       <PlannerAwayBar
         days={away.awayDays}
         timezone={plannerTimezone}
@@ -415,6 +420,7 @@ function WorkshopPlannerBoard({
           openings={openings}
           holidays={holidays}
           bookings={away.visibleBookings}
+          onlineRequests={onlineRequests}
           onDaySlotClick={createSheet.handleDaySlotClick}
           onWeekDayClick={createSheet.handleWeekDayClick}
           onShowDay={showDay}

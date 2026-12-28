@@ -7,6 +7,7 @@ import { fetchWithAuth } from '@/api/client'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { VendorBankCard } from './VendorBankCard'
+import { VendorSaveBar } from './VendorSaveBar'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
@@ -36,7 +37,9 @@ function renderCard({ stored = null as string | null, canEdit = true } = {}) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <VendorBankCard vendor={{ ...vendor, iban: stored }} canEdit={canEdit} />
+        <VendorSaveBar>
+          <VendorBankCard vendor={{ ...vendor, iban: stored }} canEdit={canEdit} />
+        </VendorSaveBar>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -61,7 +64,7 @@ describe('VendorBankCard (AUT-1828)', () => {
     renderCard()
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'AT61 1904 3002 3457 3201' } })
     fireEvent.change(screen.getByLabelText('BIC'), { target: { value: 'BKAUATWW' } })
-    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.bank.save }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save }))
 
     await waitFor(() => expect(putBodies).toHaveLength(1))
     expect(putBodies[0]).toMatchObject({ iban: VALID_IBAN, bic: 'BKAUATWW', expected: { iban: '', bic: '' } })
@@ -70,7 +73,7 @@ describe('VendorBankCard (AUT-1828)', () => {
   it('blocks an invalid IBAN at the field with the translated error code and sends nothing', async () => {
     renderCard()
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'AT611904300234573202' } })
-    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.bank.save }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(deErrors.codes.VENDOR_IBAN_INVALID)
     expect(screen.getByLabelText('IBAN')).toHaveAttribute('aria-invalid', 'true')
@@ -84,7 +87,7 @@ describe('VendorBankCard (AUT-1828)', () => {
     }
     renderCard()
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: VALID_IBAN } })
-    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.bank.save }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save }))
 
     expect(await screen.findByText(deErrors.codes.VENDOR_BIC_INVALID)).toBeInTheDocument()
     expect(screen.getByLabelText('BIC')).toHaveAttribute('aria-invalid', 'true')
@@ -99,7 +102,7 @@ describe('VendorBankCard IBAN confirmation (AUT-3702)', () => {
     expect(screen.queryByTestId('vendor-bank-confirmation')).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'DE89370400440532013000' } })
-    const save = screen.getByRole('button', { name: bank.save })
+    const save = screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save })
     expect(save).toBeDisabled()
     expect(save).toHaveAccessibleDescription(bank.confirmMissing)
 
@@ -117,7 +120,7 @@ describe('VendorBankCard IBAN confirmation (AUT-3702)', () => {
   it('shows masked values read-only without the bank right', () => {
     renderCard({ stored: 'AT61************3201', canEdit: false })
     expect(screen.getByLabelText('IBAN')).toHaveAttribute('readonly')
-    expect(screen.queryByRole('button', { name: bank.save })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.vendors.detail.saveBar.save })).not.toBeInTheDocument()
     expect(screen.getByText(bank.readOnlyHint)).toBeInTheDocument()
   })
 })

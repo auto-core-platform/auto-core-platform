@@ -32,6 +32,7 @@ const navigateMock = vi.hoisted(() => vi.fn())
 
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' | 'TECH' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
+import * as vendorsApi from '@/api/vendors'
 vi.mock('@/api/purchase-orders')
 // AUT-4579: an e-mail supplier; the order file card has its own tests.
 vi.mock('@/api/order-files', () => ({ useOrderFiles: () => ({ data: undefined }) }))
@@ -1259,6 +1260,19 @@ describe('PurchaseOrderDetail behavior', () => {
       const hint = screen.getByTestId('po-already-ordered-hint')
       expect(within(hint).getByRole('link')).toHaveTextContent('Bereits 4 Stk. bei Bosch bestellt (PO-2026-0002)')
       expect(within(hint).getByRole('link')).toHaveAttribute('href', '/purchase-orders/po-2')
+    })
+
+    it('suggests the supplier number and last price of the picked part (AUT-3712)', async () => {
+      vi.spyOn(vendorsApi, 'useVendorArticles').mockReturnValue({
+        data: [{ id: 'va-1', vendor_article_no: 'BP-1', last_cost: '12.5' }],
+      } as never)
+      setInventory([boschPart])
+      renderPage()
+      await typeSearch('brk')
+
+      fireEvent.click(screen.getByText(boschPart.sku))
+
+      expect(screen.getByTestId('po-supplier-article-hint')).toHaveTextContent(/Lieferanten-Nr\. BP-1 · Letzter EK .*12,50/)
     })
 
     it('shows no on-order text or warning for a part without open orders (AUT-1576)', async () => {

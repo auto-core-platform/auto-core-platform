@@ -3695,6 +3695,13 @@ model Vendor {
   address_city        String?
   address_country     String?  @db.VarChar(2)
   vat_id              String?
+  /// AUT-3723: usual delivery time in working days; null = unknown, no delivery day is suggested.
+  delivery_lead_days Int?
+  /// AUT-3723: order cut-off `HH:MM` in the time of the ordering site.
+  order_cutoff_time  String?
+  order_portal_url   String?
+  /// AUT-3723: further addresses: [{ kind: 'RETURN' | 'PICKUP', label?, street?, zip?, city?, country? }].
+  extra_addresses    Json    @default("[]")
   supportedBrands     Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
@@ -8329,6 +8336,8 @@ enum NotificationEventType {
   ONLINE_BOOKING_REJECTED
   /// AUT-1876: the six-digit confirmation code of an online booking request, mailed to the customer.
   ONLINE_BOOKING_OTP
+  /// AUT-3803: "request received, not confirmed yet" to the customer once the code is verified.
+  ONLINE_BOOKING_RECEIVED
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
   /// AUT-1682: stock transfer requested; in-app notice to the source site.
@@ -10424,9 +10433,12 @@ model VendorArticle {
   vendor_article_no String
   last_cost         Decimal?    @db.Decimal(12, 4)
   last_rrp          Decimal?    @db.Decimal(10, 2)
+  /// AUT-3712: when `last_cost` was last set (goods receipt, price list or by hand).
+  last_cost_at      DateTime?
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
+  /// `vendor_article_no` is '' while the supplier's number is unknown (AUT-3712).
   /// AUT-4668: one number per part, so two brands may share a supplier number.
   @@unique([tenant_id, vendor_id, vendor_article_no, catalog_item_id])
   @@index([tenant_id, catalog_item_id])
@@ -10923,6 +10935,8 @@ model WorkshopOnlineBookingSettings {
   min_lead_hours       Int      @default(24)
   /// Booking horizon in days.
   max_days_ahead       Int      @default(42)
+  /// AUT-3794: link to the workshop's privacy notice (ADR-0041 §9.1), shown on the booking page.
+  privacy_notice_url   String?  @db.VarChar(500)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 

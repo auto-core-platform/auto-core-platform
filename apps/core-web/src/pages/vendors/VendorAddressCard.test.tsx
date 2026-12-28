@@ -8,6 +8,7 @@ import type { Vendor } from '@/api/types'
 import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import { VendorAddressCard } from './VendorAddressCard'
+import { VendorSaveBar } from './VendorSaveBar'
 import { toAddressDraft, toAddressPayload } from './vendor-address'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
@@ -24,7 +25,9 @@ function renderCard(overrides: Partial<Vendor> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <VendorAddressCard vendor={{ ...vendor, ...overrides }} canEdit />
+      <VendorSaveBar>
+        <VendorAddressCard vendor={{ ...vendor, ...overrides }} canEdit />
+      </VendorSaveBar>
     </QueryClientProvider>,
   )
 }
@@ -49,7 +52,7 @@ describe('VendorAddressCard (AUT-1829)', () => {
     fill(labels.city, 'Wien')
     fill(labels.country, 'at')
     fill(labels.vatId, 'atu 1234 5678')
-    fireEvent.click(screen.getByRole('button', { name: labels.save }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save }))
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(labels.saved))
     const [, init] = vi.mocked(fetchWithAuth).mock.calls[0]
@@ -69,7 +72,7 @@ describe('VendorAddressCard (AUT-1829)', () => {
     )
     renderCard({ address_country: 'AT' })
     fill(labels.vatId, 'DE123456789')
-    fireEvent.click(screen.getByRole('button', { name: labels.save }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(errorsDe.codes.VENDOR_VAT_ID_INVALID)
@@ -82,7 +85,7 @@ describe('VendorAddressCard (AUT-1829)', () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(json(400, { statusCode: 400, code: 'VENDOR_COUNTRY_INVALID' }))
     renderCard()
     fill(labels.country, 'XYZ')
-    fireEvent.click(screen.getByRole('button', { name: labels.save }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(errorsDe.codes.VENDOR_COUNTRY_INVALID)
     expect(screen.getByLabelText(labels.country)).toHaveAttribute('aria-invalid', 'true')
@@ -92,7 +95,7 @@ describe('VendorAddressCard (AUT-1829)', () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(json(500, {}))
     renderCard()
     fill(labels.city, 'Graz')
-    fireEvent.click(screen.getByRole('button', { name: labels.save }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(labels.saveFailed))
     expect(screen.queryByRole('alert')).toBeNull()

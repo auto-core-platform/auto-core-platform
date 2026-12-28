@@ -51,13 +51,10 @@ export function pickSlotProposals(
   timeZone: string,
   preference: SlotPreference = {},
 ): WorkshopSlotCandidate[] {
+  // Stable: at the same start the engine's bay preference order stays (AUT-3842).
   const sorted = slots
     .filter((slot) => matchesPreference(slot.startAt, timeZone, preference))
-    .sort(
-      (a, b) =>
-        a.startAt.getTime() - b.startAt.getTime() ||
-        a.bayId.localeCompare(b.bayId),
-    );
+    .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   const picked: WorkshopSlotCandidate[] = [];
   const perDay = new Map<string, number>();
   for (const slot of sorted) {

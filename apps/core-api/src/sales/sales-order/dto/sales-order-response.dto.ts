@@ -65,6 +65,15 @@ export class SalesOrderItemResponseDto {
   tax_rate!: number;
 
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '35.00',
+    description:
+      'Set on a line that is billed at a gross price (loaner fee); totals must add up this price.',
+  })
+  gross_unit_price?: string | null;
+
+  @ApiPropertyOptional({
     description:
       'The net value of the line is under the cost of the part. The cost itself needs stock.cost.read.',
   })

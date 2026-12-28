@@ -1,4 +1,11 @@
 {
+  "noShow": {
+    "menuAria": "Resolve appointment of {{orderNumber}}",
+    "newAppointment": "New appointment",
+    "arrived": "Arrived after all",
+    "cancel": "Cancel order",
+    "loadFailed": "Order could not be loaded"
+  },
   "orderPriorityBadge": {
     "URGENT": "Urgent",
     "HIGH": "High"
@@ -229,6 +236,30 @@
     "loadError": {
       "title": "Could not load board"
     },
+    "bulkReassign": {
+      "action_one": "Reassign {{count}} order",
+      "action_other": "Reassign {{count}} orders",
+      "paletteAction_one": "Reassign {{count}} order of {{name}}",
+      "paletteAction_other": "Reassign {{count}} orders of {{name}}",
+      "title": "Orders of {{name}}",
+      "absentUntil": "Absent until {{date}}",
+      "empty": "No orders in this period.",
+      "targetAria": "Mechanic for {{orderNumber}}",
+      "keep": "Do not reassign",
+      "optionFree": "{{name}} · {{hours}} h free",
+      "optionAbsent": "{{name}} · not here",
+      "hours": "{{hours}} h",
+      "runningTime": "Running time will stop",
+      "noneChosen": "No mechanic chosen.",
+      "confirm_one": "Reassign {{count}}",
+      "confirm_other": "Reassign {{count}}",
+      "rowError": "{{orderNumber}}: {{message}}",
+      "nothingSaved": "Nothing was saved.",
+      "done_one": "{{count}} order reassigned",
+      "done_other": "{{count}} orders reassigned",
+      "undone": "Reassignment undone",
+      "loadError": "Reassign not loaded · Retry"
+    },
     "reassign": {
       "title": "Reassign",
       "hintAria": "About Reassign",
@@ -307,8 +338,12 @@
     "search": {
       "label": "Search board",
       "placeholder": "Plate, customer, order",
-      "partsWaiting": "Parts waiting",
-      "overdue": "Overdue",
+      "dueToday": "Due today",
+      "customerWaiting": "Customer",
+      "mechanic": "Mechanic",
+      "allMechanics": "All mechanics",
+      "partsWaiting": "Parts",
+      "overdue": "Late",
       "clear": "Reset search",
       "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
@@ -748,6 +783,7 @@
     "promiseOverdueHours": "Promise missed by {{count}} h",
     "promiseOverdueDays": "Promise missed by {{count}} d",
     "scheduleStartMissed": "Start missed",
+    "noShow": "No-show",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",
     "warrantyMark": "Warranty",
@@ -812,7 +848,7 @@
     },
     "onlineRequest": {
       "region": "Online requests",
-      "label": "Online request ({{name}})",
+      "label": "Online request · {{name}}",
       "open": "Open request"
     },
     "grid": {
@@ -1980,6 +2016,14 @@
     "loadFailed": "Findings not checked. Please reload."
   },
   "capacity": {
+    "conflicts": {
+      "mechanicsOverbooked_one": "{{count}} mechanic overbooked",
+      "mechanicsOverbooked_other": "{{count}} mechanics overbooked",
+      "mechanicsAway_one": "{{count}} mechanic away with orders",
+      "mechanicsAway_other": "{{count}} mechanics away with orders",
+      "baysOverbooked_one": "{{count}} bay overbooked",
+      "baysOverbooked_other": "{{count}} bays overbooked"
+    },
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",
       "bay": "Bay",
@@ -2102,7 +2146,9 @@
       "noTargets": "No free room",
       "done": "Order moved",
       "failed": "Move failed",
-      "occupied": "Bay is taken at that time"
+      "occupied": "Bay is taken at that time",
+      "laterTarget": "{{target}} · from {{time}}",
+      "heldOnline": "Bay reserved online from {{range}}"
     },
     "switchAndPlan": {
       "title": "Switch to {{site}} and plan?",
@@ -2364,6 +2410,14 @@
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
       }
     },
+    "blocked": {
+      "channel": "Choose a channel",
+      "reaction": "Choose a reaction",
+      "amount": "Check the amount",
+      "counter": "Add name and confirmation",
+      "noteMissing": "Add a note (min. 3 characters)",
+      "noteTooLong": "Note: 500 characters at most"
+    },
     "record": {
       "title": "Record confirmation · Version {{version}} · {{total}}",
       "decision": "Decision",
@@ -2372,6 +2426,7 @@
       "channel": "Channel",
       "channelPlaceholder": "Select channel",
       "amount": "Gross amount (EUR)",
+      "amountExpected": "The sent total is {{total}}.",
       "reaction": "Customer reaction (optional)",
       "reactionPlaceholder": "Not specified",
       "decidedAt": "Decision time (optional)",
@@ -2396,6 +2451,7 @@
       "reactionPlaceholder": "Select reaction",
       "amount": "Gross amount (EUR)",
       "amountHint": "Must match the current job total.",
+      "amountExpected": "The current total is {{total}}.",
       "note": "Note (required)",
       "notePlaceholder": "What the customer was told and how they reacted",
       "cancel": "Cancel",
@@ -4089,7 +4145,8 @@
       "controller": "Controller: {{name}}{{address}}.",
       "purpose": "Purpose: handle your appointment request. Legal basis: Art. 6(1)(b) GDPR.",
       "retention": "We keep your request only as long as needed. If you do not confirm it, we delete it {{unverifiedDays}} days after it expires. Otherwise we remove your data from the request {{decidedDays}} days after the decision. If it becomes an order, the retention periods of the order apply.",
-      "noMarketing": "No marketing."
+      "noMarketing": "No marketing.",
+      "link": "Privacy policy"
     },
     "validation": {
       "type": "Please choose a type.",
@@ -4131,11 +4188,12 @@
       "default": "That did not work. Please try again."
     },
     "done": {
-      "title": "Appointment reserved",
+      "title": "Request received – not yet confirmed",
       "slot": "{{slot}} · {{type}}",
+      "plate": "Licence plate: {{plate}}",
       "pending": "The workshop confirms by email.",
-      "holdUntil": "Held until {{date}}.",
-      "thanks": "Thank you for booking with {{name}}."
+      "hearBy": "You will hear from us by {{date}}.",
+      "thanks": "Thank you for your request to {{name}}."
     }
   },
   "taskPackage": {
@@ -4172,7 +4230,7 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
-    "candidatesHint": "Same phone number, or same name and plate:",
+    "candidatesHint": "Same phone number, same name or plate holder:",
     "savePhone": "Save new number to customer",
     "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
@@ -4231,6 +4289,8 @@
     "customerSection": "Customer",
     "vehicleSection": "Vehicle",
     "createNew": "Create new",
+    "nameDiffers": "Name differs: {{name}}",
+    "selectionMissing": "Choose customer and vehicle",
     "open": "Open",
     "customerSearch": "Search other customer",
     "customerSearchPlaceholder": "Name, email, phone",
@@ -4238,6 +4298,7 @@
     "vehicleSearchPlaceholder": "Plate, make, model",
     "searchLoading": "Loading …",
     "searchEmpty": "No results",
+    "plateHolder": "Holder of {{plate}}: {{owner}}",
     "ownerOther": "Other owner",
     "ownerConflict": "{{plate}} belongs to {{owner}}.",
     "ownerConflictUnknown": "{{plate}} belongs to another customer.",

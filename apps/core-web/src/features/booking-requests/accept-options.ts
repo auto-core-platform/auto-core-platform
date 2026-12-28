@@ -1,5 +1,5 @@
 import type { BookingRequestMatch } from '@/api/online-booking'
-import { customerName, type AcceptSelection } from './accept-selection'
+import { customerName, isOtherPersonOnEmail, type AcceptSelection, type Requester } from './accept-selection'
 
 export const NEW_KEY = 'new'
 
@@ -11,28 +11,51 @@ export type ChoiceOption = {
   href?: string
 }
 
-export type ChoiceCopy = { blocked: string; ownerOther: string; createNew: string }
+export type ChoiceCopy = {
+  blocked: string
+  ownerOther: string
+  createNew: string
+  nameDiffers: string
+  /** AUT-3780: "Halter von W-12345AB: Max Mustermann". */
+  holder: (plate: string, owner: string) => string
+}
 
-function customerOption(customer: BookingRequestMatch['candidates'][number], copy: ChoiceCopy): ChoiceOption {
+type MatchVehicle = NonNullable<BookingRequestMatch['vehicle']>
+
+function vehicleDetail(vehicle: MatchVehicle, copy: ChoiceCopy): string | undefined {
+  const holder = vehicle.ownerName ? copy.holder(vehicle.plate ?? vehicle.id, vehicle.ownerName) : null
+  return [holder, vehicle.label].filter(Boolean).join(' · ') || undefined
+}
+
+function customerOption(customer: BookingRequestMatch['candidates'][number], copy: ChoiceCopy, requester: Requester): ChoiceOption {
+  const notes = [
+    customer.blockLevel !== 'NONE' ? copy.blocked : null,
+    isOtherPersonOnEmail(customer, requester) ? copy.nameDiffers : null,
+  ]
   return {
     key: customer.id,
     label: customerName(customer),
-    note: customer.blockLevel !== 'NONE' ? copy.blocked : undefined,
+    note: notes.filter(Boolean).join(' · ') || undefined,
     detail: [customer.email, customer.phone].filter(Boolean).join(' · '),
     href: `/customers/${customer.id}`,
   }
 }
 
 /** Suggested customers, a searched one and the explicit "new" choice. */
-export function customerOptions(match: BookingRequestMatch, selection: AcceptSelection, copy: ChoiceCopy): ChoiceOption[] {
-  const known = [...(match.customer ? [match.customer] : []), ...match.candidates].map((c) => customerOption(c, copy))
+export function customerOptions(
+  match: BookingRequestMatch,
+  selection: AcceptSelection,
+  copy: ChoiceCopy,
+  requester: Requester,
+): ChoiceOption[] {
+  const known = [...(match.customer ? [match.customer] : []), ...match.candidates].map((c) => customerOption(c, copy, requester))
   const picked = selection.customer?.kind === 'existing' ? selection.customer : null
   const searched = picked && !known.some((option) => option.key === picked.id)
   return [
     ...known,
     ...(searched ? [{ key: picked.id, label: picked.name, href: `/customers/${picked.id}` }] : []),
-    // An exact e-mail match is never silently replaced: a new customer is offered only without one.
-    ...(match.customerStatus === 'MATCHED' ? [] : [{ key: NEW_KEY, label: copy.createNew }]),
+    // Always offered: another person may book with a known e-mail (AUT-3779).
+    { key: NEW_KEY, label: copy.createNew },
   ]
 }
 
@@ -48,7 +71,7 @@ export function vehicleOptions(match: BookingRequestMatch, selection: AcceptSele
             key: suggested.id,
             label: suggested.plate ?? suggested.id,
             note: match.vehicleStatus === 'OTHER_OWNER' ? copy.ownerOther : undefined,
-            detail: suggested.label ?? undefined,
+            detail: vehicleDetail(suggested, copy),
             href: `/vehicles/${suggested.id}`,
           },
         ]

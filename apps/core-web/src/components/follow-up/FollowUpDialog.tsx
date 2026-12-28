@@ -17,6 +17,7 @@ import { isBeforeDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateTime, formatDateUtcMedium } from '@/lib/format'
 import { FollowUpDayQuickPicks } from './FollowUpDayQuickPicks'
 import { FollowUpHistory } from './FollowUpHistory'
+import { useFollowUpConsent } from './follow-up-consent'
 import { FollowUpOutcomeField } from './FollowUpOutcomeField'
 import { useRequiredFields } from './required-fields'
 import { Textarea } from '@/components/ui/textarea'
@@ -36,31 +37,83 @@ type FollowUpDialogProps = {
   onOpenChange: (open: boolean) => void
   /** Extra block of the subject (e.g. the call rules of an estimate), shown above the history. */
   extra?: React.ReactNode
+  /** Phone consent of the case's customer; set, the dialog records giving or withdrawing it (AUT-3688). */
+  phoneConsentAllowed?: boolean
+  /** The customer must not be contacted: giving consent is not offered. */
+  contactBanned?: boolean
   /** Further cases that the same result is recorded for. */
   alsoSubjectIds?: string[]
+}
+
+/** Value of the resubmission day; a day before today is refused. */
+function useResubmissionDay() {
+  const [value, onChange] = useState('')
+  const today = todayInputValue()
+  return { value, today, invalid: isBeforeDateInput(value, today), onChange }
+}
+
+/** Optional resubmission day, with the reason it is refused. */
+function ResubmissionDayField({
+  value,
+  today,
+  invalid,
+  onChange,
+}: {
+  value: string
+  today: string
+  invalid: boolean
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="follow-up-on">{t('followUp.followUpOn')}</Label>
+      <FollowUpDayQuickPicks value={value} onChange={onChange} />
+      <DateField id="follow-up-on" minDate={today} value={value} aria-invalid={invalid} onChange={onChange} />
+      {invalid ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t('followUp.followUpOnPast')}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function FollowUpFooter({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
+  const { t } = useTranslation('common')
+  return (
+    <DialogFooter>
+      <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={onCancel}>
+        {t('actions.cancel')}
+      </Button>
+      <Button type="submit" className="max-sm:min-h-11" disabled={pending}>
+        {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+        {pending ? t('documentSave.saving') : t('actions.save')}
+      </Button>
+    </DialogFooter>
+  )
 }
 
 /**
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, open, onOpenChange, extra, alsoSubjectIds }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, open, onOpenChange, extra, phoneConsentAllowed, contactBanned, alsoSubjectIds }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const required = useRequiredFields()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
   const [note, setNote] = useState('')
-  const [followUpOn, setFollowUpOn] = useState('')
-  const today = todayInputValue()
+  const day = useResubmissionDay()
+  const consent = useFollowUpConsent(phoneConsentAllowed, contactBanned)
   const record = useRecordFollowUp()
   const history = useFollowUpHistory(subjectType, subjectId, open)
-  const dayInvalid = isBeforeDateInput(followUpOn, today)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (record.isPending) return
     const complete = required.check([
       { id: 'follow-up-outcome', missing: outcome === '' },
-      { id: 'follow-up-on', missing: dayInvalid },
+      { id: 'follow-up-on', missing: day.invalid },
     ])
     if (!complete || outcome === '') return
     try {
@@ -69,7 +122,8 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, ope
         subject_id: subjectId,
         outcome,
         note: note.trim() || undefined,
-        follow_up_on: followUpOn || undefined,
+        follow_up_on: day.value || undefined,
+        ...consent.fields,
         also_subject_ids: alsoSubjectIds?.length ? alsoSubjectIds : undefined,
       })
       toast.success(t('vehicles:followUp.saveSuccess'))
@@ -106,22 +160,8 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, ope
               onChange={(event) => setNote(event.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="follow-up-on">{t('vehicles:followUp.followUpOn')}</Label>
-            <FollowUpDayQuickPicks value={followUpOn} onChange={setFollowUpOn} />
-            <DateField
-              id="follow-up-on"
-              minDate={today}
-              value={followUpOn}
-              aria-invalid={dayInvalid}
-              onChange={setFollowUpOn}
-            />
-            {dayInvalid ? (
-              <p role="alert" className="text-sm text-destructive">
-                {t('vehicles:followUp.followUpOnPast')}
-              </p>
-            ) : null}
-          </div>
+          <ResubmissionDayField {...day} />
+          {consent.element}
           {extra}
           <FollowUpHistory
             isLoading={history.isLoading}
@@ -130,15 +170,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, ope
             formatTimestamp={formatDateTime}
             formatDay={(day) => formatDateUtcMedium(`${day}T00:00:00Z`)}
           />
-          <DialogFooter>
-            <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
-              {t('common:actions.cancel')}
-            </Button>
-            <Button type="submit" className="max-sm:min-h-11" disabled={record.isPending}>
-              {record.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {record.isPending ? t('common:documentSave.saving') : t('common:actions.save')}
-            </Button>
-          </DialogFooter>
+          <FollowUpFooter pending={record.isPending} onCancel={() => onOpenChange(false)} />
         </form>
       </DialogContent>
     </Dialog>
