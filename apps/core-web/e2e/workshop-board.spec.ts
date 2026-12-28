@@ -573,7 +573,7 @@ test.describe('Blueprint: Workshop Board', () => {
 
         await expect(page.getByText('WO-2026-0001', { exact: true })).toBeVisible()
         await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
-        await expect(page.getByRole('button', { name: DE_WORKSHOP.board.day.today })).toBeDisabled()
+        await expect(page.getByRole('button', { name: DE_WORKSHOP.board.day.today, exact: true })).toBeDisabled()
         expect(requestedDates[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
         if (width === 375) {
           await expectNoPageScroll(page)
