@@ -66,6 +66,7 @@ import {
   boardInvoiceState,
   boardPickupWhere,
 } from './workshop-board-pickup.helpers.js';
+import { loadInformedAtByOrder } from './workshop-board-informed.helpers.js';
 import {
   assertBoardStateUnchanged,
   expectedBoardStateWhere,
@@ -562,6 +563,11 @@ export class WorkshopBoardService {
       orderBy: { updatedAt: 'desc' },
       take: COMPLETED_BOARD_LIMIT,
     });
+    const informedAt = await loadInformedAtByOrder(
+      this.prisma,
+      { tenantId, siteId },
+      orders.map((order) => order.id),
+    );
 
     return orders.map((order) => ({
       id: order.id,
@@ -580,6 +586,7 @@ export class WorkshopBoardService {
       invoiceState: boardInvoiceState(order.invoices),
       completedAt: order.updatedAt,
       pickupPromisedAt: order.pickup_promised_at,
+      informedAt: informedAt.get(order.id) ?? null,
     }));
   }
 

@@ -1239,6 +1239,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_CONTACT_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_CREDIT_LIMIT_EXCEEDED": {
       "public": true,
       "params": [
@@ -1740,6 +1744,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_COPY_NO_LINES": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_COPY_TARGET_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_CUSTOMER_EMAIL_INVALID": {
       "public": true,
       "params": []
@@ -1773,11 +1785,27 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_CUSTOMER_SEND_BLOCKED": {
       "public": true,
       "params": []
     },
+    "ESTIMATE_DECISION_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_DECISION_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_DECISION_NOT_LATEST": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_DECISION_ORDER_COMPLETED": {
       "public": true,
       "params": []
     },
@@ -1806,6 +1834,10 @@
       "params": []
     },
     "ESTIMATE_NOT_DECIDABLE": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_NOT_DISCARDABLE": {
       "public": true,
       "params": []
     },
@@ -4943,6 +4975,10 @@
         "orderNumber",
         "siteName"
       ]
+    },
+    "PICKUP_DELAY_EMAIL_BLOCKED": {
+      "public": true,
+      "params": []
     },
     "PICK_STOCK_SHORTAGE": {
       "public": true,

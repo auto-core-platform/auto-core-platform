@@ -27,7 +27,11 @@ type MockVersion = {
     customer_reaction: 'AGREED' | null
     note: string | null
     recorded_by_user_id: string | null
+    recorded_by_name: string | null
+    recorded_at: string
+    customer_name: string | null
   }
+  revoked?: Array<Record<string, unknown>>
 }
 
 type MockState = {
@@ -68,6 +72,7 @@ function versionSummary(version: MockVersion) {
     pdf_generated_at: null,
     pdf_generation_error: null,
     approval: version.approval,
+    revoked_approvals: version.revoked ?? [],
   }
 }
 
@@ -155,6 +160,9 @@ async function mockApprovalFlow(
               customer_reaction: body.customer_reaction ?? null,
               note: body.note ?? null,
               recorded_by_user_id: 'user-advisor',
+              recorded_by_name: 'Anna Berger',
+              recorded_at: '2026-10-12T09:00:00.000Z',
+              customer_name: null,
             },
           }
         : version,
@@ -210,6 +218,8 @@ async function openCounterDialog(page: Page, options: { refuse?: boolean; orderC
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
   await page.getByRole('button', { name: 'Bestätigung erfassen' }).click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Entscheidung' }).click()
+  await page.getByRole('option', { name: 'Angenommen' }).click()
   await dialog.getByRole('combobox', { name: 'Kanal' }).click()
   await page.getByRole('option', { name: 'Persönlich' }).click()
   return recorded
@@ -267,6 +277,8 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await page.getByRole('button', { name: 'Bestätigung erfassen' }).click()
 
     const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: 'Entscheidung' }).click()
+    await page.getByRole('option', { name: 'Angenommen' }).click()
     await dialog.getByRole('combobox', { name: 'Kanal' }).click()
     await page.getByRole('option', { name: 'Telefon' }).click()
     await dialog.getByRole('combobox', { name: 'Reaktion des Kunden' }).click()
@@ -276,7 +288,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
 
     await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
-    await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Freigabe telefonisch')
+    await expect(page.getByTestId('estimate-approval-1')).toContainText(/Telefonisch freigegeben am .+ · aufgenommen von Anna Berger/)
     await expect(page.getByText('Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
 
     const planButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Termin planen' })
@@ -527,6 +539,61 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await testInfo.attach('counter-proof-empty-note-required-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByLabel('Notiz (Pflicht)').fill('Am Tresen zugestimmt')
     await expect(save).toBeEnabled()
+  })
+
+  test('advisor changes a recorded approval with a reason, and the version waits for approval again (AUT-3892)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0933', status: 'INTAKE', vehicle_id: 'veh-est-1' })
+    const approval = {
+      id: 'approval-9',
+      channel: 'PHONE' as const,
+      decision: 'APPROVED' as const,
+      decided_at: '2026-10-12T09:00:00.000Z',
+      amount_quoted_gross: '216.00',
+      customer_reaction: null,
+      note: 'Am Telefon zugesagt',
+      recorded_by_user_id: 'user-advisor',
+    }
+    const state: MockState = {
+      versions: [{ id: 'v1', version: 1, status: 'APPROVED', approval }],
+      communications: [],
+      overrunNotice: null,
+      overrunWarning: null,
+    }
+    await mockApprovalFlow(page, state, order, createMockCustomer())
+    const bodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/v1/revoke-decision'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      const revoked = {
+        ...approval,
+        revoked_at: '2026-10-12T10:00:00.000Z',
+        revoked_by_name: 'Sam Berater',
+        revoke_reason: 'Kunde hat abgesagt',
+        revoked_by_customer: false,
+      }
+      state.versions = [{ id: 'v1', version: 1, status: 'SENT', approval: null, revoked: [revoked] }]
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...versionSummary(state.versions[0]), estimate_id: 'est-approval-1' }),
+      })
+    })
+
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    await page.getByRole('button', { name: 'Entscheidung ändern' }).click()
+    const dialog = page.getByRole('dialog')
+    const submit = dialog.getByRole('button', { name: 'Zurücknehmen' })
+    await expect(submit).toBeDisabled()
+    await dialog.getByLabel('Grund (Pflicht)').fill('Kunde hat abgesagt')
+    await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('change-estimate-decision-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await submit.click()
+    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Kunde ausstehend')
+    await expect(page.getByTestId('estimate-revoked-decisions')).toContainText('Kunde hat abgesagt')
+    expect(bodies).toEqual([{ approval_id: 'approval-9', reason: 'Kunde hat abgesagt', revoked_by_customer: false }])
+    expect(problems).toEqual([])
   })
 
   test('counter approval: a refusal from the server shows its message and keeps the dialog open', async ({ page }, testInfo) => {

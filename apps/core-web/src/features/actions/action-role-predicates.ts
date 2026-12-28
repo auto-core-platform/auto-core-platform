@@ -260,6 +260,11 @@ export function canInformRescheduledCustomer(access: Access | null | undefined):
   return can(access, 'workshop.order.update')
 }
 
+/** Mirrors the backend `workshop.estimate.revise` permission, which guards discarding a draft (AUT-3893). */
+export function canDiscardEstimate(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.estimate.revise')
+}
+
 /** Mirrors the backend `workshop.estimate.send` permission, which guards recording a follow-up (AUT-1929). */
 export function canFollowUpEstimate(access: Access | null | undefined): boolean {
   return can(access, 'workshop.estimate.send')
