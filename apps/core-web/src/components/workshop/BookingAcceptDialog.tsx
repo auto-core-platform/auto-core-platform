@@ -146,7 +146,7 @@ function SelectionForm({
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
   const { t } = useTranslation('workshop')
-  const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match))
+  const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match, slotProps.request.customerName))
   const copy = {
     blocked: t('bookingRequests.candidateBlocked'),
     ownerOther: t('bookingRequests.ownerOther'),

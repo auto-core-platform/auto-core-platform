@@ -1,4 +1,5 @@
 import type { AcceptBookingRequestPayload, BookingRequestMatch } from '@/api/online-booking'
+import { hasLegalForm } from '@/features/booking-requests/legal-form'
 import { formatCustomerNameWithContact } from '@/lib/format-customer-name'
 
 export type CustomerSelection = { kind: 'existing'; id: string; name: string } | { kind: 'new' } | null
@@ -27,8 +28,9 @@ export function customerName(customer: { firstName: string; lastName: string; co
 /**
  * What the dialog starts with. An exact e-mail match and a known vehicle are preselected; candidates and a
  * vehicle of another owner stay open so staff decide. "New" is preselected only when nothing matches at all.
+ * "Company" is preticked for a name with a legal form (AUT-3808); it only counts if a new customer is created.
  */
-export function initialSelection(match: BookingRequestMatch): AcceptSelection {
+export function initialSelection(match: BookingRequestMatch, requestName = ''): AcceptSelection {
   const customer: CustomerSelection = match.customer
     ? { kind: 'existing', id: match.customer.id, name: customerName(match.customer) }
     : match.customerStatus === 'NEW'
@@ -40,7 +42,7 @@ export function initialSelection(match: BookingRequestMatch): AcceptSelection {
       : match.vehicleStatus === 'NEW'
         ? { kind: 'new' }
         : null
-  return { customer, vehicle }
+  return hasLegalForm(requestName) ? { customer, vehicle, company: true } : { customer, vehicle }
 }
 
 export function isSelectionComplete(selection: AcceptSelection): boolean {
