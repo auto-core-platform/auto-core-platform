@@ -814,15 +814,13 @@ function VersionRow({
             className={estimatePhoneButton}
           />
         )}
-        {isLatest && actionRecord.estimate && (
-          <EstimateVersionDraftActions
-            version={version}
-            estimateNumber={actionRecord.estimate.estimate_number}
-            orderId={actionRecord.orderId}
-            access={access}
-            className={estimatePhoneButton}
-          />
-        )}
+        <EstimateVersionDraftActions
+          version={version}
+          isLatest={isLatest}
+          record={actionRecord}
+          access={access}
+          className={estimatePhoneButton}
+        />
         {!isDraft && (
           <DownloadVersionButton
             isDownloading={isDownloading}

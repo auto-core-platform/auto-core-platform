@@ -1,6 +1,8 @@
 import { PriceSource, Prisma, WorkshopLineItemType } from '@prisma/client';
 import {
   buildCopyTasks,
+  currentPriceOf,
+  toItem,
   type CopySourceLine,
   type CopySourceTask,
   type CurrentPrices,
@@ -153,5 +155,37 @@ describe('buildCopyTasks (AUT-3893)', () => {
       ['Service', 2],
       ['gone', 1],
     ]);
+  });
+
+  it('takes no current price where there is none or the billing mode changed', () => {
+    expect(currentPriceOf(line(), prices)).toBeNull();
+    expect(
+      currentPriceOf(line({ labor_operation_id: 'op-fixed' }), prices),
+    ).toBeNull();
+    expect(
+      currentPriceOf(line({ type: WorkshopLineItemType.PART }), prices),
+    ).toBeNull();
+  });
+
+  it('drops references to operations and fees that no longer exist', () => {
+    const item = toItem(
+      line({
+        labor_operation_id: 'gone',
+        standard_fee_id: 'gone',
+        standard_aw: dec(3),
+        gross_unit_price: dec(96),
+      }),
+      dec(4),
+      prices,
+    );
+
+    expect(item).toMatchObject({
+      qty: 4,
+      unitPrice: 80,
+      grossUnitPrice: 96,
+      standardAw: 3,
+    });
+    expect(item.laborOperationId).toBeUndefined();
+    expect(item.standardFeeId).toBeUndefined();
   });
 });

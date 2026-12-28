@@ -8,20 +8,21 @@ import { useEstimateDraftDialogs } from '@/components/workshop/use-estimate-draf
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { createEstimateRowActions, type EstimateActionRecord } from '@/features/actions/estimate-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import type { WorkOrderEstimateActionRecord } from '@/features/actions/work-order-estimate-actions'
 
 const CARD_ACTION_IDS: string[] = [ENTITY_ACTION_IDS.estimateCopy, ENTITY_ACTION_IDS.estimateDiscard]
 
 /** AUT-3893: copy (newest version) and discard (newest draft) on the order's estimate card. */
 export function EstimateVersionDraftActions({
   version,
-  estimateNumber,
-  orderId,
+  isLatest,
+  record: { estimate, orderId },
   access,
   className,
 }: {
   version: WorkshopEstimateVersionSummary
-  estimateNumber: string
-  orderId: string
+  isLatest: boolean
+  record: WorkOrderEstimateActionRecord
   access: Access
   className?: string
 }) {
@@ -32,10 +33,12 @@ export function EstimateVersionDraftActions({
     () => createEstimateRowActions(t).filter((action) => CARD_ACTION_IDS.includes(action.id)),
     [t],
   )
+  if (!isLatest || !estimate) return null
+
   const record: EstimateActionRecord = {
     id: version.id,
     version_id: version.id,
-    estimate_number: estimateNumber,
+    estimate_number: estimate.estimate_number,
     version: version.version,
     order_id: orderId,
     status: version.status,

@@ -43,6 +43,7 @@ export const workshopEstimateKeys = {
     [...workshopEstimateKeys.all, 'capped-count', filters] as const,
   order: (orderId: string) => [...workshopEstimateKeys.all, 'order', orderId] as const,
   version: (versionId: string) => [...workshopEstimateKeys.all, 'version', versionId] as const,
+  discardPreview: (versionId: string) => [...workshopEstimateKeys.all, 'discard-preview', versionId] as const,
   quoteTarget: (customerId: string, vehicleId: string) =>
     [...workshopEstimateKeys.all, 'quote-target', customerId, vehicleId] as const,
 }

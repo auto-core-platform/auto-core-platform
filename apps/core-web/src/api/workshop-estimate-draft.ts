@@ -31,7 +31,7 @@ const refresh = (queryClient: QueryClient) =>
 /** AUT-3893: whether the empty order of this draft can be cancelled with it. */
 export function useDiscardEstimatePreview(versionId: string) {
   return useQuery({
-    queryKey: [...workshopEstimateKeys.all, 'discard-preview', versionId],
+    queryKey: workshopEstimateKeys.discardPreview(versionId),
     queryFn: async () =>
       readJson<WorkshopEstimateDiscardPreview>(await fetchWithAuth(`${estimatesApi}/${versionId}/discard`)),
     gcTime: 0,

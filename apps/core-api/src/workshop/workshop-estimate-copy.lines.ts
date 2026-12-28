@@ -141,7 +141,7 @@ export function currentPriceOf(
   );
 }
 
-function toItem(
+export function toItem(
   line: CopySourceLine,
   quantity: Prisma.Decimal,
   prices: CurrentPrices,
