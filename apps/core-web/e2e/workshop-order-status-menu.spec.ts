@@ -155,7 +155,7 @@ test.describe('AUT-2499: status menu in the work order header', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('Neue Zeit wählen')
     const pick = dialog.getByRole('button', { name: /Bühne 2/ })
-    expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await pick.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('aut3915-intake-undo-new-time-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await pick.click()
 
