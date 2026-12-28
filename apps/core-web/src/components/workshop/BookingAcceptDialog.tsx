@@ -154,6 +154,7 @@ function SelectionForm({
     blocked: t('bookingRequests.candidateBlocked'),
     ownerOther: t('bookingRequests.ownerOther'),
     createNew: t('bookingRequests.createNew'),
+    holder: (plate: string, owner: string) => t('bookingRequests.plateHolder', { plate, owner }),
     nameDiffers: t('bookingRequests.nameDiffers', { name: slotProps.request.customerName }),
   }
   const access = useAccess()
