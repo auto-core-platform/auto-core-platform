@@ -85,17 +85,15 @@ export function IntakeDashboard() {
         />
       )}
 
-      {data?.data.suggestions && (
-        <IntakeSuggestions
-          results={data.data.suggestions}
-          canRegister={canRegister}
-          canCreateOrder={canCreateOrder}
-          canAssignOwner={canAssignOwner}
-          onAssignOwner={openAssign}
-          onAddVehicle={openRegister}
-          onService={setSelectedVehicle}
-        />
-      )}
+      <IntakeSuggestions
+        results={data?.data.suggestions}
+        canRegister={canRegister}
+        canCreateOrder={canCreateOrder}
+        canAssignOwner={canAssignOwner}
+        onAssignOwner={openAssign}
+        onAddVehicle={openRegister}
+        onService={setSelectedVehicle}
+      />
 
       <IntakeNoResults
         results={data?.data}
