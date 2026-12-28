@@ -63,6 +63,7 @@ export type CapacityOrderRow = {
   scheduledStartAt: Date | null;
   /** Site-local day of the planned start when the order was carried over to today. */
   carriedOverFrom: string | null;
+  customerNotInformed?: boolean;
   /** When the order stands on its bay that day (see `withBayOccupancy`). */
   occupiedWindows?: TimeWindow[];
   /** Labor hours of that day beyond the standing time. */
@@ -91,6 +92,8 @@ export type CapacitySourceOrder = {
   scheduled_end_at: Date | null;
   /** AUT-4621: the customer has the car; it is no open car on the floor. */
   car_with_customer_since?: Date | null;
+  /** Set while a moved appointment has not been told to the customer (AUT-2078). */
+  reschedule_notice_from_start_at?: Date | null;
   vehicle: { plate: string | null; make?: string; model?: string };
   customer?: {
     first_name: string;
@@ -406,6 +409,7 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
     dayCount: order.dayCount,
     scheduledStartAt: order.scheduledStartAt?.toISOString() ?? null,
     carriedOverFrom: order.carriedOverFrom,
+    ...(order.customerNotInformed && { customerNotInformed: true }),
   };
 }
 
@@ -476,6 +480,7 @@ export function toCapacityOrderRows(
       localDate: share.date,
       plate: order.vehicle.plate,
       ...orderLabels(order),
+      ...noticeState(order),
       plannedLaborHours: share.hours,
       plannedHoursSource: source,
       dayIndex: share.dayIndex,
@@ -528,6 +533,7 @@ function toOpenOrderRow(
     localDate: countedOn,
     plate: order.vehicle.plate,
     ...orderLabels(order),
+    ...noticeState(order),
     plannedLaborHours: total,
     plannedHoursSource: source,
     dayIndex: 1,
@@ -668,6 +674,15 @@ export function holdToCapacitySource(hold: {
     onlineHold: true,
     tasks: [],
   };
+}
+
+/** Same rule as the planner card: only an appointment can still be told about. */
+function noticeState(
+  order: CapacitySourceOrder,
+): Pick<CapacityOrderRow, 'customerNotInformed'> {
+  return order.status === 'SCHEDULED' && order.reschedule_notice_from_start_at
+    ? { customerNotInformed: true }
+    : {};
 }
 
 /** Display labels of an order for the chip: vehicle, customer, mechanic and task titles. */

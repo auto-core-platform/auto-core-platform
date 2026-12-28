@@ -38,7 +38,7 @@ async function move(request: { bayId?: string; targetDate?: string }) {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   )
   // "today" is before every target day, so no start is clamped to the real clock.
-  const { result } = renderHook(() => useCapacityOrderMove('Europe/Vienna', '2026-10-11'), { wrapper })
+  const { result } = renderHook(() => useCapacityOrderMove({ timezone: 'Europe/Vienna', today: '2026-10-11', bays: [] }), { wrapper })
   await act(() => result.current.move({ orderId: 'order-1', ...request }))
 }
 
@@ -56,7 +56,7 @@ describe('useCapacityOrderMove with the snake_case order detail (AUT-3822)', () 
         body: { bayId: 'bay-3', scheduledStartAt: API_ORDER.scheduled_start_at, scheduledEndAt: API_ORDER.scheduled_end_at },
       },
     ])
-    expect(toast.success).toHaveBeenCalledWith('capacity.move.done')
+    expect(toast.success).toHaveBeenCalledWith('capacity.move.done', expect.anything())
     expect(toast.error).not.toHaveBeenCalled()
   })
 
@@ -71,7 +71,7 @@ describe('useCapacityOrderMove with the snake_case order detail (AUT-3822)', () 
         body: { bayId: 'bay-1', scheduledStartAt: '2026-10-15T07:00:00.000Z', scheduledEndAt: '2026-10-15T10:30:00.000Z' },
       },
     ])
-    expect(toast.success).toHaveBeenCalledWith('capacity.move.done')
+    expect(toast.success).toHaveBeenCalledWith('capacity.move.done', expect.anything())
   })
 
   it('WHEN the order has no schedule THEN nothing is sent and the failure is shown', async () => {

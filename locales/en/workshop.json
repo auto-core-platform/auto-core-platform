@@ -2044,6 +2044,7 @@
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
+      "customerNotInformed": "Customer not informed",
       "done": "Done",
       "details": {
         "open": "Details for {{order}}",

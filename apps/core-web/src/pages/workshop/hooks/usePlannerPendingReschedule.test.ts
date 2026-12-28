@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { PLANNER_MOVE_UNDO_MS, usePlannerPendingReschedule } from './usePlannerPendingReschedule'
+import { PLANNER_MOVE_UNDO_MS } from '@/components/workshop/planner/planner-reschedule-notice'
+import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
 import type { PlannerMove } from '@/components/workshop/planner/planner-reschedule-notice'
 import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
