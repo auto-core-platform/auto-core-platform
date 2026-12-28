@@ -27,6 +27,7 @@ import { EmailProviderResolver } from '../notifications/email/email-provider.res
 import { decideEmailDelivery } from '../notifications/notification-decision.js';
 import { readNotificationDeliveryConfig } from '../notifications/notification-delivery.config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { signedCheckInLanguage } from './workshop-check-in-acknowledgement.js';
 import { getWorkshopCheckInProtocolCopy } from './workshop-check-in-protocol-copy.js';
 import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-evidence-snapshot.js';
 import {
@@ -266,10 +267,13 @@ export class WorkshopCheckInProtocolService {
       where: { id: tenantId },
       select: { default_locale: true },
     });
-    const documentLocale = resolveCustomerDocumentLanguage(
-      { preferred_language: facts.customer?.preferred_language ?? null },
-      tenant?.default_locale ?? 'de',
-    );
+    // The signed language wins over the customer's preferred one (AUT-3927).
+    const documentLocale =
+      signedCheckInLanguage(snapshot) ??
+      resolveCustomerDocumentLanguage(
+        { preferred_language: facts.customer?.preferred_language ?? null },
+        tenant?.default_locale ?? 'de',
+      );
     try {
       const embedded = await embedWorkshopCheckInPdfMedia(
         {

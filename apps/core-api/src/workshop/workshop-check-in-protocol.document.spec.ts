@@ -2,6 +2,7 @@ import {
   buildWorkshopCheckInProtocolDocument,
   type WorkshopCheckInProtocolInput,
 } from './workshop-check-in-protocol.document.js';
+import { workshopOdometerText } from './workshop-pdf.content.js';
 import { buildWorkshopPdfFixtureCheckInSnapshot } from './workshop-pdf.fixture.js';
 import sharp from 'sharp';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
@@ -210,6 +211,57 @@ describe('check-in protocol document (AUT-3907)', () => {
       expect(printed).toContain(lettersAndDigits(expected));
     }
   });
+
+  it.each([
+    ['winter', '2026-01-15T09:52:00.000Z', '10:52'],
+    ['summer', '2026-07-15T08:52:00.000Z', '10:52'],
+  ])(
+    'AUT-3927: WHEN signed in %s THEN the time is the workshop clock, without UTC',
+    async (_season, signed_at, clock) => {
+      const input = protocolInput();
+      input.snapshot.signature!.signed_at = signed_at;
+
+      const blocks = await blocksOf(input);
+
+      expect(blocks).toContain(clock);
+      expect(blocks).not.toContain('UTC');
+    },
+  );
+
+  it('AUT-3927: WHEN km are printed THEN they use the format of the job card', async () => {
+    const blocks = await blocksOf(protocolInput());
+
+    expect(blocks).toContain(workshopOdometerText(125010));
+  });
+
+  it('AUT-3927: WHEN the statement falls on a page end THEN it stays with name and signature', async () => {
+    const renderer = new TypstRenderer();
+    const statementPages = new Set<number>();
+    // Each step pushes the closing block one line further down, across the page end.
+    for (let extraLines = 20; extraLines <= 56; extraLines += 3) {
+      const { facts } = protocolInput();
+      const input = protocolInput({
+        facts: {
+          ...facts,
+          customer_request: Array(extraLines).fill('Zeile').join('\n'),
+        },
+      });
+      input.snapshot.signature!.signed_by_name = 'Signaturname';
+      input.snapshot.signature!.acknowledgement_text = 'Bestaetigungssatz.';
+      const document = await buildWorkshopCheckInProtocolDocument(input);
+
+      const runs = await textRuns(
+        await renderer.render({ tenantId: TENANT, ...document }),
+      );
+      const pageOf = (text: string) =>
+        runs.find((run) => run.text.includes(text))?.page;
+
+      expect(pageOf('Signaturname')).toBe(pageOf('Bestaetigungssatz'));
+      statementPages.add(pageOf('Bestaetigungssatz')!);
+    }
+    // The statement really moved from one page to the next within the range.
+    expect(statementPages.size).toBeGreaterThan(1);
+  }, 60_000);
 
   it('prints signed text that no font covers with a substitute', async () => {
     const { facts } = protocolInput();

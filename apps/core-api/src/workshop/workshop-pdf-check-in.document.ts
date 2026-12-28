@@ -1,6 +1,7 @@
 import type { DisplayLanguage } from '@prisma/client';
 import type { PdfRenderMode } from '../common/i18n/pdf-render-mode.js';
 import type { TypstBlock } from '../pdf-typst/typst-document.js';
+import { signedCheckInLanguage } from './workshop-check-in-acknowledgement.js';
 import type { CheckInCustomerAbsentEvidence } from './workshop-check-in-evidence-snapshot.js';
 import { getWorkshopCheckInPdfCopy } from './workshop-pdf-check-in-copy.js';
 import { prepareCheckInPictures } from './workshop-pdf-check-in.pictures.js';
@@ -8,6 +9,7 @@ import {
   checklistStatusLabel,
   formatCheckInTimestamp,
   unattachedCheckInPhotoIds,
+  workshopOdometerText,
 } from './workshop-pdf.content.js';
 import type { WorkshopCheckInForPdf } from './workshop-pdf.types.js';
 
@@ -61,7 +63,7 @@ function conditionBlocks(
       value:
         snapshot.odometer === null
           ? copy.notReadable
-          : `${snapshot.odometer} km`,
+          : workshopOdometerText(snapshot.odometer),
     },
     {
       label: copy.fuelLevelLabel,
@@ -250,7 +252,13 @@ export async function buildWorkshopCheckInBlocks(
   documentLocale: DisplayLanguage,
   renderMode: PdfRenderMode,
 ): Promise<{ blocks: TypstBlock[]; images: Record<string, Buffer> }> {
-  const copy = getWorkshopCheckInPdfCopy(documentLocale, renderMode);
+  // The section follows the language the statement was signed in (AUT-3927).
+  const signed = signedCheckInLanguage(checkIn.snapshot);
+  const locale = signed ?? documentLocale;
+  const copy = getWorkshopCheckInPdfCopy(
+    locale,
+    signed ? 'localized' : renderMode,
+  );
   const { images, photos, signature, unattached } =
     await loadCheckInPictures(checkIn);
   const loosePhotos = photoRows(unattached.map((id) => photos[id]));
@@ -271,7 +279,7 @@ export async function buildWorkshopCheckInBlocks(
         ? [subtitle(copy.photosTitle), ...loosePhotos]
         : []),
       ...checklistBlocks(checkIn, copy),
-      ...signatureBlocks(checkIn, signature, copy, documentLocale),
+      ...signatureBlocks(checkIn, signature, copy, locale),
     ],
   };
 }

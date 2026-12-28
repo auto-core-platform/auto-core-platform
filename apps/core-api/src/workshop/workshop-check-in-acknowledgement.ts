@@ -42,3 +42,21 @@ export function resolveCheckInAbsentAcknowledgementText(
     ? CHECK_IN_ABSENT_ACKNOWLEDGEMENT_TEXT_EN
     : CHECK_IN_ABSENT_ACKNOWLEDGEMENT_TEXT_DE;
 }
+
+/**
+ * Language of the statement frozen in the record (AUT-3927), so a PDF labels it in the same language.
+ * Undefined for a text we do not know; the caller then keeps its own language.
+ */
+export function signedCheckInLanguage(record: {
+  signature?: { acknowledgement_text: string } | null;
+  customer_absent?: { acknowledgement_text: string };
+}): CheckInAcknowledgementLocale | undefined {
+  const text = (record.signature ?? record.customer_absent)
+    ?.acknowledgement_text;
+  return (['de', 'en'] as const).find((locale) =>
+    [
+      resolveCheckInAcknowledgementText(locale),
+      resolveCheckInAbsentAcknowledgementText(locale),
+    ].includes(text ?? ''),
+  );
+}
