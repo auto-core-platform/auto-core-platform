@@ -310,6 +310,23 @@ describe('SearchService', () => {
     expect(res.groups[0].results.map((r) => r.id)).toEqual(['c', 'b', 'a']);
   });
 
+  it('ranks a deactivated record after active hits of a weaker tier (AUT-3716)', async () => {
+    const provider = fakeProvider('vendor', ['ADMIN'], () =>
+      Promise.resolve([
+        hit('vendor', 'contains', 0.5),
+        hit('vendor', 'prefix', 0.8),
+        { ...hit('vendor', 'retired-exact', 1), inactive: true },
+      ]),
+    );
+    const { service } = buildService([provider], 'ADMIN');
+    const res = await service.search({ q: 'Bosch' });
+    expect(res.groups[0].results.map((r) => r.id)).toEqual([
+      'prefix',
+      'contains',
+      'retired-exact',
+    ]);
+  });
+
   it('caps each group at the requested limit', async () => {
     const provider = fakeProvider('part', ['ADMIN'], () =>
       Promise.resolve([

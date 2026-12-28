@@ -11,6 +11,7 @@ export const vendorKeys = {
     cursorLists: () => [...vendorKeys.all, 'cursor'] as const,
     cursorList: (params: CursorListQueryParams) => [...vendorKeys.cursorLists(), params] as const,
     cappedCount: (filters: CursorListQueryParams) => [...vendorKeys.all, 'capped-count', filters] as const,
+    inactiveMatches: (search: string | undefined, brandIds: string | undefined) => [...vendorKeys.all, 'inactive-matches', search, brandIds] as const,
     detail: (id: string) => [...vendorKeys.all, 'detail', id] as const,
     /**
      * Supplier balances and bill history live under the purchase-bill prefix: every bill create, post, pay,
@@ -24,5 +25,5 @@ export const vendorKeys = {
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
     openOrders: (vendorId: string, page: number, siteId: string | null, scope: 'open' | 'all') =>
         [...vendorKeys.all, 'open-orders', vendorId, page, siteId, scope] as const,
-    bankHistory: (vendorId: string) => [...vendorKeys.all, 'bank-history', vendorId] as const,
+    history: (vendorId: string) => [...vendorKeys.all, 'history', vendorId] as const,
 }

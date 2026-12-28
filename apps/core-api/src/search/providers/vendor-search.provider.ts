@@ -41,8 +41,11 @@ const ORDER_BY: Prisma.VendorOrderByWithRelationInput[] = [
   { id: 'asc' },
 ];
 
+const INACTIVE_LABEL = { de: 'Inaktiv', en: 'Inactive' } as const;
+
 type VendorRow = VendorSearchRow & {
   id: string;
+  is_active?: boolean;
   email: string | null;
   account_number: string | null;
 };
@@ -85,7 +88,9 @@ function toResult(
     type: 'vendor',
     id: row.id,
     title: row.name,
+    ...(row.is_active === false && { inactive: true }),
     subtitle: joinParts([
+      row.is_active === false ? INACTIVE_LABEL[ctx.lang] : null,
       match && vendorMatchText(match, ctx.lang),
       row.account_number,
       match?.field === 'phone' ? null : row.phone,
@@ -112,27 +117,44 @@ export class VendorSearchProvider implements SearchProvider {
       this.tenantContext,
       this.permissions,
     );
-    const select = vendorSearchSelect(options);
+    const [active, inactive] = await Promise.all([
+      this.searchByState(ctx, options, true),
+      this.searchByState(ctx, options, false),
+    ]);
+    // Deactivated vendors follow all active hits (AUT-3716) and keep at least one slot of the limit.
+    const slots = Math.max(ctx.limit - active.length, 1);
+    const last = inactive.slice(0, slots);
+    return [...active.slice(0, ctx.limit - last.length), ...last].map((row) =>
+      toResult(row, ctx, options),
+    );
+  }
+
+  private async searchByState(
+    ctx: SearchContext,
+    options: VendorSearchOptions,
+    isActive: boolean,
+  ) {
+    const select = { ...vendorSearchSelect(options), is_active: true };
+    const state = { tenant_id: ctx.tenantId, is_active: isActive };
     const exact = await collectMatches<VendorRow, Prisma.VendorWhereInput>(
       ctx,
       (tier) => matchWhere(ctx.query, tier, options),
       (match) =>
         this.prisma.vendor.findMany({
-          where: { ...match, tenant_id: ctx.tenantId, is_active: true },
+          where: { ...match, ...state },
           select,
           orderBy: ORDER_BY,
           take: ctx.limit,
         }),
     );
-    const rows = await appendFuzzyMatches<VendorRow>({
+    return appendFuzzyMatches<VendorRow>({
       limit: ctx.limit,
       exact,
       ...nameFuzzy(ctx.query, (row: VendorRow) => [row.name]),
       fetchCandidates: (anchors, take) =>
         this.prisma.vendor.findMany({
           where: {
-            tenant_id: ctx.tenantId,
-            is_active: true,
+            ...state,
             OR: anchorConditions<Prisma.VendorWhereInput>(['name'], anchors),
           },
           select,
@@ -142,8 +164,7 @@ export class VendorSearchProvider implements SearchProvider {
       fetchPhonetic: (codes, take) =>
         this.prisma.vendor.findMany({
           where: {
-            tenant_id: ctx.tenantId,
-            is_active: true,
+            ...state,
             AND: codes.map((code) => ({ phonetic_codes: { has: code } })),
           },
           select,
@@ -151,6 +172,5 @@ export class VendorSearchProvider implements SearchProvider {
           take,
         }),
     });
-    return rows.map((row) => toResult(row, ctx, options));
   }
 }

@@ -143,6 +143,8 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
         inventory_role: VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
         stock_cost_basis: dec('12000.00'),
+        decommissioned_at: null,
+        decommission_reason: null,
       },
     });
     expect(setOwnerInTx).toHaveBeenCalledWith(

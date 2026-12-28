@@ -1,10 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import {
-  maskBic,
-  maskIban,
-  normalizeVendorBank,
-  toVendorBankChanges,
-} from './vendor-bank.js';
+import { maskBic, maskIban, normalizeVendorBank } from './vendor-bank.js';
 
 function issuesOf(call: () => unknown): unknown {
   try {
@@ -60,38 +55,5 @@ describe('masking', () => {
   });
   it('keeps the BIC bank code', () => {
     expect(maskBic('BKAUATWW')).toBe('BKAU****');
-  });
-});
-
-describe('toVendorBankChanges', () => {
-  const occurred = new Date('2026-01-01T10:00:00Z');
-  it('lists changed bank fields masked and ignores other updates', () => {
-    const changes = toVendorBankChanges(
-      [
-        {
-          before: { iban: null, bic: 'BKAUATWW', name: 'A' },
-          after: { iban: 'AT611904300234573201', bic: 'BKAUATWW', name: 'B' },
-          actor_user_id: 'uid-1',
-          occurred_at: occurred,
-        },
-        {
-          before: { name: 'A' },
-          after: { name: 'B' },
-          actor_user_id: null,
-          occurred_at: occurred,
-        },
-      ],
-      new Map([['uid-1', 'buchhaltung@example.test']]),
-    );
-    expect(changes).toEqual([
-      {
-        field: 'iban',
-        oldValue: null,
-        newValue: 'AT61************3201',
-        actorEmail: 'buchhaltung@example.test',
-        occurredAt: occurred,
-        confirmation: null,
-      },
-    ]);
   });
 });

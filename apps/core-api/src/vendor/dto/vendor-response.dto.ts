@@ -1,3 +1,7 @@
+import {
+  VENDOR_HISTORY_FIELDS,
+  type VendorHistoryField,
+} from '../vendor-history.js';
 import { ApiProperty } from '@nestjs/swagger';
 import { PurchaseCostType } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
@@ -228,21 +232,43 @@ export class VendorBankConfirmationResponseDto {
   confirmedOn!: string;
 }
 
-export class VendorBankChangeResponseDto {
-  @ApiProperty({ enum: ['iban', 'bic'] })
-  field!: 'iban' | 'bic';
+export class VendorHistoryChangeResponseDto {
+  @ApiProperty({ enum: VENDOR_HISTORY_FIELDS })
+  field!: VendorHistoryField;
 
-  @ApiProperty({ type: String, nullable: true, description: 'Masked value' })
+  @ApiProperty({ description: 'False: only the changed field is logged' })
+  hasValues!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'IBAN and BIC masked',
+  })
   oldValue!: string | null;
 
-  @ApiProperty({ type: String, nullable: true, description: 'Masked value' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'IBAN and BIC masked',
+  })
   newValue!: string | null;
+}
+
+export class VendorHistoryEntryResponseDto {
+  @ApiProperty({ enum: ['CREATE', 'UPDATE'] })
+  action!: 'CREATE' | 'UPDATE';
+
+  @ApiProperty({ type: String, nullable: true })
+  actorName!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   actorEmail!: string | null;
 
   @ApiProperty()
   occurredAt!: Date;
+
+  @ApiProperty({ type: [VendorHistoryChangeResponseDto] })
+  changes!: VendorHistoryChangeResponseDto[];
 
   @ApiProperty({ type: VendorBankConfirmationResponseDto, nullable: true })
   confirmation!: VendorBankConfirmationResponseDto | null;

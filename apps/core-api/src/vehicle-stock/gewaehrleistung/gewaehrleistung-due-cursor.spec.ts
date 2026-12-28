@@ -112,6 +112,8 @@ describe('Gewährleistung-due cursor helpers', () => {
       endsWithinDays: 30,
     });
     expect(where.site_id).toEqual({ in: ['s-1', 's-2'] });
-    expect(where.vehicle).toEqual({ is: { tenant_id: 't-1' } });
+    expect(where.vehicle).toEqual({
+      is: { tenant_id: 't-1', decommissioned_at: null },
+    });
   });
 });

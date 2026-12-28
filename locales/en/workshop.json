@@ -277,6 +277,7 @@
       "all": "Hand over all"
     },
     "load": {
+      "free": "{{hours}} h free",
       "ratio": "{{planned}} / {{target}} h",
       "plannedOnly": "{{planned}} h",
       "over": "Overload +{{hours}} h",
@@ -745,7 +746,8 @@
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",
-    "progress": "{{done}}/{{total}} tasks",
+    "warrantyMark": "Warranty",
+    "stockPrepMark": "Preparation",
     "progressAria": "{{done}} of {{total}} tasks done",
     "tasksToggle": "Show or hide tasks",
     "runningSince": "Running since {{time}} ({{name}})",

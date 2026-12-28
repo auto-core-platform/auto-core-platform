@@ -22,6 +22,7 @@ import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
 import { TransferTyreSetsPrompt } from '@/features/tyre-storage/TransferTyreSetsPrompt'
+import { VehicleLifecycle } from './VehicleLifecycle'
 import { VehicleMoreMenu } from './VehicleMoreMenu'
 import { VehicleVinCopy } from './VehicleVinCopy'
 import { VehicleHolderCard } from './VehicleHolderCard'
@@ -96,10 +97,14 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
             <RegistryActionButton variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
             <RegistryActionButton action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
             <AuditHistoryLink record='vehicle' id={vehicle.id} />
+            <RegistryActionButton variant='outline' action={actions.decommission} record={vehicle} runContext={actionNavigation} access={access} />
+            <RegistryActionButton variant='outline' action={actions.delete} record={vehicle} runContext={actionNavigation} access={access} />
           </div>
           <VehicleMoreMenu vehicle={vehicle} />
         </div>
       </div>
+
+      <VehicleLifecycle vehicle={vehicle} />
 
       <OpenBookingRequestsHint matcher={{ plate: vehicle.plate }} holder={vehicle.customer ?? null} />
 
