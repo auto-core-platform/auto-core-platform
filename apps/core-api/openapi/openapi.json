@@ -83390,6 +83390,9 @@
             "type": "number",
             "description": "Line discount in percent (AUT-4354); absent without one."
           },
+          "lineDiscountAmount": {
+            "type": "number"
+          },
           "partExecutionStatus": {
             "type": "string",
             "enum": [
@@ -84491,6 +84494,9 @@
           "lineDiscountPercent": {
             "type": "number",
             "description": "Line discount in percent (AUT-4354); absent without one."
+          },
+          "lineDiscountAmount": {
+            "type": "number"
           },
           "priceSource": {
             "allOf": [
@@ -87243,6 +87249,12 @@
             "minimum": 0,
             "maximum": 100,
             "description": "Line discount in percent; 0 or null removes it, omit to keep it."
+          },
+          "lineDiscountAmount": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Line discount as a net EUR amount, at most the line amount; 0 or null removes it, omit to keep it."
           },
           "priceSource": {
             "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.",

@@ -463,6 +463,35 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
     ]);
   });
 
+  it('splits a EUR line discount with the units and gives it back on undo', async () => {
+    const { b, order, taskId, line } = await orderForJob(10, {
+      unitPrice: 20,
+    });
+    await world.tp().workshopTaskLineItem.update({
+      where: { id: line.id },
+      data: { line_discount_type: 'FLAT_AMOUNT', line_discount_value: 50 },
+    });
+    const discounts = async () =>
+      (await jobLines(taskId)).map((l) => [
+        Number(l.quantity),
+        l.line_discount_value?.toFixed(2),
+      ]);
+
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 6)],
+      newParts: [{ catalogItemId: b.id, quantity: 6 }],
+    }).expect(201);
+    expect(await discounts()).toEqual([
+      [4, '20.00'],
+      [6, '30.00'],
+    ]);
+
+    const bLine = await lineFor(order.id, b.id);
+    await undo(order.id, bLine.replaces[0].replacementId).expect(204);
+
+    expect(await discounts()).toEqual([[10, '50.00']]);
+  });
+
   it('creates an unknown part from the supplier data after the old part', async () => {
     const a = await seedArticle(world);
     const order = await seedPurchaseOrder(world, [

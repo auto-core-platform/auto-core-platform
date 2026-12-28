@@ -1,5 +1,6 @@
 import {
   CostBearer,
+  DiscountType,
   PriceSource,
   Prisma,
   WorkshopLineItemType,
@@ -92,10 +93,19 @@ const numbered = (itemNo: string) => itemNo || '-';
 
 export function netAfterDiscount(
   unitPrice: Prisma.Decimal,
-  discountPercent: Prisma.Decimal | null | undefined,
+  line: Pick<
+    CopySourceLine,
+    'line_discount_type' | 'line_discount_value' | 'quantity'
+  >,
 ): Prisma.Decimal {
+  const discount = line.line_discount_value;
+  // AUT-3889: a EUR discount is on the whole line, so each unit carries its share.
+  if (discount && line.line_discount_type === DiscountType.FLAT_AMOUNT) {
+    const perUnit = line.quantity.isZero() ? 0 : discount.div(line.quantity);
+    return unitPrice.sub(perUnit).toDecimalPlaces(2);
+  }
   return unitPrice
-    .mul(new Prisma.Decimal(100).sub(discountPercent ?? 0))
+    .mul(new Prisma.Decimal(100).sub(discount ?? 0))
     .div(100)
     .toDecimalPlaces(2);
 }
@@ -227,7 +237,7 @@ export function buildCopyTasks(
             ),
             previous: netAfterDiscount(
               frozen ? new Prisma.Decimal(frozen.unit_price) : line.unit_price,
-              line.line_discount_value,
+              line,
             ),
           };
         }),
