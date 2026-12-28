@@ -100,6 +100,7 @@ describe('CheckInSection', () => {
     mockApi(respond({ checkIn }))
     renderSection()
 
-    expect(await screen.findByRole('button', { name: /At check-in: Motorleuchte/ })).toBeTruthy()
+    const toggle = await screen.findByRole('button', { name: /At check-in/ })
+    expect(toggle.textContent).toBe('At check-in: Motorleuchte, 2 damage marks, 2 keys')
   })
 })
