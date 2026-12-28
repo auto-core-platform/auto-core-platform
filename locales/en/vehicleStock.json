@@ -786,7 +786,10 @@
       "over90": "Over 90 days",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
       "over90DetailNoCost": "{{count}} · {{share}}",
-      "aria": "Stock age totals"
+      "aria": "Stock age totals",
+      "missingCost_one": "{{missing}} of {{count}} car without cost basis",
+      "missingCost_other": "{{missing}} of {{count}} cars without cost basis",
+      "missingCostClear": "Show all cars"
     },
     "marginTotals": {
       "sales": "Sales",

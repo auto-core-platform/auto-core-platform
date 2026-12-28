@@ -29825,7 +29825,8 @@ export interface components {
             stock_in_date: string | null;
             /** @enum {string|null} */
             age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
-            cost_basis: string;
+            /** @description null when no purchase price is recorded, also for an opening-balance car with later costs. */
+            cost_basis: string | null;
             asking_price: string | null;
             /** @enum {string|null} */
             asking_price_source: "LISTING" | "SALE_DRAFT" | null;
@@ -29846,6 +29847,7 @@ export interface components {
         VehicleStockAgeReportTotalsDto: {
             count: number;
             cost_basis: string;
+            missing_cost_count: number;
             average_days_in_stock: number | null;
             over_90_count: number;
             over_90_cost_basis: string;
@@ -55960,6 +55962,8 @@ export interface operations {
                 /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */
                 legalEntityId?: string;
                 limit?: number;
+                /** @description Only vehicles without a recorded purchase price. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin. */
+                missing_cost?: "true";
                 page?: number;
                 /** @description Search in plate, VIN, make and model */
                 q?: string;

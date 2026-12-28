@@ -64,6 +64,17 @@ import { RESERVATION_EXPIRED_FILTER } from './vehicle-reservation.js';
 import { SALE_DRAFT_FILTER } from './vehicle-sale-open-drafts.js';
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 
+/** Ordering or filtering by cost would leak the hidden values. */
+function withoutCostQuery(
+  query: VehicleStockAgeReportQueryDto,
+): VehicleStockAgeReportQueryDto {
+  return {
+    ...query,
+    missing_cost: undefined,
+    sort: query.sort?.startsWith('cost_basis:') ? undefined : query.sort,
+  };
+}
+
 @ApiTags('vehicle-stock')
 @ApiExtraModels(
   VehicleStockMarginRoleTotalsDto,
@@ -194,13 +205,10 @@ export class VehicleStockController {
   })
   @VehicleCostReport()
   async stockAgeReport(@Query() query: VehicleStockAgeReportQueryDto) {
-    // Ordering by cost would leak the hidden values.
     const hideCost = !(await this.costVisibility.canReadReportCost());
-    const effective =
-      hideCost && query.sort?.startsWith('cost_basis:')
-        ? { ...query, sort: undefined }
-        : query;
-    const report = await this.reports.stockAge(effective);
+    const report = await this.reports.stockAge(
+      hideCost ? withoutCostQuery(query) : query,
+    );
     return hideCost ? omitVehicleCost(report) : report;
   }
 

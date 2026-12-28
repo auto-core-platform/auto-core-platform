@@ -468,6 +468,7 @@ describe('Vehicle stock trading (e2e)', () => {
       totals: {
         count: expect.any(Number),
         cost_basis: expect.any(String),
+        missing_cost_count: expect.any(Number),
         average_days_in_stock: expect.any(Number),
         over_90_count: expect.any(Number),
         over_90_cost_basis: expect.any(String),
@@ -498,6 +499,54 @@ describe('Vehicle stock trading (e2e)', () => {
         by_inventory_role: expect.any(Object),
       },
     });
+  });
+
+  it('tells a missing cost basis from 0 and lists the missing ones (AUT-3620)', async () => {
+    const missing = await createAndReceive({
+      vin: vin('NOCOST'),
+      sellerType: 'VENDOR',
+    });
+    const free = await createAndReceive({
+      vin: vin('FREE00'),
+      sellerType: 'VENDOR',
+    });
+    const missingId = missing.received.vehicle_id;
+    const freeId = free.received.vehicle_id;
+    await prisma.vehicle.update({
+      where: { id: missingId },
+      data: { stock_cost_basis: null },
+    });
+    await prisma.vehicle.update({
+      where: { id: freeId },
+      data: { stock_cost_basis: 0 },
+    });
+    const report = async (query: string, token = authToken) =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/vehicle-stock/reports/stock-age?limit=100${query}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200)
+      ).body;
+
+    const all = await report('&sort=cost_basis:asc');
+    const rows: { id: string; cost_basis: string | null }[] = all.data;
+    const costOf = (id: string) =>
+      rows.find((row) => row.id === id)?.cost_basis;
+    expect(costOf(missingId)).toBeNull();
+    expect(costOf(freeId)).toBe('0.00');
+    expect(rows.at(-1)?.cost_basis).toBeNull();
+    expect(all.summary.totals.missing_cost_count).toBeGreaterThanOrEqual(1);
+
+    const only = await report('&missing_cost=true');
+    const ids = only.data.map((row: { id: string }) => row.id);
+    expect(ids).toContain(missingId);
+    expect(ids).not.toContain(freeId);
+    expect(only.summary.totals.missing_cost_count).toBe(only.meta.total);
+
+    const other = await report('&missing_cost=true', otherAuthToken);
+    expect(other.data).not.toContainEqual(
+      expect.objectContaining({ id: missingId }),
+    );
   });
 
   describe('open actions urgency order', () => {

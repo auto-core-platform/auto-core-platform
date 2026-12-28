@@ -786,7 +786,10 @@
       "over90": "Über 90 Tage",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
       "over90DetailNoCost": "{{count}} · {{share}}",
-      "aria": "Kennzahlen Standzeit"
+      "aria": "Kennzahlen Standzeit",
+      "missingCost_one": "{{missing}} von {{count}} Auto ohne Einstandswert",
+      "missingCost_other": "{{missing}} von {{count}} Autos ohne Einstandswert",
+      "missingCostClear": "Alle Autos zeigen"
     },
     "marginTotals": {
       "sales": "Verkäufe",

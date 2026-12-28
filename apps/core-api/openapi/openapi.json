@@ -27622,6 +27622,18 @@
             }
           },
           {
+            "name": "missing_cost",
+            "required": false,
+            "in": "query",
+            "description": "Only vehicles without a recorded purchase price. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -94035,7 +94047,9 @@
             "nullable": true
           },
           "cost_basis": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "null when no purchase price is recorded, also for an opening-balance car with later costs."
           },
           "asking_price": {
             "type": "string",
@@ -94127,6 +94141,9 @@
           "cost_basis": {
             "type": "string"
           },
+          "missing_cost_count": {
+            "type": "number"
+          },
           "average_days_in_stock": {
             "type": "number",
             "nullable": true
@@ -94145,6 +94162,7 @@
         "required": [
           "count",
           "cost_basis",
+          "missing_cost_count",
           "average_days_in_stock",
           "over_90_count",
           "over_90_cost_basis",

@@ -136,6 +136,8 @@ export type VehicleStockAgeReportFilters = {
   /** Stichtag (`YYYY-MM-DD`); omitted = today. */
   asOf?: string
   bucket?: VehicleStockAgeBucket
+  /** Only vehicles without a recorded cost basis. */
+  missing_cost?: string
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
   /** Only one company (legal entity). */
@@ -220,12 +222,17 @@ async function fetchAllReportRows<Row>(
   return { rows: rows.slice(0, maxRows), capped }
 }
 
-export function fetchAllVehicleStockAgeRows(filters: Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>, maxRows: number) {
-  return fetchAllReportRows<VehicleStockAgeReportRow>(async (page, limit) => {
+/** All rows of the age report plus its stock value over every matching car; no value when cost is hidden. */
+export async function fetchAllVehicleStockAgeRows(filters: Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>, maxRows: number): Promise<{ rows: VehicleStockAgeReportRow[]; capped: boolean; costBasisTotal?: string }> {
+  let costBasisTotal: string | undefined
+  const result = await fetchAllReportRows<VehicleStockAgeReportRow>(async (page, limit) => {
     const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age?${reportQuery({ ...filters, page, limit })}`)
     if (!response.ok) throw new Error('Failed to fetch stock age report')
-    return response.json()
+    const body: VehicleStockAgeReportResponse = await response.json()
+    costBasisTotal = body.summary?.totals?.cost_basis
+    return body
   }, maxRows)
+  return { ...result, costBasisTotal }
 }
 
 export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>, maxRows: number) {
