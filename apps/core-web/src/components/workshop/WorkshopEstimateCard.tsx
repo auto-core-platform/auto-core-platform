@@ -1155,6 +1155,19 @@ function useEstimateDraftActions(
   }
 }
 
+function announceSend(t: TFunction<'workshop'>, version: number, channel: EstimateSendChannel, alreadySent: boolean) {
+  if (alreadySent) {
+    toast.info(t('estimateCard.toast.alreadySent', { version }))
+    return
+  }
+  const key = {
+    AUTOSIGN: 'estimateCard.toast.sentWithSignature',
+    EMAIL: 'estimateCard.toast.sentWithEmail',
+    IN_PERSON: 'estimateCard.toast.sent',
+  } as const
+  toast.success(t(key[channel], { version }))
+}
+
 function useEstimateCardHandlers({
   orderId,
   estimate,
@@ -1213,18 +1226,7 @@ function useEstimateCardHandlers({
       .catch((error: unknown) => assertSentDespite(error, orderId, target.id))
     createdRevision.current = null
     setSendTarget(null)
-    if (alreadySent) {
-      toast.info(t('estimateCard.toast.alreadySent', { version: version.version }))
-    } else if (channel === 'AUTOSIGN') {
-      toast.success(t('estimateCard.toast.sentWithSignature', { version: version.version }))
-      return
-    } else {
-      toast.success(
-        notifyCustomerByEmail
-          ? t('estimateCard.toast.sentWithEmail', { version: version.version })
-          : t('estimateCard.toast.sent', { version: version.version }),
-      )
-    }
+    announceSend(t, version.version, channel, alreadySent)
     // Counter hand-over: the version is frozen now, so the PDF opens in the same step.
     if (channel === 'IN_PERSON') onDownloadSync({ ...target, status: 'SENT' })
   }

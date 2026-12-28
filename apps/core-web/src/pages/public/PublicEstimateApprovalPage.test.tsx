@@ -394,7 +394,8 @@ describe('PublicEstimateApprovalPage', () => {
       expect(
         await screen.findByText('Ihre Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut.'),
       ).toBeTruthy()
-      expect(screen.getByRole('button', { name: APPROVE_LABEL })).toBeTruthy()
+      expect(screen.queryByTestId('recorded-decision')).toBeNull()
+      expect(asMock(publicApi.fetchPublicEstimate)).toHaveBeenCalledTimes(2)
     })
 
     it('shows the link message when the link turns out to be ended on the second read', async () => {
@@ -408,6 +409,7 @@ describe('PublicEstimateApprovalPage', () => {
       expect(
         await screen.findByText('Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.'),
       ).toBeTruthy()
+      expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
     })
   })
 
