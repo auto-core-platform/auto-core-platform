@@ -78,15 +78,17 @@ async function openVehicleDetail(page: Page) {
 }
 
 test.describe('AUT-1118 Aktive Aufträge appointment dates', () => {
-  test('vehicle tab: scheduled workshop order row shows the appointment date 01.12.2026', async ({ page }, testInfo) => {
+  test('WHEN a workshop order is scheduled THEN its vehicle row names creation and appointment date', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openVehicleDetail(page)
 
     const panel = page.getByRole('tabpanel')
     const scheduledRow = panel.getByRole('row', { name: new RegExp(scheduledWorkshopOrder.order_number) })
     await expect(scheduledRow.getByText('01.12.2026')).toBeVisible()
-    await expect(scheduledRow.getByText('30.11.2026')).toHaveCount(0)
-    await expect(panel.getByRole('columnheader', { name: deVehicles.detail.tables.date })).toBeVisible()
+    await expect(scheduledRow.getByText('30.11.2026')).toBeVisible()
+    // AUT-3637: both dates are named, so creation and appointment cannot be mixed up.
+    await expect(panel.getByRole('columnheader', { name: deVehicles.detail.tables.createdAt })).toBeVisible()
+    await expect(panel.getByRole('columnheader', { name: deVehicles.detail.tables.scheduledAt })).toBeVisible()
 
     await testInfo.attach('aut1118-vehicle-active-orders-scheduled-de-1280', {
       body: await page.screenshot(),

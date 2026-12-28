@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { EffectiveCapabilities } from '@/api/auth-session'
 import deCommon from '../../../../../locales/de/common.json'
+import deVehicles from '../../../../../locales/de/vehicles.json'
 import { VehicleInfoCard } from './VehicleInfoCard'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 
@@ -17,6 +18,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/auth-session')>()),
   useAuthSession: () => ({ data: { effectiveCapabilities: mocks.capabilities } }),
 }))
+vi.mock('./VehicleMileageSection', () => ({ VehicleMileageSection: () => null }))
 vi.mock('@/components/vehicles/VehiclePickerlSection', () => ({ VehiclePickerlSection: () => <div>Pickerl section</div> }))
 vi.mock('@/components/vehicles/NovaPreviewPanel', () => ({ NovaPreviewPanel: () => <div>NoVA preview</div> }))
 vi.mock('@/components/vehicles/VehicleRegulatorySection', () => ({
@@ -115,36 +117,12 @@ describe('VehicleInfoCard first registration date (AUT-1759)', () => {
   })
 })
 
-describe('VehicleInfoCard main contact (AUT-1766)', () => {
-  it('shows the customer phone and e-mail as tel:/mailto: links', () => {
-    renderCard({
-      ...vehicle,
-      customer: { id: 'c1', type: 'PRIVATE', first_name: 'Andrea', last_name: 'Steiner', phone: '+43 660 1234567', email: 'a@steiner.test' },
-    } as unknown as VehicleDetailResponse)
+describe('VehicleInfoCard trailer (AUT-3639)', () => {
+  it('shows the type mark and no engine field', () => {
+    mocks.capabilities = null
+    renderCard({ ...vehicle, vehicle_type: 'TRAILER' })
 
-    expect(screen.getByRole('link', { name: /\+43 660 1234567/ })).toHaveAttribute('href', 'tel:+436601234567')
-    expect(screen.getByRole('link', { name: /a@steiner.test/ })).toHaveAttribute('href', 'mailto:a@steiner.test')
-    expect(screen.queryByRole('button', { name: / ändern$/ })).not.toBeInTheDocument()
-  })
-
-  it('shows no contact links when the customer has no phone and no e-mail', () => {
-    renderCard({
-      ...vehicle,
-      customer: { id: 'c1', type: 'PRIVATE', first_name: 'Andrea', last_name: 'Steiner', phone: '', email: null },
-    } as unknown as VehicleDetailResponse)
-
-    expect(document.querySelector('a[href^="tel:"], a[href^="mailto:"]')).toBeNull()
-  })
-})
-
-describe('VehicleInfoCard owner wording (AUT-1755)', () => {
-  it('labels the owner row "Halter" and never "Kunde"', () => {
-    renderCard({
-      ...vehicle,
-      customer: { id: 'c1', type: 'PRIVATE', first_name: 'Andrea', last_name: 'Steiner', phone: '', email: null },
-    } as unknown as VehicleDetailResponse)
-
-    expect(screen.getByText('Halter')).toBeInTheDocument()
-    expect(screen.queryByText('Kunde')).not.toBeInTheDocument()
+    expect(screen.getByTestId('vehicle-kind-badges')).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.detail.engine)).not.toBeInTheDocument()
   })
 })

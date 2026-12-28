@@ -225,3 +225,16 @@ describe('VehicleList create waits for the server (AUT-2485)', () => {
     })
   })
 })
+
+describe('VehicleList drive and type marks (AUT-3639)', () => {
+  it('marks an electric vehicle and a trailer in their rows', async () => {
+    server.vehicles = [
+      { ...serverVehicle('srv-1'), ...{ fuel_type: 'ELECTRIC' } },
+      { ...serverVehicle('srv-2'), ...{ vehicle_type: 'TRAILER' } },
+    ]
+    renderList()
+    await waitFor(() => expect(bodyRows()).toHaveLength(2))
+    expect(bodyRows()[0]).toHaveTextContent(deCommon.powertrain.electric)
+    expect(bodyRows()[1]).toHaveTextContent(deCommon.vehicleType.TRAILER)
+  })
+})

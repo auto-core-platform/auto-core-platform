@@ -673,6 +673,30 @@
           "sendAndFinish": "Send and finish",
           "finishWithout": "Finish without sending"
         }
+      },
+      "vehicleFile": {
+        "toggle": "Specs & history",
+        "engineCode": "Engine code",
+        "firstRegistration": "First registration",
+        "fuel": "Fuel",
+        "power": "Power",
+        "visits": "Last visits",
+        "noVisits": "No earlier visits",
+        "noWork": "No work recorded",
+        "loading": "Loading …",
+        "loadFailed": "Loading failed",
+        "retry": "Reload",
+        "fuelTypes": {
+          "PETROL": "Petrol",
+          "DIESEL": "Diesel",
+          "ELECTRIC": "Electric",
+          "HYBRID": "Hybrid",
+          "PHEV": "Plug-in hybrid",
+          "HYDROGEN": "Hydrogen",
+          "LPG": "LPG"
+        },
+        "notices": "Notices",
+        "noticesFailed": "Notices not loaded"
       }
     }
   },
@@ -3283,6 +3307,7 @@
     "orderIntakeSection": "Order Intake",
     "odometerPlaceholder": "Odometer (km)",
     "lastKnown": "Last: {{km}} km on {{date}} ({{source}})",
+    "lastKnownManual": "Last: {{km}} km on {{date}}",
     "lastKnownNoDate": "Last: {{km}} km",
     "odometerInvalid": "Invalid odometer",
     "odometerNegative": "Odometer must not be negative",
@@ -3983,6 +4008,7 @@
     "addTask": "Add campaign task",
     "taskAdded": "Task on this order",
     "plannedElsewhere": "Planned on another order",
+    "plannedOn": "Planned in {{orderNumber}}",
     "taskAddedToast": "Task added.",
     "taskFailed": "The task could not be added.",
     "takeAsTask": "Add as task",

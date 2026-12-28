@@ -23,9 +23,12 @@ const STATUS_CHANGED = DOMAIN_EVENT_TYPES.workshopOrderStatusChangedV1;
 const RESCHEDULED = DOMAIN_EVENT_TYPES.workshopOrderRescheduledV1;
 const CANCELLED = DOMAIN_EVENT_TYPES.workshopOrderCancelledV1;
 
+// Read once: a test that calls dayAgo() twice must get the same day when midnight falls in between.
+const testStart = Date.now();
+
 /** Day `offset` days before today (UTC), derived from the same clock as the app. */
 function dayAgo(offset: number): string {
-  return new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+  return new Date(testStart - offset * 86_400_000).toISOString().slice(0, 10);
 }
 
 describe('Workshop order change events (e2e, AUT-1159)', () => {

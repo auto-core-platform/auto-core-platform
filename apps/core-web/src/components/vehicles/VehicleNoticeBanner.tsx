@@ -64,9 +64,25 @@ function NoticeTaskCheckbox({ notice, selection }: { notice: VehicleNotice; sele
   const { t } = useTranslation('workshop')
   return (
     <label className='flex min-h-11 cursor-pointer items-center gap-2 text-sm'>
-      <Checkbox checked={selection.isChecked(notice.id)} onCheckedChange={() => selection.onToggle(notice.id)} />
+      {/* The planner sheet gives every button 44px on phones; the label is the touch target here. */}
+      <Checkbox
+        style={{ minHeight: 0 }}
+        checked={selection.isChecked(notice.id)}
+        onCheckedChange={() => selection.onToggle(notice.id)}
+      />
       {t('vehicleNotices.takeAsTask')}
     </label>
+  )
+}
+
+/** Before the order exists, a case that is already planned names its order. */
+function NoticePlannedOn({ notice }: { notice: VehicleNotice }) {
+  const { t } = useTranslation('workshop')
+  if (!notice.workshop_order_number || !canAddNoticeTask(notice)) return null
+  return (
+    <p className='text-xs text-muted-foreground'>
+      {t('vehicleNotices.plannedOn', { orderNumber: notice.workshop_order_number })}
+    </p>
   )
 }
 
@@ -104,6 +120,7 @@ export function VehicleNoticeBanner({ vehicleId, orderId, taskSelection, classNa
             {taskSelection?.candidateIds.has(notice.id) ? (
               <NoticeTaskCheckbox notice={notice} selection={taskSelection} />
             ) : null}
+            {taskSelection ? <NoticePlannedOn notice={notice} /> : null}
           </li>
         ))}
       </ul>

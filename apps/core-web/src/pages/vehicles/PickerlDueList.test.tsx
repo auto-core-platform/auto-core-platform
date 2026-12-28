@@ -71,6 +71,11 @@ describe("PickerlDueList", () => {
       },
       isLoading: false,
     } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+    vi.mocked(vehiclesApi.usePickerlContacts).mockReturnValue({
+      data: { data: [], open_follow_up_on: null },
+      isLoading: false,
+      isError: false,
+    } as never)
     vi.mocked(vehiclesApi.useRecordPickerlContact).mockReturnValue({
       mutateAsync: vi.fn(),
       isPending: false,

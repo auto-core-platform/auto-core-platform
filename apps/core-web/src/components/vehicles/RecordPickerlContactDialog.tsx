@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { NoConsentReasonField } from './NoConsentReasonField'
+import { PickerlContactHistory } from './PickerlContactHistory'
 import { PickerlFollowUpFields } from './PickerlFollowUpFields'
 import { useFollowUpDraft } from './pickerl-follow-up'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useRecordPickerlContact, type RecordPickerlContactInput } from '@/api/vehicles'
+import { usePickerlContacts, useRecordPickerlContact, type RecordPickerlContactInput } from '@/api/vehicles'
 
 type Channel = RecordPickerlContactInput['channel']
 type Outcome = NonNullable<RecordPickerlContactInput['outcome']>
@@ -143,6 +144,16 @@ function contactChoiceFields(p: {
   }
 }
 
+function SaveButton({ pending, disabled }: { pending: boolean; disabled: boolean }) {
+  const { t } = useTranslation('common')
+  return (
+    <Button type="submit" className="max-sm:min-h-11" disabled={disabled}>
+      {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+      {pending ? t('documentSave.saving') : t('actions.save')}
+    </Button>
+  )
+}
+
 export function RecordPickerlContactDialog({
   vehicleId,
   plate,
@@ -157,7 +168,8 @@ export function RecordPickerlContactDialog({
   const [noConsentReason, setNoConsentReason] = useState<NoConsentReason | ''>('')
   const [revokeConsent, setRevokeConsent] = useState(false)
   const [grantConsent, setGrantConsent] = useState(false)
-  const followUp = useFollowUpDraft()
+  const history = usePickerlContacts(vehicleId)
+  const followUp = useFollowUpDraft(history.data)
 
   const recordMutation = useRecordPickerlContact()
   const needsConsentReason = requiresConsentReason(channel, phoneConsentAllowed || grantConsent)
@@ -188,78 +200,84 @@ export function RecordPickerlContactDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[440px]" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{t('vehicles:pickerlDue.contactDialog.title')} · {plate}</DialogTitle>
-        </DialogHeader>
+        {/* The form is the only child, so header and footer stay put and only the fields and the history scroll. */}
+        <form onSubmit={(e) => void handleSubmit(e)}>
+          <DialogHeader>
+            <DialogTitle>{t('vehicles:pickerlDue.contactDialog.title')} · {plate}</DialogTitle>
+          </DialogHeader>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          {summary}
-          <div className="space-y-2">
-            <Label htmlFor="pickerl-contact-channel">
-              {t('vehicles:pickerlDue.contactDialog.channel')}
-            </Label>
-            <Select value={channel} onValueChange={(v) => setChannel(v as Channel)}>
-              <SelectTrigger id="pickerl-contact-channel" className="max-sm:min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PHONE">{t('vehicles:pickerlDue.contactDialog.channels.PHONE')}</SelectItem>
-                <SelectItem value="EMAIL">{t('vehicles:pickerlDue.contactDialog.channels.EMAIL')}</SelectItem>
-                <SelectItem value="SMS">{t('vehicles:pickerlDue.contactDialog.channels.SMS')}</SelectItem>
-                <SelectItem value="IN_PERSON">{t('vehicles:pickerlDue.contactDialog.channels.IN_PERSON')}</SelectItem>
-                <SelectItem value="POST">{t('vehicles:pickerlDue.contactDialog.channels.POST')}</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="space-y-4">
+            {summary}
+            <div className="space-y-2">
+              <Label htmlFor="pickerl-contact-channel">
+                {t('vehicles:pickerlDue.contactDialog.channel')}
+              </Label>
+              <Select value={channel} onValueChange={(v) => setChannel(v as Channel)}>
+                <SelectTrigger id="pickerl-contact-channel" className="max-sm:min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PHONE">{t('vehicles:pickerlDue.contactDialog.channels.PHONE')}</SelectItem>
+                  <SelectItem value="EMAIL">{t('vehicles:pickerlDue.contactDialog.channels.EMAIL')}</SelectItem>
+                  <SelectItem value="SMS">{t('vehicles:pickerlDue.contactDialog.channels.SMS')}</SelectItem>
+                  <SelectItem value="IN_PERSON">{t('vehicles:pickerlDue.contactDialog.channels.IN_PERSON')}</SelectItem>
+                  <SelectItem value="POST">{t('vehicles:pickerlDue.contactDialog.channels.POST')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="pickerl-contact-outcome">
+                {t('vehicles:pickerlDue.contactDialog.outcome')}
+              </Label>
+              <Select
+                value={outcome}
+                onValueChange={(v) => setOutcome(v as Outcome | typeof OUTCOME_NONE)}
+              >
+                <SelectTrigger id="pickerl-contact-outcome" className="max-sm:min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={OUTCOME_NONE}>
+                    {t('vehicles:pickerlDue.contactDialog.outcomeNone')}
+                  </SelectItem>
+                  <SelectItem value="REACHED">
+                    {t('vehicles:pickerlDue.contactDialog.outcomes.REACHED')}
+                  </SelectItem>
+                  <SelectItem value="NO_ANSWER">
+                    {t('vehicles:pickerlDue.contactDialog.outcomes.NO_ANSWER')}
+                  </SelectItem>
+                  <SelectItem value="APPOINTMENT_BOOKED">
+                    {t('vehicles:pickerlDue.contactDialog.outcomes.APPOINTMENT_BOOKED')}
+                  </SelectItem>
+                  <SelectItem value="DECLINED">
+                    {t('vehicles:pickerlDue.contactDialog.outcomes.DECLINED')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <PickerlFollowUpFields draft={followUp} />
+
+            {needsConsentReason && (
+              <NoConsentReasonField value={noConsentReason} onChange={setNoConsentReason} />
+            )}
+
+            <GrantConsentField
+              visible={!phoneConsentAllowed}
+              checked={grantConsent}
+              onCheckedChange={setGrantConsent}
+            />
+
+            <RevokeConsentField
+              visible={phoneConsentAllowed}
+              checked={revokeConsent}
+              onCheckedChange={setRevokeConsent}
+            />
+
+            <PickerlContactHistory history={history} />
+
           </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="pickerl-contact-outcome">
-              {t('vehicles:pickerlDue.contactDialog.outcome')}
-            </Label>
-            <Select
-              value={outcome}
-              onValueChange={(v) => setOutcome(v as Outcome | typeof OUTCOME_NONE)}
-            >
-              <SelectTrigger id="pickerl-contact-outcome" className="max-sm:min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={OUTCOME_NONE}>
-                  {t('vehicles:pickerlDue.contactDialog.outcomeNone')}
-                </SelectItem>
-                <SelectItem value="REACHED">
-                  {t('vehicles:pickerlDue.contactDialog.outcomes.REACHED')}
-                </SelectItem>
-                <SelectItem value="NO_ANSWER">
-                  {t('vehicles:pickerlDue.contactDialog.outcomes.NO_ANSWER')}
-                </SelectItem>
-                <SelectItem value="APPOINTMENT_BOOKED">
-                  {t('vehicles:pickerlDue.contactDialog.outcomes.APPOINTMENT_BOOKED')}
-                </SelectItem>
-                <SelectItem value="DECLINED">
-                  {t('vehicles:pickerlDue.contactDialog.outcomes.DECLINED')}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <PickerlFollowUpFields draft={followUp} />
-
-          {needsConsentReason && (
-            <NoConsentReasonField value={noConsentReason} onChange={setNoConsentReason} />
-          )}
-
-          <GrantConsentField
-            visible={!phoneConsentAllowed}
-            checked={grantConsent}
-            onCheckedChange={setGrantConsent}
-          />
-
-          <RevokeConsentField
-            visible={phoneConsentAllowed}
-            checked={revokeConsent}
-            onCheckedChange={setRevokeConsent}
-          />
 
           <DialogFooter>
             <Button
@@ -270,16 +288,7 @@ export function RecordPickerlContactDialog({
             >
               {t('common:actions.cancel')}
             </Button>
-            <Button type="submit" className="max-sm:min-h-11" disabled={!canSubmit}>
-              {recordMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t('common:documentSave.saving')}
-                </>
-              ) : (
-                t('common:actions.save')
-              )}
-            </Button>
+            <SaveButton pending={recordMutation.isPending} disabled={!canSubmit} />
           </DialogFooter>
         </form>
       </DialogContent>

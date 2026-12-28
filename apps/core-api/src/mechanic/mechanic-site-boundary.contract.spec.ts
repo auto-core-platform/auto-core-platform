@@ -6,6 +6,7 @@ import { MechanicFindingService } from './mechanic-finding.service.js';
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicPartHandoverService } from './mechanic-part-handover.service.js';
 import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
+import { MechanicVehicleFileService } from './mechanic-vehicle-file.service.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { InMemoryRateLimitStore } from './rate-limit/in-memory-rate-limit.store.js';
@@ -86,6 +87,9 @@ function buildController(scenario: Scenario) {
                   queueWheres.push(args);
                   return Promise.resolve([]);
                 };
+              }
+              if (name === 'vehicle' && method === 'findFirst') {
+                return () => Promise.resolve(task.workshop_order.vehicle);
               }
               if (name === 'siteMembership' && method === 'findMany') {
                 return () => Promise.resolve([{ site_id: MEMBER_SITE }]);
@@ -169,6 +173,7 @@ function buildController(scenario: Scenario) {
       deepFake(),
     ),
     new MechanicPartSuggestionService(prisma, tenantContext, siteAccess),
+    new MechanicVehicleFileService(prisma, tenantContext, siteAccess),
   );
   return { controller, queueWheres };
 }
@@ -181,6 +186,7 @@ const audio = {
 /** One call per controller handler that takes a `:taskId`. */
 const CALLS: Record<string, (c: MechanicController) => Promise<unknown>> = {
   getTaskDetail: (c) => c.getTaskDetail(TASK_ID),
+  getTaskVehicleFile: (c) => c.getTaskVehicleFile(TASK_ID),
   getTaskChecklist: (c) => c.getTaskChecklist(TASK_ID),
   updateTaskChecklist: (c) => c.updateTaskChecklist(TASK_ID, {} as never),
   addTaskChecklist: (c) => c.addTaskChecklist(TASK_ID),

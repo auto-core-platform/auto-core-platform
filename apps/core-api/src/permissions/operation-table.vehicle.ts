@@ -31,6 +31,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'VehiclePickerlDueController.findPickerlContacts': op(
+    'vehicle.pickerl.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehiclePickerlDueController.recordPickerlContact': op(
     'vehicle.update',
     BACK_OFFICE_DEMO,
@@ -70,6 +75,16 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehicleController.findOne': op('vehicle.read', BACK_OFFICE_DEMO, 'tenant'),
   'VehicleController.update': op('vehicle.update', BACK_OFFICE_DEMO, 'tenant'),
+  'VehicleMileageController.read': op(
+    'vehicle.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VehicleMileageController.record': op(
+    'vehicle.update',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehicleInspectionRecordController.list': op(
     'vehicle.inspection_record.read',
     EVERY_ROLE,
@@ -386,6 +401,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehicleStockController.patch': op(
     'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleStockController.moveTargets': op(
+    'vehicle_stock.move_site',
     BACK_OFFICE,
     'site',
     ['document_site', 'site_membership'],

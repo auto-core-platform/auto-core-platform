@@ -7378,9 +7378,21 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MILEAGE_LOWER": {
+      "public": true,
+      "params": [
+        "previousMileage"
+      ]
+    },
     "VEHICLE_MODEL_REQUIRED": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_MOVE_DRAFT_HAS_TRADE_IN": {
+      "public": true,
+      "params": [
+        "saleNumber"
+      ]
     },
     "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": {
       "public": true,
@@ -7391,6 +7403,16 @@
       "params": []
     },
     "VEHICLE_MOVE_MEMBERSHIP_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MOVE_OPEN_SALE_DRAFT": {
+      "public": true,
+      "params": [
+        "saleNumber"
+      ]
+    },
+    "VEHICLE_MOVE_PREP_OPEN": {
       "public": true,
       "params": []
     },
@@ -7679,6 +7701,10 @@
       "params": []
     },
     "VEHICLE_PLATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_POWER_KW_OUT_OF_RANGE": {
       "public": true,
       "params": []
     },
@@ -8156,6 +8182,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_STOCK_FILTER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_STOCK_LOCATION_NOT_FOUND": {
       "public": true,
       "params": []
@@ -8237,6 +8267,10 @@
       "params": []
     },
     "VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TYPE_INVALID": {
       "public": true,
       "params": []
     },

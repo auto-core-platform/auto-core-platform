@@ -48,6 +48,13 @@ describe('cached order after a save (AUT-3378)', () => {
     ])
   })
 
+  it('keeps number and unit of the part, which the answer to a save leaves out (AUT-4718)', () => {
+    const part = { sku: 'OIL-5W30', unit: 'l' }
+    const loaded = { items: [{ id: 'l1', catalog_item: part }] } as unknown as SalesOrder
+    const saved = { items: [{ id: 'l1', catalog_item: { cost_price: '4' } }] } as unknown as SalesOrder
+    expect(withSavedLines(loaded, saved)?.items[0].catalog_item).toEqual({ ...part, cost_price: '4' })
+  })
+
   it('leaves the cache alone without a cached order or lines', () => {
     expect(withSavedLines(undefined, cached)).toBeUndefined()
     expect(withSavedLines(cached, {} as SalesOrder)).toBe(cached)

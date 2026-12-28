@@ -381,4 +381,136 @@ describe('Vehicle stock trading (e2e)', () => {
       })
       .expect(409);
   });
+
+  describe('open sale draft and preparation (AUT-3590)', () => {
+    const post = (path: string, body?: object) =>
+      request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+
+    const setActiveSite = async (siteId: string) => {
+      const user = await basePrisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-user-${tenantId}` },
+      });
+      await basePrisma.user.update({
+        where: { id: user.id },
+        data: { active_site_id: siteId },
+      });
+    };
+
+    const stockVehicle = async (tag: string) => {
+      const { received } = await createAndReceive({
+        vin: vin(tag),
+        sellerType: 'VENDOR',
+      });
+      return prisma.vehicle.findFirstOrThrow({
+        where: { id: received.vehicle_id },
+      });
+    };
+
+    it('moves a confirmed sale draft with the vehicle so it can still be invoiced', async () => {
+      const vehicle = await stockVehicle('DRAFTMOVE');
+      const mainSiteId = vehicle.site_id!;
+      const target = await createAdditionalLotSite({
+        code: 'DRAFT-TARGET',
+        grantMembership: true,
+      });
+      const sale = await post('/api/vehicle-sales', {
+        vehicle_id: vehicle.id,
+        customer_id: buyerId,
+        sale_price: 12000,
+      }).expect(201);
+      const body = {
+        toSiteId: target.site.id,
+        toLocationId: target.lot.id,
+        expectedLocationId: vehicle.location_id,
+      };
+
+      const targets = await request(app.getHttpServer())
+        .get(`/api/vehicle-stock/${vehicle.id}/move-targets`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(targets.body.sites).toContainEqual({
+        id: target.site.id,
+        name: target.site.name,
+        lots: [{ id: target.lot.id, name: target.lot.name }],
+      });
+      await request(app.getHttpServer())
+        .get(`/api/vehicle-stock/${vehicle.id}/move-targets`)
+        .set('Authorization', `Bearer ${otherAuthToken}`)
+        .expect(404);
+
+      const refused = await post(
+        `/api/vehicle-stock/${vehicle.id}/move-site`,
+        body,
+      ).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'VEHICLE_MOVE_OPEN_SALE_DRAFT',
+        saleNumber: sale.body.sale_number,
+      });
+
+      await post(`/api/vehicle-stock/${vehicle.id}/move-site`, {
+        ...body,
+        moveDraftSales: true,
+      }).expect(201);
+      const lines = await prisma.vehicleSaleLine.findMany({
+        where: { tenant_id: tenantId, vehicle_sale_id: sale.body.id },
+      });
+      expect(lines.map((line) => line.site_id)).toEqual([target.site.id]);
+
+      await setActiveSite(target.site.id);
+      try {
+        await post(`/api/vehicle-sales/${sale.body.id}/finalize`).expect(201);
+      } finally {
+        await setActiveSite(mainSiteId);
+      }
+    });
+
+    it('refuses a move to another legal entity and leaves the draft in place', async () => {
+      const vehicle = await stockVehicle('DRAFTGMBH');
+      const target = await createAdditionalLotSite({
+        code: 'DRAFT-GMBH',
+        grantMembership: true,
+        separateLegalEntity: true,
+      });
+      const sale = await post('/api/vehicle-sales', {
+        vehicle_id: vehicle.id,
+        customer_id: buyerId,
+        sale_price: 12000,
+      }).expect(201);
+
+      const refused = await post(`/api/vehicle-stock/${vehicle.id}/move-site`, {
+        toSiteId: target.site.id,
+        toLocationId: target.lot.id,
+        expectedLocationId: vehicle.location_id,
+        moveDraftSales: true,
+      }).expect(422);
+      expect(refused.body.code).toBe('VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH');
+      const stored = await prisma.vehicleSale.findFirstOrThrow({
+        where: { id: sale.body.id, tenant_id: tenantId },
+      });
+      expect(stored.site_id).toBe(vehicle.site_id);
+    });
+
+    it('refuses a move while a preparation is running', async () => {
+      const vehicle = await stockVehicle('PREPMOVE');
+      const target = await createAdditionalLotSite({
+        code: 'PREP-TARGET',
+        grantMembership: true,
+      });
+      await post('/api/workshop/orders', {
+        vehicleId: vehicle.id,
+        purpose: 'STOCK_PREP',
+        odometer: 80000,
+      }).expect(201);
+
+      const refused = await post(`/api/vehicle-stock/${vehicle.id}/move-site`, {
+        toSiteId: target.site.id,
+        toLocationId: target.lot.id,
+        expectedLocationId: vehicle.location_id,
+      }).expect(409);
+      expect(refused.body.code).toBe('VEHICLE_MOVE_PREP_OPEN');
+    });
+  });
 });

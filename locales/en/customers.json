@@ -462,7 +462,8 @@
       "notes": "Note",
       "tasks": "Tasks",
       "dunning": "Dunning",
-      "audit": "Change history"
+      "audit": "Change history",
+      "contacts": "Contacts"
     },
     "types": {
       "workshop_order": "Workshop order",
@@ -476,7 +477,9 @@
       "customer_note": "Note",
       "task": "Task",
       "dunning_notice": "Dunning notice",
-      "audit": "Change history"
+      "audit": "Change history",
+      "pickerl_contact": "Inspection contact",
+      "warranty_follow_up": "Warranty follow-up"
     },
     "valueChange": "{{field}}: {{from}} → {{to}}"
   },

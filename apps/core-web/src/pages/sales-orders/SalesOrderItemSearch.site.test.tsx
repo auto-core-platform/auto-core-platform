@@ -39,7 +39,7 @@ describe('SalesOrderItemSearch (AUT-3362)', () => {
     openSearch('so-1')
 
     expect(await screen.findByText('AF-1')).toBeInTheDocument()
-    expect(screen.getByText(/verfügbar 12/)).toBeInTheDocument()
+    expect(screen.getByText(/12 verfügbar/)).toBeInTheDocument()
     expect(screen.getByText(/W-01/)).toBeInTheDocument()
     expect(requested()).toEqual(['/api/sales-orders/so-1/parts'])
   })

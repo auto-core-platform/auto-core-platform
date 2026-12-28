@@ -178,6 +178,30 @@ describe('WorkshopOrderIntakeDialog', () => {
     cleanup()
   })
 
+  it.each([
+    ['without a contact person', '', '', 'Taxi Blitz GmbH', 'Taxi Blitz GmbH'],
+    ['with a contact person', 'Karin', 'Leitner', 'Leitner Bau GmbH', 'Leitner Bau GmbH (Karin Leitner)'],
+  ])('names a company %s in the hit and under the picked vehicle (AUT-3687)', (_case, first_name, last_name, company_name, expected) => {
+    const vehicle = {
+      id: 'vehicle-1',
+      plate: 'W-12345AB',
+      year: 2018,
+      make: 'Volkswagen',
+      model: 'Golf VII',
+      customer: { id: 'customer-1', type: 'COMPANY', company_name, first_name, last_name },
+    }
+    vi.mocked(workshopApi.useWorkshopSearch).mockReturnValue({ data: { data: { vehicles: [vehicle], customers: [] } }, isLoading: false } as never)
+    vi.mocked(vehiclesApi.useVehicle).mockReturnValue({ data: vehicle } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    const line = oi.customerLabel.replace('{{name}}', expected)
+
+    const hit = screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i })
+    expect(within(hit).getByText(line)).toBeInTheDocument()
+
+    fireEvent.click(hit)
+    expect(screen.getAllByText(line)).toHaveLength(2)
+  })
+
   it('names the stored payer at reception, sends the pick and saves it on the car on request (AUT-4623)', async () => {
     vi.mocked(workshopApi.usePayerProposal).mockReturnValue({
       isError: false,

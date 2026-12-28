@@ -1,7 +1,7 @@
 import {
   hashVerifyPayload,
   normalizeEmail,
-  normalizePlate,
+  bookingPlateKey,
 } from './online-booking-normalize.js';
 import {
   generateOtpCode,
@@ -28,7 +28,8 @@ describe('online booking OTP', () => {
 describe('online booking normalisation', () => {
   it('normalises email and plate for the per-person limit', () => {
     expect(normalizeEmail('  Max@Example.COM ')).toBe('max@example.com');
-    expect(normalizePlate('w-123 ab')).toBe('W123AB');
+    expect(bookingPlateKey('w-123 ab')).toBe('W123AB');
+    expect(bookingPlateKey('b–12345')).toBe('B12345');
   });
 
   it('hashes a verify payload by its outcome-deciding fields', () => {

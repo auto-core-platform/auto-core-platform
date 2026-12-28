@@ -16,6 +16,7 @@ import {
   VehicleOpenDueDateDto,
   VehiclePartyResponseDto,
 } from './vehicle-party.dto.js';
+import { VehicleMileageReadingDto } from './vehicle-mileage.dto.js';
 
 export class OpenPickerlOrderDto {
   @ApiProperty()
@@ -127,6 +128,12 @@ export class VehicleResponseDto extends DryRunMetaDto {
   identity_resolved_at?: Date | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  vehicle_type?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  national_code?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   fuel_type?: string | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
@@ -153,6 +160,13 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   mileage?: number | null;
+
+  @ApiPropertyOptional({
+    type: () => VehicleMileageReadingDto,
+    nullable: true,
+    description: 'Detail only: the mileage with date and origin.',
+  })
+  mileage_reading?: VehicleMileageReadingDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   color?: string | null;

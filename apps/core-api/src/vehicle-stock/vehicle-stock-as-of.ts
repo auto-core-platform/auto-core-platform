@@ -7,6 +7,7 @@ import {
   type VehicleStockStatus,
 } from '@prisma/client';
 import { costBasisOfCurrentCycle, opensStockCycle } from './vehicle-cost.js';
+import { isUnpricedOpening } from './vehicle-stock-reports.missing-cost.js';
 
 /**
  * AUT-3608: what the dealer stock looked like on a past day, rebuilt from the purchases and the vehicle
@@ -38,10 +39,10 @@ type StockEvent = { at: Date; inStock: boolean };
  * carries the old receipt date, so a later cancellation must not end the import that replaced it. A
  * cancelled import that was replaced never counts, also not for a day before its cancellation.
  */
-function validPurchases(
-  purchases: AsOfPurchase[],
+function validPurchases<P extends AsOfPurchase>(
+  purchases: P[],
   cutoff: Date,
-): AsOfPurchase[] {
+): P[] {
   const reimported = purchases.some(
     (purchase) =>
       isOpening(purchase) &&
@@ -172,6 +173,18 @@ export function costBasisAt(
   return costBasisOfCurrentCycle(
     sinceSale.filter((row) => row.createdAt.getTime() < nextCycle),
   );
+}
+
+/** AUT-3620: whether the car's receipt of that day is an opening balance that still has no price. */
+export function costMissingAt(
+  purchases: (AsOfPurchase & { purchase_price: Prisma.Decimal })[],
+  cutoff: Date,
+): boolean {
+  const receipt = validPurchases(purchases, cutoff)
+    .filter((p) => p.received_at !== null && p.received_at < cutoff)
+    .sort((a, b) => a.received_at!.getTime() - b.received_at!.getTime())
+    .at(-1);
+  return receipt !== undefined && isUnpricedOpening(receipt);
 }
 
 export type StockSnapshot = {
