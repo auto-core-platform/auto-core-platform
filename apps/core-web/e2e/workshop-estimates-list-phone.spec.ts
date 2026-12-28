@@ -227,17 +227,18 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
     )
     const app = new AutoCorePage(page, '')
 
-    for (const dialogCase of [
-      { action: 'estimate.discard', title: 'KV-2026-0001 verwerfen?', button: 'Entwurf verwerfen', shot: 'estimate-discard-dialog-de-375' },
-      { action: 'estimate.copy', title: 'KV-2026-0001 kopieren', button: 'Kopieren', shot: 'estimate-copy-dialog-de-375' },
-    ]) {
-      await app.navigate(`/workshop/estimates?action=${dialogCase.action}&version=ver-1&number=KV-2026-0001`)
-      const dialog = page.getByRole('dialog', { name: dialogCase.title })
+    const openDialog = async (action: string, title: string, buttonName: string) => {
+      await app.navigate(`/workshop/estimates?action=${action}&version=ver-1&number=KV-2026-0001`)
+      const dialog = page.getByRole('dialog', { name: title })
       await expect(dialog).toBeVisible()
-      const button = dialog.getByRole('button', { name: dialogCase.button, exact: true })
+      const button = dialog.getByRole('button', { name: buttonName, exact: true })
       await expect.poll(async () => (await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
-      await testInfo.attach(dialogCase.shot, { body: await page.screenshot(), contentType: 'image/png' })
     }
+
+    await openDialog('estimate.discard', 'KV-2026-0001 verwerfen?', 'Entwurf verwerfen')
+    await testInfo.attach('estimate-discard-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await openDialog('estimate.copy', 'KV-2026-0001 kopieren', 'Kopieren')
+    await testInfo.attach('estimate-copy-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
