@@ -1812,6 +1812,7 @@
       "goToField": "Zum Feld"
     },
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
+    "noConnection": "Keine Verbindung. Vielleicht schon gesendet. Bitte neu laden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
       "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
@@ -2402,19 +2403,30 @@
       "SUPERSEDED": "Ersetzt"
     },
     "approval": {
-      "linkApproved": "Elektronisch bestätigt über den Kundenlink",
-      "linkDeclined": "Über den Kundenlink abgelehnt",
-      "channelPhrase": {
-        "PHONE": "telefonisch",
-        "IN_PERSON": "persönlich",
-        "EMAIL": "per E-Mail"
+      "headline": {
+        "LINK": {
+          "approved": "Online freigegeben am {{at}}",
+          "declined": "Online abgelehnt am {{at}}"
+        },
+        "PHONE": {
+          "approved": "Telefonisch freigegeben am {{at}}",
+          "declined": "Telefonisch abgelehnt am {{at}}"
+        },
+        "IN_PERSON": {
+          "approved": "Persönlich freigegeben am {{at}}",
+          "declined": "Persönlich abgelehnt am {{at}}"
+        },
+        "EMAIL": {
+          "approved": "Per E-Mail freigegeben am {{at}}",
+          "declined": "Per E-Mail abgelehnt am {{at}}"
+        }
       },
-      "advisorRecorded": {
-        "approved": "Vom Berater erfasst: Freigabe{{via}}",
-        "declined": "Vom Berater erfasst: Ablehnung{{via}}"
-      },
+      "byCustomer": "{{headline}} von {{name}}",
+      "recordedBy": "aufgenommen von {{name}}",
+      "recordedLater": "aufgenommen am {{at}}",
+      "recordedLaterBy": "aufgenommen am {{at}} von {{name}}",
       "autosign": "Freigegeben – elektronisch unterschrieben (autosign), {{at}}",
-      "withoutSend": "Zugestimmt {{via}} von {{name}} · {{amount}} · {{at}} · erfasst von {{recorder}} · nicht versendet"
+      "notSent": "nicht versendet"
     },
     "errors": {
       "record": {
@@ -3340,6 +3352,7 @@
       "decisionRecorded": "Bestätigung zu Version {{version}} erfasst",
       "noticeRecorded": "Mitteilung an den Kunden erfasst",
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
+      "alreadySent": "Version {{version}} ist bereits gesendet",
       "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen",
@@ -4023,6 +4036,8 @@
     "back": "Zurück",
     "validation422": "Bitte bestätigen Sie die Hinweise und geben Sie Ihren vollständigen Namen an.",
     "submitFailed": "Ihre Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut.",
+    "noConnection": "Keine Verbindung. Ihre Antwort ist vielleicht schon angekommen. Bitte neu laden.",
+    "keptEarlier": "Ihre erste Antwort gilt und wurde nicht geändert.",
     "loading": "Kostenvoranschlag wird geladen…",
     "estimateTitle": "Kostenvoranschlag {{number}}",
     "version": "Version {{version}}",

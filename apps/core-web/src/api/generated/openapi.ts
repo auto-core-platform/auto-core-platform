@@ -28316,8 +28316,14 @@ export interface components {
             note: string | null;
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
+            /** @description Name of the user who recorded an advisor decision (AUT-3895). */
             recorded_by_name: string | null;
-            /** @description Who agreed or declined, where it was recorded. */
+            /**
+             * Format: date-time
+             * @description When the decision was stored. Differs from decided_at when it was entered later.
+             */
+            recorded_at: string;
+            /** @description Name the customer entered on the link, the signature or at the counter. */
             customer_name: string | null;
             /** @description Agreed by phone or in person on a version that was never sent (AUT-4737). */
             without_send: boolean;

@@ -88483,12 +88483,18 @@
           },
           "recorded_by_name": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Name of the user who recorded an advisor decision (AUT-3895)."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the decision was stored. Differs from decided_at when it was entered later."
           },
           "customer_name": {
             "type": "string",
             "nullable": true,
-            "description": "Who agreed or declined, where it was recorded."
+            "description": "Name the customer entered on the link, the signature or at the counter."
           },
           "without_send": {
             "type": "boolean",
@@ -88505,6 +88511,7 @@
           "note",
           "recorded_by_user_id",
           "recorded_by_name",
+          "recorded_at",
           "customer_name",
           "without_send"
         ]

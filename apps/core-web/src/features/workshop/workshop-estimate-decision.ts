@@ -77,42 +77,41 @@ export function estimateBadgeLabel(status: WorkshopEstimateStatus): string {
   return i18n.t(`estimateDecision.badge.${status}`, { ns: 'workshop' })
 }
 
-function channelPhrase(channel: EstimateApprovalSummary['channel']): string {
-  const key = `estimateDecision.approval.channelPhrase.${channel}`
-  return channel && i18n.exists(key, { ns: 'workshop' }) ? workshopT(key) : ''
+/** Decision and storage time less than this apart count as the same moment. */
+const SAME_MOMENT_MS = 60_000
+
+function approvalT(key: string, values: Record<string, unknown>): string {
+  return workshopT(`estimateDecision.approval.${key}`, values)
+}
+
+/** Who took down an advisor decision, and when if that was later than the decision itself. */
+function describeRecording(approval: EstimateApprovalSummary): string {
+  const later = Math.abs(Date.parse(approval.recorded_at) - Date.parse(approval.decided_at)) >= SAME_MOMENT_MS
+  const values = { name: approval.recorded_by_name, at: formatDateTime(approval.recorded_at) }
+  if (approval.recorded_by_name) return approvalT(later ? 'recordedLaterBy' : 'recordedBy', values)
+  return later ? approvalT('recordedLater', values) : ''
 }
 
 /**
- * One line about how a decision was reached. A customer link decision is electronically confirmed (never digitally
- * signed); an advisor-recorded decision says who recorded it and how the customer answered.
+ * One line about a decision: how, when and by whom. A customer link decision is never called digitally signed; an
+ * advisor-recorded one also names who recorded it.
  */
 export function describeApproval(approval: EstimateApprovalSummary): string {
-  const approved = approval.decision === 'APPROVED'
+  const at = formatDateTime(approval.decided_at)
   if (approval.channel === 'AUTOSIGN') {
-    return i18n.t('estimateDecision.approval.autosign', { ns: 'workshop', at: formatDateTime(approval.decided_at) })
+    const signed = approvalT('autosign', { at })
+    return approval.customer_name ? `${signed} · ${approval.customer_name}` : signed
   }
-  if (approval.channel === 'LINK') {
-    return approved
-      ? i18n.t('estimateDecision.approval.linkApproved', { ns: 'workshop' })
-      : i18n.t('estimateDecision.approval.linkDeclined', { ns: 'workshop' })
-  }
-  if (approval.without_send) {
-    return i18n.t('estimateDecision.approval.withoutSend', {
-      ns: 'workshop',
-      via: channelPhrase(approval.channel),
-      name: approval.customer_name ?? '—',
-      amount: formatEstimateMoney(approval.amount_quoted_gross),
-      at: formatDateTime(approval.decided_at),
-      recorder: approval.recorded_by_name ?? '—',
-    })
-  }
-  const outcomeKey = approved ? 'approved' : 'declined'
-  const viaPhrase = channelPhrase(approval.channel)
-  const via = viaPhrase ? ` ${viaPhrase}` : ''
-  return i18n.t(`estimateDecision.approval.advisorRecorded.${outcomeKey}`, {
-    ns: 'workshop',
-    via,
-  })
+  const outcome = approval.decision === 'APPROVED' ? 'approved' : 'declined'
+  const headline = approvalT(`headline.${approval.channel}.${outcome}`, { at })
+  const decided = approval.customer_name
+    ? approvalT('byCustomer', { headline, name: approval.customer_name })
+    : headline
+  if (approval.channel === 'LINK') return decided
+  // AUT-4737: a version approved without ever being sent says so, with the amount agreed.
+  const amount = approval.without_send ? formatEstimateMoney(approval.amount_quoted_gross) : ''
+  const notSent = approval.without_send ? approvalT('notSent', {}) : ''
+  return [decided, amount, describeRecording(approval), notSent].filter(Boolean).join(' · ')
 }
 
 /** A link or signature approval came from the customer, so only the customer can withdraw it (AUT-3892). */

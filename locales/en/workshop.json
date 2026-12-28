@@ -1812,6 +1812,7 @@
       "goToField": "Go to field"
     },
     "genericError": "Could not send estimate.",
+    "noConnection": "No connection. It may already be sent. Please reload.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
       "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Customer email is missing for email send.",
@@ -2402,19 +2403,30 @@
       "SUPERSEDED": "Superseded"
     },
     "approval": {
-      "linkApproved": "Electronically confirmed via customer link",
-      "linkDeclined": "Declined via customer link",
-      "channelPhrase": {
-        "PHONE": "by phone",
-        "IN_PERSON": "in person",
-        "EMAIL": "by email"
+      "headline": {
+        "LINK": {
+          "approved": "Approved online on {{at}}",
+          "declined": "Declined online on {{at}}"
+        },
+        "PHONE": {
+          "approved": "Approved by phone on {{at}}",
+          "declined": "Declined by phone on {{at}}"
+        },
+        "IN_PERSON": {
+          "approved": "Approved in person on {{at}}",
+          "declined": "Declined in person on {{at}}"
+        },
+        "EMAIL": {
+          "approved": "Approved by email on {{at}}",
+          "declined": "Declined by email on {{at}}"
+        }
       },
-      "advisorRecorded": {
-        "approved": "Recorded by advisor: approval{{via}}",
-        "declined": "Recorded by advisor: decline{{via}}"
-      },
+      "byCustomer": "{{headline}} by {{name}}",
+      "recordedBy": "recorded by {{name}}",
+      "recordedLater": "recorded on {{at}}",
+      "recordedLaterBy": "recorded on {{at}} by {{name}}",
       "autosign": "Approved – signed electronically (autosign), {{at}}",
-      "withoutSend": "Agreed {{via}} by {{name}} · {{amount}} · {{at}} · recorded by {{recorder}} · not sent"
+      "notSent": "not sent"
     },
     "errors": {
       "record": {
@@ -3340,6 +3352,7 @@
       "decisionRecorded": "Confirmation recorded for version {{version}}",
       "noticeRecorded": "Customer notice recorded",
       "sentWithEmail": "Version {{version}} sent; customer email is being sent",
+      "alreadySent": "Version {{version}} is already sent",
       "sent": "Version {{version}} finalized",
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed",
@@ -4023,6 +4036,8 @@
     "back": "Back",
     "validation422": "Please confirm the notices and enter your full name.",
     "submitFailed": "Your decision could not be saved. Please try again later.",
+    "noConnection": "No connection. Your answer may already have arrived. Please reload.",
+    "keptEarlier": "Your first answer stands and was not changed.",
     "loading": "Loading estimate…",
     "estimateTitle": "Estimate {{number}}",
     "version": "Version {{version}}",

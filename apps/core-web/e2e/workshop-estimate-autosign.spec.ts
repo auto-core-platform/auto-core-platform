@@ -106,6 +106,9 @@ function versionSummary(state: MockState) {
           customer_reaction: null,
           note: null,
           recorded_by_user_id: null,
+          recorded_by_name: null,
+          recorded_at: SIGNED_AT,
+          customer_name: null,
         }
       : null,
   }

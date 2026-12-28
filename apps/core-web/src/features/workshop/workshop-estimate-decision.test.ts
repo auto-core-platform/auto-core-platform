@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/format'
 import { describe, expect, it, beforeAll } from 'vitest'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
@@ -7,6 +8,7 @@ import {
   describeApproval,
   estimateBadgeLabel,
   estimateStatusTone,
+  formatEstimateMoney,
   isCounterChannel,
   isCustomerNameValid,
   isNoteAcceptable,
@@ -32,6 +34,7 @@ const approval = (overrides: Partial<Parameters<typeof describeApproval>[0]>) =>
   note: null,
   recorded_by_user_id: 'user-1',
   recorded_by_name: 'Anna Berger',
+  recorded_at: '2026-10-12T08:00:00.400Z',
   customer_name: null,
   without_send: false,
   ...overrides,
@@ -105,26 +108,48 @@ describe('isRecordableNote', () => {
   })
 })
 
-describe('describeApproval', () => {
+describe('describeApproval (AUT-3895)', () => {
+  const at = formatDateTime('2026-10-12T08:00:00.000Z')
+
   it('names customer, amount and recorder of a phone approval that was never sent', () => {
-    const text = describeApproval(approval({ without_send: true, customer_name: 'Erika Muster' }))
-    expect(text).toContain('Zugestimmt telefonisch von Erika Muster')
-    expect(text).toContain('erfasst von Anna Berger')
-    expect(text).toContain('nicht versendet')
-  })
-
-  it('says a customer link decision is electronically confirmed, never digitally signed', () => {
-    const text = describeApproval(approval({ channel: 'LINK' }))
-    expect(text).toBe('Elektronisch bestätigt über den Kundenlink')
-    expect(text).not.toMatch(/signiert/i)
-  })
-
-  it('names the advisor and the channel for an advisor-recorded decision', () => {
-    expect(describeApproval(approval({ channel: 'PHONE' }))).toBe('Vom Berater erfasst: Freigabe telefonisch')
-    expect(describeApproval(approval({ channel: 'EMAIL' }))).toBe('Vom Berater erfasst: Freigabe per E-Mail')
-    expect(describeApproval(approval({ channel: 'IN_PERSON', decision: 'DECLINED' }))).toBe(
-      'Vom Berater erfasst: Ablehnung persönlich',
+    expect(describeApproval(approval({ without_send: true, customer_name: 'Erika Muster', amount_quoted_gross: '216.00' }))).toBe(
+      `Telefonisch freigegeben am ${at} von Erika Muster · ${formatEstimateMoney('216.00')} · aufgenommen von Anna Berger · nicht versendet`,
     )
+  })
+
+  it('names the customer and the time of a link decision, never as digitally signed', () => {
+    const text = describeApproval(approval({ channel: 'LINK', customer_name: 'Lena Moser', recorded_by_name: null }))
+    expect(text).toBe(`Online freigegeben am ${at} von Lena Moser`)
+    expect(text).not.toMatch(/signiert/i)
+    expect(describeApproval(approval({ channel: 'LINK', decision: 'DECLINED', recorded_by_name: null }))).toBe(
+      `Online abgelehnt am ${at}`,
+    )
+  })
+
+  it('names channel, decision time and recorder of an advisor decision', () => {
+    expect(describeApproval(approval({ channel: 'PHONE' }))).toBe(
+      `Telefonisch freigegeben am ${at} · aufgenommen von Anna Berger`,
+    )
+    expect(describeApproval(approval({ channel: 'EMAIL', decision: 'DECLINED' }))).toBe(
+      `Per E-Mail abgelehnt am ${at} · aufgenommen von Anna Berger`,
+    )
+    expect(describeApproval(approval({ channel: 'IN_PERSON', customer_name: 'Lena Moser' }))).toBe(
+      `Persönlich freigegeben am ${at} von Lena Moser · aufgenommen von Anna Berger`,
+    )
+  })
+
+  it('shows the recording time apart from the decision time when entered later', () => {
+    const recorded_at = '2026-10-12T09:40:00.000Z'
+    expect(describeApproval(approval({ recorded_at }))).toBe(
+      `Telefonisch freigegeben am ${at} · aufgenommen am ${formatDateTime(recorded_at)} von Anna Berger`,
+    )
+    expect(describeApproval(approval({ recorded_at, recorded_by_name: null }))).toBe(
+      `Telefonisch freigegeben am ${at} · aufgenommen am ${formatDateTime(recorded_at)}`,
+    )
+  })
+
+  it('leaves the recorder out when nobody is known', () => {
+    expect(describeApproval(approval({ recorded_by_name: null }))).toBe(`Telefonisch freigegeben am ${at}`)
   })
 })
 

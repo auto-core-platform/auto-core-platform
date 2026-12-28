@@ -9,6 +9,7 @@ import {
 import { bootstrapE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
+  seedTestEmployee,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -133,6 +134,41 @@ describe('Contact follow-up of recalls and campaigns (e2e, AUT-3676)', () => {
     expect(row?.follow_up?.created_at).toBeTruthy();
     const entries = await history(noticeId).expect(200);
     expect(entries.body.data).toHaveLength(1);
+  });
+
+  it('names an actor without account name by the employee record, never by email (AUT-3895)', async () => {
+    const uid = `e2e-unnamed-aut3895-${Date.now()}`;
+    const user = await basePrisma.user.create({
+      data: { firebaseUid: uid, email: `${uid}@test.local` },
+    });
+    await seedTestTenantMember(basePrisma, {
+      tenantId: tenant.tenantId,
+      userId: user.id,
+      role: 'ADMIN',
+    });
+    await seedTestEmployee(tenant.prisma, {
+      tenantId: tenant.tenantId,
+      name: 'Anna Berger',
+      role: 'MECHANIC',
+      userId: user.id,
+    });
+    const bearer = app.get(AuthService).createTestToken({
+      sub: uid,
+      email: user.email,
+      tenantId: tenant.tenantId,
+      role: 'ADMIN',
+    });
+    const noticeId = await newNotice((await newVehicle()).id, 'SYN-NAME');
+
+    await record(
+      { notice_ids: [noticeId], outcome: 'NO_ANSWER' },
+      bearer,
+    ).expect(201);
+
+    const entries = await history(noticeId).expect(200);
+    expect(entries.body.data[0].actor_name).toBe('Anna Berger');
+    const row = (await openList()).find((r) => r.id === noticeId);
+    expect(row?.follow_up?.actor_name).toBe('Anna Berger');
   });
 
   it('records one call for several actions of a vehicle and keeps the history', async () => {
