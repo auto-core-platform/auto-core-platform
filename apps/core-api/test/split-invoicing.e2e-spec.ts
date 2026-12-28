@@ -568,6 +568,39 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
       expect((await storedTask(task.body.id)).cost_bearer).toBe('CUSTOMER');
     });
 
+    it("keeps a planned order's payer on takeover unless one is sent", async () => {
+      await setFlag(true);
+      const takeOver = async (sent: Record<string, unknown>) => {
+        const planned = await orderFor({
+          status: 'SCHEDULED',
+          scheduledStartAt: new Date(Date.now() + 86_400_000).toISOString(),
+          defaultCostBearer: 'WARRANTY',
+        });
+        expect(planned.status).toBe(201);
+        const { vehicle_id } = await prisma.workshopOrder.findFirstOrThrow({
+          where: { id: planned.body.id, tenant_id: tenantId },
+        });
+        await asAdmin(api().post('/api/workshop/orders'))
+          .send({
+            customerId: ordererId,
+            vehicleId: vehicle_id,
+            scheduledOrderId: planned.body.id,
+            odometer: 1000,
+            fuelLevel: 50,
+            ...sent,
+          })
+          .expect(201);
+        return prisma.workshopOrder.findFirstOrThrow({
+          where: { id: planned.body.id, tenant_id: tenantId },
+        });
+      };
+
+      expect((await takeOver({})).default_cost_bearer).toBe('WARRANTY');
+      expect(
+        (await takeOver({ defaultCostBearer: 'CUSTOMER' })).default_cost_bearer,
+      ).toBe('CUSTOMER');
+    });
+
     it('refuses another payer while split invoicing is off', async () => {
       await setFlag(false);
       const order = await orderFor({ defaultCostBearer: 'WARRANTY' });
@@ -650,6 +683,16 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
         await prisma.invoice.count({ where: { workshop_order_id: orderId } }),
       ).toBe(0);
       await closeInternal(orderId).expect(400);
+    });
+
+    it('does not close internal work without an invoice once split invoicing is off', async () => {
+      await setFlag(true);
+      const orderId = await completedOrder([
+        { costBearer: 'INTERNAL', unitPrice: 80 },
+      ]);
+      await setFlag(false);
+      const res = await closeInternal(orderId).expect(409);
+      expect(res.body.code).toBe('SPLIT_INVOICING_DISABLED');
     });
 
     it('does not close an order that has work to invoice', async () => {

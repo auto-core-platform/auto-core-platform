@@ -162,6 +162,7 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
   const created: Array<Record<string, unknown>> = []
   const tasks: Array<Record<string, unknown>> = []
   let status = 'INTAKE'
+  let internalOnly = false
   const order = () => ({
     ...createMockWorkshopOrder({
       id: 'wo-3911',
@@ -172,7 +173,7 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
     default_cost_bearer: created[0]?.defaultCostBearer ?? 'CUSTOMER',
     invoice: null,
     invoices: [],
-    tasks,
+    tasks: internalOnly ? tasks.map((task) => ({ ...task, cost_bearer: 'INTERNAL' })) : tasks,
   })
   const json = (path: string | RegExp, body: () => unknown) =>
     page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
@@ -204,10 +205,12 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
   await json('/api/invoices/workshop-orders/wo-3911/payer-options', () => ({ task_proposals: [], task_payers: [], possible_payers: [] }))
   await json('/api/invoices/workshop-orders/wo-3911/cost-bearers', () => ({
     split_invoicing: true,
-    internal_net: null,
+    internal_net: internalOnly ? '100.00' : null,
     warranty_lines_without_claim: 0,
     recall_tasks_without_payer: [],
-    groups: [{ cost_bearer: 'WARRANTY', total_net: '100.00', total_tax: '20.00', total_gross: '120.00', payer_missing: true, payer_names: [] }],
+    groups: internalOnly
+      ? []
+      : [{ cost_bearer: 'WARRANTY', total_net: '100.00', total_tax: '20.00', total_gross: '120.00', payer_missing: true, payer_names: [] }],
   }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
@@ -259,6 +262,17 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
   await testInfo.attach('order-payer-summary-warranty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()
   await expect(page.getByTestId('cost-bearer-totals').getByTestId('cost-bearer-WARRANTY')).toContainText('120,00')
+
+  // The same order with internal work only is closed without an invoice, after a confirmation.
+  internalOnly = true
+  await page.reload()
+  await expect(summary).toContainText(deWorkshop.orderPayers.onlyInternal)
+  await summary.getByRole('button', { name: deWorkshop.orderPayers.close, exact: true }).click()
+  const confirmation = page.getByRole('alertdialog')
+  await expect(confirmation).toContainText(deWorkshop.orderPayers.confirmTitle)
+  await expect(confirmation).toHaveCSS('opacity', '1')
+  await testInfo.attach('order-close-without-invoice-confirm-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
   // Creating the order reloads the intake page's day list and open orders, which cancels the reads still under way.
   const cancelledByTheApp = /^requestfailed: .*\/api\/workshop\/(planner|orders)\?/
   expect(errors.filter((error) => !cancelledByTheApp.test(error))).toEqual([])

@@ -42,8 +42,11 @@ registerGermanUiForTests()
 
 const texts = deWorkshop.whoPays
 
-function Harness({ hidden = false }: { hidden?: boolean }) {
-  const whoPays = useIntakeWhoPays('veh-1', { open: true, hidden })
+const NEW_ORDER = { takesOver: false, order: null }
+const takeover = (default_cost_bearer: string) => ({ takesOver: true, order: { id: 'wo-planned', default_cost_bearer } as never })
+
+function Harness({ hidden = false, decision = NEW_ORDER }: { hidden?: boolean; decision?: Parameters<typeof useIntakeWhoPays>[1]['decision'] }) {
+  const whoPays = useIntakeWhoPays('veh-1', { open: true, hidden, decision })
   return (
     <MemoryRouter>
       <IntakeWhoPays state={whoPays} customerId="cust-1" />
@@ -128,8 +131,24 @@ describe('IntakeWhoPays (AUT-3911)', () => {
     expect(screen.queryByTestId('intake-who-pays')).toBeNull()
   })
 
+  it('WHEN a planned order with Garantie is taken over THEN Garantie is preselected and Kunde can replace it', () => {
+    render(<Harness decision={takeover('WARRANTY')} />)
+    expect(radio(deEnums.costBearer.WARRANTY)).toBeChecked()
+    expect(payload()).toBe('{"defaultCostBearer":"WARRANTY"}')
+    fireEvent.click(radio(deEnums.costBearer.CUSTOMER))
+    expect(radio(deEnums.costBearer.CUSTOMER)).toBeChecked()
+    expect(payload()).toBe('{"defaultCostBearer":"CUSTOMER"}')
+  })
+
+  it('WHEN the choice switches between a new order and a takeover THEN a pick does not carry over', () => {
+    const view = render(<Harness />)
+    fireEvent.click(radio(deEnums.costBearer.INTERNAL))
+    view.rerender(<Harness decision={takeover('GOODWILL')} />)
+    expect(radio(deEnums.costBearer.GOODWILL)).toBeChecked()
+  })
+
   it('WHEN the dialog is reset THEN Kunde is preselected again', () => {
-    const { result } = renderHook(() => useIntakeWhoPays(undefined, { open: true, hidden: false }))
+    const { result } = renderHook(() => useIntakeWhoPays(undefined, { open: true, hidden: false, decision: NEW_ORDER }))
     act(() => result.current.select('INTERNAL'))
     act(() => result.current.reset())
     expect(result.current.bearer).toBe('CUSTOMER')

@@ -145,7 +145,7 @@ export function OrderPayerSummary({
         <PayerList summary={summary} payer={payer} />
       </p>
       {summary ? <OpenPoints summary={summary} /> : null}
-      {canCloseWorkOrderWithoutInvoice(actionBinding.record) ? (
+      {summary?.split_invoicing && canCloseWorkOrderWithoutInvoice(actionBinding.record) ? (
         <CloseWithoutInvoice actionBinding={actionBinding} close={close} />
       ) : null}
     </section>

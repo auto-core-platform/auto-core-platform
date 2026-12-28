@@ -85362,6 +85362,16 @@
               "STOCK_PREP"
             ]
           },
+          "default_cost_bearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "description": "AUT-3911: who pays the new tasks of the order."
+          },
           "estimateState": {
             "type": "string",
             "enum": [

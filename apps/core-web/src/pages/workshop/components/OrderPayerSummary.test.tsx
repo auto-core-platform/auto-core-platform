@@ -103,6 +103,12 @@ describe('OrderPayerSummary (AUT-3911)', () => {
     expect(screen.queryByTestId('order-open-points')).toBeNull()
   })
 
+  it('WHEN split invoicing is off THEN internal work is not offered for closing', () => {
+    state.summary = summary({ split_invoicing: false })
+    show(order('COMPLETED', 'INTERNAL'))
+    expect(screen.queryByRole('button', { name: 'close' })).toBeNull()
+  })
+
   it('WHEN all work is internal THEN it offers closing without an invoice after a confirmation', () => {
     state.summary = summary({ internal_net: '50.00' })
     show(order('COMPLETED', 'INTERNAL'))

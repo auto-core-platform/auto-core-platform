@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
+import { CostBearer, InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -9,6 +9,7 @@ import { workshopOrderNotOnlyInternalWork } from '../common/errors/invoice-state
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
 import { extendEstimateRetentionForInvoicedOrder } from '../workshop/workshop-estimate-retention.helpers.js';
 import { invoicesOfCurrentRound } from './invoice-billing-rounds.helpers.js';
@@ -16,10 +17,7 @@ import {
   assertOrderInvoiceable,
   loadAndLockWorkshopOrderForInvoice,
 } from './invoice-creation.helpers.js';
-import {
-  hasOnlyInternalWork,
-  isSplitInvoicingEnabled,
-} from './invoice-split-creation.helpers.js';
+import { hasOnlyInternalWork } from './invoice-split-creation.helpers.js';
 import type { InternalOrderCloseDto } from './dto/internal-order-close.dto.js';
 import { loadLineTaxContext } from './line-tax-rate.js';
 
@@ -49,8 +47,11 @@ export class InternalOrderCloseService {
         siteId,
         orderId,
       );
-      const splitInvoicing = await isSplitInvoicingEnabled(tx, tenantId);
-      const orderSiteId = assertOrderInvoiceable(order, { splitInvoicing });
+      // With split invoicing off a draft bills internal lines to the customer: nothing to close unbilled.
+      await assertSplitInvoicingAllowedFor(tx, tenantId, [CostBearer.INTERNAL]);
+      const orderSiteId = assertOrderInvoiceable(order, {
+        splitInvoicing: true,
+      });
       const openInvoice = invoicesOfCurrentRound(order).some(
         (invoice) => invoice.status !== InvoiceStatus.CANCELLED,
       );

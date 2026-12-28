@@ -300,7 +300,7 @@ export function WorkshopOrderIntakeDialog({
 
   const payer = useIntakeOrderPayer(activeTab, decision.takesOver, orderVehicle, blockOverride.payer.otherPayer)
 
-  const whoPays = useIntakeWhoPays(orderVehicle?.id, { open, hidden: pickerlMode })
+  const whoPays = useIntakeWhoPays(orderVehicle?.id, { open, hidden: pickerlMode, decision })
 
   const orderPayload = {
     ...payer.payload,
