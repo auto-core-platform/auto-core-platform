@@ -1,4 +1,11 @@
 {
+  "noShow": {
+    "menuAria": "Resolve appointment of {{orderNumber}}",
+    "newAppointment": "New appointment",
+    "arrived": "Arrived after all",
+    "cancel": "Cancel order",
+    "loadFailed": "Order could not be loaded"
+  },
   "orderPriorityBadge": {
     "URGENT": "Urgent",
     "HIGH": "High"
@@ -776,6 +783,7 @@
     "promiseOverdueHours": "Promise missed by {{count}} h",
     "promiseOverdueDays": "Promise missed by {{count}} d",
     "scheduleStartMissed": "Start missed",
+    "noShow": "No-show",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",
     "warrantyMark": "Warranty",
