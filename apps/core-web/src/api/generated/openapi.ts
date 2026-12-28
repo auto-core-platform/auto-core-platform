@@ -25754,7 +25754,7 @@ export interface components {
              */
             availableHours: number;
             /**
-             * @description Site-wide free hours: available minus booked, never below 0.
+             * @description Site-wide free hours: available minus booked, never below 0. Today only the time from now (site timezone) is free.
              * @example 22
              */
             freeHours: number;
@@ -25787,7 +25787,7 @@ export interface components {
             /** @example 48.5 */
             bookedHours: number;
             /**
-             * @description Free hours from today on (past days no longer count), never below 0.
+             * @description Free hours from now on: past days and the passed part of today do not count. Never below 0.
              * @example 122.5
              */
             freeHours: number;
@@ -25853,7 +25853,10 @@ export interface components {
              * @example 6.5
              */
             bookedHours: number;
-            /** @example 3 */
+            /**
+             * @description Capacity minus booked, never below 0. Today only the time from now (site timezone) is free.
+             * @example 3
+             */
             freeHours: number;
             /** @description True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time. */
             isOverbooked: boolean;
@@ -25883,7 +25886,10 @@ export interface components {
              * @example 6.5
              */
             bookedHours: number;
-            /** @example 3 */
+            /**
+             * @description Capacity minus booked, never below 0. Today only the time from now (site timezone) is free.
+             * @example 3
+             */
             freeHours: number;
             /** @description True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time. */
             isOverbooked: boolean;

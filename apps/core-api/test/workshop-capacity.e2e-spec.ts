@@ -633,6 +633,36 @@ describe('Workshop capacity week (e2e)', () => {
     }
   });
 
+  it.each([
+    ['07:00', '05', 9.5],
+    ['12:00', '10', 5],
+    ['16:30', '14', 0.5],
+  ])(
+    'AUT-3837: at %s local time today offers at most the hours still ahead',
+    async (time, utcHour, hoursAhead) => {
+      // Tuesday of the fixed week; Vienna is UTC+2.
+      pinClock(`2026-10-13T${utcHour}:${time.slice(3)}:00.000Z`);
+      try {
+        const week = await getWeek(`?weekStart=${WEEK_START}`);
+        const active = week.bays.filter((bay) => bay.isActive);
+
+        for (const row of [...active, ...week.mechanics]) {
+          expect(row.days[1].freeHours).toBeLessThanOrEqual(hoursAhead);
+        }
+        expect(week.days[1].freeHours).toBeLessThanOrEqual(
+          hoursAhead * active.length,
+        );
+        // Monday has passed: the week sum counts from Tuesday on.
+        const fromToday = week.days
+          .slice(1)
+          .reduce((sum, day) => sum + day.availableHours, 0);
+        expect(week.totals.freeHours).toBeLessThanOrEqual(fromToday);
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
+
   it('uses the shortened Saturday window', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 

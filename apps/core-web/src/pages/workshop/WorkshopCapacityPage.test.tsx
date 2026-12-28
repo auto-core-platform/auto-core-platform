@@ -526,7 +526,7 @@ describe('WorkshopCapacityPage', () => {
     expect(cells[5]).toHaveTextContent('0 %')
     expect(cells[6]).toHaveTextContent(cap.cell.closed)
     expect(screen.getByTestId('capacity-week-total')).toHaveTextContent(
-      `${cap.page.weekTotal}: ${formattedHours(36.6)} / ${formattedHours(95)} · ${formattedHours(58.4)} frei · 38,5 %`,
+      `${cap.page.weekTotal}: ${formattedHours(36.6)} / ${formattedHours(95)} · ${formattedHours(58.4)} noch frei · 38,5 %`,
     )
   })
 
@@ -683,6 +683,18 @@ describe('WorkshopCapacityPage', () => {
   })
 
   // Regression: the meter label and value text were hard-coded English on the German page.
+  it('AUT-3837: WHEN today has no time left for an empty bay THEN it says so and offers no planning', () => {
+    const bays = buildBays()
+    bays[0].days[0] = { ...bays[0].days[0], bookedHours: 0, freeHours: 0, orders: [] }
+    mockCapacity({ data: buildWeek(bays) })
+    renderPage()
+
+    const cell = screen.getByRole('cell', { name: new RegExp(`^${bays[0].name}.*12\\.`) })
+    expect(cell).toHaveTextContent(cap.cell.noneLeft)
+    expect(cell).not.toHaveTextContent(cap.cell.fullyBooked)
+    expect(within(cell).queryByRole('link', { name: /planen/i })).not.toBeInTheDocument()
+  })
+
   it('announces the booked hours of a cell in German', () => {
     renderPage()
 

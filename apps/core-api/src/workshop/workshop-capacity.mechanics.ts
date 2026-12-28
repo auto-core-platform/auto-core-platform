@@ -2,6 +2,7 @@ import { LeaveDayPart, Prisma } from '@prisma/client';
 import { combinedDayPart } from '../hr/hr-attendance-leave.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
 import type { WorkshopCapacityMechanicDto } from './dto/workshop-capacity.dto.js';
+import { hoursAheadUntil } from './workshop-capacity.ahead.js';
 import {
   buildCapacityCell,
   compareOrders,
@@ -71,6 +72,15 @@ export function worksAtSiteOn(
   );
 }
 
+function scheduledDay(
+  schedule: CapacityScheduleVersion,
+  date: string,
+): CapacityScheduleDay | undefined {
+  const { year, month, day } = parseLocalDate(date);
+  const weekday = isoWeekdayFromUtcDate(year, month, day);
+  return schedule.days.find((entry) => entry.weekday === weekday);
+}
+
 /**
  * Hours a mechanic can work on a day: the work schedule's net hours, capped by
  * the site's open window (zero on closed days and holidays). Without any
@@ -89,9 +99,7 @@ export function mechanicDayCapacity(
   if (schedule.siteId !== null && schedule.siteId !== siteId) {
     return ZERO;
   }
-  const { year, month, day: dayOfMonth } = parseLocalDate(day.date);
-  const weekday = isoWeekdayFromUtcDate(year, month, dayOfMonth);
-  const scheduled = schedule.days.find((entry) => entry.weekday === weekday);
+  const scheduled = scheduledDay(schedule, day.date);
   if (!scheduled) {
     return ZERO;
   }
@@ -128,6 +136,29 @@ function leaveAdjustedCapacity(
 }
 
 /**
+ * AUT-3837: what is left of a mechanic's `capacity` from now: the open time until
+ * the shift ends; with afternoon leave the half day is used up from opening on.
+ * Undefined on other days than today.
+ */
+function mechanicHoursLeft(
+  mechanic: CapacityMechanicInput,
+  day: CapacityDayInput,
+  capacity: Prisma.Decimal,
+  dayPart: LeaveDayPart | null,
+): Prisma.Decimal | undefined {
+  if (!day.ahead) return undefined;
+  const schedule = scheduleOn(mechanic.schedules, day.date);
+  const shift = schedule ? scheduledDay(schedule, day.date) : undefined;
+  const left = Prisma.Decimal.min(
+    capacity,
+    hoursAheadUntil(day.ahead, day.date, shift?.end_time ?? null),
+  );
+  if (dayPart !== LeaveDayPart.AFTERNOON) return left;
+  const unused = capacity.minus(day.ahead.elapsedHours);
+  return Prisma.Decimal.max(Prisma.Decimal.min(left, unused), ZERO);
+}
+
+/**
  * Mechanics as rows, days as columns: booked hours against the hours the work
  * schedule offers, with booked leave as absence (zero capacity for full day,
  * half capacity for morning/afternoon).
@@ -143,10 +174,17 @@ export function buildCapacityMechanics(input: {
     name: mechanic.name,
     days: input.days.map((day) => {
       const dayPart = effectiveLeaveDayPart(mechanic, day.date);
+      const capacity = leaveAdjustedCapacity(
+        mechanic,
+        day,
+        input.siteId,
+        dayPart,
+      );
       return {
         ...buildCapacityCell({
           date: day.date,
-          capacity: leaveAdjustedCapacity(mechanic, day, input.siteId, dayPart),
+          capacity,
+          freeCap: mechanicHoursLeft(mechanic, day, capacity, dayPart),
           orders: input.orders
             .filter(
               (order) =>
@@ -199,9 +237,16 @@ export function buildCapacityStaffing(input: {
       const hours = rosterWithLeave.map(({ mechanic, dayPart }) =>
         leaveAdjustedCapacity(mechanic, day, input.siteId, dayPart),
       );
+      const hoursLeft =
+        day.ahead &&
+        rosterWithLeave.reduce((sum, { mechanic, dayPart }, index) => {
+          const left = mechanicHoursLeft(mechanic, day, hours[index], dayPart);
+          return sum.plus(left ?? ZERO);
+        }, ZERO);
       return [
         day.date,
         {
+          hoursLeft,
           hours: hours.reduce((sum, value) => sum.plus(value), ZERO),
           mechanicCount: roster.length,
           presentMechanicCount: hours.filter((value) => value.greaterThan(ZERO))

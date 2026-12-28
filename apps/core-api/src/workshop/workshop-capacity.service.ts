@@ -18,12 +18,14 @@ import {
   buildCapacityTotals,
   buildOpenFromThisWeek,
   buildUnassignedCells,
+  capDayFree,
   CAPACITY_DAY_COUNT,
   holdToCapacitySource,
   needsEarlierStarts,
   splitRowsByMechanic,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
+import { dayAhead } from './workshop-capacity.ahead.js';
 import { loadCompletionDays } from './workshop-capacity.finished.js';
 import {
   buildCapacityMechanics,
@@ -198,10 +200,12 @@ export class WorkshopCapacityService {
       }),
     ]);
 
-    const dayInputs = dates.map((date) => ({
-      date,
-      hours: effectiveHours(date, holidays, settings.openingHours),
-    }));
+    const dayInputs = dates.map((date) => {
+      const hours = effectiveHours(date, holidays, settings.openingHours);
+      const ahead =
+        date === today ? dayAhead({ timezone, date, hours, now }) : undefined;
+      return { date, hours, ahead };
+    });
     const week = {
       timezone,
       today,
@@ -281,31 +285,33 @@ export class WorkshopCapacityService {
       days: dayInputs,
       siteId,
     });
+    const bayRows = buildCapacityBays({
+      bays: allBays.map((bay) => ({
+        id: bay.id,
+        name: bay.name,
+        kind: bay.kind,
+        sortOrder: bay.sort_order,
+        isActive: bay.is_active,
+      })),
+      days: dayInputs,
+      orders: orderRows,
+    });
+    const poolDays = capDayFree(dayInputs, bayRows, staffing);
 
     return {
       timezone,
       today,
       weekStart,
       openFromThisWeek,
-      days: buildCapacityDays(dayInputs, totalRows, bays.length, staffing),
+      days: buildCapacityDays(poolDays, totalRows, bays.length, staffing),
       totals: buildCapacityTotals(
-        dayInputs,
+        poolDays,
         totalRows,
         bays.length,
         today,
         staffing,
       ),
-      bays: buildCapacityBays({
-        bays: allBays.map((bay) => ({
-          id: bay.id,
-          name: bay.name,
-          kind: bay.kind,
-          sortOrder: bay.sort_order,
-          isActive: bay.is_active,
-        })),
-        days: dayInputs,
-        orders: orderRows,
-      }),
+      bays: bayRows,
       unassigned: buildUnassignedCells({ days: dayInputs, orders: orderRows }),
       mechanics: buildCapacityMechanics({
         mechanics,
