@@ -1833,7 +1833,7 @@
       "ordering": {
         "title": "Bestellen und Liefern",
         "hintLabel": "Info zum Liefertermin",
-        "hint": "Neue Bestellungen schlagen den Liefertermin vor: vor Bestellschluss ab heute, sonst ab dem nächsten Werktag. Wochenenden und hinterlegte Feiertage zählen nicht.",
+        "suggestionRule": "Neue Bestellungen schlagen den Liefertermin vor: vor Bestellschluss ab heute, sonst ab dem nächsten Werktag. Wochenenden und hinterlegte Feiertage zählen nicht.",
         "leadDays": "Lieferzeit (Werktage)",
         "cutoff": "Bestellschluss",
         "portalUrl": "Portal-Link",

@@ -93,7 +93,7 @@ export function VendorOrderingCard({ vendor, canEdit }: { vendor: Vendor; canEdi
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex items-center gap-1'>
             <CardTitle className='text-base font-semibold'>{t('vendors.detail.ordering.title')}</CardTitle>
-            <InfoHint label={t('vendors.detail.ordering.hintLabel')}>{t('vendors.detail.ordering.hint')}</InfoHint>
+            <InfoHint label={t('vendors.detail.ordering.hintLabel')}>{t('vendors.detail.ordering.suggestionRule')}</InfoHint>
           </div>
           <VendorUnsavedBadge dirty={dirty} />
         </div>

@@ -1833,7 +1833,7 @@
       "ordering": {
         "title": "Ordering and delivery",
         "hintLabel": "About the delivery date",
-        "hint": "New orders suggest the delivery date: before the order cut-off from today, otherwise from the next working day. Weekends and recorded public holidays do not count.",
+        "suggestionRule": "New orders suggest the delivery date: before the order cut-off from today, otherwise from the next working day. Weekends and recorded public holidays do not count.",
         "leadDays": "Lead time (working days)",
         "cutoff": "Order cut-off",
         "portalUrl": "Portal link",
