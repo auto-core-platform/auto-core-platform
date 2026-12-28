@@ -6844,6 +6844,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_discardPreview"];
+        put?: never;
+        post: operations["WorkshopEstimateController_discard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/estimates/{versionId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/mechanic-findings": {
         parameters: {
             query?: never;
@@ -7191,6 +7223,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopOrderReadyEmailController_recordPhoneInformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/customer-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopOrderCustomerContactController_load"];
+        put?: never;
+        post: operations["WorkshopOrderCustomerContactController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/customer-contact/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopOrderCustomerContactController_sendEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26681,6 +26745,11 @@ export interface components {
              * @description Pickup time promised to the customer (AUT-3739).
              */
             pickupPromisedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the customer was last told that the car is ready (AUT-3756); null while not informed.
+             */
+            informedAt: string | null;
         };
         BoardActiveResponseDto: {
             data: components["schemas"]["BoardOrderDto"][];
@@ -28042,6 +28111,65 @@ export interface components {
             utilisationTargetPercent?: number | null;
             productivityTargetPercent?: number | null;
         };
+        WorkshopEstimateDiscardPreviewDto: {
+            /** @description The order is empty and was only created for this estimate, so it can be cancelled with it. */
+            orderCancellable: boolean;
+            orderNumber: string;
+        };
+        DiscardWorkshopEstimateDto: {
+            /** @default false */
+            cancelEmptyOrder: boolean;
+        };
+        DiscardWorkshopEstimateResponseDto: {
+            /** Format: uuid */
+            orderId: string;
+            orderCancelled: boolean;
+        };
+        CopyWorkshopEstimateDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+            /** Format: uuid */
+            customerId: string;
+            /** Format: uuid */
+            vehicleId: string;
+            /** @default true */
+            requested_by_customer: boolean;
+        };
+        WorkshopEstimatePriceChangeDto: {
+            description: string;
+            /** @description Net unit price after discount, two decimals. */
+            previousUnitPrice: string;
+            unitPrice: string;
+        };
+        CopyWorkshopEstimateResponseDto: {
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            /** Format: uuid */
+            estimateId: string;
+            /** @example KV-2026-0011 */
+            estimateNumber: string;
+            /**
+             * Format: uuid
+             * @description Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658).
+             */
+            versionId: string;
+            /**
+             * @description Number of the newest estimate version (anchor target).
+             * @example 1
+             */
+            version: number;
+            /** @description True when the vehicle already had an open order (and estimate) that was reused. */
+            reused: boolean;
+            /** @description False when the open order already had an estimate, which is returned unchanged (AUT-2843). */
+            estimateCreated: boolean;
+            /**
+             * @description Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).
+             * @example []
+             */
+            warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
+            priceChanges: components["schemas"]["WorkshopEstimatePriceChangeDto"][];
+        };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */
             id: string;
@@ -28163,6 +28291,15 @@ export interface components {
             note: string | null;
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
+            /** @description Name of the user who recorded an advisor decision (AUT-3895). */
+            recorded_by_name: string | null;
+            /**
+             * Format: date-time
+             * @description When the decision was stored. Differs from decided_at when it was entered later.
+             */
+            recorded_at: string;
+            /** @description Name the customer entered on the link, the signature or at the counter. */
+            customer_name: string | null;
         };
         WorkshopEstimateRevokedApprovalDto: {
             id: string;
@@ -28265,7 +28402,7 @@ export interface components {
             /** @description Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_APPROVAL_REVOKED" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_APPROVAL_REVOKED" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION" | "CUSTOMER_REACHED" | "CUSTOMER_NOT_REACHED" | "PICKUP_DELAY_EMAIL";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -28634,6 +28771,20 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        WorkshopCustomerContactDto: {
+            phone: string | null;
+            /** @description The confirmed address, only when an email may be sent right now. */
+            email: string | null;
+            /**
+             * @description Which email would be sent; null when none is offered.
+             * @enum {string|null}
+             */
+            emailKind: "READY" | "PICKUP_DELAY" | null;
+        };
+        RecordCustomerContactDto: {
+            /** @enum {string} */
+            outcome: "REACHED" | "NOT_REACHED";
         };
         HandOverVehicleDto: {
             /** @description AUT-3197: answer to "Kunde informiert?", required for an order with open safety defects. */
@@ -53039,6 +53190,77 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_discardPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateDiscardPreviewDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardWorkshopEstimateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscardWorkshopEstimateResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyWorkshopEstimateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyWorkshopEstimateResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_listMechanicFindings: {
         parameters: {
             query?: never;
@@ -53687,6 +53909,71 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Phone notification recorded in the timeline. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopOrderCustomerContactController_load: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCustomerContactDto"];
+                };
+            };
+        };
+    };
+    WorkshopOrderCustomerContactController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCustomerContactDto"];
+            };
+        };
+        responses: {
+            /** @description Call outcome recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopOrderCustomerContactController_sendEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email queued. */
             204: {
                 headers: {
                     [name: string]: unknown;

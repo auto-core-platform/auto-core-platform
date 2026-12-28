@@ -18,6 +18,7 @@ import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { LineNumberInput } from './LineNumberInput'
 import { workshopKeys } from '@/api/workshop'
 import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
+import { formatDateTime } from '@/lib/format'
 import { estimateCardCustomerOf, type PayerOrder } from '@/features/workshop/payer-references'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
 
@@ -31,6 +32,7 @@ vi.mock('@/api/workshop-estimates', async () => {
     useReviseWorkshopEstimate: vi.fn(),
     useSendWorkshopEstimateVersion: vi.fn(),
     fetchWorkshopEstimatePdfError: vi.fn(),
+    fetchWorkshopOrderEstimate: vi.fn(),
   }
 })
 const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
@@ -44,7 +46,7 @@ vi.mock('@/api/auth-session', () => ({
 vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
 vi.mock('@/hooks/usePdfDownload', () => ({ usePdfDownload: vi.fn() }))
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn().mockReturnValue('toast-id'), dismiss: vi.fn() },
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn(), loading: vi.fn().mockReturnValue('toast-id'), dismiss: vi.fn() },
 }))
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
@@ -267,6 +269,7 @@ beforeEach(() => {
     isPending: false,
   })
   asMock(usePdfDownload).mockReturnValue({ download: downloadMock, isLoading: false, isDownloading: false })
+  asMock(estimateApi.fetchWorkshopOrderEstimate).mockImplementation(async () => estimate(store.versions ?? []))
 })
 
 afterEach(() => {
@@ -275,6 +278,35 @@ afterEach(() => {
 })
 
 describe('WorkshopEstimateCard', () => {
+  it.each([
+    ['APPROVED', 'Telefonisch freigegeben am'],
+    ['DECLINED', 'Telefonisch abgelehnt am'],
+  ] as const)('names time and recorder of a %s decision on the version row (AUT-3895)', (decision, headline) => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: decision,
+        approval: {
+          id: 'a1',
+          channel: 'PHONE',
+          decision,
+          decided_at: SENT_AT,
+          amount_quoted_gross: '192.00',
+          customer_reaction: null,
+          note: 'Anruf 10:12',
+          recorded_by_user_id: 'user-1',
+          recorded_by_name: 'Anna Berger',
+          recorded_at: SENT_AT,
+          customer_name: null,
+        },
+      }),
+    ]
+    renderCard()
+
+    const line = screen.getByTestId('estimate-approval-1').textContent
+    expect(line).toContain(`${headline} ${formatDateTime(SENT_AT)} · aufgenommen von Anna Berger`)
+    expect(line).toContain('Anruf 10:12')
+  })
+
   it('shows the exceeded intake approval limit of the order, also before an estimate exists (AUT-3894)', () => {
     approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false, source: 'INTAKE', missing_gross: '0.00' }
     renderCard()
@@ -334,6 +366,18 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.queryByRole('button', { name: 'Neue Version erstellen' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
     expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
+  })
+
+  it('offers copy and discard on a draft, and only copy on a sent version (AUT-3893)', () => {
+    store.versions = [DRAFT_V1]
+    const view = renderCard()
+    expect(screen.getByRole('button', { name: 'Für anderes Fahrzeug kopieren' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Entwurf verwerfen' })).toBeTruthy()
+
+    store.versions = [sentVersion('v1', 1)]
+    rerenderCard(view)
+    expect(screen.getByRole('button', { name: 'Für anderes Fahrzeug kopieren' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Entwurf verwerfen' })).toBeNull()
   })
 
   // AUT-2023: after invoicing, the open draft is not sendable and the card says so instead of a misleading tooltip.
@@ -580,6 +624,9 @@ describe('WorkshopEstimateCard', () => {
           customer_reaction: null,
           note: 'Abgesagt',
           recorded_by_user_id: 'u1',
+          recorded_by_name: 'Sam Berater',
+          recorded_at: SENT_AT,
+          customer_name: null,
         },
         revoked_approvals: [
           {
@@ -598,6 +645,9 @@ describe('WorkshopEstimateCard', () => {
     renderCard()
 
     expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain('Sam Berater: Falsch erfasst')
+    expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain(
+      `Telefonisch freigegeben am ${formatDateTime(SENT_AT)}`,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Entscheidung ändern' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Entscheidung ändern · Version 1' })).toBeTruthy()
@@ -1236,5 +1286,58 @@ describe('WorkshopEstimateCard change after send (AUT-3878)', () => {
     expect(screen.getByTestId('estimate-overrun-pending')).toBeTruthy()
     expect(notice()).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /Neue Version senden|Überarbeiteten Kostenvoranschlag senden/ })).toHaveLength(1)
+  })
+})
+
+describe('failed send (AUT-3899)', () => {
+  const lost = () => new TypeError('Failed to fetch')
+  const notDraft = () => Object.assign(new Error('x'), { status: 409, data: { code: 'ESTIMATE_NOT_DRAFT' } })
+  const reread = (version: WorkshopEstimateVersionSummary) =>
+    asMock(estimateApi.fetchWorkshopOrderEstimate).mockResolvedValue(estimate([version]))
+
+  async function handOver() {
+    store.versions = [DRAFT_V1]
+    store.sendEnabled = true
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
+    return dialog
+  }
+
+  it.each([
+    ['the response is lost', lost],
+    ['the version is no draft any more', notDraft],
+  ])('closes the dialog and says the version is already sent when %s', async (_case, failure) => {
+    sendMutateAsync.mockRejectedValueOnce(failure())
+    reread(sentVersion('v1', 1))
+
+    await handOver()
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(toast.info).toHaveBeenCalledWith('Version 1 ist bereits gesendet')
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(sendMutateAsync).toHaveBeenCalledTimes(1)
+    expect(downloadMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the dialog and says it may be sent when the order cannot be read', async () => {
+    sendMutateAsync.mockRejectedValueOnce(lost())
+    asMock(estimateApi.fetchWorkshopOrderEstimate).mockRejectedValue(lost())
+
+    const dialog = await handOver()
+
+    expect(await within(dialog).findByText('Keine Verbindung. Vielleicht schon gesendet. Bitte neu laden.')).toBeTruthy()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('keeps the dialog with the failure when the version is still a draft', async () => {
+    sendMutateAsync.mockRejectedValueOnce(lost())
+    reread(DRAFT_V1)
+
+    const dialog = await handOver()
+
+    expect(await within(dialog).findByText('Kostenvoranschlag konnte nicht gesendet werden.')).toBeTruthy()
+    expect(toast.info).not.toHaveBeenCalled()
   })
 })
