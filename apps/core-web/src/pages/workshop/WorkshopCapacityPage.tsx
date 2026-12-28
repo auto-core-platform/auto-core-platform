@@ -6,6 +6,7 @@ import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { CapacityPlanSwitchProvider } from '@/components/workshop/capacity/CapacityPlanSwitchProvider'
+import { CapacityRescheduleNoticeProvider } from '@/components/workshop/capacity/CapacityRescheduleNoticeProvider'
 import { CapacitySiteNote, CapacitySiteSelect } from '@/components/workshop/capacity/CapacitySiteSelect'
 import { useCapacitySiteView } from '@/features/workshop/capacity/use-capacity-site-view'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -82,12 +83,14 @@ export default function WorkshopCapacityPage() {
         ) : !week ? (
           <Skeleton className="h-96 w-full rounded-xl" />
         ) : (
-          <CapacityWeekContent
-            week={week}
-            view={view}
-            readOnly={Boolean(siteView.viewSite)}
-            isPlaceholderData={capacity.isPlaceholderData}
-          />
+          <CapacityRescheduleNoticeProvider>
+            <CapacityWeekContent
+              week={week}
+              view={view}
+              readOnly={Boolean(siteView.viewSite)}
+              isPlaceholderData={capacity.isPlaceholderData}
+            />
+          </CapacityRescheduleNoticeProvider>
         )}
       </div>
     </CapacityPlanSwitchProvider>

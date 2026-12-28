@@ -81040,6 +81040,10 @@
             "format": "date",
             "nullable": true,
             "description": "Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor)."
+          },
+          "customerNotInformed": {
+            "type": "boolean",
+            "description": "True while a moved appointment has not been told to the customer; absent otherwise."
           }
         },
         "required": [

@@ -2109,6 +2109,7 @@
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit",
+      "customerNotInformed": "Kunde nicht informiert",
       "done": "Fertig",
       "details": {
         "open": "Details zu {{order}}",

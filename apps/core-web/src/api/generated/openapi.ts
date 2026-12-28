@@ -25974,6 +25974,8 @@ export interface components {
              * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
              */
             carriedOverFrom: string | null;
+            /** @description True while a moved appointment has not been told to the customer; absent otherwise. */
+            customerNotInformed?: boolean;
         };
         WorkshopCapacityCellDto: {
             /** Format: date */
