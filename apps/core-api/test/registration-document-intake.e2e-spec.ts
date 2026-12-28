@@ -114,6 +114,13 @@ describe('Registration document intake (e2e)', () => {
       .get('/api/workshop/registration-intakes/availability')
       .set('Authorization', `Bearer ${techToken}`)
       .expect(403);
+    await request(app.getHttpServer())
+      .post(
+        '/api/workshop/registration-intakes/00000000-0000-4000-8000-000000000000/order',
+      )
+      .set('Authorization', `Bearer ${techToken}`)
+      .send({ odometer: 12000, fuelLevel: 40, createPickerlTask: true })
+      .expect(403);
   });
 
   it('returns 503 when provider is disabled and no row exists', async () => {
